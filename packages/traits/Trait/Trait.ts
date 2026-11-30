@@ -1,4 +1,4 @@
-import { Schema as S, type Array } from "effect"
+import { Schema as S } from "effect"
 
 import { TraitAssertion } from "./TraitAssertion.ts"
 import { TraitBody } from "./TraitBody.ts"
@@ -7,8 +7,6 @@ import { TraitName } from "./TraitName.ts"
 import { TraitPrelude } from "./TraitPrelude.ts"
 import { TraitPurpose } from "./TraitPurpose.ts"
 import { TraitSubject } from "./TraitSubject.ts"
-
-type T = Array.NonEmptyArray<string>
 
 export type Trait = typeof Trait.Type
 export const Trait = S.Struct({

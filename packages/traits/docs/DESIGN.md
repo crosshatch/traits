@@ -12,17 +12,27 @@ are indicative, not exact signatures.
 
 ```
 Trait/                 The trait schema and the schema of each field.
-TraitDelta/            One change to a source's traits (put, rename, delete),
-                       and the result of writing a batch: Written or Staged.
 Segment/               Segmentation names and descriptions, the segments of an
                        input, and the registry of deterministic segmenters.
 Input/                 What is checked: text with a location, its ranges, and
                        which ranges changed.
 Sources.ts             The registry of the sources a profile has.
-Source/
-  Source               A set of traits to read, and the test cases kept next to
-                       each.
-  MutableSource        A source that takes deltas, written at once or staged.
+TraitSource/
+  TraitSource          A set of traits to read, as it stands or as it stood at
+                       any revision, with its history of commits, and the test
+                       cases kept next to each trait.
+  MutableTraitSource   A source that takes trait changes, committed at once or
+                       staged.
+  TraitSourceDeclaration
+                       A source as a profile declares it: its location (a
+                       local directory, or a Git repository) and its scope.
+  TraitSourceRevision, TraitSourceCommit, TraitSourceChanges
+                       One state of a source's traits, the commit that produced
+                       it, and what differs between two of them.
+  TraitSourceWrite     A change to a source's traits, and what became of it:
+                       Written or Staged.
+  TraitGenesis         How a trait came to be: the traits it took scope from,
+                       and why it was introduced. Kept with the source.
   SourceStaging        How changes that need approval are put forward, such as
                        a pull request.
 Select/                Selections: named lists of trait references, with a
@@ -32,7 +42,7 @@ Resolution/            Working out which traits are in force: the narrowest
 Proposal/              A candidate trait drawn from feedback, before it is
                        reconciled with the traits in force.
 ReconciliationPlan/    The plan for bringing in a trait that overlaps existing
-                       ones: deltas that split old traits down to the scope
+                       ones: writes and removals that split old traits down to the scope
                        they still need.
 Decisions              The questions put to the model (does the subject apply,
                        does the assertion hold), and the keys and IDs their
@@ -111,12 +121,25 @@ A Git source is refreshed only when asked, unless it is marked trusted. A
 trusted source, such as an organization's security traits, is also refreshed
 before every run. Trusted is never the default.
 
-### `Source` and `MutableSource`
+### `TraitSource` and `MutableTraitSource`
 
-- `Source`: `all`, `get` for the traits it holds, and the test cases kept next
-  to each trait.
-- `MutableSource`: adds `write`, which applies a batch of deltas, all or
-  nothing, and returns `Written` or `Staged`.
+Every backend behaves like Git: a source has a history of commits, and each
+commit produces a revision. A backend without its own history keeps a linear
+one. The local directory is the default source; GitHub and Cloudflare Artifacts
+are the first remote backends.
+
+- `TraitSource`: `head` for the revision it is at; `all`, `get` for the traits
+  it holds, at the head or at any revision, each with its `TraitGenesis` when
+  one is recorded; `log` for its commits, optionally only those that changed
+  one trait; `changes` for what differs between two revisions; and the test
+  cases kept next to each trait.
+- `MutableTraitSource`: adds `write`, which commits trait changes to the source,
+  all or nothing, and returns `Written` or `Staged`. A change puts traits, each
+  with a `TraitGenesis` when the trait is new, and names the traits to remove.
+  Removing a trait removes its genesis with it. The commit message is optional,
+  and is generated from the genesis notes when omitted. A write names the
+  revision it was worked out against, and is refused when the source has moved
+  on from it.
 
 Whether a write lands directly or is staged for approval is decided inside the
 source. The caller neither chooses nor asks first.
@@ -144,9 +167,10 @@ segmentation name differently.
 - `reconcile`: given a proposed trait and the traits in force, returns a
   `ReconciliationPlan`.
 
-The plan is inert data: deltas plus the reasoning for each. Approving a plan is
+The plan is inert data: the traits to write (each with its genesis) and the
+traits to remove, plus the reasoning for each. Approving a plan is
 up to each client and is not part of this spec. An approved plan is applied
-through `MutableSource.write`.
+through `MutableTraitSource.write`.
 
 ### `Runs`
 
@@ -215,7 +239,7 @@ missing, when the client carries out no preludes, or when a prelude fails.
 1. Feedback becomes a `Proposal`.
 2. The `Reconciler` turns it into a `ReconciliationPlan`.
 3. The client gets the plan approved in whatever way suits it.
-4. The deltas are written. Each source reports `Written` or `Staged`.
+4. The plan's changes are written. Each source reports `Written` or `Staged`.
 
 ### In a pull request
 
@@ -252,8 +276,6 @@ These came up in discussion as gaps. None has been confirmed.
   it.
 - **A `Pending` state on a check**, distinct from `NotAssessed`, for traits
   waiting on a prelude.
-- **The scope enum's name.** The code calls it `TraitSource`, which now collides
-  with `Source`. This document calls it scope.
 
 ## Open questions
 

@@ -9,26 +9,26 @@ allowBuilds:
 catalog:
   "@alchemy.run/cloudflare": ^2.0.0-beta.87
   "@alchemy.run/github": ^2.0.0-beta.87
-  "@changesets/changelog-github": ^1.0.1
-  "@changesets/cli": ^3.0.3
-  "@effect/ai-amazon-bedrock": 4.1.6
-  "@effect/ai-anthropic": 4.1.6
-  "@effect/ai-cloudflare": 4.1.6
-  "@effect/ai-openai": 4.1.6
-  "@effect/ai-openai-compat": 4.1.6
-  "@effect/ai-openrouter": 4.1.6
-  "@effect/atom-react": ^4.1.6
-  "@effect/platform-node": ^4.1.6
-  "@effect/tsgo": 0.73.7
-  "@effect/vitest": ^4.1.6
+  "@changesets/changelog-github": ^2.0.0
+  "@changesets/cli": ^3.1.0
+  "@effect/ai-amazon-bedrock": 4.1.7
+  "@effect/ai-anthropic": 4.1.7
+  "@effect/ai-cloudflare": 4.1.7
+  "@effect/ai-openai": 4.1.7
+  "@effect/ai-openai-compat": 4.1.7
+  "@effect/ai-openrouter": 4.1.7
+  "@effect/atom-react": ^4.1.7
+  "@effect/platform-node": ^4.1.7
+  "@effect/tsgo": 0.74.1
+  "@effect/vitest": ^4.1.7
   "@fontsource/libre-baskerville": ^5.3.0
   "@types/node": ^26.6.11
   "@types/react": ^19.3.3
   "@types/react-dom": ^19.3.0
   alchemy: ^2.0.0-beta.87
-  effect: ^4.1.6
+  effect: ^4.1.7
   oxc-parser: ^0.160.0
-  pkg-pr-new: ^0.0.94
+  pkg-pr-new: ^0.0.95
   react: ^19.3.1
   react-dom: ^19.3.1
   typescript: ^7.0.2
