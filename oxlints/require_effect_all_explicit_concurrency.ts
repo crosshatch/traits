@@ -33,7 +33,7 @@ export const requireEffectAllExplicitConcurrency = defineRule({
       ) {
         return
       }
-      if (!/[\r\n]/.test(context.sourceCode.getText(node))) {
+      if (!/[\r\n]/u.test(context.sourceCode.getText(node))) {
         return
       }
       context.report({ node, messageId: "multilineUnboundedConcurrency" })

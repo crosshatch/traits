@@ -2,6 +2,9 @@
 command = "vp"
 args = ["fmt", "--lsp"]
 
+[language-server.oxfmt.config]
+"fmt.configPath" = "./vite.config.ts"
+
 [language-server.oxfmt.config.settings]
 "fmt.configPath" = "./vite.config.ts"
 
@@ -9,28 +12,42 @@ args = ["fmt", "--lsp"]
 "fmt.configPath" = "./vite.config.ts"
 
 [language-server.effect-tsgo]
-command = "./node_modules/.bin/effect-tsgo"
-args = ["tsc", "--lsp", "--stdio"]
+command = "vp"
+args = ["exec", "effect-tsgo", "tsc", "--lsp", "--stdio"]
+
+[language-server.oxlint]
+command = "vp"
+args = ["exec", "effect-tsgo", "vp", "lint", "--lsp"]
+
+[language-server.oxlint.config]
+configPath = "./vite.config.ts"
+typeAware = true
+disableNestedConfig = true
+
+[language-server.oxlint.config.oxc_language_server]
+configPath = "./vite.config.ts"
+typeAware = true
+disableNestedConfig = true
 
 [[language]]
 name = "typescript"
 auto-format = true
-language-servers = [{ name = "effect-tsgo", except-features = ["format"] }, "oxfmt"]
+language-servers = [{ name = "effect-tsgo", except-features = ["format"] }, "oxlint", "oxfmt"]
 
 [[language]]
 name = "tsx"
 auto-format = true
-language-servers = [{ name = "effect-tsgo", except-features = ["format"] }, "oxfmt"]
+language-servers = [{ name = "effect-tsgo", except-features = ["format"] }, "oxlint", "oxfmt"]
 
 [[language]]
 name = "javascript"
 auto-format = true
-language-servers = [{ name = "effect-tsgo", except-features = ["format"] }, "oxfmt"]
+language-servers = [{ name = "effect-tsgo", except-features = ["format"] }, "oxlint", "oxfmt"]
 
 [[language]]
 name = "jsx"
 auto-format = true
-language-servers = [{ name = "effect-tsgo", except-features = ["format"] }, "oxfmt"]
+language-servers = [{ name = "effect-tsgo", except-features = ["format"] }, "oxlint", "oxfmt"]
 
 [[language]]
 name = "json"
@@ -41,6 +58,26 @@ language-servers = [{ name = "vscode-json-language-server", except-features = ["
 name = "jsonc"
 auto-format = true
 language-servers = [{ name = "vscode-json-language-server", except-features = ["format"] }, "oxfmt"]
+
+[[language]]
+name = "markdown"
+auto-format = true
+language-servers = ["oxfmt"]
+
+[[language]]
+name = "yaml"
+auto-format = true
+language-servers = [{ name = "yaml-language-server", except-features = ["format"] }, "oxfmt"]
+
+[[language]]
+name = "css"
+auto-format = true
+language-servers = [{ name = "vscode-css-language-server", except-features = ["format"] }, "oxfmt"]
+
+[[language]]
+name = "html"
+auto-format = true
+language-servers = [{ name = "vscode-html-language-server", except-features = ["format"] }, "oxfmt"]
 
 [[language]]
 name = "toml"
