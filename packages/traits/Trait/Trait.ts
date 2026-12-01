@@ -1,4 +1,4 @@
-import { Schema as S } from "effect"
+import { Order, Schema as S, Predicate, Array, Record, SchemaTransformation } from "effect"
 
 import { TraitAssertion } from "./TraitAssertion.ts"
 import { TraitBody } from "./TraitBody.ts"
@@ -31,3 +31,24 @@ export const Trait = S.Struct({
   description:
     "A static trait definition with optional subject, segments, match, assertion, prelude, and supporting body."
 })
+
+const orderByKey = Order.mapInput(Order.String, ([key]: readonly [string, unknown]) => key)
+
+const replacer = (_: string, value: unknown) =>
+  Predicate.isObject(value) && !Array.isArray(value)
+    ? Record.fromEntries(Array.sort(Record.toEntries(value), orderByKey))
+    : value
+
+export const TraitJson = S.fromJsonString(Trait, { replacer })
+export const encodeJson = S.encodeEffect(TraitJson)
+
+export const TraitBytes = S.Uint8Array.pipe(
+  S.decodeTo(
+    TraitJson,
+    SchemaTransformation.transform<string, Uint8Array>({
+      encode: (v) => new TextEncoder().encode(v),
+      decode: (v) => new TextDecoder().decode(v)
+    })
+  )
+)
+export const encodeBytes = S.encodeEffect(TraitBytes)

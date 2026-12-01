@@ -16,25 +16,31 @@ Segment/               Segmentation names and descriptions, the segments of an
                        input, and the registry of deterministic segmenters.
 Input/                 What is checked: text with a location, its ranges, and
                        which ranges changed.
+Git/                   What names a Git repository and the commits in it: a
+                       repository URL, a branch or tag, and a full commit hash.
 Sources.ts             The registry of the sources a profile has.
 TraitSource/
-  TraitSource          A set of traits to read, as it stands or as it stood at
-                       any revision, with its history of commits, and the test
-                       cases kept next to each trait.
-  MutableTraitSource   A source that takes trait changes, committed at once or
-                       staged.
-  TraitSourceDeclaration
-                       A source as a profile declares it: its location (a
-                       local directory, or a Git repository) and its scope.
-  TraitSourceRevision, TraitSourceCommit, TraitSourceChanges
-                       One state of a source's traits, the commit that produced
-                       it, and what differs between two of them.
-  TraitSourceWrite     A change to a source's traits, and what became of it:
-                       Written or Staged.
-  TraitGenesis         How a trait came to be: the traits it took scope from,
-                       and why it was introduced. Kept with the source.
-  SourceStaging        How changes that need approval are put forward, such as
-                       a pull request.
+  TraitSource          A source of traits, which offers views of them: the
+                       current one, and one for any revision.
+  TraitView            A source's traits in one state, to read, with the
+                       journal of the changes agents made and the test cases
+                       kept next to each trait.
+  TraitSourceWriter    What changes a source's current traits, for a source
+                       that takes changes.
+  SourceLocation       Where a source's traits are kept: a local directory, or
+                       a Git repository at a branch, tag, or commit.
+  SourceDeclarations   The sources a profile declares, by name, each as its
+                       location.
+  TraitReference       A trait in one of a profile's sources: the source's
+                       name, and the trait's name within it.
+  SourceLock           The exact commit each source that follows a branch or
+                       tag is read at, with what it was resolved from, kept
+                       beside the declarations.
+  Revision             One committed state of a source's traits.
+  SourceChange         A change to a source's traits, as one or more operations.
+  JournalRecord        What one operation an agent made did and why: the traits it
+                       drew on and the traits it left, each by name and digest.
+                       Kept with the source, one record per operation.
 Select/                Selections: named lists of trait references, with a
                        scope.
 Resolution/            Working out which traits are in force: the narrowest
@@ -97,10 +103,19 @@ Bench/                 Measuring the cost and speed of applying traits, to
   against the subject.
 - **Source.** A set of traits with an origin: managed by the server, a Git
   repository at a ref, or supplied by the client with a request (a project's
-  files, or one chat). A source is read-only or mutable.
+  files, or one chat). A source can always be read, and may also have a
+  writer.
 - **Scope.** Whose traits a source holds, from narrowest to widest: `Chat`,
   `Project`, `User`, `Org`, `External`. When sources hold a trait of the same
-  name, the narrowest scope wins. The same rule applies to selections.
+  name, the narrowest scope wins. The same rule applies to selections. A source
+  does not declare its own scope: it follows from where the source is declared,
+  such as a project's configuration or a user's.
+- **Naming a trait.** A trait is named in three ways, each for its own reach. A
+  trait name alone names a trait within one known source, which is how a change
+  to a source and that source's journal name traits. A trait reference adds the
+  source's name, and tells apart traits of the same name in different sources
+  within one profile. A trait pin is a name and a digest, and says which
+  content a trait had, wherever it is read.
 - **Selection.** A named list of trait references, kept by the server, with a
   scope.
 - **Prelude.** Setup steps that gather extra evidence before a trait is checked.
@@ -115,40 +130,70 @@ The sources one profile has.
 
 - `all`, `get`: list and read sources.
 - `add`, `remove`: declare a source or drop it.
-- `update`: refresh a Git source's copy from its origin and report what changed.
+- `update`: resolve a Git source's declared branch or tag again, write the
+  commit it names to the source lock, and report what changed.
 
-A Git source is refreshed only when asked, unless it is marked trusted. A
-trusted source, such as an organization's security traits, is also refreshed
-before every run. Trusted is never the default.
+A Git source's ref is a branch, a tag, or a commit by its full hash. One whose
+ref is a full hash is exact already and has no lock entry. Any other follows a
+branch or tag, the repository's default branch when it has no ref. For one that
+follows a branch or tag, the declaration says what
+is intended and the source lock says which commit that was, and is the one
+place that does: the source is read at the commit its lock entry gives. An
+entry holds while the source is still declared with the repository and the
+branch or tag the entry was resolved from, and is resolved again once either
+differs. Any copy of a
+repository kept on the machine is a cache of a commit and decides nothing. A
+source kept in a directory has no entry and is read as it stands.
 
-### `TraitSource` and `MutableTraitSource`
+A source that follows a branch or tag is resolved again only when asked.
 
-Every backend behaves like Git: a source has a history of commits, and each
-commit produces a revision. A backend without its own history keeps a linear
-one. The local directory is the default source; GitHub and Cloudflare Artifacts
-are the first remote backends.
+The lock holds only which commit each source is read at. Which content a trait
+had is said by its digest, wherever that is recorded, and a run's report keeps
+the commit it read, since the lock moves on.
 
-- `TraitSource`: `head` for the revision it is at; `all`, `get` for the traits
-  it holds, at the head or at any revision, each with its `TraitGenesis` when
-  one is recorded; `log` for its commits, optionally only those that changed
-  one trait; `changes` for what differs between two revisions; and the test
-  cases kept next to each trait.
-- `MutableTraitSource`: adds `write`, which commits trait changes to the source,
-  all or nothing, and returns `Written` or `Staged`. A change puts traits, each
-  with a `TraitGenesis` when the trait is new, and names the traits to remove.
-  Removing a trait removes its genesis with it. The commit message is optional,
-  and is generated from the genesis notes when omitted. A write names the
-  revision it was worked out against, and is refused when the source has moved
-  on from it.
+### `TraitSource` and `TraitSourceWriter`
 
-Whether a write lands directly or is staged for approval is decided inside the
-source. The caller neither chooses nor asks first.
+A source is a set of files: its traits, and its journal beside them. The local
+directory is the default source; checkouts of GitHub and Cloudflare Artifacts
+repositories are the first remote backends. A source in a repository also has
+revisions, one for each commit. Committing, pushing and merging are the
+repository's own flow and are not part of this spec.
 
-### `SourceStaging`
+- `TraitSource`: offers its traits to read in one state at a time, as a view.
+  `current` is the traits the source has now: for a directory, the files as
+  they stand, with any change not yet committed; for a repository whose ref is
+  a full commit hash, that commit; and for one that follows a branch or tag, the commit its
+  lock entry gives. `at` is the traits as they stood at a
+  revision. A view has `all`, `get` for its traits, and `journal` for the
+  records of the changes agents made, optionally only those that touched one
+  trait. Nothing read from a view names a revision. The test cases kept next to
+  each trait are also read here.
+- `TraitSourceWriter`: `write`, which makes a change to the current traits,
+  all or nothing. A revision is never written to. It commits nothing and returns nothing: the change
+  becomes a revision when the files are next committed.
 
-How a Git-backed source writes: it pushes where the account may, and opens a
-pull request where approval is needed. Hosts supply the account, for example the
-machine's `git` and `gh`, or a token for a hosting API.
+A change is one or more operations. Each operation has the traits to put, the
+traits to remove, and a note saying what it does and why. A change is made as a
+whole, and no trait is touched by more than one of its operations. It names no
+revision, so the same change holds across a rebase.
+
+There is no separate way to propose a change. A shared store takes changes the
+way any repository does: the change is written on a branch, committed, and put
+forward as a pull request. Changes made in parallel on different branches do
+not block one another. When a merge or rebase changes a trait that a record
+says a change drew on, the record's digest for it no longer matches. That
+mismatch shows the change was worked out against an older trait, and it never
+blocks the merge.
+
+`write` is how agents change traits, and every change leaves one journal record
+for each of its operations. The records are files beside the traits, so they
+are committed with them and arrive with a branch when it is merged. The record
+names the traits the change drew on and the traits it left, each by name and
+digest, so records link to one another whatever the order of commits, and
+survive a squash or a rebase. A record is a new file and is never
+rewritten, so two branches cannot conflict in the journal. A trait changed
+since simply no longer matches the digest its record gives. A change made by
+hand, by editing the files, has no record and needs none.
 
 ### `Selections`
 
@@ -167,10 +212,10 @@ segmentation name differently.
 - `reconcile`: given a proposed trait and the traits in force, returns a
   `ReconciliationPlan`.
 
-The plan is inert data: the traits to write (each with its genesis) and the
-traits to remove, plus the reasoning for each. Approving a plan is
+The plan is inert data: operations, each with the traits to write, the traits
+to remove, and the reasoning, which becomes the operation's note. Approving a plan is
 up to each client and is not part of this spec. An approved plan is applied
-through `MutableTraitSource.write`.
+through `TraitSourceWriter.write`.
 
 ### `Runs`
 
@@ -239,7 +284,7 @@ missing, when the client carries out no preludes, or when a prelude fails.
 1. Feedback becomes a `Proposal`.
 2. The `Reconciler` turns it into a `ReconciliationPlan`.
 3. The client gets the plan approved in whatever way suits it.
-4. The plan's changes are written. Each source reports `Written` or `Staged`.
+4. The plan's changes are written.
 
 ### In a pull request
 
@@ -258,6 +303,36 @@ Someone mentions `@traits` in a PR comment. A workflow then:
   Durable Object per user with hibernatable WebSockets.
 - **Auth.** Outside this spec. A `traits auth` command will take the user
   through OAuth and route them to the hosted server.
+
+## Changing formats
+
+While the formats are still changing often, no migrations are written for them.
+A file that no longer decodes is refused with an error an agent can act on, and
+the agent, reached over MCP, converts the file in the open, where the change is
+reviewed as a diff. A migration is written only for data that cannot be worked
+out again from something else.
+
+- **The source lock** can always be made again by resolving the declarations,
+  which is what `update` does, at the cost of moving every source to whatever
+  its branch or tag names by then. An agent converting it in place keeps every
+  commit as it was, and the same commits must still be there afterwards. The
+  lock's version says which way it differs: a lock in an older format is
+  converted or made again, and one written by a newer release is never
+  converted, since two releases would otherwise undo each other's work. The
+  remedy there is to upgrade.
+- **Journal records** are never rewritten. Their format changes only by gaining
+  optional fields, so that every record already written still decodes.
+- **Trait files and declarations** are written by hand, and are converted by an
+  agent like any other file in the project. A configuration file is decoded
+  refusing any key its format does not know, so a mistyped key or name is
+  reported and not dropped.
+- **Trait digests** are taken over a trait's fields in name order, with the
+  fields it leaves out left out. Reordering the fields, or adding a field a
+  trait does not use, leaves its digest as it was, so what refers to a trait by
+  digest keeps holding as the format grows.
+
+The error says which file, the version found and the versions that can be read,
+what failed to decode, the shape expected, and what to do about it.
 
 ## Proposed, not yet agreed
 
@@ -283,6 +358,11 @@ These came up in discussion as gaps. None has been confirmed.
   cannot write to cannot be split.
 - **Selections after a split.** A plan that renames or splits a trait breaks
   selections that reference it, unless the plan rewrites them too.
+- **Sources that follow their branch on every run.** An organization's security
+  traits should be the latest on every run, without anyone asking. That is at
+  odds with the source lock, which says a source is read at one commit until it
+  is updated: such a source either has no lock entry and cannot be reproduced,
+  or has one that every run rewrites. Nothing declares this yet.
 - **Cache trust.** Whether runs on untrusted code, such as a fork's PR, may
   write to a shared cache, and whether answers from different models share keys.
 - **Remote profiles.** Whether the local daemon forwards a hosted profile's

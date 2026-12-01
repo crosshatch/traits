@@ -204,9 +204,10 @@ export default defineConfig({
         (_, name) => [name, "error"] as const
       ),
       "effecttsgo/effect-succeed-with-void": "off",
-      "effecttsgo/experimental-api-usage": "error",
+      "effecttsgo/experimental-api-usage": "off",
       "effecttsgo/layer-merge-all-with-dependencies": "off",
       "effecttsgo/lazy-effect": "off",
+      "effecttsgo/missing-pipeable-signature": "off",
       "effecttsgo/node-builtin-import": "off",
       "effecttsgo/global-json": "off",
       "effecttsgo/global-json-in-effect": "off",

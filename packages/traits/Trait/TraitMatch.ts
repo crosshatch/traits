@@ -11,7 +11,7 @@ export const TraitMatchPattern = S.String.check(isNonBlankPattern, S.isMaxLength
   })
 
 export type TraitMatch = typeof TraitMatch.Type
-export const TraitMatch = S.toCodecArrayFromSingle(S.NonEmptyArray(TraitMatchPattern)).annotate({
+export const TraitMatch = S.NonEmptyArray(TraitMatchPattern).pipe(S.toCodecArrayFromSingle).annotate({
   description:
     "What a trait can apply to: patterns of which any one is enough. One pattern can be written on its own in place of a list of one."
 })

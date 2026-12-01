@@ -11,7 +11,7 @@ export const TraitPreludeStep = S.String.check(isNonBlankPattern, S.isMaxLength(
   })
 
 export type TraitPrelude = typeof TraitPrelude.Type
-export const TraitPrelude = S.toCodecArrayFromSingle(S.NonEmptyArray(TraitPreludeStep)).annotate({
+export const TraitPrelude = S.NonEmptyArray(TraitPreludeStep).pipe(S.toCodecArrayFromSingle).annotate({
   description:
     "Steps to be carried out by subagents before trait evaluation. One step can be written on its own in place of a list of one."
 })
