@@ -1,5 +1,6 @@
 import { Schema as S } from "effect"
 
+import { TraitAnchors } from "./TraitAnchors.ts"
 import { TraitAssertion } from "./TraitAssertion.ts"
 import { TraitBody } from "./TraitBody.ts"
 import { TraitMatch } from "./TraitMatch.ts"
@@ -8,6 +9,7 @@ import { TraitPrelude } from "./TraitPrelude.ts"
 import { TraitPurpose } from "./TraitPurpose.ts"
 import { TraitSubject } from "./TraitSubject.ts"
 
+export * from "./TraitAnchors.ts"
 export * from "./TraitAssertion.ts"
 export * from "./TraitBody.ts"
 export * from "./TraitMatch.ts"
@@ -16,7 +18,7 @@ export * from "./TraitPrelude.ts"
 export * from "./TraitPurpose.ts"
 export * from "./TraitSubject.ts"
 
-/** A static trait definition with optional subject, match, assertion, prelude, and supporting body. */
+/** A static trait definition with optional subject, match, anchors, assertion, prelude, and supporting body. */
 export type Trait = typeof Trait.Type
 export const Trait = S.Struct({
   /** A descriptive kebab-case trait name without a redundant trait- prefix. */
@@ -27,6 +29,11 @@ export const Trait = S.Struct({
   match: TraitMatch.annotateKey({
     description:
       "The files the trait can apply to, as one glob pattern or a list of them; every file when omitted. A file that none of them matches is not checked against the trait at all, which costs nothing, where the subject is judged by a model."
+  }).pipe(S.optionalKey),
+  /** Text that what the trait applies to always contains, as one anchor or a list of them; none when omitted. A segment that contains none of them is not checked against the trait at all, and nor is a file, for a trait with a prelude, which is checked against the whole file. Like match, this costs nothing, where the subject is judged by a model. */
+  anchors: TraitAnchors.annotateKey({
+    description:
+      "Text that what the trait applies to always contains, as one anchor or a list of them; none when omitted. A segment that contains none of them is not checked against the trait at all, and nor is a file, for a trait with a prelude, which is checked against the whole file. Like match, this costs nothing, where the subject is judged by a model."
   }).pipe(S.optionalKey),
   /** The assertion to assess; omitted for guidance-only traits that produce no assertion assessment. */
   assertion: TraitAssertion.annotateKey({
@@ -44,5 +51,6 @@ export const Trait = S.Struct({
     description: "Supporting context from the trait's Markdown body, such as examples, not hidden requirements."
   }).pipe(S.optionalKey)
 }).annotate({
-  description: "A static trait definition with optional subject, match, assertion, prelude, and supporting body."
+  description:
+    "A static trait definition with optional subject, match, anchors, assertion, prelude, and supporting body."
 })
