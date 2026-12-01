@@ -1,4 +1,4 @@
-import { type Effect, pipe, Schema as S, String } from "effect"
+import { type Effect, Function, pipe, Schema as S, String } from "effect"
 
 import { InputRange, whyInvalidTarget } from "./InputRange.ts"
 import { InputSource } from "./InputSource.ts"
@@ -34,11 +34,14 @@ export const Input = S.Struct({
 const decodeInput = S.decodeUnknownEffect(S.toType(Input))
 
 /** Validates a range against its source and constructs the input. */
-export const select = (
-  version: Input["version"],
-  source: InputSource,
-  range: InputRange
-): Effect.Effect<Input, S.SchemaError> => decodeInput({ version, source, range })
+export const select: {
+  (source: InputSource, range: InputRange): (version: Input["version"]) => Effect.Effect<Input, S.SchemaError>
+  (version: Input["version"], source: InputSource, range: InputRange): Effect.Effect<Input, S.SchemaError>
+} = Function.dual(
+  3,
+  (version: Input["version"], source: InputSource, range: InputRange): Effect.Effect<Input, S.SchemaError> =>
+    decodeInput({ version, source, range })
+)
 
 /** Selected target text; the input must already satisfy the Input schema. */
 export const targetText = (input: Input): string =>
