@@ -53,7 +53,7 @@ const extensionOf = (path: string) => {
 
 const formatCount = (count: number) => count.toLocaleString("en-US")
 
-/** A short account of how the project's files are laid out: how many there are, of which kinds, and how many are under each of its largest directories, up to three levels down. */
+/** A short account of how the project's files are laid out: how many there are, of which kinds, and how many are under each of its largest directories, up to four levels down. */
 export const layoutOf = (paths: ReadonlyArray<string>): string => {
   const extensions = pipe(
     countsOf(Array.map(paths, extensionOf)),
@@ -65,7 +65,7 @@ export const layoutOf = (paths: ReadonlyArray<string>): string => {
     paths,
     Array.flatMap((path) => {
       const parts = Array.dropRight(String.split(path, "/"), 1)
-      return Array.makeBy(Number.min(parts.length, 3), (depth) => `${Array.join(Array.take(parts, depth + 1), "/")}/`)
+      return Array.makeBy(Number.min(parts.length, 4), (depth) => `${Array.join(Array.take(parts, depth + 1), "/")}/`)
     }),
     countsOf,
     Array.take(directoriesShown),
