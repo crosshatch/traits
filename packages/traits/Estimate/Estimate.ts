@@ -47,7 +47,7 @@ const planningAgent: Prelude.PreludeAgentService = {
   carryOut: () => Effect.succeed({ found: "What the prelude would find." })
 }
 
-/** Works out what a run would cost without asking the model anything, so it needs no model. Answers remembered from earlier runs count as they would in the run, and nothing is added to them. */
+/** Works out what a run would cost without asking the model anything, so it needs no model. A similarity gate, when one is provided, leaves out subject questions as it would in the run. Answers remembered from earlier runs count as they would in the run, and nothing is added to them. */
 export const estimate = Effect.fn("Estimate.estimate")(function* <R = never>(options: {
   readonly files: TraitRun.Files
   /** How the files are divided into the segments that are checked on their own, as a run would get it ready. Every file is checked whole when omitted. */
@@ -90,8 +90,8 @@ const count = (value: number) => new Intl.NumberFormat("en-US").format(value)
 
 /** What a run would cost at the least and at the most, and what those two mean. */
 export const format = (estimate: typeof Estimate.Encoded): string => {
-  const bound = ({ inputTokens, preludeTasks, remembered, requests }: typeof ExpectedUsage.Encoded) =>
-    `${count(requests)} requests, about ${count(inputTokens)} tokens in, ${preludeTasks > 0 ? `${count(preludeTasks)} prelude tasks for the agent, ` : ""}${count(remembered)} answers remembered from earlier runs`
+  const bound = ({ dissimilar, inputTokens, preludeTasks, remembered, requests }: typeof ExpectedUsage.Encoded) =>
+    `${count(requests)} requests, about ${count(inputTokens)} tokens in, ${preludeTasks > 0 ? `${count(preludeTasks)} prelude tasks for the agent, ` : ""}${count(remembered)} answers remembered from earlier runs${dissimilar === undefined ? "" : `, ${count(dissimilar)} subject questions left unasked by the similarity gate`}`
   return Array.join(
     [
       `Would check ${count(estimate.files)} files against ${estimate.traits.length} traits${estimate.skipped > 0 ? `, and skip ${count(estimate.skipped)} files for holding no text` : ""}.`,

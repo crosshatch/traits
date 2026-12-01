@@ -1,4 +1,4 @@
-import { Array, Effect, Order, pipe, Record, Ref, Schema as S, String } from "effect"
+import { Array, Effect, Option, Order, pipe, Record, Ref, Schema as S, String } from "effect"
 
 import * as Input from "../Input/Input.ts"
 import { type InputRange, whyInvalidTarget } from "../Input/InputRange.ts"
@@ -15,6 +15,7 @@ import * as Evidence from "./Evidence.ts"
 import { Outcome } from "./Outcome.ts"
 import * as Prelude from "./Prelude.ts"
 import type { QuestionId } from "./QuestionId.ts"
+import { SimilarityGate } from "./SimilarityGate.ts"
 import * as SubjectQuestion from "./SubjectQuestion.ts"
 import { addUsage, noUsage } from "./Usage.ts"
 
@@ -128,16 +129,24 @@ export const candidatesOf = Effect.fnUntraced(function* (traits: ReadonlyArray<R
   return Array.flatten(candidates)
 })
 
-/** Asks which candidates' subjects the evidence matches. */
+/** Asks which candidates' subjects the evidence matches. With a similarity gate, subjects too unlike the evidence are found not to match without asking. */
 const match = Effect.fnUntraced(function* (candidates: ReadonlyArray<Candidate>, evidence: Evidence.Evidence) {
   const withSubject = Array.flatMap(candidates, (candidate) =>
     candidate.subject === undefined ? [] : [{ candidate, subject: candidate.subject }]
   )
   // Traits with the same subject share its question, which is asked once.
+  const subjects = Record.fromEntries(Array.map(withSubject, ({ subject }) => [subject.id, subject.question]))
+  const gate = yield* Effect.serviceOption(SimilarityGate)
+  const dissimilar =
+    Option.isNone(gate) || Record.isEmptyRecord(subjects) ? {} : yield* gate.value.dissimilar({ subjects, evidence })
   const { outcome, usage } = yield* ask({
-    questions: Record.fromEntries(Array.map(withSubject, ({ subject }) => [subject.id, subject.question])),
+    questions: Record.fromEntries(
+      Array.flatMap(withSubject, ({ subject }) =>
+        Record.has(dissimilar, subject.id) ? [] : [[subject.id, subject.question] as const]
+      )
+    ),
     key: SubjectQuestion.keyOf(evidence),
-    request: (subjects) => SubjectQuestion.match({ subjects, evidence })
+    request: (asked) => SubjectQuestion.match({ subjects: asked, evidence })
   })
   const matched: ReadonlyArray<Matched> = [
     ...pipe(
@@ -145,9 +154,14 @@ const match = Effect.fnUntraced(function* (candidates: ReadonlyArray<Candidate>,
       Array.filter(({ subject }) => subject === undefined),
       Array.map((candidate) => ({ ...candidate, applies: undefined }))
     ),
-    ...Array.map(withSubject, ({ candidate, subject }) => ({ ...candidate, applies: outcome(subject.id) }))
+    ...Array.map(withSubject, ({ candidate, subject }) => {
+      const similarity = dissimilar[subject.id]
+      const applies: Outcome = similarity === undefined ? outcome(subject.id) : { _tag: "Dissimilar", similarity }
+      return { ...candidate, applies }
+    })
   ]
-  return { matched, usage }
+  const gated = Record.size(dissimilar)
+  return { matched, usage: gated === 0 ? usage : addUsage(usage, { ...noUsage, dissimilar: gated }) }
 })
 
 const applies = (threshold: Probability) => (candidate: Matched) =>
