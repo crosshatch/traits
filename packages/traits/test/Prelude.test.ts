@@ -16,9 +16,7 @@ const recordingAgent = Effect.gen(function* () {
   const tasks = yield* Ref.make<ReadonlyArray<Prelude.PreludeTask>>([])
   const agent: Prelude.PreludeAgentService = {
     carryOut: (task) =>
-      Ref.update(tasks, Array.append(task)).pipe(
-        Effect.as({ found: `did ${Array.join(task.steps, "; ")}` })
-      )
+      Ref.update(tasks, Array.append(task)).pipe(Effect.as({ found: `did ${Array.join(task.steps, "; ")}` }))
   }
   return { agent, tasks: Ref.get(tasks) }
 })
@@ -173,7 +171,8 @@ it.effect("counts what the agent reports a task cost, and gives it nothing once 
     })
     const { agent: recording, tasks } = yield* recordingAgent
     const agent: Prelude.PreludeAgentService = {
-      carryOut: (task) => Effect.map(recording.carryOut(task), (reply) => ({ ...reply, cost: 2 }))
+      carryOut: (task) =>
+        Effect.map(recording.carryOut(task), (reply) => ({ ...reply, cost: { dollars: 2, basis: "reported" } }))
     }
     const report = yield* TraitRun.run({
       files: project,
@@ -183,7 +182,12 @@ it.effect("counts what the agent reports a task cost, and gives it nothing once 
     }).pipe(Effect.provide(layer), Effect.provideService(Prelude.PreludeAgent, agent))
     expect((yield* tasks).length).toBe(1)
     // The subjects' request and the first assertion's request, and the one task the agent was given.
-    expect(report.usage).toMatchObject({ requests: 2, preludeTasks: 1, cost: 2.5 })
+    expect(report.usage).toMatchObject({
+      requests: 2,
+      preludeTasks: 1,
+      cost: 2.5,
+      preludeCosts: { reported: 1, priced: 0, unpriced: 0 }
+    })
     expect(report.files[0]?.checks).toMatchObject([
       { verdict: "Holds" },
       { verdict: "NotAssessed", holds: { _tag: "Unanswered", reason: "OverBudget" } }

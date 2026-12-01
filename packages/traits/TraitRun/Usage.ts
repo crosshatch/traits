@@ -20,6 +20,13 @@ export const Usage = S.Struct({
   preludeTasks: S.Int.annotateKey({
     description: "Tasks that the agent that carries out traits' preludes carried out."
   }),
+  /** How what the prelude tasks cost is known, by how many tasks: reported by the agent, priced from the tokens they used, or unpriced; omitted when no task was carried out. */
+  preludeCosts: S.Struct({ reported: S.Int, priced: S.Int, unpriced: S.Int })
+    .annotateKey({
+      description:
+        "How what the prelude tasks cost is known, by how many tasks: reported by the agent, priced from the tokens they used, or unpriced; omitted when no task was carried out."
+    })
+    .pipe(S.optionalKey),
   /** Answers taken from earlier runs instead of asking the model again, which used no tokens. */
   remembered: S.Int.annotateKey({
     description: "Answers taken from earlier runs instead of asking the model again, which used no tokens."
@@ -39,6 +46,19 @@ export const addUsage: {
   outputTokens: a.outputTokens + b.outputTokens,
   ...(a.cost === undefined && b.cost === undefined ? {} : { cost: (a.cost ?? 0) + (b.cost ?? 0) }),
   preludeTasks: a.preludeTasks + b.preludeTasks,
+  ...(a.preludeCosts === undefined
+    ? b.preludeCosts === undefined
+      ? {}
+      : { preludeCosts: b.preludeCosts }
+    : b.preludeCosts === undefined
+      ? { preludeCosts: a.preludeCosts }
+      : {
+          preludeCosts: {
+            reported: a.preludeCosts.reported + b.preludeCosts.reported,
+            priced: a.preludeCosts.priced + b.preludeCosts.priced,
+            unpriced: a.preludeCosts.unpriced + b.preludeCosts.unpriced
+          }
+        }),
   remembered: a.remembered + b.remembered
 }))
 

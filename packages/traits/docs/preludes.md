@@ -27,6 +27,44 @@ the last message. The tokens it used come from the `turn.completed` event. The
 trait is not assessed when Codex exits with an error, does not finish its turn,
 or writes no last message.
 
+## Count what preludes cost
+
+`--stop-after-cost` counts what each prelude task costs. A cost is one of three
+kinds:
+
+- Reported: the agent reports it, as `claude -p` does. On a subscription this is
+  a list-price estimate, not what you pay.
+- Priced from tokens: the agent reports the tokens it used, and Traits prices
+  them at the price of the model named in `model`. Codex reports no cost, so
+  name its model here to count its tasks.
+- Unpriced: neither. A run with a budget cannot keep it, and stops.
+
+Traits reads model prices from
+[LiteLLM's table](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json)
+and keeps them in `traits/.cache/prices.json` for 24 hours. When the table does
+not list the model, Traits fetches it again, at most once a minute. When it
+cannot fetch the table, it uses the copy it kept.
+
+To set a price yourself, add it under `prices`, in US dollars for each million
+tokens. A price set here is used even when the agent reports a cost:
+
+```json
+{
+  "prelude": {
+    "kind": "codex",
+    "command": "codex",
+    "args": ["exec", "--model", "gpt-5.5", "..."],
+    "model": "gpt-5.5",
+    "prices": {
+      "gpt-5.5": { "input": 1.25, "cacheRead": 0.125, "output": 10 }
+    }
+  }
+}
+```
+
+`cacheRead` and `cacheWrite` are the `input` price when you omit them. The run
+report shows how many costs were reported, priced from tokens, or unpriced.
+
 ## Keep the agent read-only
 
 The agent can do what its arguments let it do. Give it only what reading needs,
