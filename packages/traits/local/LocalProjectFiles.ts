@@ -1,3 +1,4 @@
+/* oxlint-disable effecttsgo/experimental-api-usage -- Effect Glob supplies the documented exclusion pattern semantics. */
 import { Array, Effect, FileSystem, Glob, Option, Order, Path, pipe, String } from "effect"
 import type { ChildProcessSpawner } from "effect/process"
 
