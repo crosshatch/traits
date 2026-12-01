@@ -1,17 +1,48 @@
-import { Context, type Effect } from "effect"
+import { Schema as S, type Effect } from "effect"
 
-import type { Revision } from "../Revision.ts"
-import type { RevisionNotFoundError } from "./RevisionNotFoundError.ts"
-import type { SourceUnavailableError } from "./SourceUnavailableError.ts"
-import type { SourceView } from "./SourceView.ts"
+import type { Trait } from "../Trait/Trait.ts"
+import { TraitName } from "../Trait/TraitName.ts"
+import { RelativePath } from "../util/RelativePath.ts"
+import type { JournalRecord } from "./JournalRecord.ts"
+import type { SourceChange } from "./SourceChange.ts"
+import { SourceName } from "./SourceName.ts"
 
-/** One source of traits, which offers its traits to read as it has them now and as they stood at any revision. */
-export class Source extends Context.Service<
-  Source,
-  {
-    /** The traits the source has now. For a directory that is the files as they stand, with any change not yet committed, read afresh each time, so a change shows as soon as it is made. For a repository whose ref is a full commit hash it is that commit. For one that follows a branch or tag it is the commit the source lock gives, and not whatever the branch or tag names by then. */
-    readonly current: SourceView
-    /** The traits as they stood at a revision, which never change. */
-    readonly at: (revision: Revision) => Effect.Effect<SourceView, RevisionNotFoundError | SourceUnavailableError>
+export interface Source {
+  readonly all: Effect.Effect<ReadonlyArray<Trait>, SourceUnavailableError | TraitInvalidError>
+  readonly get: (
+    traitName: TraitName
+  ) => Effect.Effect<Trait, TraitNotFoundError | SourceUnavailableError | TraitInvalidError>
+  readonly journal: (options?: {
+    readonly traitName?: TraitName | undefined
+  }) => Effect.Effect<ReadonlyArray<JournalRecord>, SourceUnavailableError>
+  readonly write?:
+    | ((change: SourceChange) => Effect.Effect<void, TraitNotFoundError | SourceUnavailableError>)
+    | undefined
+}
+
+export class SourceUnavailableError extends S.TaggedError<SourceUnavailableError>()("SourceUnavailableError", {
+  source: SourceName,
+  cause: S.Defect().pipe(S.optionalKey)
+}) {
+  override get message() {
+    return `The trait source ${this.source} could not be reached or read.`
   }
->()("traits/Source") {}
+}
+
+export class TraitInvalidError extends S.TaggedError<TraitInvalidError>()("TraitInvalidError", {
+  source: SourceName,
+  file: RelativePath,
+  issue: S.String
+}) {
+  override get message() {
+    return `The trait file ${this.file} in source ${this.source} does not decode: ${this.issue}`
+  }
+}
+
+export class TraitNotFoundError extends S.TaggedError<TraitNotFoundError>()("TraitNotFoundError", {
+  traitName: TraitName
+}) {
+  override get message() {
+    return `There is no trait named ${this.traitName}.`
+  }
+}

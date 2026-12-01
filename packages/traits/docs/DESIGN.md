@@ -3,30 +3,29 @@
 A concise overview of the modules and context services the traits system needs,
 and what each is responsible for.
 
-This is the target layout. The code in this package still uses earlier names
-(`TraitStore/`, `TraitResolution/`, `TraitSelection/`, `TraitRun/`) and covers
-only part of it. Nothing is implemented yet; there are no layers. Method lists
-are indicative, not exact signatures.
+This is the target layout. The code in this package covers `Trait/`, `Git/`
+and `Source/` as schemas and service contracts, and the rest is not written.
+There are no layers yet. Method lists are indicative, not exact signatures.
 
 ## Layout
 
 ```
-Trait/                 The trait schema and the schema of each field.
+Trait/                 The trait schema and the schema of each field, and
+                       what refers to a trait's content: TraitDigest, and
+                       TraitPin, a name with a digest.
 Segment/               Segmentation names and descriptions, the segments of an
                        input, and the registry of deterministic segmenters.
 Input/                 What is checked: text with a location, its ranges, and
                        which ranges changed.
 Git/                   What names a Git repository and the commits in it: a
                        repository URL, a branch or tag, and a full commit hash.
-Sources.ts             The registry of the sources a profile has.
 Source/
-  Source          A source of traits, which offers views of them: the
-                       current one, and one for any revision.
-  SourceView           A source's traits in one state, to read, with the
-                       journal of the changes agents made and the test cases
-                       kept next to each trait.
-  SourceWriter    What changes a source's current traits, for a source
-                       that takes changes.
+  Sources              The sources a profile has, by name. A source is a value
+                       the registry hands out, not a service of its own.
+  Source               One source's traits as they are now, to read, with the
+                       journal of the changes agents made, the test cases
+                       kept next to each trait, and, for a source that takes
+                       changes, a way to write one. Also its errors.
   SourceLocation       Where a source's traits are kept: a local directory, or
                        a Git repository at a branch, tag, or commit.
   SourceDeclarations   The sources a profile declares, by name, each as its
@@ -36,8 +35,8 @@ Source/
   SourceLock           The exact commit each source that follows a branch or
                        tag is read at, with what it was resolved from, kept
                        beside the declarations.
-  Revision             One committed state of a source's traits.
-  SourceChange         A change to a source's traits, as one or more operations.
+  SourceChange         A change to a source's traits, as one or more
+                       operations that touch disjoint traits.
   JournalRecord        What one operation an agent made did and why: the traits it
                        drew on and the traits it left, each by name and digest.
                        Kept with the source, one record per operation.
@@ -47,9 +46,6 @@ Resolution/            Working out which traits are in force: the narrowest
                        scope wins, across kept and supplied sources.
 Proposal/              A candidate trait drawn from feedback, before it is
                        reconciled with the traits in force.
-ReconciliationPlan/    The plan for bringing in a trait that overlaps existing
-                       ones: writes and removals that split old traits down to the scope
-                       they still need.
 Decisions              The questions put to the model (does the subject apply,
                        does the assertion hold), and the keys and IDs their
                        answers are stored under.
@@ -151,26 +147,30 @@ The lock holds only which commit each source is read at. Which content a trait
 had is said by its digest, wherever that is recorded, and a run's report keeps
 the commit it read, since the lock moves on.
 
-### `Source` and `SourceWriter`
+### `Source`
 
 A source is a set of files: its traits, and its journal beside them. The local
 directory is the default source; checkouts of GitHub and Cloudflare Artifacts
-repositories are the first remote backends. A source in a repository also has
-revisions, one for each commit. Committing, pushing and merging are the
-repository's own flow and are not part of this spec.
+repositories are the first remote backends. Committing, pushing and merging are
+the repository's own flow and are not part of this spec. A source is a plain
+value, found by name through `Sources`, and each backend builds its own.
 
-- `Source`: offers its traits to read in one state at a time, as a view.
-  `current` is the traits the source has now: for a directory, the files as
+- `all`, `get`: the traits the source has now. For a directory, the files as
   they stand, with any change not yet committed; for a repository whose ref is
-  a full commit hash, that commit; and for one that follows a branch or tag, the commit its
-  lock entry gives. `at` is the traits as they stood at a
-  revision. A view has `all`, `get` for its traits, and `journal` for the
-  records of the changes agents made, optionally only those that touched one
-  trait. Nothing read from a view names a revision. The test cases kept next to
-  each trait are also read here.
-- `SourceWriter`: `write`, which makes a change to the current traits,
-  all or nothing. A revision is never written to. It commits nothing and returns nothing: the change
-  becomes a revision when the files are next committed.
+  a full commit hash, that commit; and for one that follows a branch or tag,
+  the commit its lock entry gives. A file that does not decode fails the read
+  with `TraitInvalidError`, naming the file and what failed.
+- `journal`: the records of the changes agents made, optionally only those that
+  touched one trait.
+- The test cases kept next to each trait are also read here.
+- `write`, present only on a source that takes changes: makes a change to the
+  current traits, all or nothing. It commits nothing and returns nothing: the
+  change becomes part of a commit when the files are next committed.
+
+There is no way to read a source as it stood at an earlier commit. What a run
+read is recorded by commit and trait digest, and the journal links changes by
+digest, so history is found by content. A way to read at a revision can be
+added when something needs it.
 
 A change is one or more operations. Each operation has the traits to put, the
 traits to remove, and a note saying what it does and why. A change is made as a
@@ -210,12 +210,19 @@ segmentation name differently.
 ### `Reconciler`
 
 - `reconcile`: given a proposed trait and the traits in force, returns a
-  `ReconciliationPlan`.
+  `SourceChange`.
 
-The plan is inert data: operations, each with the traits to write, the traits
-to remove, and the reasoning, which becomes the operation's note. Approving a plan is
-up to each client and is not part of this spec. An approved plan is applied
-through `SourceWriter.write`.
+The change is inert data: operations, each with the traits to put, the traits
+to remove, and the reasoning, which becomes the operation's note. There is no
+separate plan type. Its operations touch disjoint traits, so each can be
+approved or declined on its own, and the approved ones form the change that is
+applied through the source's `write`.
+
+Approval is up to each client. Over MCP, each operation is shown to the user as
+an elicitation, as text of its note and its puts and removes with accept or
+decline. Where the client does not support elicitation, the server hands the
+whole change back to the calling agent to put to the user, and saves it only
+with the reviewed content and the user's decision.
 
 ### `Runs`
 
@@ -282,9 +289,9 @@ missing, when the client carries out no preludes, or when a prelude fails.
 ### Introducing a trait
 
 1. Feedback becomes a `Proposal`.
-2. The `Reconciler` turns it into a `ReconciliationPlan`.
-3. The client gets the plan approved in whatever way suits it.
-4. The plan's changes are written.
+2. The `Reconciler` turns it into a `SourceChange`.
+3. The client gets each operation approved in whatever way suits it.
+4. The approved operations are written.
 
 ### In a pull request
 

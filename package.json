@@ -11,8 +11,7 @@
     "build": "tsc -b tsconfig.json",
     "build:cli": "vp -C packages/traits pack",
     "check": "effect-tsgo vp check && pnpm build && pnpm test",
-    "test": "vp test run",
-    "traits": "./packages/traits/_scratch/main.ts"
+    "test": "vp test run"
   },
   "devDependencies": {
     "@alchemy.run/cloudflare": "catalog:",
