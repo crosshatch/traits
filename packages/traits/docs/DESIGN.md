@@ -19,13 +19,13 @@ Input/                 What is checked: text with a location, its ranges, and
 Git/                   What names a Git repository and the commits in it: a
                        repository URL, a branch or tag, and a full commit hash.
 Sources.ts             The registry of the sources a profile has.
-TraitSource/
-  TraitSource          A source of traits, which offers views of them: the
+Source/
+  Source          A source of traits, which offers views of them: the
                        current one, and one for any revision.
-  TraitView            A source's traits in one state, to read, with the
+  SourceView           A source's traits in one state, to read, with the
                        journal of the changes agents made and the test cases
                        kept next to each trait.
-  TraitSourceWriter    What changes a source's current traits, for a source
+  SourceWriter    What changes a source's current traits, for a source
                        that takes changes.
   SourceLocation       Where a source's traits are kept: a local directory, or
                        a Git repository at a branch, tag, or commit.
@@ -151,7 +151,7 @@ The lock holds only which commit each source is read at. Which content a trait
 had is said by its digest, wherever that is recorded, and a run's report keeps
 the commit it read, since the lock moves on.
 
-### `TraitSource` and `TraitSourceWriter`
+### `Source` and `SourceWriter`
 
 A source is a set of files: its traits, and its journal beside them. The local
 directory is the default source; checkouts of GitHub and Cloudflare Artifacts
@@ -159,7 +159,7 @@ repositories are the first remote backends. A source in a repository also has
 revisions, one for each commit. Committing, pushing and merging are the
 repository's own flow and are not part of this spec.
 
-- `TraitSource`: offers its traits to read in one state at a time, as a view.
+- `Source`: offers its traits to read in one state at a time, as a view.
   `current` is the traits the source has now: for a directory, the files as
   they stand, with any change not yet committed; for a repository whose ref is
   a full commit hash, that commit; and for one that follows a branch or tag, the commit its
@@ -168,7 +168,7 @@ repository's own flow and are not part of this spec.
   records of the changes agents made, optionally only those that touched one
   trait. Nothing read from a view names a revision. The test cases kept next to
   each trait are also read here.
-- `TraitSourceWriter`: `write`, which makes a change to the current traits,
+- `SourceWriter`: `write`, which makes a change to the current traits,
   all or nothing. A revision is never written to. It commits nothing and returns nothing: the change
   becomes a revision when the files are next committed.
 
@@ -215,7 +215,7 @@ segmentation name differently.
 The plan is inert data: operations, each with the traits to write, the traits
 to remove, and the reasoning, which becomes the operation's note. Approving a plan is
 up to each client and is not part of this spec. An approved plan is applied
-through `TraitSourceWriter.write`.
+through `SourceWriter.write`.
 
 ### `Runs`
 

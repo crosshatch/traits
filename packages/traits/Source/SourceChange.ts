@@ -1,8 +1,8 @@
 import { Schema as S, Array, flow } from "effect"
 
 import { JournalNote } from "./JournalRecord.ts"
-import { Trait } from "./Trait/Trait.ts"
-import { TraitName } from "./Trait/TraitName.ts"
+import { Trait } from "../Trait/Trait.ts"
+import { TraitName } from "../Trait/TraitName.ts"
 
 const note = JournalNote.annotateKey({
   description: "What the operation does and why. It becomes the note of the journal record the source keeps for it."

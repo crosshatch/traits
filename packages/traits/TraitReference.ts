@@ -1,6 +1,6 @@
 import { Schema as S } from "effect"
 
-import { SourceName } from "./SourceName.ts"
+import { SourceName } from "./Source/SourceName.ts"
 import { TraitName } from "./Trait/TraitName.ts"
 
 export type TraitReference = typeof TraitReference.Type

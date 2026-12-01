@@ -1,6 +1,6 @@
 import { Schema as S } from "effect"
 
-import { isKebabCasePattern } from "./util/checks/isKebabCasePattern.ts"
+import { isKebabCasePattern } from "../util/checks/isKebabCasePattern.ts"
 
 export type SourceName = typeof SourceName.Type
 export const SourceName = S.String.check(isKebabCasePattern, S.isMaxLength(200))

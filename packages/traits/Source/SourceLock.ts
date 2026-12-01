@@ -1,8 +1,8 @@
 import { Schema as S } from "effect"
 
-import { GitCommitHash } from "./Git/GitCommitHash.ts"
-import { GitRef } from "./Git/GitRef.ts"
-import { GitUrl } from "./Git/GitUrl.ts"
+import { GitCommitHash } from "../Git/GitCommitHash.ts"
+import { GitRef } from "../Git/GitRef.ts"
+import { GitUrl } from "../Git/GitUrl.ts"
 import { SourceName } from "./SourceName.ts"
 
 export type SourceLockEntry = typeof SourceLockEntry.Type
