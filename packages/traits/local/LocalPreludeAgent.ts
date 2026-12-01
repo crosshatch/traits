@@ -20,35 +20,37 @@ const replyOf = (printed: string): Prelude.PreludeReply =>
     onSome: (priced) => ({ found: String.trim(priced.result), cost: priced.total_cost_usd })
   })
 
-/** An agent that carries out each task by running the configured command from the workspace root, with the task's instructions as its last argument. What it prints is what the task found, unless it prints what it found with what it cost, as claude -p --output-format json does; a command that fails, finds nothing, or runs past its time leaves the trait not assessed. */
-export const make = Effect.fnUntraced(function* (configuration: PreludeAgentConfiguration) {
+/** Runs the configured agent from the workspace root, with these instructions as its last argument, and returns what it printed, or what it found with what it cost when it prints that, as claude -p --output-format json does. A command that fails, prints nothing, or runs past its time fails with why. */
+export const ask = Effect.fnUntraced(function* (configuration: PreludeAgentConfiguration) {
   const paths = yield* LocalPaths
   const services = yield* Effect.context<Effect.Services<ReturnType<typeof runProcess>>>()
-  const fail = (task: Prelude.PreludeTask, reason: string) =>
-    Prelude.PreludeError.make({ traitName: task.trait.name, reason: pipe(reason, String.slice(0, reasonLength)) })
+  return (instructions: string): Effect.Effect<Prelude.PreludeReply, string> =>
+    runProcess({ command: configuration.command, args: [...configuration.args, instructions], cwd: paths.root }).pipe(
+      Effect.provideContext(services),
+      Effect.mapError((error) => error.message),
+      Effect.timeoutOrElse({
+        duration: Duration.seconds(configuration.timeoutSeconds),
+        orElse: () => Effect.fail(`The agent took longer than ${configuration.timeoutSeconds} seconds.`)
+      }),
+      Effect.flatMap(({ exitCode, stderr, stdout }) => {
+        const printed = String.trim(stdout)
+        if (exitCode !== 0) {
+          return Effect.fail(`The agent exited with ${exitCode}: ${String.trim(stderr) || printed}`)
+        }
+        const reply = replyOf(printed)
+        return String.isEmpty(reply.found) ? Effect.fail("The agent found nothing to report.") : Effect.succeed(reply)
+      }),
+      Effect.mapError((reason) => pipe(reason, String.slice(0, reasonLength)))
+    )
+})
+
+/** An agent that carries out each task by running the configured command from the workspace root, with the task's instructions as its last argument. What it prints is what the task found, unless it prints what it found with what it cost, as claude -p --output-format json does; a command that fails, finds nothing, or runs past its time leaves the trait not assessed. */
+export const make = Effect.fnUntraced(function* (configuration: PreludeAgentConfiguration) {
+  const agent = yield* ask(configuration)
   return {
     carryOut: (task) =>
-      runProcess({
-        command: configuration.command,
-        args: [...configuration.args, Prelude.instructions(task)],
-        cwd: paths.root
-      }).pipe(
-        Effect.provideContext(services),
-        Effect.mapError((error) => fail(task, error.message)),
-        Effect.timeoutOrElse({
-          duration: Duration.seconds(configuration.timeoutSeconds),
-          orElse: () => Effect.fail(fail(task, `The agent took longer than ${configuration.timeoutSeconds} seconds.`))
-        }),
-        Effect.flatMap(({ exitCode, stderr, stdout }) => {
-          const printed = String.trim(stdout)
-          if (exitCode !== 0) {
-            return Effect.fail(fail(task, `The agent exited with ${exitCode}: ${String.trim(stderr) || printed}`))
-          }
-          const reply = replyOf(printed)
-          return String.isEmpty(reply.found)
-            ? Effect.fail(fail(task, "The agent found nothing to report."))
-            : Effect.succeed(reply)
-        }),
+      agent(Prelude.instructions(task)).pipe(
+        Effect.mapError((reason) => Prelude.PreludeError.make({ traitName: task.trait.name, reason })),
         Effect.tap(({ found }) => Effect.logDebug(`Prelude of ${task.trait.name} for ${task.file} found:\n${found}`))
       )
   } satisfies Prelude.PreludeAgentService
