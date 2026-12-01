@@ -75,6 +75,8 @@ interface Candidate {
   readonly assertion: Identified<AssertionQuestion.TraitAssertionWithContext>
   /** The trait, whose prelude, when it has one, an agent carries out before its assertion is asked about. */
   readonly trait: Trait
+  /** Whether the model is shown where the file lives when it judges the trait. */
+  readonly showsLocation: boolean
 }
 
 /** A candidate with whether what was checked matched its subject; a candidate with no subject has nothing to match and applies to everything. */
@@ -88,8 +90,8 @@ interface Positioned {
   readonly check: TraitCheck
 }
 
-/** The traits that have an assertion to check. A trait with no assertion has nothing to check and is left out. */
-export const candidatesOf = Effect.fnUntraced(function* (traits: ReadonlyArray<ResolvedTrait>) {
+/** The traits that have an assertion to check, each shown where the file lives as it says, or as the location setting says for a trait that does not. A trait with no assertion has nothing to check and is left out. */
+export const candidatesOf = Effect.fnUntraced(function* (traits: ReadonlyArray<ResolvedTrait>, location: boolean) {
   const candidates = yield* Effect.forEach(
     traits,
     Effect.fnUntraced(function* ({ reference, trait }, position) {
@@ -119,7 +121,8 @@ export const candidatesOf = Effect.fnUntraced(function* (traits: ReadonlyArray<R
         reference,
         matchesFile: trait.match === undefined ? () => true : matchesFile(trait.match),
         ...questions,
-        trait
+        trait,
+        showsLocation: trait.location ?? location
       }
       return [candidate]
     }),
@@ -234,16 +237,16 @@ const assertPrepared = Effect.fnUntraced(function* (options: {
   return { checks: assessed.checks, usage: addUsage(assessed.usage, preludeUsage) }
 })
 
-/** Checks one input against candidates: which of their subjects it matches, then whether the assertions of those hold for it. A candidate with a prelude has it carried out first, only once it is found to apply, and its assertion is asked about with what the prelude found. The checks say nothing of where in its file the input is, which is for whoever knows that to add. */
-const check = Effect.fnUntraced(function* (options: {
+/** Checks evidence against candidates: which of their subjects it matches, then whether the assertions of those hold for it. A candidate with a prelude has it carried out first, only once it is found to apply, and its assertion is asked about with what the prelude found. */
+const checkEvidence = Effect.fnUntraced(function* (options: {
   readonly candidates: ReadonlyArray<Candidate>
-  readonly input: Input.Input
-  readonly root: URL
+  readonly evidence: Evidence.Evidence
+  /** Where the file lives, which a prelude is told even when the model is not. */
+  readonly file: string
   readonly threshold: Probability
 }) {
-  const { threshold } = options
+  const { evidence, threshold } = options
   // Both questions are about the same evidence, and what they are answered is remembered by it.
-  const evidence = Evidence.fromInput(options.input, options.root)
   const matches = yield* match(options.candidates, evidence)
   const applicable = Array.filter(matches.matched, applies(threshold))
   const plain = Array.filter(applicable, (candidate) => candidate.trait.prelude === undefined)
@@ -251,7 +254,7 @@ const check = Effect.fnUntraced(function* (options: {
   const assessed = yield* assert({ applicable: plain, evidence, threshold })
   const preparedAssessed = yield* Effect.forEach(
     prepared,
-    (candidate) => assertPrepared({ candidate, evidence, file: evidence.location, threshold }),
+    (candidate) => assertPrepared({ candidate, evidence, file: options.file, threshold }),
     { concurrency: 1 }
   )
   return {
@@ -263,6 +266,33 @@ const check = Effect.fnUntraced(function* (options: {
     usage: Array.reduce(preparedAssessed, addUsage(matches.usage, assessed.usage), (total, { usage }) =>
       addUsage(total, usage)
     )
+  }
+})
+
+/** Checks one input against candidates. Those shown where the file lives are asked about the input with its location, and the rest about its text alone, so that what they are answered is remembered by the text and found again when the file is renamed or moved. The checks say nothing of where in its file the input is, which is for whoever knows that to add. */
+const check = Effect.fnUntraced(function* (options: {
+  readonly candidates: ReadonlyArray<Candidate>
+  readonly input: Input.Input
+  readonly root: URL
+  readonly threshold: Probability
+}) {
+  const { threshold } = options
+  const located = Evidence.fromInput(options.input, options.root)
+  const file = Evidence.location(options.input.source.uri, options.root)
+  const checked = yield* Effect.forEach(
+    [
+      { candidates: Array.filter(options.candidates, (candidate) => candidate.showsLocation), evidence: located },
+      {
+        candidates: Array.filter(options.candidates, (candidate) => !candidate.showsLocation),
+        evidence: Evidence.withoutLocation(located)
+      }
+    ],
+    ({ candidates, evidence }) => checkEvidence({ candidates, evidence, file, threshold }),
+    { concurrency: 1 }
+  )
+  return {
+    checks: Array.flatMap(checked, ({ checks }) => checks),
+    usage: Array.reduce(checked, noUsage, (total, { usage }) => addUsage(total, usage))
   }
 })
 
@@ -282,8 +312,10 @@ export const checkInput = Effect.fn("TraitRun.checkInput")(function* (options: {
   readonly root: URL
   /** The probability, from 0 to 1, at or above which a trait applies, and below which its assertion counts as violated. */
   readonly threshold: Probability
+  /** Whether the model is shown where each file lives for a trait that does not say; true when omitted. */
+  readonly location?: boolean | undefined
 }) {
-  const candidates = yield* candidatesOf(options.traits)
+  const candidates = yield* candidatesOf(options.traits, options.location ?? true)
   const { checks, usage } = yield* check({
     candidates,
     input: options.input,

@@ -45,13 +45,15 @@ export const run = Effect.fn("TraitRun.run")(function* <R = never>(options: {
   readonly threshold: Probability
   /** What the run may cost before it asks nothing more; no limit when omitted. Once what the responses report has reached it, what is left is unanswered, and a later run picks up from the answers this one was given. */
   readonly stopAfter?: Budget.Budget | undefined
+  /** Whether the model is shown where each file lives for a trait that does not say; true when omitted. */
+  readonly location?: boolean | undefined
 }) {
   const { files, threshold } = options
   const segment = options.segmentation === undefined ? whole : yield* options.segmentation
   const spending = options.stopAfter === undefined ? undefined : yield* Budget.spendingOf(options.stopAfter)
   const traits = yield* ResolvedTrait.fromSelections(options.selections)
   // Worked out once for the run, since every file is checked against the same traits.
-  const candidates = yield* candidatesOf(traits)
+  const candidates = yield* candidatesOf(traits, options.location ?? true)
   const paths = yield* files.paths
   const results = yield* Effect.forEach(
     paths,

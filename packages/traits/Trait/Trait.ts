@@ -16,7 +16,7 @@ export * from "./TraitPrelude.ts"
 export * from "./TraitPurpose.ts"
 export * from "./TraitSubject.ts"
 
-/** A static trait definition with optional subject, match, assertion, prelude, and supporting body. */
+/** A static trait definition with optional subject, match, location, assertion, prelude, and supporting body. */
 export type Trait = typeof Trait.Type
 export const Trait = S.Struct({
   /** A descriptive kebab-case trait name without a redundant trait- prefix. */
@@ -27,6 +27,11 @@ export const Trait = S.Struct({
   match: TraitMatch.annotateKey({
     description:
       "The files the trait can apply to, as one glob pattern or a list of them; every file when omitted. A file that none of them matches is not checked against the trait at all, which costs nothing, where the subject is judged by a model."
+  }).pipe(S.optionalKey),
+  /** Whether the model is shown where the file lives, its path relative to the workspace root, when it judges this trait: needed by a trait about where code is kept or what files are named. The workspace's location setting decides when omitted. Answers the model gives without the location are remembered by the text alone, so they are reused when a file is renamed or moved. */
+  location: S.Boolean.annotateKey({
+    description:
+      "Whether the model is shown where the file lives, its path relative to the workspace root, when it judges this trait: needed by a trait about where code is kept or what files are named. The workspace's location setting decides when omitted. Answers the model gives without the location are remembered by the text alone, so they are reused when a file is renamed or moved."
   }).pipe(S.optionalKey),
   /** The assertion to assess; omitted for guidance-only traits that produce no assertion assessment. */
   assertion: TraitAssertion.annotateKey({
@@ -44,5 +49,6 @@ export const Trait = S.Struct({
     description: "Supporting context from the trait's Markdown body, such as examples, not hidden requirements."
   }).pipe(S.optionalKey)
 }).annotate({
-  description: "A static trait definition with optional subject, match, assertion, prelude, and supporting body."
+  description:
+    "A static trait definition with optional subject, match, location, assertion, prelude, and supporting body."
 })

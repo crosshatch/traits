@@ -45,6 +45,11 @@ export const TraitsConfig = S.Struct({
         "How files are divided into the segments that are checked on their own, as rules tried in order, the first whose pattern matches a file deciding; none when omitted. Files no rule matches are divided by the built-in rules: JavaScript and TypeScript files by typescript, and every other file kept whole."
     })
     .pipe(S.withDecodingDefaultKey(Effect.succeed([]))),
+  /** Whether the model is shown where each file lives, its path relative to the workspace root, for a trait that does not say; true when omitted. Answers the model gives without the location are remembered by the text alone, so they are reused when a file is renamed or moved; a trait about where code is kept or what files are named says location: true. */
+  location: S.Boolean.annotateKey({
+    description:
+      "Whether the model is shown where each file lives, its path relative to the workspace root, for a trait that does not say; true when omitted. Answers the model gives without the location are remembered by the text alone, so they are reused when a file is renamed or moved; a trait about where code is kept or what files are named says location: true."
+  }).pipe(S.withDecodingDefaultKey(Effect.succeed(true))),
   /** Glob patterns, relative to the workspace root, for project files to skip, such as lockfiles or large generated assets; none when omitted. They are written as a trait's match patterns are: * matches within one name, ** across directories, and {a,b} either alternative. */
   exclude: S.Array(S.NonEmptyString)
     .annotateKey({

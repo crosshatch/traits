@@ -32,6 +32,7 @@ export const trait = (fields: {
   readonly assertion?: string
   readonly body?: string
   readonly prelude?: typeof TraitPrelude.Type
+  readonly location?: boolean
 }): Trait => ({
   name: TraitName.make(fields.name),
   purpose: TraitPurpose.make("Why it matters."),
@@ -39,7 +40,8 @@ export const trait = (fields: {
   ...(fields.match === undefined ? {} : { match: matchOf(fields.match) }),
   ...(fields.assertion === undefined ? {} : { assertion: TraitAssertion.make(fields.assertion) }),
   ...(fields.body === undefined ? {} : { body: TraitBody.make(fields.body) }),
-  ...(fields.prelude === undefined ? {} : { prelude: fields.prelude })
+  ...(fields.prelude === undefined ? {} : { prelude: fields.prelude }),
+  ...(fields.location === undefined ? {} : { location: fields.location })
 })
 
 /** A collection holding these traits. */
@@ -81,6 +83,8 @@ export const workspace = Effect.fn("workspace")(function* (options: {
   readonly fails?: (questions: ReadonlyArray<Question>) => boolean
 }) {
   const requests = yield* Ref.make<ReadonlyArray<ReadonlyArray<Question>>>([])
+  // Where the file lives, as each request showed it to the model; none for a request that did not.
+  const locations = yield* Ref.make<ReadonlyArray<string | undefined>>([])
   const model = yield* DecisionModel.make({
     supportsImages: false,
     decide: Effect.fnUntraced(function* (request) {
@@ -88,6 +92,8 @@ export const workspace = Effect.fn("workspace")(function* (options: {
       const state = Predicate.isObject(request.state) ? request.state : {}
       const shown = Predicate.isObject(state["evidence"]) ? state["evidence"] : state["content"]
       const target = Predicate.isObject(shown) ? globalThis.String(shown["target"]) : ""
+      const location =
+        Predicate.isObject(shown) && Predicate.isString(shown["location"]) ? shown["location"] : undefined
       const prelude =
         Predicate.isObject(shown) && shown["prelude"] !== undefined ? JSON.stringify(shown["prelude"]) : undefined
       const questions = Record.map(request.decisions, ({ instructions }): Question => {
@@ -101,6 +107,7 @@ export const workspace = Effect.fn("workspace")(function* (options: {
         }
       })
       yield* Ref.update(requests, Array.append(Record.values(questions)))
+      yield* Ref.update(locations, Array.append(location))
       if (options.fails?.(Record.values(questions)) === true) {
         return yield* AiError.make({
           module: "Test",
@@ -186,7 +193,7 @@ export const workspace = Effect.fn("workspace")(function* (options: {
         )
       )
   }
-  return { layer, project, requests: Ref.get(requests) }
+  return { layer, project, requests: Ref.get(requests), locations: Ref.get(locations) }
 })
 
 export const braces = trait({

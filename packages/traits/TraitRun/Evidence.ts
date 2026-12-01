@@ -1,4 +1,4 @@
-import { Function, pipe, Result, Schema as S, String } from "effect"
+import { Function, pipe, Result, Schema as S, String, Struct } from "effect"
 
 import { type Input, targetText } from "../Input/Input.ts"
 import { PreludeFindings } from "./Prelude.ts"
@@ -6,11 +6,11 @@ import { PreludeFindings } from "./Prelude.ts"
 /** Segment-scoped evidence: the target once, without its enclosing file, and what a trait's prelude found when it has one. */
 export type Evidence = typeof Evidence.Type
 export const Evidence = S.Struct({
-  /** Where the file the target was selected from lives: its path relative to the workspace root, or its URL when it is outside the workspace. */
+  /** Where the file the target was selected from lives: its path relative to the workspace root, or its URL when it is outside the workspace; omitted when the traits asked about do not need it, so that the answers are about the text alone. */
   location: S.String.annotateKey({
     description:
-      "Where the file the target was selected from lives: its path relative to the workspace root, or its URL when it is outside the workspace."
-  }),
+      "Where the file the target was selected from lives: its path relative to the workspace root, or its URL when it is outside the workspace; omitted when the traits asked about do not need it, so that the answers are about the text alone."
+  }).pipe(S.optionalKey),
   /** The file version the target was selected from: after for current text, before for text that was deleted. */
   version: S.Literals(["after", "before"]).annotateKey({
     description:
@@ -29,7 +29,7 @@ export const Evidence = S.Struct({
 })
 
 /** A source's location without machine-specific parts: its path relative to the workspace root when it is a file inside the workspace, and its URL otherwise. */
-const location = (uri: URL, root: URL): string => {
+export const location = (uri: URL, root: URL): string => {
   const directory = pipe(root.pathname, String.endsWith("/")) ? root.pathname : `${root.pathname}/`
   if (uri.protocol !== "file:" || uri.host !== root.host || !pipe(uri.pathname, String.startsWith(directory))) {
     return uri.href
@@ -57,3 +57,6 @@ export const withPrelude: {
   (prelude: PreludeFindings): (evidence: Evidence) => Evidence
   (evidence: Evidence, prelude: PreludeFindings): Evidence
 } = Function.dual(2, (evidence: Evidence, prelude: PreludeFindings): Evidence => ({ ...evidence, prelude }))
+
+/** The evidence without where its file lives, for traits judged by the text alone. What the model answers about it is remembered by the text, so it is found again when the file is renamed or moved, or the same text is in another file. */
+export const withoutLocation = (evidence: Evidence): Evidence => Struct.omit(evidence, ["location"])
