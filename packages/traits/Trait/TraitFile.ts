@@ -37,8 +37,8 @@ const nestsDeeperThan = (value: unknown, levels: number): boolean => {
   return true
 }
 
-/** Parses the text of a trait file into its trait, with a trimmed body. */
-export const parse = Effect.fn("TraitFile.parse")(function* (text: string) {
+/** Splits the text of a trait file into its frontmatter, parsed as YAML but not yet checked against any schema, and its trimmed body. */
+export const parseParts = Effect.fn("TraitFile.parseParts")(function* (text: string) {
   const [, frontmatterText, , bodyText] = yield* pipe(
     text,
     // YAML frontmatter between --- lines, then an optional Markdown body.
@@ -63,6 +63,12 @@ export const parse = Effect.fn("TraitFile.parse")(function* (text: string) {
       problem: `its frontmatter is nested more than ${maxNesting} levels deep.`
     })
   }
+  return { yaml, body: String.trim(bodyText) }
+})
+
+/** Parses the text of a trait file into its trait, with a trimmed body. */
+export const parse = Effect.fn("TraitFile.parse")(function* (text: string) {
+  const { yaml, body } = yield* parseParts(text)
   const frontmatter = yield* pipe(
     yaml,
     S.decodeUnknownEffect(TraitFrontmatter, { onExcessProperty: "error" }),
@@ -70,7 +76,6 @@ export const parse = Effect.fn("TraitFile.parse")(function* (text: string) {
       TraitFileParseError.make({ problem: `its frontmatter does not match the trait schema: ${cause.message}.` })
     )
   )
-  const body = String.trim(bodyText)
   if (body === "") {
     return Trait.make(frontmatter)
   }

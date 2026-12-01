@@ -24,6 +24,13 @@ Your agent proposes traits, asks you to approve each one, and checks its work
 against them through MCP. The files live in your project, so you can edit,
 review, and share them with your team.
 
+## Upgrading from traits 0.5
+
+Trait files written for traits 0.5 and earlier use `requirement` and
+`applicability`. Run `traits migrate` to rewrite them in the current format. It
+changes no wording: `requirement` becomes `assertion`, and `applicability` is
+added to the end of the assertion. Add `--dry` to see what would change first.
+
 ## License
 
 [Apache-2.0](https://github.com/crosshatch/traits/blob/main/LICENSE)
