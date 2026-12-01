@@ -16,9 +16,7 @@ const recordingAgent = Effect.gen(function* () {
   const tasks = yield* Ref.make<ReadonlyArray<Prelude.PreludeTask>>([])
   const agent: Prelude.PreludeAgentService = {
     carryOut: (task) =>
-      Ref.update(tasks, Array.append(task)).pipe(
-        Effect.as({ found: `did ${Array.join(task.steps, "; ")}` })
-      )
+      Ref.update(tasks, Array.append(task)).pipe(Effect.as({ found: `did ${Array.join(task.steps, "; ")}` }))
   }
   return { agent, tasks: Ref.get(tasks) }
 })

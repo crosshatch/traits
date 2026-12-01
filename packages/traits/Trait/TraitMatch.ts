@@ -1,3 +1,4 @@
+/* oxlint-disable effecttsgo/experimental-api-usage -- Effect Glob is the shared matcher for trait file patterns. */
 import { Array, Glob, Schema as S } from "effect"
 
 import { isNonBlankPattern } from "../util/checks/isNonBlankPattern.ts"
