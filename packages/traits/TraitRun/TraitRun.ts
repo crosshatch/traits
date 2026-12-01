@@ -8,12 +8,14 @@ import type { TraitSelectionId } from "../TraitSelection/TraitSelectionId.ts"
 import type { Probability } from "../util/Probability.ts"
 import * as Budget from "./Budget.ts"
 import { FileReport, Report } from "./Report.ts"
+import * as SubjectQuestion from "./SubjectQuestion.ts"
 import { candidatesOf, checkFile } from "./TraitCheck.ts"
 import { addUsage, noUsage } from "./Usage.ts"
 
 export type { Budget } from "./Budget.ts"
 export * from "./Outcome.ts"
 export * from "./Report.ts"
+export { CurrentSubjectRequests, SubjectRequests } from "./SubjectQuestion.ts"
 export { checkInput, TraitCheck, Verdict } from "./TraitCheck.ts"
 export { addUsage, noUsage, Usage } from "./Usage.ts"
 
@@ -45,13 +47,18 @@ export const run = Effect.fn("TraitRun.run")(function* <R = never>(options: {
   readonly threshold: Probability
   /** What the run may cost before it asks nothing more; no limit when omitted. Once what the responses report has reached it, what is left is unanswered, and a later run picks up from the answers this one was given. */
   readonly stopAfter?: Budget.Budget | undefined
+  /** How subject questions are put to the model; as SubjectRequests describes when omitted. */
+  readonly subjectRequests?: SubjectQuestion.SubjectRequests | undefined
 }) {
   const { files, threshold } = options
   const segment = options.segmentation === undefined ? whole : yield* options.segmentation
   const spending = options.stopAfter === undefined ? undefined : yield* Budget.spendingOf(options.stopAfter)
+  const subjectRequests = options.subjectRequests ?? (yield* SubjectQuestion.CurrentSubjectRequests)
   const traits = yield* ResolvedTrait.fromSelections(options.selections)
   // Worked out once for the run, since every file is checked against the same traits.
-  const candidates = yield* candidatesOf(traits)
+  const candidates = yield* candidatesOf(traits).pipe(
+    Effect.provideService(SubjectQuestion.CurrentSubjectRequests, subjectRequests)
+  )
   const paths = yield* files.paths
   const results = yield* Effect.forEach(
     paths,
@@ -73,7 +80,10 @@ export const run = Effect.fn("TraitRun.run")(function* <R = never>(options: {
       return Result.succeed({ report: FileReport.make({ file, checks }), usage })
     }),
     { concurrency: filesAtOnce }
-  ).pipe(Effect.provideService(Budget.CurrentSpending, spending))
+  ).pipe(
+    Effect.provideService(Budget.CurrentSpending, spending),
+    Effect.provideService(SubjectQuestion.CurrentSubjectRequests, subjectRequests)
+  )
   const [checked, skipped] = Array.partition(results, (result) => result)
   return Report.make({
     threshold,
