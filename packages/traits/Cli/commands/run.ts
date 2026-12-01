@@ -65,7 +65,7 @@ export const run = Command.make(
     (effect, { selections }) =>
       effect.pipe(
         Effect.catchIf(
-          (error) => !(error instanceof CommandFailed),
+          (error) => !S.is(CommandFailed)(error),
           (error) => {
             switch (error._tag) {
               // The provider's key is read from the environment, and its own error only names the variable in passing.
