@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Layer, Option, Path } from "effect"
+import { Effect, FileSystem, Layer, Option, Path, String } from "effect"
 import { KeyValueStore } from "effect/persistence"
 
 import * as DecisionCache from "../TraitRun/DecisionCache.ts"
@@ -77,7 +77,7 @@ const make = Effect.fnUntraced(function* <E, R>(
   const main = yield* paths.mainRoot
   // The same place under that checkout's root as the workspace's own cache has under its root. A traits directory kept outside the repository is already the one every worktree uses, so there is no other cache to read.
   const relative = path.relative(paths.root, paths.cache)
-  const outside = relative.startsWith("..") || path.isAbsolute(relative)
+  const outside = relative === ".." || String.startsWith(`..${path.sep}`)(relative) || path.isAbsolute(relative)
   const shared = outside ? Option.none<string>() : Option.map(main, (root) => path.join(root, relative))
   // A workspace that is not a worktree added from another checkout is its own main working tree, with no other cache to read.
   if (Option.isNone(shared) || shared.value === paths.cache) {

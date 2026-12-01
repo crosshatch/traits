@@ -14,7 +14,8 @@ layer(NodeServices.layer)((it) => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped())
+      const temporary = yield* fs.makeTempDirectoryScoped()
+      const root = yield* fs.realPath(temporary)
       yield* git(root, "init", "--quiet")
       yield* fs.makeDirectory(path.join(root, "traits"))
       yield* fs.makeDirectory(path.join(root, "src", "nested"), { recursive: true })
@@ -33,8 +34,10 @@ layer(NodeServices.layer)((it) => {
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem
         const path = yield* Path.Path
-        const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped())
-        const elsewhere = yield* fs.realPath(yield* fs.makeTempDirectoryScoped())
+        const temporary = yield* fs.makeTempDirectoryScoped()
+        const root = yield* fs.realPath(temporary)
+        const outside = yield* fs.makeTempDirectoryScoped()
+        const elsewhere = yield* fs.realPath(outside)
         yield* git(root, "init", "--quiet")
 
         const paths = yield* find(root, { TRAITS_DIRECTORY: elsewhere })
@@ -50,7 +53,8 @@ layer(NodeServices.layer)((it) => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped())
+      const temporary = yield* fs.makeTempDirectoryScoped()
+      const root = yield* fs.realPath(temporary)
       yield* git(root, "init", "--quiet")
       yield* fs.makeDirectory(path.join(root, "traits"))
       const missing = path.join(root, "..", "no-such-traits-directory")
