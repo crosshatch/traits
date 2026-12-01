@@ -125,6 +125,8 @@ const loadEmbedded = Effect.gen(function* () {
   )
   if (!intact) {
     yield* fs.makeDirectory(cache, { recursive: true })
+    // The embedded parser also supports Effect peer versions without SecureRandom.
+    // oxlint-disable-next-line effecttsgo/crypto-random-uuid-in-effect
     const staged = `${file}.${globalThis.crypto.randomUUID()}.tmp`
     yield* fs.writeFile(staged, embedded)
     // Moved into place whole, so another process starting at the same time never loads part of it.
