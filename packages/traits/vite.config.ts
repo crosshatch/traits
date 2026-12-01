@@ -101,6 +101,8 @@ export default defineConfig({
     server: { deps: { inline: ["@effect/vitest"] } },
     include: ["test/**/*.test.ts"],
     name: PackageJson.name,
+    // Git/filesystem integration tests spawn many processes, especially on Windows runners.
+    testTimeout: 15_000,
     passWithNoTests: true
   }
 })
