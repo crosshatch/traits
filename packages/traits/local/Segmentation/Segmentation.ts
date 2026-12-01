@@ -1,3 +1,4 @@
+/* oxlint-disable effecttsgo/experimental-api-usage -- Use the same Effect Glob semantics as trait and exclusion patterns. */
 import { Array, Console, Effect, Glob, Option, pipe } from "effect"
 
 import type { Segmentation } from "../../TraitRun/TraitRun.ts"
