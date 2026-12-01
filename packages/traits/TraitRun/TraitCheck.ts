@@ -4,6 +4,7 @@ import * as Input from "../Input/Input.ts"
 import { type InputRange, whyInvalidTarget } from "../Input/InputRange.ts"
 import type { InputSource } from "../Input/InputSource.ts"
 import type { Trait } from "../Trait/Trait.ts"
+import { concernsFacts, type StructureTag } from "../Trait/TraitConcerns.ts"
 import { matchesFile } from "../Trait/TraitMatch.ts"
 import type { TraitSubject } from "../Trait/TraitSubject.ts"
 import type { ResolvedTrait } from "../TraitSelection/ResolvedTrait.ts"
@@ -15,6 +16,7 @@ import * as Evidence from "./Evidence.ts"
 import { Outcome } from "./Outcome.ts"
 import * as Prelude from "./Prelude.ts"
 import type { QuestionId } from "./QuestionId.ts"
+import type * as StructureFacts from "./StructureFacts.ts"
 import * as SubjectQuestion from "./SubjectQuestion.ts"
 import { addUsage, noUsage } from "./Usage.ts"
 
@@ -69,6 +71,8 @@ interface Candidate {
   readonly reference: TraitReference
   /** Whether the trait can apply to the file at this path, relative to the workspace root. */
   readonly matchesFile: (path: string) => boolean
+  /** Whether a segment with these facts is one the trait is about; every segment is when the trait names no concerns. */
+  readonly concerns: ((facts: ReadonlySet<StructureTag>) => boolean) | undefined
   /** Whether what is checked is or contains the trait's subject; none for a trait with no subject, which applies to everything. */
   readonly subject: Identified<TraitSubject> | undefined
   /** Whether the trait's assertion holds for what is checked. */
@@ -118,6 +122,7 @@ export const candidatesOf = Effect.fnUntraced(function* (traits: ReadonlyArray<R
         position,
         reference,
         matchesFile: trait.match === undefined ? () => true : matchesFile(trait.match),
+        concerns: trait.concerns === undefined ? undefined : concernsFacts(trait.concerns),
         ...questions,
         trait
       }
@@ -296,7 +301,7 @@ export const checkInput = Effect.fn("TraitRun.checkInput")(function* (options: {
 // A few of a file's segments at a time, as a run takes a few files at a time, keeps the provider's rate limits in reach.
 const segmentsAtOnce = 4
 
-/** Checks a file against candidates. A candidate whose match patterns leave the file out is left out without asking the model anything. The rest are checked against each segment on its own: whether it matches the trait's subject, and then whether the trait's assertion holds for it, so each check names the lines it covers. Segments that hold the same text are the same evidence, so the model is asked about one of them for them all. A file with one segment is checked as that one, and its checks name no lines. */
+/** Checks a file against candidates. A candidate whose match patterns leave the file out is left out without asking the model anything, and so is a candidate for each segment that has none of the facts it concerns. The rest are checked against each segment on its own: whether it matches the trait's subject, and then whether the trait's assertion holds for it, so each check names the lines it covers. Segments that hold the same text are the same evidence, so the model is asked about one of them for them all. A file with one segment is checked as that one, and its checks name no lines. */
 export const checkFile = Effect.fnUntraced(function* (options: {
   readonly candidates: ReadonlyArray<Candidate>
   /** The file's path, relative to the workspace root, which the traits' match patterns are tried against. */
@@ -309,6 +314,8 @@ export const checkFile = Effect.fnUntraced(function* (options: {
   readonly root: URL
   /** The probability at or above which a trait applies, and below which its assertion counts as violated. */
   readonly threshold: Probability
+  /** Finds the facts of the file and its segments that candidates' concerns are tried against. */
+  readonly describe: StructureFacts.Describe
 }) {
   const { root, source, threshold } = options
   const candidates = Array.filter(options.candidates, (candidate) => candidate.matchesFile(options.file))
@@ -328,15 +335,30 @@ export const checkFile = Effect.fnUntraced(function* (options: {
     Array.groupBy((range) => pipe(source.text, String.slice(range.start, range.end))),
     Record.values
   )
-  const batches = [
-    ...(Array.isReadonlyArrayNonEmpty(plain)
-      ? Array.map(alike, (ranges) => ({ candidates: plain, ranges, divided }))
-      : []),
-    // A trait with a prelude is checked against the whole file, once: its prelude looks at the file as a whole and beyond it, so a single segment would be judged against findings about the rest of the file.
-    ...(Array.isReadonlyArrayNonEmpty(prepared)
-      ? [{ candidates: prepared, ranges: Array.of(whole), divided: false }]
-      : [])
-  ]
+  // Facts are only looked for when a candidate has concerns to try them against.
+  const structure = Array.some(candidates, ({ concerns }) => concerns !== undefined)
+    ? yield* options.describe({ path: options.file, text: source.text, ranges: Array.map(alike, Array.headNonEmpty) })
+    : undefined
+  const concerned = (group: ReadonlyArray<Candidate>, facts: ReadonlySet<StructureTag> | undefined) =>
+    facts === undefined ? group : Array.filter(group, ({ concerns }) => concerns === undefined || concerns(facts))
+  const unconcerned = (group: ReadonlyArray<Candidate>, facts: ReadonlySet<StructureTag> | undefined) =>
+    group.length - concerned(group, facts).length
+  const plainBatches = Array.map(alike, (ranges, index) => ({
+    candidates: concerned(plain, structure?.segments[index]),
+    left: unconcerned(plain, structure?.segments[index]) * ranges.length,
+    ranges,
+    divided
+  }))
+  // A trait with a prelude is checked against the whole file, once: its prelude looks at the file as a whole and beyond it, so a single segment would be judged against findings about the rest of the file.
+  const preparedBatch = {
+    candidates: concerned(prepared, structure?.whole),
+    left: unconcerned(prepared, structure?.whole),
+    ranges: Array.of(whole),
+    divided: false
+  }
+  const allBatches = [...plainBatches, preparedBatch]
+  const batches = Array.filter(allBatches, (batch) => Array.isReadonlyArrayNonEmpty(batch.candidates))
+  const outsideConcerns = Array.reduce(allBatches, 0, (total, { left }) => total + left)
   const checked = yield* Effect.forEach(
     batches,
     Effect.fnUntraced(function* (batch) {
@@ -367,6 +389,8 @@ export const checkFile = Effect.fnUntraced(function* (options: {
       Array.sortWith(({ start }) => start, Order.Number),
       inOrder
     ),
-    usage: Array.reduce(checked, noUsage, (total, { usage }) => addUsage(total, usage))
+    usage: Array.reduce(checked, outsideConcerns > 0 ? { ...noUsage, outsideConcerns } : noUsage, (total, { usage }) =>
+      addUsage(total, usage)
+    )
   }
 })
