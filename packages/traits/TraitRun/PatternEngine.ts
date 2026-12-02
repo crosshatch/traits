@@ -1,4 +1,4 @@
-import { Array, Context, Effect } from "effect"
+import { Context, type Effect } from "effect"
 
 import type { InputRange } from "../Input/InputRange.ts"
 import type { TraitCodePattern } from "../Trait/TraitPattern.ts"
@@ -20,7 +20,7 @@ export interface PatternEngineService {
   readonly find: (searches: ReadonlyArray<PatternSearch>) => Effect.Effect<ReadonlyArray<PatternMatches>>
 }
 
-/** Finds the code that traits' patterns match. Hosts supply the engine; without one, no pattern is checked beyond the words it needs, so a trait is asked about a file that holds them as if it had no pattern. */
-export const PatternEngine = Context.Reference<PatternEngineService>("traits/TraitRun/PatternEngine", {
-  defaultValue: () => ({ find: (searches) => Effect.succeed(Array.map(searches, () => new Map())) })
+/** Finds the code that traits' patterns match. Hosts supply the engine; without one, no pattern is checked beyond the words it needs, so a trait is asked about a file that holds them as if it had no pattern, and no file's text is kept for an engine. */
+export const PatternEngine = Context.Reference<PatternEngineService | undefined>("traits/TraitRun/PatternEngine", {
+  defaultValue: () => undefined
 })

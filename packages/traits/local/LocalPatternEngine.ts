@@ -232,7 +232,7 @@ export const make = Effect.fnUntraced(function* (options: { readonly command: st
     )
   })
 
-  return PatternEngine.of({
+  const engine: PatternEngineService = {
     find: Effect.fn("LocalPatternEngine.find")(function* (searches: ReadonlyArray<PatternSearch>) {
       const set = yield* Ref.get(broken)
       // A pattern for a language grit does not know would match nothing anywhere, which is more likely a mistake.
@@ -335,7 +335,8 @@ export const make = Effect.fnUntraced(function* (options: { readonly command: st
         )
       })
     })
-  } satisfies PatternEngineService)
+  }
+  return engine
 })
 
 /** Finds traits' GritQL patterns with grit, installed where the workspace can run it, from the workspace root. */
