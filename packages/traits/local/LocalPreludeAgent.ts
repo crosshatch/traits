@@ -1,9 +1,10 @@
-import { Array, Duration, Effect, FileSystem, Layer, Option, Path, pipe, Schema as S, String } from "effect"
+import { Array, Duration, Effect, FileSystem, Layer, Option, Path, pipe, Record, Schema as S, String } from "effect"
 
 import * as Prelude from "../TraitRun/Prelude.ts"
 import { runProcess } from "../util/process/runProcess.ts"
 import { LocalPaths } from "./LocalPaths.ts"
-import type { PreludeAgentConfiguration } from "./TraitsConfig/PreludeAgentConfiguration.ts"
+import * as LocalPrices from "./LocalPrices.ts"
+import type { ModelPrice, PreludeAgentConfiguration } from "./TraitsConfig/PreludeAgentConfiguration.ts"
 
 // Enough of what a failed agent printed to say why, without flooding the report.
 const reasonLength = 2_000
@@ -73,7 +74,15 @@ const lastOf =
       Array.last
     )
 
-/** An agent that carries out each task by running the configured command from the workspace root, with the task's instructions on its standard input. A command agent's reply is what it prints, unless it prints a result as claude -p --output-format json does, from which what it found, what it cost, and the tokens it used are read. A codex agent's reply is the last message codex exec writes, with the tokens its turn.completed event reports. A command that fails or reports an error, finds nothing, or runs past its time leaves the trait not assessed; one that runs past its time is stopped with every process it started. */
+/** What tokens cost at a model's price, in US dollars. */
+const dollarsOf = (price: ModelPrice, tokens: Prelude.PreludeTokens) =>
+  (tokens.input * price.input +
+    tokens.cacheRead * (price.cacheRead ?? price.input) +
+    tokens.cacheWrite * (price.cacheWrite ?? price.input) +
+    tokens.output * price.output) /
+  1_000_000
+
+/** An agent that carries out each task by running the configured command from the workspace root, with the task's instructions on its standard input. A command agent's reply is what it prints, unless it prints a result as claude -p --output-format json does, from which what it found, what it cost, and the tokens it used are read. A codex agent's reply is the last message codex exec writes, with the tokens its turn.completed event reports. A task's cost is the one the agent reports, unless the configuration prices its model, or the agent reports none: then it is priced from the tokens the task used, at the configured price or LiteLLM's. A command that fails or reports an error, finds nothing, or runs past its time leaves the trait not assessed; one that runs past its time is stopped with every process it started. */
 export const make = Effect.fnUntraced(function* (configuration: PreludeAgentConfiguration) {
   const paths = yield* LocalPaths
   const fs = yield* FileSystem.FileSystem
@@ -115,7 +124,7 @@ export const make = Effect.fnUntraced(function* (configuration: PreludeAgentConf
       onNone: (): Prelude.PreludeReply => ({ found: printed }),
       onSome: ({ result: found, total_cost_usd: cost, usage }): Prelude.PreludeReply => ({
         found: found === undefined ? String.empty : String.trim(found),
-        cost,
+        cost: cost === undefined ? undefined : { dollars: cost, basis: "reported" },
         tokens:
           usage === undefined
             ? undefined
@@ -168,6 +177,29 @@ export const make = Effect.fnUntraced(function* (configuration: PreludeAgentConf
     return reply
   }, Effect.scoped)
 
+  const prices = yield* LocalPrices.make
+
+  /** The reply with its cost priced from its tokens when the configuration prices the model, or the agent reports no cost and LiteLLM's table lists the model; as it is otherwise. */
+  const priced = Effect.fnUntraced(function* (reply: Prelude.PreludeReply) {
+    const { model } = configuration
+    const { tokens } = reply
+    if (model === undefined || tokens === undefined) {
+      return reply
+    }
+    const configured = Record.get(configuration.prices, model)
+    if (Option.isNone(configured) && reply.cost !== undefined) {
+      return reply
+    }
+    const price = Option.isSome(configured) ? configured : yield* prices.priceOf(model)
+    return Option.match(price, {
+      onNone: () => reply,
+      onSome: (price): Prelude.PreludeReply => ({
+        ...reply,
+        cost: { dollars: dollarsOf(price, tokens), basis: "priced" }
+      })
+    })
+  })
+
   return {
     carryOut: (task) =>
       (configuration.kind === "codex" ? replyOfCodex(task) : replyOfCommand(task)).pipe(
@@ -175,6 +207,7 @@ export const make = Effect.fnUntraced(function* (configuration: PreludeAgentConf
           ({ found }) => !String.isEmpty(found),
           () => fail(task, "The agent found nothing to report.")
         ),
+        Effect.flatMap(priced),
         Effect.tap(({ found, tokens }) =>
           Effect.logDebug(
             `Prelude of ${task.trait.name} for ${task.file} found${tokens === undefined ? "" : `, with ${tokens.input} tokens read, ${tokens.cacheRead} read from the cache, ${tokens.cacheWrite} written to it, and ${tokens.output} written`}:\n${found}`

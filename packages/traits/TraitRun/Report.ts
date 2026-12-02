@@ -112,7 +112,7 @@ export const formatWith: {
       ...(unasked > 0
         ? [`Checks not asked, the run having reached its budget: ${unasked}. Run again to carry on from here.`]
         : []),
-      `Requests: ${report.usage.requests}. Tokens: ${report.usage.inputTokens} in, ${report.usage.outputTokens} out.${report.usage.preludeTasks === 0 ? "" : ` Prelude tasks: ${report.usage.preludeTasks}.`}${report.usage.cost === undefined ? "" : ` Cost: ${dollars(report.usage.cost)}.`} Answers remembered from earlier runs: ${report.usage.remembered}.`
+      `Requests: ${report.usage.requests}. Tokens: ${report.usage.inputTokens} in, ${report.usage.outputTokens} out.${report.usage.preludeTasks === 0 ? "" : ` Prelude tasks: ${report.usage.preludeTasks}${report.usage.preludeCosts === undefined ? "" : ` (costs: ${report.usage.preludeCosts.reported} reported by the agent, ${report.usage.preludeCosts.priced} priced from tokens, ${report.usage.preludeCosts.unpriced} unpriced)`}.`}${report.usage.cost === undefined ? "" : ` Cost: ${dollars(report.usage.cost)}.`} Answers remembered from earlier runs: ${report.usage.remembered}.`
     ],
     "\n"
   )

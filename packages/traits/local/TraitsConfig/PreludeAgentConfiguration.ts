@@ -1,5 +1,26 @@
 import { Effect, Schema as S } from "effect"
 
+/** What a model charges, in US dollars a million tokens. */
+export type ModelPrice = typeof ModelPrice.Type
+export const ModelPrice = S.Struct({
+  /** For each million tokens read that were not cached. */
+  input: S.Finite.check(S.isGreaterThanOrEqualTo(0)).annotateKey({
+    description: "For each million tokens read that were not cached."
+  }),
+  /** For each million tokens written, with those spent reasoning. */
+  output: S.Finite.check(S.isGreaterThanOrEqualTo(0)).annotateKey({
+    description: "For each million tokens written, with those spent reasoning."
+  }),
+  /** For each million tokens read from the cache; the input price when omitted. */
+  cacheRead: S.Finite.check(S.isGreaterThanOrEqualTo(0))
+    .annotateKey({ description: "For each million tokens read from the cache; the input price when omitted." })
+    .pipe(S.optionalKey),
+  /** For each million tokens written to the cache; the input price when omitted. */
+  cacheWrite: S.Finite.check(S.isGreaterThanOrEqualTo(0))
+    .annotateKey({ description: "For each million tokens written to the cache; the input price when omitted." })
+    .pipe(S.optionalKey)
+}).annotate({ description: "What a model charges, in US dollars a million tokens." })
+
 /** The agent that carries out traits' preludes: a command run from the workspace root, given the task's instructions on its standard input, whose output is what the prelude found. A command that prints a result as claude -p --output-format json does has what it found and what it cost read from it, and a result that reports an error leaves the trait not assessed; one that reports no cost leaves a run with a budget unable to keep it. What the agent can reach, such as which tools and systems, is up to the command, so give it only what reading needs; docs/preludes.md has arguments that do so. */
 export type PreludeAgentConfiguration = typeof PreludeAgentConfiguration.Type
 export const PreludeAgentConfiguration = S.Struct({
@@ -27,7 +48,19 @@ export const PreludeAgentConfiguration = S.Struct({
       description:
         "The most seconds one task may take before it is stopped, with every process it started, and its trait left not assessed."
     })
-    .pipe(S.withDecodingDefaultKey(Effect.succeed(600)))
+    .pipe(S.withDecodingDefaultKey(Effect.succeed(600))),
+  /** The model the agent uses, as LiteLLM's price table names it, such as gpt-5.5, by whose price the tokens a task used are priced when the agent reports no cost of its own; when omitted, such tasks are unpriced. Name the model the arguments choose, since the agent does not say which it used. */
+  model: S.NonEmptyString.annotateKey({
+    description:
+      "The model the agent uses, as LiteLLM's price table names it, such as gpt-5.5, by whose price the tokens a task used are priced when the agent reports no cost of its own; when omitted, such tasks are unpriced. Name the model the arguments choose, since the agent does not say which it used."
+  }).pipe(S.optionalKey),
+  /** Prices to use instead of LiteLLM's, by the model they are for, such as for a model it does not list or a negotiated rate; a task of a model priced here is always priced from its tokens, even when the agent reports a cost. None when omitted. */
+  prices: S.Record(S.NonEmptyString, ModelPrice)
+    .annotateKey({
+      description:
+        "Prices to use instead of LiteLLM's, by the model they are for, such as for a model it does not list or a negotiated rate; a task of a model priced here is always priced from its tokens, even when the agent reports a cost. None when omitted."
+    })
+    .pipe(S.withDecodingDefaultKey(Effect.succeed({})))
 }).annotate({
   description:
     "The agent that carries out traits' preludes: a command run from the workspace root, given the task's instructions on its standard input, whose output is what the prelude found. A command that prints a result as claude -p --output-format json does has what it found and what it cost read from it, and a result that reports an error leaves the trait not assessed; one that reports no cost leaves a run with a budget unable to keep it. What the agent can reach, such as which tools and systems, is up to the command, so give it only what reading needs; docs/preludes.md has arguments that do so."

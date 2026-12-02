@@ -1,6 +1,7 @@
 import { NodeServices } from "@effect/platform-node"
 import { expect, layer } from "@effect/vitest"
-import { Array, Effect, FileSystem, Path, pipe, String } from "effect"
+import { Array, Effect, FileSystem, Layer, Path, pipe, String } from "effect"
+import { HttpClient } from "effect/http"
 
 import * as LocalPreludeAgent from "../local/LocalPreludeAgent.ts"
 import type { PreludeAgentConfiguration } from "../local/TraitsConfig/PreludeAgentConfiguration.ts"
@@ -23,6 +24,8 @@ const carryOutWith = Effect.fnUntraced(function* (
     readonly kind?: PreludeAgentConfiguration["kind"]
     readonly args?: ReadonlyArray<string>
     readonly timeoutSeconds?: number
+    readonly model?: string
+    readonly prices?: PreludeAgentConfiguration["prices"]
   } = {}
 ) {
   const fs = yield* FileSystem.FileSystem
@@ -34,10 +37,18 @@ const carryOutWith = Effect.fnUntraced(function* (
     kind: options.kind ?? "command",
     command: process.execPath,
     args: [file, ...(options.args ?? [])],
-    timeoutSeconds: options.timeoutSeconds ?? 30
-  }).pipe(Effect.provide(localPaths(path.join(root, "traits"))))
+    timeoutSeconds: options.timeoutSeconds ?? 30,
+    ...(options.model === undefined ? {} : { model: options.model }),
+    prices: options.prices ?? {}
+  }).pipe(Effect.provide([localPaths(path.join(root, "traits")), offline]))
   return yield* agent.carryOut(task)
 })
+
+/** An HTTP client that fails every request, so no test reaches the network for prices. */
+const offline = Layer.succeed(
+  HttpClient.HttpClient,
+  HttpClient.make(() => Effect.die("The tests do not reach the network."))
+)
 
 /** Prints these values as claude -p prints its messages with --output-format stream-json: one JSON value a line. */
 const printing = (...values: ReadonlyArray<unknown>) =>
@@ -68,11 +79,12 @@ layer(NodeServices.layer, { excludeTestServices: true })((it) => {
            |  process.stdout.write(JSON.stringify(messages))
            |})`
         ),
-        { args: ["-p"] }
+        // A cost the agent reports is kept, so the model's price is not fetched.
+        { args: ["-p"], model: "claude-test" }
       )
       expect(reply).toEqual({
         found: "args: -p, asked: true",
-        cost: 0.25,
+        cost: { dollars: 0.25, basis: "reported" },
         tokens: { input: 3, cacheRead: 600, cacheWrite: 7000, output: 40 }
       })
       const plain = yield* carryOutWith(`console.log("a has no callers")`)
@@ -113,11 +125,13 @@ layer(NodeServices.layer, { excludeTestServices: true })((it) => {
            |  ]) console.log(JSON.stringify(event))
            |})`
         ),
-        { kind: "codex" }
+        { kind: "codex", model: "gpt-test", prices: { "gpt-test": { input: 2, cacheRead: 0.5, output: 10 } } }
       )
       expect(reply).toEqual({
         found: "--json --output-last-message -, asked: true",
-        tokens: { input: 6000, cacheRead: 12000, cacheWrite: 0, output: 30 }
+        tokens: { input: 6000, cacheRead: 12000, cacheWrite: 0, output: 30 },
+        // 6,000 at $2, 12,000 at $0.50, and 30 at $10 a million tokens.
+        cost: { dollars: 0.0183, basis: "priced" }
       })
     })
   )
