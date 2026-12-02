@@ -37,11 +37,32 @@ export interface PreludeTask {
   readonly steps: Array.NonEmptyReadonlyArray<TraitPreludeStep>
 }
 
+/** The tokens an agent's model read and wrote to carry out a task. */
+export interface PreludeTokens {
+  /** Tokens read that were not cached. */
+  readonly input: number
+  /** Tokens read from the cache. */
+  readonly cacheRead: number
+  /** Tokens written to the cache. */
+  readonly cacheWrite: number
+  /** Tokens written, with those spent reasoning. */
+  readonly output: number
+}
+
+/** What a task cost, and how that is known: reported by the agent itself, or priced from the tokens the task used at its model's price. */
+export interface PreludeCost {
+  /** What the task cost, in US dollars. */
+  readonly dollars: number
+  readonly basis: "reported" | "priced"
+}
+
 /** What an agent found by carrying out a task, as text for the check to weigh, and what the task cost. */
 export interface PreludeReply {
   readonly found: string
-  /** What the task cost, in US dollars; none when the agent does not say, which leaves a run with a budget unable to keep it. */
-  readonly cost?: number | undefined
+  /** What the task cost; none when it is unpriced, as when the agent does not say and its tokens cannot be priced, which leaves a run with a budget unable to keep it. */
+  readonly cost?: PreludeCost | undefined
+  /** The tokens the task used; none when the agent does not say. */
+  readonly tokens?: PreludeTokens | undefined
 }
 
 /** What carries out a prelude's steps: it returns what they found, and what that cost. */
@@ -101,13 +122,26 @@ export const carryOut = Effect.fn("Prelude.carryOut")(function* (options: {
 }) {
   const given = yield* PreludeAgent
   const carryTask = (task: PreludeTask) =>
-    Budget.within(given.carryOut(task), (reply) => reply.cost).pipe(
-      Effect.tap((reply) =>
+    Budget.within(given.carryOut(task), (reply) => reply.cost?.dollars).pipe(
+      Effect.tap(({ cost }) =>
         options.usage === undefined
           ? Effect.void
           : Ref.update(
               options.usage,
-              addUsage({ ...noUsage, preludeTasks: 1, ...(reply.cost === undefined ? {} : { cost: reply.cost }) })
+              addUsage({
+                ...noUsage,
+                preludeTasks: 1,
+                ...(cost === undefined
+                  ? { preludeCosts: { reported: 0, priced: 0, unpriced: 1 } }
+                  : {
+                      cost: cost.dollars,
+                      preludeCosts: {
+                        reported: cost.basis === "reported" ? 1 : 0,
+                        priced: cost.basis === "priced" ? 1 : 0,
+                        unpriced: 0
+                      }
+                    })
+              })
             )
       ),
       Effect.map(({ found }) => found),

@@ -1,13 +1,16 @@
-import { Effect, Stream } from "effect"
+import { type Duration, Effect, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
-/** Runs a command to completion in a directory, and returns what it printed and its exit code. The variables are added to the process's own environment, and the input, when given, is written to the command's standard input. */
+/** Runs a command to completion in a directory, and returns what it printed and its exit code. The variables are added to the process's own environment. When it is stopped before it ends, it is sent SIGTERM with every process it started, and after forceKillAfter, when given, SIGKILL. */
 export const runProcess = Effect.fnUntraced(function* (options: {
   readonly command: string
   readonly args: ReadonlyArray<string>
   readonly cwd: string
   readonly env?: Readonly<Record<string, string>>
-  readonly input?: string
+  /** Text written to the command's standard input, which is then closed; nothing when omitted. */
+  readonly stdin?: string
+  /** How long a stopped command has to exit before it is killed; it is waited for however long it takes when omitted. */
+  readonly forceKillAfter?: Duration.Input
 }) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const handle = yield* spawner.spawn(
@@ -15,7 +18,8 @@ export const runProcess = Effect.fnUntraced(function* (options: {
       cwd: options.cwd,
       env: options.env ?? {},
       extendEnv: true,
-      ...(options.input === undefined ? {} : { stdin: Stream.make(new TextEncoder().encode(options.input)) })
+      ...(options.stdin === undefined ? {} : { stdin: Stream.encodeText(Stream.make(options.stdin)) }),
+      forceKillAfter: options.forceKillAfter
     })
   )
   const [stdout, stderr, exitCode] = yield* Effect.all(
