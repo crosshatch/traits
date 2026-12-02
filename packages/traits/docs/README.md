@@ -28,6 +28,22 @@ A trait can also name a `prelude`: steps for an agent to carry out before the
 trait is checked, such as reading other files. See
 [Preludes](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/preludes.md).
 
+## Generated files
+
+`traits run` does not check files that Git marks as generated. Nobody edits
+these files by hand, and a large one can be too big to send to the model. Mark
+generated code in `.gitattributes` with `linguist-generated=true`, the attribute
+that GitHub uses:
+
+```gitattributes
+api/client/** linguist-generated=true
+```
+
+Mark the output of code generators this way, for example OpenAPI clients from
+`@openapi-qraft/cli` or `openapi-typescript`, GraphQL Code Generator output, and
+the Prisma client. `traits run --dry` tells you how many files it skips as
+generated.
+
 ## Upgrading from traits 0.5
 
 Trait files written for traits 0.5 and earlier use `requirement` and

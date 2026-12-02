@@ -27,6 +27,10 @@ export const Estimate = S.Struct({
   files: S.Int.annotateKey({ description: "How many files would be checked." }),
   /** How many files would be skipped for holding no text. */
   skipped: S.Int.annotateKey({ description: "How many files would be skipped for holding no text." }),
+  /** How many files would be skipped as generated, such as those Git marks linguist-generated. */
+  generated: S.Int.annotateKey({
+    description: "How many files would be skipped as generated, such as those Git marks linguist-generated."
+  }),
   /** What is certain to be asked: every question that is not already answered, where no trait is found to apply beyond those already known to. */
   atLeast: ExpectedUsage.annotateKey({
     description:
@@ -84,6 +88,7 @@ export const estimate = Effect.fn("Estimate.estimate")(function* <R = never>(opt
     traits: least.traits,
     files: least.files.length,
     skipped: least.skipped.length,
+    generated: least.generated.length,
     atLeast: expected(least.usage),
     atMost: expected(most.usage)
   })
@@ -95,9 +100,13 @@ const count = (value: number) => new Intl.NumberFormat("en-US").format(value)
 export const format = (estimate: typeof Estimate.Encoded): string => {
   const bound = ({ inputTokens, preludeTasks, remembered, requests }: typeof ExpectedUsage.Encoded) =>
     `${count(requests)} requests, about ${count(inputTokens)} tokens in, ${preludeTasks > 0 ? `${count(preludeTasks)} prelude tasks for the agent, ` : ""}${count(remembered)} answers remembered from earlier runs`
+  const skips = [
+    ...(estimate.skipped > 0 ? [`${count(estimate.skipped)} files for holding no text`] : []),
+    ...(estimate.generated > 0 ? [`${count(estimate.generated)} files as generated`] : [])
+  ]
   return Array.join(
     [
-      `Would check ${count(estimate.files)} files against ${estimate.traits.length} traits${estimate.skipped > 0 ? `, and skip ${count(estimate.skipped)} files for holding no text` : ""}.`,
+      `Would check ${count(estimate.files)} files against ${estimate.traits.length} traits${Array.isReadonlyArrayNonEmpty(skips) ? `, and skip ${Array.join(skips, " and ")}` : ""}.`,
       `At least: ${bound(estimate.atLeast)}.`,
       `At most: ${bound(estimate.atMost)}.`,
       "The least is what is certain to be asked. The most is reached only if every trait applies to every file and segment it is asked about. Tokens are approximated from the size of each request; nothing was asked of the model."

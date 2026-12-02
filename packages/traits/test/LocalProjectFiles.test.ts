@@ -42,7 +42,7 @@ layer(NodeServices.layer)((it) => {
         yield* fs.writeFileString(path.join(root, "src", "a name with spaces.ts"), "untracked")
 
         const paths = yield* files.paths
-        expect(paths).toEqual([".gitignore", "src/a name with spaces.ts", "src/tracked.ts"])
+        expect(paths).toEqual({ check: [".gitignore", "src/a name with spaces.ts", "src/tracked.ts"], generated: [] })
         expect(files.root.href).toBe(new URL(`file://${root}`).href)
       })
     )
@@ -63,14 +63,43 @@ layer(NodeServices.layer)((it) => {
         yield* git(root, "commit", "--quiet", "--message", "first")
         yield* fs.remove(path.join(root, "deleted.ts"))
 
-        const paths = yield* files.paths
-        expect(paths).toContain("deleted.ts")
+        const { check } = yield* files.paths
+        expect(check).toContain("deleted.ts")
         const text = yield* files.read("text.ts")
         expect(text).toEqual(Option.some({ uri: new URL(`file://${root}/text.ts`), text: "const café = 1\n" }))
         const others = yield* Effect.forEach(["image.png", "zeros.bin", "deleted.ts", "directory"], files.read, {
           concurrency: 1
         })
         expect(others).toEqual([Option.none(), Option.none(), Option.none(), Option.none()])
+      })
+    )
+  )
+
+  it.effect("lists apart the files Git marks generated, with linguist-generated set or true", () =>
+    withRepository(
+      Effect.fn(function* (root) {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const files = yield* LocalProjectFiles.make([])
+        yield* fs.makeDirectory(path.join(root, "api", "client"), { recursive: true })
+        yield* fs.writeFileString(
+          path.join(root, ".gitattributes"),
+          "api/client/** linguist-generated=true\nschema.graphql.ts linguist-generated\napi/client/kept.ts -linguist-generated\n"
+        )
+        yield* fs.writeFileString(path.join(root, "api", "client", "schema.ts"), "// This file was auto-generated.")
+        yield* fs.writeFileString(path.join(root, "api", "client", "kept.ts"), "kept")
+        yield* fs.writeFileString(path.join(root, "schema.graphql.ts"), "generated")
+        yield* fs.writeFileString(path.join(root, "src.ts"), "hand-written")
+        yield* git(root, "add", "--all")
+        yield* git(root, "commit", "--quiet", "--message", "first")
+        // A file Git does not track yet is asked about too.
+        yield* fs.writeFileString(path.join(root, "api", "client", "new.ts"), "untracked")
+
+        const paths = yield* files.paths
+        expect(paths).toEqual({
+          check: [".gitattributes", "api/client/kept.ts", "src.ts"],
+          generated: ["api/client/new.ts", "api/client/schema.ts", "schema.graphql.ts"]
+        })
       })
     )
   )

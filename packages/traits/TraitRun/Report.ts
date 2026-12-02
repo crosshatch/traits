@@ -35,6 +35,11 @@ export const Report = S.Struct({
   skipped: S.Array(S.String).annotateKey({
     description: "The files that were not checked because they hold no text, such as binary and empty files."
   }),
+  /** The files that were not checked because they are generated, such as those Git marks linguist-generated. */
+  generated: S.Array(S.String).annotateKey({
+    description:
+      "The files that were not checked because they are generated, such as those Git marks linguist-generated."
+  }),
   usage: Usage
 }).annotate({ description: "What a run found: each file's checks, the files that were skipped, and what it cost." })
 
@@ -108,6 +113,9 @@ export const formatWith: {
       `Checks: ${counts.Violated} violated, ${counts.NotAssessed} not assessed, ${counts.Holds} held, ${counts.NotApplicable} did not apply.`,
       ...(Array.isReadonlyArrayNonEmpty(report.skipped)
         ? [`Files skipped for holding no text: ${report.skipped.length}.`]
+        : []),
+      ...(Array.isReadonlyArrayNonEmpty(report.generated)
+        ? [`Files skipped as generated: ${report.generated.length}.`]
         : []),
       ...(unasked > 0
         ? [`Checks not asked, the run having reached its budget: ${unasked}. Run again to carry on from here.`]
