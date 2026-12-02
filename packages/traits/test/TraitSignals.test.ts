@@ -45,7 +45,9 @@ const subjectsAsked = Effect.fnUntraced(function* (files: Record<string, string>
     made,
     Array.flatten,
     Array.filter(({ subject }) => subject !== undefined),
-    Array.map(({ target }) => target)
+    Array.map(({ target }) => target),
+    // Segments and files are checked a few at a time, so they are asked about in no set order.
+    Array.sort(String.Order)
   )
 })
 
@@ -107,7 +109,7 @@ describe("a trait's signals", () => {
       const both = trait({ ...paging, anchors: "takeWhile(" })
       const text = "takeWhile(ok)\nconst a = 1\nconst cursor = 0\nTAKEWHILE(ok)\n"
       const asked = yield* subjectsAsked({ "a.ts": text }, [both])
-      expect(asked).toEqual(["takeWhile(ok)", "const cursor = 0"])
+      expect(asked).toEqual(["const cursor = 0", "takeWhile(ok)"])
     })
   )
 
