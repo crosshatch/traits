@@ -8,6 +8,7 @@ import { scope } from "../Cli/commands/scope.ts"
 import { LocalTraitCollections, LocalTraitSelections, LocalWorkspaceTraitCollection } from "../local/index.ts"
 import { TraitAnchor } from "../Trait/TraitAnchors.ts"
 import { TraitMatchPattern } from "../Trait/TraitMatch.ts"
+import { TraitSignal } from "../Trait/TraitSignals.ts"
 import * as TraitRun from "../TraitRun/TraitRun.ts"
 import * as TraitScope from "../TraitScope/TraitScope.ts"
 import { configText, git, localPaths } from "./_localWorkspace.ts"
@@ -49,7 +50,8 @@ describe("scope", () => {
         concurrency: 1
       })
       const given = yield* Ref.get(asked)
-      expect(given).toHaveLength(2)
+      // Two requests for match patterns and anchors, and two more for signals, since none of the traits got anchors.
+      expect(Array.map(given, String.startsWith("You are proposing signals"))).toEqual([false, false, true, true])
       expect(given[0]).toContain("src/ 2")
       expect(given[0]).toContain(".ts 2")
       expect(given[0]).toContain('"name": "scoped-styles"')
@@ -92,7 +94,7 @@ describe("scope", () => {
         },
         {
           name: "clear-names",
-          problems: ['No file it applies to contains any of the proposed anchors ["neverWritten"].'],
+          problems: ['No project file contains any of the proposed anchors ["neverWritten"].'],
           files: { matched: 4, of: 4 }
         }
       ])
@@ -125,6 +127,90 @@ describe("scope", () => {
     })
   )
 
+  it.effect(
+    "asks for signals for the traits left with no anchors, and keeps those that a file's path or text contains",
+    () =>
+      Effect.gen(function* () {
+        const asked = yield* Ref.make<ReadonlyArray<string>>([])
+        const proposals = yield* TraitScope.propose({
+          traits: [retries, styles, naming],
+          files: project,
+          ask: (instructions) =>
+            Effect.as(
+              Ref.update(asked, Array.append(instructions)),
+              JSON.stringify({
+                traits: String.startsWith("You are proposing signals")(instructions)
+                  ? [
+                      { name: "scoped-styles", signals: ["STYLES", "button"], reason: "Style words." },
+                      { name: "clear-names", signals: ["nowhere"] }
+                    ]
+                  : [{ name: "bounded-retries", anchors: ["retry("] }]
+              })
+            ),
+          batchSize: 10,
+          concurrency: 1
+        })
+        const given = yield* Ref.get(asked)
+        expect(given[1]).toContain('"name": "scoped-styles"')
+        expect(given[1]).not.toContain('"name": "bounded-retries"')
+        expect(proposals).toEqual([
+          { name: "bounded-retries", anchors: ["retry("], problems: [], files: { matched: 4, of: 4 } },
+          {
+            name: "scoped-styles",
+            signals: ["STYLES", "button"],
+            reason: "Style words.",
+            problems: ["The agent proposed nothing for it."],
+            files: { matched: 4, of: 4 }
+          },
+          {
+            name: "clear-names",
+            problems: [
+              "The agent proposed nothing for it.",
+              'No project file contains any of the proposed signals ["nowhere"].'
+            ],
+            files: { matched: 4, of: 4 }
+          }
+        ])
+      })
+  )
+
+  it.effect("turns away match patterns that leave out more than two in five of the files its anchors find", () =>
+    Effect.gen(function* () {
+      const files = filesOf({
+        "src/a.ts": "retry(op)",
+        "src/b.ts": "retry(op)",
+        "lib/c.ts": "retry(op)",
+        "lib/d.ts": "const d = 1"
+      })
+      const proposeMatch = (match: string) =>
+        TraitScope.propose({
+          traits: [retries],
+          files,
+          ask: () =>
+            Effect.succeed(JSON.stringify({ traits: [{ name: "bounded-retries", match, anchors: "retry(" }] })),
+          batchSize: 10,
+          concurrency: 1
+        })
+      const [kept] = yield* proposeMatch("src/**")
+      const [dropped] = yield* proposeMatch("src/a.ts")
+      expect(kept).toEqual({
+        name: "bounded-retries",
+        match: "src/**",
+        anchors: "retry(",
+        problems: [],
+        files: { matched: 2, of: 4 }
+      })
+      expect(dropped).toEqual({
+        name: "bounded-retries",
+        anchors: "retry(",
+        problems: [
+          'The proposed match "src/a.ts" lets through only 1 of the 3 files that contain its anchors or signals.'
+        ],
+        files: { matched: 4, of: 4 }
+      })
+    })
+  )
+
   it("adds what was proposed only in the fields a trait lacks", () => {
     const matched = trait({ ...retries, match: "src/**" })
     const applied = TraitScope.applyTo(matched, {
@@ -137,18 +223,19 @@ describe("scope", () => {
     expect(applied).toEqual({ ...matched, anchors: "retry(" })
   })
 
-  it("narrows only traits with an assertion that lack match patterns or anchors", () => {
+  it("narrows only traits with an assertion that lack match patterns, or both anchors and signals", () => {
     expect(
       Array.map(
         [
           retries,
           trait({ name: "guidance", subject: "Anything." }),
           { ...retries, match: TraitMatchPattern.make("**") },
-          { ...retries, match: TraitMatchPattern.make("**"), anchors: TraitAnchor.make("retry(") }
+          { ...retries, match: TraitMatchPattern.make("**"), anchors: TraitAnchor.make("retry(") },
+          { ...retries, match: TraitMatchPattern.make("**"), signals: TraitSignal.make("retr") }
         ],
         TraitScope.isUnscoped
       )
-    ).toEqual([true, false, true, false])
+    ).toEqual([true, false, true, false, false])
   })
 })
 
@@ -167,17 +254,18 @@ layer(NodeServices.layer)((it) => {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const root = yield* fs.makeTempDirectoryScoped()
+      const agentDirectory = yield* fs.makeTempDirectoryScoped()
       const traits = path.join(root, "traits")
       yield* fs.makeDirectory(path.join(root, "src"))
       yield* fs.makeDirectory(traits)
       yield* fs.writeFileString(path.join(root, "src", "a.ts"), "retry(op)\n")
       yield* fs.writeFileString(path.join(root, "README.md"), "# Project\n")
-      yield* fs.writeFileString(path.join(root, "agent.mjs"), fakeAgent)
+      yield* fs.writeFileString(path.join(agentDirectory, "agent.mjs"), fakeAgent)
       yield* fs.writeFileString(
         path.join(traits, "config.json"),
         JSON.stringify({
           ...JSON.parse(configText({ selections: { default: ["bounded-retries"] } })),
-          prelude: { command: process.execPath, args: [path.join(root, "agent.mjs")] }
+          prelude: { command: process.execPath, args: [path.join(agentDirectory, "agent.mjs")] }
         })
       )
       const file = path.join(traits, "bounded-retries.md")

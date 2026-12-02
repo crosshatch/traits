@@ -5,6 +5,7 @@ import * as LocalPreludeAgent from "../../local/LocalPreludeAgent.ts"
 import * as LocalRun from "../../local/LocalRun.ts"
 import { TraitAnchors } from "../../Trait/TraitAnchors.ts"
 import { TraitMatch } from "../../Trait/TraitMatch.ts"
+import { TraitSignals } from "../../Trait/TraitSignals.ts"
 import { WorkspaceTraitCollection } from "../../TraitCollection/WorkspaceTraitCollection.ts"
 import * as TraitScope from "../../TraitScope/TraitScope.ts"
 import * as ResolvedTrait from "../../TraitSelection/ResolvedTrait.ts"
@@ -20,6 +21,7 @@ const Proposals = S.Array(
     name: S.String,
     match: S.optionalKey(TraitMatch),
     anchors: S.optionalKey(TraitAnchors),
+    signals: S.optionalKey(TraitSignals),
     reason: S.optionalKey(S.String),
     problems: S.Array(S.String),
     files: S.Struct({ matched: S.Int, of: S.Int })
@@ -104,6 +106,6 @@ export const scope = Command.make(
   )
 ).pipe(
   Command.withDescription(
-    "Propose match patterns and anchors for the traits in the given selections that lack them, or in the selection with the ID default when none is given, by asking the agent named under prelude in traits/config.json, which is run from the workspace root and should only read. Prints what it proposes for review; --write writes it into the workspace's own trait files. Patterns that match no project file, and anchors no file they let through contains, are turned away."
+    "Propose match patterns, and anchors or else signals, for the traits in the given selections that lack them, or in the selection with the ID default when none is given, by asking the agent named under prelude in traits/config.json, which is run from the workspace root and should only read. Prints what it proposes for review; --write writes it into the workspace's own trait files. Patterns that match no project file, anchors and signals that no project file contains, and patterns that leave out more than two in five of the files that contain a trait's anchors or signals are turned away."
   )
 )
