@@ -64,6 +64,16 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))((it) => {
       })
   )
 
+  it.effect.skipIf(!installed)("leaves every pattern unchecked in a file grit cannot parse", () =>
+    Effect.gen(function* () {
+      const { find } = yield* engine("grit")
+      // Class accessor fields are newer than grit's TypeScript grammar.
+      const text = "class A { accessor x = 1 }\nfetch(a)\n"
+      const unparsed = yield* find({ file: "a.ts", text, patterns: [calls] })
+      expect(matched(text, unparsed)).toEqual([])
+    })
+  )
+
   it.effect.skipIf(!installed)(
     "leaves out a pattern that does not compile or names an unknown language, says so once, and finds the rest",
     () =>
