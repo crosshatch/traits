@@ -30,10 +30,10 @@ export const Trait = S.Struct({
     description:
       "The files the trait can apply to, as one glob pattern or a list of them; every file when omitted. A file that none of them matches is not checked against the trait at all, which costs nothing, where the subject is judged by a model."
   }).pipe(S.optionalKey),
-  /** The code the trait can apply to, as one GritQL pattern or a list of them; any code when omitted. A segment none of them matches inside, or a file in a language none of them is written for, is not asked about the trait. Where the patterns cannot be checked, such as when GritQL is not installed or a pattern does not compile, the trait is asked about as if it had none. */
+  /** The code the trait can apply to, as one GritQL pattern or a list of them; any code when omitted. A segment none of them matches inside, or a file in a language none of them is written for, is not asked about the trait. Where a pattern cannot be checked, such as when GritQL is not installed or the pattern does not compile, the trait is asked about every segment of a file in the pattern's language. */
   pattern: TraitPattern.annotateKey({
     description:
-      "The code the trait can apply to, as one GritQL pattern or a list of them; any code when omitted. A segment none of them matches inside, or a file in a language none of them is written for, is not asked about the trait. Where the patterns cannot be checked, such as when GritQL is not installed or a pattern does not compile, the trait is asked about as if it had none."
+      "The code the trait can apply to, as one GritQL pattern or a list of them; any code when omitted. A segment none of them matches inside, or a file in a language none of them is written for, is not asked about the trait. Where a pattern cannot be checked, such as when GritQL is not installed or the pattern does not compile, the trait is asked about every segment of a file in the pattern's language."
   }).pipe(S.optionalKey),
   /** The assertion to assess; omitted for guidance-only traits that produce no assertion assessment. */
   assertion: TraitAssertion.annotateKey({

@@ -88,7 +88,7 @@ const offsetsOf = (text: string) => {
   return (byte: number) => decoder.decode(bytes.subarray(0, byte)).length
 }
 
-/** Finds the patterns of traits with the grit command, run from the workspace root once per file for every pattern in the file's language, with the file's text on its standard input. What it finds in a text is remembered by the text, so a file seen again, or another with the same text, is not run again. When grit cannot be run, a warning says so once and every trait is asked about as if it had no pattern; a pattern that does not compile is found out by trying it alone, and a warning says so once, and its trait is asked about as if it had none. A file grit cannot parse, or does not finish in time, has its traits asked about as if they had no pattern. */
+/** Finds the patterns of traits with the grit command, run from the workspace root once per file for every pattern in the file's language, with the file's text on its standard input. What it finds in a text is remembered by the text, so a file seen again, or another with the same text, is not run again. A pattern still matches nothing in a file of another language, but where it cannot be checked its trait is asked about the whole of a file in its language: everywhere when grit cannot be run, which a warning says once; everywhere when the pattern does not compile, which is found out by trying it alone and which a warning says once; and in a file grit cannot parse or does not finish in time. */
 export const make = Effect.fnUntraced(function* (options: { readonly command: string; readonly cwd: string }) {
   const services = yield* Effect.context<ChildProcessSpawner.ChildProcessSpawner | Digest.Digest>()
   const grit = (args: ReadonlyArray<string>, input?: string) =>
@@ -100,7 +100,7 @@ export const make = Effect.fnUntraced(function* (options: { readonly command: st
       ok
         ? Effect.void
         : Effect.logWarning(
-            `GritQL patterns are not checked, since ${options.command} could not be run, so traits with a pattern are asked about every segment. Install it with npm install --global @getgrit/cli.`
+            `GritQL patterns are not checked, since ${options.command} could not be run, so traits with a pattern are asked about every segment of a file in its language. Install it with npm install --global @getgrit/cli.`
           )
     ),
     Effect.provide(services),
@@ -114,7 +114,7 @@ export const make = Effect.fnUntraced(function* (options: { readonly command: st
       patterns,
       (pattern) =>
         Effect.logWarning(
-          `A trait's GritQL pattern ${why}, so the trait is asked about as if it had none:\n${pattern}`
+          `A trait's GritQL pattern ${why}, so the trait is asked about every segment of a file in its language:\n${pattern}`
         ),
       { concurrency: 1, discard: true }
     ).pipe(Effect.andThen(Ref.update(broken, (set) => new Set([...set, ...patterns]))))

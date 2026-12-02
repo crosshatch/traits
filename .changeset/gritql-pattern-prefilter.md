@@ -4,10 +4,11 @@
 
 Add an optional `pattern` to traits: one GritQL pattern, or a list of them. A
 trait with a pattern is asked about a segment only when the pattern matches code
-inside it, and about a file in a language none of its patterns is written for
-not at all, so the same words in a comment or a string do not count. The
-patterns of every trait are found once per file with the `grit` command, and
-what it finds is remembered by the file's text for the rest of the run. When
-`grit` cannot be run, or a pattern does not compile, a warning says so once and
-the trait is asked about as if it had no pattern. `--dry` counts what the
-patterns leave out.
+inside it, so the same words in a comment or a string do not count. A file in a
+language none of its patterns is written for is not asked about the trait. The
+`grit` command finds the patterns of every trait once per file, and the run
+remembers what it finds by the file's text. Where a pattern cannot be checked,
+its trait is asked about every segment of a file in the pattern's language: when
+`grit` cannot be run or the pattern does not compile, which a warning says once,
+and in a file `grit` cannot parse or does not finish within 10 seconds. `--dry`
+counts what the patterns leave out.
