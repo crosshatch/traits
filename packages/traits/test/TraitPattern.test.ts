@@ -8,28 +8,34 @@ import * as Prelude from "../TraitRun/Prelude.ts"
 import * as TraitRun from "../TraitRun/TraitRun.ts"
 import { answer, half, trait, workspace } from "./_memoryWorkspace.ts"
 
-/** An engine that finds each pattern as plain text, wherever it occurs, except those it is told it cannot check, and records every file it is asked about with the patterns it is given. */
+/** An engine that finds each pattern as plain text, wherever it occurs, except those it is told it cannot check, and records each time it is asked, with every file and the patterns it is given for it. */
 const textEngine = Effect.fnUntraced(function* (unchecked: ReadonlyArray<string> = []) {
-  const asked = yield* Ref.make<ReadonlyArray<{ readonly file: string; readonly patterns: ReadonlyArray<string> }>>([])
+  const asked = yield* Ref.make<
+    ReadonlyArray<ReadonlyArray<{ readonly file: string; readonly patterns: ReadonlyArray<string> }>>
+  >([])
   const engine: TraitRun.PatternEngineService = {
-    find: ({ file, patterns, text }) =>
-      Ref.update(asked, Array.append({ file, patterns })).pipe(
+    find: (searches) =>
+      Ref.update(asked, Array.append(Array.map(searches, ({ file, patterns }) => ({ file, patterns })))).pipe(
         Effect.as(
-          new Map(
-            pipe(
-              patterns,
-              Array.filter((pattern) => !Array.contains(unchecked, pattern)),
-              Array.map(
-                (pattern): [TraitCodePattern, ReadonlyArray<{ readonly start: number; readonly end: number }>] => [
-                  pattern,
-                  Array.flatMap(Array.range(0, text.length), (start) =>
-                    pipe(text, String.slice(start), String.startsWith(pattern))
-                      ? [{ start, end: start + pattern.length }]
-                      : []
+          Array.map(
+            searches,
+            ({ patterns, text }) =>
+              new Map(
+                pipe(
+                  patterns,
+                  Array.filter((pattern) => !Array.contains(unchecked, pattern)),
+                  Array.map(
+                    (pattern): [TraitCodePattern, ReadonlyArray<{ readonly start: number; readonly end: number }>] => [
+                      pattern,
+                      Array.flatMap(Array.range(0, text.length), (start) =>
+                        pipe(text, String.slice(start), String.startsWith(pattern))
+                          ? [{ start, end: start + pattern.length }]
+                          : []
+                      )
+                    ]
                   )
-                ]
+                )
               )
-            )
           )
         )
       )
@@ -80,7 +86,7 @@ describe("a trait's pattern", () => {
   )
 
   it.effect(
-    "lets a trait be asked only about the segments it matches inside, found for every trait of a file at once",
+    "lets a trait be asked only about the segments it matches inside, found for every trait of every file at once",
     () =>
       Effect.gen(function* () {
         const { layer, project, requests } = yield* workspace({
@@ -101,8 +107,10 @@ describe("a trait's pattern", () => {
         expect(report.files[1]?.checks).toEqual([])
         const engineAsked = yield* asked
         expect(engineAsked).toEqual([
-          { file: "a.ts", patterns: ["if (", "import "] },
-          { file: "b.ts", patterns: ["if (", "import "] }
+          [
+            { file: "a.ts", patterns: ["if (", "import "] },
+            { file: "b.ts", patterns: ["if (", "import "] }
+          ]
         ])
         // The segments of b.ts and the first of a.ts are not asked about braces.
         const made = yield* requests
@@ -129,6 +137,38 @@ describe("a trait's pattern", () => {
       )
       expect(checked(noEngine).length).toBe(6)
     })
+  )
+
+  it.effect(
+    "leaves a trait out of a file that lacks a word its pattern needs, without an engine, and gives the engine only the rest",
+    () =>
+      Effect.gen(function* () {
+        const effects = trait({
+          name: "effects-name-their-dependencies",
+          subject: "React effects.",
+          pattern: "`useEffect($effect, $dependencies)`",
+          assertion: "Every dependency is named."
+        })
+        const files = { "a.ts": "useEffect(() => run(), [])\n", "b.ts": "const y = 1\n", "c.py": "useEffect = 1\n" }
+        const { layer, project, requests } = yield* workspace({ files, own: [effects], answer })
+        const noEngine = yield* TraitRun.run({ files: project, selections: [], threshold: half }).pipe(
+          Effect.provide(layer)
+        )
+        expect(Array.map(noEngine.files, ({ checks, file }) => [file, checks.length])).toEqual([
+          ["a.ts", 1],
+          ["b.ts", 0],
+          ["c.py", 0]
+        ])
+        const made = yield* requests
+        expect(Array.map(Array.flatten(made), ({ target }) => target)).toEqual([files["a.ts"]])
+        const { asked, engine } = yield* textEngine()
+        yield* TraitRun.run({ files: project, selections: [], threshold: half }).pipe(
+          Effect.provideService(TraitRun.PatternEngine, engine),
+          Effect.provide(layer)
+        )
+        const engineAsked = yield* asked
+        expect(engineAsked).toEqual([[{ file: "a.ts", patterns: ["`useEffect($effect, $dependencies)`"] }]])
+      })
   )
 
   it.effect("lets a trait with a prelude check the whole file once its pattern matches anywhere in it", () =>

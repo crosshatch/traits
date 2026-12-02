@@ -7,6 +7,7 @@ import * as ResolvedTrait from "../TraitSelection/ResolvedTrait.ts"
 import type { TraitSelectionId } from "../TraitSelection/TraitSelectionId.ts"
 import type { Probability } from "../util/Probability.ts"
 import * as Budget from "./Budget.ts"
+import * as PatternFinding from "./PatternFinding.ts"
 import { FileReport, Report } from "./Report.ts"
 import { candidatesOf, checkFile } from "./TraitCheck.ts"
 import { addUsage, noUsage } from "./Usage.ts"
@@ -54,6 +55,22 @@ export const run = Effect.fn("TraitRun.run")(function* <R = never>(options: {
   // Worked out once for the run, since every file is checked against the same traits.
   const candidates = yield* candidatesOf(traits)
   const paths = yield* files.paths
+  const patternsOf = (file: string) =>
+    pipe(
+      candidates,
+      Array.filter((candidate) => candidate.matchesFile(file)),
+      Array.flatMap(({ patterns }) => patterns ?? []),
+      Array.dedupe
+    )
+  const patterns = pipe(
+    candidates,
+    Array.flatMap(({ patterns }) => patterns ?? []),
+    Array.dedupe
+  )
+  // Traits' patterns are found in every file before any is checked, so they are found for all the files at once.
+  const found = Array.isReadonlyArrayNonEmpty(patterns)
+    ? yield* PatternFinding.findAll({ paths, read: files.read, patterns, patternsOf })
+    : () => Effect.succeed(new Map())
   const results = yield* Effect.forEach(
     paths,
     Effect.fnUntraced(function* (file) {
@@ -69,7 +86,8 @@ export const run = Effect.fn("TraitRun.run")(function* <R = never>(options: {
         source: source.value,
         segments,
         root: files.root,
-        threshold
+        threshold,
+        found: yield* found(file, source.value.text)
       })
       return Result.succeed({ report: FileReport.make({ file, checks }), usage })
     }),

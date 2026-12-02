@@ -27,64 +27,71 @@ const engine = (command: string) =>
     return yield* LocalPatternEngine.make({ command, cwd })
   })
 
+/** The grit command the engine runs where grit is installed. */
+const command = LocalPatternEngine.resolveCommand
+
 /** What each pattern matches in the text, as the text of each match. */
-const matched = (text: string, found: TraitRun.PatternMatches) =>
-  Array.map([...found], ([pattern, ranges]) => [
+const matched = (text: string, found: TraitRun.PatternMatches | undefined) =>
+  Array.map(found === undefined ? [] : [...found], ([pattern, ranges]) => [
     pattern,
     Array.map(ranges, ({ end, start }) => pipe(text, String.slice(start, end)))
   ])
 
 layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))((it) => {
+  it.effect.skipIf(!installed)("finds the native grit program behind the npm script", () =>
+    Effect.gen(function* () {
+      const resolved = yield* command
+      expect(spawnSync(resolved, ["--version"]).status).toBe(0)
+    })
+  )
+
   it.effect.skipIf(!installed)(
-    "finds every pattern in a file at once, in code and not in comments or strings, by the file's language",
+    "finds every pattern in many files at once, in code and not in comments or strings, by each file's language",
     () =>
       Effect.gen(function* () {
-        const { find } = yield* engine("grit")
+        const resolved = yield* command
+        const { find } = yield* engine(resolved)
         const script = "// fetch(a) in a comment\nconst é = 'fetch(b)'\nuseEffect(() => fetch(c), [])\n"
-        const patterns = [calls, effects, environment]
-        const inScript = yield* find({ file: "src/a.tsx", text: script, patterns })
-        expect(matched(script, inScript)).toEqual([
-          [environment, []],
-          [calls, ["fetch(c)"]],
-          [effects, ["useEffect(() => fetch(c), [])"]]
-        ])
         const python = "import os\n# os.getenv('A')\nhome = os.getenv('HOME')\n"
-        const inPython = yield* find({ file: "a.py", text: python, patterns })
+        const patterns = [calls, effects, environment]
+        const [inScript, inPython, inNotes, inOther] = yield* find([
+          { file: "src/a.tsx", text: script, patterns },
+          { file: "a.py", text: python, patterns },
+          { file: "notes.md", text: "fetch(a)", patterns },
+          // Another file of the same name, elsewhere, is searched as a file of its own.
+          { file: "lib/a.tsx", text: "fetch(d)\n", patterns: [calls] }
+        ])
+        expect(matched(script, inScript)).toEqual([
+          [calls, ["fetch(c)"]],
+          [effects, ["useEffect(() => fetch(c), [])"]],
+          [environment, []]
+        ])
         expect(matched(python, inPython)).toEqual([
           [calls, []],
           [effects, []],
           [environment, ["os.getenv('HOME')"]]
         ])
-        const inNotes = yield* find({ file: "notes.md", text: "fetch(a)", patterns })
         expect(matched("fetch(a)", inNotes)).toEqual([
           [calls, []],
           [effects, []],
           [environment, []]
         ])
+        expect(matched("fetch(d)\n", inOther)).toEqual([[calls, ["fetch(d)"]]])
       })
   )
 
-  it.effect.skipIf(!installed)("finds more patterns than grit is given at once", () =>
+  it.effect.skipIf(!installed)("leaves a pattern unchecked only in the file grit cannot parse", () =>
     Effect.gen(function* () {
-      const { find } = yield* engine("grit")
-      const names = Array.makeBy(10, (index) => `call${index}`)
-      const text = Array.join(
-        Array.map(names, (name) => `${name}(a)\n`),
-        ""
-      )
-      const patterns = Array.map(names, (name) => TraitCodePattern.make(`\`${name}($argument)\``))
-      const found = yield* find({ file: "a.ts", text, patterns })
-      expect(matched(text, found)).toEqual(Array.map(names, (name, index) => [patterns[index], [`${name}(a)`]]))
-    })
-  )
-
-  it.effect.skipIf(!installed)("leaves every pattern unchecked in a file grit cannot parse", () =>
-    Effect.gen(function* () {
-      const { find } = yield* engine("grit")
+      const resolved = yield* command
+      const { find } = yield* engine(resolved)
       // Class accessor fields are newer than grit's TypeScript grammar.
-      const text = "class A { accessor x = 1 }\nfetch(a)\n"
-      const unparsed = yield* find({ file: "a.ts", text, patterns: [calls] })
-      expect(matched(text, unparsed)).toEqual([])
+      const unparsable = "class A { accessor x = 1 }\nfetch(a)\n"
+      const [unparsed, parsed] = yield* find([
+        { file: "a.ts", text: unparsable, patterns: [calls] },
+        { file: "b.ts", text: "fetch(b)\n", patterns: [calls] }
+      ])
+      expect(matched(unparsable, unparsed)).toEqual([])
+      expect(matched("fetch(b)\n", parsed)).toEqual([[calls, ["fetch(b)"]]])
     })
   )
 
@@ -92,13 +99,14 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))((it) => {
     "leaves out a pattern that does not compile or names an unknown language, says so once, and finds the rest",
     () =>
       Effect.gen(function* () {
-        const { find } = yield* engine("grit")
+        const resolved = yield* command
+        const { find } = yield* engine(resolved)
         const text = "fetch(a)\n"
         const patterns = [broken, unknown, calls]
-        const first = yield* find({ file: "a.ts", text, patterns })
+        const [first] = yield* find([{ file: "a.ts", text, patterns }])
         expect(matched(text, first)).toEqual([[calls, ["fetch(a)"]]])
-        const again = yield* find({ file: "b.ts", text, patterns })
-        expect(matched(text, again)).toEqual([[calls, ["fetch(a)"]]])
+        const [again] = yield* find([{ file: "b.ts", text: "fetch(a);\n", patterns }])
+        expect(matched("fetch(a);\n", again)).toEqual([[calls, ["fetch(a)"]]])
         const logged = yield* TestConsole.logLines
         const warned = (why: string) =>
           Array.filter(logged, (line) => pipe(globalThis.String(line), String.includes(why))).length
@@ -110,9 +118,9 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))((it) => {
     Effect.gen(function* () {
       const { find } = yield* engine("grit-that-is-not-installed")
       const text = "fetch(a)\n"
-      const unchecked = yield* find({ file: "a.ts", text, patterns: [calls, environment] })
+      const [unchecked] = yield* find([{ file: "a.ts", text, patterns: [calls, environment] }])
       expect(matched(text, unchecked)).toEqual([[environment, []]])
-      yield* find({ file: "b.ts", text, patterns: [calls] })
+      yield* find([{ file: "b.ts", text, patterns: [calls] }])
       const logged = yield* TestConsole.logLines
       expect(
         Array.filter(logged, (line) => pipe(globalThis.String(line), String.includes("could not be run"))).length

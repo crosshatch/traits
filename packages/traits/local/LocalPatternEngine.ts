@@ -1,85 +1,64 @@
-import { Array, Duration, Effect, Layer, Option, pipe, Record, Ref, Schema as S, String } from "effect"
+import {
+  Array,
+  Config,
+  Duration,
+  Effect,
+  FileSystem,
+  Layer,
+  Option,
+  Path,
+  pipe,
+  Record,
+  Ref,
+  Schema as S,
+  String
+} from "effect"
 import type { Digest } from "effect/crypto"
 import type { ChildProcessSpawner } from "effect/process"
 
 import type { InputRange } from "../Input/InputRange.ts"
 import type { TraitCodePattern } from "../Trait/TraitPattern.ts"
-import { PatternEngine, type PatternEngineService, type PatternMatches } from "../TraitRun/PatternEngine.ts"
+import {
+  PatternEngine,
+  type PatternEngineService,
+  type PatternMatches,
+  type PatternSearch
+} from "../TraitRun/PatternEngine.ts"
+import { extensions, languageOf, partsOf } from "../TraitRun/PatternScreen.ts"
 import { hash } from "../util/hash.ts"
 import { runProcess } from "../util/process/runProcess.ts"
 import { LocalPaths } from "./LocalPaths.ts"
 
-/** The file extensions grit reads as each of its languages. */
-const extensions: Readonly<Record<string, ReadonlyArray<string>>> = {
-  js: ["js", "jsx", "ts", "tsx", "mjs", "cjs", "mts", "cts"],
-  python: ["py", "pyi"],
-  css: ["css"],
-  json: ["json"],
-  markdown: ["md", "mdx"],
-  yaml: ["yml", "yaml"],
-  sql: ["sql"],
-  html: ["html"],
-  go: ["go"],
-  rust: ["rs"],
-  ruby: ["rb"],
-  java: ["java"],
-  kotlin: ["kt", "kts"],
-  csharp: ["cs"],
-  php: ["php"],
-  hcl: ["tf", "hcl"],
-  toml: ["toml"],
-  vue: ["vue"],
-  solidity: ["sol"],
-  elixir: ["ex", "exs"]
-}
-
-/** The language a pattern is written for, named on its first line as in language python, and JavaScript and TypeScript when none is; with the pattern that follows that line. */
-const parts = (pattern: TraitCodePattern) => {
-  const named = /^\s*language\s+([a-z]+)[^\n]*(?:\n|$)/u.exec(pattern)
-  return named === null
-    ? { language: "js", body: pattern }
-    : { language: named[1] ?? "js", body: pipe(pattern, String.slice(named[0].length)) }
-}
-
-/** The language of a file, by its extension; none when grit reads no language from it. */
-const languageOf = (file: string) => {
-  const extension = pipe(file, String.split("/"), Array.lastNonEmpty, String.split("."), Array.lastNonEmpty)
-  return Array.findFirst(Record.toEntries(extensions), ([, known]) => Array.contains(known, extension)).pipe(
-    Option.map(([language]) => language)
-  )
-}
-
-/** One line of what grit apply --jsonl prints: a file's matches, with the code each named pattern matched; something it reports, such as code it could not parse; or that it is done. */
 /** A variable of a match: the name it is bound to, and the code it matched, by UTF-8 byte offsets. */
 const Variable = S.Struct({ name: S.String, ranges: S.Array(S.Struct({ startByte: S.Int, endByte: S.Int })) })
 
+/** One line of what grit apply --jsonl prints: a file's matches, with the code each named pattern matched; something it reports, such as a file it could not parse; or that it is done, with how many files it read. */
 const Printed = S.fromJsonString(
   S.Union([
-    S.Struct({ __typename: S.Literal("Match"), variables: S.Array(Variable) }),
-    S.Struct({ __typename: S.Literal("AnalysisLog"), message: S.String }),
-    S.Struct({ __typename: S.Literal("AllDone") })
+    S.Struct({ __typename: S.Literal("Match"), sourceFile: S.String, variables: S.Array(Variable) }),
+    S.Struct({ __typename: S.Literal("AnalysisLog"), message: S.String, file: S.optional(S.NullOr(S.String)) }),
+    S.Struct({ __typename: S.Literal("AllDone"), processed: S.Int })
   ])
 )
 
-// grit takes time that grows with the square of the patterns in one program, so a few at a time is quickest: with 8, a file of a few thousand characters takes seconds rather than tens of seconds.
-const patternsAtOnce = 8
+// grit reads the files given to one process at once, on every core, and starts in a fraction of a second, so many files go to each process. Fewer would leave fewer unchecked when one of them keeps grit busy too long.
+const filesAtOnce = 100
 
-// Each few patterns take at most a few seconds, but some files keep grit busy for minutes.
-const timeLimit = Duration.seconds(10)
+// Each grit process reads its files on every core, so two at a time keep the machine busy.
+const processesAtOnce = 2
 
-/** The name a pattern's matches are found under, in the program that finds the patterns of a file at once. */
-const nameOf = (index: number) => `traits_pattern_${index}`
+// A process takes seconds, but some files keep grit busy for minutes.
+const timeLimit = Duration.seconds(60)
 
-/** One GritQL program that finds every one of the patterns, written in one language, each under its own name; any finds each pattern wherever it matches, even where another does too. */
-const programOf = (language: string, patterns: ReadonlyArray<TraitCodePattern>) =>
+const name = "traits_pattern"
+
+/** The GritQL program that finds a pattern, written in one language, under one name. */
+const programOf = (language: string, pattern: TraitCodePattern) =>
   Array.join(
     [
       ...(language === "js" ? [] : [`language ${language}`]),
-      ...Array.map(patterns, (pattern, index) => `pattern ${nameOf(index)}() {\n${parts(pattern).body}\n}`),
-      `any { ${Array.join(
-        Array.map(patterns, (_, index) => `${nameOf(index)}() as $${nameOf(index)}`),
-        ", "
-      )} }`
+      `pattern ${name}() {\n${partsOf(pattern).body}\n}`,
+      `${name}() as $${name}`
     ],
     "\n"
   )
@@ -91,26 +70,56 @@ const offsetsOf = (text: string) => {
   return (byte: number) => decoder.decode(bytes.subarray(0, byte)).length
 }
 
-/** Finds the patterns of traits with the grit command, run from the workspace root for each file, a few of the patterns in the file's language at a time, with the file's text on its standard input. What it finds in a text is remembered by the text, so a file seen again, or another with the same text, is not run again. A pattern still matches nothing in a file of another language, but where it cannot be checked its trait is asked about the whole of a file in its language: everywhere when grit cannot be run, which a warning says once; everywhere when the pattern does not compile, which is found out by trying it alone and which a warning says once; and in a file grit cannot parse or does not finish in time. */
+/** The grit command itself, rather than the Node.js script that npm installs to start it, which takes a tenth of a second for each run: the program next to the @getgrit/cli package that the grit on the PATH starts, and that grit when there is none. */
+export const resolveCommand = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const directories = yield* Config.String("PATH").pipe(
+    Config.withDefault(""),
+    Config.map((value) => Array.filter(String.split(value, ":"), String.isNonEmpty))
+  )
+  const found = yield* Effect.forEach(
+    directories,
+    (directory) =>
+      fs.realPath(path.join(directory, "grit")).pipe(
+        Effect.map((script) => path.join(path.dirname(script), "node_modules", ".bin_real", "grit")),
+        Effect.flatMap((native) =>
+          Effect.map(fs.exists(native), (exists) => (exists ? Option.some(native) : Option.none()))
+        ),
+        Effect.orElseSucceed(Option.none<string>)
+      ),
+    { concurrency: 1 }
+  )
+  return pipe(
+    found,
+    Array.getSomes,
+    Array.head,
+    Option.getOrElse(() => "grit")
+  )
+}).pipe(Effect.orElseSucceed(() => "grit"))
+
+/** Finds the patterns of traits with the grit command, given each pattern with every file that is searched for it, many files to each grit process. The files are written, under names of their own, to a temporary directory that grit reads them from, so it reads the text it is given. What it finds is remembered by the text, so a file seen again, or another with the same text, is not searched again. A pattern still matches nothing in a file of another language, but where it cannot be checked its trait is asked about the whole of a file in its language: everywhere when grit cannot be run, which a warning says once; everywhere when the pattern does not compile, which is found out by trying it alone and which a warning says once; in a file grit cannot parse; and in every file of a process that fails or does not finish in time. */
 export const make = Effect.fnUntraced(function* (options: { readonly command: string; readonly cwd: string }) {
-  const services = yield* Effect.context<ChildProcessSpawner.ChildProcessSpawner | Digest.Digest>()
-  const grit = (args: ReadonlyArray<string>, input?: string) =>
-    runProcess({ command: options.command, args, cwd: options.cwd, ...(input === undefined ? {} : { input }) })
-  const runs = yield* grit(["--version"]).pipe(
+  const services = yield* Effect.context<
+    ChildProcessSpawner.ChildProcessSpawner | Digest.Digest | FileSystem.FileSystem | Path.Path
+  >()
+  const grit = (args: ReadonlyArray<string>, cwd: string, input?: string) =>
+    runProcess({ command: options.command, args, cwd, ...(input === undefined ? {} : { input }) })
+  const runs = yield* grit(["--version"], options.cwd).pipe(
     Effect.map(({ exitCode }) => exitCode === 0),
     Effect.orElseSucceed(() => false),
     Effect.tap((ok) =>
       ok
         ? Effect.void
         : Effect.logWarning(
-            `GritQL patterns are not checked, since ${options.command} could not be run, so traits with a pattern are asked about every segment of a file in its language. Install it with npm install --global @getgrit/cli.`
+            `GritQL patterns are checked only for the words they need, since ${options.command} could not be run, so traits with a pattern are asked about every segment of a file that holds them. Install it with npm install --global @getgrit/cli.`
           )
     ),
     Effect.provide(services),
     Effect.cached
   )
   const broken = yield* Ref.make<ReadonlySet<TraitCodePattern>>(new Set())
-  const compiled = yield* Ref.make<ReadonlySet<TraitCodePattern>>(new Set())
+  const compiles = new Map<TraitCodePattern, boolean>()
   /** Sets patterns aside as ones that cannot be checked, and says so once for each. */
   const setAside = (patterns: ReadonlyArray<TraitCodePattern>, why: string) =>
     Effect.forEach(
@@ -121,118 +130,213 @@ export const make = Effect.fnUntraced(function* (options: { readonly command: st
         ),
       { concurrency: 1, discard: true }
     ).pipe(Effect.andThen(Ref.update(broken, (set) => new Set([...set, ...patterns]))))
-  // Kept for as long as the engine is, which for a run is the run, and added to as files are checked.
-  const found = new Map<string, PatternMatches>()
+  // Kept for as long as the engine is, which for a run is the run: for each pattern, what it matches in each text searched, by the text's hash.
+  const found = new Map<TraitCodePattern, Map<string, ReadonlyArray<InputRange>>>()
 
-  /** Where each of the patterns matches in the text, or none when grit could not run the program they make. Where grit cannot parse the text, or does not finish in time, what it finds cannot be trusted, so no pattern counts as checked there. */
-  const apply = Effect.fnUntraced(
-    function* (file: string, text: string, language: string, patterns: ReadonlyArray<TraitCodePattern>) {
-      const ran = yield* grit(
-        ["apply", programOf(language, patterns), file, "--stdin", "--dry-run", "--jsonl"],
-        text
-      ).pipe(Effect.provide(services), Effect.timeoutOption(timeLimit))
-      if (Option.isNone(ran)) {
-        return Option.some<PatternMatches>(new Map())
-      }
-      const { exitCode, stdout } = ran.value
-      const printed: ReadonlyArray<typeof Printed.Type> = pipe(
-        stdout,
-        String.split("\n"),
-        Array.map((line) => S.decodeOption(Printed)(line)),
-        Array.getSomes
-      )
-      if (exitCode !== 0 || Option.isNone(Array.findFirst(printed, (line) => line.__typename === "AllDone"))) {
-        return Option.none<PatternMatches>()
-      }
-      const unparsed = Array.findFirst(
-        printed,
-        (line) =>
-          line.__typename === "AnalysisLog" && pipe(line.message, String.startsWith("Error parsing source code"))
-      )
-      if (Option.isSome(unparsed)) {
-        return Option.some<PatternMatches>(new Map())
-      }
-      const offset = offsetsOf(text)
-      const variables = Array.flatMap(printed, (line) => (line.__typename === "Match" ? line.variables : []))
-      return Option.some<PatternMatches>(
-        new Map(
-          Array.map(patterns, (pattern, index): [TraitCodePattern, ReadonlyArray<InputRange>] => [
-            pattern,
-            pipe(
-              variables,
-              Array.filter(({ name }) => name === `$${nameOf(index)}`),
-              Array.flatMap(({ ranges }) => ranges),
-              Array.map(({ endByte, startByte }) => ({ start: offset(startByte), end: offset(endByte) }))
-            )
-          ])
-        )
-      )
-    },
-    Effect.orElseSucceed(Option.none<PatternMatches>)
-  )
-
-  /** Where the patterns written in the file's language match in its text. When they cannot be found together, each is tried alone, and those that then fail too are set aside as broken and the rest found again. */
-  const findIn = Effect.fnUntraced(function* (
-    file: string,
-    text: string,
-    language: string,
-    patterns: Array.NonEmptyReadonlyArray<TraitCodePattern>
-  ) {
-    const together = yield* apply(file, text, language, patterns)
-    if (Option.isSome(together)) {
-      return together.value
+  /** Whether a pattern compiles, tried once with no files. */
+  const compilesAlone = Effect.fnUntraced(function* (language: string, pattern: TraitCodePattern) {
+    const known = compiles.get(pattern)
+    if (known !== undefined) {
+      return known
     }
-    // Each pattern is tried alone once in a run, since what compiles once always does.
-    const known = yield* Ref.get(compiled)
-    const failing = yield* Effect.filter(
-      Array.filter(patterns, (pattern) => !known.has(pattern)),
-      (pattern) => Effect.map(apply(file, "", language, [pattern]), Option.isNone),
-      { concurrency: 1 }
+    const extension = pipe(
+      Record.get(extensions, language),
+      Option.flatMap(Array.head),
+      Option.getOrElse(() => "js")
     )
-    yield* Ref.update(compiled, (set) => new Set([...set, ...Array.difference(patterns, failing)]))
-    yield* setAside(failing, "does not compile")
-    const rest = Array.difference(patterns, failing)
-    if (Array.isReadonlyArrayEmpty(failing) || !Array.isReadonlyArrayNonEmpty(rest)) {
-      // grit failed on this text for another reason than a pattern, so its patterns go unchecked here.
-      return new Map<TraitCodePattern, ReadonlyArray<InputRange>>()
+    const tried = yield* grit(
+      ["apply", programOf(language, pattern), `empty.${extension}`, "--stdin", "--dry-run", "--jsonl"],
+      options.cwd,
+      ""
+    ).pipe(
+      // grit reports a pattern it cannot compile, and still exits with 0, so only one it finishes compiles.
+      Effect.map(({ exitCode, stdout }) => exitCode === 0 && pipe(stdout, String.includes(`"__typename":"AllDone"`))),
+      Effect.orElseSucceed(() => false),
+      Effect.provide(services)
+    )
+    compiles.set(pattern, tried)
+    return tried
+  })
+
+  /** Where a pattern matches in each of the files, which are in the directory under these names, by their place in the list; what is missing could not be checked. Where grit cannot parse a file, what it finds there cannot be trusted, so the pattern is not checked there; and where grit fails or does not finish in time, it is not checked in any of the files. */
+  const search = Effect.fnUntraced(function* (
+    directory: string,
+    language: string,
+    pattern: TraitCodePattern,
+    files: ReadonlyArray<{ readonly name: string; readonly text: string }>
+  ) {
+    const ran = yield* grit(
+      ["apply", programOf(language, pattern), ...Array.map(files, ({ name }) => name), "--dry-run", "--jsonl"],
+      directory
+    ).pipe(Effect.provide(services), Effect.timeoutOption(timeLimit), Effect.orElseSucceed(Option.none))
+    if (Option.isNone(ran)) {
+      return new Map<string, ReadonlyArray<InputRange>>()
     }
-    const found = yield* apply(file, text, language, rest)
-    return Option.getOrElse(found, () => new Map())
+    const { exitCode, stdout } = ran.value
+    const printed: ReadonlyArray<typeof Printed.Type> = pipe(
+      stdout,
+      String.split("\n"),
+      Array.map((line) => S.decodeOption(Printed)(line)),
+      Array.getSomes
+    )
+    // grit reads every file it is given, so one it did not read is one it passed over, in which it found nothing.
+    const done = Array.findFirst(printed, (line) => line.__typename === "AllDone")
+    if (exitCode !== 0 || Option.isNone(done) || done.value.processed !== files.length) {
+      if (!(yield* compilesAlone(language, pattern))) {
+        yield* setAside([pattern], "does not compile")
+      }
+      return new Map<string, ReadonlyArray<InputRange>>()
+    }
+    const unparsed = new Set(
+      Array.flatMap(printed, (line) =>
+        line.__typename === "AnalysisLog" &&
+        pipe(line.message, String.startsWith("Error parsing source code")) &&
+        typeof line.file === "string"
+          ? [line.file]
+          : []
+      )
+    )
+    type Byte = (typeof Variable.Type)["ranges"][number]
+    const matched = new Map(
+      Array.flatMap(printed, (line): ReadonlyArray<[string, ReadonlyArray<Byte>]> =>
+        line.__typename === "Match"
+          ? [
+              [
+                line.sourceFile,
+                pipe(
+                  line.variables,
+                  Array.filter((variable) => variable.name === `$${name}`),
+                  Array.flatMap(({ ranges }) => ranges)
+                )
+              ]
+            ]
+          : []
+      )
+    )
+    return new Map(
+      Array.flatMap(files, (file): ReadonlyArray<[string, ReadonlyArray<InputRange>]> => {
+        if (unparsed.has(file.name)) {
+          return []
+        }
+        const offset = offsetsOf(file.text)
+        const bytes = matched.get(file.name) ?? []
+        return [
+          [
+            file.name,
+            Array.map(bytes, ({ endByte, startByte }) => ({ start: offset(startByte), end: offset(endByte) }))
+          ]
+        ]
+      })
+    )
   })
 
   return PatternEngine.of({
-    find: Effect.fn("LocalPatternEngine.find")(function* ({ file, patterns, text }) {
+    find: Effect.fn("LocalPatternEngine.find")(function* (searches: ReadonlyArray<PatternSearch>) {
       const set = yield* Ref.get(broken)
       // A pattern for a language grit does not know would match nothing anywhere, which is more likely a mistake.
       yield* setAside(
-        Array.filter(patterns, (pattern) => !Record.has(extensions, parts(pattern).language) && !set.has(pattern)),
+        pipe(
+          searches,
+          Array.flatMap(({ patterns }) => patterns),
+          Array.dedupe,
+          Array.filter((pattern) => !Record.has(extensions, partsOf(pattern).language) && !set.has(pattern))
+        ),
         "names a language GritQL does not know"
       )
-      const checkable = Array.filter(patterns, (pattern) => Record.has(extensions, parts(pattern).language))
-      const language = Option.getOrUndefined(languageOf(file))
-      // A pattern for another language than the file's cannot match in it, which needs no engine to tell.
-      const nothing: PatternMatches = new Map(
-        pipe(
-          checkable,
-          Array.filter((pattern) => parts(pattern).language !== language),
-          Array.map((pattern) => [pattern, []])
-        )
-      )
-      const here = Array.filter(checkable, (pattern) => parts(pattern).language === language && !set.has(pattern))
-      if (language === undefined || !Array.isReadonlyArrayNonEmpty(here) || !(yield* runs)) {
-        return nothing
-      }
-      const chunks = yield* Effect.forEach(
-        Array.chunksOf(here, patternsAtOnce),
-        Effect.fnUntraced(function* (chunk) {
-          const key = yield* hash({ language, patterns: chunk, text }).pipe(Effect.provide(services))
-          const matches = found.get(key) ?? (yield* findIn(file, text, language, chunk))
-          found.set(key, matches)
-          return matches
+      const ok = yield* runs
+      // Each file is named by its place in the list, keeping its own name after it for its extension, which tells grit its language.
+      const named = yield* Effect.forEach(
+        searches,
+        Effect.fnUntraced(function* (one, index) {
+          const key = yield* hash(one.text).pipe(Effect.provide(services))
+          const base = pipe(one.file, String.split("/"), Array.lastNonEmpty)
+          return { ...one, key, name: `${index}-${base}`, language: languageOf(one.file) }
         }),
-        { concurrency: 1 }
+        { concurrency: 16 }
       )
-      return new Map([...nothing, ...Array.flatMap(chunks, (matches) => [...matches])])
+      /** What is not yet known, for each pattern that can be checked: the files to search for it. */
+      const unusable = yield* Ref.get(broken)
+      const pending = pipe(
+        named,
+        Array.flatMap((one) =>
+          Option.match(one.language, {
+            onNone: () => [],
+            onSome: (language) =>
+              ok
+                ? pipe(
+                    one.patterns,
+                    Array.filter(
+                      (pattern) =>
+                        partsOf(pattern).language === language &&
+                        !unusable.has(pattern) &&
+                        found.get(pattern)?.has(one.key) !== true
+                    ),
+                    Array.map((pattern) => ({ pattern, language, file: one }))
+                  )
+                : []
+          })
+        ),
+        Array.groupBy(({ pattern }) => pattern),
+        Record.values
+      )
+      if (Array.isReadonlyArrayNonEmpty(pending)) {
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const fs = yield* FileSystem.FileSystem
+            const path = yield* Path.Path
+            const directory = yield* fs.makeTempDirectoryScoped({ prefix: "traits-patterns-" })
+            // The copies are gone once the patterns are found, so Spotlight is kept from indexing them.
+            yield* fs.writeFileString(path.join(directory, ".metadata_never_index"), "")
+            const written = new Set<string>()
+            yield* Effect.forEach(
+              Array.flatten(pending),
+              ({ file }) => {
+                if (written.has(file.name)) {
+                  return Effect.void
+                }
+                written.add(file.name)
+                return fs.writeFileString(path.join(directory, file.name), file.text)
+              },
+              { concurrency: 16, discard: true }
+            )
+            const batches = Array.flatMap(pending, (pairs) =>
+              Array.map(Array.chunksOf(pairs, filesAtOnce), (chunk) => ({
+                pattern: chunk[0].pattern,
+                language: chunk[0].language,
+                files: Array.map(chunk, ({ file }) => file)
+              }))
+            )
+            yield* Effect.forEach(
+              batches,
+              Effect.fnUntraced(function* ({ files, language, pattern }) {
+                const matches = yield* search(directory, language, pattern, files)
+                const known = found.get(pattern) ?? new Map<string, ReadonlyArray<InputRange>>()
+                found.set(pattern, known)
+                Array.forEach(files, ({ key, name }) => {
+                  const ranges = matches.get(name)
+                  if (ranges !== undefined) {
+                    known.set(key, ranges)
+                  }
+                })
+              }),
+              { concurrency: processesAtOnce, discard: true }
+            )
+          }).pipe(Effect.provide(services))
+        ).pipe(Effect.orElseSucceed(() => undefined))
+      }
+      const after = yield* Ref.get(broken)
+      return Array.map(named, (one): PatternMatches => {
+        const known = Array.filter(one.patterns, (pattern) => Record.has(extensions, partsOf(pattern).language))
+        return new Map(
+          Array.flatMap(known, (pattern): ReadonlyArray<readonly [TraitCodePattern, ReadonlyArray<InputRange>]> => {
+            if (Option.isNone(one.language) || partsOf(pattern).language !== one.language.value) {
+              return [[pattern, []]]
+            }
+            const ranges = found.get(pattern)?.get(one.key)
+            return after.has(pattern) || ranges === undefined ? [] : [[pattern, ranges]]
+          })
+        )
+      })
     })
   } satisfies PatternEngineService)
 })
@@ -242,6 +346,7 @@ export const layer = Layer.effect(
   PatternEngine,
   Effect.gen(function* () {
     const paths = yield* LocalPaths
-    return yield* make({ command: "grit", cwd: paths.root })
+    const command = yield* resolveCommand
+    return yield* make({ command, cwd: paths.root })
   })
 )
