@@ -16,7 +16,8 @@ export const ModelConfiguration = S.Struct({
       description: "An OpenAI model; the API key is read from OPENAI_API_KEY."
     }),
     S.Struct({ provider: S.Literal("openrouter"), model: ModelId }).annotate({
-      description: "An OpenRouter model; the API key is read from OPENROUTER_API_KEY."
+      description:
+        "An OpenRouter model; the API key is read from OPENROUTER_API_KEY, and OPENROUTER_BASE_URL, when set, sends requests to another service that answers as OpenRouter does."
     }),
     S.Struct({ provider: S.Literal("cloudflare"), model: ModelId }).annotate({
       description:
@@ -39,7 +40,16 @@ export const layerDecision = (decision: ModelConfiguration["decision"]) =>
       ),
     openrouter: ({ model }) =>
       OpenRouterDecisionModel.layer({ model }).pipe(
-        Layer.provide(OpenRouterClient.layerConfig({ apiKey: Config.Redacted("OPENROUTER_API_KEY") }))
+        Layer.provide(
+          OpenRouterClient.layerConfig({
+            apiKey: Config.Redacted("OPENROUTER_API_KEY"),
+            // A service on this machine or its own network that answers as OpenRouter does, such as a local model, is reached through it; the client asks for decisions at alpha/decisions beside the URL's trailing /v1. Being a property of the machine rather than of the workspace, it is read from the environment as the key is. Unset, OpenRouter's own URL, which is also the client's default, is used.
+            apiUrl: Config.URL("OPENROUTER_BASE_URL").pipe(
+              Config.map((url) => url.href),
+              Config.withDefault("https://openrouter.ai/api/v1")
+            )
+          })
+        )
       ),
     cloudflare: ({ model }) =>
       CloudflareDecisionModel.layer({ model }).pipe(Layer.provide(CloudflareClient.layerConfig()))
