@@ -19,12 +19,27 @@ export const threshold = Flag.Finite("threshold").pipe(
   )
 )
 
-export const stopAfterCost = Flag.Finite("stop-after-cost").pipe(
-  Flag.withSchema(S.Finite.check(S.isGreaterThan(0))),
-  Flag.withDescription(
-    "The cost, in US dollars, after which the run asks nothing more, for a provider that reports what its requests cost. Requests already under way are finished, so the run may cost somewhat more. What is not asked is left not assessed, and running again carries on from the answers already given"
-  ),
-  Flag.optional
+const dollarsCap = (name: string, description: string) =>
+  Flag.Finite(name).pipe(
+    Flag.withSchema(S.Finite.check(S.isGreaterThan(0))),
+    Flag.withMetavar("usd"),
+    Flag.withDescription(description),
+    Flag.optional
+  )
+
+export const stopAfterCost = dollarsCap(
+  "stop-after-cost",
+  "The cost, in US dollars, of decision requests and prelude tasks together, after which the run does neither any more. Work already under way is finished, so the run may cost somewhat more. What is not asked is left not assessed, and running again carries on from the answers already given"
+)
+
+export const stopAfterDecisionCost = dollarsCap(
+  "stop-after-decision-cost",
+  "The cost, in US dollars, of decision requests, as the provider reports it, after which the run sends no more. Prelude tasks are not counted. What is not asked is left not assessed"
+)
+
+export const stopAfterPreludeCost = dollarsCap(
+  "stop-after-prelude-cost",
+  "The cost, in US dollars, of prelude tasks, as the agent reports it or as their tokens are priced, after which the run starts no more. A trait that needs a prelude is then left not assessed; traits without one are still asked"
 )
 
 export const dry = Flag.Boolean("dry").pipe(

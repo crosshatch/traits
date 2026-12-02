@@ -16,6 +16,16 @@ export const Usage = S.Struct({
     description:
       "What the provider reported the requests to have cost, and the agent its prelude tasks, in US dollars; omitted when neither reported a cost."
   }).pipe(S.optionalKey),
+  /** What the provider reported the requests to have cost, in US dollars; omitted when it reported no cost. */
+  decisionCost: S.Finite.annotateKey({
+    description:
+      "What the provider reported the requests to have cost, in US dollars; omitted when it reported no cost."
+  }).pipe(S.optionalKey),
+  /** What the prelude tasks cost, reported by the agent or priced from their tokens, in US dollars; omitted when no task was priced. */
+  preludeCost: S.Finite.annotateKey({
+    description:
+      "What the prelude tasks cost, reported by the agent or priced from their tokens, in US dollars; omitted when no task was priced."
+  }).pipe(S.optionalKey),
   /** Tasks that the agent that carries out traits' preludes carried out. */
   preludeTasks: S.Int.annotateKey({
     description: "Tasks that the agent that carries out traits' preludes carried out."
@@ -36,6 +46,10 @@ export const Usage = S.Struct({
 /** The usage of a run that asked nothing and remembered nothing. */
 export const noUsage: Usage = { requests: 0, inputTokens: 0, outputTokens: 0, preludeTasks: 0, remembered: 0 }
 
+/** The sum of two amounts that may each be unknown, under the key given; nothing when both are unknown. */
+const sum = (key: "cost" | "decisionCost" | "preludeCost", a: number | undefined, b: number | undefined) =>
+  a === undefined && b === undefined ? {} : { [key]: (a ?? 0) + (b ?? 0) }
+
 /** The usage of two parts of a run together. */
 export const addUsage: {
   (b: Usage): (a: Usage) => Usage
@@ -44,7 +58,9 @@ export const addUsage: {
   requests: a.requests + b.requests,
   inputTokens: a.inputTokens + b.inputTokens,
   outputTokens: a.outputTokens + b.outputTokens,
-  ...(a.cost === undefined && b.cost === undefined ? {} : { cost: (a.cost ?? 0) + (b.cost ?? 0) }),
+  ...sum("cost", a.cost, b.cost),
+  ...sum("decisionCost", a.decisionCost, b.decisionCost),
+  ...sum("preludeCost", a.preludeCost, b.preludeCost),
   preludeTasks: a.preludeTasks + b.preludeTasks,
   ...(a.preludeCosts === undefined
     ? b.preludeCosts === undefined
@@ -77,7 +93,7 @@ export const fromResponse = (response: ProbabilityResponse): Usage => {
     requests: 1,
     inputTokens: response.usage.inputTokens ?? 0,
     outputTokens: response.usage.outputTokens ?? 0,
-    ...(cost === undefined ? {} : { cost }),
+    ...(cost === undefined ? {} : { cost, decisionCost: cost }),
     preludeTasks: 0,
     remembered: 0
   }

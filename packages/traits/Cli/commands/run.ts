@@ -5,6 +5,7 @@ import * as Estimate from "../../Estimate/Estimate.ts"
 import * as LocalDecisionCache from "../../local/LocalDecisionCache.ts"
 import * as LocalEnvFile from "../../local/LocalEnvFile.ts"
 import * as LocalPreludeAgent from "../../local/LocalPreludeAgent.ts"
+import * as LocalPrices from "../../local/LocalPrices.ts"
 import * as LocalRun from "../../local/LocalRun.ts"
 import * as ModelConfiguration from "../../local/TraitsConfig/ModelConfiguration.ts"
 import * as TraitRun from "../../TraitRun/TraitRun.ts"
@@ -28,18 +29,51 @@ export const run = Command.make(
     ...FlagsCommon
   },
   Effect.fn("run")(
-    function* ({ dotenv, dry, json, selections, stopAfterCost, threshold }) {
+    function* ({
+      dotenv,
+      dry,
+      json,
+      selections,
+      stopAfterCost,
+      stopAfterDecisionCost,
+      stopAfterPreludeCost,
+      threshold
+    }) {
       // The configuration is read when a run starts, and what the run is handed goes by it, so an edit made since the last run takes effect.
       const { config, files, segmentation } = yield* LocalRun.prepare
       if (dry) {
-        const estimate = yield* Estimate.estimate({ files, segmentation, selections, threshold }).pipe(
+        const { decision } = config.models
+        // A price set in the configuration comes first; otherwise LiteLLM's, under the provider's name for the model and then the model's own.
+        const decisionPrice =
+          decision.price === undefined
+            ? yield* Effect.gen(function* () {
+                const prices = yield* LocalPrices.make
+                const listed = yield* prices.priceOf(`${decision.provider}/${decision.model}`)
+                return Option.isSome(listed) ? listed : yield* prices.priceOf(decision.model)
+              }).pipe(Effect.map(Option.getOrUndefined))
+            : decision.price
+        const estimate = yield* Estimate.estimate({
+          files,
+          segmentation,
+          selections,
+          threshold,
+          decisionInputPrice: decisionPrice?.input,
+          preludeTaskCost: config.prelude?.estimatedCostPerTask
+        }).pipe(
           // Nothing is asked of the model, so its credentials are not read, and nothing is remembered, so no cache is made.
           Effect.provide(LocalDecisionCache.layerExisting(config.models.decision))
         )
         const encoded = yield* pipe(estimate, S.encodeEffect(Estimate.Estimate), Effect.orDie)
         return yield* Console.log(json ? JSON.stringify(encoded, null, 2) : Estimate.format(encoded))
       }
-      const stopAfter = Option.getOrUndefined(Option.map(stopAfterCost, (dollars): TraitRun.Budget => ({ dollars })))
+      const budget: TraitRun.Budget = {
+        decision: Option.getOrUndefined(stopAfterDecisionCost),
+        prelude: Option.getOrUndefined(stopAfterPreludeCost),
+        total: Option.getOrUndefined(stopAfterCost)
+      }
+      const capped =
+        Option.isSome(stopAfterCost) || Option.isSome(stopAfterDecisionCost) || Option.isSome(stopAfterPreludeCost)
+      const stopAfter = capped ? budget : undefined
       // The text lists only what needs attention, so the run keeps only that, and counts the rest; --json prints every check, so the run keeps them all.
       const { report, totals } = yield* TraitRun.summarize({
         files,
@@ -95,6 +129,6 @@ export const run = Command.make(
   )
 ).pipe(
   Command.withDescription(
-    "Run the traits in the given selections, or in the selection with the ID default when none is given, against every project file, and print what needs attention; --json prints the full report. --dry prints what the run would cost instead of running it, and --stop-after-cost ends a run once it has cost that much. The model's credentials are read from the environment, and from .env or the file --dotenv names. Exits with 1 when an assertion is violated, and 2 when something could not be assessed."
+    "Run the traits in the given selections, or in the selection with the ID default when none is given, against every project file, and print what needs attention; --json prints the full report. --dry prints what the run would cost instead of running it, --stop-after-decision-cost and --stop-after-prelude-cost cap what decision requests and prelude tasks cost, each on its own, and --stop-after-cost caps the two together. The model's credentials are read from the environment, and from .env or the file --dotenv names. Exits with 1 when an assertion is violated, and 2 when something could not be assessed."
   )
 )

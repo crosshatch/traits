@@ -11,6 +11,7 @@ import { TraitReference } from "../TraitSelection/TraitReference.ts"
 import type { Probability } from "../util/Probability.ts"
 import { ask } from "./Asking.ts"
 import * as AssertionQuestion from "./AssertionQuestion.ts"
+import type { Cap } from "./Budget.ts"
 import * as Evidence from "./Evidence.ts"
 import { Outcome } from "./Outcome.ts"
 import * as Prelude from "./Prelude.ts"
@@ -54,14 +55,19 @@ export const TraitCheck = S.Struct({
   verdict: Verdict
 }).annotate({ description: "The check of one trait against one file, or against one segment of it." })
 
-/** How many checks came to each verdict, and how many of them were not asked because the run had reached its budget. A run counts every check, so it need not keep the checks it does not list. */
+/** How many checks came to each verdict, and how many of them were not asked because the run had reached a cap of its budget, by that cap. A run counts every check, so it need not keep the checks it does not list. */
 export interface Totals {
   readonly verdicts: Readonly<Record<Verdict, number>>
-  readonly unasked: number
+  readonly unasked: Readonly<Record<Cap, number>>
 }
 
+const noUnasked: Readonly<Record<Cap, number>> = { decision: 0, prelude: 0, total: 0 }
+
 /** The totals of no checks. */
-export const noTotals: Totals = { verdicts: { NotApplicable: 0, Holds: 0, Violated: 0, NotAssessed: 0 }, unasked: 0 }
+export const noTotals: Totals = {
+  verdicts: { NotApplicable: 0, Holds: 0, Violated: 0, NotAssessed: 0 },
+  unasked: noUnasked
+}
 
 /** The totals of two sets of checks together. */
 export const addTotals: {
@@ -74,20 +80,27 @@ export const addTotals: {
     Violated: a.verdicts.Violated + b.verdicts.Violated,
     NotAssessed: a.verdicts.NotAssessed + b.verdicts.NotAssessed
   },
-  unasked: a.unasked + b.unasked
+  unasked: {
+    decision: a.unasked.decision + b.unasked.decision,
+    prelude: a.unasked.prelude + b.unasked.prelude,
+    total: a.unasked.total + b.unasked.total
+  }
 }))
 
-/** Whether a check was not asked about because the run had reached its budget. */
-const isUnasked = ({ applies, holds }: Pick<typeof TraitCheck.Encoded, "applies" | "holds">) => {
+/** The cap that left a check unasked, when the run had reached one; a check from a report made before caps were told apart counts under the total. */
+const unaskedBy = ({ applies, holds }: Pick<typeof TraitCheck.Encoded, "applies" | "holds">): Cap | undefined => {
   const last = holds ?? applies
-  return last?._tag === "Unanswered" && last.reason === "OverBudget"
+  return last?._tag === "Unanswered" && last.reason === "OverBudget" ? (last.cap ?? "total") : undefined
 }
 
 /** The totals of one check. */
-export const totalsOf = (check: Pick<typeof TraitCheck.Encoded, "applies" | "holds" | "verdict">): Totals => ({
-  verdicts: { ...noTotals.verdicts, [check.verdict]: 1 },
-  unasked: isUnasked(check) ? 1 : 0
-})
+export const totalsOf = (check: Pick<typeof TraitCheck.Encoded, "applies" | "holds" | "verdict">): Totals => {
+  const cap = unaskedBy(check)
+  return {
+    verdicts: { ...noTotals.verdicts, [check.verdict]: 1 },
+    unasked: cap === undefined ? noUnasked : { ...noUnasked, [cap]: 1 }
+  }
+}
 
 /** The totals of each of these checks made this many times, as the checks of text that several segments hold are. */
 const totalsTimes = (checks: ReadonlyArray<Positioned>, times: number): Totals =>
@@ -95,7 +108,7 @@ const totalsTimes = (checks: ReadonlyArray<Positioned>, times: number): Totals =
     const one = totalsOf(check)
     return addTotals(total, {
       verdicts: Record.map(one.verdicts, (count) => count * times),
-      unasked: one.unasked * times
+      unasked: Record.map(one.unasked, (count) => count * times)
     })
   })
 

@@ -1,4 +1,4 @@
-import { expect, it } from "@effect/vitest"
+import { describe, expect, it } from "@effect/vitest"
 import { Array, Effect, pipe, Ref, Schema as S, String } from "effect"
 
 import * as Input from "../Input/Input.ts"
@@ -178,7 +178,7 @@ it.effect("counts what the agent reports a task cost, and gives it nothing once 
       files: project,
       selections: [],
       threshold: half,
-      stopAfter: { dollars: 1 }
+      stopAfter: { total: 1 }
     }).pipe(Effect.provide(layer), Effect.provideService(Prelude.PreludeAgent, agent))
     expect((yield* tasks).length).toBe(1)
     // The subjects' request and the first assertion's request, and the one task the agent was given.
@@ -194,3 +194,121 @@ it.effect("counts what the agent reports a task cost, and gives it nothing once 
     ])
   })
 )
+
+describe("separate caps", () => {
+  const setup = Effect.fnUntraced(function* (options: { readonly preludeCost: number | undefined }) {
+    const prelude = yield* preludeOf(["search the rest of the project for callers of each export"])
+    const plain = trait({ name: "plain", subject: "TypeScript modules.", assertion: "The module is short." })
+    const { layer, project, requests } = yield* workspace({
+      // One file, so its traits are checked in a set order: the plain trait, then each prelude trait in turn.
+      files: { "src/a.ts": "export const a = 1\n" },
+      own: [
+        plain,
+        trait({ ...unused, prelude }),
+        trait({ ...unused, name: "documented-exports", assertion: "Every export is documented.", prelude })
+      ],
+      answer: () => 0.9,
+      cost: 0.01
+    })
+    const { agent: recording, tasks } = yield* recordingAgent
+    const agent: Prelude.PreludeAgentService = {
+      carryOut: (task) =>
+        Effect.map(recording.carryOut(task), (reply) =>
+          options.preludeCost === undefined
+            ? reply
+            : { ...reply, cost: { dollars: options.preludeCost, basis: "priced" } }
+        )
+    }
+    const run = (stopAfter: TraitRun.Budget) =>
+      TraitRun.run({ files: project, selections: [], threshold: half, stopAfter }).pipe(
+        Effect.provide(layer),
+        Effect.provideService(Prelude.PreludeAgent, agent)
+      )
+    return { run, tasks, requests }
+  })
+
+  const unanswered = (report: TraitRun.Report) =>
+    pipe(
+      report.files,
+      Array.flatMap(({ checks }) => checks),
+      Array.flatMap(({ trait, holds }) => (holds?._tag === "Unanswered" ? [{ trait: trait.name, ...holds }] : []))
+    )
+
+  it.effect("stops prelude tasks at the prelude cap, and still asks about traits without a prelude", () =>
+    Effect.gen(function* () {
+      const { run, tasks } = yield* setup({ preludeCost: 2 })
+      const report = yield* run({ prelude: 1 })
+      expect((yield* tasks).length).toBe(1)
+      expect(report.usage).toMatchObject({ preludeTasks: 1, preludeCost: 2 })
+      expect(report.usage.decisionCost).toBeGreaterThan(0)
+      // The plain trait and the first prelude trait are answered, and only the second prelude trait is left.
+      expect(TraitRun.tally(report)).toMatchObject({ Holds: 2, NotAssessed: 1 })
+      expect(unanswered(report)).toEqual([
+        {
+          trait: "documented-exports",
+          _tag: "Unanswered",
+          reason: "OverBudget",
+          cap: "prelude",
+          description:
+            "Its prelude was not started, so it was not asked: the prelude tasks had cost $2.00 by then, which reached the prelude cost cap of $1.00."
+        }
+      ])
+      const encoded = yield* S.encodeEffect(TraitRun.Report)(report)
+      const text = TraitRun.format(encoded)
+      expect(text).toContain(
+        "Checks not asked, the run having reached its prelude cost cap (--stop-after-prelude-cost): 1."
+      )
+      expect(text).toMatch(/Cost: \$2\.0\d \(decisions \$0\.0\d+, preludes \$2\.00\)\./u)
+    })
+  )
+
+  it.effect("keeps each cap to its own part when both are given", () =>
+    Effect.gen(function* () {
+      const { run, tasks } = yield* setup({ preludeCost: 2 })
+      // The decision cap is far off, so only the prelude cap stops anything.
+      const preludeFirst = yield* run({ decision: 100, prelude: 1 })
+      expect((yield* tasks).length).toBe(1)
+      expect(Array.map(unanswered(preludeFirst), ({ cap }) => cap)).toEqual(["prelude"])
+
+      // A decision cap reached first stops every request, preludes with them, and names itself.
+      const other = yield* setup({ preludeCost: 2 })
+      const decisionFirst = yield* other.run({ decision: 0.005, prelude: 100 })
+      expect(decisionFirst.usage.requests).toBe(1)
+      expect((yield* other.tasks).length).toBe(0)
+      expect(Array.dedupe(Array.map(unanswered(decisionFirst), ({ cap }) => cap))).toEqual(["decision"])
+    })
+  )
+
+  it.effect("counts prelude tasks toward the total cap", () =>
+    Effect.gen(function* () {
+      const { run, tasks } = yield* setup({ preludeCost: 2 })
+      const report = yield* run({ total: 1 })
+      expect((yield* tasks).length).toBe(1)
+      // Once the first prelude has cost more than the total, the second is not started.
+      expect(Array.dedupe(Array.map(unanswered(report), ({ cap }) => cap))).toEqual(["total"])
+      expect(unanswered(report)[0]?.description).toBe(
+        "It was not asked: the run had cost $2.03 by then, which reached the total cost cap of $1.00."
+      )
+    })
+  )
+
+  it.effect("stops an unpriced prelude only under a cap that covers it", () =>
+    Effect.gen(function* () {
+      const decisionOnly = yield* setup({ preludeCost: undefined })
+      const report = yield* decisionOnly.run({ decision: 100 })
+      expect((yield* decisionOnly.tasks).length).toBe(2)
+      expect(unanswered(report)).toEqual([])
+
+      const preludeCapped = yield* setup({ preludeCost: undefined })
+      const stopped = yield* preludeCapped.run({ prelude: 100 })
+      expect((yield* preludeCapped.tasks).length).toBe(1)
+      expect(unanswered(stopped)).toMatchObject([
+        {
+          cap: "prelude",
+          description:
+            "Its prelude was not started, so it was not asked: the prelude tasks reported no cost, so the prelude cost cap of $100.00 could not be kept."
+        }
+      ])
+    })
+  )
+})

@@ -658,7 +658,7 @@ describe("run", () => {
         const options = { files: project, selections: [], threshold: half }
 
         // The cost is only added up as requests are answered, so what is asked is what it takes to reach the budget.
-        const some = yield* TraitRun.run({ ...options, stopAfter: { dollars: 0.3 } }).pipe(Effect.provide(layer))
+        const some = yield* TraitRun.run({ ...options, stopAfter: { total: 0.3 } }).pipe(Effect.provide(layer))
         expect(some.usage).toMatchObject({ requests: 2, cost: 0.5 })
         expect(TraitRun.tally(some).NotAssessed).toBeGreaterThan(0)
         const unasked = pipe(
@@ -672,10 +672,13 @@ describe("run", () => {
         expect(unasked[0]).toEqual({
           _tag: "Unanswered",
           reason: "OverBudget",
-          description: "It was not asked: the run had cost $0.5 by then, which reached the $0.3 it was to stop after."
+          description: "It was not asked: the run had cost $0.50 by then, which reached the total cost cap of $0.30.",
+          cap: "total"
         })
         const encoded = yield* S.encodeEffect(TraitRun.Report)(some)
-        expect(TraitRun.format(encoded)).toContain("Checks not asked, the run having reached its budget")
+        expect(TraitRun.format(encoded)).toContain(
+          "Checks not asked, the run having reached its total cost cap (--stop-after-cost): 3.\nRun again to carry on from here."
+        )
         expect((yield* requests).length).toBe(2)
 
         // A run with no budget carries on from what was kept.
@@ -685,20 +688,53 @@ describe("run", () => {
       })
     )
 
+    it.effect("stops decision requests at the decision cap alone, and an unpriced request stops only that cap", () =>
+      Effect.gen(function* () {
+        const { layer, project } = yield* workspace({ files, own: [braces], answer, cost: 0.25 })
+        const options = { files: project, selections: [], threshold: half }
+        const some = yield* TraitRun.run({ ...options, stopAfter: { decision: 0.3 } }).pipe(Effect.provide(layer))
+        expect(some.usage).toMatchObject({ requests: 2, cost: 0.5, decisionCost: 0.5 })
+        const encoded = yield* S.encodeEffect(TraitRun.Report)(some)
+        expect(TraitRun.format(encoded)).toContain(
+          "Checks not asked, the run having reached its decision cost cap (--stop-after-decision-cost): 3."
+        )
+        const reasons = pipe(
+          some.files,
+          Array.flatMap(({ checks }) => checks),
+          Array.flatMap(({ applies, holds }) => {
+            const last = holds ?? applies
+            return last?._tag === "Unanswered" ? [last] : []
+          })
+        )
+        expect(reasons[0]).toMatchObject({
+          cap: "decision",
+          description:
+            "It was not asked: the decision requests had cost $0.50 by then, which reached the decision cost cap of $0.30."
+        })
+
+        // A prelude cap does not cover decision requests, so a provider that reports no cost does not stop them.
+        const unpriced = yield* workspace({ files, own: [braces], answer })
+        const blind = yield* TraitRun.run({ ...options, files: unpriced.project, stopAfter: { prelude: 1 } }).pipe(
+          Effect.provide(unpriced.layer)
+        )
+        expect(blind.usage.requests).toBe(5)
+      })
+    )
+
     it.effect("adds up what the provider says its requests cost, and stops asking when it reports none", () =>
       Effect.gen(function* () {
         const priced = yield* workspace({ files, own: [braces], answer, cost: 0.25 })
         const options = { files: priced.project, selections: [], threshold: half }
-        const report = yield* TraitRun.run({ ...options, stopAfter: { dollars: 100 } }).pipe(
-          Effect.provide(priced.layer)
-        )
+        const report = yield* TraitRun.run({ ...options, stopAfter: { total: 100 } }).pipe(Effect.provide(priced.layer))
         expect(report.usage).toMatchObject({ requests: 5, cost: 1.25 })
         const encoded = yield* S.encodeEffect(TraitRun.Report)(report)
-        expect(TraitRun.format(encoded)).toContain("Requests: 5. Tokens: 50 in, 5 out. Cost: $1.25. Answers remembered")
+        expect(TraitRun.format(encoded)).toContain(
+          "Requests: 5. Tokens: 50 in, 5 out. Cost: $1.25 (decisions $1.25, preludes $0.00). Answers remembered"
+        )
 
         // A provider that reports no cost gives a budget nothing to go by, so the run stops asking.
         const unpriced = yield* workspace({ files, own: [braces], answer })
-        const blind = yield* TraitRun.run({ ...options, files: unpriced.project, stopAfter: { dollars: 100 } }).pipe(
+        const blind = yield* TraitRun.run({ ...options, files: unpriced.project, stopAfter: { total: 100 } }).pipe(
           Effect.provide(unpriced.layer)
         )
         expect(blind.usage.cost).toBeUndefined()
@@ -712,7 +748,7 @@ describe("run", () => {
           })
         )
         expect(unasked).toContain(
-          "It was not asked: what the run had done reported no cost for the $100 to stop after to go by."
+          "It was not asked: the run reported no cost, so the total cost cap of $100.00 could not be kept."
         )
       })
     )

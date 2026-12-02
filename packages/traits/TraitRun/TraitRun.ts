@@ -43,7 +43,7 @@ export interface RunOptions<R = never> {
   readonly selections: ReadonlyArray<TraitSelectionId>
   /** The probability, from 0 to 1, at or above which a trait applies to what is checked, and below which its assertion counts as violated. */
   readonly threshold: Probability
-  /** What the run may cost before it asks nothing more; no limit when omitted. Once what the responses report has reached it, what is left is unanswered, and a later run picks up from the answers this one was given. */
+  /** What the run's decision requests, its prelude tasks, and the two together may cost before the run does no more of what each covers; no limit when omitted. Once a cap is reached, what it covers is left unanswered, and a later run picks up from the answers this one was given. */
   readonly stopAfter?: Budget.Budget | undefined
 }
 
