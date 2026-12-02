@@ -1,4 +1,4 @@
-import { Context, Effect, FileSystem, Layer, Option, Path, Schema as S } from "effect"
+import { Config, Context, Effect, FileSystem, Layer, Option, Path, Schema as S } from "effect"
 import { ChildProcessSpawner } from "effect/process"
 
 import { findMainRoot } from "../util/git/findMainRoot.ts"
@@ -44,12 +44,11 @@ export class WorkspaceDirectoryError extends S.TaggedError<WorkspaceDirectoryErr
   }
 }
 
-/** Resolves the existing traits directory at the root of the Git repository or worktree containing the current working directory, so it works from any subdirectory. It never creates the directory. */
-export const layer = Effect.gen(function* () {
+/** Finds the paths of the workspace containing this directory: the root of its Git repository or worktree, and its existing traits directory, which is traits/ at that root unless TRAITS_DIRECTORY names another, so trait files and their configuration can be kept outside the repository being checked. It never creates the directory. */
+export const find = Effect.fnUntraced(function* (start: string) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   // .git is a directory in a repository and a file in a linked worktree or submodule; either marks the root.
-  const start = path.resolve()
   let root = yield* fs.realPath(start).pipe(Effect.mapError(() => WorkspaceRootError.make({ start })))
   while (!(yield* fs.exists(path.join(root, ".git")).pipe(Effect.orElseSucceed(() => false)))) {
     const parent = path.dirname(root)
@@ -58,11 +57,21 @@ export const layer = Effect.gen(function* () {
     }
     root = parent
   }
-  const traits = path.join(root, "traits")
+  const outside = yield* Config.option(Config.NonEmptyString("TRAITS_DIRECTORY"))
+  const traits = Option.match(outside, {
+    onNone: () => path.join(root, "traits"),
+    onSome: (directory) => path.resolve(start, directory)
+  })
   const directory = yield* fs
     .realPath(traits)
     .pipe(Effect.mapError((cause) => WorkspaceDirectoryError.make({ path: traits, cause })))
   return yield* make(root, directory)
+})
+
+/** The paths of the workspace containing the current working directory, so it works from any subdirectory. */
+export const layer = Effect.gen(function* () {
+  const path = yield* Path.Path
+  return yield* find(path.resolve())
 }).pipe(Layer.effect(LocalPaths))
 
 /** The paths of a workspace with this root and traits directory, as they are, without looking for either. */
