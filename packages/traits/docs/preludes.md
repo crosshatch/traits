@@ -81,6 +81,7 @@ For Claude Code:
       "-p",
       "--output-format",
       "json",
+      "--restricted",
       "--permission-mode",
       "dontAsk",
       "--tools",
@@ -105,8 +106,16 @@ For Claude Code:
 }
 ```
 
+- `--restricted` makes Claude Code ignore the user, project and local settings
+  files. Without it, the allow rules in your own settings also let commands run,
+  so the list under `--allowedTools` does not limit the agent. It also keeps the
+  file tools in the workspace. Managed settings and `--settings` still apply.
 - `--tools` sets which tools exist, `--allowedTools` sets which of them run
   without a prompt, and `--permission-mode dontAsk` refuses all others.
+  `--restricted` removes `Bash` unless `--tools` names it.
+- Claude Code itself lets read-only commands, such as `cd`, `ls`, `grep` and
+  `sed -n`, run without a rule. Commands that write, such as `sed -i` or
+  `echo > file`, are refused.
 - `git diff` and `git log` can write files with `--output`, so the
   `--disallowedTools` patterns refuse that.
 - `--strict-mcp-config` without `--mcp-config` starts no MCP servers. Claude
