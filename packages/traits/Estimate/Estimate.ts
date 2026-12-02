@@ -64,16 +64,19 @@ export const estimate = Effect.fn("Estimate.estimate")(function* <R = never>(opt
   // What follows a question depends on its answer, so the run is walked through twice: once with no trait applying, and once with every trait applying.
   const walk = Effect.fnUntraced(function* (probability: number) {
     const model = yield* PlanningModel.make(probability)
-    return yield* TraitRun.run({
+    // An estimate needs only what each walk counts and costs, so it keeps none of the checks, and the first walk holds next to nothing while the second runs.
+    const { report } = yield* TraitRun.summarize({
       files,
       selections,
       threshold,
-      ...(segment === undefined ? {} : { segmentation: Effect.succeed(segment) })
+      ...(segment === undefined ? {} : { segmentation: Effect.succeed(segment) }),
+      keep: () => false
     }).pipe(
       Effect.provideService(DecisionModel.DecisionModel, model),
       Effect.provideService(DecisionCache.DecisionCache, remembered),
       Effect.provideService(Prelude.PreludeAgent, planningAgent)
     )
+    return report
   })
   const least = yield* walk(0)
   const most = yield* walk(1)

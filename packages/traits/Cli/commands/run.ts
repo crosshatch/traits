@@ -40,7 +40,15 @@ export const run = Command.make(
         return yield* Console.log(json ? JSON.stringify(encoded, null, 2) : Estimate.format(encoded))
       }
       const stopAfter = Option.getOrUndefined(Option.map(stopAfterCost, (dollars): TraitRun.Budget => ({ dollars })))
-      const report = yield* TraitRun.run({ files, segmentation, selections, threshold, stopAfter }).pipe(
+      // The text lists only what needs attention, so the run keeps only that, and counts the rest; --json prints every check, so the run keeps them all.
+      const { report, totals } = yield* TraitRun.summarize({
+        files,
+        segmentation,
+        selections,
+        threshold,
+        stopAfter,
+        ...(json ? { keep: () => true } : {})
+      }).pipe(
         // Answers are remembered for the model that gave them, so a change of model asks again.
         Effect.provide([
           ModelConfiguration.layerDecision(config.models.decision).pipe(
@@ -52,8 +60,8 @@ export const run = Command.make(
         ])
       )
       const encoded = yield* pipe(report, S.encodeEffect(TraitRun.Report), Effect.orDie)
-      yield* Console.log(json ? JSON.stringify(encoded, null, 2) : TraitRun.format(encoded))
-      const counts = TraitRun.tally(report)
+      yield* Console.log(json ? JSON.stringify(encoded, null, 2) : TraitRun.formatWith(encoded, totals))
+      const counts = totals.verdicts
       if (counts.Violated > 0) {
         return yield* exitWith(1)
       }

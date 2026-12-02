@@ -1,4 +1,4 @@
-import { Array, Effect, Order, pipe, Record, Ref, Schema as S, String } from "effect"
+import { Array, Effect, Function, Order, pipe, Record, Ref, Schema as S, String } from "effect"
 
 import * as Input from "../Input/Input.ts"
 import { type InputRange, whyInvalidTarget } from "../Input/InputRange.ts"
@@ -53,6 +53,51 @@ export const TraitCheck = S.Struct({
   }).pipe(S.optionalKey),
   verdict: Verdict
 }).annotate({ description: "The check of one trait against one file, or against one segment of it." })
+
+/** How many checks came to each verdict, and how many of them were not asked because the run had reached its budget. A run counts every check, so it need not keep the checks it does not list. */
+export interface Totals {
+  readonly verdicts: Readonly<Record<Verdict, number>>
+  readonly unasked: number
+}
+
+/** The totals of no checks. */
+export const noTotals: Totals = { verdicts: { NotApplicable: 0, Holds: 0, Violated: 0, NotAssessed: 0 }, unasked: 0 }
+
+/** The totals of two sets of checks together. */
+export const addTotals: {
+  (b: Totals): (a: Totals) => Totals
+  (a: Totals, b: Totals): Totals
+} = Function.dual(2, (a: Totals, b: Totals): Totals => ({
+  verdicts: {
+    NotApplicable: a.verdicts.NotApplicable + b.verdicts.NotApplicable,
+    Holds: a.verdicts.Holds + b.verdicts.Holds,
+    Violated: a.verdicts.Violated + b.verdicts.Violated,
+    NotAssessed: a.verdicts.NotAssessed + b.verdicts.NotAssessed
+  },
+  unasked: a.unasked + b.unasked
+}))
+
+/** Whether a check was not asked about because the run had reached its budget. */
+const isUnasked = ({ applies, holds }: Pick<typeof TraitCheck.Encoded, "applies" | "holds">) => {
+  const last = holds ?? applies
+  return last?._tag === "Unanswered" && last.reason === "OverBudget"
+}
+
+/** The totals of one check. */
+export const totalsOf = (check: Pick<typeof TraitCheck.Encoded, "applies" | "holds" | "verdict">): Totals => ({
+  verdicts: { ...noTotals.verdicts, [check.verdict]: 1 },
+  unasked: isUnasked(check) ? 1 : 0
+})
+
+/** The totals of each of these checks made this many times, as the checks of text that several segments hold are. */
+const totalsTimes = (checks: ReadonlyArray<Positioned>, times: number): Totals =>
+  Array.reduce(checks, noTotals, (total, { check }) => {
+    const one = totalsOf(check)
+    return addTotals(total, {
+      verdicts: Record.map(one.verdicts, (count) => count * times),
+      unasked: one.unasked * times
+    })
+  })
 
 const isAtLeast = (outcome: Outcome, threshold: Probability) =>
   outcome._tag === "Answered" && outcome.probability >= threshold
@@ -296,7 +341,7 @@ export const checkInput = Effect.fn("TraitRun.checkInput")(function* (options: {
 // A few of a file's segments at a time, as a run takes a few files at a time, keeps the provider's rate limits in reach.
 const segmentsAtOnce = 4
 
-/** Checks a file against candidates. A candidate whose match patterns leave the file out is left out without asking the model anything. The rest are checked against each segment on its own: whether it matches the trait's subject, and then whether the trait's assertion holds for it, so each check names the lines it covers. Segments that hold the same text are the same evidence, so the model is asked about one of them for them all. A file with one segment is checked as that one, and its checks name no lines. */
+/** Checks a file against candidates, and returns the checks it is to keep with the totals of them all. A candidate whose match patterns leave the file out is left out without asking the model anything. The rest are checked against each segment on its own: whether it matches the trait's subject, and then whether the trait's assertion holds for it, so each check names the lines it covers. Segments that hold the same text are the same evidence, so the model is asked about one of them for them all. A file with one segment is checked as that one, and its checks name no lines. */
 export const checkFile = Effect.fnUntraced(function* (options: {
   readonly candidates: ReadonlyArray<Candidate>
   /** The file's path, relative to the workspace root, which the traits' match patterns are tried against. */
@@ -309,11 +354,13 @@ export const checkFile = Effect.fnUntraced(function* (options: {
   readonly root: URL
   /** The probability at or above which a trait applies, and below which its assertion counts as violated. */
   readonly threshold: Probability
+  /** Which checks to return. Every check counts toward the totals, kept or not, so what is not kept is let go of as soon as each segment is checked. */
+  readonly keep: (check: TraitCheck) => boolean
 }) {
-  const { root, source, threshold } = options
+  const { keep, root, source, threshold } = options
   const candidates = Array.filter(options.candidates, (candidate) => candidate.matchesFile(options.file))
   if (!Array.isReadonlyArrayNonEmpty(candidates)) {
-    return { checks: [], usage: noUsage }
+    return { checks: [], totals: noTotals, usage: noUsage }
   }
   // Ranges that do not select from this text cannot be shown to the model, so the file is then checked as one segment, as is a file with only one.
   const usable = Array.every(options.segments, (range) => whyInvalidTarget(range, source.text) === undefined)
@@ -343,17 +390,19 @@ export const checkFile = Effect.fnUntraced(function* (options: {
       // The whole text is always a valid selection of itself, and so is each range once it has been checked against the text.
       const input = yield* Effect.orDie(Input.select("after", source, Array.headNonEmpty(batch.ranges)))
       const { checks, usage } = yield* check({ candidates: batch.candidates, input, root, threshold })
+      const kept = Array.filter(checks, (positioned) => keep(positioned.check))
       return {
         // Every one of the segments has the checks, each naming the lines it covers itself.
         checks: Array.flatMap(batch.ranges, (range) => {
           // A file checked as one segment has no lines to tell its checks apart by.
           const lines = batch.divided ? { start: lineOf(range.start), end: lineOf(range.end - 1) } : undefined
-          return Array.map(checks, (positioned) => ({
+          return Array.map(kept, (positioned) => ({
             ...positioned,
             start: range.start,
             check: lines === undefined ? positioned.check : { ...positioned.check, lines }
           }))
         }),
+        totals: totalsTimes(checks, batch.ranges.length),
         usage
       }
     }),
@@ -367,6 +416,7 @@ export const checkFile = Effect.fnUntraced(function* (options: {
       Array.sortWith(({ start }) => start, Order.Number),
       inOrder
     ),
+    totals: Array.reduce(checked, noTotals, (total, { totals }) => addTotals(total, totals)),
     usage: Array.reduce(checked, noUsage, (total, { usage }) => addUsage(total, usage))
   }
 })

@@ -718,3 +718,59 @@ describe("run", () => {
     )
   })
 })
+
+describe("summarize", () => {
+  it.effect(
+    "lists only the checks that need attention, while counting every check, so the text matches a full run",
+    () =>
+      Effect.gen(function* () {
+        // Many segments against many traits, few of which apply, as in a large workspace.
+        const statements = Array.map(Array.range(1, 40), (index) => `const v${index} = ${index}`)
+        const text = Array.join([...statements, "if (a) b() // BAD", "if (a) b() // BAD", "if (c) d() // ASK"], "\n")
+        const others = Array.map(Array.range(1, 30), (index) =>
+          trait({ name: `other-${index}`, subject: `README files ${index}.`, assertion: "The README is short." })
+        )
+        // Each run has a workspace of its own, so neither recalls what the other was answered.
+        const setup = workspace({
+          files: { "a.ts": text },
+          own: [braces, ...others],
+          answer: (question) =>
+            question.assertion !== undefined && pipe(question.target, String.includes("ASK"))
+              ? undefined
+              : answer(question)
+        })
+        const segmentation = Effect.succeed((_: string, text: string) =>
+          pipe(
+            String.split(text, "\n"),
+            Array.reduce(
+              { start: 0, ranges: Array.empty<{ readonly start: number; readonly end: number }>() },
+              ({ ranges, start }, line) => ({
+                start: start + line.length + 1,
+                ranges: Array.append(ranges, { start, end: start + line.length })
+              })
+            ),
+            ({ ranges }) => ranges
+          )
+        )
+        const options = { segmentation, selections: [], threshold: half }
+        const fresh = yield* setup
+        const full = yield* TraitRun.run({ ...options, files: fresh.project }).pipe(Effect.provide(fresh.layer))
+        const other = yield* setup
+        const { report, totals } = yield* TraitRun.summarize({ ...options, files: other.project }).pipe(
+          Effect.provide(other.layer)
+        )
+
+        const listed = Array.flatMap(report.files, ({ checks }) => checks)
+        expect(Array.map(listed, ({ lines, verdict }) => [verdict, lines?.start])).toEqual([
+          ["Violated", 41],
+          ["Violated", 42],
+          ["NotAssessed", 43]
+        ])
+        expect(totals.verdicts).toEqual(TraitRun.tally(full))
+        expect(totals.verdicts.NotApplicable).toBe(43 * 30 + 40)
+        const encoded = yield* S.encodeEffect(TraitRun.Report)(report)
+        const encodedFull = yield* S.encodeEffect(TraitRun.Report)(full)
+        expect(TraitRun.formatWith(encoded, totals)).toBe(TraitRun.format(encodedFull))
+      })
+  )
+})
