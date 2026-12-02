@@ -6,6 +6,7 @@ import type { InputSource } from "../Input/InputSource.ts"
 import type { Trait } from "../Trait/Trait.ts"
 import { containsAnchor } from "../Trait/TraitAnchors.ts"
 import { matchesFile } from "../Trait/TraitMatch.ts"
+import { containsSignal, type Searched, searched } from "../Trait/TraitSignals.ts"
 import type { TraitSubject } from "../Trait/TraitSubject.ts"
 import type { ResolvedTrait } from "../TraitSelection/ResolvedTrait.ts"
 import { TraitReference } from "../TraitSelection/TraitReference.ts"
@@ -70,8 +71,8 @@ interface Candidate {
   readonly reference: TraitReference
   /** Whether the trait can apply to the file at this path, relative to the workspace root. */
   readonly matchesFile: (path: string) => boolean
-  /** Whether text contains one of the trait's anchors, as what it applies to always does; true of all text for a trait with no anchors. */
-  readonly anchored: (text: string) => boolean
+  /** Whether text contains one of the trait's anchors, or it or its file's path one of the trait's signals, as what the trait applies to does; true of everything for a trait with neither. */
+  readonly anchored: (searched: Searched) => boolean
   /** Whether what is checked is or contains the trait's subject; none for a trait with no subject, which applies to everything. */
   readonly subject: Identified<TraitSubject> | undefined
   /** Whether the trait's assertion holds for what is checked. */
@@ -89,6 +90,16 @@ interface Matched extends Candidate {
 interface Positioned {
   readonly position: number
   readonly check: TraitCheck
+}
+
+/** Whether what is looked in contains one of a trait's anchors or signals; true of everything for a trait with neither. */
+const anchoredBy = ({ anchors, signals }: Trait): ((searched: Searched) => boolean) => {
+  if (anchors === undefined && signals === undefined) {
+    return () => true
+  }
+  const anchored = anchors === undefined ? () => false : containsAnchor(anchors)
+  const signalled = signals === undefined ? () => false : containsSignal(signals)
+  return (searched) => anchored(searched.text) || signalled(searched)
 }
 
 /** The traits that have an assertion to check. A trait with no assertion has nothing to check and is left out. */
@@ -121,7 +132,7 @@ export const candidatesOf = Effect.fnUntraced(function* (traits: ReadonlyArray<R
         position,
         reference,
         matchesFile: trait.match === undefined ? () => true : matchesFile(trait.match),
-        anchored: trait.anchors === undefined ? () => true : containsAnchor(trait.anchors),
+        anchored: anchoredBy(trait),
         ...questions,
         trait
       }
@@ -278,7 +289,7 @@ const inOrder = (checks: ReadonlyArray<Positioned>): ReadonlyArray<TraitCheck> =
     Array.map((positioned) => positioned.check)
   )
 
-/** Checks one input against traits: first which traits' subjects it matches, then whether the assertions of those traits hold for it. A trait with no subject applies to every input, a trait with no assertion has nothing to check, and a trait with anchors none of which the input's text contains cannot apply to it, so both are left out. */
+/** Checks one input against traits: first which traits' subjects it matches, then whether the assertions of those traits hold for it. A trait with no subject applies to every input, a trait with no assertion has nothing to check, and a trait with anchors or signals none of which the input's text or path contains cannot apply to it, so both are left out. */
 export const checkInput = Effect.fn("TraitRun.checkInput")(function* (options: {
   readonly traits: ReadonlyArray<ResolvedTrait>
   readonly input: Input.Input
@@ -287,9 +298,12 @@ export const checkInput = Effect.fn("TraitRun.checkInput")(function* (options: {
   /** The probability, from 0 to 1, at or above which a trait applies, and below which its assertion counts as violated. */
   readonly threshold: Probability
 }) {
-  const text = Input.targetText(options.input)
+  const target = searched({
+    path: Evidence.fromInput(options.input, options.root).location,
+    text: Input.targetText(options.input)
+  })
   const all = yield* candidatesOf(options.traits)
-  const candidates = Array.filter(all, (candidate) => candidate.anchored(text))
+  const candidates = Array.filter(all, (candidate) => candidate.anchored(target))
   const { checks, usage } = yield* check({
     candidates,
     input: options.input,
@@ -302,7 +316,7 @@ export const checkInput = Effect.fn("TraitRun.checkInput")(function* (options: {
 // A few of a file's segments at a time, as a run takes a few files at a time, keeps the provider's rate limits in reach.
 const segmentsAtOnce = 4
 
-/** Checks a file against candidates. A candidate whose match patterns leave the file out is left out without asking the model anything, as is one with anchors that none of the file's text contains. The rest are checked against each segment on its own: whether it matches the trait's subject, and then whether the trait's assertion holds for it, so each check names the lines it covers. Segments that hold the same text are the same evidence, so the model is asked about one of them for them all. A file with one segment is checked as that one, and its checks name no lines. */
+/** Checks a file against candidates. A candidate whose match patterns leave the file out is left out without asking the model anything, as is one with anchors or signals that neither the file's text nor its path contains. The rest are checked against each segment on its own: whether it matches the trait's subject, and then whether the trait's assertion holds for it, so each check names the lines it covers. Segments that hold the same text are the same evidence, so the model is asked about one of them for them all. A file with one segment is checked as that one, and its checks name no lines. */
 export const checkFile = Effect.fnUntraced(function* (options: {
   readonly candidates: ReadonlyArray<Candidate>
   /** The file's path, relative to the workspace root, which the traits' match patterns are tried against. */
@@ -317,10 +331,11 @@ export const checkFile = Effect.fnUntraced(function* (options: {
   readonly threshold: Probability
 }) {
   const { root, source, threshold } = options
-  // Anchors are looked for in the whole text first, since a segment can only contain one that the file does.
+  // Anchors and signals are looked for in the whole text first, since a segment can only contain one that the file does.
+  const wholeText = searched({ path: options.file, text: source.text })
   const candidates = Array.filter(
     options.candidates,
-    (candidate) => candidate.matchesFile(options.file) && candidate.anchored(source.text)
+    (candidate) => candidate.matchesFile(options.file) && candidate.anchored(wholeText)
   )
   if (!Array.isReadonlyArrayNonEmpty(candidates)) {
     return { checks: [], usage: noUsage }
@@ -339,14 +354,14 @@ export const checkFile = Effect.fnUntraced(function* (options: {
     Record.values
   )
   const batches = [
-    // A trait is checked against a segment only when the segment contains one of its anchors.
+    // A trait is checked against a segment only when the segment contains one of its anchors, or it or the file's path one of its signals.
     ...Array.flatMap(alike, (ranges) => {
       const range = Array.headNonEmpty(ranges)
-      const text = pipe(source.text, String.slice(range.start, range.end))
-      const anchored = Array.filter(plain, (candidate) => candidate.anchored(text))
+      const segment = searched({ path: options.file, text: pipe(source.text, String.slice(range.start, range.end)) })
+      const anchored = Array.filter(plain, (candidate) => candidate.anchored(segment))
       return Array.isReadonlyArrayNonEmpty(anchored) ? [{ candidates: anchored, ranges, divided }] : []
     }),
-    // A trait with a prelude is checked against the whole file, once, so its anchors are looked for in the whole file: its prelude looks at the file as a whole and beyond it, so a single segment would be judged against findings about the rest of the file.
+    // A trait with a prelude is checked against the whole file, once, so its anchors and signals are looked for in the whole file: its prelude looks at the file as a whole and beyond it, so a single segment would be judged against findings about the rest of the file.
     ...(Array.isReadonlyArrayNonEmpty(prepared)
       ? [{ candidates: prepared, ranges: Array.of(whole), divided: false }]
       : [])

@@ -7,6 +7,7 @@ import { TraitMatch } from "./TraitMatch.ts"
 import { TraitName } from "./TraitName.ts"
 import { TraitPrelude } from "./TraitPrelude.ts"
 import { TraitPurpose } from "./TraitPurpose.ts"
+import { TraitSignals } from "./TraitSignals.ts"
 import { TraitSubject } from "./TraitSubject.ts"
 
 export * from "./TraitAnchors.ts"
@@ -16,9 +17,10 @@ export * from "./TraitMatch.ts"
 export * from "./TraitName.ts"
 export * from "./TraitPrelude.ts"
 export * from "./TraitPurpose.ts"
+export * from "./TraitSignals.ts"
 export * from "./TraitSubject.ts"
 
-/** A static trait definition with optional subject, match, anchors, assertion, prelude, and supporting body. */
+/** A static trait definition with optional subject, match, anchors, signals, assertion, prelude, and supporting body. */
 export type Trait = typeof Trait.Type
 export const Trait = S.Struct({
   /** A descriptive kebab-case trait name without a redundant trait- prefix. */
@@ -34,6 +36,11 @@ export const Trait = S.Struct({
   anchors: TraitAnchors.annotateKey({
     description:
       "Text that what the trait applies to always contains, as one anchor or a list of them; none when omitted. A segment that contains none of them is not checked against the trait at all, and nor is a file, for a trait with a prelude, which is checked against the whole file. Like match, this costs nothing, where the subject is judged by a model."
+  }).pipe(S.optionalKey),
+  /** Words, or the starts of words, that the path or text of what the trait applies to almost always contains, as one signal or a list of them; none when omitted. Letter case does not count. A segment whose text and file path contain none of them, and none of the trait's anchors, is not checked against the trait at all. Signals suit a trait whose code names no one identifier but uses the words of its subject. */
+  signals: TraitSignals.annotateKey({
+    description:
+      "Words, or the starts of words, that the path or text of what the trait applies to almost always contains, as one signal or a list of them; none when omitted. Letter case does not count. A segment whose text and file path contain none of them, and none of the trait's anchors, is not checked against the trait at all. Signals suit a trait whose code names no one identifier but uses the words of its subject."
   }).pipe(S.optionalKey),
   /** The assertion to assess; omitted for guidance-only traits that produce no assertion assessment. */
   assertion: TraitAssertion.annotateKey({
@@ -52,5 +59,5 @@ export const Trait = S.Struct({
   }).pipe(S.optionalKey)
 }).annotate({
   description:
-    "A static trait definition with optional subject, match, anchors, assertion, prelude, and supporting body."
+    "A static trait definition with optional subject, match, anchors, signals, assertion, prelude, and supporting body."
 })

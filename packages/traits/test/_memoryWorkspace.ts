@@ -11,6 +11,7 @@ import { TraitMatchPattern } from "../Trait/TraitMatch.ts"
 import { TraitName } from "../Trait/TraitName.ts"
 import type { TraitPrelude } from "../Trait/TraitPrelude.ts"
 import { TraitPurpose } from "../Trait/TraitPurpose.ts"
+import { TraitSignal } from "../Trait/TraitSignals.ts"
 import { TraitSubject } from "../Trait/TraitSubject.ts"
 import { type TraitCollection, TraitNotFoundError } from "../TraitCollection/TraitCollection.ts"
 import { TraitCollectionNotFoundError, TraitCollections } from "../TraitCollection/TraitCollections.ts"
@@ -31,6 +32,7 @@ export const trait = (fields: {
   readonly subject?: string
   readonly match?: string | Array.NonEmptyReadonlyArray<string>
   readonly anchors?: string | Array.NonEmptyReadonlyArray<string>
+  readonly signals?: string | Array.NonEmptyReadonlyArray<string>
   readonly assertion?: string
   readonly body?: string
   readonly prelude?: typeof TraitPrelude.Type
@@ -46,6 +48,14 @@ export const trait = (fields: {
           typeof fields.anchors === "string"
             ? TraitAnchor.make(fields.anchors)
             : Array.map(fields.anchors, (anchor) => TraitAnchor.make(anchor))
+      }),
+  ...(fields.signals === undefined
+    ? {}
+    : {
+        signals:
+          typeof fields.signals === "string"
+            ? TraitSignal.make(fields.signals)
+            : Array.map(fields.signals, (signal) => TraitSignal.make(signal))
       }),
   ...(fields.assertion === undefined ? {} : { assertion: TraitAssertion.make(fields.assertion) }),
   ...(fields.body === undefined ? {} : { body: TraitBody.make(fields.body) }),
