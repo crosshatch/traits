@@ -2,8 +2,9 @@ import { Array, Context, Effect, pipe, Ref, Schema as S, String } from "effect"
 
 import type { Trait } from "../Trait/Trait.ts"
 import type { TraitPrelude, TraitPreludeStep } from "../Trait/TraitPrelude.ts"
+import { defaultPreludeAgent, type TraitPreludeAgent } from "../Trait/TraitPreludeAgent.ts"
 import * as Budget from "./Budget.ts"
-import { addUsage, noUsage, type Usage } from "./Usage.ts"
+import { addUsage, noUsage, type PreludeCosts, type Usage } from "./Usage.ts"
 
 /** What a trait's prelude found before the trait was checked, handed to the check as evidence. */
 export type PreludeFindings = typeof PreludeFindings.Type
@@ -35,6 +36,8 @@ export interface PreludeTask {
   readonly file: string
   /** The steps to carry out, in order. */
   readonly steps: Array.NonEmptyReadonlyArray<TraitPreludeStep>
+  /** The agent the trait names to carry out the steps, or default for the one configured under prelude. */
+  readonly agent: TraitPreludeAgent
 }
 
 /** The tokens an agent's model read and wrote to carry out a task. */
@@ -112,7 +115,7 @@ export const instructions = (task: PreludeTask): string =>
     `)
   )
 
-/** Carries out a prelude for a check of a trait against a file: steps one after another, all by the agent as one task. The task is given only while the run is within its budget, and once the agent replies is added, with what it cost, to the usage given. */
+/** Carries out a prelude for a check of a trait against a file: steps one after another, all by the agent the trait names, or the default one, as one task. The task is given only while the run is within its budget, and once the agent replies is added, with what it cost, to the usage given, both in all and for that agent. */
 export const carryOut = Effect.fn("Prelude.carryOut")(function* (options: {
   readonly trait: Trait
   readonly prelude: typeof TraitPrelude.Type
@@ -123,27 +126,27 @@ export const carryOut = Effect.fn("Prelude.carryOut")(function* (options: {
   const given = yield* PreludeAgent
   const carryTask = (task: PreludeTask) =>
     Budget.within(given.carryOut(task), (reply) => reply.cost?.dollars).pipe(
-      Effect.tap(({ cost }) =>
-        options.usage === undefined
-          ? Effect.void
-          : Ref.update(
-              options.usage,
-              addUsage({
-                ...noUsage,
-                preludeTasks: 1,
-                ...(cost === undefined
-                  ? { preludeCosts: { reported: 0, priced: 0, unpriced: 1 } }
-                  : {
-                      cost: cost.dollars,
-                      preludeCosts: {
-                        reported: cost.basis === "reported" ? 1 : 0,
-                        priced: cost.basis === "priced" ? 1 : 0,
-                        unpriced: 0
-                      }
-                    })
-              })
-            )
-      ),
+      Effect.tap(({ cost }) => {
+        if (options.usage === undefined) {
+          return Effect.void
+        }
+        const costs: PreludeCosts = {
+          reported: cost?.basis === "reported" ? 1 : 0,
+          priced: cost?.basis === "priced" ? 1 : 0,
+          unpriced: cost === undefined ? 1 : 0
+        }
+        const dollars = cost === undefined ? {} : { cost: cost.dollars }
+        return Ref.update(
+          options.usage,
+          addUsage({
+            ...noUsage,
+            ...dollars,
+            preludeTasks: 1,
+            preludeCosts: costs,
+            preludeAgents: { [task.agent]: { tasks: 1, ...dollars, costs } }
+          })
+        )
+      }),
       Effect.map(({ found }) => found),
       // A reply that says the check cannot be settled leaves the trait not assessed, rather than letting the check weigh too little.
       Effect.filterOrFail(
@@ -157,6 +160,11 @@ export const carryOut = Effect.fn("Prelude.carryOut")(function* (options: {
     )
 
   const steps = typeof options.prelude === "string" ? Array.of(options.prelude) : options.prelude
-  const found = yield* carryTask({ trait: options.trait, file: options.file, steps })
+  const found = yield* carryTask({
+    trait: options.trait,
+    file: options.file,
+    steps,
+    agent: options.trait.preludeAgent ?? defaultPreludeAgent
+  })
   return PreludeFindings.make({ found })
 })

@@ -47,8 +47,8 @@ export const run = Command.make(
             Layer.provide(LocalEnvFile.layer({ file: Option.getOrUndefined(dotenv) }))
           ),
           LocalDecisionCache.layer(config.models.decision),
-          // Traits with a prelude have it carried out by the configured agent first.
-          LocalPreludeAgent.layer(config.prelude)
+          // Traits with a prelude have it carried out first, by the agent each names or the default one.
+          LocalPreludeAgent.layer(config)
         ])
       )
       const encoded = yield* pipe(report, S.encodeEffect(TraitRun.Report), Effect.orDie)
