@@ -18,6 +18,7 @@ it.effect("gives the least and the most a run can ask, without asking the model 
       traits: [name("always-brace")],
       files: 3,
       skipped: 0,
+      generated: 0,
       // The subject is asked about each file for certain, and the assertion too if it applies to each.
       atLeast: { requests: 3, remembered: 0 },
       atMost: { requests: 6, remembered: 0 }
@@ -34,5 +35,23 @@ it.effect("gives the least and the most a run can ask, without asking the model 
     expect(after.atMost).toEqual(after.atLeast)
     const encoded = yield* S.encodeEffect(Estimate.Estimate)(before)
     expect(Estimate.format(encoded)).toContain("Would check 3 files against 1 traits.\nAt least: 3 requests, about ")
+  })
+)
+
+it.effect("counts the files that would be skipped as generated apart from those that hold no text", () =>
+  Effect.gen(function* () {
+    const { layer, project } = yield* workspace({ files: { ...files, "logo.png": undefined }, own: [braces], answer })
+    const withGenerated: TraitRun.Files = {
+      ...project,
+      paths: Effect.map(project.paths, ({ check }) => ({ check, generated: ["api/client/schema.ts"] }))
+    }
+    const estimate = yield* Estimate.estimate({ files: withGenerated, selections: [], threshold: half }).pipe(
+      Effect.provide(layer)
+    )
+    expect(estimate).toMatchObject({ files: 3, skipped: 1, generated: 1 })
+    const encoded = yield* S.encodeEffect(Estimate.Estimate)(estimate)
+    expect(Estimate.format(encoded)).toContain(
+      "Would check 3 files against 1 traits, and skip 1 files for holding no text and 1 files as generated.\n"
+    )
   })
 )

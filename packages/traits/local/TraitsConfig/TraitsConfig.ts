@@ -51,7 +51,12 @@ export const TraitsConfig = S.Struct({
       description:
         "Glob patterns, relative to the workspace root, for project files to skip, such as lockfiles or large generated assets; none when omitted. They are written as a trait's match patterns are: * matches within one name, ** across directories, and {a,b} either alternative."
     })
-    .pipe(S.withDecodingDefaultKey(Effect.succeed([])))
+    .pipe(S.withDecodingDefaultKey(Effect.succeed([]))),
+  /** Whether runs check generated files like any other; false when omitted, which skips the files Git marks with linguist-generated in .gitattributes and those whose first lines say a code generator wrote them. */
+  includeGenerated: S.Boolean.annotateKey({
+    description:
+      "Whether runs check generated files like any other; false when omitted, which skips the files Git marks with linguist-generated in .gitattributes and those whose first lines say a code generator wrote them."
+  }).pipe(S.withDecodingDefaultKey(Effect.succeed(false)))
 })
   .annotate({
     description:

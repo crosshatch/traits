@@ -21,8 +21,15 @@ export { addUsage, noUsage, Usage } from "./Usage.ts"
 export interface Files {
   /** The URL of the workspace root, which the locations shown to the model are made relative to. */
   readonly root: URL
-  /** The paths of the files to check, relative to the workspace root, in order. */
-  readonly paths: Effect.Effect<ReadonlyArray<string>, StorageError>
+  /** The paths of the files to check, and of those left out for being generated, relative to the workspace root, in order. */
+  readonly paths: Effect.Effect<
+    {
+      readonly check: ReadonlyArray<string>
+      /** The files that are generated, such as those Git marks linguist-generated, which are not checked since nobody edits them by hand. */
+      readonly generated: ReadonlyArray<string>
+    },
+    StorageError
+  >
   /** The file's location and current text, or none when it holds no text to check, such as a binary file or one that no longer exists. */
   readonly read: (path: string) => Effect.Effect<Option.Option<InputSource>, StorageError>
 }
@@ -61,7 +68,7 @@ export const summarize = Effect.fn("TraitRun.summarize")(function* <R = never>(
   const traits = yield* ResolvedTrait.fromSelections(options.selections)
   // Worked out once for the run, since every file is checked against the same traits.
   const candidates = yield* candidatesOf(traits)
-  const paths = yield* files.paths
+  const { check: paths, generated } = yield* files.paths
   const results = yield* Effect.forEach(
     paths,
     Effect.fnUntraced(function* (file) {
@@ -94,6 +101,7 @@ export const summarize = Effect.fn("TraitRun.summarize")(function* <R = never>(
     ),
     files: Array.map(checked, ({ report }) => report),
     skipped,
+    generated,
     usage: Array.reduce(checked, noUsage, (total, { usage }) => addUsage(total, usage))
   })
   const totals: Totals = Array.reduce(checked, noTotals, (total, { totals }) => addTotals(total, totals))

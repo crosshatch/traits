@@ -177,7 +177,7 @@ export const workspace = Effect.fn("workspace")(function* (options: {
   // Listed and read when asked, so a test that changes its files between runs is seen to.
   const project: TraitRun.Files = {
     root,
-    paths: Effect.sync(() => Record.keys(options.files)),
+    paths: Effect.sync(() => ({ check: Record.keys(options.files), generated: [] })),
     read: (path) =>
       Effect.sync(() =>
         pipe(

@@ -79,6 +79,7 @@ describe("run", () => {
             }
           ],
           skipped: [],
+          generated: [],
           // Two requests per file: one for the subjects, one for the assertions that apply.
           usage: { requests: 6, inputTokens: 60, outputTokens: 6, preludeTasks: 0, remembered: 0 }
         })
@@ -623,9 +624,13 @@ describe("run", () => {
         own: [braces, readme],
         answer: (question) => (question.subject === "README files." ? undefined : answer(question))
       })
-      const report = yield* TraitRun.run({ files: project, selections: [], threshold: half }).pipe(
-        Effect.provide(layer)
-      )
+      // A host that finds a generated file lists it apart, and the run leaves it unchecked.
+      const files: TraitRun.Files = {
+        ...project,
+        paths: Effect.map(project.paths, ({ check }) => ({ check, generated: ["api/schema.ts"] }))
+      }
+      const report = yield* TraitRun.run({ files, selections: [], threshold: half }).pipe(Effect.provide(layer))
+      expect(report.generated).toEqual(["api/schema.ts"])
       const encoded = yield* S.encodeEffect(TraitRun.Report)(report)
       expect(TraitRun.format(encoded)).toBe(
         pipe(
@@ -640,6 +645,7 @@ describe("run", () => {
           |Files checked: 2, against 2 traits at a threshold of 0.5.
           |Checks: 1 violated, 2 not assessed, 1 held, 0 did not apply.
           |Files skipped for holding no text: 1.
+          |Files skipped as generated: 1.
           |Requests: 4. Tokens: 40 in, 4 out. Answers remembered from earlier runs: 0.
           `,
           String.stripMargin,
