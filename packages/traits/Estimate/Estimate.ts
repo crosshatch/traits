@@ -2,6 +2,7 @@ import { Array, Effect, Schema as S, Struct } from "effect"
 import { DecisionModel } from "effect/ai"
 
 import type { StorageError } from "../StorageError.ts"
+import * as DataModel from "../TraitRun/DataModel.ts"
 import * as DecisionCache from "../TraitRun/DecisionCache.ts"
 import * as PlanningModel from "../TraitRun/PlanningModel.ts"
 import * as Prelude from "../TraitRun/Prelude.ts"
@@ -61,6 +62,8 @@ export const estimate = Effect.fn("Estimate.estimate")(function* <R = never>(opt
   const segment = options.segmentation === undefined ? undefined : yield* options.segmentation
   // The run reads what is remembered and is kept from adding to it, since the answers it is given here are made up.
   const remembered = yield* DecisionCache.DecisionCache.useSync(DecisionCache.readOnly)
+  // Shared by both walks, so that the data model is read from each file once.
+  const mapper = yield* DataModel.remembering
   // What follows a question depends on its answer, so the run is walked through twice: once with no trait applying, and once with every trait applying.
   const walk = Effect.fnUntraced(function* (probability: number) {
     const model = yield* PlanningModel.make(probability)
@@ -68,6 +71,7 @@ export const estimate = Effect.fn("Estimate.estimate")(function* <R = never>(opt
       files,
       selections,
       threshold,
+      mapper,
       ...(segment === undefined ? {} : { segmentation: Effect.succeed(segment) })
     }).pipe(
       Effect.provideService(DecisionModel.DecisionModel, model),
@@ -90,8 +94,8 @@ const count = (value: number) => new Intl.NumberFormat("en-US").format(value)
 
 /** What a run would cost at the least and at the most, and what those two mean. */
 export const format = (estimate: typeof Estimate.Encoded): string => {
-  const bound = ({ inputTokens, preludeTasks, remembered, requests }: typeof ExpectedUsage.Encoded) =>
-    `${count(requests)} requests, about ${count(inputTokens)} tokens in, ${preludeTasks > 0 ? `${count(preludeTasks)} prelude tasks for the agent, ` : ""}${count(remembered)} answers remembered from earlier runs`
+  const bound = ({ inputTokens, outsideData, preludeTasks, remembered, requests }: typeof ExpectedUsage.Encoded) =>
+    `${count(requests)} requests, about ${count(inputTokens)} tokens in, ${preludeTasks > 0 ? `${count(preludeTasks)} prelude tasks for the agent, ` : ""}${count(remembered)} answers remembered from earlier runs${outsideData === undefined ? "" : `, ${count(outsideData)} checks left out for touching none of the data model their traits name`}`
   return Array.join(
     [
       `Would check ${count(estimate.files)} files against ${estimate.traits.length} traits${estimate.skipped > 0 ? `, and skip ${count(estimate.skipped)} files for holding no text` : ""}.`,

@@ -3,10 +3,13 @@ import { Array, Effect, Option, pipe, Result, String } from "effect"
 import type { InputRange } from "../Input/InputRange.ts"
 import type { InputSource } from "../Input/InputSource.ts"
 import type { StorageError } from "../StorageError.ts"
+import type { TraitData } from "../Trait/TraitData.ts"
 import * as ResolvedTrait from "../TraitSelection/ResolvedTrait.ts"
+import type { TraitReference } from "../TraitSelection/TraitReference.ts"
 import type { TraitSelectionId } from "../TraitSelection/TraitSelectionId.ts"
 import type { Probability } from "../util/Probability.ts"
 import * as Budget from "./Budget.ts"
+import * as DataModel from "./DataModel.ts"
 import { FileReport, Report } from "./Report.ts"
 import { candidatesOf, checkFile } from "./TraitCheck.ts"
 import { addUsage, noUsage } from "./Usage.ts"
@@ -35,6 +38,40 @@ const whole: Segmentation = (_, text) => [{ start: 0, end: text.length }]
 // A few files at a time, each a few of its segments at a time, keeps the provider's rate limits in reach.
 const filesAtOnce = 4
 
+/** The data scopes of the candidates that name parts of the data model, by where each stands among the traits, as the run's files back them: the map of the data model is read from the files only when a candidate names a part of it. A concept the files do not back is set aside, and said so. */
+const dataScopes = Effect.fnUntraced(function* (
+  candidates: ReadonlyArray<{
+    readonly position: number
+    readonly data: TraitData | undefined
+    readonly reference: TraitReference
+  }>,
+  files: Files,
+  given: DataModel.Mapper | undefined
+) {
+  const named = Array.flatMap(candidates, ({ data, position, reference }) =>
+    data === undefined ? [] : [{ data, position, reference }]
+  )
+  if (!Array.isReadonlyArrayNonEmpty(named)) {
+    return undefined
+  }
+  const mapper = given ?? (yield* DataModel.remembering)
+  const map = yield* mapper.map(files)
+  yield* Effect.logDebug(`The data model has ${map.models.length} model(s).`)
+  const scopes = new Map<number, (touches: DataModel.Touches) => boolean>()
+  for (const { data, position, reference } of named) {
+    const { setAside, test } = DataModel.scopeOf(map)(data)
+    if (Array.isReadonlyArrayNonEmpty(setAside)) {
+      yield* Effect.logWarning(
+        `${reference.name}: the code backs no ${Array.join(setAside, ", ")} in its data model, so ${test === undefined ? "the trait is checked against every segment" : "those are set aside"}.`
+      )
+    }
+    if (test !== undefined) {
+      scopes.set(position, test)
+    }
+  }
+  return { map, mapper, scopes }
+})
+
 /** Runs traits against every one of the files: the traits the selections refer to, or those of the selection with the ID default when none is named. The files are listed and read as the run goes, and each is divided into segments as the segmentation says. What the model leaves unanswered is recorded in the report rather than failing the run. */
 export const run = Effect.fn("TraitRun.run")(function* <R = never>(options: {
   readonly files: Files
@@ -45,6 +82,8 @@ export const run = Effect.fn("TraitRun.run")(function* <R = never>(options: {
   readonly threshold: Probability
   /** What the run may cost before it asks nothing more; no limit when omitted. Once what the responses report has reached it, what is left is unanswered, and a later run picks up from the answers this one was given. */
   readonly stopAfter?: Budget.Budget | undefined
+  /** Reads the map of the data model that traits' data scopes are tried against, and what each segment touches; one that remembers what it found for this run when omitted. */
+  readonly mapper?: DataModel.Mapper | undefined
 }) {
   const { files, threshold } = options
   const segment = options.segmentation === undefined ? whole : yield* options.segmentation
@@ -52,6 +91,7 @@ export const run = Effect.fn("TraitRun.run")(function* <R = never>(options: {
   const traits = yield* ResolvedTrait.fromSelections(options.selections)
   // Worked out once for the run, since every file is checked against the same traits.
   const candidates = yield* candidatesOf(traits)
+  const data = yield* dataScopes(candidates, files, options.mapper)
   const paths = yield* files.paths
   const results = yield* Effect.forEach(
     paths,
@@ -68,7 +108,15 @@ export const run = Effect.fn("TraitRun.run")(function* <R = never>(options: {
         source: source.value,
         segments,
         root: files.root,
-        threshold
+        threshold,
+        ...(data === undefined
+          ? {}
+          : {
+              data: {
+                scopes: data.scopes,
+                touches: (text: string) => data.mapper.touches(data.map)({ path: file, text })
+              }
+            })
       })
       return Result.succeed({ report: FileReport.make({ file, checks }), usage })
     }),

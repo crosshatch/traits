@@ -2,6 +2,7 @@ import { Schema as S } from "effect"
 
 import { TraitAssertion } from "./TraitAssertion.ts"
 import { TraitBody } from "./TraitBody.ts"
+import { TraitData } from "./TraitData.ts"
 import { TraitMatch } from "./TraitMatch.ts"
 import { TraitName } from "./TraitName.ts"
 import { TraitPrelude } from "./TraitPrelude.ts"
@@ -10,6 +11,7 @@ import { TraitSubject } from "./TraitSubject.ts"
 
 export * from "./TraitAssertion.ts"
 export * from "./TraitBody.ts"
+export * from "./TraitData.ts"
 export * from "./TraitMatch.ts"
 export * from "./TraitName.ts"
 export * from "./TraitPrelude.ts"
@@ -27,6 +29,11 @@ export const Trait = S.Struct({
   match: TraitMatch.annotateKey({
     description:
       "The files the trait can apply to, as one glob pattern or a list of them; every file when omitted. A file that none of them matches is not checked against the trait at all, which costs nothing, where the subject is judged by a model."
+  }).pipe(S.optionalKey),
+  /** The parts of the app's data model the trait is about, such as migration, writes or model:Order, found from the ORM and migration code without asking a model; any one is enough, and every segment is asked about when omitted. A segment that touches none of them is not checked against the trait at all. A concept the code does not back, such as a model it does not define, is set aside, and a trait none of whose concepts are backed is checked as if it named none. A prototype for discussion. */
+  data: TraitData.annotateKey({
+    description:
+      "The parts of the app's data model the trait is about, such as migration, writes or model:Order, found from the ORM and migration code without asking a model; any one is enough, and every segment is asked about when omitted. A segment that touches none of them is not checked against the trait at all. A concept the code does not back, such as a model it does not define, is set aside, and a trait none of whose concepts are backed is checked as if it named none. A prototype for discussion."
   }).pipe(S.optionalKey),
   /** The assertion to assess; omitted for guidance-only traits that produce no assertion assessment. */
   assertion: TraitAssertion.annotateKey({

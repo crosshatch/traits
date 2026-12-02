@@ -23,7 +23,12 @@ export const Usage = S.Struct({
   /** Answers taken from earlier runs instead of asking the model again, which used no tokens. */
   remembered: S.Int.annotateKey({
     description: "Answers taken from earlier runs instead of asking the model again, which used no tokens."
-  })
+  }),
+  /** Checks of a trait against a segment that were left out without asking, because the segment touches none of the parts of the data model the trait names; omitted when there were none. */
+  outsideData: S.Int.annotateKey({
+    description:
+      "Checks of a trait against a segment that were left out without asking, because the segment touches none of the parts of the data model the trait names; omitted when there were none."
+  }).pipe(S.optionalKey)
 }).annotate({ description: "What the model was asked and what that used, and the answers that needed nothing." })
 
 /** The usage of a run that asked nothing and remembered nothing. */
@@ -39,7 +44,10 @@ export const addUsage: {
   outputTokens: a.outputTokens + b.outputTokens,
   ...(a.cost === undefined && b.cost === undefined ? {} : { cost: (a.cost ?? 0) + (b.cost ?? 0) }),
   preludeTasks: a.preludeTasks + b.preludeTasks,
-  remembered: a.remembered + b.remembered
+  remembered: a.remembered + b.remembered,
+  ...(a.outsideData === undefined && b.outsideData === undefined
+    ? {}
+    : { outsideData: (a.outsideData ?? 0) + (b.outsideData ?? 0) })
 }))
 
 /** What the provider says a request cost, when it says: a provider reports a cost among the details it returns of its response. */
