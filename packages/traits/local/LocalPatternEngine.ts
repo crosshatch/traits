@@ -132,8 +132,8 @@ export const make = Effect.fnUntraced(function* (options: { readonly command: st
         ),
       { concurrency: 1, discard: true }
     ).pipe(Effect.andThen(Ref.update(broken, (set) => new Set([...set, ...patterns]))))
-  // Kept for as long as the engine is, which for a run is the run: for each pattern, what it matches in each text searched, by the text's hash.
-  const found = new Map<TraitCodePattern, Map<string, ReadonlyArray<InputRange>>>()
+  // Kept for as long as the engine is, which for a run is the run: for each pattern, what it matches in each text searched, by the text's hash, or none where it could not be checked, so that is not tried again.
+  const found = new Map<TraitCodePattern, Map<string, Option.Option<ReadonlyArray<InputRange>>>>()
 
   /** Whether a pattern compiles, tried once with no files. */
   const compilesAlone = Effect.fnUntraced(function* (language: string, pattern: TraitCodePattern) {
@@ -312,14 +312,9 @@ export const make = Effect.fnUntraced(function* (options: { readonly command: st
               batches,
               Effect.fnUntraced(function* ({ files, language, pattern }) {
                 const matches = yield* search(directory, language, pattern, files)
-                const known = found.get(pattern) ?? new Map<string, ReadonlyArray<InputRange>>()
+                const known = found.get(pattern) ?? new Map<string, Option.Option<ReadonlyArray<InputRange>>>()
                 found.set(pattern, known)
-                Array.forEach(files, ({ key, name }) => {
-                  const ranges = matches.get(name)
-                  if (ranges !== undefined) {
-                    known.set(key, ranges)
-                  }
-                })
+                Array.forEach(files, ({ key, name }) => known.set(key, Option.fromUndefinedOr(matches.get(name))))
               }),
               { concurrency: processesAtOnce, discard: true }
             )
@@ -335,7 +330,7 @@ export const make = Effect.fnUntraced(function* (options: { readonly command: st
               return [[pattern, []]]
             }
             const ranges = found.get(pattern)?.get(one.key)
-            return after.has(pattern) || ranges === undefined ? [] : [[pattern, ranges]]
+            return after.has(pattern) || ranges === undefined || Option.isNone(ranges) ? [] : [[pattern, ranges.value]]
           })
         )
       })
