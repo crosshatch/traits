@@ -2,12 +2,12 @@ import { spawnSync } from "node:child_process"
 
 import { NodeServices } from "@effect/platform-node"
 import { describe, expect, it, layer } from "@effect/vitest"
-import { Array, Effect, FileSystem, Layer } from "effect"
-import { Digest } from "effect/crypto"
+import { Array, Effect, FileSystem, Path, pipe, Schema as S, String } from "effect"
 
 import * as LocalPatternEngine from "../local/LocalPatternEngine.ts"
 import { TraitCodePattern } from "../Trait/TraitPattern.ts"
 import { neededBy, screen, wordsOf } from "../TraitRun/PatternScreen.ts"
+import { runProcess } from "../util/process/runProcess.ts"
 
 const installed = spawnSync("grit", ["--version"]).status === 0
 
@@ -74,32 +74,66 @@ const patterns = Array.map(
   (written) => pattern(written)
 )
 
-layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))((it) => {
+/** One line of what grit apply --jsonl prints for a file it matches, with the code each named pattern matched. */
+const Matched = S.fromJsonString(
+  S.Struct({
+    __typename: S.Literal("Match"),
+    sourceFile: S.String,
+    variables: S.Array(S.Struct({ name: S.String, ranges: S.Array(S.Unknown) }))
+  })
+)
+
+/** The name a pattern's matches are found under, in the one program that finds them all. */
+const nameOf = (index: number) => `traits_pattern_${index}`
+
+layer(NodeServices.layer)((it) => {
+  // One grit process finds every pattern in every file, each under its own name, so the test does not depend on how fast a busy machine runs many processes.
   it.effect.skipIf(!installed)("never rules out a pattern in a file where grit finds it", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
-      const cwd = yield* fs.makeTempDirectoryScoped()
-      const command = yield* LocalPatternEngine.resolveCommand
-      const { find } = yield* LocalPatternEngine.make({ command, cwd })
-      const files = Array.map(corpus, (text, index) => ({ file: `src/${index}.tsx`, text, patterns }))
-      const found = yield* find(files)
-      const ruledOut = screen(patterns)
-      const missed = Array.flatMap(Array.zip(files, found), ([search, matches]) =>
-        Array.flatMap([...matches], ([one, ranges]) =>
-          Array.isReadonlyArrayNonEmpty(ranges) && ruledOut(search.file, search.text).has(one)
-            ? [[search.file, one]]
-            : []
+      const path = yield* Path.Path
+      const directory = yield* fs.makeTempDirectoryScoped()
+      const files = Array.map(corpus, (text, index) => ({ file: `${index}.tsx`, text }))
+      yield* Effect.forEach(files, ({ file, text }) => fs.writeFileString(path.join(directory, file), text), {
+        concurrency: 1,
+        discard: true
+      })
+      const program = Array.join(
+        [
+          ...Array.map(patterns, (one, index) => `pattern ${nameOf(index)}() {\n${one}\n}`),
+          `any { ${Array.join(
+            Array.map(patterns, (_, index) => `${nameOf(index)}() as $${nameOf(index)}`),
+            ", "
+          )} }`
+        ],
+        "\n"
+      )
+      const { stdout } = yield* runProcess({
+        command: yield* LocalPatternEngine.resolveCommand,
+        args: ["apply", program, ...Array.map(files, ({ file }) => file), "--dry-run", "--jsonl"],
+        cwd: directory,
+        env: { GRIT_TELEMETRY_DISABLED: "true" }
+      })
+      const found = pipe(
+        stdout,
+        String.split("\n"),
+        Array.map((line) => S.decodeOption(Matched)(line)),
+        Array.getSomes,
+        Array.flatMap(({ sourceFile, variables }) =>
+          Array.flatMap(patterns, (one, index): ReadonlyArray<readonly [string, TraitCodePattern]> =>
+            Array.some(variables, ({ name, ranges }) => name === `$${nameOf(index)}` && ranges.length > 0)
+              ? [[sourceFile, one]]
+              : []
+          )
         )
+      )
+      const ruledOut = screen(patterns)
+      const missed = Array.filter(found, ([file, one]) =>
+        Array.some(files, (search) => search.file === file && ruledOut(search.file, search.text).has(one))
       )
       expect(missed).toEqual([])
       // grit finds every pattern somewhere, so the check above covers each of them.
-      const somewhere = Array.filter(patterns, (one) =>
-        Array.some(found, (matches) => {
-          const ranges = matches.get(one)
-          return ranges !== undefined && Array.isReadonlyArrayNonEmpty(ranges)
-        })
-      )
-      expect(somewhere).toEqual(patterns)
+      expect(Array.filter(patterns, (one) => Array.some(found, ([, matched]) => matched === one))).toEqual(patterns)
     })
   )
 
