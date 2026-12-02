@@ -2,6 +2,7 @@ import { Schema as S } from "effect"
 
 import { TraitAssertion } from "./TraitAssertion.ts"
 import { TraitBody } from "./TraitBody.ts"
+import { TraitGritQL } from "./TraitGritQL.ts"
 import { TraitMatch } from "./TraitMatch.ts"
 import { TraitName } from "./TraitName.ts"
 import { TraitPrelude } from "./TraitPrelude.ts"
@@ -10,6 +11,7 @@ import { TraitSubject } from "./TraitSubject.ts"
 
 export * from "./TraitAssertion.ts"
 export * from "./TraitBody.ts"
+export * from "./TraitGritQL.ts"
 export * from "./TraitMatch.ts"
 export * from "./TraitName.ts"
 export * from "./TraitPrelude.ts"
@@ -31,6 +33,11 @@ export const Trait = S.Struct({
   /** The assertion to assess; omitted for guidance-only traits that produce no assertion assessment. */
   assertion: TraitAssertion.annotateKey({
     description: "The assertion to assess; omitted for guidance-only traits that produce no assertion assessment."
+  }).pipe(S.optionalKey),
+  /** A GritQL pattern whose every match is a violation, which the GritQL engine finds in place of a model: a trait with one is never put to the model, and is checked only by the pattern. Its body must show at least one example of a violation, as a code block such as ```tsx violation, and may show compliant code, as ```tsx compliant; the pattern is only trusted while it matches every violation example and no compliant one. */
+  check: TraitGritQL.annotateKey({
+    description:
+      "A GritQL pattern whose every match is a violation, which the GritQL engine finds in place of a model: a trait with one is never put to the model, and is checked only by the pattern. Its body must show at least one example of a violation, as a code block such as ```tsx violation, and may show compliant code, as ```tsx compliant; the pattern is only trusted while it matches every violation example and no compliant one."
   }).pipe(S.optionalKey),
   /** What the trait aims to achieve or protect, and why that matters. */
   purpose: TraitPurpose,

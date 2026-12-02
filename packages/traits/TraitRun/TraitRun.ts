@@ -7,6 +7,7 @@ import * as ResolvedTrait from "../TraitSelection/ResolvedTrait.ts"
 import type { TraitSelectionId } from "../TraitSelection/TraitSelectionId.ts"
 import type { Probability } from "../util/Probability.ts"
 import * as Budget from "./Budget.ts"
+import * as GritQL from "./GritQL.ts"
 import { FileReport, Report } from "./Report.ts"
 import { candidatesOf, checkFile } from "./TraitCheck.ts"
 import { addUsage, noUsage } from "./Usage.ts"
@@ -16,6 +17,8 @@ export * from "./Outcome.ts"
 export * from "./Report.ts"
 export { checkInput, TraitCheck, Verdict } from "./TraitCheck.ts"
 export { addUsage, noUsage, Usage } from "./Usage.ts"
+export { FoundCache, foundCacheOf, GritQLEngine, GritQLError } from "./GritQL.ts"
+export type { Found, GritQLEngineService, GritQLFile } from "./GritQL.ts"
 
 /** The files a run checks. They are listed and read by each run, not handed over already loaded, so a run sees them as they are when it reaches them. Hosts supply where they come from. */
 export interface Files {
@@ -35,7 +38,38 @@ const whole: Segmentation = (_, text) => [{ start: 0, end: text.length }]
 // A few files at a time, each a few of its segments at a time, keeps the provider's rate limits in reach.
 const filesAtOnce = 4
 
-/** Runs traits against every one of the files: the traits the selections refer to, or those of the selection with the ID default when none is named. The files are listed and read as the run goes, and each is divided into segments as the segmentation says. What the model leaves unanswered is recorded in the report rather than failing the run. */
+// The files the GritQL engine is handed at once: enough that starting it is a small part of its work, few enough that their text need not all be held at once.
+const filesPerFind = 500
+
+/** Has the GritQL engine check the files against the traits' patterns many at a time, before any file is checked on its own, which then recalls what was found. A file that has changed by then is simply checked again. */
+const findAhead = Effect.fnUntraced(function* (files: Files, patterns: ReadonlyArray<GritQL.PatternCandidate>) {
+  const trusted = Array.filter(patterns, ({ untrusted }) => Option.isNone(untrusted))
+  if (!Array.isReadonlyArrayNonEmpty(trusted)) {
+    return
+  }
+  const listed = yield* files.paths
+  const paths = Array.filter(listed, (path) => Array.some(trusted, ({ checksFile }) => checksFile(path)))
+  yield* Effect.forEach(
+    Array.chunksOf(paths, filesPerFind),
+    Effect.fnUntraced(function* (chunk) {
+      const read = yield* Effect.forEach(
+        chunk,
+        (path) =>
+          Effect.map(
+            files.read(path),
+            Option.map(({ text }) => ({ path, text }))
+          ),
+        {
+          concurrency: filesAtOnce
+        }
+      )
+      yield* GritQL.findAhead(trusted, Array.getSomes(read))
+    }),
+    { concurrency: 1, discard: true }
+  )
+})
+
+/** Runs traits against every one of the files: the traits the selections refer to, or those of the selection with the ID default when none is named. The files are listed and read as the run goes, and each is divided into segments as the segmentation says. A trait with a GritQL check is checked by the engine alone, and never put to the model. What the model leaves unanswered is recorded in the report rather than failing the run. */
 export const run = Effect.fn("TraitRun.run")(function* <R = never>(options: {
   readonly files: Files
   /** How the files are divided into the segments that are checked on their own, got ready anew by each run so that it goes by the rules and the files as they are then. Every file is checked whole when omitted. */
@@ -52,6 +86,9 @@ export const run = Effect.fn("TraitRun.run")(function* <R = never>(options: {
   const traits = yield* ResolvedTrait.fromSelections(options.selections)
   // Worked out once for the run, since every file is checked against the same traits.
   const candidates = yield* candidatesOf(traits)
+  const found = yield* GritQL.remembering
+  const patterns = yield* GritQL.candidatesOf(traits).pipe(Effect.provideService(GritQL.FoundCache, found))
+  yield* findAhead(files, patterns).pipe(Effect.provideService(GritQL.FoundCache, found))
   const paths = yield* files.paths
   const results = yield* Effect.forEach(
     paths,
@@ -64,6 +101,7 @@ export const run = Effect.fn("TraitRun.run")(function* <R = never>(options: {
       yield* Effect.logDebug(`${file}: ${segments.length} segment(s) to check.`)
       const { checks, usage } = yield* checkFile({
         candidates,
+        patterns,
         file,
         source: source.value,
         segments,
@@ -73,13 +111,13 @@ export const run = Effect.fn("TraitRun.run")(function* <R = never>(options: {
       return Result.succeed({ report: FileReport.make({ file, checks }), usage })
     }),
     { concurrency: filesAtOnce }
-  ).pipe(Effect.provideService(Budget.CurrentSpending, spending))
+  ).pipe(Effect.provideService(Budget.CurrentSpending, spending), Effect.provideService(GritQL.FoundCache, found))
   const [checked, skipped] = Array.partition(results, (result) => result)
   return Report.make({
     threshold,
     traits: pipe(
       traits,
-      Array.filter(({ trait }) => trait.assertion !== undefined),
+      Array.filter(({ trait }) => trait.assertion !== undefined || trait.check !== undefined),
       Array.map(({ reference }) => reference)
     ),
     files: Array.map(checked, ({ report }) => report),

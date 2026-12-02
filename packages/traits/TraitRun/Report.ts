@@ -59,7 +59,7 @@ const dollars = (value: number) =>
 export const format = (report: typeof Report.Encoded): string => {
   const counts = tally(report)
   const files = Array.flatMap(report.files, ({ checks, file }) => {
-    const lines = Array.flatMap(checks, ({ applies, holds, lines, trait, verdict }) => {
+    const lines = Array.flatMap(checks, ({ applies, fix, holds, lines, trait, verdict }) => {
       const where =
         lines === undefined
           ? ""
@@ -68,6 +68,10 @@ export const format = (report: typeof Report.Encoded): string => {
             : `, lines ${lines.start}-${lines.end}`
       if (verdict === "Violated" && holds?._tag === "Answered") {
         return [`  violated      ${trait}${where} (${holds.probability.toFixed(2)})`]
+      }
+      // A violation with no probability was found by the trait's GritQL check, which finds rather than judges.
+      if (verdict === "Violated") {
+        return [`  violated      ${trait}${where} (GritQL)${fix === undefined ? "" : `, fix: ${fix}`}`]
       }
       const unanswered = holds?._tag === "Unanswered" ? holds : applies?._tag === "Unanswered" ? applies : undefined
       // What the budget left unasked is counted in the totals, since it can be most of a run and each says the same.

@@ -4,6 +4,7 @@ import { Argument, Command } from "effect/cli"
 import * as Estimate from "../../Estimate/Estimate.ts"
 import * as LocalDecisionCache from "../../local/LocalDecisionCache.ts"
 import * as LocalEnvFile from "../../local/LocalEnvFile.ts"
+import * as LocalGritQL from "../../local/LocalGritQL.ts"
 import * as LocalPreludeAgent from "../../local/LocalPreludeAgent.ts"
 import * as LocalRun from "../../local/LocalRun.ts"
 import * as ModelConfiguration from "../../local/TraitsConfig/ModelConfiguration.ts"
@@ -48,7 +49,10 @@ export const run = Command.make(
           ),
           LocalDecisionCache.layer(config.models.decision),
           // Traits with a prelude have it carried out by the configured agent first.
-          LocalPreludeAgent.layer(config.prelude)
+          LocalPreludeAgent.layer(config.prelude),
+          // Traits with a GritQL check are checked by the grit command, and what it finds is remembered under traits/.cache.
+          LocalGritQL.layer,
+          LocalGritQL.layerFoundCache
         ])
       )
       const encoded = yield* pipe(report, S.encodeEffect(TraitRun.Report), Effect.orDie)

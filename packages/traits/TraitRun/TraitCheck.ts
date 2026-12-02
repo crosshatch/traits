@@ -12,6 +12,7 @@ import type { Probability } from "../util/Probability.ts"
 import { ask } from "./Asking.ts"
 import * as AssertionQuestion from "./AssertionQuestion.ts"
 import * as Evidence from "./Evidence.ts"
+import * as GritQL from "./GritQL.ts"
 import { Outcome } from "./Outcome.ts"
 import * as Prelude from "./Prelude.ts"
 import type { QuestionId } from "./QuestionId.ts"
@@ -51,7 +52,12 @@ export const TraitCheck = S.Struct({
     description:
       "Whether the trait's assertion holds for what was checked; omitted when the trait was not found to apply."
   }).pipe(S.optionalKey),
-  verdict: Verdict
+  verdict: Verdict,
+  /** What the trait's GritQL check rewrites the code it matched to, as the suggested fix; only for a violation found by a check that rewrites. */
+  fix: S.String.annotateKey({
+    description:
+      "What the trait's GritQL check rewrites the code it matched to, as the suggested fix; only for a violation found by a check that rewrites."
+  }).pipe(S.optionalKey)
 }).annotate({ description: "The check of one trait against one file, or against one segment of it." })
 
 const isAtLeast = (outcome: Outcome, threshold: Probability) =>
@@ -88,13 +94,13 @@ interface Positioned {
   readonly check: TraitCheck
 }
 
-/** The traits that have an assertion to check. A trait with no assertion has nothing to check and is left out. */
+/** The traits that have an assertion for the model to check. A trait with no assertion has nothing to check, and one with a GritQL check is checked by the engine instead, so both are left out. */
 export const candidatesOf = Effect.fnUntraced(function* (traits: ReadonlyArray<ResolvedTrait>) {
   const candidates = yield* Effect.forEach(
     traits,
     Effect.fnUntraced(function* ({ reference, trait }, position) {
       const { subject } = trait
-      if (trait.assertion === undefined) {
+      if (trait.assertion === undefined || trait.check !== undefined) {
         return []
       }
       const assertion = { assertion: trait.assertion, ...(trait.body === undefined ? {} : { body: trait.body }) }
@@ -296,9 +302,38 @@ export const checkInput = Effect.fn("TraitRun.checkInput")(function* (options: {
 // A few of a file's segments at a time, as a run takes a few files at a time, keeps the provider's rate limits in reach.
 const segmentsAtOnce = 4
 
-/** Checks a file against candidates. A candidate whose match patterns leave the file out is left out without asking the model anything. The rest are checked against each segment on its own: whether it matches the trait's subject, and then whether the trait's assertion holds for it, so each check names the lines it covers. Segments that hold the same text are the same evidence, so the model is asked about one of them for them all. A file with one segment is checked as that one, and its checks name no lines. */
+/** The checks a trait's GritQL check makes of a file: a violation at each match, naming the lines it spans and any fix, or that the trait holds where nothing matches. A check that cannot be made leaves the trait not assessed, never taken to hold. */
+const checkPattern = (candidate: GritQL.PatternCandidate, file: GritQL.GritQLFile) =>
+  GritQL.findIn(candidate, file).pipe(
+    Effect.map((found) =>
+      Array.isReadonlyArrayNonEmpty(found)
+        ? Array.map(found, ({ fix, lines }) =>
+            TraitCheck.make({
+              trait: candidate.reference,
+              lines,
+              verdict: "Violated",
+              ...(fix === undefined ? {} : { fix })
+            })
+          )
+        : [TraitCheck.make({ trait: candidate.reference, verdict: "Holds" })]
+    ),
+    Effect.catchTag("GritQLError", (error) =>
+      Effect.succeed([
+        TraitCheck.make({
+          trait: candidate.reference,
+          holds: { _tag: "Unanswered", reason: "Failed", description: error.message },
+          verdict: "NotAssessed"
+        })
+      ])
+    ),
+    Effect.map(Array.map((check) => ({ position: candidate.position, start: 0, check })))
+  )
+
+/** Checks a file against candidates. A trait with a GritQL check is checked by the engine against the whole file, and its checks name the lines of each match. A candidate whose match patterns leave the file out is left out without asking the model anything. The rest are checked against each segment on its own: whether it matches the trait's subject, and then whether the trait's assertion holds for it, so each check names the lines it covers. Segments that hold the same text are the same evidence, so the model is asked about one of them for them all. A file with one segment is checked as that one, and its checks name no lines. */
 export const checkFile = Effect.fnUntraced(function* (options: {
   readonly candidates: ReadonlyArray<Candidate>
+  /** The traits checked by their GritQL patterns rather than by the model. */
+  readonly patterns: ReadonlyArray<GritQL.PatternCandidate>
   /** The file's path, relative to the workspace root, which the traits' match patterns are tried against. */
   readonly file: string
   /** The file's location and text. */
@@ -311,10 +346,12 @@ export const checkFile = Effect.fnUntraced(function* (options: {
   readonly threshold: Probability
 }) {
   const { root, source, threshold } = options
+  const patterned = yield* Effect.forEach(
+    Array.filter(options.patterns, (candidate) => candidate.checksFile(options.file)),
+    (candidate) => checkPattern(candidate, { path: options.file, text: source.text }),
+    { concurrency: 1 }
+  )
   const candidates = Array.filter(options.candidates, (candidate) => candidate.matchesFile(options.file))
-  if (!Array.isReadonlyArrayNonEmpty(candidates)) {
-    return { checks: [], usage: noUsage }
-  }
   // Ranges that do not select from this text cannot be shown to the model, so the file is then checked as one segment, as is a file with only one.
   const usable = Array.every(options.segments, (range) => whyInvalidTarget(range, source.text) === undefined)
   const divided = usable && options.segments.length > 1
@@ -337,7 +374,7 @@ export const checkFile = Effect.fnUntraced(function* (options: {
       ? [{ candidates: prepared, ranges: Array.of(whole), divided: false }]
       : [])
   ]
-  const checked = yield* Effect.forEach(
+  const asked = yield* Effect.forEach(
     batches,
     Effect.fnUntraced(function* (batch) {
       // The whole text is always a valid selection of itself, and so is each range once it has been checked against the text.
@@ -361,12 +398,11 @@ export const checkFile = Effect.fnUntraced(function* (options: {
   )
   return {
     checks: pipe(
-      checked,
-      Array.flatMap(({ checks }) => checks),
+      [...Array.flatMap(asked, ({ checks }) => checks), ...Array.flatten(patterned)],
       // A file's report lists its checks by trait, and under each trait by where the segments start, which ordering by trait keeps.
       Array.sortWith(({ start }) => start, Order.Number),
       inOrder
     ),
-    usage: Array.reduce(checked, noUsage, (total, { usage }) => addUsage(total, usage))
+    usage: Array.reduce(asked, noUsage, (total, { usage }) => addUsage(total, usage))
   }
 })
