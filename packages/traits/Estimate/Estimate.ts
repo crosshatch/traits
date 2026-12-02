@@ -55,6 +55,8 @@ export const estimate = Effect.fn("Estimate.estimate")(function* <R = never>(opt
   readonly selections: ReadonlyArray<TraitSelectionId>
   /** The probability, from 0 to 1, at or above which a trait applies to what is checked, which decides what the remembered answers lead to. */
   readonly threshold: Probability
+  /** Whether the model is shown where each file lives for a trait that does not say; true when omitted. */
+  readonly location?: boolean | undefined
 }) {
   const { files, selections, threshold } = options
   // Got ready once, so that both walks through the run divide the files the same way.
@@ -68,6 +70,7 @@ export const estimate = Effect.fn("Estimate.estimate")(function* <R = never>(opt
       files,
       selections,
       threshold,
+      location: options.location,
       ...(segment === undefined ? {} : { segmentation: Effect.succeed(segment) })
     }).pipe(
       Effect.provideService(DecisionModel.DecisionModel, model),

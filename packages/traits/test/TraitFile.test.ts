@@ -22,6 +22,15 @@ it.effect("reads the frontmatter as the trait and what follows it as the body, a
   })
 )
 
+it.effect("reads whether a trait is shown where the file lives, and writes it back", () =>
+  Effect.gen(function* () {
+    const trait = yield* TraitFile.parse("---\nname: a-trait\npurpose: Why.\nlocation: true\n---\n")
+    expect(trait).toEqual({ name: "a-trait", purpose: "Why.", location: true })
+    const reread = yield* TraitFile.parse(TraitFile.serialize(trait))
+    expect(reread).toEqual(trait)
+  })
+)
+
 it.effect("reads frontmatter whose lines end in CRLF, as Git may check a file out", () =>
   Effect.gen(function* () {
     const trait = yield* TraitFile.parse("---\r\nname: a-trait\r\npurpose: Why.\r\n---\r\n")

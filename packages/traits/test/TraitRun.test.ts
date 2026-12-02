@@ -476,6 +476,51 @@ describe("run", () => {
     })
   )
 
+  it.effect("asks again about a renamed file when the model is shown where files live, as it is by default", () =>
+    Effect.gen(function* () {
+      const files: Record<string, string | undefined> = { "src/a.ts": "if (x) y() // BAD" }
+      const { layer, locations, project } = yield* workspace({ files, own: [braces], answer })
+      const run = TraitRun.run({ files: project, selections: [], threshold: half }).pipe(Effect.provide(layer))
+      yield* run
+      files["lib/b.ts"] = files["src/a.ts"]
+      files["src/a.ts"] = undefined
+      const renamed = yield* run
+      expect(renamed.usage).toMatchObject({ requests: 2, remembered: 0 })
+      const shown = yield* locations
+      expect(shown).toEqual(["src/a.ts", "src/a.ts", "lib/b.ts", "lib/b.ts"])
+    })
+  )
+
+  it.effect(
+    "remembers answers about text alone, so a renamed file is asked again only about traits shown its location",
+    () =>
+      Effect.gen(function* () {
+        const placed = trait({
+          name: "placed-if",
+          subject: "TypeScript if statements under src.",
+          assertion: "The file is under src.",
+          location: true
+        })
+        const files: Record<string, string | undefined> = { "src/a.ts": "if (x) y() // BAD" }
+        const { layer, locations, project, requests } = yield* workspace({ files, own: [braces, placed], answer })
+        const run = TraitRun.run({ files: project, selections: [], threshold: half, location: false }).pipe(
+          Effect.provide(layer)
+        )
+        const first = yield* run
+        expect(first.usage).toMatchObject({ requests: 4, remembered: 0 })
+        files["lib/b.ts"] = files["src/a.ts"]
+        files["src/a.ts"] = undefined
+        const renamed = yield* run
+        expect(renamed.files[0]?.checks).toEqual(first.files[0]?.checks)
+        // The subject and assertion of the trait not shown the location are remembered; the other trait is asked again.
+        expect(renamed.usage).toMatchObject({ requests: 2, remembered: 2 })
+        const made = yield* requests
+        const shown = yield* locations
+        expect(Array.map(Array.drop(made, 4), (questions) => questions.length)).toEqual([1, 1])
+        expect(shown).toEqual(["src/a.ts", "src/a.ts", undefined, undefined, "lib/b.ts", "lib/b.ts"])
+      })
+  )
+
   it.effect("asks again about what the model did not answer, since only answers are remembered", () =>
     Effect.gen(function* () {
       let down = true
