@@ -1,3 +1,5 @@
+import { availableParallelism, loadavg } from "node:os"
+
 import {
   Array,
   Config,
@@ -11,6 +13,7 @@ import {
   Record,
   Ref,
   Schema as S,
+  Semaphore,
   String
 } from "effect"
 import type { Digest } from "effect/crypto"
@@ -41,14 +44,71 @@ const Printed = S.fromJsonString(
   ])
 )
 
-// grit reads the files given to one process at once, on every core, and starts in a fraction of a second, so many files go to each process. Fewer would leave fewer unchecked when one of them keeps grit busy too long.
+// grit starts in a fraction of a second, so many files go to each process. Fewer would leave fewer unchecked when one of them keeps grit busy too long.
 const filesAtOnce = 100
 
-// Each grit process reads its files on every core, so two at a time keep the machine busy.
-const processesAtOnce = 2
+// By default grit starts a thread for each core, and its idle threads spin: it takes 2.5 times the CPU for the same files. With two threads it finds the same matches on about one core. With one it never finishes.
+const env = { GRIT_TELEMETRY_DISABLED: "true", RAYON_NUM_THREADS: "2", TOKIO_WORKER_THREADS: "1" }
 
-// A process takes seconds, but some files keep grit busy for minutes.
-const timeLimit = Duration.seconds(60)
+// So one process for each core keeps an idle machine busy.
+const cores = availableParallelism()
+
+/** How many permits of the cores a process takes when it starts, so that grit runs on the cores the rest of the machine leaves idle, and one process at a time when there are none. The load counts the processes that are running, so they are taken out of it. */
+const shareOf = (running: number) => {
+  const [load = 0] = loadavg()
+  const idle = Math.floor(cores - load + running)
+  return Math.ceil(cores / Math.min(cores, Math.max(1, idle)))
+}
+
+// A file takes grit a fraction of a second of CPU, but some keep it busy for minutes. CPU time, not time on the clock, so a process on a busy machine is not stopped for waiting its turn.
+const cpuLimit = (files: number) => Duration.seconds(10 + files)
+
+// A process that takes no CPU time for this long is stuck.
+const stuckAfter = Duration.seconds(60)
+
+// How often the CPU time of a process is read.
+const every = Duration.seconds(2)
+
+/** The CPU time of a process, from ps, which prints it as [[days-]hours:]minutes:seconds. */
+const cpuTimeOf = (pid: number, cwd: string) =>
+  runProcess({ command: "ps", args: ["-o", "time=", "-p", `${pid}`], cwd }).pipe(
+    Effect.map(({ stdout }) =>
+      pipe(
+        String.trim(stdout),
+        String.split(/[-:]/),
+        Array.map(Number),
+        Array.reduce(0, (total, part) => total * 60 + part),
+        Duration.seconds
+      )
+    )
+  )
+
+/** A grit process stopped before it finished, and why. */
+export class GritStopped extends S.TaggedError<GritStopped>()("GritStopped", { reason: S.String }) {}
+
+/** Fails when the process has used its CPU time, or has used none for a while. */
+export const watchCpu = (options: {
+  readonly limit: Duration.Duration
+  readonly stuckAfter: Duration.Duration
+  readonly every: Duration.Duration
+  readonly cwd: string
+}) =>
+  Effect.fnUntraced(function* (pid: number) {
+    let used = Duration.zero
+    let still = Duration.zero
+    while (true) {
+      yield* Effect.sleep(options.every)
+      const now = yield* cpuTimeOf(pid, options.cwd).pipe(Effect.orElseSucceed(() => used))
+      if (Duration.isGreaterThanOrEqualTo(now, options.limit)) {
+        return yield* GritStopped.make({ reason: `it used ${Duration.format(now)} of CPU time` })
+      }
+      still = Duration.isGreaterThan(now, used) ? Duration.zero : Duration.sum(still, options.every)
+      used = now
+      if (Duration.isGreaterThanOrEqualTo(still, options.stuckAfter)) {
+        return yield* GritStopped.make({ reason: `it used no CPU time for ${Duration.format(still)}` })
+      }
+    }
+  })
 
 const name = "traits_pattern"
 
@@ -98,15 +158,16 @@ export const resolveCommand = Effect.gen(function* () {
   )
 }).pipe(Effect.orElseSucceed(() => "grit"))
 
-/** Finds the patterns of traits with the grit command, given each pattern with every file that is searched for it, many files to each grit process. The files are written, under names of their own, to a temporary directory that grit reads them from, so it reads the text it is given. What it finds is remembered by the text, so a file seen again, or another with the same text, is not searched again. A pattern still matches nothing in a file of another language, but where it cannot be checked its trait is asked about the whole of a file in its language: everywhere when grit cannot be run, which a warning says once; everywhere when the pattern does not compile, which is found out by trying it alone and which a warning says once; in a file grit cannot parse; and in every file of a process that fails or does not finish in time. */
+/** Finds the patterns of traits with the grit command, given each pattern with every file that is searched for it, many files to each grit process. The files are written, under names of their own, to a temporary directory that grit reads them from, so it reads the text it is given. What it finds is remembered by the text, so a file seen again, or another with the same text, is not searched again. A pattern still matches nothing in a file of another language, but where it cannot be checked its trait is asked about the whole of a file in its language: everywhere when grit cannot be run, which a warning says once; everywhere when the pattern does not compile, which is found out by trying it alone and which a warning says once; in a file grit cannot parse; and in every file of a process that fails, uses more CPU time than its files should take, or is stuck. grit runs with two threads in each process, as many processes as the machine has idle cores, and one at a time on a busy machine. */
 export const make = Effect.fnUntraced(function* (options: { readonly command: string; readonly cwd: string }) {
   const services = yield* Effect.context<
     ChildProcessSpawner.ChildProcessSpawner | Digest.Digest | FileSystem.FileSystem | Path.Path
   >()
-  // Otherwise each grit process starts another that reports the command it ran.
-  const env = { GRIT_TELEMETRY_DISABLED: "true" }
   const grit = (args: ReadonlyArray<string>, cwd: string, stdin?: string) =>
     runProcess({ command: options.command, args, cwd, env, ...(stdin === undefined ? {} : { stdin }) })
+  // One permit for each core.
+  const permits = yield* Semaphore.make(cores)
+  let running = 0
   const runs = yield* grit(["--version"], options.cwd).pipe(
     Effect.map(({ exitCode }) => exitCode === 0),
     Effect.orElseSucceed(() => false),
@@ -167,10 +228,32 @@ export const make = Effect.fnUntraced(function* (options: { readonly command: st
     pattern: TraitCodePattern,
     files: ReadonlyArray<{ readonly name: string; readonly text: string }>
   ) {
-    const ran = yield* grit(
-      ["apply", programOf(language, pattern), ...Array.map(files, ({ name }) => name), "--dry-run", "--jsonl"],
-      directory
-    ).pipe(Effect.provide(services), Effect.timeoutOption(timeLimit), Effect.orElseSucceed(Option.none))
+    const ran = yield* Effect.suspend(() =>
+      Semaphore.withPermits(
+        permits,
+        shareOf(running)
+      )(
+        Effect.acquireUseRelease(
+          Effect.sync(() => running++),
+          () =>
+            runProcess({
+              command: options.command,
+              args: [
+                "apply",
+                programOf(language, pattern),
+                ...Array.map(files, ({ name }) => name),
+                "--dry-run",
+                "--jsonl"
+              ],
+              cwd: directory,
+              env,
+              forceKillAfter: Duration.seconds(5),
+              watch: watchCpu({ limit: cpuLimit(files.length), stuckAfter, every, cwd: directory })
+            }),
+          () => Effect.sync(() => running--)
+        )
+      )
+    ).pipe(Effect.provide(services), Effect.asSome, Effect.orElseSucceed(Option.none))
     if (Option.isNone(ran)) {
       return new Map<string, ReadonlyArray<InputRange>>()
     }
@@ -316,7 +399,7 @@ export const make = Effect.fnUntraced(function* (options: { readonly command: st
                 found.set(pattern, known)
                 Array.forEach(files, ({ key, name }) => known.set(key, Option.fromUndefinedOr(matches.get(name))))
               }),
-              { concurrency: processesAtOnce, discard: true }
+              { concurrency: cores, discard: true }
             )
           }).pipe(Effect.provide(services))
         ).pipe(Effect.orElseSucceed(() => undefined))

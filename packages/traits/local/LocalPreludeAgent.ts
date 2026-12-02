@@ -87,7 +87,7 @@ export const make = Effect.fnUntraced(function* (configuration: PreludeAgentConf
   const paths = yield* LocalPaths
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const services = yield* Effect.context<Effect.Services<ReturnType<typeof runProcess>>>()
+  const services = yield* Effect.context<Effect.Services<ReturnType<typeof runProcess<never, never>>>>()
   const fail = (task: Prelude.PreludeTask, reason: string) =>
     Prelude.PreludeError.make({ traitName: task.trait.name, reason: pipe(reason, String.slice(0, reasonLength)) })
 

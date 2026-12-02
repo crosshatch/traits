@@ -1,14 +1,15 @@
 import { spawnSync } from "node:child_process"
 
 import { NodeServices } from "@effect/platform-node"
-import { expect, layer } from "@effect/vitest"
-import { Array, Effect, FileSystem, Layer, pipe, String } from "effect"
+import { expect, it, layer } from "@effect/vitest"
+import { Array, Duration, Effect, FileSystem, Layer, pipe, String } from "effect"
 import { Digest } from "effect/crypto"
 import { TestConsole } from "effect/testing"
 
 import * as LocalPatternEngine from "../local/LocalPatternEngine.ts"
 import { TraitCodePattern } from "../Trait/TraitPattern.ts"
 import type * as TraitRun from "../TraitRun/TraitRun.ts"
+import { runProcess } from "../util/process/runProcess.ts"
 
 // The real engine is only tried where grit is installed.
 const installed = spawnSync("grit", ["--version"]).status === 0
@@ -128,3 +129,35 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))((it) => {
     })
   )
 })
+
+/** How a command ends when watchCpu watches it with these limits, which are small so the test is quick. */
+const stoppedBy = (script: string, limits: { readonly cpu: number; readonly stuckAfter: number }) =>
+  runProcess({
+    command: "sh",
+    args: ["-c", script],
+    cwd: ".",
+    watch: LocalPatternEngine.watchCpu({
+      limit: Duration.millis(limits.cpu),
+      stuckAfter: Duration.millis(limits.stuckAfter),
+      every: Duration.millis(100),
+      cwd: "."
+    })
+  }).pipe(
+    Effect.flip,
+    Effect.map(({ reason }) => reason),
+    Effect.provide(NodeServices.layer)
+  )
+
+it.live("stops a process that uses more than its CPU time, however long it waits for a core", () =>
+  Effect.gen(function* () {
+    const reason = yield* stoppedBy("while :; do :; done", { cpu: 200, stuckAfter: 60_000 })
+    expect(reason).toContain("of CPU time")
+  })
+)
+
+it.live("stops a process that uses no CPU time for a while", () =>
+  Effect.gen(function* () {
+    const reason = yield* stoppedBy("sleep 60", { cpu: 60_000, stuckAfter: 500 })
+    expect(reason).toContain("no CPU time")
+  })
+)
