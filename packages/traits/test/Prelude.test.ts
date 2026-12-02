@@ -196,17 +196,21 @@ it.effect("counts what the agent reports a task cost, and gives it nothing once 
 )
 
 describe("separate caps", () => {
-  const setup = Effect.fnUntraced(function* (options: { readonly preludeCost: number | undefined }) {
+  const setup = Effect.fnUntraced(function* (options: {
+    readonly preludeCost: number | undefined
+    /** Whether a trait without a prelude is checked too. It is checked at the same time as the prelude traits, so what the run has cost when a cap stops it then depends on which finishes first. */
+    readonly plain: boolean
+  }) {
     const prelude = yield* preludeOf(["search the rest of the project for callers of each export"])
     const plain = trait({ name: "plain", subject: "TypeScript modules.", assertion: "The module is short." })
+    const prepared = [
+      trait({ ...unused, prelude }),
+      trait({ ...unused, name: "documented-exports", assertion: "Every export is documented.", prelude })
+    ]
     const { layer, project, requests } = yield* workspace({
-      // One file, so its traits are checked in a set order: the plain trait, then each prelude trait in turn.
+      // One file, so its prelude traits are checked in a set order, one after the other.
       files: { "src/a.ts": "export const a = 1\n" },
-      own: [
-        plain,
-        trait({ ...unused, prelude }),
-        trait({ ...unused, name: "documented-exports", assertion: "Every export is documented.", prelude })
-      ],
+      own: options.plain ? [plain, ...prepared] : prepared,
       answer: () => 0.9,
       cost: 0.01
     })
@@ -236,7 +240,7 @@ describe("separate caps", () => {
 
   it.effect("stops prelude tasks at the prelude cap, and still asks about traits without a prelude", () =>
     Effect.gen(function* () {
-      const { run, tasks } = yield* setup({ preludeCost: 2 })
+      const { run, tasks } = yield* setup({ preludeCost: 2, plain: true })
       const report = yield* run({ prelude: 1 })
       expect((yield* tasks).length).toBe(1)
       expect(report.usage).toMatchObject({ preludeTasks: 1, preludeCost: 2 })
@@ -264,14 +268,14 @@ describe("separate caps", () => {
 
   it.effect("keeps each cap to its own part when both are given", () =>
     Effect.gen(function* () {
-      const { run, tasks } = yield* setup({ preludeCost: 2 })
+      const { run, tasks } = yield* setup({ preludeCost: 2, plain: true })
       // The decision cap is far off, so only the prelude cap stops anything.
       const preludeFirst = yield* run({ decision: 100, prelude: 1 })
       expect((yield* tasks).length).toBe(1)
       expect(Array.map(unanswered(preludeFirst), ({ cap }) => cap)).toEqual(["prelude"])
 
       // A decision cap reached first stops every request, preludes with them, and names itself.
-      const other = yield* setup({ preludeCost: 2 })
+      const other = yield* setup({ preludeCost: 2, plain: false })
       const decisionFirst = yield* other.run({ decision: 0.005, prelude: 100 })
       expect(decisionFirst.usage.requests).toBe(1)
       expect((yield* other.tasks).length).toBe(0)
@@ -281,25 +285,25 @@ describe("separate caps", () => {
 
   it.effect("counts prelude tasks toward the total cap", () =>
     Effect.gen(function* () {
-      const { run, tasks } = yield* setup({ preludeCost: 2 })
+      const { run, tasks } = yield* setup({ preludeCost: 2, plain: false })
       const report = yield* run({ total: 1 })
       expect((yield* tasks).length).toBe(1)
       // Once the first prelude has cost more than the total, the second is not started.
       expect(Array.dedupe(Array.map(unanswered(report), ({ cap }) => cap))).toEqual(["total"])
       expect(unanswered(report)[0]?.description).toBe(
-        "It was not asked: the run had cost $2.03 by then, which reached the total cost cap of $1.00."
+        "It was not asked: the run had cost $2.02 by then, which reached the total cost cap of $1.00."
       )
     })
   )
 
   it.effect("stops an unpriced prelude only under a cap that covers it", () =>
     Effect.gen(function* () {
-      const decisionOnly = yield* setup({ preludeCost: undefined })
+      const decisionOnly = yield* setup({ preludeCost: undefined, plain: true })
       const report = yield* decisionOnly.run({ decision: 100 })
       expect((yield* decisionOnly.tasks).length).toBe(2)
       expect(unanswered(report)).toEqual([])
 
-      const preludeCapped = yield* setup({ preludeCost: undefined })
+      const preludeCapped = yield* setup({ preludeCost: undefined, plain: true })
       const stopped = yield* preludeCapped.run({ prelude: 100 })
       expect((yield* preludeCapped.tasks).length).toBe(1)
       expect(unanswered(stopped)).toMatchObject([
