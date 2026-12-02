@@ -122,7 +122,7 @@ export const carryOut = Effect.fn("Prelude.carryOut")(function* (options: {
 }) {
   const given = yield* PreludeAgent
   const carryTask = (task: PreludeTask) =>
-    Budget.within(given.carryOut(task), (reply) => reply.cost?.dollars).pipe(
+    Budget.within(given.carryOut(task), "prelude", (reply) => reply.cost?.dollars).pipe(
       Effect.tap(({ cost }) =>
         options.usage === undefined
           ? Effect.void
@@ -135,6 +135,7 @@ export const carryOut = Effect.fn("Prelude.carryOut")(function* (options: {
                   ? { preludeCosts: { reported: 0, priced: 0, unpriced: 1 } }
                   : {
                       cost: cost.dollars,
+                      preludeCost: cost.dollars,
                       preludeCosts: {
                         reported: cost.basis === "reported" ? 1 : 0,
                         priced: cost.basis === "priced" ? 1 : 0,

@@ -1,4 +1,4 @@
-import { Array, Cause, Effect, Record, Result } from "effect"
+import { Array, Cause, Effect, Record, Result, Schema as S } from "effect"
 import type { AiError, Decision } from "effect/ai"
 import type { Digest } from "effect/crypto"
 
@@ -61,6 +61,7 @@ export const ask = Effect.fnUntraced(function* <
       const position = (index: number) => `t${index}`
       const sent = yield* Budget.within(
         options.request(Record.fromEntries(Array.map(chunk, ([, question], index) => [position(index), question]))),
+        "decision",
         (response) => fromResponse(response).cost
       ).pipe(
         Effect.map((response) => ({
@@ -69,11 +70,10 @@ export const ask = Effect.fnUntraced(function* <
         })),
         Effect.catch((error) =>
           Effect.succeed({
-            outcome: (): Outcome => ({
-              _tag: "Unanswered",
-              reason: error._tag === "OverBudget" ? "OverBudget" : "Failed",
-              description: error.message
-            }),
+            outcome: (): Outcome =>
+              S.is(Budget.OverBudget)(error)
+                ? { _tag: "Unanswered", reason: "OverBudget", description: error.message, cap: error.cap }
+                : { _tag: "Unanswered", reason: "Failed", description: error.message },
             // Only a request that reached the provider was made of it.
             usage: error._tag === "AiError" ? { ...noUsage, requests: 1 } : noUsage
           })

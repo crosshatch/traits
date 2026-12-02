@@ -18,8 +18,9 @@ Name the agent under `prelude` in `traits/config.json`:
 
 With `kind: "command"`, the program prints what it found. A program that prints
 a result as `claude -p --output-format json` does also reports what the task
-cost, which counts against `--stop-after-cost`. When the result reports an error
-(`is_error`, or a `subtype` other than `success`), the trait is not assessed.
+cost, which counts against `--stop-after-prelude-cost` and `--stop-after-cost`.
+When the result reports an error (`is_error`, or a `subtype` other than
+`success`), the trait is not assessed.
 
 With `kind: "codex"`, Traits runs `codex exec` and adds `--json`,
 `--output-last-message <file>` and `-` to the arguments. What the task found is
@@ -29,15 +30,20 @@ or writes no last message.
 
 ## Count what preludes cost
 
-`--stop-after-cost` counts what each prelude task costs. A cost is one of three
-kinds:
+`--stop-after-prelude-cost` caps what prelude tasks cost, and
+`--stop-after-decision-cost` caps what decision requests cost. Each cap is
+separate: when the prelude cap is reached, Traits starts no more prelude tasks,
+and traits that need one are not assessed. Traits without a prelude are still
+asked. `--stop-after-cost` caps the two together. A prelude task cost is one of
+three kinds:
 
 - Reported: the agent reports it, as `claude -p` does. On a subscription this is
   a list-price estimate, not what you pay.
 - Priced from tokens: the agent reports the tokens it used, and Traits prices
   them at the price of the model named in `model`. Codex reports no cost, so
   name its model here to count its tasks.
-- Unpriced: neither. A run with a budget cannot keep it, and stops.
+- Unpriced: neither. A run with a prelude or total cap cannot keep it, and
+  starts no more prelude tasks. A decision cap alone is not affected.
 
 Traits reads model prices from
 [LiteLLM's table](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json)
@@ -63,7 +69,12 @@ tokens. A price set here is used even when the agent reports a cost:
 ```
 
 `cacheRead` and `cacheWrite` are the `input` price when you omit them. The run
-report shows how many costs were reported, priced from tokens, or unpriced.
+report shows what decisions and preludes cost, and how many prelude costs were
+reported, priced from tokens, or unpriced.
+
+`--dry` shows decision and prelude costs apart. To see a prelude cost there, set
+`estimatedCostPerTask`, in US dollars, under `prelude`. To price decisions when
+LiteLLM does not list the decision model, set `models.decision.price`.
 
 ## Keep the agent read-only
 

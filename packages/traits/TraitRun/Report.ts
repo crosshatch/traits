@@ -1,7 +1,9 @@
 import { Array, Function, pipe, Schema as S } from "effect"
 
 import { TraitReference } from "../TraitSelection/TraitReference.ts"
+import { dollars } from "../util/Dollars.ts"
 import { Probability } from "../util/Probability.ts"
+import type { Cap } from "./Budget.ts"
 import { addTotals, noTotals, type Totals, TraitCheck, totalsOf, type Verdict } from "./TraitCheck.ts"
 import { Usage } from "./Usage.ts"
 
@@ -51,9 +53,23 @@ export const tally = (report: {
     }))
   )
 
-/** An amount in US dollars, to three figures, since what a run costs is often a fraction of a cent. */
-const dollars = (value: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumSignificantDigits: 3 }).format(value)
+const caps: ReadonlyArray<Cap> = ["decision", "prelude", "total"]
+
+const capNames: Readonly<Record<Cap, string>> = {
+  decision: "decision cost cap (--stop-after-decision-cost)",
+  prelude: "prelude cost cap (--stop-after-prelude-cost)",
+  total: "total cost cap (--stop-after-cost)"
+}
+
+/** What one part of a run cost: nothing when it did nothing, and unreported when it did something without a cost. */
+const partCost = (cost: number | undefined, done: number) =>
+  cost === undefined ? (done === 0 ? dollars(0) : "unreported") : dollars(cost)
+
+/** What a run cost, in all and by part, as far as it was reported. */
+const costOf = (usage: (typeof Report.Encoded)["usage"]) =>
+  usage.cost === undefined
+    ? ""
+    : ` Cost: ${dollars(usage.cost)} (decisions ${partCost(usage.decisionCost, usage.requests)}, preludes ${partCost(usage.preludeCost, usage.preludeTasks)}).`
 
 type Judged = Pick<typeof TraitCheck.Encoded, "applies" | "holds" | "verdict">
 
@@ -102,6 +118,9 @@ export const formatWith: {
     return Array.isReadonlyArrayNonEmpty(lines) ? [Array.join([file, ...lines], "\n")] : []
   })
   const { unasked } = totals
+  const unaskedLines = Array.flatMap(caps, (cap) =>
+    unasked[cap] > 0 ? [`Checks not asked, the run having reached its ${capNames[cap]}: ${unasked[cap]}.`] : []
+  )
   const summary = Array.join(
     [
       `Files checked: ${report.files.length}, against ${report.traits.length} traits at a threshold of ${report.threshold}.`,
@@ -109,10 +128,8 @@ export const formatWith: {
       ...(Array.isReadonlyArrayNonEmpty(report.skipped)
         ? [`Files skipped for holding no text: ${report.skipped.length}.`]
         : []),
-      ...(unasked > 0
-        ? [`Checks not asked, the run having reached its budget: ${unasked}. Run again to carry on from here.`]
-        : []),
-      `Requests: ${report.usage.requests}. Tokens: ${report.usage.inputTokens} in, ${report.usage.outputTokens} out.${report.usage.preludeTasks === 0 ? "" : ` Prelude tasks: ${report.usage.preludeTasks}${report.usage.preludeCosts === undefined ? "" : ` (costs: ${report.usage.preludeCosts.reported} reported by the agent, ${report.usage.preludeCosts.priced} priced from tokens, ${report.usage.preludeCosts.unpriced} unpriced)`}.`}${report.usage.cost === undefined ? "" : ` Cost: ${dollars(report.usage.cost)}.`} Answers remembered from earlier runs: ${report.usage.remembered}.`
+      ...(unaskedLines.length > 0 ? [...unaskedLines, "Run again to carry on from here."] : []),
+      `Requests: ${report.usage.requests}. Tokens: ${report.usage.inputTokens} in, ${report.usage.outputTokens} out.${report.usage.preludeTasks === 0 ? "" : ` Prelude tasks: ${report.usage.preludeTasks}${report.usage.preludeCosts === undefined ? "" : ` (costs: ${report.usage.preludeCosts.reported} reported by the agent, ${report.usage.preludeCosts.priced} priced from tokens, ${report.usage.preludeCosts.unpriced} unpriced)`}.`}${costOf(report.usage)} Answers remembered from earlier runs: ${report.usage.remembered}.`
     ],
     "\n"
   )

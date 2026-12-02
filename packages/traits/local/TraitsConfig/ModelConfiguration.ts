@@ -4,22 +4,29 @@ import { OpenRouterClient, OpenRouterDecisionModel } from "@effect/ai-openrouter
 import { Config, Layer, Schema as S } from "effect"
 
 import { ModelId } from "./ModelId.ts"
+import { ModelPrice } from "./PreludeAgentConfiguration.ts"
 
 export * from "./ModelId.ts"
+
+/** What the decision model charges, for --dry to estimate what decision requests cost; LiteLLM's price for the model when omitted. */
+const price = ModelPrice.annotateKey({
+  description:
+    "What the decision model charges, for --dry to estimate what decision requests cost; LiteLLM's price for the model when omitted."
+}).pipe(S.optionalKey)
 
 /** The models a workspace checks traits with, kept in version control so reviewers can see which models are used. */
 export type ModelConfiguration = typeof ModelConfiguration.Type
 export const ModelConfiguration = S.Struct({
   /** A provider and model for trait assessments and subject matching. */
   decision: S.Union([
-    S.Struct({ provider: S.Literal("openai"), model: ModelId }).annotate({
+    S.Struct({ provider: S.Literal("openai"), model: ModelId, price }).annotate({
       description: "An OpenAI model; the API key is read from OPENAI_API_KEY."
     }),
-    S.Struct({ provider: S.Literal("openrouter"), model: ModelId }).annotate({
+    S.Struct({ provider: S.Literal("openrouter"), model: ModelId, price }).annotate({
       description:
         "An OpenRouter model; the API key is read from OPENROUTER_API_KEY, and OPENROUTER_BASE_URL, when set, sends requests to another service that answers as OpenRouter does."
     }),
-    S.Struct({ provider: S.Literal("cloudflare"), model: ModelId }).annotate({
+    S.Struct({ provider: S.Literal("cloudflare"), model: ModelId, price }).annotate({
       description:
         "A Cloudflare Workers AI model; credentials are read from CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN."
     })

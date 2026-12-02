@@ -8,6 +8,7 @@ import * as Prelude from "../TraitRun/Prelude.ts"
 import * as TraitRun from "../TraitRun/TraitRun.ts"
 import { TraitReference } from "../TraitSelection/TraitReference.ts"
 import type { TraitSelectionId } from "../TraitSelection/TraitSelectionId.ts"
+import { dollars } from "../util/Dollars.ts"
 import type { Probability } from "../util/Probability.ts"
 
 /** What a run would ask of the model, as far as can be told without asking it. */
@@ -17,6 +18,11 @@ export const ExpectedUsage = TraitRun.Usage.mapFields(Struct.omit(["outputTokens
 })
 
 const expected = (usage: TraitRun.Usage) => Struct.omit(usage, ["outputTokens", "cost"])
+
+/** An amount in US dollars at the least and at the most. */
+const Bounds = S.Struct({ atLeast: S.Finite, atMost: S.Finite }).annotate({
+  description: "An amount in US dollars at the least and at the most."
+})
 
 /** What a run is expected to cost, worked out without asking the model anything: the least it can come to and the most. Tokens are approximated from the size of each request. */
 export type Estimate = typeof Estimate.Type
@@ -36,7 +42,17 @@ export const Estimate = S.Struct({
   atMost: ExpectedUsage.annotateKey({
     description:
       "What is asked if every trait is found to apply to every file and segment it is asked about, which no run can exceed."
-  })
+  }),
+  /** What the decision requests would cost, at the least and at the most, from their input tokens at the decision model's price; omitted when its price is not known. */
+  decisionCost: Bounds.annotateKey({
+    description:
+      "What the decision requests would cost, at the least and at the most, from their input tokens at the decision model's price; omitted when its price is not known."
+  }).pipe(S.optionalKey),
+  /** What the prelude tasks would cost, at the least and at the most, at the configured cost of one task; omitted when none is configured. */
+  preludeCost: Bounds.annotateKey({
+    description:
+      "What the prelude tasks would cost, at the least and at the most, at the configured cost of one task; omitted when none is configured."
+  }).pipe(S.optionalKey)
 }).annotate({
   description:
     "What a run is expected to cost, worked out without asking the model anything: the least it can come to and the most. Tokens are approximated from the size of each request."
@@ -55,8 +71,12 @@ export const estimate = Effect.fn("Estimate.estimate")(function* <R = never>(opt
   readonly selections: ReadonlyArray<TraitSelectionId>
   /** The probability, from 0 to 1, at or above which a trait applies to what is checked, which decides what the remembered answers lead to. */
   readonly threshold: Probability
+  /** What the decision model charges for a million input tokens, by which the requests are priced; they are not priced when omitted. */
+  readonly decisionInputPrice?: number | undefined
+  /** What one prelude task is expected to cost, in US dollars; the tasks are not priced when omitted. */
+  readonly preludeTaskCost?: number | undefined
 }) {
-  const { files, selections, threshold } = options
+  const { decisionInputPrice, files, preludeTaskCost, selections, threshold } = options
   // Got ready once, so that both walks through the run divide the files the same way.
   const segment = options.segmentation === undefined ? undefined : yield* options.segmentation
   // The run reads what is remembered and is kept from adding to it, since the answers it is given here are made up.
@@ -85,22 +105,40 @@ export const estimate = Effect.fn("Estimate.estimate")(function* <R = never>(opt
     files: least.files.length,
     skipped: least.skipped.length,
     atLeast: expected(least.usage),
-    atMost: expected(most.usage)
+    atMost: expected(most.usage),
+    ...(decisionInputPrice === undefined
+      ? {}
+      : {
+          decisionCost: {
+            atLeast: (least.usage.inputTokens * decisionInputPrice) / 1_000_000,
+            atMost: (most.usage.inputTokens * decisionInputPrice) / 1_000_000
+          }
+        }),
+    ...(preludeTaskCost === undefined
+      ? {}
+      : {
+          preludeCost: {
+            atLeast: least.usage.preludeTasks * preludeTaskCost,
+            atMost: most.usage.preludeTasks * preludeTaskCost
+          }
+        })
   })
 })
 
 const count = (value: number) => new Intl.NumberFormat("en-US").format(value)
 
-/** What a run would cost at the least and at the most, and what those two mean. */
+/** What a run would cost at the least and at the most, decision requests and prelude tasks apart, since each has its own cap, and what those two mean. */
 export const format = (estimate: typeof Estimate.Encoded): string => {
-  const bound = ({ inputTokens, preludeTasks, remembered, requests }: typeof ExpectedUsage.Encoded) =>
-    `${count(requests)} requests, about ${count(inputTokens)} tokens in, ${preludeTasks > 0 ? `${count(preludeTasks)} prelude tasks for the agent, ` : ""}${count(remembered)} answers remembered from earlier runs`
+  const { atLeast, atMost, decisionCost, preludeCost } = estimate
+  const decisions = (usage: typeof ExpectedUsage.Encoded, cost: number | undefined) =>
+    `${count(usage.requests)} requests, about ${count(usage.inputTokens)} tokens in${cost === undefined ? "" : `, ${dollars(cost)}`}`
   return Array.join(
     [
       `Would check ${count(estimate.files)} files against ${estimate.traits.length} traits${estimate.skipped > 0 ? `, and skip ${count(estimate.skipped)} files for holding no text` : ""}.`,
-      `At least: ${bound(estimate.atLeast)}.`,
-      `At most: ${bound(estimate.atMost)}.`,
-      "The least is what is certain to be asked. The most is reached only if every trait applies to every file and segment it is asked about. Tokens are approximated from the size of each request; nothing was asked of the model."
+      `Decisions: at least ${decisions(atLeast, decisionCost?.atLeast)}; at most ${decisions(atMost, decisionCost?.atMost)}.${decisionCost === undefined ? " No price is known for the decision model; set models.decision.price in traits/config.json to see one." : ""}`,
+      `Preludes: at least ${count(atLeast.preludeTasks)} tasks, at most ${count(atMost.preludeTasks)}${preludeCost === undefined ? "." : `, about ${dollars(preludeCost.atLeast)} to ${dollars(preludeCost.atMost)}.`}${preludeCost === undefined && atMost.preludeTasks > 0 ? " Set prelude.estimatedCostPerTask in traits/config.json to see what they would cost." : ""}`,
+      `Answers remembered from earlier runs: ${count(atLeast.remembered)} at the least, ${count(atMost.remembered)} at the most.`,
+      "The least is what is certain to be asked. The most is reached only if every trait applies to every file and segment it is asked about. Tokens are approximated from the size of each request, and decisions are priced from their input tokens only; nothing was asked of the model."
     ],
     "\n"
   )
