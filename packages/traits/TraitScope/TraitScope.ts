@@ -116,7 +116,7 @@ export const instructions = (options: { readonly traits: ReadonlyArray<Trait>; r
     |A wrong filter silently hides real problems, while a missing one only costs money. So:
     |- Look at the repository first: the layout below, and, read-only, list directories or read a few files where you need to. Base patterns on paths that exist, broad enough to cover files later added in the same places.
     |- Give match only when the trait can apply to certain files alone, such as one language, framework, kind of file, or part of the repository. When it can apply to any file, give null.
-    |- Give anchors only when every instance of the trait's subject must contain one of them, however the code is written. List every spelling it could use, such as aliases, other import styles, and related names. When the subject is a concept that code can express in many ways, give null.
+    |- Give anchors when the trait is about a specific library, API, function, component, class, decorator, module, setting, or CSS class: list the names that code about it would use, including the module or package it comes from, aliases, and related names, so that a piece of code it applies to almost always contains one. Give null when the subject is a general concept, such as naming, structure, error handling, or consistency, that code can express in any words.
     |- Only read. Never change any file. Propose only the fields each trait lists under propose.
     |
     |How the repository is laid out:
