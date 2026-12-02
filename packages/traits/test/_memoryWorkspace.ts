@@ -4,6 +4,7 @@ import { Digest } from "effect/crypto"
 import { KeyValueStore } from "effect/persistence"
 
 import type { Trait } from "../Trait/Trait.ts"
+import { TraitAnchor } from "../Trait/TraitAnchors.ts"
 import { TraitAssertion } from "../Trait/TraitAssertion.ts"
 import { TraitBody } from "../Trait/TraitBody.ts"
 import { TraitMatchPattern } from "../Trait/TraitMatch.ts"
@@ -29,6 +30,7 @@ export const trait = (fields: {
   readonly name: string
   readonly subject?: string
   readonly match?: string | Array.NonEmptyReadonlyArray<string>
+  readonly anchors?: string | Array.NonEmptyReadonlyArray<string>
   readonly assertion?: string
   readonly body?: string
   readonly prelude?: typeof TraitPrelude.Type
@@ -37,6 +39,14 @@ export const trait = (fields: {
   purpose: TraitPurpose.make("Why it matters."),
   ...(fields.subject === undefined ? {} : { subject: TraitSubject.make(fields.subject) }),
   ...(fields.match === undefined ? {} : { match: matchOf(fields.match) }),
+  ...(fields.anchors === undefined
+    ? {}
+    : {
+        anchors:
+          typeof fields.anchors === "string"
+            ? TraitAnchor.make(fields.anchors)
+            : Array.map(fields.anchors, (anchor) => TraitAnchor.make(anchor))
+      }),
   ...(fields.assertion === undefined ? {} : { assertion: TraitAssertion.make(fields.assertion) }),
   ...(fields.body === undefined ? {} : { body: TraitBody.make(fields.body) }),
   ...(fields.prelude === undefined ? {} : { prelude: fields.prelude })
