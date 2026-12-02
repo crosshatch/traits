@@ -5,6 +5,7 @@ import { TraitBody } from "./TraitBody.ts"
 import { TraitMatch } from "./TraitMatch.ts"
 import { TraitName } from "./TraitName.ts"
 import { TraitPrelude } from "./TraitPrelude.ts"
+import { TraitPreludeAgent } from "./TraitPreludeAgent.ts"
 import { TraitPurpose } from "./TraitPurpose.ts"
 import { TraitSubject } from "./TraitSubject.ts"
 
@@ -13,6 +14,7 @@ export * from "./TraitBody.ts"
 export * from "./TraitMatch.ts"
 export * from "./TraitName.ts"
 export * from "./TraitPrelude.ts"
+export * from "./TraitPreludeAgent.ts"
 export * from "./TraitPurpose.ts"
 export * from "./TraitSubject.ts"
 
@@ -38,6 +40,11 @@ export const Trait = S.Struct({
   prelude: TraitPrelude.annotateKey({
     description:
       "Setup for an agent to carry out before the trait is checked, to gather supporting data or trigger side effects; omitted when the trait needs none."
+  }).pipe(S.optionalKey),
+  /** The agent, by the name it has under preludeAgents in traits/config.json, that carries out the prelude; the one configured under prelude when omitted. */
+  preludeAgent: TraitPreludeAgent.annotateKey({
+    description:
+      "The agent, by the name it has under preludeAgents in traits/config.json, that carries out the prelude; the one configured under prelude when omitted."
   }).pipe(S.optionalKey),
   /** Supporting context from the trait's Markdown body, such as examples, not hidden requirements. */
   body: TraitBody.annotateKey({

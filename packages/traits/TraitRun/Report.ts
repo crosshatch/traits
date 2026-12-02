@@ -1,4 +1,4 @@
-import { Array, Function, pipe, Schema as S } from "effect"
+import { Array, Function, pipe, Record, Schema as S } from "effect"
 
 import { TraitReference } from "../TraitSelection/TraitReference.ts"
 import { Probability } from "../util/Probability.ts"
@@ -112,7 +112,19 @@ export const formatWith: {
       ...(unasked > 0
         ? [`Checks not asked, the run having reached its budget: ${unasked}. Run again to carry on from here.`]
         : []),
-      `Requests: ${report.usage.requests}. Tokens: ${report.usage.inputTokens} in, ${report.usage.outputTokens} out.${report.usage.preludeTasks === 0 ? "" : ` Prelude tasks: ${report.usage.preludeTasks}${report.usage.preludeCosts === undefined ? "" : ` (costs: ${report.usage.preludeCosts.reported} reported by the agent, ${report.usage.preludeCosts.priced} priced from tokens, ${report.usage.preludeCosts.unpriced} unpriced)`}.`}${report.usage.cost === undefined ? "" : ` Cost: ${dollars(report.usage.cost)}.`} Answers remembered from earlier runs: ${report.usage.remembered}.`
+      `Requests: ${report.usage.requests}. Tokens: ${report.usage.inputTokens} in, ${report.usage.outputTokens} out.${report.usage.preludeTasks === 0 ? "" : ` Prelude tasks: ${report.usage.preludeTasks}${report.usage.preludeCosts === undefined ? "" : ` (costs: ${report.usage.preludeCosts.reported} reported by the agent, ${report.usage.preludeCosts.priced} priced from tokens, ${report.usage.preludeCosts.unpriced} unpriced)`}.`}${report.usage.cost === undefined ? "" : ` Cost: ${dollars(report.usage.cost)}.`} Answers remembered from earlier runs: ${report.usage.remembered}.`,
+      // Which agent the prelude tasks went to, and what each cost, only says something when there was more than one.
+      ...(report.usage.preludeAgents === undefined || Record.size(report.usage.preludeAgents) < 2
+        ? []
+        : [
+            `Prelude tasks by agent: ${pipe(
+              Record.toEntries(report.usage.preludeAgents),
+              Array.map(
+                ([name, { cost, tasks }]) => `${name} ${tasks}${cost === undefined ? "" : ` (${dollars(cost)})`}`
+              ),
+              Array.join(", ")
+            )}.`
+          ])
     ],
     "\n"
   )

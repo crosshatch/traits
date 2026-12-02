@@ -27,6 +27,78 @@ the last message. The tokens it used come from the `turn.completed` event. The
 trait is not assessed when Codex exits with an error, does not finish its turn,
 or writes no last message.
 
+## Choose an agent for each trait
+
+One agent seldom suits every prelude. Name other agents under `preludeAgents`,
+each configured as `prelude` is. A trait chooses one with `preludeAgent`. A
+trait without `preludeAgent` uses the agent under `prelude`, which has the name
+`default`.
+
+For example, use Codex with its read-only sandbox for preludes that read files
+and Git history. Use Claude Code for preludes that query a database. The
+read-only sandbox stops a command from writing files or reaching the network,
+and a database helper usually needs both. For example, a helper that `uv` runs
+failed with "Operation not permitted" when it wrote its cache. Claude Code has
+no such sandbox, so give it only the tools the query needs:
+
+```json
+{
+  "prelude": {
+    "kind": "codex",
+    "command": "codex",
+    "args": ["exec", "--ephemeral", "--sandbox", "read-only", "..."],
+    "model": "gpt-5.5"
+  },
+  "preludeAgents": {
+    "claude": {
+      "command": "claude",
+      "args": [
+        "-p",
+        "--output-format",
+        "json",
+        "--permission-mode",
+        "dontAsk",
+        "--tools",
+        "Read,Grep,Glob,Bash",
+        "--allowedTools",
+        "Read",
+        "Grep",
+        "Glob",
+        "Bash(git log:*)",
+        "Bash(scripts/read-only-query:*)",
+        "--disable-slash-commands",
+        "--strict-mcp-config",
+        "--settings",
+        "{\"disableAllHooks\":true}"
+      ]
+    }
+  }
+}
+```
+
+`scripts/read-only-query` stands for your own helper. Make sure that it can only
+read, for example with a database user that has read access only.
+
+Then a trait that queries the database names the agent:
+
+```markdown
+---
+name: migrations-keep-existing-rows
+purpose: ...
+assertion: ...
+prelude: Count the rows in the tables that the migration changes.
+preludeAgent: claude
+---
+```
+
+When a trait names an agent that is not configured, the trait is not assessed,
+and the report says which name is missing. When no agent is under `prelude`,
+traits that name no agent are not assessed.
+
+An answer is remembered by the trait's prelude steps, not by the agent that
+carried them out. A change to `preludeAgent`, or to an agent's configuration,
+does not ask again. To ask again, change the steps.
+
 ## Count what preludes cost
 
 `--stop-after-cost` counts what each prelude task costs. A cost is one of three
@@ -62,8 +134,11 @@ tokens. A price set here is used even when the agent reports a cost:
 }
 ```
 
-`cacheRead` and `cacheWrite` are the `input` price when you omit them. The run
-report shows how many costs were reported, priced from tokens, or unpriced.
+`cacheRead` and `cacheWrite` are the `input` price when you omit them. Each
+agent under `preludeAgents` has its own `model` and `prices`. The run report
+shows how many costs were reported, priced from tokens, or unpriced. With more
+than one agent, it also shows the tasks and cost of each agent. The JSON report
+has them under `usage.preludeAgents`.
 
 ## Keep the agent read-only
 

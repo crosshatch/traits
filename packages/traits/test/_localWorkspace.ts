@@ -22,6 +22,7 @@ export const configText = (fields: {
   readonly selections?: unknown
   readonly exclude?: unknown
   readonly segmentation?: unknown
+  readonly preludeAgents?: unknown
 }) =>
   JSON.stringify({
     version: PackageJson.version,

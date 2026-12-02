@@ -1,10 +1,12 @@
 import { Array, Duration, Effect, FileSystem, Layer, Option, Path, pipe, Record, Schema as S, String } from "effect"
 
+import { defaultPreludeAgent, type TraitPreludeAgent } from "../Trait/TraitPreludeAgent.ts"
 import * as Prelude from "../TraitRun/Prelude.ts"
 import { runProcess } from "../util/process/runProcess.ts"
 import { LocalPaths } from "./LocalPaths.ts"
 import * as LocalPrices from "./LocalPrices.ts"
 import type { ModelPrice, PreludeAgentConfiguration } from "./TraitsConfig/PreludeAgentConfiguration.ts"
+import type { TraitsConfig } from "./TraitsConfig/TraitsConfig.ts"
 
 // Enough of what a failed agent printed to say why, without flooding the report.
 const reasonLength = 2_000
@@ -83,7 +85,10 @@ const dollarsOf = (price: ModelPrice, tokens: Prelude.PreludeTokens) =>
   1_000_000
 
 /** An agent that carries out each task by running the configured command from the workspace root, with the task's instructions on its standard input. A command agent's reply is what it prints, unless it prints a result as claude -p --output-format json does, from which what it found, what it cost, and the tokens it used are read. A codex agent's reply is the last message codex exec writes, with the tokens its turn.completed event reports. A task's cost is the one the agent reports, unless the configuration prices its model, or the agent reports none: then it is priced from the tokens the task used, at the configured price or LiteLLM's. A command that fails or reports an error, finds nothing, or runs past its time leaves the trait not assessed; one that runs past its time is stopped with every process it started. */
-export const make = Effect.fnUntraced(function* (configuration: PreludeAgentConfiguration) {
+const agentOf = Effect.fnUntraced(function* (
+  configuration: PreludeAgentConfiguration,
+  prices: Effect.Success<typeof LocalPrices.make>
+) {
   const paths = yield* LocalPaths
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
@@ -177,8 +182,6 @@ export const make = Effect.fnUntraced(function* (configuration: PreludeAgentConf
     return reply
   }, Effect.scoped)
 
-  const prices = yield* LocalPrices.make
-
   /** The reply with its cost priced from its tokens when the configuration prices the model, or the agent reports no cost and LiteLLM's table lists the model; as it is otherwise. */
   const priced = Effect.fnUntraced(function* (reply: Prelude.PreludeReply) {
     const { model } = configuration
@@ -217,6 +220,39 @@ export const make = Effect.fnUntraced(function* (configuration: PreludeAgentConf
   } satisfies Prelude.PreludeAgentService
 })
 
-/** Carries out preludes with the configured agent; without one, every prelude is turned away and its trait left not assessed. */
-export const layer = (configuration: PreludeAgentConfiguration | undefined) =>
-  configuration === undefined ? Layer.empty : Layer.effect(Prelude.PreludeAgent, make(configuration))
+/** Carries out each task with the agent of the name it gives, from those configured, which share the prices they are priced at. A task for an agent that is not configured is turned away and its trait left not assessed, with why. */
+export const make = Effect.fnUntraced(function* (
+  configurations: Readonly<Record<TraitPreludeAgent, PreludeAgentConfiguration>>
+) {
+  const prices = yield* LocalPrices.make
+  const byName = yield* Effect.all(
+    Record.map(configurations, (configuration) => agentOf(configuration, prices)),
+    { concurrency: 1 }
+  )
+  return {
+    carryOut: (task) =>
+      Option.match(Record.get(byName, task.agent), {
+        onSome: (agent) => agent.carryOut(task),
+        onNone: () =>
+          Effect.fail(
+            Prelude.PreludeError.make({
+              traitName: task.trait.name,
+              reason:
+                task.agent === defaultPreludeAgent
+                  ? "No agent is available to carry out preludes. Configure one under prelude in traits/config.json."
+                  : `No agent named ${task.agent} is configured. Configure it under preludeAgents in traits/config.json, or name another under preludeAgent in the trait.`
+            })
+          )
+      })
+  } satisfies Prelude.PreludeAgentService
+})
+
+/** Carries out preludes with the agents traits/config.json configures: the one under prelude for a trait that names none, and those under preludeAgents for a trait that names one. */
+export const layer = (config: Pick<TraitsConfig, "prelude" | "preludeAgents">) =>
+  Layer.effect(
+    Prelude.PreludeAgent,
+    make({
+      ...config.preludeAgents,
+      ...(config.prelude === undefined ? {} : { [defaultPreludeAgent]: config.prelude })
+    })
+  )

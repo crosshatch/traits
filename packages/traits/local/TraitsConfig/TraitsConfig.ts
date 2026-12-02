@@ -1,5 +1,6 @@
 import { Array, Effect, Record, Schema as S } from "effect"
 
+import { defaultPreludeAgent, TraitPreludeAgent } from "../../Trait/TraitPreludeAgent.ts"
 import { TraitSource } from "../../TraitCollection/TraitSource.ts"
 import { TraitSourceId } from "../../TraitCollection/TraitSourceId.ts"
 import { TraitSelection } from "../../TraitSelection/TraitSelection.ts"
@@ -19,11 +20,18 @@ export const TraitsConfig = S.Struct({
       "The traits version this workspace's configuration and trait files were last written for. It never stops them from loading; an agent compares it with the installed version to tell when to warn that an update is available."
   }),
   models: ModelConfiguration,
-  /** The agent that carries out traits' preludes before they are checked; when omitted, traits with a prelude are left not assessed. */
+  /** The agent that carries out traits' preludes before they are checked, unless a trait names another under preludeAgent; when omitted, traits with a prelude that name no agent are left not assessed. */
   prelude: PreludeAgentConfiguration.annotateKey({
     description:
-      "The agent that carries out traits' preludes before they are checked; when omitted, traits with a prelude are left not assessed."
+      "The agent that carries out traits' preludes before they are checked, unless a trait names another under preludeAgent; when omitted, traits with a prelude that name no agent are left not assessed."
   }).pipe(S.optionalKey),
+  /** Other agents that carry out preludes, by the name a trait chooses one with under preludeAgent, such as claude; none when omitted. The name default is the agent under prelude, so it is not one of them. */
+  preludeAgents: S.Record(TraitPreludeAgent, PreludeAgentConfiguration)
+    .annotateKey({
+      description:
+        "Other agents that carry out preludes, by the name a trait chooses one with under preludeAgent, such as claude; none when omitted. The name default is the agent under prelude, so it is not one of them."
+    })
+    .pipe(S.withDecodingDefaultKey(Effect.succeed({}))),
   /** The sources that collections of traits come from, by the ID that selections refer to each with; none when omitted. Each collection's traits are kept in traits/<id>/. */
   sources: S.Record(TraitSourceId, TraitSource)
     .annotateKey({
@@ -67,6 +75,17 @@ export const TraitsConfig = S.Struct({
             : [{ path: ["selections", id, index], issue: `No source with the ID ${source} is declared under sources.` }]
         )
       )
+    ),
+    // A trait that names default means the agent under prelude, so an agent of that name would never be used.
+    S.makeFilter((config) =>
+      Record.has(config.preludeAgents, defaultPreludeAgent)
+        ? [
+            {
+              path: ["preludeAgents", defaultPreludeAgent],
+              issue: "The name default is the agent under prelude. Configure that agent under prelude instead."
+            }
+          ]
+        : []
     )
   )
 

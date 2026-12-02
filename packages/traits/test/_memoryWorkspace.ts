@@ -9,6 +9,7 @@ import { TraitBody } from "../Trait/TraitBody.ts"
 import { TraitMatchPattern } from "../Trait/TraitMatch.ts"
 import { TraitName } from "../Trait/TraitName.ts"
 import type { TraitPrelude } from "../Trait/TraitPrelude.ts"
+import { TraitPreludeAgent } from "../Trait/TraitPreludeAgent.ts"
 import { TraitPurpose } from "../Trait/TraitPurpose.ts"
 import { TraitSubject } from "../Trait/TraitSubject.ts"
 import { type TraitCollection, TraitNotFoundError } from "../TraitCollection/TraitCollection.ts"
@@ -32,6 +33,7 @@ export const trait = (fields: {
   readonly assertion?: string
   readonly body?: string
   readonly prelude?: typeof TraitPrelude.Type
+  readonly preludeAgent?: string
 }): Trait => ({
   name: TraitName.make(fields.name),
   purpose: TraitPurpose.make("Why it matters."),
@@ -39,7 +41,8 @@ export const trait = (fields: {
   ...(fields.match === undefined ? {} : { match: matchOf(fields.match) }),
   ...(fields.assertion === undefined ? {} : { assertion: TraitAssertion.make(fields.assertion) }),
   ...(fields.body === undefined ? {} : { body: TraitBody.make(fields.body) }),
-  ...(fields.prelude === undefined ? {} : { prelude: fields.prelude })
+  ...(fields.prelude === undefined ? {} : { prelude: fields.prelude }),
+  ...(fields.preludeAgent === undefined ? {} : { preludeAgent: TraitPreludeAgent.make(fields.preludeAgent) })
 })
 
 /** A collection holding these traits. */
