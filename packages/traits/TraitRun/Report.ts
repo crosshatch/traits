@@ -1,8 +1,8 @@
-import { Array, pipe, Record, Schema as S } from "effect"
+import { Array, Function, pipe, Record, Schema as S } from "effect"
 
 import { TraitReference } from "../TraitSelection/TraitReference.ts"
 import { Probability } from "../util/Probability.ts"
-import { TraitCheck, type Verdict } from "./TraitCheck.ts"
+import { addTotals, noTotals, type Totals, TraitCheck, totalsOf, type Verdict } from "./TraitCheck.ts"
 import { Usage } from "./Usage.ts"
 
 /** Every trait's check against one file. */
@@ -55,36 +55,54 @@ export const tally = (report: {
 const dollars = (value: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumSignificantDigits: 3 }).format(value)
 
-/** The checks that need attention, by file, then the totals. */
-export const format = (report: typeof Report.Encoded): string => {
-  const counts = tally(report)
+type Judged = Pick<typeof TraitCheck.Encoded, "applies" | "holds" | "verdict">
+
+/** What makes a check need attention: its assertion was found violated, with how likely it was to hold, or it was not assessed, with why, for a reason other than the run having reached its budget. What the budget left unasked is counted in the totals instead, since it can be most of a run and each says the same. None for a check that needs none. */
+const attentionOf = ({ applies, holds, verdict }: Judged) => {
+  if (verdict === "Violated" && holds?._tag === "Answered") {
+    return holds
+  }
+  const unanswered = holds?._tag === "Unanswered" ? holds : applies?._tag === "Unanswered" ? applies : undefined
+  return verdict === "NotAssessed" && unanswered !== undefined && unanswered.reason !== "OverBudget"
+    ? unanswered
+    : undefined
+}
+
+/** Whether a check needs attention, which makes it one of those a report's text lists. */
+export const needsAttention = (check: Judged): boolean => attentionOf(check) !== undefined
+
+/** The line a report's text gives a check, when it needs attention. */
+const lineOf = (check: typeof TraitCheck.Encoded): ReadonlyArray<string> => {
+  const { lines, trait } = check
+  const attention = attentionOf(check)
+  if (attention === undefined) {
+    return []
+  }
+  const where =
+    lines === undefined
+      ? ""
+      : lines.start === lines.end
+        ? `, line ${lines.start}`
+        : `, lines ${lines.start}-${lines.end}`
+  return [
+    attention._tag === "Answered"
+      ? `  violated      ${trait}${where} (${attention.probability.toFixed(2)})`
+      : `  not assessed  ${trait}${where}: ${attention.reason}, ${attention.description}`
+  ]
+}
+
+/** The checks that need attention, by file, then the totals of the given ones, for a report that lists only some of the checks its run made. */
+export const formatWith: {
+  (totals: Totals): (report: typeof Report.Encoded) => string
+  (report: typeof Report.Encoded, totals: Totals): string
+} = Function.dual(2, (report: typeof Report.Encoded, totals: Totals): string => {
+  const counts = totals.verdicts
   const files = Array.flatMap(report.files, ({ checks, file }) => {
-    const lines = Array.flatMap(checks, ({ applies, holds, lines, trait, verdict }) => {
-      const where =
-        lines === undefined
-          ? ""
-          : lines.start === lines.end
-            ? `, line ${lines.start}`
-            : `, lines ${lines.start}-${lines.end}`
-      if (verdict === "Violated" && holds?._tag === "Answered") {
-        return [`  violated      ${trait}${where} (${holds.probability.toFixed(2)})`]
-      }
-      const unanswered = holds?._tag === "Unanswered" ? holds : applies?._tag === "Unanswered" ? applies : undefined
-      // What the budget left unasked is counted in the totals, since it can be most of a run and each says the same.
-      return verdict === "NotAssessed" && unanswered !== undefined && unanswered.reason !== "OverBudget"
-        ? [`  not assessed  ${trait}${where}: ${unanswered.reason}, ${unanswered.description}`]
-        : []
-    })
+    const lines = Array.flatMap(checks, lineOf)
     return Array.isReadonlyArrayNonEmpty(lines) ? [Array.join([file, ...lines], "\n")] : []
   })
-  const unasked = Array.filter(
-    Array.flatMap(report.files, ({ checks }) => checks),
-    ({ applies, holds }) => {
-      const last = holds ?? applies
-      return last?._tag === "Unanswered" && last.reason === "OverBudget"
-    }
-  ).length
-  const totals = Array.join(
+  const { unasked } = totals
+  const summary = Array.join(
     [
       `Files checked: ${report.files.length}, against ${report.traits.length} traits at a threshold of ${report.threshold}.`,
       `Checks: ${counts.Violated} violated, ${counts.NotAssessed} not assessed, ${counts.Holds} held, ${counts.NotApplicable} did not apply.`,
@@ -110,5 +128,16 @@ export const format = (report: typeof Report.Encoded): string => {
     ],
     "\n"
   )
-  return Array.join([...files, totals], "\n\n")
-}
+  return Array.join([...files, summary], "\n\n")
+})
+
+/** The checks that need attention, by file, then the totals. */
+export const format = (report: typeof Report.Encoded): string =>
+  formatWith(
+    report,
+    pipe(
+      report.files,
+      Array.flatMap(({ checks }) => checks),
+      Array.reduce(noTotals, (total, check) => addTotals(total, totalsOf(check)))
+    )
+  )

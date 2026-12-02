@@ -40,7 +40,15 @@ export const run = Command.make(
         return yield* Console.log(json ? JSON.stringify(encoded, null, 2) : Estimate.format(encoded))
       }
       const stopAfter = Option.getOrUndefined(Option.map(stopAfterCost, (dollars): TraitRun.Budget => ({ dollars })))
-      const report = yield* TraitRun.run({ files, segmentation, selections, threshold, stopAfter }).pipe(
+      // The text lists only what needs attention, so the run keeps only that, and counts the rest; --json prints every check, so the run keeps them all.
+      const { report, totals } = yield* TraitRun.summarize({
+        files,
+        segmentation,
+        selections,
+        threshold,
+        stopAfter,
+        ...(json ? { keep: () => true } : {})
+      }).pipe(
         // Answers are remembered for the model that gave them, so a change of model asks again.
         Effect.provide([
           ModelConfiguration.layerDecision(config.models.decision).pipe(
@@ -52,8 +60,8 @@ export const run = Command.make(
         ])
       )
       const encoded = yield* pipe(report, S.encodeEffect(TraitRun.Report), Effect.orDie)
-      yield* Console.log(json ? JSON.stringify(encoded, null, 2) : TraitRun.format(encoded))
-      const counts = TraitRun.tally(report)
+      yield* Console.log(json ? JSON.stringify(encoded, null, 2) : TraitRun.formatWith(encoded, totals))
+      const counts = totals.verdicts
       if (counts.Violated > 0) {
         return yield* exitWith(1)
       }
@@ -65,13 +73,13 @@ export const run = Command.make(
     (effect, { selections }) =>
       effect.pipe(
         Effect.catchIf(
-          (error) => !(error instanceof CommandFailed),
+          (error) => !S.is(CommandFailed)(error),
           (error) => {
             switch (error._tag) {
-              // The provider's key is read from the environment, and its own error only names the variable in passing.
+              // The provider's key, and any other URL for it, is read from the environment, and its own error only names the variable in passing.
               case "ConfigError":
                 return CommandFailed.make({
-                  reason: `Could not read the credentials for the models in traits/config.json from the environment: ${pipe(error.message, String.replaceAll(/\s+/gu, " "))}. Set the variable it names, in the environment or in .env, or name another .env file that sets it with --dotenv, then run again.`
+                  reason: `Could not read the credentials or settings for the models in traits/config.json from the environment: ${pipe(error.message, String.replaceAll(/\s+/gu, " "))}. Set the variable it names, or correct its value, in the environment or in .env, or name another .env file that sets it with --dotenv, then run again.`
                 })
               // A missing default selection was not one the user typed, so the reason says where it was expected and what to do.
               case "TraitSelectionNotFoundError":
