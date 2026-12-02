@@ -38,3 +38,10 @@ export const json = Flag.Boolean("json").pipe(
   Flag.withDefault(false),
   Flag.withDescription("Print the full report, or the estimate with --dry, as JSON instead of a readable summary")
 )
+
+export const grit = Flag.Boolean("grit").pipe(
+  Flag.withDefault(false),
+  Flag.withDescription(
+    "Find traits' GritQL patterns with the grit command, so that a trait with a pattern is asked only about the segments its pattern matches inside. Without it, such a trait is asked about every segment of a file that holds the words its pattern needs. grit takes minutes over a large repository"
+  )
+)
