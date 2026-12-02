@@ -1,4 +1,4 @@
-import { Array, Effect, Order, pipe, Record, Ref, Schema as S, String } from "effect"
+import { Array, Effect, Option, Order, pipe, Record, Ref, Schema as S, String } from "effect"
 
 import * as Input from "../Input/Input.ts"
 import { type InputRange, whyInvalidTarget } from "../Input/InputRange.ts"
@@ -6,12 +6,14 @@ import type { InputSource } from "../Input/InputSource.ts"
 import type { Trait } from "../Trait/Trait.ts"
 import { matchesFile } from "../Trait/TraitMatch.ts"
 import type { TraitSubject } from "../Trait/TraitSubject.ts"
+import { type UsedModule, usesAny } from "../Trait/TraitUses.ts"
 import type { ResolvedTrait } from "../TraitSelection/ResolvedTrait.ts"
 import { TraitReference } from "../TraitSelection/TraitReference.ts"
 import type { Probability } from "../util/Probability.ts"
 import { ask } from "./Asking.ts"
 import * as AssertionQuestion from "./AssertionQuestion.ts"
 import * as Evidence from "./Evidence.ts"
+import { type ImportBinding, usedModules } from "./ImportFacts.ts"
 import { Outcome } from "./Outcome.ts"
 import * as Prelude from "./Prelude.ts"
 import type { QuestionId } from "./QuestionId.ts"
@@ -69,6 +71,8 @@ interface Candidate {
   readonly reference: TraitReference
   /** Whether the trait can apply to the file at this path, relative to the workspace root. */
   readonly matchesFile: (path: string) => boolean
+  /** Whether a segment that refers to these imported modules is one the trait can apply to; every segment is when the trait names no uses. */
+  readonly uses: ((used: ReadonlyArray<UsedModule>) => boolean) | undefined
   /** Whether what is checked is or contains the trait's subject; none for a trait with no subject, which applies to everything. */
   readonly subject: Identified<TraitSubject> | undefined
   /** Whether the trait's assertion holds for what is checked. */
@@ -118,6 +122,7 @@ export const candidatesOf = Effect.fnUntraced(function* (traits: ReadonlyArray<R
         position,
         reference,
         matchesFile: trait.match === undefined ? () => true : matchesFile(trait.match),
+        uses: trait.uses === undefined ? undefined : usesAny(trait.uses),
         ...questions,
         trait
       }
@@ -296,7 +301,7 @@ export const checkInput = Effect.fn("TraitRun.checkInput")(function* (options: {
 // A few of a file's segments at a time, as a run takes a few files at a time, keeps the provider's rate limits in reach.
 const segmentsAtOnce = 4
 
-/** Checks a file against candidates. A candidate whose match patterns leave the file out is left out without asking the model anything. The rest are checked against each segment on its own: whether it matches the trait's subject, and then whether the trait's assertion holds for it, so each check names the lines it covers. Segments that hold the same text are the same evidence, so the model is asked about one of them for them all. A file with one segment is checked as that one, and its checks name no lines. */
+/** Checks a file against candidates. A candidate whose match patterns leave the file out is left out without asking the model anything, and so is a candidate for each segment that refers to none of the imports it uses. The rest are checked against each segment on its own: whether it matches the trait's subject, and then whether the trait's assertion holds for it, so each check names the lines it covers. Segments that hold the same text are the same evidence, so the model is asked about one of them for them all. A file with one segment is checked as that one, and its checks name no lines. */
 export const checkFile = Effect.fnUntraced(function* (options: {
   readonly candidates: ReadonlyArray<Candidate>
   /** The file's path, relative to the workspace root, which the traits' match patterns are tried against. */
@@ -309,6 +314,8 @@ export const checkFile = Effect.fnUntraced(function* (options: {
   readonly root: URL
   /** The probability at or above which a trait applies, and below which its assertion counts as violated. */
   readonly threshold: Probability
+  /** The file's imports, which candidates' uses are tried against; none when they were not read, which leaves no candidate out. */
+  readonly imports: Option.Option<ReadonlyArray<ImportBinding>>
 }) {
   const { root, source, threshold } = options
   const candidates = Array.filter(options.candidates, (candidate) => candidate.matchesFile(options.file))
@@ -328,15 +335,33 @@ export const checkFile = Effect.fnUntraced(function* (options: {
     Array.groupBy((range) => pipe(source.text, String.slice(range.start, range.end))),
     Record.values
   )
-  const batches = [
-    ...(Array.isReadonlyArrayNonEmpty(plain)
-      ? Array.map(alike, (ranges) => ({ candidates: plain, ranges, divided }))
-      : []),
+  // The imports are only tried when a candidate has uses to try them against.
+  const imports = Option.filter(options.imports, () => Array.some(candidates, ({ uses }) => uses !== undefined))
+  const using = (group: ReadonlyArray<Candidate>, range: InputRange) =>
+    Option.match(imports, {
+      onNone: () => group,
+      onSome: (bindings) => {
+        const used = pipe(source.text, String.slice(range.start, range.end), usedModules(bindings))
+        return Array.filter(group, ({ uses }) => uses === undefined || uses(used))
+      }
+    })
+  const allBatches = [
+    ...Array.map(alike, (ranges) => ({
+      candidates: using(plain, Array.headNonEmpty(ranges)),
+      left: plain.length,
+      ranges,
+      divided
+    })),
     // A trait with a prelude is checked against the whole file, once: its prelude looks at the file as a whole and beyond it, so a single segment would be judged against findings about the rest of the file.
-    ...(Array.isReadonlyArrayNonEmpty(prepared)
-      ? [{ candidates: prepared, ranges: Array.of(whole), divided: false }]
-      : [])
+    { candidates: using(prepared, whole), left: prepared.length, ranges: Array.of(whole), divided: false }
   ]
+  const batches = Array.filter(allBatches, (batch) => Array.isReadonlyArrayNonEmpty(batch.candidates))
+  // Each segment of a batch would have been asked about each candidate that its imports left out.
+  const outsideUses = Array.reduce(
+    allBatches,
+    0,
+    (total, batch) => total + (batch.left - batch.candidates.length) * batch.ranges.length
+  )
   const checked = yield* Effect.forEach(
     batches,
     Effect.fnUntraced(function* (batch) {
@@ -367,6 +392,8 @@ export const checkFile = Effect.fnUntraced(function* (options: {
       Array.sortWith(({ start }) => start, Order.Number),
       inOrder
     ),
-    usage: Array.reduce(checked, noUsage, (total, { usage }) => addUsage(total, usage))
+    usage: Array.reduce(checked, outsideUses > 0 ? { ...noUsage, outsideUses } : noUsage, (total, { usage }) =>
+      addUsage(total, usage)
+    )
   }
 })

@@ -30,9 +30,9 @@ export const run = Command.make(
   Effect.fn("run")(
     function* ({ dotenv, dry, json, selections, stopAfterCost, threshold }) {
       // The configuration is read when a run starts, and what the run is handed goes by it, so an edit made since the last run takes effect.
-      const { config, files, segmentation } = yield* LocalRun.prepare
+      const { config, files, imports, segmentation } = yield* LocalRun.prepare
       if (dry) {
-        const estimate = yield* Estimate.estimate({ files, segmentation, selections, threshold }).pipe(
+        const estimate = yield* Estimate.estimate({ files, imports, segmentation, selections, threshold }).pipe(
           // Nothing is asked of the model, so its credentials are not read, and nothing is remembered, so no cache is made.
           Effect.provide(LocalDecisionCache.layerExisting(config.models.decision))
         )
@@ -40,7 +40,7 @@ export const run = Command.make(
         return yield* Console.log(json ? JSON.stringify(encoded, null, 2) : Estimate.format(encoded))
       }
       const stopAfter = Option.getOrUndefined(Option.map(stopAfterCost, (dollars): TraitRun.Budget => ({ dollars })))
-      const report = yield* TraitRun.run({ files, segmentation, selections, threshold, stopAfter }).pipe(
+      const report = yield* TraitRun.run({ files, imports, segmentation, selections, threshold, stopAfter }).pipe(
         // Answers are remembered for the model that gave them, so a change of model asks again.
         Effect.provide([
           ModelConfiguration.layerDecision(config.models.decision).pipe(

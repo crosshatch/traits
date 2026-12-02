@@ -52,6 +52,8 @@ export const estimate = Effect.fn("Estimate.estimate")(function* <R = never>(opt
   readonly files: TraitRun.Files
   /** How the files are divided into the segments that are checked on their own, as a run would get it ready. Every file is checked whole when omitted. */
   readonly segmentation?: Effect.Effect<TraitRun.Segmentation, StorageError, R> | undefined
+  /** Reads the files' imports, as a run would get it ready. No imports are read when omitted. */
+  readonly imports?: Effect.Effect<TraitRun.ImportScan, StorageError, R> | undefined
   readonly selections: ReadonlyArray<TraitSelectionId>
   /** The probability, from 0 to 1, at or above which a trait applies to what is checked, which decides what the remembered answers lead to. */
   readonly threshold: Probability
@@ -59,6 +61,8 @@ export const estimate = Effect.fn("Estimate.estimate")(function* <R = never>(opt
   const { files, selections, threshold } = options
   // Got ready once, so that both walks through the run divide the files the same way.
   const segment = options.segmentation === undefined ? undefined : yield* options.segmentation
+  // Shared by both walks, so each file's imports are read once.
+  const scan = options.imports === undefined ? undefined : yield* options.imports
   // The run reads what is remembered and is kept from adding to it, since the answers it is given here are made up.
   const remembered = yield* DecisionCache.DecisionCache.useSync(DecisionCache.readOnly)
   // What follows a question depends on its answer, so the run is walked through twice: once with no trait applying, and once with every trait applying.
@@ -68,7 +72,8 @@ export const estimate = Effect.fn("Estimate.estimate")(function* <R = never>(opt
       files,
       selections,
       threshold,
-      ...(segment === undefined ? {} : { segmentation: Effect.succeed(segment) })
+      ...(segment === undefined ? {} : { segmentation: Effect.succeed(segment) }),
+      ...(scan === undefined ? {} : { imports: Effect.succeed(scan) })
     }).pipe(
       Effect.provideService(DecisionModel.DecisionModel, model),
       Effect.provideService(DecisionCache.DecisionCache, remembered),
@@ -90,8 +95,8 @@ const count = (value: number) => new Intl.NumberFormat("en-US").format(value)
 
 /** What a run would cost at the least and at the most, and what those two mean. */
 export const format = (estimate: typeof Estimate.Encoded): string => {
-  const bound = ({ inputTokens, preludeTasks, remembered, requests }: typeof ExpectedUsage.Encoded) =>
-    `${count(requests)} requests, about ${count(inputTokens)} tokens in, ${preludeTasks > 0 ? `${count(preludeTasks)} prelude tasks for the agent, ` : ""}${count(remembered)} answers remembered from earlier runs`
+  const bound = ({ inputTokens, outsideUses, preludeTasks, remembered, requests }: typeof ExpectedUsage.Encoded) =>
+    `${count(requests)} requests, about ${count(inputTokens)} tokens in, ${preludeTasks > 0 ? `${count(preludeTasks)} prelude tasks for the agent, ` : ""}${count(remembered)} answers remembered from earlier runs${outsideUses === undefined ? "" : `, ${count(outsideUses)} checks left out for code that does not use their traits' imports`}`
   return Array.join(
     [
       `Would check ${count(estimate.files)} files against ${estimate.traits.length} traits${estimate.skipped > 0 ? `, and skip ${count(estimate.skipped)} files for holding no text` : ""}.`,

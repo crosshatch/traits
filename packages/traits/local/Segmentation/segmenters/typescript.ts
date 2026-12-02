@@ -32,10 +32,21 @@ interface Parsed {
   }>
   readonly comments: ReadonlyArray<{ readonly start: number; readonly end: number }>
   readonly errors: ReadonlyArray<{ readonly severity: string }>
+  /** The file's import declarations, which the parser reads apart from its syntax tree. */
+  readonly module: { readonly staticImports: ReadonlyArray<StaticImport> }
+}
+
+/** An import declaration as the parser reads it: the module it names, and each name it imports, under the name the module exports it by and the name the file refers to it by. */
+export interface StaticImport {
+  readonly moduleRequest: { readonly value: string }
+  readonly entries: ReadonlyArray<{
+    readonly importName: { readonly kind: string; readonly name: string | null }
+    readonly localName: { readonly value: string }
+  }>
 }
 
 /** Parses a file by its name and text, or gives nothing when the parser cannot make sense of what it is given. */
-type Parse = (file: string, text: string) => Option.Option<Parsed>
+export type Parse = (file: string, text: string) => Option.Option<Parsed>
 
 /** The segments of a parsed file: each top-level statement with the comments that belong to it, and each run of imports and re-exports as one segment, so that a file's module links are read together rather than one line at a time. */
 const segments = (text: string, parsed: Parsed): ReadonlyArray<InputRange> => {
@@ -102,7 +113,12 @@ interface NativeParser {
   readonly parseSync: (
     file: string,
     text: string
-  ) => { readonly program: string; readonly comments: Parsed["comments"]; readonly errors: Parsed["errors"] }
+  ) => {
+    readonly program: string
+    readonly module: Parsed["module"]
+    readonly comments: Parsed["comments"]
+    readonly errors: Parsed["errors"]
+  }
 }
 
 /** Loads the parser from the native library that the standalone executable carries inside it. The executable cannot load a library from within itself, so the library is first written to the user's cache. */
@@ -146,7 +162,12 @@ const loadEmbedded = Effect.gen(function* () {
       Option.flatMap((result) =>
         pipe(
           S.decodeOption(NativeProgram)(result.program),
-          Option.map(({ node }) => ({ statements: node.body, comments: result.comments, errors: result.errors }))
+          Option.map(({ node }) => ({
+            statements: node.body,
+            module: result.module,
+            comments: result.comments,
+            errors: result.errors
+          }))
         )
       )
     )
@@ -162,19 +183,34 @@ const loadInstalled = Effect.gen(function* () {
   const parse: Parse = (name, text) =>
     pipe(
       Option.liftThrowable(() => parseSync(name, text))(),
-      Option.map((result) => ({ statements: result.program.body, comments: result.comments, errors: result.errors }))
+      Option.map((result) => ({
+        statements: result.program.body,
+        module: result.module,
+        comments: result.comments,
+        errors: result.errors
+      }))
     )
   return parse
 })
 
-/** Loads the parser, and returns what divides a JavaScript or TypeScript file into segments: its text's ranges, or none when the file does not parse, as with a syntax error or another language. It fails when the parser itself cannot be loaded. */
-export const load = Effect.gen(function* () {
+/** Loads the parser, and returns what parses a JavaScript or TypeScript file: none when it does not parse, as with a syntax error or another language. It fails when the parser itself cannot be loaded. */
+export const loadParser = Effect.gen(function* () {
   const parse = yield* isSea() ? loadEmbedded : loadInstalled
   yield* Effect.logDebug("Loaded the TypeScript parser.")
+  const parseClean: Parse = (file, text) =>
+    pipe(
+      parse(file, text),
+      Option.filter((parsed) => Array.every(parsed.errors, (error) => error.severity !== "Error"))
+    )
+  return parseClean
+})
+
+/** Loads the parser, and returns what divides a JavaScript or TypeScript file into segments: its text's ranges, or none when the file does not parse, as with a syntax error or another language. It fails when the parser itself cannot be loaded. */
+export const load = Effect.gen(function* () {
+  const parse = yield* loadParser
   return (file: string, text: string): Option.Option<ReadonlyArray<InputRange>> =>
     pipe(
       parse(file, text),
-      Option.filter((parsed) => Array.every(parsed.errors, (error) => error.severity !== "Error")),
       Option.map((parsed) => segments(text, parsed)),
       Option.filter(Array.isReadonlyArrayNonEmpty)
     )

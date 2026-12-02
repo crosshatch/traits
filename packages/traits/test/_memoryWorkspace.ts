@@ -11,6 +11,7 @@ import { TraitName } from "../Trait/TraitName.ts"
 import type { TraitPrelude } from "../Trait/TraitPrelude.ts"
 import { TraitPurpose } from "../Trait/TraitPurpose.ts"
 import { TraitSubject } from "../Trait/TraitSubject.ts"
+import type { TraitUses } from "../Trait/TraitUses.ts"
 import { type TraitCollection, TraitNotFoundError } from "../TraitCollection/TraitCollection.ts"
 import { TraitCollectionNotFoundError, TraitCollections } from "../TraitCollection/TraitCollections.ts"
 import { WorkspaceTraitCollection } from "../TraitCollection/WorkspaceTraitCollection.ts"
@@ -29,6 +30,7 @@ export const trait = (fields: {
   readonly name: string
   readonly subject?: string
   readonly match?: string | Array.NonEmptyReadonlyArray<string>
+  readonly uses?: TraitUses
   readonly assertion?: string
   readonly body?: string
   readonly prelude?: typeof TraitPrelude.Type
@@ -37,6 +39,7 @@ export const trait = (fields: {
   purpose: TraitPurpose.make("Why it matters."),
   ...(fields.subject === undefined ? {} : { subject: TraitSubject.make(fields.subject) }),
   ...(fields.match === undefined ? {} : { match: matchOf(fields.match) }),
+  ...(fields.uses === undefined ? {} : { uses: fields.uses }),
   ...(fields.assertion === undefined ? {} : { assertion: TraitAssertion.make(fields.assertion) }),
   ...(fields.body === undefined ? {} : { body: TraitBody.make(fields.body) }),
   ...(fields.prelude === undefined ? {} : { prelude: fields.prelude })
