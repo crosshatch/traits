@@ -68,10 +68,10 @@ export const run = Command.make(
           (error) => !S.is(CommandFailed)(error),
           (error) => {
             switch (error._tag) {
-              // The provider's key is read from the environment, and its own error only names the variable in passing.
+              // The provider's key, and any other URL for it, is read from the environment, and its own error only names the variable in passing.
               case "ConfigError":
                 return CommandFailed.make({
-                  reason: `Could not read the credentials for the models in traits/config.json from the environment: ${pipe(error.message, String.replaceAll(/\s+/gu, " "))}. Set the variable it names, in the environment or in .env, or name another .env file that sets it with --dotenv, then run again.`
+                  reason: `Could not read the credentials or settings for the models in traits/config.json from the environment: ${pipe(error.message, String.replaceAll(/\s+/gu, " "))}. Set the variable it names, or correct its value, in the environment or in .env, or name another .env file that sets it with --dotenv, then run again.`
                 })
               // A missing default selection was not one the user typed, so the reason says where it was expected and what to do.
               case "TraitSelectionNotFoundError":
