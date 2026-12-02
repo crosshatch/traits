@@ -15,12 +15,14 @@ import { answer, braces, half, name, readme, trait, workspace } from "./_memoryW
 /** Lets work that does not wait on the clock, such as hashing what is asked about, run. */
 const settle = TestClock.withLive(Effect.sleep("5 millis"))
 
-/** Moves the clock on a second at a time, letting work run between. */
-const passSeconds = (seconds: number) =>
-  Effect.forEach(Array.range(1, seconds), () => Effect.andThen(TestClock.adjust("1 second"), settle), {
-    concurrency: 1,
-    discard: true
-  })
+/** Moves the clock on a second at a time, letting work run between, until the fiber is done, and returns what it gave. */
+const joinPassingTime = Effect.fnUntraced(function* <A, E>(fiber: Fiber.Fiber<A, E>) {
+  while (fiber.pollUnsafe() === undefined) {
+    yield* TestClock.adjust("1 second")
+    yield* settle
+  }
+  return yield* Fiber.join(fiber)
+})
 
 describe("run", () => {
   it.effect(
@@ -294,8 +296,7 @@ describe("run", () => {
         Effect.provide(layer),
         Effect.forkChild
       )
-      yield* passSeconds(60)
-      const report = yield* Fiber.join(running)
+      const report = yield* joinPassingTime(running)
       expect(TraitRun.tally(report)).toEqual({ NotApplicable: 0, Holds: 1, Violated: 0, NotAssessed: 0 })
       // The subject request is turned away three times, then the subject and the assertion are asked.
       expect((yield* requests).length).toBe(5)
@@ -314,7 +315,9 @@ describe("run", () => {
         Effect.provide(layer),
         Effect.forkChild
       )
-      yield* settle
+      while ((yield* requests).length === 0) {
+        yield* settle
+      }
       yield* TestClock.adjust("29 seconds")
       yield* settle
       expect((yield* requests).length).toBe(1)
@@ -336,8 +339,7 @@ describe("run", () => {
         Effect.provide(layer),
         Effect.forkChild
       )
-      yield* passSeconds(120)
-      const report = yield* Fiber.join(running)
+      const report = yield* joinPassingTime(running)
       expect(report.files[0]?.checks[0]).toMatchObject({ applies: { _tag: "Unanswered", reason: "Failed" } })
       // Asked once, then six times again.
       expect((yield* requests).length).toBe(7)
