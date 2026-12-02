@@ -12,8 +12,11 @@ import type { ProbabilityResponse } from "./ProbabilityResponse.ts"
 import type { QuestionId } from "./QuestionId.ts"
 import { addUsage, fromResponse, noUsage } from "./Usage.ts"
 
-// A provider may limit how many questions one request can hold, and a request this size still shares one copy of the file.
+// A request this size still shares one copy of the file.
 const defaultQuestionsPerRequest = 50
+
+/** The most questions one request may hold, whatever a run asks for, since OpenRouter's decisions endpoint rejects a request with more. */
+export const maxQuestionsPerRequest = 128
 
 const missing: Outcome = { _tag: "Unanswered", reason: "Missing", description: "The model gave no answer." }
 
@@ -42,7 +45,7 @@ export const ask = Effect.fnUntraced(function* <
   readonly request: (
     questions: Readonly<Record<string, Q>>
   ) => Effect.Effect<ProbabilityResponse, AiError.AiError | E, R>
-  /** The most questions one request holds; 50 when omitted. */
+  /** The most questions one request holds; 50 when omitted, and never more than 128. */
   readonly questionsPerRequest?: number | undefined
 }) {
   // No trait may apply to what is checked, which leaves nothing to ask and so nothing to look up.
@@ -57,7 +60,10 @@ export const ask = Effect.fnUntraced(function* <
   )
   const unasked = Array.filter(Record.toEntries(options.questions), ([id]) => !Record.has(remembered, id))
   const asked = yield* Effect.forEach(
-    Array.chunksOf(unasked, options.questionsPerRequest ?? defaultQuestionsPerRequest),
+    Array.chunksOf(
+      unasked,
+      Math.min(options.questionsPerRequest ?? defaultQuestionsPerRequest, maxQuestionsPerRequest)
+    ),
     Effect.fnUntraced(function* (chunk) {
       // Keys are positions, since a provider may not accept every character an ID can hold.
       const position = (index: number) => `t${index}`

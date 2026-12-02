@@ -199,13 +199,20 @@ describe("run", () => {
   )
 
   it.effect.each([
-    ["by default", undefined, [120]],
-    ["when told to hold fifty", { questionsPerRequest: 50, criteria: "once" }, [50, 50, 20]]
+    ["by default", 120, undefined, [120], [50, 50, 20]],
+    ["when told to hold fifty", 120, { questionsPerRequest: 50, criteria: "once" }, [50, 50, 20], [50, 50, 20]],
+    [
+      "when told to hold more than the provider takes",
+      130,
+      { questionsPerRequest: 200, criteria: "once" },
+      [128, 2],
+      [50, 50, 30]
+    ]
   ] as const)(
-    "asks up to 200 subjects in one request %s, and at most fifty assertions",
-    ([, subjectRequests, subjectSizes]) =>
+    "asks up to 128 subjects in one request %s, and at most fifty assertions",
+    ([, count, subjectRequests, subjectSizes, assertionSizes]) =>
       Effect.gen(function* () {
-        const many = Array.makeBy(120, (index) =>
+        const many = Array.makeBy(count, (index) =>
           trait({
             name: `trait-${index}`,
             subject: `TypeScript if statements, ${index}.`,
@@ -223,7 +230,7 @@ describe("run", () => {
         expect(Array.map(report.files[0]?.checks ?? [], (check) => check.trait.name)).toEqual(
           Array.map(many, ({ name }) => name)
         )
-        expect(TraitRun.tally(report)).toEqual({ NotApplicable: 0, Holds: 120, Violated: 0, NotAssessed: 0 })
+        expect(TraitRun.tally(report)).toEqual({ NotApplicable: 0, Holds: count, Violated: 0, NotAssessed: 0 })
         const made = yield* requests
         const sizes = (kind: "subject" | "assertion") =>
           pipe(
@@ -233,7 +240,7 @@ describe("run", () => {
             Array.sort((a: number, b: number) => (a < b ? 1 : a > b ? -1 : 0))
           )
         expect(sizes("subject")).toEqual(subjectSizes)
-        expect(sizes("assertion")).toEqual([50, 50, 20])
+        expect(sizes("assertion")).toEqual(assertionSizes)
       })
   )
 

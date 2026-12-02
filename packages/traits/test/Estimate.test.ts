@@ -55,7 +55,7 @@ it.effect(
         )
       const earlier = yield* estimate({ questionsPerRequest: 50, criteria: "everyQuestion" })
       const batched = yield* estimate({ questionsPerRequest: 50, criteria: "once" })
-      const now = yield* estimate({ questionsPerRequest: 200, criteria: "once" })
+      const now = yield* estimate({ questionsPerRequest: 128, criteria: "once" })
       // Only subjects are asked for certain: 120 of them, fifty to a request before and all in one now.
       expect(earlier.atLeast.requests).toBe(3)
       expect(batched.atLeast.requests).toBe(3)

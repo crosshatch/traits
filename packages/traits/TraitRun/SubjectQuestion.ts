@@ -3,21 +3,22 @@ import { Decision, DecisionModel } from "effect/ai"
 import type { Digest } from "effect/crypto"
 
 import type { TraitSubject } from "../Trait/TraitSubject.ts"
+import { maxQuestionsPerRequest } from "./Asking.ts"
 import * as DecisionKey from "./DecisionKey.ts"
 import { Evidence } from "./Evidence.ts"
 import * as QuestionId from "./QuestionId.ts"
 
-// Room for every subject of a few hundred traits in one or two requests, which at about 35 tokens a question stays well within the 32,768-token context of the model the OpenRouter decisions endpoint serves, with the target beside them.
-const defaultQuestionsPerRequest = 200
+// As many as the OpenRouter decisions endpoint takes in one request, which at about 35 tokens a question stays well within the 32,768-token context of the model it serves, with the target beside them.
+const defaultQuestionsPerRequest = maxQuestionsPerRequest
 
 /** How subject questions are put to the model: how many one request holds, and whether what an answer either way means is said once in the task or again with every question. */
 export type SubjectRequests = typeof SubjectRequests.Type
 export const SubjectRequests = S.Struct({
-  /** The most subject questions one request holds; 200 when omitted. Each request sends the target again, so more per request sends it fewer times. */
-  questionsPerRequest: S.Int.check(S.isGreaterThan(0))
+  /** The most subject questions one request holds, from 1 to 128; 128 when omitted. Each request sends the target again, so more per request sends it fewer times. */
+  questionsPerRequest: S.Int.check(S.isGreaterThan(0), S.isLessThanOrEqualTo(maxQuestionsPerRequest))
     .annotateKey({
       description:
-        "The most subject questions one request holds; 200 when omitted. Each request sends the target again, so more per request sends it fewer times."
+        "The most subject questions one request holds, from 1 to 128; 128 when omitted. Each request sends the target again, so more per request sends it fewer times."
     })
     .pipe(S.withDecodingDefaultKey(Effect.succeed(defaultQuestionsPerRequest))),
   /** Where what an answer either way means is said: once, in the task every question shares, or with every question, as earlier versions did; once when omitted. A change asks every subject question again, since the answers were given to other wording. */

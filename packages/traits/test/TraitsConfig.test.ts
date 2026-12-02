@@ -13,7 +13,7 @@ const decode = (subjectRequests?: unknown) =>
   )
 
 it.effect.each([
-  ["nothing", undefined, { questionsPerRequest: 200, criteria: "once" }],
+  ["nothing", undefined, { questionsPerRequest: 128, criteria: "once" }],
   ["only how many per request", { questionsPerRequest: 50 }, { questionsPerRequest: 50, criteria: "once" }],
   [
     "how earlier versions asked",
@@ -27,11 +27,14 @@ it.effect.each([
   })
 )
 
-it.effect.each([[{ questionsPerRequest: 0 }], [{ questionsPerRequest: 2.5 }], [{ criteria: "never" }]])(
-  "rejects subject requests set to %j",
-  ([given]) =>
-    Effect.gen(function* () {
-      const error = yield* Effect.flip(decode(given))
-      expect(error._tag).toBe("SchemaError")
-    })
+it.effect.each([
+  [{ questionsPerRequest: 0 }],
+  [{ questionsPerRequest: 2.5 }],
+  [{ questionsPerRequest: 129 }],
+  [{ criteria: "never" }]
+])("rejects subject requests set to %j", ([given]) =>
+  Effect.gen(function* () {
+    const error = yield* Effect.flip(decode(given))
+    expect(error._tag).toBe("SchemaError")
+  })
 )
