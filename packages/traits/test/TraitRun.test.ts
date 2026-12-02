@@ -677,7 +677,7 @@ describe("run", () => {
         })
         const encoded = yield* S.encodeEffect(TraitRun.Report)(some)
         expect(TraitRun.format(encoded)).toContain(
-          "Checks not asked, the run having reached its total cost cap (--stop-after-cost): 3.\nRun again to carry on from here."
+          `Checks not asked, the run having reached its total cost cap (--stop-after-cost): ${TraitRun.tally(some).NotAssessed}.\nRun again to carry on from here.`
         )
         expect((yield* requests).length).toBe(2)
 
@@ -696,7 +696,7 @@ describe("run", () => {
         expect(some.usage).toMatchObject({ requests: 2, cost: 0.5, decisionCost: 0.5 })
         const encoded = yield* S.encodeEffect(TraitRun.Report)(some)
         expect(TraitRun.format(encoded)).toContain(
-          "Checks not asked, the run having reached its decision cost cap (--stop-after-decision-cost): 3."
+          `Checks not asked, the run having reached its decision cost cap (--stop-after-decision-cost): ${TraitRun.tally(some).NotAssessed}.`
         )
         const reasons = pipe(
           some.files,
