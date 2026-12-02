@@ -20,5 +20,5 @@ pattern does not compile, which a warning says once, in a file `grit` cannot
 parse, and in every file of a `grit` process that fails, uses more CPU time than
 its files should take (10 seconds and 1 second for each file), or uses no CPU
 time for 60 seconds. Each `grit` process runs with two threads, and the run
-starts one for each idle core, so on a busy machine it runs one at a time.
-`--dry` counts what the patterns leave out.
+starts half as many processes as the machine has cores. `--dry` counts what the
+patterns leave out.
