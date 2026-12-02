@@ -103,8 +103,10 @@ export const make = Effect.fnUntraced(function* (options: { readonly command: st
   const services = yield* Effect.context<
     ChildProcessSpawner.ChildProcessSpawner | Digest.Digest | FileSystem.FileSystem | Path.Path
   >()
+  // Otherwise each grit process starts another that reports the command it ran.
+  const env = { GRIT_TELEMETRY_DISABLED: "true" }
   const grit = (args: ReadonlyArray<string>, cwd: string, input?: string) =>
-    runProcess({ command: options.command, args, cwd, ...(input === undefined ? {} : { input }) })
+    runProcess({ command: options.command, args, cwd, env, ...(input === undefined ? {} : { input }) })
   const runs = yield* grit(["--version"], options.cwd).pipe(
     Effect.map(({ exitCode }) => exitCode === 0),
     Effect.orElseSucceed(() => false),
