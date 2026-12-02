@@ -6,6 +6,7 @@ import * as LocalDecisionCache from "../../local/LocalDecisionCache.ts"
 import * as LocalEnvFile from "../../local/LocalEnvFile.ts"
 import * as LocalPreludeAgent from "../../local/LocalPreludeAgent.ts"
 import * as LocalRun from "../../local/LocalRun.ts"
+import * as LocalSimilarityGate from "../../local/LocalSimilarityGate.ts"
 import * as ModelConfiguration from "../../local/TraitsConfig/ModelConfiguration.ts"
 import * as TraitRun from "../../TraitRun/TraitRun.ts"
 import { TraitSelectionId } from "../../TraitSelection/TraitSelectionId.ts"
@@ -31,8 +32,16 @@ export const run = Command.make(
     function* ({ dotenv, dry, json, selections, stopAfterCost, threshold }) {
       // The configuration is read when a run starts, and what the run is handed goes by it, so an edit made since the last run takes effect.
       const { config, files, segmentation } = yield* LocalRun.prepare
+      const env = LocalEnvFile.layer({ file: Option.getOrUndefined(dotenv) })
+      const { embedding } = config.models
+      // Subject questions are only gated when an embedding model is configured.
+      const gated = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+        embedding === undefined
+          ? effect
+          : Effect.provide(effect, LocalSimilarityGate.layer({ embedding, dry }).pipe(Layer.provide(env)))
       if (dry) {
         const estimate = yield* Estimate.estimate({ files, segmentation, selections, threshold }).pipe(
+          gated,
           // Nothing is asked of the model, so its credentials are not read, and nothing is remembered, so no cache is made.
           Effect.provide(LocalDecisionCache.layerExisting(config.models.decision))
         )
@@ -41,11 +50,10 @@ export const run = Command.make(
       }
       const stopAfter = Option.getOrUndefined(Option.map(stopAfterCost, (dollars): TraitRun.Budget => ({ dollars })))
       const report = yield* TraitRun.run({ files, segmentation, selections, threshold, stopAfter }).pipe(
+        gated,
         // Answers are remembered for the model that gave them, so a change of model asks again.
         Effect.provide([
-          ModelConfiguration.layerDecision(config.models.decision).pipe(
-            Layer.provide(LocalEnvFile.layer({ file: Option.getOrUndefined(dotenv) }))
-          ),
+          ModelConfiguration.layerDecision(config.models.decision).pipe(Layer.provide(env)),
           LocalDecisionCache.layer(config.models.decision),
           // Traits with a prelude have it carried out by the configured agent first.
           LocalPreludeAgent.layer(config.prelude)

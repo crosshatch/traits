@@ -35,7 +35,7 @@ const whole: Segmentation = (_, text) => [{ start: 0, end: text.length }]
 // A few files at a time, each a few of its segments at a time, keeps the provider's rate limits in reach.
 const filesAtOnce = 4
 
-/** Runs traits against every one of the files: the traits the selections refer to, or those of the selection with the ID default when none is named. The files are listed and read as the run goes, and each is divided into segments as the segmentation says. What the model leaves unanswered is recorded in the report rather than failing the run. */
+/** Runs traits against every one of the files, leaving out subject questions too unlike what is checked when a similarity gate is provided: the traits the selections refer to, or those of the selection with the ID default when none is named. The files are listed and read as the run goes, and each is divided into segments as the segmentation says. What the model leaves unanswered is recorded in the report rather than failing the run. */
 export const run = Effect.fn("TraitRun.run")(function* <R = never>(options: {
   readonly files: Files
   /** How the files are divided into the segments that are checked on their own, got ready anew by each run so that it goes by the rules and the files as they are then. Every file is checked whole when omitted. */

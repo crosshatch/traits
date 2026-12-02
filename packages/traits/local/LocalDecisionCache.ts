@@ -40,7 +40,7 @@ const reading = Effect.fnUntraced(
 )
 
 /** Has the cache ignore itself in Git. */
-const ensureIgnored = Effect.gen(function* () {
+export const ensureIgnored = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const paths = yield* LocalPaths
