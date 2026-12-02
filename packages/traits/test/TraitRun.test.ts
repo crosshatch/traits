@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Array, Effect, Order, pipe, Record, Ref, Schema as S, String } from "effect"
+import { Array, Duration, Effect, Fiber, Order, pipe, Record, Ref, Schema as S, String } from "effect"
 import { DecisionModel } from "effect/ai"
-import { TestConsole } from "effect/testing"
+import { TestClock, TestConsole } from "effect/testing"
 
 import { StorageError } from "../StorageError.ts"
 import { TraitSourceId } from "../TraitCollection/TraitSourceId.ts"
@@ -11,6 +11,18 @@ import * as QuestionId from "../TraitRun/QuestionId.ts"
 import * as TraitRun from "../TraitRun/TraitRun.ts"
 import { TraitSelectionId, TraitSelectionNotFoundError } from "../TraitSelection/TraitSelections.ts"
 import { answer, braces, half, name, readme, trait, workspace } from "./_memoryWorkspace.ts"
+
+/** Lets work that does not wait on the clock, such as hashing what is asked about, run. */
+const settle = TestClock.withLive(Effect.sleep("5 millis"))
+
+/** Moves the clock on a second at a time, letting work run between, until the fiber is done, and returns what it gave. */
+const joinPassingTime = Effect.fnUntraced(function* <A, E>(fiber: Fiber.Fiber<A, E>) {
+  while (fiber.pollUnsafe() === undefined) {
+    yield* TestClock.adjust("1 second")
+    yield* settle
+  }
+  return yield* Fiber.join(fiber)
+})
 
 describe("run", () => {
   it.effect(
@@ -269,6 +281,68 @@ describe("run", () => {
       expect(report.files[0]?.checks[1]).toMatchObject({ applies: { _tag: "Unanswered", reason: "Missing" } })
       expect(report.files[1]?.checks[0]).toMatchObject({ holds: { _tag: "Unanswered", reason: "Failed" } })
       expect(TraitRun.tally(report)).toEqual({ NotApplicable: 0, Holds: 1, Violated: 0, NotAssessed: 3 })
+    })
+  )
+
+  it.effect("asks again, after a wait, a request the provider turns away for being asked too often", () =>
+    Effect.gen(function* () {
+      const { layer, project, requests } = yield* workspace({
+        files: { "a.ts": "if (x) { y() }" },
+        own: [braces],
+        answer,
+        rateLimited: { times: 3 }
+      })
+      const running = yield* TraitRun.run({ files: project, selections: [], threshold: half }).pipe(
+        Effect.provide(layer),
+        Effect.forkChild
+      )
+      const report = yield* joinPassingTime(running)
+      expect(TraitRun.tally(report)).toEqual({ NotApplicable: 0, Holds: 1, Violated: 0, NotAssessed: 0 })
+      // The subject request is turned away three times, then the subject and the assertion are asked.
+      expect((yield* requests).length).toBe(5)
+    })
+  )
+
+  it.effect("waits as long as the provider says before asking again", () =>
+    Effect.gen(function* () {
+      const { layer, project, requests } = yield* workspace({
+        files: { "a.ts": "if (x) { y() }" },
+        own: [braces],
+        answer,
+        rateLimited: { times: 1, retryAfter: Duration.seconds(30) }
+      })
+      const running = yield* TraitRun.run({ files: project, selections: [], threshold: half }).pipe(
+        Effect.provide(layer),
+        Effect.forkChild
+      )
+      while ((yield* requests).length === 0) {
+        yield* settle
+      }
+      yield* TestClock.adjust("29 seconds")
+      yield* settle
+      expect((yield* requests).length).toBe(1)
+      yield* TestClock.adjust("1 second")
+      const report = yield* Fiber.join(running)
+      expect(TraitRun.tally(report)).toEqual({ NotApplicable: 0, Holds: 1, Violated: 0, NotAssessed: 0 })
+    })
+  )
+
+  it.effect("leaves the questions unanswered when the provider keeps turning the request away", () =>
+    Effect.gen(function* () {
+      const { layer, project, requests } = yield* workspace({
+        files: { "a.ts": "if (x) { y() }" },
+        own: [braces],
+        answer,
+        rateLimited: { times: 100 }
+      })
+      const running = yield* TraitRun.run({ files: project, selections: [], threshold: half }).pipe(
+        Effect.provide(layer),
+        Effect.forkChild
+      )
+      const report = yield* joinPassingTime(running)
+      expect(report.files[0]?.checks[0]).toMatchObject({ applies: { _tag: "Unanswered", reason: "Failed" } })
+      // Asked once, then six times again.
+      expect((yield* requests).length).toBe(7)
     })
   )
 

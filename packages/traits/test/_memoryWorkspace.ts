@@ -1,4 +1,4 @@
-import { Array, Effect, Layer, Option, pipe, Predicate, Record, Ref, Schema as S, String } from "effect"
+import { Array, type Duration, Effect, Layer, Option, pipe, Predicate, Record, Ref, Schema as S, String } from "effect"
 import { AiError, DecisionModel } from "effect/ai"
 import { Digest } from "effect/crypto"
 import { KeyValueStore } from "effect/persistence"
@@ -79,8 +79,11 @@ export const workspace = Effect.fn("workspace")(function* (options: {
   readonly cost?: number
   /** Whether a request asking these questions fails outright. */
   readonly fails?: (questions: ReadonlyArray<Question>) => boolean
+  /** How many requests, from the first, the provider turns away for being asked too often, and how long it says to wait, when it says. */
+  readonly rateLimited?: { readonly times: number; readonly retryAfter?: Duration.Duration }
 }) {
   const requests = yield* Ref.make<ReadonlyArray<ReadonlyArray<Question>>>([])
+  const turnedAway = yield* Ref.make(0)
   const model = yield* DecisionModel.make({
     supportsImages: false,
     decide: Effect.fnUntraced(function* (request) {
@@ -101,6 +104,14 @@ export const workspace = Effect.fn("workspace")(function* (options: {
         }
       })
       yield* Ref.update(requests, Array.append(Record.values(questions)))
+      const limited = options.rateLimited
+      if (limited !== undefined && (yield* Ref.getAndUpdate(turnedAway, (count) => count + 1)) < limited.times) {
+        return yield* AiError.make({
+          module: "Test",
+          method: "decide",
+          reason: AiError.RateLimitError.make({ retryAfter: limited.retryAfter })
+        })
+      }
       if (options.fails?.(Record.values(questions)) === true) {
         return yield* AiError.make({
           module: "Test",
