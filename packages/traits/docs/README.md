@@ -28,6 +28,13 @@ A trait can also name a `prelude`: steps for an agent to carry out before the
 trait is checked, such as reading other files. See
 [Preludes](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/preludes.md).
 
+## Upgrading from traits 0.5
+
+Trait files written for traits 0.5 and earlier use `requirement` and
+`applicability`. Run `traits migrate` to rewrite them in the current format. It
+changes no wording: `requirement` becomes `assertion`, and `applicability` is
+added to the end of the assertion. Add `--dry` to see what would change first.
+
 ## License
 
 [Apache-2.0](https://github.com/crosshatch/traits/blob/main/LICENSE)
