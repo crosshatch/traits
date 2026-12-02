@@ -3,6 +3,7 @@ import { expect, layer } from "@effect/vitest"
 import { Array, Effect, FileSystem, Path, pipe, String } from "effect"
 
 import * as LocalPreludeAgent from "../local/LocalPreludeAgent.ts"
+import type { PreludeAgentConfiguration } from "../local/TraitsConfig/PreludeAgentConfiguration.ts"
 import { TraitPreludeStep } from "../Trait/TraitPrelude.ts"
 import type { PreludeTask } from "../TraitRun/Prelude.ts"
 import { runProcess } from "../util/process/runProcess.ts"
@@ -18,7 +19,11 @@ const task: PreludeTask = {
 /** Carries out the task with an agent that is a Node.js script of this source, run with these arguments, in a new workspace. */
 const carryOutWith = Effect.fnUntraced(function* (
   script: string,
-  options: { readonly args?: ReadonlyArray<string>; readonly timeoutSeconds?: number } = {}
+  options: {
+    readonly kind?: PreludeAgentConfiguration["kind"]
+    readonly args?: ReadonlyArray<string>
+    readonly timeoutSeconds?: number
+  } = {}
 ) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
@@ -26,6 +31,7 @@ const carryOutWith = Effect.fnUntraced(function* (
   const file = path.join(root, "agent.mjs")
   yield* fs.writeFileString(file, script)
   const agent = yield* LocalPreludeAgent.make({
+    kind: options.kind ?? "command",
     command: process.execPath,
     args: [file, ...(options.args ?? [])],
     timeoutSeconds: options.timeoutSeconds ?? 30
@@ -57,14 +63,18 @@ layer(NodeServices.layer, { excludeTestServices: true })((it) => {
            |  const asked = input.includes("File being checked, relative to the current directory: src/a.ts")
            |  const messages = [
            |    { type: "system", subtype: "init" },
-           |    { type: "result", subtype: "success", is_error: false, result: "  args: " + process.argv.slice(2).join(" ") + ", asked: " + asked + "\\n", total_cost_usd: 0.25 }
+           |    { type: "result", subtype: "success", is_error: false, result: "  args: " + process.argv.slice(2).join(" ") + ", asked: " + asked + "\\n", total_cost_usd: 0.25, usage: { input_tokens: 3, cache_read_input_tokens: 600, cache_creation_input_tokens: 7000, output_tokens: 40 } }
            |  ]
            |  process.stdout.write(JSON.stringify(messages))
            |})`
         ),
         { args: ["-p"] }
       )
-      expect(reply).toEqual({ found: "args: -p, asked: true", cost: 0.25 })
+      expect(reply).toEqual({
+        found: "args: -p, asked: true",
+        cost: 0.25,
+        tokens: { input: 3, cacheRead: 600, cacheWrite: 7000, output: 40 }
+      })
       const plain = yield* carryOutWith(`console.log("a has no callers")`)
       expect(plain).toEqual({ found: "a has no callers" })
     })
@@ -82,6 +92,58 @@ layer(NodeServices.layer, { excludeTestServices: true })((it) => {
         carryOutWith(printing({ type: "result", subtype: "error_max_turns", is_error: false }))
       )
       expect(outOfTurns.reason).toBe("The agent reported an error (error_max_turns).")
+    })
+  )
+
+  it.effect("runs codex exec with the task on standard input, and reads its last message and the tokens it used", () =>
+    Effect.gen(function* () {
+      const reply = yield* carryOutWith(
+        String.stripMargin(
+          `|import { writeFileSync } from "node:fs"
+           |const [json, flag, file, dash] = process.argv.slice(2)
+           |let input = ""
+           |process.stdin.on("data", (chunk) => (input += chunk))
+           |process.stdin.on("end", () => {
+           |  const asked = input.includes("File being checked, relative to the current directory: src/a.ts")
+           |  writeFileSync(file, "  " + [json, flag, dash].join(" ") + ", asked: " + asked + "\\n")
+           |  for (const event of [
+           |    { type: "thread.started", thread_id: "a" },
+           |    { type: "item.completed", item: { id: "item_0", type: "error", message: "A deprecated setting." } },
+           |    { type: "turn.completed", usage: { input_tokens: 18000, cached_input_tokens: 12000, output_tokens: 30, reasoning_output_tokens: 20 } }
+           |  ]) console.log(JSON.stringify(event))
+           |})`
+        ),
+        { kind: "codex" }
+      )
+      expect(reply).toEqual({
+        found: "--json --output-last-message -, asked: true",
+        tokens: { input: 6000, cacheRead: 12000, cacheWrite: 0, output: 30 }
+      })
+    })
+  )
+
+  it.effect("leaves the trait not assessed when codex fails, does not finish its turn, or writes no last message", () =>
+    Effect.gen(function* () {
+      const failed = yield* Effect.flip(
+        carryOutWith(
+          `${printing({ type: "turn.started" }, { type: "turn.failed", error: { message: "You've hit your usage limit." } })}; process.exitCode = 1`,
+          { kind: "codex" }
+        )
+      )
+      expect(failed.reason).toBe("The agent exited with 1: You've hit your usage limit.")
+      const unfinished = yield* Effect.flip(
+        carryOutWith(printing({ type: "turn.started" }, { type: "error", message: "Reconnecting... 1/5" }), {
+          kind: "codex"
+        })
+      )
+      expect(unfinished.reason).toBe("The agent did not finish its turn: Reconnecting... 1/5")
+      const silent = yield* Effect.flip(
+        carryOutWith(
+          printing({ type: "turn.completed", usage: { input_tokens: 1, cached_input_tokens: 0, output_tokens: 1 } }),
+          { kind: "codex" }
+        )
+      )
+      expect(silent.reason).toBe("The agent wrote no last message.")
     })
   )
 

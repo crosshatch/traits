@@ -37,11 +37,25 @@ export interface PreludeTask {
   readonly steps: Array.NonEmptyReadonlyArray<TraitPreludeStep>
 }
 
+/** The tokens an agent's model read and wrote to carry out a task. */
+export interface PreludeTokens {
+  /** Tokens read that were not cached. */
+  readonly input: number
+  /** Tokens read from the cache. */
+  readonly cacheRead: number
+  /** Tokens written to the cache. */
+  readonly cacheWrite: number
+  /** Tokens written, with those spent reasoning. */
+  readonly output: number
+}
+
 /** What an agent found by carrying out a task, as text for the check to weigh, and what the task cost. */
 export interface PreludeReply {
   readonly found: string
   /** What the task cost, in US dollars; none when the agent does not say, which leaves a run with a budget unable to keep it. */
   readonly cost?: number | undefined
+  /** The tokens the task used; none when the agent does not say. */
+  readonly tokens?: PreludeTokens | undefined
 }
 
 /** What carries out a prelude's steps: it returns what they found, and what that cost. */
