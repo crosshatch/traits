@@ -5,6 +5,7 @@ import { type InputRange, whyInvalidTarget } from "../Input/InputRange.ts"
 import type { InputSource } from "../Input/InputSource.ts"
 import type { Trait } from "../Trait/Trait.ts"
 import { matchesFile } from "../Trait/TraitMatch.ts"
+import type { TraitCodePattern } from "../Trait/TraitPattern.ts"
 import type { TraitSubject } from "../Trait/TraitSubject.ts"
 import type { ResolvedTrait } from "../TraitSelection/ResolvedTrait.ts"
 import { TraitReference } from "../TraitSelection/TraitReference.ts"
@@ -13,6 +14,7 @@ import { ask } from "./Asking.ts"
 import * as AssertionQuestion from "./AssertionQuestion.ts"
 import * as Evidence from "./Evidence.ts"
 import { Outcome } from "./Outcome.ts"
+import type { PatternMatches } from "./PatternEngine.ts"
 import * as Prelude from "./Prelude.ts"
 import type { QuestionId } from "./QuestionId.ts"
 import * as SubjectQuestion from "./SubjectQuestion.ts"
@@ -114,6 +116,8 @@ interface Candidate {
   readonly reference: TraitReference
   /** Whether the trait can apply to the file at this path, relative to the workspace root. */
   readonly matchesFile: (path: string) => boolean
+  /** The GritQL patterns of which one must match inside what is checked; none for a trait with no pattern, which can apply to any code. */
+  readonly patterns: ReadonlyArray<TraitCodePattern> | undefined
   /** Whether what is checked is or contains the trait's subject; none for a trait with no subject, which applies to everything. */
   readonly subject: Identified<TraitSubject> | undefined
   /** Whether the trait's assertion holds for what is checked. */
@@ -163,6 +167,7 @@ export const candidatesOf = Effect.fnUntraced(function* (traits: ReadonlyArray<R
         position,
         reference,
         matchesFile: trait.match === undefined ? () => true : matchesFile(trait.match),
+        patterns: trait.pattern === undefined ? undefined : Array.ensure(trait.pattern),
         ...questions,
         trait
       }
@@ -338,10 +343,25 @@ export const checkInput = Effect.fn("TraitRun.checkInput")(function* (options: {
   return { checks: inOrder(checks), usage }
 })
 
+/** Whether a candidate's patterns let it be asked about these ranges of a file: it has none, one of them could not be checked, or one matches code that overlaps one of the ranges. */
+const matchesInside =
+  (found: PatternMatches, ranges: ReadonlyArray<InputRange>) =>
+  ({ patterns }: Candidate): boolean =>
+    patterns === undefined ||
+    Array.some(patterns, (pattern) => {
+      const matches = found.get(pattern)
+      return (
+        matches === undefined ||
+        Array.some(matches, (match) =>
+          Array.some(ranges, (range) => match.start < range.end && range.start < match.end)
+        )
+      )
+    })
+
 // A few of a file's segments at a time, as a run takes a few files at a time, keeps the provider's rate limits in reach.
 const segmentsAtOnce = 4
 
-/** Checks a file against candidates, and returns the checks it is to keep with the totals of them all. A candidate whose match patterns leave the file out is left out without asking the model anything. The rest are checked against each segment on its own: whether it matches the trait's subject, and then whether the trait's assertion holds for it, so each check names the lines it covers. Segments that hold the same text are the same evidence, so the model is asked about one of them for them all. A file with one segment is checked as that one, and its checks name no lines. */
+/** Checks a file against candidates, and returns the checks it is to keep with the totals of them all. A candidate whose match patterns leave the file out is left out without asking the model anything, and so is one whose GritQL patterns match nothing inside a segment, for that segment. The rest are checked against each segment on its own: whether it matches the trait's subject, and then whether the trait's assertion holds for it, so each check names the lines it covers. Segments that hold the same text are the same evidence, so the model is asked about one of them for them all. A file with one segment is checked as that one, and its checks name no lines. */
 export const checkFile = Effect.fnUntraced(function* (options: {
   readonly candidates: ReadonlyArray<Candidate>
   /** The file's path, relative to the workspace root, which the traits' match patterns are tried against. */
@@ -354,10 +374,12 @@ export const checkFile = Effect.fnUntraced(function* (options: {
   readonly root: URL
   /** The probability at or above which a trait applies, and below which its assertion counts as violated. */
   readonly threshold: Probability
+  /** Where the GritQL patterns of the candidates that can apply to the file match in its text. */
+  readonly found: PatternMatches
   /** Which checks to return. Every check counts toward the totals, kept or not, so what is not kept is let go of as soon as each segment is checked. */
   readonly keep: (check: TraitCheck) => boolean
 }) {
-  const { keep, root, source, threshold } = options
+  const { found, keep, root, source, threshold } = options
   const candidates = Array.filter(options.candidates, (candidate) => candidate.matchesFile(options.file))
   if (!Array.isReadonlyArrayNonEmpty(candidates)) {
     return { checks: [], totals: noTotals, usage: noUsage }
@@ -368,7 +390,11 @@ export const checkFile = Effect.fnUntraced(function* (options: {
   const lineOf = (offset: number) => pipe(source.text, String.slice(0, offset), String.split("\n")).length
   const whole = { start: 0, end: source.text.length }
   const plain = Array.filter(candidates, (candidate) => candidate.trait.prelude === undefined)
-  const prepared = Array.filter(candidates, (candidate) => candidate.trait.prelude !== undefined)
+  // A trait with a prelude is checked against the whole file, so a match anywhere in it is enough.
+  const prepared = Array.filter(
+    candidates,
+    (candidate) => candidate.trait.prelude !== undefined && matchesInside(found, [whole])(candidate)
+  )
   // Segments that hold the same text are the same evidence, so they are checked as one.
   const alike = pipe(
     divided ? options.segments : [whole],
@@ -376,9 +402,10 @@ export const checkFile = Effect.fnUntraced(function* (options: {
     Record.values
   )
   const batches = [
-    ...(Array.isReadonlyArrayNonEmpty(plain)
-      ? Array.map(alike, (ranges) => ({ candidates: plain, ranges, divided }))
-      : []),
+    ...Array.flatMap(alike, (ranges) => {
+      const asked = Array.filter(plain, matchesInside(found, ranges))
+      return Array.isReadonlyArrayNonEmpty(asked) ? [{ candidates: asked, ranges, divided }] : []
+    }),
     // A trait with a prelude is checked against the whole file, once: its prelude looks at the file as a whole and beyond it, so a single segment would be judged against findings about the rest of the file.
     ...(Array.isReadonlyArrayNonEmpty(prepared)
       ? [{ candidates: prepared, ranges: Array.of(whole), divided: false }]

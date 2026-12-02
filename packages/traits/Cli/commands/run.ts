@@ -4,6 +4,7 @@ import { Argument, Command } from "effect/cli"
 import * as Estimate from "../../Estimate/Estimate.ts"
 import * as LocalDecisionCache from "../../local/LocalDecisionCache.ts"
 import * as LocalEnvFile from "../../local/LocalEnvFile.ts"
+import * as LocalPatternEngine from "../../local/LocalPatternEngine.ts"
 import * as LocalPreludeAgent from "../../local/LocalPreludeAgent.ts"
 import * as LocalRun from "../../local/LocalRun.ts"
 import * as ModelConfiguration from "../../local/TraitsConfig/ModelConfiguration.ts"
@@ -28,13 +29,15 @@ export const run = Command.make(
     ...FlagsCommon
   },
   Effect.fn("run")(
-    function* ({ dotenv, dry, json, selections, stopAfterCost, threshold }) {
+    function* ({ dotenv, dry, grit, json, selections, stopAfterCost, threshold }) {
       // The configuration is read when a run starts, and what the run is handed goes by it, so an edit made since the last run takes effect.
       const { config, files, segmentation } = yield* LocalRun.prepare
+      // Without grit, traits' patterns are checked only for the words they need, which takes no other program.
+      const patterns = grit ? LocalPatternEngine.layer : Layer.empty
       if (dry) {
         const estimate = yield* Estimate.estimate({ files, segmentation, selections, threshold }).pipe(
-          // Nothing is asked of the model, so its credentials are not read, and nothing is remembered, so no cache is made.
-          Effect.provide(LocalDecisionCache.layerExisting(config.models.decision))
+          // Nothing is asked of the model, so its credentials are not read, and nothing is remembered, so no cache is made. Traits' patterns are found as a run would find them, so they leave out what it would.
+          Effect.provide([LocalDecisionCache.layerExisting(config.models.decision), patterns])
         )
         const encoded = yield* pipe(estimate, S.encodeEffect(Estimate.Estimate), Effect.orDie)
         return yield* Console.log(json ? JSON.stringify(encoded, null, 2) : Estimate.format(encoded))
@@ -56,7 +59,9 @@ export const run = Command.make(
           ),
           LocalDecisionCache.layer(config.models.decision),
           // Traits with a prelude have it carried out by the configured agent first.
-          LocalPreludeAgent.layer(config.prelude)
+          LocalPreludeAgent.layer(config.prelude),
+          // With grit, traits with a GritQL pattern are asked about only the segments it matches inside.
+          patterns
         ])
       )
       const encoded = yield* pipe(report, S.encodeEffect(TraitRun.Report), Effect.orDie)

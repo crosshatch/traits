@@ -7,12 +7,14 @@ import * as ResolvedTrait from "../TraitSelection/ResolvedTrait.ts"
 import type { TraitSelectionId } from "../TraitSelection/TraitSelectionId.ts"
 import type { Probability } from "../util/Probability.ts"
 import * as Budget from "./Budget.ts"
+import * as PatternFinding from "./PatternFinding.ts"
 import { FileReport, needsAttention, Report } from "./Report.ts"
 import { addTotals, candidatesOf, checkFile, noTotals, type Totals, type TraitCheck } from "./TraitCheck.ts"
 import { addUsage, noUsage } from "./Usage.ts"
 
 export type { Budget } from "./Budget.ts"
 export * from "./Outcome.ts"
+export * from "./PatternEngine.ts"
 export * from "./Report.ts"
 export { checkInput, type Totals, TraitCheck, Verdict } from "./TraitCheck.ts"
 export { addUsage, noUsage, Usage } from "./Usage.ts"
@@ -62,6 +64,22 @@ export const summarize = Effect.fn("TraitRun.summarize")(function* <R = never>(
   // Worked out once for the run, since every file is checked against the same traits.
   const candidates = yield* candidatesOf(traits)
   const paths = yield* files.paths
+  const patternsOf = (file: string) =>
+    pipe(
+      candidates,
+      Array.filter((candidate) => candidate.matchesFile(file)),
+      Array.flatMap(({ patterns }) => patterns ?? []),
+      Array.dedupe
+    )
+  const patterns = pipe(
+    candidates,
+    Array.flatMap(({ patterns }) => patterns ?? []),
+    Array.dedupe
+  )
+  // Traits' patterns are found in every file before any is checked, so they are found for all the files at once.
+  const found = Array.isReadonlyArrayNonEmpty(patterns)
+    ? yield* PatternFinding.findAll({ paths, read: files.read, patterns, patternsOf })
+    : () => Effect.succeed(new Map())
   const results = yield* Effect.forEach(
     paths,
     Effect.fnUntraced(function* (file) {
@@ -78,6 +96,7 @@ export const summarize = Effect.fn("TraitRun.summarize")(function* <R = never>(
         segments,
         root: files.root,
         threshold,
+        found: yield* found(file, source.value.text),
         keep
       })
       return Result.succeed({ report: FileReport.make({ file, checks }), totals, usage })
