@@ -3,6 +3,7 @@ import { Array, Effect, Option, pipe, Result, String } from "effect"
 import type { InputRange } from "../Input/InputRange.ts"
 import type { InputSource } from "../Input/InputSource.ts"
 import type { StorageError } from "../StorageError.ts"
+import type { ProvisionalScopes } from "../Trait/TraitScope.ts"
 import * as ResolvedTrait from "../TraitSelection/ResolvedTrait.ts"
 import type { TraitSelectionId } from "../TraitSelection/TraitSelectionId.ts"
 import type { Probability } from "../util/Probability.ts"
@@ -14,6 +15,7 @@ import { addUsage, noUsage } from "./Usage.ts"
 export type { Budget } from "./Budget.ts"
 export * from "./Outcome.ts"
 export * from "./Report.ts"
+export type { ProvisionalScopes } from "../Trait/TraitScope.ts"
 export { checkInput, TraitCheck, Verdict } from "./TraitCheck.ts"
 export { addUsage, noUsage, Usage } from "./Usage.ts"
 
@@ -45,13 +47,16 @@ export const run = Effect.fn("TraitRun.run")(function* <R = never>(options: {
   readonly threshold: Probability
   /** What the run may cost before it asks nothing more; no limit when omitted. Once what the responses report has reached it, what is left is unanswered, and a later run picks up from the answers this one was given. */
   readonly stopAfter?: Budget.Budget | undefined
+  /** What the run does with match patterns that a tool generated and no person has certified for the trait as it is: ignored, so every file is checked, when omitted. */
+  readonly provisionalScopes?: ProvisionalScopes | undefined
 }) {
   const { files, threshold } = options
   const segment = options.segmentation === undefined ? whole : yield* options.segmentation
   const spending = options.stopAfter === undefined ? undefined : yield* Budget.spendingOf(options.stopAfter)
   const traits = yield* ResolvedTrait.fromSelections(options.selections)
   // Worked out once for the run, since every file is checked against the same traits.
-  const candidates = yield* candidatesOf(traits)
+  const provisional = options.provisionalScopes ?? "ignore"
+  const candidates = yield* candidatesOf(traits, provisional)
   const paths = yield* files.paths
   const results = yield* Effect.forEach(
     paths,
@@ -62,7 +67,7 @@ export const run = Effect.fn("TraitRun.run")(function* <R = never>(options: {
       }
       const segments = segment(file, source.value.text)
       yield* Effect.logDebug(`${file}: ${segments.length} segment(s) to check.`)
-      const { checks, usage } = yield* checkFile({
+      const { audited, checks, missed, usage } = yield* checkFile({
         candidates,
         file,
         source: source.value,
@@ -70,7 +75,12 @@ export const run = Effect.fn("TraitRun.run")(function* <R = never>(options: {
         root: files.root,
         threshold
       })
-      return Result.succeed({ report: FileReport.make({ file, checks }), usage })
+      return Result.succeed({
+        report: FileReport.make({ file, checks }),
+        usage,
+        audited,
+        missed: Array.map(missed, (trait) => ({ trait, file }))
+      })
     }),
     { concurrency: filesAtOnce }
   ).pipe(Effect.provideService(Budget.CurrentSpending, spending))
@@ -84,6 +94,14 @@ export const run = Effect.fn("TraitRun.run")(function* <R = never>(options: {
     ),
     files: Array.map(checked, ({ report }) => report),
     skipped,
-    usage: Array.reduce(checked, noUsage, (total, { usage }) => addUsage(total, usage))
+    usage: Array.reduce(checked, noUsage, (total, { usage }) => addUsage(total, usage)),
+    ...(provisional === "ignore"
+      ? {}
+      : {
+          audit: {
+            checked: Array.reduce(checked, 0, (total, { audited }) => total + audited),
+            missed: Array.flatMap(checked, ({ missed }) => missed)
+          }
+        })
   })
 })

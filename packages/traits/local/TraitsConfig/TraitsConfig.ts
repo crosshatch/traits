@@ -1,5 +1,6 @@
 import { Array, Effect, Record, Schema as S } from "effect"
 
+import { ProvisionalScopes } from "../../Trait/TraitScope.ts"
 import { TraitSource } from "../../TraitCollection/TraitSource.ts"
 import { TraitSourceId } from "../../TraitCollection/TraitSourceId.ts"
 import { TraitSelection } from "../../TraitSelection/TraitSelection.ts"
@@ -51,7 +52,12 @@ export const TraitsConfig = S.Struct({
       description:
         "Glob patterns, relative to the workspace root, for project files to skip, such as lockfiles or large generated assets; none when omitted. They are written as a trait's match patterns are: * matches within one name, ** across directories, and {a,b} either alternative."
     })
-    .pipe(S.withDecodingDefaultKey(Effect.succeed([])))
+    .pipe(S.withDecodingDefaultKey(Effect.succeed([]))),
+  /** What a run does with match patterns that a tool generated and no person has certified for the trait as it is: "ignore" checks every file as though the trait had none, and {"audit": 0.02} leaves out what they leave out but checks that share of those files anyway, reporting any the trait turns out to apply to; "ignore" when omitted. Certify patterns with traits scopes --certify. */
+  provisionalScopes: ProvisionalScopes.annotateKey({
+    description:
+      'What a run does with match patterns that a tool generated and no person has certified for the trait as it is: "ignore" checks every file as though the trait had none, and {"audit": 0.02} leaves out what they leave out but checks that share of those files anyway, reporting any the trait turns out to apply to; "ignore" when omitted. Certify patterns with traits scopes --certify.'
+  }).pipe(S.withDecodingDefaultKey(Effect.succeed("ignore")))
 })
   .annotate({
     description:

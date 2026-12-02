@@ -55,8 +55,10 @@ export const estimate = Effect.fn("Estimate.estimate")(function* <R = never>(opt
   readonly selections: ReadonlyArray<TraitSelectionId>
   /** The probability, from 0 to 1, at or above which a trait applies to what is checked, which decides what the remembered answers lead to. */
   readonly threshold: Probability
+  /** What the run would do with match patterns that no person has certified, as the run is given it. */
+  readonly provisionalScopes?: TraitRun.ProvisionalScopes | undefined
 }) {
-  const { files, selections, threshold } = options
+  const { files, provisionalScopes, selections, threshold } = options
   // Got ready once, so that both walks through the run divide the files the same way.
   const segment = options.segmentation === undefined ? undefined : yield* options.segmentation
   // The run reads what is remembered and is kept from adding to it, since the answers it is given here are made up.
@@ -68,6 +70,7 @@ export const estimate = Effect.fn("Estimate.estimate")(function* <R = never>(opt
       files,
       selections,
       threshold,
+      provisionalScopes,
       ...(segment === undefined ? {} : { segmentation: Effect.succeed(segment) })
     }).pipe(
       Effect.provideService(DecisionModel.DecisionModel, model),

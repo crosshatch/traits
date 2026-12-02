@@ -9,7 +9,7 @@ export class TraitFileParseError extends S.TaggedError<TraitFileParseError>()("T
   problem: S.String.annotateKey({ description: "What is wrong with the text." })
 }) {
   override get message() {
-    return `Not a valid trait file: ${this.problem} Trait files are Markdown with YAML frontmatter containing name, purpose, and optional subject, match, assertion, and prelude; the body is supporting context.`
+    return `Not a valid trait file: ${this.problem} Trait files are Markdown with YAML frontmatter containing name, purpose, and optional subject, match, scope, assertion, and prelude; the body is supporting context.`
   }
 }
 

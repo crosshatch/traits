@@ -10,12 +10,39 @@ export type FileReport = typeof FileReport.Type
 export const FileReport = S.Struct({
   /** The file's path, relative to the workspace root. */
   file: S.String.annotateKey({ description: "The file's path, relative to the workspace root." }),
-  /** The check of each trait against each segment of the file, in the order the traits were run and then of the segments. A trait whose match patterns leave the file out is left out. */
+  /** The check of each trait against each segment of the file, in the order the traits were run and then of the segments. A trait whose match patterns leave the file out is left out, unless the run does not trust them. */
   checks: S.Array(TraitCheck).annotateKey({
     description:
-      "The check of each trait against each segment of the file, in the order the traits were run and then of the segments. A trait whose match patterns leave the file out is left out."
+      "The check of each trait against each segment of the file, in the order the traits were run and then of the segments. A trait whose match patterns leave the file out is left out, unless the run does not trust them."
   })
 }).annotate({ description: "Every trait's check against one file." })
+
+/** A trait that was found to apply to a file its untrusted match patterns leave out, when the file was checked for an audit of them. */
+export type ScopeMiss = typeof ScopeMiss.Type
+export const ScopeMiss = S.Struct({
+  trait: TraitReference,
+  /** The file's path, relative to the workspace root. */
+  file: S.String.annotateKey({ description: "The file's path, relative to the workspace root." })
+}).annotate({
+  description:
+    "A trait that was found to apply to a file its untrusted match patterns leave out, when the file was checked for an audit of them."
+})
+
+/** What an audit of untrusted match patterns found: how many of the trait and file pairs they leave out were checked anyway, and those the trait turned out to apply to. */
+export type ScopeAudit = typeof ScopeAudit.Type
+export const ScopeAudit = S.Struct({
+  /** How many pairs of a trait and a file its untrusted patterns leave out were checked anyway. */
+  checked: S.Int.annotateKey({
+    description: "How many pairs of a trait and a file its untrusted patterns leave out were checked anyway."
+  }),
+  /** The pairs the trait turned out to apply to, whose patterns should let the file through. */
+  missed: S.Array(ScopeMiss).annotateKey({
+    description: "The pairs the trait turned out to apply to, whose patterns should let the file through."
+  })
+}).annotate({
+  description:
+    "What an audit of untrusted match patterns found: how many of the trait and file pairs they leave out were checked anyway, and those the trait turned out to apply to."
+})
 
 /** What a run found: each file's checks, the files that were skipped, and what it cost. */
 export type Report = typeof Report.Type
@@ -35,7 +62,11 @@ export const Report = S.Struct({
   skipped: S.Array(S.String).annotateKey({
     description: "The files that were not checked because they hold no text, such as binary and empty files."
   }),
-  usage: Usage
+  usage: Usage,
+  /** What the audit of untrusted match patterns found; omitted when the run did not audit them. */
+  audit: ScopeAudit.annotateKey({
+    description: "What the audit of untrusted match patterns found; omitted when the run did not audit them."
+  }).pipe(S.optionalKey)
 }).annotate({ description: "What a run found: each file's checks, the files that were skipped, and what it cost." })
 
 /** How many checks in a report came to each verdict. */
@@ -98,5 +129,17 @@ export const format = (report: typeof Report.Encoded): string => {
     ],
     "\n"
   )
-  return Array.join([...files, totals], "\n\n")
+  const audit =
+    report.audit === undefined
+      ? []
+      : [
+          Array.join(
+            [
+              `Scope audit: ${report.audit.checked} checks of files that uncertified match patterns leave out, ${report.audit.missed.length} of which the trait turned out to apply to.`,
+              ...Array.map(report.audit.missed, ({ file, trait }) => `  missed        ${trait} by ${file}`)
+            ],
+            "\n"
+          )
+        ]
+  return Array.join([...files, ...audit, totals], "\n\n")
 }

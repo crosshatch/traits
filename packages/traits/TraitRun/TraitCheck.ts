@@ -1,10 +1,11 @@
-import { Array, Effect, Order, pipe, Record, Ref, Schema as S, String } from "effect"
+import { Array, Effect, Order, pipe, Random, Record, Ref, Schema as S, String } from "effect"
 
 import * as Input from "../Input/Input.ts"
 import { type InputRange, whyInvalidTarget } from "../Input/InputRange.ts"
 import type { InputSource } from "../Input/InputSource.ts"
 import type { Trait } from "../Trait/Trait.ts"
 import { matchesFile } from "../Trait/TraitMatch.ts"
+import { isTrusted, type ProvisionalScopes, standingOf } from "../Trait/TraitScope.ts"
 import type { TraitSubject } from "../Trait/TraitSubject.ts"
 import type { ResolvedTrait } from "../TraitSelection/ResolvedTrait.ts"
 import { TraitReference } from "../TraitSelection/TraitReference.ts"
@@ -69,6 +70,8 @@ interface Candidate {
   readonly reference: TraitReference
   /** Whether the trait can apply to the file at this path, relative to the workspace root. */
   readonly matchesFile: (path: string) => boolean
+  /** What becomes of a file the match patterns leave out: it is left out when the run trusts them, checked when the run ignores them, and checked at random, this share of the time, when the run audits them. */
+  readonly leftOut: "Excluded" | "Checked" | { readonly audit: number }
   /** Whether what is checked is or contains the trait's subject; none for a trait with no subject, which applies to everything. */
   readonly subject: Identified<TraitSubject> | undefined
   /** Whether the trait's assertion holds for what is checked. */
@@ -88,8 +91,15 @@ interface Positioned {
   readonly check: TraitCheck
 }
 
-/** The traits that have an assertion to check. A trait with no assertion has nothing to check and is left out. */
-export const candidatesOf = Effect.fnUntraced(function* (traits: ReadonlyArray<ResolvedTrait>) {
+/** What becomes of the files that match patterns of this standing leave out. */
+const leftOutBy = (trusted: boolean, provisional: ProvisionalScopes): Candidate["leftOut"] =>
+  trusted ? "Excluded" : provisional === "ignore" ? "Checked" : { audit: provisional.audit }
+
+/** The traits that have an assertion to check. A trait with no assertion has nothing to check and is left out. Match patterns a run does not trust are dealt with as the provisional scopes say: ignored when omitted. */
+export const candidatesOf = Effect.fnUntraced(function* (
+  traits: ReadonlyArray<ResolvedTrait>,
+  provisional: ProvisionalScopes = "ignore"
+) {
   const candidates = yield* Effect.forEach(
     traits,
     Effect.fnUntraced(function* ({ reference, trait }, position) {
@@ -114,10 +124,12 @@ export const candidatesOf = Effect.fnUntraced(function* (traits: ReadonlyArray<R
         },
         { concurrency: 1 }
       )
+      const standing = yield* standingOf(trait)
       const candidate: Candidate = {
         position,
         reference,
         matchesFile: trait.match === undefined ? () => true : matchesFile(trait.match),
+        leftOut: leftOutBy(isTrusted(standing), provisional),
         ...questions,
         trait
       }
@@ -296,7 +308,19 @@ export const checkInput = Effect.fn("TraitRun.checkInput")(function* (options: {
 // A few of a file's segments at a time, as a run takes a few files at a time, keeps the provider's rate limits in reach.
 const segmentsAtOnce = 4
 
-/** Checks a file against candidates. A candidate whose match patterns leave the file out is left out without asking the model anything. The rest are checked against each segment on its own: whether it matches the trait's subject, and then whether the trait's assertion holds for it, so each check names the lines it covers. Segments that hold the same text are the same evidence, so the model is asked about one of them for them all. A file with one segment is checked as that one, and its checks name no lines. */
+/** Whether a candidate is checked against the file: always when its match patterns let the file through, and otherwise as what becomes of the files they leave out says. A file checked only because it was drawn for an audit is marked as such. */
+const placementOf = (candidate: Candidate, file: string): Effect.Effect<"Checked" | "Excluded" | "Audited"> => {
+  const { leftOut } = candidate
+  if (candidate.matchesFile(file) || leftOut === "Checked") {
+    return Effect.succeed("Checked")
+  }
+  if (leftOut === "Excluded") {
+    return Effect.succeed("Excluded")
+  }
+  return Effect.map(Random.next, (drawn) => (drawn < leftOut.audit ? "Audited" : "Excluded"))
+}
+
+/** Checks a file against candidates. A candidate whose trusted match patterns leave the file out is left out without asking the model anything, as is one whose untrusted patterns leave it out, unless the run ignores those patterns or draws the file for an audit of them. A candidate checked for an audit that turns out to apply is reported as missed by its patterns. The rest are checked against each segment on its own: whether it matches the trait's subject, and then whether the trait's assertion holds for it, so each check names the lines it covers. Segments that hold the same text are the same evidence, so the model is asked about one of them for them all. A file with one segment is checked as that one, and its checks name no lines. */
 export const checkFile = Effect.fnUntraced(function* (options: {
   readonly candidates: ReadonlyArray<Candidate>
   /** The file's path, relative to the workspace root, which the traits' match patterns are tried against. */
@@ -311,9 +335,23 @@ export const checkFile = Effect.fnUntraced(function* (options: {
   readonly threshold: Probability
 }) {
   const { root, source, threshold } = options
-  const candidates = Array.filter(options.candidates, (candidate) => candidate.matchesFile(options.file))
+  const placed = yield* Effect.forEach(
+    options.candidates,
+    (candidate) => Effect.map(placementOf(candidate, options.file), (placement) => ({ candidate, placement })),
+    { concurrency: 1 }
+  )
+  const candidates = pipe(
+    placed,
+    Array.filter(({ placement }) => placement !== "Excluded"),
+    Array.map(({ candidate }) => candidate)
+  )
+  const audited = pipe(
+    placed,
+    Array.filter(({ placement }) => placement === "Audited"),
+    Array.map(({ candidate }) => candidate.position)
+  )
   if (!Array.isReadonlyArrayNonEmpty(candidates)) {
-    return { checks: [], usage: noUsage }
+    return { checks: [], usage: noUsage, audited: 0, missed: [] }
   }
   // Ranges that do not select from this text cannot be shown to the model, so the file is then checked as one segment, as is a file with only one.
   const usable = Array.every(options.segments, (range) => whyInvalidTarget(range, source.text) === undefined)
@@ -359,14 +397,26 @@ export const checkFile = Effect.fnUntraced(function* (options: {
     }),
     { concurrency: segmentsAtOnce }
   )
+  const positioned = Array.flatMap(checked, ({ checks }) => checks)
+  // An audited trait that any segment was found to be a case of is one its patterns should not have left out. A trait with no subject applies to everything, so it says nothing of its patterns.
+  const missed = pipe(
+    positioned,
+    Array.filter(
+      ({ check, position }) =>
+        Array.contains(audited, position) && check.applies !== undefined && isAtLeast(check.applies, threshold)
+    ),
+    Array.map(({ check }) => check.trait),
+    Array.dedupeWith((a, b) => a.source === b.source && a.name === b.name)
+  )
   return {
     checks: pipe(
-      checked,
-      Array.flatMap(({ checks }) => checks),
+      positioned,
       // A file's report lists its checks by trait, and under each trait by where the segments start, which ordering by trait keeps.
       Array.sortWith(({ start }) => start, Order.Number),
       inOrder
     ),
-    usage: Array.reduce(checked, noUsage, (total, { usage }) => addUsage(total, usage))
+    usage: Array.reduce(checked, noUsage, (total, { usage }) => addUsage(total, usage)),
+    audited: audited.length,
+    missed
   }
 })
