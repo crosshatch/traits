@@ -2,6 +2,7 @@ import { Schema as S } from "effect"
 
 import { TraitAssertion } from "./TraitAssertion.ts"
 import { TraitBody } from "./TraitBody.ts"
+import { TraitConcerns } from "./TraitConcerns.ts"
 import { TraitMatch } from "./TraitMatch.ts"
 import { TraitName } from "./TraitName.ts"
 import { TraitPrelude } from "./TraitPrelude.ts"
@@ -10,6 +11,7 @@ import { TraitSubject } from "./TraitSubject.ts"
 
 export * from "./TraitAssertion.ts"
 export * from "./TraitBody.ts"
+export * from "./TraitConcerns.ts"
 export * from "./TraitMatch.ts"
 export * from "./TraitName.ts"
 export * from "./TraitPrelude.ts"
@@ -27,6 +29,11 @@ export const Trait = S.Struct({
   match: TraitMatch.annotateKey({
     description:
       "The files the trait can apply to, as one glob pattern or a list of them; every file when omitted. A file that none of them matches is not checked against the trait at all, which costs nothing, where the subject is judged by a model."
+  }).pipe(S.optionalKey),
+  /** The structure the trait is about, as facts found from a file's path and text without asking a model, such as test, migration or react-component; any one is enough, and every segment is asked about when omitted. A segment with none of them is not checked against the trait at all. A prototype for discussion. */
+  concerns: TraitConcerns.annotateKey({
+    description:
+      "The structure the trait is about, as facts found from a file's path and text without asking a model, such as test, migration or react-component; any one is enough, and every segment is asked about when omitted. A segment with none of them is not checked against the trait at all. A prototype for discussion."
   }).pipe(S.optionalKey),
   /** The assertion to assess; omitted for guidance-only traits that produce no assertion assessment. */
   assertion: TraitAssertion.annotateKey({

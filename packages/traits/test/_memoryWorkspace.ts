@@ -6,6 +6,7 @@ import { KeyValueStore } from "effect/persistence"
 import type { Trait } from "../Trait/Trait.ts"
 import { TraitAssertion } from "../Trait/TraitAssertion.ts"
 import { TraitBody } from "../Trait/TraitBody.ts"
+import type { TraitConcerns } from "../Trait/TraitConcerns.ts"
 import { TraitMatchPattern } from "../Trait/TraitMatch.ts"
 import { TraitName } from "../Trait/TraitName.ts"
 import type { TraitPrelude } from "../Trait/TraitPrelude.ts"
@@ -29,6 +30,7 @@ export const trait = (fields: {
   readonly name: string
   readonly subject?: string
   readonly match?: string | Array.NonEmptyReadonlyArray<string>
+  readonly concerns?: TraitConcerns
   readonly assertion?: string
   readonly body?: string
   readonly prelude?: typeof TraitPrelude.Type
@@ -37,6 +39,7 @@ export const trait = (fields: {
   purpose: TraitPurpose.make("Why it matters."),
   ...(fields.subject === undefined ? {} : { subject: TraitSubject.make(fields.subject) }),
   ...(fields.match === undefined ? {} : { match: matchOf(fields.match) }),
+  ...(fields.concerns === undefined ? {} : { concerns: fields.concerns }),
   ...(fields.assertion === undefined ? {} : { assertion: TraitAssertion.make(fields.assertion) }),
   ...(fields.body === undefined ? {} : { body: TraitBody.make(fields.body) }),
   ...(fields.prelude === undefined ? {} : { prelude: fields.prelude })
