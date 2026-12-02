@@ -64,6 +64,20 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))((it) => {
       })
   )
 
+  it.effect.skipIf(!installed)("finds more patterns than grit is given at once", () =>
+    Effect.gen(function* () {
+      const { find } = yield* engine("grit")
+      const names = Array.makeBy(10, (index) => `call${index}`)
+      const text = Array.join(
+        Array.map(names, (name) => `${name}(a)\n`),
+        ""
+      )
+      const patterns = Array.map(names, (name) => TraitCodePattern.make(`\`${name}($argument)\``))
+      const found = yield* find({ file: "a.ts", text, patterns })
+      expect(matched(text, found)).toEqual(Array.map(names, (name, index) => [patterns[index], [`${name}(a)`]]))
+    })
+  )
+
   it.effect.skipIf(!installed)("leaves every pattern unchecked in a file grit cannot parse", () =>
     Effect.gen(function* () {
       const { find } = yield* engine("grit")

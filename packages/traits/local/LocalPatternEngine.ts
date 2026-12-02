@@ -61,7 +61,10 @@ const Printed = S.fromJsonString(
   ])
 )
 
-// grit finds a file's patterns in a fraction of a second, but some files it cannot parse keep it busy for minutes.
+// grit takes time that grows with the square of the patterns in one program, so a few at a time is quickest: with 8, a file of a few thousand characters takes seconds rather than tens of seconds.
+const patternsAtOnce = 8
+
+// Each few patterns take at most a few seconds, but some files keep grit busy for minutes.
 const timeLimit = Duration.seconds(10)
 
 /** The name a pattern's matches are found under, in the program that finds the patterns of a file at once. */
@@ -88,7 +91,7 @@ const offsetsOf = (text: string) => {
   return (byte: number) => decoder.decode(bytes.subarray(0, byte)).length
 }
 
-/** Finds the patterns of traits with the grit command, run from the workspace root once per file for every pattern in the file's language, with the file's text on its standard input. What it finds in a text is remembered by the text, so a file seen again, or another with the same text, is not run again. A pattern still matches nothing in a file of another language, but where it cannot be checked its trait is asked about the whole of a file in its language: everywhere when grit cannot be run, which a warning says once; everywhere when the pattern does not compile, which is found out by trying it alone and which a warning says once; and in a file grit cannot parse or does not finish in time. */
+/** Finds the patterns of traits with the grit command, run from the workspace root for each file, a few of the patterns in the file's language at a time, with the file's text on its standard input. What it finds in a text is remembered by the text, so a file seen again, or another with the same text, is not run again. A pattern still matches nothing in a file of another language, but where it cannot be checked its trait is asked about the whole of a file in its language: everywhere when grit cannot be run, which a warning says once; everywhere when the pattern does not compile, which is found out by trying it alone and which a warning says once; and in a file grit cannot parse or does not finish in time. */
 export const make = Effect.fnUntraced(function* (options: { readonly command: string; readonly cwd: string }) {
   const services = yield* Effect.context<ChildProcessSpawner.ChildProcessSpawner | Digest.Digest>()
   const grit = (args: ReadonlyArray<string>, input?: string) =>
@@ -219,10 +222,17 @@ export const make = Effect.fnUntraced(function* (options: { readonly command: st
       if (language === undefined || !Array.isReadonlyArrayNonEmpty(here) || !(yield* runs)) {
         return nothing
       }
-      const key = yield* hash({ language, patterns: here, text }).pipe(Effect.provide(services))
-      const matches = found.get(key) ?? (yield* findIn(file, text, language, here))
-      found.set(key, matches)
-      return new Map([...nothing, ...matches])
+      const chunks = yield* Effect.forEach(
+        Array.chunksOf(here, patternsAtOnce),
+        Effect.fnUntraced(function* (chunk) {
+          const key = yield* hash({ language, patterns: chunk, text }).pipe(Effect.provide(services))
+          const matches = found.get(key) ?? (yield* findIn(file, text, language, chunk))
+          found.set(key, matches)
+          return matches
+        }),
+        { concurrency: 1 }
+      )
+      return new Map([...nothing, ...Array.flatMap(chunks, (matches) => [...matches])])
     })
   } satisfies PatternEngineService)
 })
