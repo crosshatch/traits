@@ -13,6 +13,7 @@ import { addUsage, noUsage } from "./Usage.ts"
 
 export type { Budget } from "./Budget.ts"
 export * from "./Outcome.ts"
+export * from "./PatternEngine.ts"
 export * from "./Report.ts"
 export { checkInput, TraitCheck, Verdict } from "./TraitCheck.ts"
 export { addUsage, noUsage, Usage } from "./Usage.ts"

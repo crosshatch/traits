@@ -4,6 +4,7 @@ import { Argument, Command } from "effect/cli"
 import * as Estimate from "../../Estimate/Estimate.ts"
 import * as LocalDecisionCache from "../../local/LocalDecisionCache.ts"
 import * as LocalEnvFile from "../../local/LocalEnvFile.ts"
+import * as LocalPatternEngine from "../../local/LocalPatternEngine.ts"
 import * as LocalPreludeAgent from "../../local/LocalPreludeAgent.ts"
 import * as LocalRun from "../../local/LocalRun.ts"
 import * as ModelConfiguration from "../../local/TraitsConfig/ModelConfiguration.ts"
@@ -33,8 +34,8 @@ export const run = Command.make(
       const { config, files, segmentation } = yield* LocalRun.prepare
       if (dry) {
         const estimate = yield* Estimate.estimate({ files, segmentation, selections, threshold }).pipe(
-          // Nothing is asked of the model, so its credentials are not read, and nothing is remembered, so no cache is made.
-          Effect.provide(LocalDecisionCache.layerExisting(config.models.decision))
+          // Nothing is asked of the model, so its credentials are not read, and nothing is remembered, so no cache is made. Traits' patterns are found as a run would find them, so they leave out what it would.
+          Effect.provide([LocalDecisionCache.layerExisting(config.models.decision), LocalPatternEngine.layer])
         )
         const encoded = yield* pipe(estimate, S.encodeEffect(Estimate.Estimate), Effect.orDie)
         return yield* Console.log(json ? JSON.stringify(encoded, null, 2) : Estimate.format(encoded))
@@ -48,7 +49,9 @@ export const run = Command.make(
           ),
           LocalDecisionCache.layer(config.models.decision),
           // Traits with a prelude have it carried out by the configured agent first.
-          LocalPreludeAgent.layer(config.prelude)
+          LocalPreludeAgent.layer(config.prelude),
+          // Traits with a GritQL pattern are asked about only the segments it matches inside.
+          LocalPatternEngine.layer
         ])
       )
       const encoded = yield* pipe(report, S.encodeEffect(TraitRun.Report), Effect.orDie)
