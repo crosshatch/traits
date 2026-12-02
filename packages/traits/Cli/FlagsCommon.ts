@@ -38,3 +38,10 @@ export const json = Flag.Boolean("json").pipe(
   Flag.withDefault(false),
   Flag.withDescription("Print the full report, or the estimate with --dry, as JSON instead of a readable summary")
 )
+
+export const includeGenerated = Flag.Boolean("include-generated").pipe(
+  Flag.withDefault(false),
+  Flag.withDescription(
+    "Check generated files like any other. Without it, the run skips files Git marks with linguist-generated in .gitattributes and files whose first lines say a code generator wrote them, unless includeGenerated is true in traits/config.json"
+  )
+)

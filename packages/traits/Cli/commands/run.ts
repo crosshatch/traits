@@ -28,9 +28,9 @@ export const run = Command.make(
     ...FlagsCommon
   },
   Effect.fn("run")(
-    function* ({ dotenv, dry, json, selections, stopAfterCost, threshold }) {
+    function* ({ dotenv, dry, includeGenerated, json, selections, stopAfterCost, threshold }) {
       // The configuration is read when a run starts, and what the run is handed goes by it, so an edit made since the last run takes effect.
-      const { config, files, segmentation } = yield* LocalRun.prepare
+      const { config, files, segmentation } = yield* LocalRun.prepareWith({ includeGenerated })
       if (dry) {
         const estimate = yield* Estimate.estimate({ files, segmentation, selections, threshold }).pipe(
           // Nothing is asked of the model, so its credentials are not read, and nothing is remembered, so no cache is made.
@@ -95,6 +95,6 @@ export const run = Command.make(
   )
 ).pipe(
   Command.withDescription(
-    "Run the traits in the given selections, or in the selection with the ID default when none is given, against every project file, and print what needs attention; --json prints the full report. --dry prints what the run would cost instead of running it, and --stop-after-cost ends a run once it has cost that much. The model's credentials are read from the environment, and from .env or the file --dotenv names. Exits with 1 when an assertion is violated, and 2 when something could not be assessed."
+    "Run the traits in the given selections, or in the selection with the ID default when none is given, against every project file, and print what needs attention; --json prints the full report. Generated files are skipped unless --include-generated is given. --dry prints what the run would cost instead of running it, and --stop-after-cost ends a run once it has cost that much. The model's credentials are read from the environment, and from .env or the file --dotenv names. Exits with 1 when an assertion is violated, and 2 when something could not be assessed."
   )
 )
