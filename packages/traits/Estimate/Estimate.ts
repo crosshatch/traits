@@ -55,8 +55,10 @@ export const estimate = Effect.fn("Estimate.estimate")(function* <R = never>(opt
   readonly selections: ReadonlyArray<TraitSelectionId>
   /** The probability, from 0 to 1, at or above which a trait applies to what is checked, which decides what the remembered answers lead to. */
   readonly threshold: Probability
+  /** How subject questions would be put to the model; as SubjectRequests describes when omitted. */
+  readonly subjectRequests?: TraitRun.SubjectRequests | undefined
 }) {
-  const { files, selections, threshold } = options
+  const { files, selections, subjectRequests, threshold } = options
   // Got ready once, so that both walks through the run divide the files the same way.
   const segment = options.segmentation === undefined ? undefined : yield* options.segmentation
   // The run reads what is remembered and is kept from adding to it, since the answers it is given here are made up.
@@ -68,6 +70,7 @@ export const estimate = Effect.fn("Estimate.estimate")(function* <R = never>(opt
       files,
       selections,
       threshold,
+      subjectRequests,
       ...(segment === undefined ? {} : { segmentation: Effect.succeed(segment) })
     }).pipe(
       Effect.provideService(DecisionModel.DecisionModel, model),

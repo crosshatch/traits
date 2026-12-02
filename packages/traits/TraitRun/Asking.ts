@@ -13,7 +13,7 @@ import type { QuestionId } from "./QuestionId.ts"
 import { addUsage, fromResponse, noUsage } from "./Usage.ts"
 
 // A provider may limit how many questions one request can hold, and a request this size still shares one copy of the file.
-const questionsPerRequest = 50
+const defaultQuestionsPerRequest = 50
 
 const missing: Outcome = { _tag: "Unanswered", reason: "Missing", description: "The model gave no answer." }
 
@@ -42,6 +42,8 @@ export const ask = Effect.fnUntraced(function* <
   readonly request: (
     questions: Readonly<Record<string, Q>>
   ) => Effect.Effect<ProbabilityResponse, AiError.AiError | E, R>
+  /** The most questions one request holds; 50 when omitted. */
+  readonly questionsPerRequest?: number | undefined
 }) {
   // No trait may apply to what is checked, which leaves nothing to ask and so nothing to look up.
   if (Record.isEmptyRecord(options.questions)) {
@@ -55,7 +57,7 @@ export const ask = Effect.fnUntraced(function* <
   )
   const unasked = Array.filter(Record.toEntries(options.questions), ([id]) => !Record.has(remembered, id))
   const asked = yield* Effect.forEach(
-    Array.chunksOf(unasked, questionsPerRequest),
+    Array.chunksOf(unasked, options.questionsPerRequest ?? defaultQuestionsPerRequest),
     Effect.fnUntraced(function* (chunk) {
       // Keys are positions, since a provider may not accept every character an ID can hold.
       const position = (index: number) => `t${index}`

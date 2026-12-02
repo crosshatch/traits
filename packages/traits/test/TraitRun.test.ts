@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Array, Effect, Order, pipe, Record, Ref, Schema as S, String } from "effect"
+import { Array, Effect, Order, pipe, Predicate, Record, Ref, Schema as S, String } from "effect"
 import { DecisionModel } from "effect/ai"
 import { TestConsole } from "effect/testing"
 
@@ -198,33 +198,85 @@ describe("run", () => {
     })
   )
 
-  it.effect("asks about at most fifty traits in one request", () =>
-    Effect.gen(function* () {
-      const many = Array.makeBy(120, (index) =>
-        trait({
-          name: `trait-${index}`,
-          subject: `TypeScript if statements, ${index}.`,
-          assertion: `Assertion ${index}.`
-        })
-      )
-      const { layer, project, requests } = yield* workspace({ files: { "a.ts": "if (x) { y() }" }, own: many, answer })
-      const report = yield* TraitRun.run({ files: project, selections: [], threshold: half }).pipe(
-        Effect.provide(layer)
-      )
-      expect(Array.map(report.files[0]?.checks ?? [], (check) => check.trait.name)).toEqual(
-        Array.map(many, ({ name }) => name)
-      )
-      expect(TraitRun.tally(report)).toEqual({ NotApplicable: 0, Holds: 120, Violated: 0, NotAssessed: 0 })
-      const made = yield* requests
-      const sizes = (kind: "subject" | "assertion") =>
-        pipe(
-          made,
-          Array.filter((questions) => questions[0]?.[kind] !== undefined),
-          Array.map((questions) => questions.length),
-          Array.sort((a: number, b: number) => (a < b ? 1 : a > b ? -1 : 0))
+  it.effect.each([
+    ["by default", undefined, [120]],
+    ["when told to hold fifty", { questionsPerRequest: 50, criteria: "once" }, [50, 50, 20]]
+  ] as const)(
+    "asks up to 200 subjects in one request %s, and at most fifty assertions",
+    ([, subjectRequests, subjectSizes]) =>
+      Effect.gen(function* () {
+        const many = Array.makeBy(120, (index) =>
+          trait({
+            name: `trait-${index}`,
+            subject: `TypeScript if statements, ${index}.`,
+            assertion: `Assertion ${index}.`
+          })
         )
-      expect(sizes("subject")).toEqual([50, 50, 20])
-      expect(sizes("assertion")).toEqual([50, 50, 20])
+        const { layer, project, requests } = yield* workspace({
+          files: { "a.ts": "if (x) { y() }" },
+          own: many,
+          answer
+        })
+        const report = yield* TraitRun.run({ files: project, selections: [], threshold: half, subjectRequests }).pipe(
+          Effect.provide(layer)
+        )
+        expect(Array.map(report.files[0]?.checks ?? [], (check) => check.trait.name)).toEqual(
+          Array.map(many, ({ name }) => name)
+        )
+        expect(TraitRun.tally(report)).toEqual({ NotApplicable: 0, Holds: 120, Violated: 0, NotAssessed: 0 })
+        const made = yield* requests
+        const sizes = (kind: "subject" | "assertion") =>
+          pipe(
+            made,
+            Array.filter((questions) => questions[0]?.[kind] !== undefined),
+            Array.map((questions) => questions.length),
+            Array.sort((a: number, b: number) => (a < b ? 1 : a > b ? -1 : 0))
+          )
+        expect(sizes("subject")).toEqual(subjectSizes)
+        expect(sizes("assertion")).toEqual([50, 50, 20])
+      })
+  )
+
+  it.effect.each([
+    ["once", undefined],
+    ["everyQuestion", { true: "Is or contains one.", false: "Contains none." }]
+  ] as const)("says what a subject answer means %s", ([criteria, perQuestion]) =>
+    Effect.gen(function* () {
+      const { layer, project } = yield* workspace({
+        files: { "a.ts": "if (x) { y() }" },
+        own: [braces, readme],
+        answer
+      })
+      const handed = yield* Ref.make<ReadonlyArray<DecisionModel.ProviderOptions>>([])
+      const model = yield* DecisionModel.make({
+        decide: Effect.fnUntraced(function* (request) {
+          yield* Ref.update(handed, Array.append(request))
+          return {
+            answers: Record.map(request.decisions, () => ({ _tag: "Probability" as const, probability: 0.1 })),
+            usage: { inputTokens: 1, outputTokens: 0 }
+          }
+        })
+      })
+      yield* TraitRun.run({
+        files: project,
+        selections: [],
+        threshold: half,
+        subjectRequests: { questionsPerRequest: 200, criteria }
+      }).pipe(Effect.provideService(DecisionModel.DecisionModel, model), Effect.provide(layer))
+      const [request] = yield* Ref.get(handed)
+      const task = Predicate.isObject(request?.state) ? globalThis.String(request.state["task"]) : ""
+      const said = "True means the target is or contains one, and false means it contains none."
+      expect(pipe(task, String.includes(said))).toBe(perQuestion === undefined)
+      const questions = yield* Effect.forEach(
+        Record.values(request?.decisions ?? {}),
+        (decision) =>
+          S.decodeUnknownEffect(S.Struct({ instructions: S.Json, criteria: S.UndefinedOr(S.Json) }))(decision),
+        { concurrency: 1 }
+      )
+      expect(questions).toStrictEqual([
+        { instructions: { subject: "TypeScript if statements." }, criteria: perQuestion },
+        { instructions: { subject: "README files." }, criteria: perQuestion }
+      ])
     })
   )
 
@@ -566,8 +618,11 @@ describe("run", () => {
               (decision) =>
                 pipe(
                   decision,
-                  S.decodeUnknownEffect(S.Struct({ instructions: S.Json, criteria: S.Json })),
-                  Effect.flatMap(QuestionId.fromQuestion)
+                  S.decodeUnknownEffect(S.Struct({ instructions: S.Json, criteria: S.UndefinedOr(S.Json) })),
+                  // A subject question whose answers the task describes has no criteria, which the question's ID is made without.
+                  Effect.flatMap(({ criteria, instructions }) =>
+                    QuestionId.fromQuestion(criteria === undefined ? { instructions } : { instructions, criteria })
+                  )
                 ),
               { concurrency: 1 }
             )

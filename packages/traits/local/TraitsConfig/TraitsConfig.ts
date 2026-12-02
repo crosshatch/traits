@@ -2,6 +2,7 @@ import { Array, Effect, Record, Schema as S } from "effect"
 
 import { TraitSource } from "../../TraitCollection/TraitSource.ts"
 import { TraitSourceId } from "../../TraitCollection/TraitSourceId.ts"
+import { SubjectRequests } from "../../TraitRun/SubjectQuestion.ts"
 import { TraitSelection } from "../../TraitSelection/TraitSelection.ts"
 import { TraitSelectionId } from "../../TraitSelection/TraitSelectionId.ts"
 import * as LocalJsonFile from "../LocalJsonFile.ts"
@@ -51,7 +52,12 @@ export const TraitsConfig = S.Struct({
       description:
         "Glob patterns, relative to the workspace root, for project files to skip, such as lockfiles or large generated assets; none when omitted. They are written as a trait's match patterns are: * matches within one name, ** across directories, and {a,b} either alternative."
     })
-    .pipe(S.withDecodingDefaultKey(Effect.succeed([])))
+    .pipe(S.withDecodingDefaultKey(Effect.succeed([]))),
+  /** How subject questions are put to the model: questionsPerRequest, the most one request holds, 200 when omitted; and criteria, once to say what an answer either way means in the task every question shares, or everyQuestion to say it with every question as earlier versions did, once when omitted. Set questionsPerRequest to 50 and criteria to everyQuestion to ask as earlier versions did and keep the answers they remembered. */
+  subjectRequests: SubjectRequests.annotateKey({
+    description:
+      "How subject questions are put to the model: questionsPerRequest, the most one request holds, 200 when omitted; and criteria, once to say what an answer either way means in the task every question shares, or everyQuestion to say it with every question as earlier versions did, once when omitted. Set questionsPerRequest to 50 and criteria to everyQuestion to ask as earlier versions did and keep the answers they remembered."
+  }).pipe(S.withDecodingDefaultKey(Effect.succeed({})))
 })
   .annotate({
     description:

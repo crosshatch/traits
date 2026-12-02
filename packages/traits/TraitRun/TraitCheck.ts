@@ -90,6 +90,7 @@ interface Positioned {
 
 /** The traits that have an assertion to check. A trait with no assertion has nothing to check and is left out. */
 export const candidatesOf = Effect.fnUntraced(function* (traits: ReadonlyArray<ResolvedTrait>) {
+  const { criteria } = yield* SubjectQuestion.CurrentSubjectRequests
   const candidates = yield* Effect.forEach(
     traits,
     Effect.fnUntraced(function* ({ reference, trait }, position) {
@@ -103,7 +104,7 @@ export const candidatesOf = Effect.fnUntraced(function* (traits: ReadonlyArray<R
           subject:
             subject === undefined
               ? Effect.undefined
-              : Effect.map(SubjectQuestion.idOf(subject), (id) => ({ id, question: subject })),
+              : Effect.map(SubjectQuestion.idOf(subject, criteria), (id) => ({ id, question: subject })),
           assertion: Effect.map(
             AssertionQuestion.idOf({
               ...assertion,
@@ -133,11 +134,13 @@ const match = Effect.fnUntraced(function* (candidates: ReadonlyArray<Candidate>,
   const withSubject = Array.flatMap(candidates, (candidate) =>
     candidate.subject === undefined ? [] : [{ candidate, subject: candidate.subject }]
   )
+  const { criteria, questionsPerRequest } = yield* SubjectQuestion.CurrentSubjectRequests
   // Traits with the same subject share its question, which is asked once.
   const { outcome, usage } = yield* ask({
     questions: Record.fromEntries(Array.map(withSubject, ({ subject }) => [subject.id, subject.question])),
-    key: SubjectQuestion.keyOf(evidence),
-    request: (subjects) => SubjectQuestion.match({ subjects, evidence })
+    key: SubjectQuestion.keyOf(evidence, criteria),
+    request: (subjects) => SubjectQuestion.match({ subjects, evidence, criteria }),
+    questionsPerRequest
   })
   const matched: ReadonlyArray<Matched> = [
     ...pipe(
