@@ -81,7 +81,9 @@ describe("a trait's anchors", () => {
         made,
         Array.flatten,
         Array.filter(({ subject }) => subject !== undefined),
-        Array.map(({ target }) => target)
+        Array.map(({ target }) => target),
+        // Segments are checked a few at a time, so they are asked about in no set order.
+        Array.sort(String.Order)
       )
       expect(subjectsAsked).toEqual(["const s = Schedule.spaced(9)", "retry(op)"])
     })
