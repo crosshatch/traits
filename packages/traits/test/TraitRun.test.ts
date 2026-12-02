@@ -341,11 +341,13 @@ describe("run", () => {
         pipe(
           Array.flatten(made),
           Array.filter((question) => question.subject === subject),
-          Array.map(({ target }) => target)
+          Array.map(({ target }) => target),
+          // Segments are checked a few at a time, so they are asked about in no set order.
+          Array.sort(String.Order)
         )
       const segments = ["import x from 'x'", "if (a) b() // BAD", "if (c) { d() }"]
-      expect(asked("README files.")).toEqual(segments)
-      expect(asked("TypeScript if statements.")).toEqual(segments)
+      expect(asked("README files.")).toEqual(Array.sort(segments, String.Order))
+      expect(asked("TypeScript if statements.")).toEqual(Array.sort(segments, String.Order))
       const encoded = yield* S.encodeEffect(TraitRun.Report)(report)
       expect(TraitRun.format(encoded)).toContain("  violated      always-brace, line 2 (0.20)")
     })
