@@ -24,6 +24,10 @@ Your agent proposes traits, asks you to approve each one, and checks its work
 against them through MCP. The files live in your project, so you can edit,
 review, and share them with your team.
 
+A trait can also name a `prelude`: steps for an agent to carry out before the
+trait is checked, such as reading other files. See
+[Preludes](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/preludes.md).
+
 ## Upgrading from traits 0.5
 
 Trait files written for traits 0.5 and earlier use `requirement` and
