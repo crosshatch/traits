@@ -244,11 +244,10 @@ includes the installed Traits version and the installed trait format as JSON
 Schema. If the files use a newer format than the installed server supports,
 update Traits and restart the server rather than rewriting them. Otherwise,
 repair the files only after obtaining consent, preserving the rules and
-metadata, then retry; synchronization is automatic. For files in the older
-`requirement`/`applicability` format, `traits migrate --dry-run` previews and
-`traits migrate` applies a deterministic, rerunnable rewrite; repair any file it
-skips by hand. A failed check is not a clean review, and nothing is migrated
-without consent.
+metadata, then retry; synchronization is automatic. The agent performs the
+migration itself by editing the files to the installed format; there is no
+conversion command. A failed check is not a clean review, and nothing is
+migrated without consent.
 
 ### Reconciliation fails after approval
 

@@ -49,23 +49,17 @@ No findings returns empty `traits` and `files` for the checked selection.
 ## Upgrading
 
 Traits files now use `subject`, `assertion`, `purpose`, and an optional Markdown
-body. Files written in the older format fail to parse until they are migrated:
-
-| Older field                        | Now                   |
-| ---------------------------------- | --------------------- |
-| `requirement`                      | `assertion`           |
-| `applicability`                    | appended to `subject` |
-| Markdown body (formerly `context`) | unchanged             |
+body. Files written in the older format fail to parse until they are rewritten.
+There is no migration command: on the first failed tool call the server returns
+a `TraitParseError` with the installed format as JSON Schema, and your agent
+offers to rewrite the failing files, with your consent, preserving each trait's
+meaning. Review the resulting diff before committing.
 
 ```sh
-npx traits migrate --dry-run   # preview
-npx traits migrate             # rewrite files; safe to rerun
 npx traits sync-skill          # refresh installed skill copies
 ```
 
-`migrate` leaves current files alone and skips, with a reason, any file it
-cannot map faithfully, such as a merged subject over 500 characters. Review the
-wording of merged subjects, then restart your agent's MCP server.
+After updating the package, restart your agent's MCP server.
 
 The first start after an upgrade installs your project's dependencies before the
 server answers, which can take longer than your agent's startup timeout. Run
