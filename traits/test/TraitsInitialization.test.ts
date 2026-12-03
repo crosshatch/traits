@@ -11,6 +11,51 @@ import { DeriveTrait } from "../toolkit/DeriveTrait.ts"
 const effectUrl = new URL("../../node_modules/effect/dist/index.js", import.meta.url).href
 const server = fileURLToPath(new URL("../main.ts", import.meta.url))
 
+const connect = Effect.fn("test.McpConnect")(function* (cwd: string, env: Record<string, string> = {}) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const requests = yield* Queue.unbounded<string>()
+  const responses = yield* Queue.unbounded<string>()
+  const child = yield* spawner.spawn(
+    ChildProcess.make(process.execPath, [server], {
+      cwd,
+      env,
+      extendEnv: true,
+      stdin: Stream.fromQueue(requests).pipe(Stream.encodeText),
+      stderr: "inherit"
+    })
+  )
+  yield* child.stdout.pipe(
+    Stream.decodeText(),
+    Stream.splitLines,
+    Stream.runForEach((line) => Queue.offer(responses, line)),
+    Effect.forkScoped
+  )
+  const request = Effect.fn("test.McpRequest")(function* (id: number, method: string, params: unknown = {}) {
+    yield* Queue.offer(requests, `${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`)
+    while (true) {
+      const line = yield* Queue.take(responses).pipe(
+        Effect.raceFirst(
+          child.exitCode.pipe(Effect.flatMap((code) => Effect.die(`MCP server exited before replying (${code})`)))
+        )
+      )
+      const response = yield* pipe(
+        line,
+        S.decodeEffect(
+          S.fromJsonString(
+            S.Struct({
+              id: S.Int.pipe(S.optional),
+              result: S.Unknown.pipe(S.optional)
+            })
+          )
+        )
+      )
+      if (response.id === id) return response.result
+    }
+  })
+  const notify = (method: string) => Queue.offer(requests, `${JSON.stringify({ jsonrpc: "2.0", method })}\n`)
+  return { request, notify }
+})
+
 for (const fixture of [
   { name: "unreadable environment", source: "export default {}", diagnostic: ".env" },
   {
@@ -70,43 +115,7 @@ for (const fixture of [
       const staleSkill = path.join(projectRoot, ".claude", "skills", "traits", "SKILL.md")
       yield* fs.makeDirectory(path.dirname(staleSkill), { recursive: true })
       yield* fs.writeFileString(staleSkill, "---\nname: traits\n---\nOutdated guidance.\n")
-      const requests = yield* Queue.unbounded<string>()
-      const responses = yield* Queue.unbounded<string>()
-      const child = yield* spawner.spawn(
-        ChildProcess.make(process.execPath, [server], {
-          cwd,
-          stdin: Stream.fromQueue(requests).pipe(Stream.encodeText),
-          stderr: "inherit"
-        })
-      )
-      yield* child.stdout.pipe(
-        Stream.decodeText(),
-        Stream.splitLines,
-        Stream.runForEach((line) => Queue.offer(responses, line)),
-        Effect.forkScoped
-      )
-      const request = Effect.fn("test.McpRequest")(function* (id: number, method: string, params: unknown = {}) {
-        yield* Queue.offer(requests, `${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`)
-        while (true) {
-          const line = yield* Queue.take(responses).pipe(
-            Effect.raceFirst(
-              child.exitCode.pipe(Effect.flatMap((code) => Effect.die(`MCP server exited before replying (${code})`)))
-            )
-          )
-          const response = yield* pipe(
-            line,
-            S.decodeEffect(
-              S.fromJsonString(
-                S.Struct({
-                  id: S.Int.pipe(S.optional),
-                  result: S.Unknown.pipe(S.optional)
-                })
-              )
-            )
-          )
-          if (response.id === id) return response.result
-        }
-      })
+      const { request, notify } = yield* connect(cwd)
       const initialized = yield* request(1, "initialize", {
         protocolVersion: "2025-11-25",
         capabilities: {},
@@ -126,7 +135,7 @@ for (const fixture of [
       } else {
         expect(initialized).toMatchObject({ instructions: expect.not.stringContaining("Unreadable stored traits") })
       }
-      yield* Queue.offer(requests, `${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`)
+      yield* notify("notifications/initialized")
       const listed = yield* request(2, "tools/list")
       expect(listed).toMatchObject({
         tools: expect.arrayContaining([
@@ -188,3 +197,37 @@ for (const fixture of [
     { timeout: 20000 }
   )
 }
+
+it.effect(
+  "keeps MCP connected outside a Git repository",
+  Effect.fn("test.TraitsInitialization.outsideGit")(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const directory = yield* fs.exists("/tmp/opencode")
+    const cwd = yield* fs.makeTempDirectoryScoped({
+      directory: directory ? "/tmp/opencode" : undefined,
+      prefix: "traits-mcp-"
+    })
+    const root = yield* fs.realPath(cwd)
+    // The ceiling keeps Git from discovering a repository that happens to contain the temporary directory.
+    const { request, notify } = yield* connect(cwd, { GIT_CEILING_DIRECTORIES: path.dirname(root) })
+    const initialized = yield* request(1, "initialize", {
+      protocolVersion: "2025-11-25",
+      capabilities: {},
+      clientInfo: { name: "test", version: "1" }
+    })
+    expect(initialized).toMatchObject({
+      serverInfo: { name: "traits" },
+      instructions: expect.stringMatching(
+        /^Traits unavailable: [\s\S]*show the user this diagnostic[\s\S]*ask the user to restart/
+      )
+    })
+    yield* notify("notifications/initialized")
+    const result = yield* request(2, "tools/call", { name: "check_traits", arguments: { include: [] } })
+    expect(result).toMatchObject({ isError: true })
+    expect(JSON.stringify(result)).toContain("ask the user to restart the Traits MCP server")
+    const ping = yield* request(3, "ping")
+    expect(ping).toEqual({})
+  }, Effect.provide(NodeServices.layer)),
+  { timeout: 20000 }
+)

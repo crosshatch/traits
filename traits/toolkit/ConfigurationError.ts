@@ -1,6 +1,7 @@
 import { Cause, Effect, Layer, Schema as S, String } from "effect"
 import { McpServer, Tool, Toolkit } from "effect/ai"
 
+import * as Restart from "../_util/Restart.ts"
 import { CheckTraits } from "./CheckTraits.ts"
 import { DeriveTrait } from "./DeriveTrait.ts"
 
@@ -22,10 +23,10 @@ const toolkit = Toolkit.make(
 )
 
 const derivationInstructions = String.stripMargin(`
-|Surface this configuration failure to the user. Fix the reported error, then restart the Traits MCP server and retry the same trait derivation with the identical arguments. No trait was saved; keep the proposal pending until the error is resolved. Do not paste credentials into chat.
+|Surface this configuration failure to the user. Fix the reported error, have the server restarted to load the fix, then retry the same trait derivation with the identical arguments. ${Restart.request}. No trait was saved; keep the proposal pending until the error is resolved. Do not paste credentials into chat.
 `)
 const reviewInstructions = String.stripMargin(`
-|Surface this configuration failure to the user. Fix the reported error, then restart the Traits MCP server and retry the same check. No trait review was performed. Do not paste credentials into chat.
+|Surface this configuration failure to the user. Fix the reported error, have the server restarted to load the fix, then retry the same check. ${Restart.request}. No trait review was performed. Do not paste credentials into chat.
 `)
 
 export const layer = (cause: Cause.Cause<unknown>) =>

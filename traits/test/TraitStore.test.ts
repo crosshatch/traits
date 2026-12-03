@@ -381,7 +381,8 @@ it.effect(
             for (const instruction of [
               `Installed traits version: ${PackageJson.version}`,
               "Check for version skew before migrating",
-              "update the traits package and restart the MCP server",
+              "update the traits package and have the MCP server restarted",
+              "ask the user to restart the Traits MCP server",
               "Ask the developer:",
               "Do not change files before approval",
               "If declined, leave files unchanged",

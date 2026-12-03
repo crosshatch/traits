@@ -26,6 +26,7 @@ import { Digest } from "effect/crypto"
 import { dual } from "effect/Function"
 
 import * as AtomicFile from "./_util/AtomicFile.ts"
+import * as Restart from "./_util/Restart.ts"
 import PackageJson from "./package.json" with { type: "json" }
 import { ProjectPaths } from "./ProjectPaths.ts"
 import { T } from "./tables/traitIndex/index.ts"
@@ -88,14 +89,14 @@ export class TraitParseError extends S.TaggedError<TraitParseError>()("TraitPars
       ? "Every trait file read failed schema validation. This usually means the installed Traits server is older or newer than the format the files were written in, not that every file is broken.\n"
       : ""
     const recovery = String.stripMargin(`
-    | Check for version skew before migrating. Compare failing files with the installed format below. If they use fields the installed format does not define and appear intentionally authored in a newer format, for example consistently across the store or alongside a newer traits version in package.json or the lockfile, do not rewrite them: update the traits package and restart the MCP server. Migrate only files written in an older format.
+    | Check for version skew before migrating. Compare failing files with the installed format below. If they use fields the installed format does not define and appear intentionally authored in a newer format, for example consistently across the store or alongside a newer traits version in package.json or the lockfile, do not rewrite them: update the traits package and have the MCP server restarted. Migrate only files written in an older format.
     | Recovery requires developer consent. Ask the developer: "May I automatically resolve the stored-trait parse errors and retry the blocked operation?"
     | Do not change files before approval. Do not merely report the blocker and stop without offering this recovery choice. If declined, leave files unchanged and report the operation as incomplete.
     | After approval, repair every failing file listed above, and inspect the rest of the trait store for the same problems. Migrate repairable older formats to the installed format; repair malformed documents only where the intended content is clear.
     | Preserve names, authoritative assertions, scope, exceptions, examples, and all other supporting content. If a repair is ambiguous or unsupported, ask a focused question rather than guessing, inventing intent, or dropping information. Leave already-valid traits unchanged.
     | Installed format, as JSON Schema. Every property except body belongs in YAML frontmatter; body is the optional Markdown after the closing --- delimiter: ${installedFormat}
-    | Do the migration yourself by editing each failing file; there is no conversion command. Infer the mapping from each file's content and the installed format rather than from a fixed field list: the assertion states what should be true, the subject says in plain language what to match and what not to match, the purpose says why, and guidance, examples, and diffs belong in the body. Rewrite wording where fields are merged so it reads naturally and stays within each field's length limit, moving overflow detail to the body instead of dropping it. Restart the MCP server after updating the traits package.
-    | Validate all repaired files against the installed format, then retry the originally blocked operation with its original arguments. Synchronization after file repairs is automatic; a server restart is needed only after updating the traits package.
+    | Do the migration yourself by editing each failing file; there is no conversion command. Infer the mapping from each file's content and the installed format rather than from a fixed field list: the assertion states what should be true, the subject says in plain language what to match and what not to match, the purpose says why, and guidance, examples, and diffs belong in the body. Rewrite wording where fields are merged so it reads naturally and stays within each field's length limit, moving overflow detail to the body instead of dropping it.
+    | Validate all repaired files against the installed format, then retry the originally blocked operation with its original arguments. Synchronization after file repairs is automatic; a server restart is needed only after updating the traits package. ${Restart.request}.
     | No automatic migration has occurred. The original operation failed; do not treat it as successful or claim a completed check until the retry succeeds.
     `)
     return `${summary}\n${Array.join(groups, "\n")}\n\n${skew}${String.trimStart(recovery)}`

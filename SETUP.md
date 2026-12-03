@@ -204,13 +204,16 @@ apply. Git failures fail the check rather than bypass filtering.
 Configuration and providers initialize when the MCP server starts. If setup
 fails, the connection stays alive with fallback `derive_trait` and
 `check_traits` tools using the normal descriptions and parameters. Each tool
-returns the original error diagnostics. Surface the failure, fix the reported
-error, and restart the Traits MCP server to load the corrected setup. Then retry
-the same operation; keep any trait proposal pending and retry its derivation
-with identical arguments. Diagnostics include the full Effect cause and may
-contain sensitive values embedded in errors; do not paste credentials into chat.
-Handler failures and defects use the declared `ToolExecutionError` MCP error
-result.
+returns the original error diagnostics. The same applies when the server is
+started outside a Git repository: the connection stays alive, and the server
+instructions begin with the diagnostic. Surface the failure, fix the reported
+error, and ask the user to restart the Traits MCP server to load the corrected
+setup; agents usually cannot restart it themselves and should not terminate the
+server process. Then retry the same operation; keep any trait proposal pending
+and retry its derivation with identical arguments. Diagnostics include the full
+Effect cause and may contain sensitive values embedded in errors; do not paste
+credentials into chat. Handler failures and defects use the declared
+`ToolExecutionError` MCP error result.
 
 ### External trait edits
 
@@ -242,9 +245,9 @@ If stored traits cannot be parsed, tools return one `TraitParseError` listing
 every failing file with its diagnostic, instead of stopping the server. It
 includes the installed Traits version and the installed trait format as JSON
 Schema. If the files use a newer format than the installed server supports,
-update Traits and restart the server rather than rewriting them. Otherwise,
-repair the files only after obtaining consent, preserving the rules and
-metadata, then retry; synchronization is automatic. The agent performs the
+update Traits and ask the user to restart the server rather than rewriting them.
+Otherwise, repair the files only after obtaining consent, preserving the rules
+and metadata, then retry; synchronization is automatic. The agent performs the
 migration itself by editing the files to the installed format; there is no
 conversion command. A failed check is not a clean review, and nothing is
 migrated without consent.
