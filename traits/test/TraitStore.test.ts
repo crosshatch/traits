@@ -115,9 +115,11 @@ const writer = (store: TraitStore.TraitStore["Service"]) => ({
       store.commit(
         pipe(
           snapshot.traits,
-          Array.filterMap(({ trait, version }) =>
-            names.includes(trait.name)
-              ? Result.succeed(TraitStore.TraitChange.cases.Remove.make({ traitName: trait.name, version }))
+          Array.filterMap((stored) =>
+            names.includes(stored.trait.name)
+              ? Result.succeed(
+                  TraitStore.TraitChange.cases.Remove.make({ traitName: stored.trait.name, version: stored.version })
+                )
               : Result.failVoid
           )
         )

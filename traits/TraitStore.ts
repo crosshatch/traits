@@ -201,7 +201,7 @@ export const expectation: {
     Array.findFirst((stored) => stored.trait.name === name),
     Option.match({
       onNone: () => TraitExpectation.cases.Absent.make({}),
-      onSome: ({ version }) => TraitExpectation.cases.Present.make({ version })
+      onSome: (stored) => TraitExpectation.cases.Present.make({ version: stored.version })
     })
   )
 )
@@ -290,11 +290,11 @@ const make = Effect.gen(function* () {
   const invalidate = Effect.sync(() => {
     fullRevision = ++revision
   })
-  const values = ({ trait, version }: StoredTrait) => ({
-    ...trait,
-    subject: trait.subject ?? null,
-    body: trait.body ?? null,
-    version
+  const values = (stored: StoredTrait) => ({
+    ...stored.trait,
+    subject: stored.trait.subject ?? null,
+    body: stored.trait.body ?? null,
+    version: stored.version
   })
   const fromRow = (row: T.traits["$inferSelect"]): StoredTrait => ({
     trait: Trait.Trait.make({
@@ -446,7 +446,8 @@ const make = Effect.gen(function* () {
         yield* Effect.gen(function* () {
           const staged = yield* Effect.forEach(
             puts,
-            Effect.fnUntraced(function* ({ trait, expected }) {
+            Effect.fnUntraced(function* (put) {
+              const trait = put.trait
               const destination = traitPath(trait.name)
               const mode = yield* fs.stat(destination).pipe(
                 Effect.map((info) => info.mode),
@@ -462,7 +463,7 @@ const make = Effect.gen(function* () {
                 mode
               })
               const version = yield* hash(contents)
-              return { stored: { trait, version }, expected, destination, temporary }
+              return { stored: { trait, version }, expected: put.expected, destination, temporary }
             })
           )
           yield* lock.withLock(
@@ -470,49 +471,49 @@ const make = Effect.gen(function* () {
               const targets = Array.map(
                 changes,
                 TraitChange.match({
-                  Put: ({ trait, expected }) => ({ traitName: trait.name, expected }),
-                  Remove: ({ traitName, version }) => ({
-                    traitName,
-                    expected: TraitExpectation.cases.Present.make({ version })
+                  Put: (put) => ({ traitName: put.trait.name, expected: put.expected }),
+                  Remove: (remove) => ({
+                    traitName: remove.traitName,
+                    expected: TraitExpectation.cases.Present.make({ version: remove.version })
                   })
                 })
               )
               const conflicts = yield* Effect.forEach(
                 targets,
-                Effect.fnUntraced(function* ({ traitName, expected }) {
-                  const actual = yield* readExpectation(traitName)
-                  return sameExpectation(expected, actual) ? undefined : traitName
+                Effect.fnUntraced(function* (target) {
+                  const actual = yield* readExpectation(target.traitName)
+                  return sameExpectation(target.expected, actual) ? undefined : target.traitName
                 })
               ).pipe(Effect.map(Array.filter(Predicate.isNotUndefined)))
               if (conflicts.length > 0) return yield* TraitChangedError.make({ traitNames: conflicts })
               yield* Effect.forEach(
                 staged,
-                ({ stored, expected, destination, temporary }) =>
+                (entry) =>
                   AtomicFile.install(
-                    temporary,
-                    destination,
-                    TraitExpectation.guards.Absent(expected) ? "create" : "replace"
+                    entry.temporary,
+                    entry.destination,
+                    TraitExpectation.guards.Absent(entry.expected) ? "create" : "replace"
                   ).pipe(
                     Effect.catchTags({
                       PlatformError: (error) =>
                         error.reason._tag === "AlreadyExists"
-                          ? TraitChangedError.make({ traitNames: [stored.trait.name] })
+                          ? TraitChangedError.make({ traitNames: [entry.stored.trait.name] })
                           : error
                     })
                   ),
                 { discard: true }
               )
-              yield* Effect.forEach(removes, ({ traitName }) => fs.remove(traitPath(traitName)), { discard: true })
+              yield* Effect.forEach(removes, (remove) => fs.remove(traitPath(remove.traitName)), { discard: true })
             })
           )
           yield* Effect.gen(function* () {
             yield* Effect.forEach(
               staged,
-              ({ stored }) =>
+              (entry) =>
                 db
                   .insert(table)
-                  .values(values(stored))
-                  .onConflictDoUpdate({ target: table.name, set: values(stored) }),
+                  .values(values(entry.stored))
+                  .onConflictDoUpdate({ target: table.name, set: values(entry.stored) }),
               { discard: true }
             )
             yield* Effect.forEach(

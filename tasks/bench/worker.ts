@@ -30,12 +30,14 @@ import type { TraitStore } from "traits/TraitStore"
 import * as Model from "./model.ts"
 
 type Store = TraitStore["Service"]
-type WriteError = Effect.Error<Store["snapshot"]> | Effect.Error<ReturnType<Store["commit"]>>
+type CommitError = Effect.Error<ReturnType<Store["commit"]>>
+// update and rm read a snapshot before committing; add commits directly.
+type WriteError = Effect.Error<Store["snapshot"]> | CommitError
 // Main exposes add/update/rm directly; head adapts them onto compare-and-swap commits.
 interface StoreApi {
   readonly ls: Store["ls"]
   readonly get: Store["get"]
-  readonly add: (trait: TraitTypes.Trait) => Effect.Effect<void, WriteError>
+  readonly add: (trait: TraitTypes.Trait) => Effect.Effect<void, CommitError>
   readonly update: (trait: TraitTypes.Trait) => Effect.Effect<void, WriteError>
   readonly rm: (names: ReadonlyArray<TraitTypes.TraitName>) => Effect.Effect<void, WriteError>
   readonly refresh?: Store["refresh"] | undefined
@@ -122,9 +124,11 @@ const output = await Effect.runPromise(
             store.commit(
               pipe(
                 snapshot.traits,
-                Array.filterMap(({ trait, version }) =>
-                  names.includes(trait.name)
-                    ? Result.succeed(Store.TraitChange.cases.Remove.make({ traitName: trait.name, version }))
+                Array.filterMap((stored) =>
+                  names.includes(stored.trait.name)
+                    ? Result.succeed(
+                        Store.TraitChange.cases.Remove.make({ traitName: stored.trait.name, version: stored.version })
+                      )
                     : Result.failVoid
                 )
               )
