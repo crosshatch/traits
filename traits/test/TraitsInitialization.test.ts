@@ -116,6 +116,16 @@ for (const fixture of [
         serverInfo: { name: "traits" },
         instructions: expect.stringContaining(`Stale Traits skill: ${staleSkill} differs`)
       })
+      if ("trait" in fixture) {
+        expect(initialized).toMatchObject({
+          instructions: expect.stringMatching(
+            /^Stale Traits skill: [\s\S]*\nUnreadable stored traits: [\s\S]*TraitParseError: Unable to parse 1 of 1/
+          )
+        })
+        expect(initialized).toMatchObject({ instructions: expect.stringContaining(traitPath) })
+      } else {
+        expect(initialized).toMatchObject({ instructions: expect.not.stringContaining("Unreadable stored traits") })
+      }
       yield* Queue.offer(requests, `${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`)
       const listed = yield* request(2, "tools/list")
       expect(listed).toMatchObject({

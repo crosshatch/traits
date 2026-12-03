@@ -14,6 +14,7 @@ import {
   pipe,
   PlatformError,
   Predicate,
+  Record,
   Result,
   Schedule,
   Schema as S,
@@ -58,10 +59,9 @@ export class TraitParseError extends S.TaggedError<TraitParseError>()("TraitPars
               "\n"
             )
           : globalThis.String(cause)
-    const describe = (failure: TraitParseFailure) =>
+    const diagnose = (failure: TraitParseFailure) =>
       Array.join(
         [
-          `- ${failure.path}`,
           S.isSchemaError(failure.cause)
             ? "Does not match the installed Trait schema: an older format, a newer format than this server supports, or invalid field values."
             : "Could not be parsed: inspect the diagnostic for malformed YAML or missing/unterminated frontmatter; this is not a schema migration.",
@@ -69,6 +69,16 @@ export class TraitParseError extends S.TaggedError<TraitParseError>()("TraitPars
         ],
         "\n  "
       )
+    // Files sharing a diagnostic are listed together so store-wide migrations stay readable.
+    const groups = Array.map(
+      Record.toEntries(Array.groupBy(this.failures, diagnose)),
+      ([diagnostic, failures]) =>
+        `${pipe(
+          failures,
+          Array.map((failure) => `- ${failure.path}`),
+          Array.join("\n")
+        )}\n  ${diagnostic}`
+    )
     const storeWideSchemaFailure =
       this.checked > 1 &&
       this.failures.length === this.checked &&
@@ -88,9 +98,40 @@ export class TraitParseError extends S.TaggedError<TraitParseError>()("TraitPars
     | Validate all repaired files against the installed format, then retry the originally blocked operation with its original arguments. Synchronization after file repairs is automatic; a server restart is needed only after updating the traits package.
     | No automatic migration has occurred. The original operation failed; do not treat it as successful or claim a completed check until the retry succeeds.
     `)
-    return `${summary}\n${pipe(this.failures, Array.map(describe), Array.join("\n"))}\n\n${skew}${String.trimStart(recovery)}`
+    return `${summary}\n${Array.join(groups, "\n")}\n\n${skew}${String.trimStart(recovery)}`
   }
 }
+
+/** Parses every stored trait file without indexing, so the server can report repairs before any tool call. */
+export const scan = Effect.fn("TraitStore.scan")(function* (traitsDirectory: string) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const entries = yield* fs.readDirectory(traitsDirectory)
+  const files = yield* pipe(
+    entries,
+    Array.filter(String.endsWith(".md")),
+    Array.sort(String.Order),
+    Array.map((name) => path.join(traitsDirectory, name)),
+    Effect.filter((file) => Effect.map(fs.stat(file), (info) => info.type === "File"), { concurrency: "unbounded" })
+  )
+  const failures = yield* Effect.forEach(
+    files,
+    (file) =>
+      fs.readFileString(file).pipe(
+        Effect.flatMap((text) => Effect.result(Trait.parse(text, file))),
+        Effect.map(
+          flow(
+            Result.getFailure,
+            Option.map((cause): TraitParseFailure => ({ path: file, cause }))
+          )
+        )
+      ),
+    { concurrency: "unbounded" }
+  ).pipe(Effect.map(Array.getSomes))
+  return Array.isArrayNonEmpty(failures)
+    ? Option.some(TraitParseError.make({ failures, checked: files.length }))
+    : Option.none<TraitParseError>()
+})
 
 export class TraitNotFoundError extends S.TaggedError<TraitNotFoundError>()("TraitNotFoundError", {
   traitName: Trait.TraitName

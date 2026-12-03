@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm"
-import { Cause, Clock, ConfigProvider, Effect, Exit, Layer, Logger, Option, Path, String } from "effect"
+import { Array, Cause, Clock, ConfigProvider, Effect, Exit, Layer, Logger, Option, Path, String } from "effect"
 import { McpProtocol, McpServer } from "effect/ai"
 import { Command } from "effect/cli"
 import { SecureRandom } from "effect/crypto"
@@ -42,15 +42,28 @@ const instructions = String.stripMargin(`
   | Markdown synchronization is automatic; no manual refresh or server restart is needed after repairs.
   `)
 
+const unreadableTraitsInstructions = (error: TraitStore.TraitParseError) =>
+  String.stripMargin(`
+  | Unreadable stored traits: the startup check could not parse trait files, so check_traits and derive_trait will fail with TraitParseError until they are repaired. Before other trait work, tell the developer and offer recovery as the diagnostic below describes. No operation has been blocked yet: after repairs, call check_traits with an empty include list to confirm the store parses.
+  | ${error._tag}: ${error.message}
+  `)
+
 const server = Effect.gen(function* () {
-  const { projectRoot } = yield* ProjectPaths.ProjectPaths
-  // A failed skill check must not prevent the server from starting.
+  const { projectRoot, traitsDirectory } = yield* ProjectPaths.ProjectPaths
+  // Failed startup checks must not prevent the server from starting.
   const skillInstructions = yield* Skill.check(projectRoot).pipe(
     Effect.map(Option.flatMap(Skill.staleInstructions)),
     Effect.catchCause((cause) =>
       Effect.as(Effect.logWarning("Unable to check installed Traits skills.", cause), Option.none<string>())
     )
   )
+  const storeInstructions = yield* TraitStore.scan(traitsDirectory).pipe(
+    Effect.map(Option.map(unreadableTraitsInstructions)),
+    Effect.catchCause((cause) =>
+      Effect.as(Effect.logWarning("Unable to check stored traits.", cause), Option.none<string>())
+    )
+  )
+  const notices = Array.getSomes([skillInstructions, storeInstructions])
   return McpServer.layerStdio({
     name: "traits",
     version: PackageJson.version,
@@ -62,10 +75,7 @@ const server = Effect.gen(function* () {
       Layer.provide(TraitsConfigProvider.layer),
       Layer.catchCause(ConfigurationError.layer)
     ),
-    instructions: Option.match(skillInstructions, {
-      onNone: () => instructions,
-      onSome: (stale) => `${String.trim(stale)}\n${instructions}`
-    })
+    instructions: Array.join([...Array.map(notices, String.trim), instructions], "\n")
   })
 }).pipe(
   Layer.unwrap,

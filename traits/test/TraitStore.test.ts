@@ -8,6 +8,7 @@ import {
   Fiber,
   FileSystem,
   Layer,
+  Option,
   Path,
   pipe,
   PlatformError,
@@ -17,6 +18,7 @@ import {
   Semaphore,
   identity,
   Stream,
+  String,
   Struct
 } from "effect"
 import { DecisionModel, LanguageModel } from "effect/ai"
@@ -425,6 +427,16 @@ it.effect(
         failures: [{ path: path.join(dir, "first.md") }, { path: path.join(dir, "second.md") }]
       })
       expect(partial.message).not.toContain("Every trait file read failed")
+      // Identical diagnostics are listed once beneath every file they apply to.
+      expect(partial.message).toContain(
+        `- ${path.join(dir, "first.md")}\n- ${path.join(dir, "second.md")}\n  Does not match`
+      )
+      expect(pipe(partial.message, String.split("Does not match the installed Trait schema"))).toHaveLength(2)
+      const scanned = yield* TraitStore.scan(dir)
+      expect(Option.getOrThrow(scanned)).toMatchObject({
+        checked: 3,
+        failures: [{ path: path.join(dir, "first.md") }, { path: path.join(dir, "second.md") }]
+      })
       yield* fs.remove(path.join(dir, "valid.md"))
       yield* store.refresh.pipe(Effect.ignore)
       const all = yield* store.ls.pipe(Effect.flip)

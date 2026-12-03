@@ -19,6 +19,8 @@ it.effect(
       expect(result.failure._tag).toBe("ToolExecutionError")
       expect(result.failure.details).toContain("example.md")
       expect(result.failure.details).toContain("Recovery requires developer consent")
+      expect(result.failure.details).toMatch(/^TraitParseError: /)
+      expect(result.failure.details).not.toMatch(/^\s+at /m)
     }
     const interrupted = yield* Effect.interrupt.pipe(protect, Effect.exit)
     expect(Exit.isFailure(interrupted)).toBe(true)
