@@ -124,7 +124,9 @@ configured. Install the Traits package's bundled skill
 agent actually discovers—for example, `.agents/skills/traits/SKILL.md` for
 OpenCode or `.claude/skills/traits/SKILL.md` for Claude Code. For other agents,
 consult their current documentation and project configuration rather than
-assuming a shared path. Preserve customizations and avoid duplicate copies.
+assuming a shared path. Avoid duplicate copies. The skill is generated and marked
+`<!-- DO NOT EDIT BY HAND -->`: put project-specific guidance in traits or the
+project's agent instructions rather than in the skill.
 
 Prefer native dependency-linked skills when the package manager supports them,
 ensuring its targets include the current agent's skill directory. Otherwise use
@@ -140,7 +142,10 @@ npx --yes skills add ./node_modules/traits --skill traits --agent claude-code
 
 Adapt the package runner, source path, and agent name to the project. Do not
 pass the skills CLI's `--yes` flag before reviewing any overwrite plan with the
-user. Its installation is a snapshot; rerun after updating Traits.
+user. Its installation is a snapshot. When the MCP server starts, it compares
+the skill in `.agents/skills`, `.claude/skills`, and `.opencode/skills` with the
+skill packaged in the installed Traits version. If a copy differs, the server
+instructions ask the agent to replace it with the packaged file.
 
 ### 6. Connect and verify
 
@@ -227,13 +232,14 @@ repaired; previously indexed rows are retained when reconciliation fails.
 
 ### Stored trait parsing fails
 
-If a stored trait cannot be parsed, tools return `TraitParseError` with the file
-path and original diagnostic instead of stopping the server. Update all stored
-traits only after obtaining repair consent. Inspect the installed package's
-`Trait` schema and `serialize` format, preserving the rules and metadata.
-Validate the repaired files and retry; synchronization is automatic and no
-server restart is needed. A failed check is not a clean review, and no automatic
-migration is performed.
+If stored traits cannot be parsed, tools return one `TraitParseError` listing
+every failing file with its diagnostic, instead of stopping the server. It
+includes the installed Traits version and the installed trait format as JSON
+Schema. If the files use a newer format than the installed server supports,
+update Traits and restart the server rather than rewriting them. Otherwise,
+repair the files only after obtaining consent, preserving the rules and
+metadata, then retry; synchronization is automatic. A failed check is not a
+clean review, and no automatic migration is performed.
 
 ### Reconciliation fails after approval
 

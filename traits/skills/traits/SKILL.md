@@ -10,6 +10,8 @@ description: >-
   generating or editing TypeScript files, and before committing them.
 ---
 
+<!-- DO NOT EDIT BY HAND -->
+
 # Traits
 
 Use the connected server's `derive_trait` and `check_traits` tools to capture

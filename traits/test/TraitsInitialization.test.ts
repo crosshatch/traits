@@ -67,6 +67,9 @@ for (const fixture of [
         yield* fs.writeFileString(traitPath, fixture.trait)
       }
       if (fixture.name === "unreadable environment") yield* fs.makeDirectory(path.join(cwd, ".env"))
+      const staleSkill = path.join(projectRoot, ".claude", "skills", "traits", "SKILL.md")
+      yield* fs.makeDirectory(path.dirname(staleSkill), { recursive: true })
+      yield* fs.writeFileString(staleSkill, "---\nname: traits\n---\nOutdated guidance.\n")
       const requests = yield* Queue.unbounded<string>()
       const responses = yield* Queue.unbounded<string>()
       const child = yield* spawner.spawn(
@@ -109,7 +112,10 @@ for (const fixture of [
         capabilities: {},
         clientInfo: { name: "test", version: "1" }
       })
-      expect(initialized).toMatchObject({ serverInfo: { name: "traits" } })
+      expect(initialized).toMatchObject({
+        serverInfo: { name: "traits" },
+        instructions: expect.stringContaining(`Stale Traits skill: ${staleSkill} differs`)
+      })
       yield* Queue.offer(requests, `${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`)
       const listed = yield* request(2, "tools/list")
       expect(listed).toMatchObject({

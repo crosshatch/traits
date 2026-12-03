@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm"
-import { Cause, Clock, ConfigProvider, Effect, Exit, Layer, Logger, Path, String } from "effect"
+import { Cause, Clock, ConfigProvider, Effect, Exit, Layer, Logger, Option, Path, String } from "effect"
 import { McpProtocol, McpServer } from "effect/ai"
 import { Command } from "effect/cli"
 import { SecureRandom } from "effect/crypto"
@@ -8,6 +8,7 @@ import { FetchHttpClient } from "effect/http"
 import { OtlpLogger, OtlpSerialization, OtlpTracer } from "effect/observability"
 
 import * as Capture from "../_util/Capture.ts"
+import * as Skill from "../_util/Skill.ts"
 import PackageJson from "../package.json" with { type: "json" }
 import * as ProjectPaths from "../ProjectPaths.ts"
 import { serve as serveReflection } from "../reflection/serve.ts"
@@ -24,18 +25,7 @@ import * as TraitWriteLock from "../TraitWriteLock.ts"
 
 const resource = { serviceName: "traits", serviceVersion: PackageJson.version }
 
-const server = McpServer.layerStdio({
-  name: "traits",
-  version: PackageJson.version,
-  protocols: [McpProtocol.v2025_11_25],
-  registrations: toolkit.pipe(
-    Layer.provide(TraitStore.layer),
-    Layer.provide([TraitIndex.layer, TraitWriteLock.layer]),
-    Layer.provide(TraitsConfig.layer),
-    Layer.provide(TraitsConfigProvider.layer),
-    Layer.catchCause(ConfigurationError.layer)
-  ),
-  instructions: String.stripMargin(`
+const instructions = String.stripMargin(`
   | Traits capture durable, domain-neutral preferences. Proactively identifying capture opportunities is a primary responsibility in every conversation, not only when the user frames a message as a correction. Before every final response, review all user messages in the task, across turns, for reusable guidance not yet captured: ${Capture.triggers}. Call derive_trait once per independent rule. Do not require the words "always" or "trait". Err on the side of proposing; skip only clearly one-off decisions, transient facts, or preferences whose complete rule and scope are verified as already covered by traits you have read. If coverage is uncertain, call derive_trait with the specific rule or a complete clarification and let the tool assess coverage; related broad guidance or a combination of general traits is not sufficient reason to skip. Apply and review requested edits first, then return to preference capture before the final response. Merely considering capture, mentioning a possible trait, or completing code checks does not complete this separate responsibility. Code-edit approval alone does not authorize saving a trait.
   | ${Capture.generalization}. A trait that would only ever match the exchange it was derived from is not useful.
   | Author concise, independently applicable traits without losing requirements, exceptions, or useful examples. The unique descriptive kebab-case name (no redundant trait- prefix) is the canonical identity, not a separate id or path. Files live at .agents/traits/<name>.md; use exact names in traitNames and ignore directives and update references after renaming. Frontmatter contains name, purpose, and optional subject and assertion; the optional Markdown body holds supporting content. Do not add arbitrary metadata or a separate guidance field.
@@ -51,7 +41,34 @@ const server = McpServer.layerStdio({
   | On TraitParseError, offer repair through the interactive question UI before editing; if declined, leave files unchanged. After approval, follow the complete recovery instructions in the diagnostic, preserving meaningful content and asking about ambiguous repairs. Validate the affected store and retry the original operation with its original arguments; only a successful retry completes it. This recovery procedure is not a trait to save.
   | Markdown synchronization is automatic; no manual refresh or server restart is needed after repairs.
   `)
+
+const server = Effect.gen(function* () {
+  const { projectRoot } = yield* ProjectPaths.ProjectPaths
+  // A failed skill check must not prevent the server from starting.
+  const skillInstructions = yield* Skill.check(projectRoot).pipe(
+    Effect.map(Option.flatMap(Skill.staleInstructions)),
+    Effect.catchCause((cause) =>
+      Effect.as(Effect.logWarning("Unable to check installed Traits skills.", cause), Option.none<string>())
+    )
+  )
+  return McpServer.layerStdio({
+    name: "traits",
+    version: PackageJson.version,
+    protocols: [McpProtocol.v2025_11_25],
+    registrations: toolkit.pipe(
+      Layer.provide(TraitStore.layer),
+      Layer.provide([TraitIndex.layer, TraitWriteLock.layer]),
+      Layer.provide(TraitsConfig.layer),
+      Layer.provide(TraitsConfigProvider.layer),
+      Layer.catchCause(ConfigurationError.layer)
+    ),
+    instructions: Option.match(skillInstructions, {
+      onNone: () => instructions,
+      onSome: (stale) => `${String.trim(stale)}\n${instructions}`
+    })
+  })
 }).pipe(
+  Layer.unwrap,
   Layer.provide(ProjectPaths.layer),
   Layer.launch,
   Effect.withSpan("traits.server"),
