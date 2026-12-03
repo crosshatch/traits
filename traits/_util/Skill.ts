@@ -38,11 +38,22 @@ export const check = Effect.fn("Skill.check")(function* (projectRoot: string) {
   return Option.some<SkillStatus>({ packaged, stale })
 })
 
+/** Replaces each stale installed copy with an exact copy of the packaged skill and returns the paths it updated. */
+export const sync = Effect.fn("Skill.sync")(function* (projectRoot: string) {
+  const fs = yield* FileSystem.FileSystem
+  const status = yield* check(projectRoot)
+  if (Option.isNone(status)) return Option.none<ReadonlyArray<string>>()
+  const { packaged, stale } = status.value
+  // Removing first replaces a stale symlink itself instead of writing through it to its target.
+  yield* Effect.forEach(stale, (file) => fs.remove(file).pipe(Effect.andThen(fs.copyFile(packaged, file))))
+  return Option.some(stale)
+})
+
 export const staleInstructions = (status: SkillStatus): Option.Option<string> =>
   Array.isReadonlyArrayNonEmpty(status.stale)
     ? Option.some(
         String.stripMargin(`
-        | Stale Traits skill: ${pipe(status.stale, Array.join(", "))} ${status.stale.length === 1 ? "differs" : "differ"} from the skill packaged with this server (traits ${PackageJson.version}). Before other work, replace each listed SKILL.md with an exact copy of ${status.packaged}. Installed copies are generated and marked DO NOT EDIT BY HAND; outdated guidance conflicts with this server's tools. Rerunning the package manager or skills CLI installation that created a copy is equivalent. Tell the user the skill was updated, and reload skills if the agent caches them.
+        | Stale Traits skill: ${pipe(status.stale, Array.join(", "))} ${status.stale.length === 1 ? "differs" : "differ"} from the skill packaged with this server (traits ${PackageJson.version}). Before other work, replace each listed SKILL.md with an exact copy of ${status.packaged}. Installed copies are generated and marked DO NOT EDIT BY HAND; outdated guidance conflicts with this server's tools. Running "traits sync-skill" with the project's package runner, or rerunning the package manager or skills CLI installation that created a copy, is equivalent. Tell the user the skill was updated, and reload skills if the agent caches them.
         `)
       )
     : Option.none()

@@ -145,7 +145,13 @@ pass the skills CLI's `--yes` flag before reviewing any overwrite plan with the
 user. Its installation is a snapshot. When the MCP server starts, it compares
 the skill in `.agents/skills`, `.claude/skills`, and `.opencode/skills` with the
 skill packaged in the installed Traits version. If a copy differs, the server
-instructions ask the agent to replace it with the packaged file.
+instructions ask the agent to replace it with the packaged file, which
+`traits sync-skill` also does.
+
+The launcher installs the project's dependencies, with the project's package
+manager and writing only to stderr, before the server starts. The first start
+after an upgrade can therefore exceed an agent's startup timeout. Run the
+install once beforehand or raise the timeout, for example 120 seconds.
 
 ### 6. Connect and verify
 
@@ -238,8 +244,11 @@ includes the installed Traits version and the installed trait format as JSON
 Schema. If the files use a newer format than the installed server supports,
 update Traits and restart the server rather than rewriting them. Otherwise,
 repair the files only after obtaining consent, preserving the rules and
-metadata, then retry; synchronization is automatic. A failed check is not a
-clean review, and no automatic migration is performed.
+metadata, then retry; synchronization is automatic. For files in the older
+`requirement`/`applicability` format, `traits migrate --dry-run` previews and
+`traits migrate` applies a deterministic, rerunnable rewrite; repair any file it
+skips by hand. A failed check is not a clean review, and nothing is migrated
+without consent.
 
 ### Reconciliation fails after approval
 

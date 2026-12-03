@@ -46,6 +46,31 @@ violation locations.
 
 No findings returns empty `traits` and `files` for the checked selection.
 
+## Upgrading
+
+Traits files now use `subject`, `assertion`, `purpose`, and an optional Markdown
+body. Files written in the older format fail to parse until they are migrated:
+
+| Older field                        | Now                   |
+| ---------------------------------- | --------------------- |
+| `requirement`                      | `assertion`           |
+| `applicability`                    | appended to `subject` |
+| Markdown body (formerly `context`) | unchanged             |
+
+```sh
+npx traits migrate --dry-run   # preview
+npx traits migrate             # rewrite files; safe to rerun
+npx traits sync-skill          # refresh installed skill copies
+```
+
+`migrate` leaves current files alone and skips, with a reason, any file it
+cannot map faithfully, such as a merged subject over 500 characters. Review the
+wording of merged subjects, then restart your agent's MCP server.
+
+The first start after an upgrade installs your project's dependencies before the
+server answers, which can take longer than your agent's startup timeout. Run
+your package manager's install once beforehand, or raise the timeout.
+
 ## License
 
 [Apache-2.0](https://github.com/crosshatch/traits/blob/main/LICENSE)

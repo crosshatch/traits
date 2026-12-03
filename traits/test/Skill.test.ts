@@ -33,6 +33,26 @@ it.effect(
 )
 
 it.effect(
+  "replaces stale installed copies with the packaged skill",
+  Effect.fn("test.Skill.sync")(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: "traits-skill-sync-" }).pipe(Effect.flatMap(fs.realPath))
+    const packaged = path.resolve(import.meta.dirname, "../skills/traits/SKILL.md")
+    const stale = path.join(root, ".claude/skills/traits/SKILL.md")
+    yield* fs.makeDirectory(path.dirname(stale), { recursive: true })
+    yield* fs.writeFileString(stale, "---\nname: traits\n---\nOutdated guidance.\n")
+    const updated = yield* Skill.sync(root)
+    expect(updated).toEqual(Option.some([stale]))
+    const installed = yield* fs.readFileString(stale)
+    const expected = yield* fs.readFileString(packaged)
+    expect(installed).toBe(expected)
+    const repeated = yield* Skill.sync(root)
+    expect(repeated).toEqual(Option.some([]))
+  }, Effect.provide(NodeServices.layer))
+)
+
+it.effect(
   "marks the packaged skill as generated",
   Effect.fn("test.Skill.marker")(function* () {
     const fs = yield* FileSystem.FileSystem
