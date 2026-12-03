@@ -1,14 +1,13 @@
 ---
 name: schema-decoding-defaults-for-configuration
-purpose: Establish configuration defaults once at decoding so consumers can rely on a consistent resolved value.
-subject: Schema-backed configuration with optional defaults.
-requirement: For schema-decoded configuration, express optional-field defaults
+subject: Schema-backed configuration with optional defaults in TypeScript or TSX.
+assertion: For schema-decoded configuration, express optional-field defaults
   with Effect Schema decoding defaults rather than fallback expressions at
   consumption sites. Decode imported configuration with S.decodeUnknownEffect,
   and expose the schema’s Encoded type for caller-authored configuration so
   defaulted fields remain optional.
-applicability: |-
-  File types or languages: text/typescript, text/tsx.
+purpose: Establish configuration defaults once at decoding so consumers can rely
+  on a consistent resolved value.
 ---
 ```diff
 -const limit = config.limit ?? 10

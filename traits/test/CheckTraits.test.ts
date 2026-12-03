@@ -16,10 +16,9 @@ const aiUrl = new URL("../../node_modules/effect/dist/ai/index.js", import.meta.
 
 const trait = Trait.Trait.make({
   name: Trait.TraitName.make("flag-everything"),
-  subject: "Any source.",
-  requirement: "Flag every file.",
-  purpose: "Make every checked file appear in the report.",
-  applicability: "All files."
+  subject: Trait.TraitSubject.make("Any source file."),
+  assertion: Trait.TraitAssertion.make("Flag every file."),
+  purpose: Trait.TraitPurpose.make("Make every checked file appear in the report.")
 })
 
 it.effect(

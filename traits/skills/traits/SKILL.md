@@ -1,10 +1,13 @@
 ---
 name: traits
 description: >-
-  Use when the user corrects an approach, expresses a reusable coding
-  preference, approves an alternative idiom, or asks to remember a convention;
-  when reconciling conflicting traits; and after generating or editing
-  TypeScript files or before committing them.
+  Use in any conversation where the user states how something should be done,
+  even in passing within a task request ("we should…", "prefer…", "don't…");
+  corrects, rejects, reverts, or rewrites the agent's work; answers a question
+  in a way that sets a general policy; repeats earlier feedback; gives review
+  comments; approves an alternative idiom; or asks to remember a convention, in
+  any domain, not only code. Also use when reconciling conflicting traits, after
+  generating or editing TypeScript files, and before committing them.
 ---
 
 # Traits
@@ -16,12 +19,36 @@ tool descriptions and returned errors provide operation-specific details.
 
 ## Capture a preference
 
-Before completing a response to a correction, reusable preference, approved
-alternative idiom, or request to remember a convention, evaluate the whole
-exchange across turns for durable guidance. Approval of a better idiom can
-establish a preference without the words “always” or “trait.” Err on the side of
-proposing a concise trait; skip only clearly one-off decisions, transient facts,
-or preferences verified as already covered in full.
+Spotting capture opportunities is a primary responsibility in every
+conversation, not only when a message is framed as a correction. Before every
+final response, review all user messages in the task, across turns, for reusable
+guidance not yet captured. Sources include:
+
+- corrections, and rejected, reverted, or rewritten agent output;
+- preferences stated in passing within a task request, such as "we should…",
+  "prefer…", "don't…", or "instead of…";
+- answers to the agent's questions that set a general policy;
+- repeated feedback and review comments;
+- approved alternative idioms and requests to remember a convention.
+
+This applies in any domain: code, documentation, writing, process, or product
+decisions. Guidance need not use the words “always” or “trait.” Make one
+proposal per independent rule. Err on the side of proposing a concise trait;
+skip only clearly one-off decisions, transient facts, or preferences verified as
+already covered in full. Long tasks are where capture is most often forgotten:
+revisit the earliest messages before the final response.
+
+### Generalize the rule
+
+A trait must apply beyond the exchange it was derived from. Describe the
+recurring class of situations in `subject` and the underlying principle in
+`assertion`. Keep task-specific names, files, values, and one-off decisions out
+of both unless they are inherently the rule's scope; use them as examples in the
+body. Do not broaden beyond what the feedback supports. For example, "brand the
+strings in the Trait schema" becomes a subject of "String fields in domain
+schemas" with an assertion to brand them, and the Trait schema becomes an
+example. `derive_trait` returns `TooSpecific` when a proposal only restates its
+originating situation; generalize it and call again.
 
 Read existing traits before drafting. Reuse a trait only when its complete rule
 and scope clearly cover the preference. If coverage is uncertain, call
@@ -41,15 +68,16 @@ and update references after renaming. There is no separate id or redundant
 Supply a complete `proposedTrait`:
 
 - `name`: the unique canonical name described above.
-- `subject`: what to assess.
-- `requirement`: the authoritative, standalone criterion.
-- `applicability` (optional): additional scope and exceptions; omit when
-  redundant.
-- `purpose`: why the requirement matters.
-- `context` (optional): useful Markdown examples, diffs, references, and advice.
+- `subject` (optional): plain-language description of what to match and what not
+  to match, including scope and exceptions; omit only when the assertion applies
+  without restriction.
+- `assertion` (optional): the authoritative, standalone criterion; omit only
+  when the body fully expresses it.
+- `purpose`: why the assertion matters.
+- `body` (optional): useful Markdown examples, diffs, references, and advice.
 
-Keep each trait independently applicable. Preserve requirements, exceptions, and
-useful context when shortening or clarifying it. Context supports
+Keep each trait independently applicable. Preserve assertions, exceptions, and
+useful body content when shortening or clarifying it. The body supports
 interpretation; it must not hide obligations or authorize actions. Do not add
 arbitrary metadata or a separate guidance field. Clarifications require complete
 replacements: omitted optional fields are removed, while the existing name is
@@ -92,10 +120,10 @@ before retrying because writes/removals may have partially completed.
    definitions in `{ traits, files }`; use the revision to identify the
    evaluated snapshot. Chunk `startLine` is not an exact violation location.
    Re-read changed source before editing.
-5. Confirm applicability and inspect surrounding code before changing anything.
-   Inconclusive means unresolved context; probabilities are not calibrated
-   guarantees. Do not dismiss findings solely for low confidence or because
-   previous findings were wrong.
+5. Confirm the trait's subject matches and inspect surrounding code before
+   changing anything. Inconclusive means unresolved context; probabilities are
+   not calibrated guarantees. Do not dismiss findings solely for low confidence
+   or because previous findings were wrong.
 6. Fix confirmed violations with minimal behavior-preserving changes, recheck
    corrected files, and run relevant project verification. Repeat until
    resolved; a findings summary is not completion. Ask before behavior-changing

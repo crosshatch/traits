@@ -14,6 +14,7 @@
     "*.ts",
     "!vite.config.ts",
     "_util/**/*.ts",
+    "Trait/**/*.ts",
     "commands/**/*.ts",
     "skills/**/*.md",
     "tables/**/*.ts",

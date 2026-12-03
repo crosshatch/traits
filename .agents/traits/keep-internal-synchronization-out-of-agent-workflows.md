@@ -1,7 +1,7 @@
 ---
 name: keep-internal-synchronization-out-of-agent-workflows
 subject: Model-facing tools and workflows involving derived internal state.
-requirement: Keep routine synchronization and invalidation of derived internal
+assertion: Keep routine synchronization and invalidation of derived internal
   state automatic rather than requiring the agent to invoke maintenance tools
   between normal operations. Expose manual maintenance controls only when they
   serve a genuine user-facing task or necessary recovery action.

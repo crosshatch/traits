@@ -10,24 +10,46 @@ import * as TraitStore from "../TraitStore.ts"
 const name = Trait.TraitName.make("indentation")
 const original = Trait.Trait.make({
   name,
-  subject: "Code indentation.",
-  requirement: "Use tabs for indentation.",
-  purpose: "Keep indentation consistent."
+  subject: Trait.TraitSubject.make("Code indentation."),
+  assertion: Trait.TraitAssertion.make("Use tabs for indentation."),
+  purpose: Trait.TraitPurpose.make("Keep indentation consistent.")
 })
-const proposedTrait = Trait.Trait.make({ ...original, requirement: "Use two spaces for indentation." })
+const proposedTrait = Trait.Trait.make({
+  ...original,
+  assertion: Trait.TraitAssertion.make("Use two spaces for indentation.")
+})
 
 const harness = Effect.fn("test.harness")(function* (options: {
   readonly responseText?: string | undefined
   readonly unaffected?: Trait.Trait | undefined
   readonly relationships: Readonly<Record<Trait.TraitName, "distinct" | "clarification" | "conflict">>
+  readonly generality?: "reusable" | "situation-specific" | undefined
 }) {
   const stored = new Map([[original.name, original]])
   if (options.unaffected !== undefined) stored.set(options.unaffected.name, options.unaffected)
   const mutations: Array<string> = []
   const requests: Array<LanguageModel.ProviderOptions> = []
   const comparisons: Array<DecisionModel.ProviderOptions> = []
+  const generalityChecks: Array<DecisionModel.ProviderOptions> = []
   const decisionModel = yield* DecisionModel.make({
     decide: Effect.fnUntraced(function* (request) {
+      if (Predicate.hasProperty(request.decisions, "generality")) {
+        generalityChecks.push(request)
+        const label = options.generality ?? "reusable"
+        return {
+          answers: {
+            generality: {
+              _tag: "Classify",
+              label,
+              probabilities: {
+                reusable: label === "reusable" ? 1 : 0,
+                "situation-specific": label === "reusable" ? 0 : 1
+              }
+            }
+          },
+          usage: { inputTokens: 0, outputTokens: 0 }
+        }
+      }
       let label = "atomic"
       let labels = ["atomic", "decomposable"]
       if (Predicate.hasProperty(request.state, "trait")) {
@@ -135,8 +157,42 @@ const harness = Effect.fn("test.harness")(function* (options: {
       }
     })
   )
-  return { stored, mutations, requests, comparisons, control, layer }
+  return { stored, mutations, requests, comparisons, generalityChecks, control, layer }
 })
+
+it.effect(
+  "returns generalization guidance without comparing or writing when a proposal is situation-specific",
+  Effect.fnUntraced(function* () {
+    const test = yield* harness({ relationships: { [name]: "distinct" }, generality: "situation-specific" })
+    const proposal = Trait.Trait.make({ ...proposedTrait, name: Trait.TraitName.make("new-proposal") })
+    for (const approved of [undefined, true]) {
+      const result = yield* derive({ proposedTrait: proposal, approved }).pipe(Effect.provide(test.layer))
+      expect(result).toMatchObject({
+        _tag: "TooSpecific",
+        instructions: expect.stringContaining("recurring class of situations")
+      })
+    }
+    expect(test.comparisons).toEqual([])
+    expect(test.mutations).toEqual([])
+    expect(test.generalityChecks).toHaveLength(2)
+  })
+)
+
+it.effect(
+  "checks generality once per pending proposal and reminds about uncaptured guidance after saving",
+  Effect.fnUntraced(function* () {
+    const test = yield* harness({ relationships: { [name]: "distinct" } })
+    const proposal = Trait.Trait.make({ ...proposedTrait, name: Trait.TraitName.make("new-proposal") })
+    const pending = yield* derive({ proposedTrait: proposal }).pipe(Effect.provide(test.layer))
+    expect(pending._tag).toBe("ApprovalRequired")
+    const saved = yield* derive({ proposedTrait: proposal, approved: true }).pipe(Effect.provide(test.layer))
+    expect(saved).toMatchObject({
+      _tag: "Created",
+      instructions: expect.stringContaining("reusable guidance not yet captured")
+    })
+    expect(test.generalityChecks).toHaveLength(1)
+  })
+)
 
 it.effect(
   "preserves approved actions while reassessing after an unrelated save",
@@ -211,7 +267,7 @@ it.effect(
       const proposal = Trait.Trait.make({ ...proposedTrait, name: Trait.TraitName.make("new-proposal") })
       const pending = yield* derive({ proposedTrait: proposal }).pipe(Effect.provide(test.layer))
       expect(pending._tag).toBe("ApprovalRequired")
-      test.stored.set(name, Trait.Trait.make({ ...original, context: "Changed target." }))
+      test.stored.set(name, Trait.Trait.make({ ...original, body: Trait.TraitBody.make("Changed target.") }))
       relationships[name] = relationship
       const changed = yield* derive({ proposedTrait: proposal, approved: true }).pipe(Effect.provide(test.layer))
       expect(changed._tag).toBe("ApprovalRequired")
@@ -230,9 +286,11 @@ it.effect(
       expect(first._tag).toBe("ApprovalRequired")
       const before = test.comparisons.length
       if (change === "store")
-        test.stored.set(name, Trait.Trait.make({ ...original, context: "New supporting context." }))
+        test.stored.set(name, Trait.Trait.make({ ...original, body: Trait.TraitBody.make("New supporting context.") }))
       const proposal =
-        change === "proposal" ? Trait.Trait.make({ ...proposedTrait, purpose: "Clarified purpose." }) : proposedTrait
+        change === "proposal"
+          ? Trait.Trait.make({ ...proposedTrait, purpose: Trait.TraitPurpose.make("Clarified purpose.") })
+          : proposedTrait
       const stale = yield* derive({ proposedTrait: proposal, approved: true }).pipe(Effect.provide(test.layer))
       expect(stale._tag).toBe("ApprovalRequired")
       expect(test.comparisons.length).toBeGreaterThan(before)
@@ -251,9 +309,9 @@ it.effect(
     const proposal = Trait.Trait.make({
       ...proposedTrait,
       name: Trait.TraitName.make("state-updates"),
-      applicability: "Editing state in TSX, except generated components.",
-      purpose: "Keep state updates consistent.",
-      context: "Update the state operation.\n\nA supporting example.\n"
+      subject: Trait.TraitSubject.make("State edits in TSX, except in generated components."),
+      purpose: Trait.TraitPurpose.make("Keep state updates consistent."),
+      body: Trait.TraitBody.make("Update the state operation.\n\nA supporting example.\n")
     })
     for (const relationship of ["distinct", "clarification"] as const) {
       const test = yield* harness({ relationships: { [name]: relationship } })
@@ -314,7 +372,7 @@ it.effect(
         "saved trait names",
         "Do not automatically expand this into a repository-wide audit",
         "already reviewed against these exact requirements",
-        "Respect applicability and configured exclusions",
+        "Respect each trait's subject scope and configured exclusions",
         "dependencies, reference repositories, generated output, lockfiles, Git metadata, secrets, .env files, credentials, and binary assets",
         "minimal behavior-preserving edits",
         "rerun check_traits on corrected files, and run relevant verification",
@@ -347,8 +405,8 @@ it.effect(
       name,
       Trait.Trait.make({
         ...original,
-        applicability: "TypeScript, except generated files.",
-        context: "Original context."
+        subject: Trait.TraitSubject.make("Code indentation in TypeScript, except in generated files."),
+        body: Trait.TraitBody.make("Original context.")
       })
     )
     const result = yield* derive({ proposedTrait, approved: true }).pipe(Effect.provide(test.layer))
@@ -362,9 +420,9 @@ it.effect(
       pipe(
         test.stored.values(),
         Array.fromIterable,
-        Array.map((trait) => trait.requirement)
+        Array.map((trait) => trait.assertion)
       )
-    ).toEqual([proposedTrait.requirement])
+    ).toEqual([proposedTrait.assertion])
     expect(test.requests).toHaveLength(1)
     expect(test.requests[0]?.prompt.content[0]).toMatchObject({
       role: "system",
@@ -395,9 +453,9 @@ it.effect(
   Effect.fnUntraced(function* () {
     const unaffected = Trait.Trait.make({
       name: Trait.TraitName.make("unrelated"),
-      subject: "Other artifacts.",
-      requirement: "Keep unrelated requirements.",
-      purpose: "Preserve independent conventions."
+      subject: Trait.TraitSubject.make("Other artifacts."),
+      assertion: Trait.TraitAssertion.make("Keep unrelated requirements."),
+      purpose: Trait.TraitPurpose.make("Preserve independent conventions.")
     })
     for (const names of [
       ["replacement", "replacement"],

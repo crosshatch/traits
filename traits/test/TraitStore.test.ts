@@ -16,13 +16,15 @@ import {
   Schedule,
   Semaphore,
   identity,
-  Stream
+  Stream,
+  Struct
 } from "effect"
 import { DecisionModel, LanguageModel } from "effect/ai"
 import { Digest } from "effect/crypto"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { Reactivity } from "effect/reactivity"
 
+import PackageJson from "../package.json" with { type: "json" }
 import { ProjectPaths } from "../ProjectPaths.ts"
 import { T } from "../tables/index.ts"
 import { T as IndexT } from "../tables/traitIndex/index.ts"
@@ -144,9 +146,9 @@ it.effect(
       }).pipe(Effect.provide(TraitDatabase.layerFile(databaseFile)))
       const trait = Trait.Trait.make({
         name: Trait.TraitName.make("shared-storage"),
-        subject: "Storage.",
-        requirement: "Keep telemetry during index rebuilds.",
-        purpose: "Preserve debugging history."
+        subject: Trait.TraitSubject.make("Storage."),
+        assertion: Trait.TraitAssertion.make("Keep telemetry during index rebuilds."),
+        purpose: Trait.TraitPurpose.make("Preserve debugging history.")
       })
       yield* fs.makeDirectory(directory, { recursive: true })
       yield* fs.writeFileString(path.join(directory, "shared-storage.md"), Trait.serialize(trait))
@@ -154,7 +156,7 @@ it.effect(
         const store = yield* TraitStore.TraitStore
         const indexed = yield* store.ls
         expect(indexed).toEqual([trait])
-        const updated = Trait.Trait.make({ ...trait, requirement: "Updated requirement." })
+        const updated = Trait.Trait.make({ ...trait, assertion: Trait.TraitAssertion.make("Updated assertion.") })
         yield* writer(store).update(updated)
         yield* store.refresh
         const listed = yield* store.ls
@@ -189,11 +191,14 @@ it.effect(
       const databaseFile = path.join(root, "traits.sqlite")
       const original = Trait.Trait.make({
         name: Trait.TraitName.make("contended"),
-        subject: "Concurrent writes.",
-        requirement: "Original.",
-        purpose: "Never lose another agent's write."
+        subject: Trait.TraitSubject.make("Concurrent writes."),
+        assertion: Trait.TraitAssertion.make("Original."),
+        purpose: Trait.TraitPurpose.make("Never lose another agent's write.")
       })
-      const concurrent = Trait.Trait.make({ ...original, requirement: "Written by another process." })
+      const concurrent = Trait.Trait.make({
+        ...original,
+        assertion: Trait.TraitAssertion.make("Written by another process.")
+      })
       const file = path.join(directory, `${original.name}.md`)
       yield* fs.makeDirectory(directory, { recursive: true })
       yield* fs.writeFileString(file, Trait.serialize(original))
@@ -217,7 +222,7 @@ it.effect(
         const result = yield* store
           .commit([
             TraitStore.TraitChange.cases.Put.make({
-              trait: Trait.Trait.make({ ...original, requirement: "Written here." }),
+              trait: Trait.Trait.make({ ...original, assertion: Trait.TraitAssertion.make("Written here.") }),
               expected: TraitStore.expectation(snapshot, original.name)
             })
           ])
@@ -245,9 +250,9 @@ it.live(
     const register = yield* Deferred.make<void>()
     const trait = Trait.Trait.make({
       name: Trait.TraitName.make("startup"),
-      subject: "Startup.",
-      requirement: "Original.",
-      purpose: "Synchronize once."
+      subject: Trait.TraitSubject.make("Startup."),
+      assertion: Trait.TraitAssertion.make("Original."),
+      purpose: Trait.TraitPurpose.make("Synchronize once.")
     })
     const file = path.join(dir, "startup.md")
     yield* fs.writeFileString(file, Trait.serialize(trait))
@@ -286,7 +291,10 @@ it.live(
       Effect.forkChild
     )
     yield* Deferred.await(requested)
-    const edited = Trait.Trait.make({ ...trait, requirement: "Changed while watcher was offline." })
+    const edited = Trait.Trait.make({
+      ...trait,
+      assertion: Trait.TraitAssertion.make("Changed while watcher was offline.")
+    })
     yield* fs.writeFileString(file, Trait.serialize(edited))
     yield* Deferred.succeed(register, undefined)
     const indexed = yield* Fiber.join(opening)
@@ -331,9 +339,9 @@ it.effect(
     const dir = yield* fs.makeTempDirectoryScoped({ prefix: "traits-parse-" })
     const trait = Trait.Trait.make({
       name: Trait.TraitName.make("old-format"),
-      subject: "Stored policies.",
-      requirement: "Preserve this rule.",
-      purpose: "Preserve stored intent."
+      subject: Trait.TraitSubject.make("Stored policies."),
+      assertion: Trait.TraitAssertion.make("Preserve this rule."),
+      purpose: Trait.TraitPurpose.make("Preserve stored intent.")
     })
     const file = path.join(dir, "old-format.md")
     yield* Effect.gen(function* () {
@@ -342,12 +350,12 @@ it.effect(
         {
           text: "---\nname: old-format\n---\nPreserve this rule.",
           tag: "SchemaError",
-          diagnostic: "does not match the installed Trait schema"
+          diagnostic: "Does not match the installed Trait schema"
         },
         {
           text: "---\nname: [\n---\nPreserve this rule.",
           tag: "InvalidYamlError",
-          diagnostic: "do not assume this is a schema migration"
+          diagnostic: "this is not a schema migration"
         }
       ]) {
         yield* fs.writeFileString(file, fixture.text)
@@ -363,21 +371,25 @@ it.effect(
           if (Result.isFailure(result)) {
             expect(result.failure).toMatchObject({
               _tag: "TraitParseError",
-              path: file,
-              cause: { _tag: fixture.tag },
+              failures: [{ path: file, cause: { _tag: fixture.tag } }],
+              checked: 1,
               message: expect.stringContaining(fixture.diagnostic)
             })
             const { message } = result.failure
             for (const instruction of [
+              `Installed traits version: ${PackageJson.version}`,
+              "Check for version skew before migrating",
+              "update the traits package and restart the MCP server",
               "Ask the developer:",
               "Do not change files before approval",
               "If declined, leave files unchanged",
-              "inspect the entire affected trait store",
-              "authoritative requirements, applicability, exceptions, examples",
+              "repair every failing file listed above",
+              "authoritative assertions, scope, exceptions, examples",
               "ask a focused question",
-              "Validate all files",
+              '"required":["name","purpose"]',
+              "Validate all repaired files",
               "original arguments",
-              "A server restart is not necessary",
+              "Synchronization after file repairs is automatic",
               "original operation failed"
             ])
               expect(message).toContain(instruction)
@@ -391,6 +403,38 @@ it.effect(
 )
 
 it.effect(
+  "reports every unparseable trait at once and flags store-wide schema failures as possible version skew",
+  Effect.fn("test.TraitStore.parseErrors")(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const dir = yield* fs.makeTempDirectoryScoped({ prefix: "traits-parse-all-" })
+    const valid = Trait.Trait.make({
+      name: Trait.TraitName.make("valid"),
+      purpose: Trait.TraitPurpose.make("Remain readable.")
+    })
+    const newer = (name: string) => `---\nname: ${name}\npurpose: Remain readable.\nseverity: high\n---\n`
+    yield* fs.writeFileString(path.join(dir, "valid.md"), Trait.serialize(valid))
+    yield* fs.writeFileString(path.join(dir, "first.md"), newer("first"))
+    yield* fs.writeFileString(path.join(dir, "second.md"), newer("second"))
+    yield* Effect.gen(function* () {
+      const store = yield* TraitStore.TraitStore
+      const partial = yield* store.ls.pipe(Effect.flip)
+      expect(partial).toMatchObject({
+        _tag: "TraitParseError",
+        checked: 3,
+        failures: [{ path: path.join(dir, "first.md") }, { path: path.join(dir, "second.md") }]
+      })
+      expect(partial.message).not.toContain("Every trait file read failed")
+      yield* fs.remove(path.join(dir, "valid.md"))
+      yield* store.refresh.pipe(Effect.ignore)
+      const all = yield* store.ls.pipe(Effect.flip)
+      expect(all).toMatchObject({ _tag: "TraitParseError", checked: 2 })
+      expect(all.message).toContain("Every trait file read failed schema validation")
+    }).pipe(Effect.provide(layerStoreLibsql(dir)))
+  }, Effect.provide(NodeServices.layer))
+)
+
+it.effect(
   "stores complete traits by unique name without overwriting duplicates",
   Effect.fn("test.TraitStore")(function* () {
     const fs = yield* FileSystem.FileSystem
@@ -398,18 +442,23 @@ it.effect(
     const dir = yield* fs.makeTempDirectoryScoped({ prefix: "traits-names-" })
     const initial = Trait.Trait.make({
       name: Trait.TraitName.make("test-trait"),
-      subject: "Asynchronous tests.",
-      requirement: "Original",
-      applicability: "In TypeScript and TSX, except when a synchronous framework contract must be preserved.",
-      purpose: "Preserve test lifecycle behavior.",
-      context: "Use the Effect-aware test APIs.\n\nSupporting context.\n\n---\nExample.\n"
+      subject: Trait.TraitSubject.make(
+        "Asynchronous tests in TypeScript and TSX, except where a synchronous framework contract must be preserved."
+      ),
+      assertion: Trait.TraitAssertion.make("Original"),
+      purpose: Trait.TraitPurpose.make("Preserve test lifecycle behavior."),
+      body: Trait.TraitBody.make("Use the Effect-aware test APIs.\n\nSupporting context.\n\n---\nExample.\n")
     })
     yield* Effect.gen(function* () {
       const store = yield* TraitStore.TraitStore
       yield* writer(store).add(initial)
       const loaded = yield* store.get(initial.name)
       expect(loaded).toEqual(initial)
-      const updated = Trait.Trait.make({ ...initial, requirement: "Replacement", context: "Updated context.\n" })
+      const updated = Trait.Trait.make({
+        ...initial,
+        assertion: Trait.TraitAssertion.make("Replacement"),
+        body: Trait.TraitBody.make("Updated context.\n")
+      })
       yield* writer(store).update(updated)
       const reloaded = yield* store.get(initial.name)
       expect(reloaded).toEqual(updated)
@@ -447,12 +496,7 @@ it.effect(
       yield* writer(store).rm([initial.name])
       const afterRename = yield* store.ls
       expect(afterRename).toEqual([renamed])
-      const withoutOptionalFields = Trait.Trait.make({
-        name: renamed.name,
-        subject: renamed.subject,
-        requirement: renamed.requirement,
-        purpose: renamed.purpose
-      })
+      const withoutOptionalFields = Trait.Trait.make({ name: renamed.name, purpose: renamed.purpose })
       yield* writer(store).update(withoutOptionalFields)
       const cleared = yield* store.get(renamed.name)
       expect(cleared).toEqual(withoutOptionalFields)
@@ -479,9 +523,9 @@ it.effect(
     const dir = yield* fs.makeTempDirectoryScoped({ prefix: "traits-mismatch-" })
     const actual = Trait.Trait.make({
       name: Trait.TraitName.make("actual-name"),
-      subject: "An artifact.",
-      requirement: "Preserve its identity.",
-      purpose: "Avoid identity mismatches."
+      subject: Trait.TraitSubject.make("An artifact."),
+      assertion: Trait.TraitAssertion.make("Preserve its identity."),
+      purpose: Trait.TraitPurpose.make("Avoid identity mismatches.")
     })
     const wrongName = Trait.TraitName.make("wrong-name")
     const file = path.join(dir, `${wrongName}.md`)
@@ -536,9 +580,9 @@ it.live(
       const db = yield* TraitIndex.TraitIndex
       const original = Trait.Trait.make({
         name: Trait.TraitName.make("watched-trait"),
-        subject: "Watched files.",
-        requirement: "Initial requirement.",
-        purpose: "Synchronize automatically."
+        subject: Trait.TraitSubject.make("Watched files."),
+        assertion: Trait.TraitAssertion.make("Initial assertion."),
+        purpose: Trait.TraitPurpose.make("Synchronize automatically.")
       })
       const file = path.join(dir, `${original.name}.md`)
       const temporary = path.join(dir, ".editor-temp")
@@ -548,9 +592,9 @@ it.live(
       const created = yield* store.get(original.name)
       expect(created).toEqual(original)
 
-      const edited = Trait.Trait.make({ ...original, requirement: "Edited requirement." })
+      const edited = Trait.Trait.make({ ...original, assertion: Trait.TraitAssertion.make("Edited assertion.") })
       yield* fs.writeFileString(file, Trait.serialize(edited))
-      yield* awaitTraits((traits) => traits[0]?.requirement === edited.requirement)
+      yield* awaitTraits((traits) => traits[0]?.assertion === edited.assertion)
       yield* fs.writeFileString(file, "---\nname: [\n---\n")
       const invalid = yield* store.ls.pipe(
         Effect.result,
@@ -559,11 +603,11 @@ it.live(
       )
       expect(invalid.failure).toBeInstanceOf(TraitStore.TraitParseError)
       const retained = yield* db.select().from(IndexT.traits)
-      expect(retained).toMatchObject([{ requirement: edited.requirement }])
+      expect(retained).toMatchObject([{ assertion: edited.assertion }])
 
       yield* fs.writeFileString(temporary, Trait.serialize(original))
       yield* fs.rename(temporary, file)
-      yield* awaitTraits((traits) => traits[0]?.requirement === original.requirement)
+      yield* awaitTraits((traits) => traits[0]?.assertion === original.assertion)
       yield* fs.remove(file)
       yield* awaitTraits((traits) => traits.length === 0)
     }).pipe(Effect.provide(layerStoreLibsql(dir, true)), Effect.provideService(FileSystem.FileSystem, watched))
@@ -598,9 +642,9 @@ it.live(
     yield* Effect.gen(function* () {
       const trait = Trait.Trait.make({
         name: Trait.TraitName.make("watch-recovery"),
-        subject: "Watcher recovery.",
-        requirement: "Recover automatically.",
-        purpose: "Avoid stale reads after watch failure."
+        subject: Trait.TraitSubject.make("Watcher recovery."),
+        assertion: Trait.TraitAssertion.make("Recover automatically."),
+        purpose: Trait.TraitPurpose.make("Avoid stale reads after watch failure.")
       })
       yield* fs.writeFileString(path.join(dir, `${trait.name}.md`), Trait.serialize(trait))
       yield* awaitTraits((traits) => traits[0]?.name === trait.name)
@@ -630,9 +674,9 @@ it.live(
       const store = yield* TraitStore.TraitStore
       const trait = Trait.Trait.make({
         name: Trait.TraitName.make("polled"),
-        subject: "External files.",
-        requirement: "Poll without a watcher.",
-        purpose: "Support unavailable watch backends."
+        subject: Trait.TraitSubject.make("External files."),
+        assertion: Trait.TraitAssertion.make("Poll without a watcher."),
+        purpose: Trait.TraitPurpose.make("Support unavailable watch backends.")
       })
       const file = path.join(dir, `${trait.name}.md`)
       yield* fs.writeFileString(file, Trait.serialize(trait))
@@ -663,9 +707,9 @@ it.live(
       const documents = Array.map(Array.range(0, 11), (index) =>
         Trait.Trait.make({
           name: Trait.TraitName.make(`bounded-${index}`),
-          subject: "File reads.",
-          requirement: "Bound in-flight reads.",
-          purpose: "Protect resources."
+          subject: Trait.TraitSubject.make("File reads."),
+          assertion: Trait.TraitAssertion.make("Bound in-flight reads."),
+          purpose: Trait.TraitPurpose.make("Protect resources.")
         })
       )
       yield* Effect.forEach(
@@ -747,9 +791,9 @@ it.live(
     const events = yield* Queue.unbounded<FileSystem.WatchEvent>()
     const original = Trait.Trait.make({
       name: Trait.TraitName.make("incremental"),
-      subject: "Changes.",
-      requirement: "Original.",
-      purpose: "Bound reconciliation work."
+      subject: Trait.TraitSubject.make("Changes."),
+      assertion: Trait.TraitAssertion.make("Original."),
+      purpose: Trait.TraitPurpose.make("Bound reconciliation work.")
     })
     const other = Trait.Trait.make({ ...original, name: Trait.TraitName.make("untouched") })
     const file = path.join(dir, `${original.name}.md`)
@@ -806,7 +850,7 @@ it.live(
       const db = yield* TraitIndex.TraitIndex
       expect(scans).toBe(1)
       expect(otherReads).toBe(1)
-      const updated = Trait.Trait.make({ ...original, requirement: "Own write." })
+      const updated = Trait.Trait.make({ ...original, assertion: Trait.TraitAssertion.make("Own write.") })
       yield* writer(store).update(updated)
       yield* db.run(
         sql`CREATE TRIGGER reject_redundant_update BEFORE UPDATE ON traits BEGIN SELECT RAISE(ABORT, 'redundant SQL'); END`
@@ -816,8 +860,11 @@ it.live(
       expect(same).toEqual(updated)
       yield* db.run(sql`DROP TRIGGER reject_redundant_update`)
 
-      const firstEdit = Trait.Trait.make({ ...original, requirement: "First external edit." })
-      const secondEdit = Trait.Trait.make({ ...original, requirement: "Second external edit." })
+      const firstEdit = Trait.Trait.make({ ...original, assertion: Trait.TraitAssertion.make("First external edit.") })
+      const secondEdit = Trait.Trait.make({
+        ...original,
+        assertion: Trait.TraitAssertion.make("Second external edit.")
+      })
       captured = yield* Deferred.make<void>()
       const observed = captured
       resume = yield* Deferred.make<void>()
@@ -842,7 +889,7 @@ it.live(
       const invalid = yield* store.ls.pipe(Effect.result)
       expect(Result.isFailure(invalid)).toBe(true)
       const rows = yield* db.select().from(IndexT.traits)
-      expect(rows).toContainEqual(expect.objectContaining({ name: original.name, requirement: secondEdit.requirement }))
+      expect(rows).toContainEqual(expect.objectContaining({ name: original.name, assertion: secondEdit.assertion }))
       yield* fs.writeFileString(otherFile, Trait.serialize(other))
       yield* notify(otherFile)
       const repaired = yield* store.ls
@@ -854,7 +901,7 @@ it.live(
       yield* fs.writeFileString(file, Trait.serialize(secondEdit))
       yield* fs.writeFileString(
         otherFile,
-        Trait.serialize(Trait.Trait.make({ ...other, requirement: "Updated batch." }))
+        Trait.serialize(Trait.Trait.make({ ...other, assertion: Trait.TraitAssertion.make("Updated batch.") }))
       )
       yield* Queue.offerAll(events, [
         { _tag: "Update", path: file },
@@ -864,13 +911,11 @@ it.live(
       const failedBatch = yield* store.ls.pipe(Effect.result)
       expect(Result.isFailure(failedBatch)).toBe(true)
       const rolledBack = yield* db.select().from(IndexT.traits)
-      expect(rolledBack).toContainEqual(
-        expect.objectContaining({ name: original.name, requirement: original.requirement })
-      )
+      expect(rolledBack).toContainEqual(expect.objectContaining({ name: original.name, assertion: original.assertion }))
       yield* db.run(sql`DROP TRIGGER reject_incremental_update`)
       const recoveredBatch = yield* store.ls
-      expect(recoveredBatch[0]?.requirement).toBe(secondEdit.requirement)
-      expect(recoveredBatch[1]?.requirement).toBe("Updated batch.")
+      expect(recoveredBatch[0]?.assertion).toBe(secondEdit.assertion)
+      expect(recoveredBatch[1]?.assertion).toBe("Updated batch.")
       expect(scans).toBe(1)
       // A notification without a usable filename deliberately requests a full rescan.
       yield* notify(dir)
@@ -888,9 +933,9 @@ it.effect(
     const dir = yield* fs.makeTempDirectoryScoped({ prefix: "traits-index-test-" })
     const original = Trait.Trait.make({
       name: Trait.TraitName.make("indexed-trait"),
-      subject: "Stored traits.",
-      requirement: "Original requirement.",
-      purpose: "Keep indexed content current."
+      subject: Trait.TraitSubject.make("Stored traits."),
+      assertion: Trait.TraitAssertion.make("Original assertion."),
+      purpose: Trait.TraitPurpose.make("Keep indexed content current.")
     })
     const file = path.join(dir, `${original.name}.md`)
     yield* fs.writeFileString(file, Trait.serialize(original))
@@ -907,7 +952,7 @@ it.effect(
       const store = yield* TraitStore.TraitStore
       const db = yield* TraitIndex.TraitIndex
       const startup = yield* db.select().from(IndexT.traits)
-      expect(startup).toMatchObject([{ name: original.name, requirement: original.requirement }])
+      expect(startup).toMatchObject([{ name: original.name, assertion: original.assertion }])
       const initial = yield* store.ls
       expect(initial).toEqual([original])
       const loaded = yield* store.get(original.name)
@@ -916,7 +961,7 @@ it.effect(
       expect(unchanged).toEqual([original])
       expect(reads).toBe(1)
 
-      const edited = Trait.Trait.make({ ...original, requirement: "Modified requirement." })
+      const edited = Trait.Trait.make({ ...original, assertion: Trait.TraitAssertion.make("Modified assertion.") })
       yield* fs.writeFileString(file, Trait.serialize(edited))
       yield* fs.utimes(file, 1000, 1000)
       const beforeRefresh = yield* store.get(original.name)
@@ -932,7 +977,7 @@ it.effect(
       expect(Result.isFailure(invalid)).toBe(true)
       if (Result.isFailure(invalid)) expect(invalid.failure).toBeInstanceOf(TraitStore.TraitParseError)
       const unchangedRows = yield* db.select().from(IndexT.traits)
-      expect(unchangedRows).toMatchObject([{ requirement: edited.requirement }])
+      expect(unchangedRows).toMatchObject([{ assertion: edited.assertion }])
       const blocked = yield* store.ls.pipe(Effect.result)
       expect(Result.isFailure(blocked)).toBe(true)
       yield* fs.writeFileString(file, Trait.serialize(edited))
@@ -962,10 +1007,10 @@ it.effect(
       const db = yield* TraitIndex.TraitIndex
       const original = Trait.Trait.make({
         name: Trait.TraitName.make("write-through"),
-        subject: "Stored traits.",
-        requirement: "Original requirement.",
-        purpose: "Keep both representations synchronized.",
-        context: "Original body.\n"
+        subject: Trait.TraitSubject.make("Stored traits."),
+        assertion: Trait.TraitAssertion.make("Original assertion."),
+        purpose: Trait.TraitPurpose.make("Keep both representations synchronized."),
+        body: Trait.TraitBody.make("Original body.\n")
       })
       const additions = yield* Effect.all(
         [writer(store).add(original).pipe(Effect.result), writer(store).add(original).pipe(Effect.result)],
@@ -973,12 +1018,15 @@ it.effect(
       )
       expect(Array.filter(additions, Result.isSuccess)).toHaveLength(1)
       const inserted = yield* db.select().from(IndexT.traits)
-      expect(inserted).toMatchObject([{ name: original.name, context: original.context }])
+      expect(inserted).toMatchObject([{ name: original.name, body: original.body }])
 
-      const updated = Trait.Trait.make({ ...original, requirement: "Updated requirement.", context: undefined })
+      const updated = Trait.Trait.make({
+        ...Struct.omit(original, ["body"]),
+        assertion: Trait.TraitAssertion.make("Updated assertion.")
+      })
       yield* writer(store).update(updated)
       const replaced = yield* db.select().from(IndexT.traits)
-      expect(replaced).toMatchObject([{ requirement: updated.requirement, context: null }])
+      expect(replaced).toMatchObject([{ assertion: updated.assertion, body: null }])
 
       yield* db.run(
         sql`CREATE TRIGGER reject_trait_update BEFORE UPDATE ON traits BEGIN SELECT RAISE(ABORT, 'injected write failure'); END`
@@ -986,7 +1034,7 @@ it.effect(
       const failed = yield* writer(store).update(original).pipe(Effect.result)
       expect(Result.isFailure(failed)).toBe(true)
       const afterFailure = yield* db.select().from(IndexT.traits)
-      expect(afterFailure).toMatchObject([{ requirement: updated.requirement }])
+      expect(afterFailure).toMatchObject([{ assertion: updated.assertion }])
       const autoRecovered = yield* store.get(original.name)
       expect(autoRecovered).toEqual(original)
       const markdown = yield* fs.readFileString(path.join(dir, `${original.name}.md`))
@@ -1015,9 +1063,9 @@ it.effect(
         const db = yield* TraitIndex.TraitIndex
         const trait = Trait.Trait.make({
           name: Trait.TraitName.make("failed-write"),
-          subject: "Trait persistence.",
-          requirement: "Keep successful reads synchronized.",
-          purpose: "Require explicit recovery from failed writes."
+          subject: Trait.TraitSubject.make("Trait persistence."),
+          assertion: Trait.TraitAssertion.make("Keep successful reads synchronized."),
+          purpose: Trait.TraitPurpose.make("Require explicit recovery from failed writes.")
         })
         if (operation === "DELETE") yield* writer(store).add(trait)
         const before = yield* db.select().from(IndexT.traits)
@@ -1053,9 +1101,9 @@ it.effect(
     const resume = yield* Deferred.make<void>()
     const original = Trait.Trait.make({
       name: Trait.TraitName.make("interrupted-write"),
-      subject: "Trait mutations.",
-      requirement: "Original.",
-      purpose: "Finish write-through before cancellation."
+      subject: Trait.TraitSubject.make("Trait mutations."),
+      assertion: Trait.TraitAssertion.make("Original."),
+      purpose: Trait.TraitPurpose.make("Finish write-through before cancellation.")
     })
     yield* fs.writeFileString(path.join(dir, `${original.name}.md`), Trait.serialize(original))
     const controlled = FileSystem.FileSystem.of({
@@ -1069,14 +1117,14 @@ it.effect(
     yield* Effect.gen(function* () {
       const store = yield* TraitStore.TraitStore
       const db = yield* TraitIndex.TraitIndex
-      const updated = Trait.Trait.make({ ...original, requirement: "Replacement." })
+      const updated = Trait.Trait.make({ ...original, assertion: Trait.TraitAssertion.make("Replacement.") })
       const writing = yield* writer(store).update(updated).pipe(Effect.forkScoped)
       yield* Deferred.await(published)
       const interruption = yield* Fiber.interrupt(writing).pipe(Effect.forkScoped)
       yield* Deferred.succeed(resume, undefined)
       yield* Fiber.join(interruption)
       const rows = yield* db.select().from(IndexT.traits)
-      expect(rows).toMatchObject([{ name: original.name, requirement: updated.requirement }])
+      expect(rows).toMatchObject([{ name: original.name, assertion: updated.assertion }])
       const content = yield* fs.readFileString(path.join(dir, `${original.name}.md`))
       expect(content).toBe(Trait.serialize(updated))
       const files = yield* fs.readDirectory(dir)
@@ -1093,9 +1141,9 @@ it.effect(
     const dir = yield* fs.makeTempDirectoryScoped({ prefix: "traits-atomic-" })
     const original = Trait.Trait.make({
       name: Trait.TraitName.make("atomic-write"),
-      subject: "Trait files.",
-      requirement: "Preserve complete content.",
-      purpose: "Avoid damaging the previous file on write failure."
+      subject: Trait.TraitSubject.make("Trait files."),
+      assertion: Trait.TraitAssertion.make("Preserve complete content."),
+      purpose: Trait.TraitPurpose.make("Avoid damaging the previous file on write failure.")
     })
     const file = path.join(dir, `${original.name}.md`)
     yield* fs.writeFileString(file, Trait.serialize(original))
@@ -1109,7 +1157,7 @@ it.effect(
     yield* Effect.gen(function* () {
       const store = yield* TraitStore.TraitStore
       const result = yield* writer(store)
-        .update(Trait.Trait.make({ ...original, requirement: "Replacement." }))
+        .update(Trait.Trait.make({ ...original, assertion: Trait.TraitAssertion.make("Replacement.") }))
         .pipe(Effect.result)
       expect(Result.isFailure(result)).toBe(true)
       const content = yield* fs.readFileString(file)

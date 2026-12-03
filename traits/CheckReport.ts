@@ -2,6 +2,7 @@ import { Array, Effect, HashSet, Order, pipe, Schema as S, String } from "effect
 import { Digest } from "effect/crypto"
 import { Hex } from "effect/encoding"
 
+import * as Capture from "./_util/Capture.ts"
 import { Assessment } from "./Assessment.ts"
 import * as Trait from "./Trait.ts"
 
@@ -28,7 +29,8 @@ export const File = S.Struct({
 export type CheckReport = typeof CheckReport.Type
 export const CheckReport = S.Struct({
   traits: S.Array(Trait.Trait),
-  files: S.Array(File)
+  files: S.Array(File),
+  instructions: S.String
 })
 
 /** Identifies the complete file snapshot read for evaluation, including line endings. */
@@ -39,7 +41,7 @@ export const revision = Effect.fnUntraced(function* (text: string) {
     .pipe(Effect.map((bytes) => `sha256:${Hex.encode(bytes)}`))
 })
 
-export const compact = (report: CheckReport): CheckReport => {
+export const compact = (report: Omit<CheckReport, "instructions">): CheckReport => {
   const names = pipe(
     report.files,
     Array.flatMap((file) => file.chunks),
@@ -53,6 +55,7 @@ export const compact = (report: CheckReport): CheckReport => {
       Array.filter((trait) => HashSet.has(names, trait.name)),
       Array.sortBy(Order.mapInput(String.Order, (trait: Trait.Trait) => trait.name))
     ),
-    files: pipe(report.files, Array.sortBy(Order.mapInput(String.Order, (file: File) => file.path)))
+    files: pipe(report.files, Array.sortBy(Order.mapInput(String.Order, (file: File) => file.path))),
+    instructions: Capture.reminder
   })
 }

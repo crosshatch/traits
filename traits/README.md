@@ -13,7 +13,7 @@ sessions. Each trait is a Markdown file in `.agents/traits/<name>.md`:
 ---
 name: direct-callbacks
 subject: Callbacks passed to functions.
-requirement: >
+assertion: >
   Pass compatible functions directly instead of wrapping them in forwarding
   arrows.
 purpose: Expose callback behavior without redundant wrappers.
@@ -36,14 +36,15 @@ preserve existing configuration.
 
 ## Check results
 
-`check_traits` returns `{ traits, files }`, grouped by file for coordinated
-repairs. Each referenced trait definition appears once. Each file includes its
-path, full-snapshot SHA-256 revision, and source chunks; each chunk contains its
-text once and findings that reference trait names. Classifications and
-probabilities are preserved. Chunk start lines are not exact violation
-locations.
+`check_traits` returns `{ traits, files, instructions }`, grouped by file for
+coordinated repairs. `instructions` reminds the agent to capture reusable
+guidance from the task as traits. Each referenced trait definition appears once.
+Each file includes its path, full-snapshot SHA-256 revision, and source chunks;
+each chunk contains its text once and findings that reference trait names.
+Classifications and probabilities are preserved. Chunk start lines are not exact
+violation locations.
 
-No findings returns `{ "traits": [], "files": [] }` for the checked selection.
+No findings returns empty `traits` and `files` for the checked selection.
 
 ## License
 

@@ -79,13 +79,14 @@ export const compare = Effect.fn("benchmarks.compare")(function* (options: Model
       const parsed = yield* Effect.forEach(Array.range(0, count - 1), (index) =>
         Effect.gen(function* () {
           const source = originals[index % originals.length]!
+          const body = `${source.body ?? ""}${index % 20 === 0 ? "\nbenchmark-search-needle\n" : ""}`
           const trait =
             size === "real"
               ? source
               : Trait.Trait.make({
                   ...source,
                   name: Trait.TraitName.make(`bench-trait-${pipe(globalThis.String(index), String.padStart(6, "0"))}`),
-                  context: `${source.context ?? ""}${index % 20 === 0 ? "\nbenchmark-search-needle\n" : ""}`
+                  ...(body === "" ? {} : { body: Trait.TraitBody.make(body) })
                 })
           const text = Trait.serialize(trait)
           const file = path.join(directory, "traits", `${trait.name}.md`)
