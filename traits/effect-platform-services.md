@@ -6,7 +6,6 @@ subject: "Filesystem, path, working-directory, and child-process access.
   Exception: when all native Node API usage under assessment is confined to
   synchronous tooling boundaries and is needed to preserve the framework's
   synchronous execution contract."
-match: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
 assertion: "Use the Effect alternative for Node APIs in ordinary application
   code: node:fs and node:fs/promises use the FileSystem service; node:path uses
   the Path service; process.cwd() uses path.resolve() on the injected Path

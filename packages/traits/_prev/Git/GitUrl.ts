@@ -1,7 +1,7 @@
 import { Schema as S } from "effect"
 
 import { isNonBlankPattern } from "../util/checks/isNonBlankPattern.ts"
-import { isNotGitOptionPattern } from "./_common.ts"
+import { isNotGitOptionPattern } from "../util/checks/isNotGitOptionPattern.ts"
 
 export type GitUrl = typeof GitUrl.Type
 export const GitUrl = S.String.check(

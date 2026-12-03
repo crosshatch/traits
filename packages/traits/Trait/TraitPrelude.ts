@@ -1,11 +1,9 @@
 import { Schema as S } from "effect"
 
-import { isNonBlankPattern } from "../util/checks/isNonBlankPattern.ts"
-
-export type TraitPreludeStep = typeof TraitPreludeStep.Type
-export const TraitPreludeStep = S.String.check(isNonBlankPattern, S.isMaxLength(300)).pipe(
-  S.brand("traits/Trait/TraitPreludeStep")
-)
+import { TraitPreludeItem } from "./TraitPreludeItem.ts"
 
 export type TraitPrelude = typeof TraitPrelude.Type
-export const TraitPrelude = S.NonEmptyArray(TraitPreludeStep)
+export const TraitPrelude = S.Union([TraitPreludeItem, S.NonEmptyArray(TraitPreludeItem)]).annotate({
+  description:
+    "Steps to be carried out by subagents before trait evaluation. One step can be written on its own in place of a list of one."
+})
