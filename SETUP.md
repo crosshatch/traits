@@ -124,9 +124,9 @@ configured. Install the Traits package's bundled skill
 agent actually discovers—for example, `.agents/skills/traits/SKILL.md` for
 OpenCode or `.claude/skills/traits/SKILL.md` for Claude Code. For other agents,
 consult their current documentation and project configuration rather than
-assuming a shared path. Avoid duplicate copies. The skill is generated and marked
-`<!-- DO NOT EDIT BY HAND -->`: put project-specific guidance in traits or the
-project's agent instructions rather than in the skill.
+assuming a shared path. Avoid duplicate copies. The skill is generated and
+marked `<!-- DO NOT EDIT BY HAND -->`: put project-specific guidance in traits
+or the project's agent instructions rather than in the skill.
 
 Prefer native dependency-linked skills when the package manager supports them,
 ensuring its targets include the current agent's skill directory. Otherwise use
