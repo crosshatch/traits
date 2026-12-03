@@ -73,6 +73,10 @@ it.effect(
       `---\nname: example\npurpose: Why.\nrequirement: Do it.\nsubject: ${String.repeat(501)("a")}\n---\n`
     )
     expect(overlong).toMatchObject({ _tag: "Skipped", reason: expect.stringContaining("would not be valid") })
+    const overlongMerge = yield* migrate(
+      `---\nname: example\npurpose: Why.\nrequirement: Do it.\napplicability: ${String.repeat(501)("a")}\n---\n`
+    )
+    expect(overlongMerge).toMatchObject({ _tag: "Skipped", reason: expect.stringContaining("too long") })
     const newer = yield* migrate("---\nname: example\npurpose: Why.\nseverity: high\n---\n")
     expect(newer).toMatchObject({ _tag: "Skipped", reason: expect.stringContaining("newer") })
     const malformed = yield* migrate("not a trait")

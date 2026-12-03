@@ -1,6 +1,7 @@
 import { Array, Effect, pipe, Predicate, Record, Result, Schema as S, String } from "effect"
 
 import * as Trait from "../Trait.ts"
+import { TraitSubject } from "../Trait/TraitSubject.ts"
 import * as Frontmatter from "./Frontmatter.ts"
 
 export type Outcome =
@@ -47,6 +48,11 @@ export const migrate = Effect.fn("Migration.migrate")(function* (text: string, p
     Array.filter(String.isNonEmpty),
     Array.join(" ")
   )
+  if (applicability !== undefined && Result.isFailure(S.decodeResult(TraitSubject)(merged))) {
+    return skipped(
+      "The subject merged with applicability is too long (limit 500 characters). Shorten it by hand, rewriting applicability into a concise subject and moving supporting detail into the body, then rerun."
+    )
+  }
   const entries = Array.flatMap(Record.toEntries(frontmatter), ([key, value]): Array<[string, unknown]> =>
     key === "requirement"
       ? [["assertion", value]]
