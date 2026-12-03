@@ -14,7 +14,7 @@ it.effect(
     const path = yield* Path.Path
     const root = yield* fs.makeTempDirectoryScoped({ prefix: "traits-skill-" }).pipe(Effect.flatMap(fs.realPath))
     const packaged = path.resolve(import.meta.dirname, "../skills/traits/SKILL.md")
-    const text = normalize(yield* fs.readFileString(packaged))
+    const text = yield* fs.readFileString(packaged).pipe(Effect.map(normalize))
     const install = Effect.fnUntraced(function* (skills: string, contents: string) {
       const file = path.join(root, skills, "traits", "SKILL.md")
       yield* fs.makeDirectory(path.dirname(file), { recursive: true })
@@ -59,7 +59,9 @@ it.effect(
   Effect.fn("test.Skill.marker")(function* () {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
-    const text = normalize(yield* fs.readFileString(path.resolve(import.meta.dirname, "../skills/traits/SKILL.md")))
+    const text = yield* fs
+      .readFileString(path.resolve(import.meta.dirname, "../skills/traits/SKILL.md"))
+      .pipe(Effect.map(normalize))
     expect(text).toMatch(/^---\n[\s\S]*?\n---\n\n<!-- DO NOT EDIT BY HAND -->\n/)
   }, Effect.provide(NodeServices.layer))
 )
