@@ -198,6 +198,78 @@ for (const fixture of [
   )
 }
 
+for (const fixture of [
+  {
+    name: "installed Traits skills",
+    target: [".claude", "skills", "traits", "SKILL.md"],
+    // A directory where SKILL.md belongs exists but cannot be read as a file.
+    break: (fs: FileSystem.FileSystem, _path: Path.Path, target: string) =>
+      fs.makeDirectory(target, { recursive: true }),
+    other: "stored traits"
+  },
+  {
+    name: "stored traits",
+    target: [".agents", "traits", "dangling.md"],
+    // A dangling link is listed as a trait file but cannot be inspected.
+    break: (fs: FileSystem.FileSystem, path: Path.Path, target: string) =>
+      Effect.gen(function* () {
+        yield* fs.makeDirectory(path.dirname(target), { recursive: true })
+        yield* fs.symlink(path.join(path.dirname(target), "missing.md"), target)
+      }),
+    other: "installed Traits skills"
+  }
+]) {
+  it.effect(
+    `keeps MCP connected when unable to check ${fixture.name}`,
+    Effect.fn("test.TraitsInitialization.failedCheck")(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+      const directory = yield* fs.exists("/tmp/opencode")
+      const cwd = yield* fs.makeTempDirectoryScoped({
+        directory: directory ? "/tmp/opencode" : undefined,
+        prefix: "traits-mcp-"
+      })
+      yield* spawner.exitCode(ChildProcess.make("git", ["init", "--quiet"], { cwd }))
+      yield* fs.writeFileString(
+        path.join(cwd, "traits.ts"),
+        `import { Layer } from ${JSON.stringify(effectUrl)};
+        export default { layerDecisionModel: Layer.empty, layerLanguageModel: Layer.empty }`
+      )
+      const projectRoot = yield* spawner
+        .string(ChildProcess.make("git", ["rev-parse", "--show-toplevel"], { cwd }))
+        .pipe(Effect.map(String.trim), Effect.flatMap(fs.realPath))
+      const target = path.join(projectRoot, ...fixture.target)
+      yield* fixture.break(fs, path, target)
+      const { request, notify } = yield* connect(cwd)
+      const initialized = yield* request(1, "initialize", {
+        protocolVersion: "2025-11-25",
+        capabilities: {},
+        clientInfo: { name: "test", version: "1" }
+      })
+      expect(initialized).toMatchObject({
+        serverInfo: { name: "traits" },
+        instructions: expect.stringMatching(`^Failed startup check: the Traits server could not check ${fixture.name},`)
+      })
+      expect(initialized).toMatchObject({ instructions: expect.stringContaining(target) })
+      expect(initialized).toMatchObject({
+        instructions: expect.not.stringContaining(`could not check ${fixture.other}`)
+      })
+      yield* notify("notifications/initialized")
+      const listed = yield* request(2, "tools/list")
+      expect(listed).toMatchObject({
+        tools: expect.arrayContaining([
+          expect.objectContaining({ name: "check_traits" }),
+          expect.objectContaining({ name: "derive_trait" })
+        ])
+      })
+      const ping = yield* request(3, "ping")
+      expect(ping).toEqual({})
+    }, Effect.provide(NodeServices.layer)),
+    { timeout: 20000 }
+  )
+}
+
 it.effect(
   "keeps MCP connected outside a Git repository",
   Effect.fn("test.TraitsInitialization.outsideGit")(function* () {
