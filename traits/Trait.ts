@@ -15,7 +15,7 @@ export type Trait = typeof Trait.Type
 export const Trait = S.Struct({
   name: TraitName,
   subject: TraitSubject.pipe(S.optionalKey),
-  assertion: TraitAssertion.pipe(S.optionalKey),
+  assertion: TraitAssertion,
   purpose: TraitPurpose,
   body: TraitBody.pipe(S.optionalKey)
 })

@@ -8,12 +8,12 @@ import { TraitsContext } from "../TraitsContext.ts"
 const name = Trait.TraitName.make("delegated-spending")
 const minimal = Trait.Trait.make({
   name,
+  assertion: Trait.TraitAssertion.make("The payment must fall within delegated spending authority."),
   purpose: Trait.TraitPurpose.make("Prevent unauthorized spending.")
 })
 const complete = Trait.Trait.make({
   ...minimal,
-  subject: Trait.TraitSubject.make("A payment an agent is considering authorizing."),
-  assertion: Trait.TraitAssertion.make("The payment must fall within delegated spending authority.")
+  subject: Trait.TraitSubject.make("A payment an agent is considering authorizing.")
 })
 
 const multilineContext = String.stripMargin(`
@@ -113,7 +113,6 @@ it.effect(
     }
     const minimalText = Trait.serialize(minimal)
     expect(minimalText).not.toContain("subject:")
-    expect(minimalText).not.toContain("assertion:")
     const blankBody = yield* Trait.parse(`${Trait.serialize(complete)}\n  \n`, "/traits/test.md")
     expect(blankBody).toEqual(complete)
   })

@@ -143,7 +143,7 @@ it.effect(
       })
       expect(successful).toMatchObject({ isError: false })
       expect(JSON.stringify(successful)).toContain(trait.name)
-      expect(JSON.stringify(successful)).toContain(trait.assertion!)
+      expect(JSON.stringify(successful)).toContain(trait.assertion)
       const decodeReport = Effect.fnUntraced(function* (response: unknown) {
         const result = yield* pipe(
           response,

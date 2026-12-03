@@ -7,5 +7,5 @@ export const TraitBody = S.String.check(isNonBlankPattern, S.isMaxLength(1_000_0
   .pipe(S.brand("traits/Trait/TraitBody"))
   .annotate({
     description:
-      "Optional supporting Markdown: guidance, examples, diffs, references, or procedural detail. With an assertion present, it supports interpretation without adding hidden obligations or authority to act."
+      "Optional supporting Markdown: guidance, examples, diffs, references, or procedural detail. It supports interpretation of the assertion without adding hidden obligations or authority to act."
   })

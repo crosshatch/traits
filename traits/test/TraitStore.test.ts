@@ -389,7 +389,7 @@ it.effect(
               "repair every failing file listed above",
               "authoritative assertions, scope, exceptions, examples",
               "ask a focused question",
-              '"required":["name","purpose"]',
+              '"required":["name","assertion","purpose"]',
               "Validate all repaired files",
               "original arguments",
               "Synchronization after file repairs is automatic",
@@ -413,9 +413,11 @@ it.effect(
     const dir = yield* fs.makeTempDirectoryScoped({ prefix: "traits-parse-all-" })
     const valid = Trait.Trait.make({
       name: Trait.TraitName.make("valid"),
+      assertion: Trait.TraitAssertion.make("Stay readable."),
       purpose: Trait.TraitPurpose.make("Remain readable.")
     })
-    const newer = (name: string) => `---\nname: ${name}\npurpose: Remain readable.\nseverity: high\n---\n`
+    const newer = (name: string) =>
+      `---\nname: ${name}\nassertion: Stay readable.\npurpose: Remain readable.\nseverity: high\n---\n`
     yield* fs.writeFileString(path.join(dir, "valid.md"), Trait.serialize(valid))
     yield* fs.writeFileString(path.join(dir, "first.md"), newer("first"))
     yield* fs.writeFileString(path.join(dir, "second.md"), newer("second"))
@@ -509,7 +511,11 @@ it.effect(
       yield* writer(store).rm([initial.name])
       const afterRename = yield* store.ls
       expect(afterRename).toEqual([renamed])
-      const withoutOptionalFields = Trait.Trait.make({ name: renamed.name, purpose: renamed.purpose })
+      const withoutOptionalFields = Trait.Trait.make({
+        name: renamed.name,
+        assertion: renamed.assertion,
+        purpose: renamed.purpose
+      })
       yield* writer(store).update(withoutOptionalFields)
       const cleared = yield* store.get(renamed.name)
       expect(cleared).toEqual(withoutOptionalFields)

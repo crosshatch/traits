@@ -42,7 +42,7 @@ it.effect(
         |import { DecisionModel } from ${JSON.stringify(aiUrl)};
         |export default {
         |  excludeGitignored: false,
-        |  excludes: ["relative/**", ${JSON.stringify(path.join(root, "absolute", "**"))}],
+        |  excludes: ["relative", ${JSON.stringify(path.join(root, "absolute", "**"))}],
         |  layerDecisionModel: Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({
         |    decide: (options) => Effect.succeed({
         |      answers: Record.map(options.decisions, () => ({

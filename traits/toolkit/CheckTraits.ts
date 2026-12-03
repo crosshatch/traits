@@ -1,4 +1,4 @@
-import { Array, Effect, FileSystem, flow, Path, pipe, Predicate, Schema as S, String } from "effect"
+import { Array, Effect, FileSystem, flow, Glob, Option, Path, pipe, Predicate, Schema as S, String } from "effect"
 import { DecisionModel, Tool, Toolkit } from "effect/ai"
 import { Digest } from "effect/crypto"
 import { ChildProcessSpawner } from "effect/process"
@@ -70,14 +70,27 @@ export const layer = toolkit.toLayer(
         const traits = yield* params.traitNames === undefined
           ? store.ls
           : Effect.forEach(Array.dedupe(params.traitNames), store.get, { concurrency: "unbounded" })
+        // FileSystem.glob dropped its exclude option in Effect 4.2, so excludes are matched after globbing.
+        const excludes = Array.map(context.excludes, (pattern) =>
+          // oxlint-disable-next-line effecttsgo/experimental-api-usage -- Glob is unchanged across supported Effect versions.
+          Glob.make(globPath(pattern), { dot: true })
+        )
+        // A file is excluded when it or any ancestor directory matches, as when excluded directories were pruned.
+        const isExcluded = (file: string) =>
+          Array.some(
+            Array.unfold(file, (current) =>
+              path.dirname(current) === current
+                ? Option.none()
+                : Option.some([globPath(current), path.dirname(current)])
+            ),
+            // oxlint-disable-next-line effecttsgo/experimental-api-usage -- Glob is unchanged across supported Effect versions.
+            (candidate) => Array.some(excludes, Glob.match(candidate))
+          )
         const matches = yield* Effect.forEach(
           params.include,
           (pattern) => {
             const absolute = path.isAbsolute(pattern) ? pattern : `${cwd}${path.sep}${pattern}`
-            return fs.glob(globPath(absolute), {
-              root: globPath(context.configRoot),
-              exclude: Array.map(context.excludes, globPath)
-            })
+            return fs.glob(globPath(absolute), { root: globPath(context.configRoot) })
           },
           { concurrency: "unbounded" }
         )
@@ -85,7 +98,8 @@ export const layer = toolkit.toLayer(
           matches,
           Array.flatten,
           Array.map((file) => path.resolve(context.configRoot, file)),
-          Array.dedupe
+          Array.dedupe,
+          Array.filter((file) => !isExcluded(file))
         )
         const paths = yield* Effect.filter(
           includedFiles === undefined ? resolved : Array.filter(resolved, (file) => includedFiles.has(file)),

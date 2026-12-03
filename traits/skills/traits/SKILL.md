@@ -73,8 +73,7 @@ Supply a complete `proposedTrait`:
 - `subject` (optional): plain-language description of what to match and what not
   to match, including scope and exceptions; omit only when the assertion applies
   without restriction.
-- `assertion` (optional): the authoritative, standalone criterion; omit only
-  when the body fully expresses it.
+- `assertion`: the authoritative, standalone criterion.
 - `purpose`: why the assertion matters.
 - `body` (optional): useful Markdown examples, diffs, references, and advice.
 

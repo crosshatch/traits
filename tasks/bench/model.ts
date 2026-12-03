@@ -36,7 +36,7 @@ export const WorkerOptions = S.Struct({
 export type FixtureRecord = typeof FixtureRecord.Type
 // Keep this wire schema independent of Trait.ts: importing it before the worker timer would hide its startup cost.
 export const FixtureRecord = S.Struct({
-  assertion: S.String.pipe(S.optionalKey),
+  assertion: S.String,
   body: S.String.pipe(S.optionalKey),
   name: S.NonEmptyString,
   purpose: S.String,

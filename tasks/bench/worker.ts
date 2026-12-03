@@ -206,7 +206,7 @@ const output = await Effect.runPromise(
     let sink = 0
     const matches = (trait: Model.FixtureRecord) =>
       Array.some(
-        [trait.name, trait.subject ?? "", trait.assertion ?? "", trait.purpose, trait.body ?? ""],
+        [trait.name, trait.subject ?? "", trait.assertion, trait.purpose, trait.body ?? ""],
         String.includes(fixture.query)
       )
     const expectedMatches = pipe(
@@ -215,7 +215,7 @@ const output = await Effect.runPromise(
       Array.map((record) => record.name)
     )
     const original = yield* S.decodeEffect(Trait.Trait)(fixture.records[0]!)
-    const revise = (suffix: string) => Trait.TraitAssertion.make(`${original.assertion ?? ""}\n${suffix}`)
+    const revise = (suffix: string) => Trait.TraitAssertion.make(`${original.assertion}\n${suffix}`)
     const key = original.name
     const missing = Trait.TraitName.make("benchmark-missing-trait")
     const parallelNames = Array.take(names, 16)

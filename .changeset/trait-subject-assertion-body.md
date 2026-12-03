@@ -2,7 +2,7 @@
 "traits": minor
 ---
 
-Reshape traits as `name`, optional `subject`, optional `assertion`, `purpose`,
+Reshape traits as `name`, optional `subject`, required `assertion`, `purpose`,
 and an optional Markdown `body`, with each field a branded schema. The subject
 now describes in plain language what to match and what not to match, absorbing
 the former `applicability`; `requirement` becomes `assertion`, and `context`

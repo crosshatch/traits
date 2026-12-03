@@ -293,7 +293,6 @@ const make = Effect.gen(function* () {
   const values = ({ trait, version }: StoredTrait) => ({
     ...trait,
     subject: trait.subject ?? null,
-    assertion: trait.assertion ?? null,
     body: trait.body ?? null,
     version
   })
@@ -301,7 +300,7 @@ const make = Effect.gen(function* () {
     trait: Trait.Trait.make({
       name: Trait.TraitName.make(row.name),
       ...(row.subject === null ? {} : { subject: Trait.TraitSubject.make(row.subject) }),
-      ...(row.assertion === null ? {} : { assertion: Trait.TraitAssertion.make(row.assertion) }),
+      assertion: Trait.TraitAssertion.make(row.assertion),
       purpose: Trait.TraitPurpose.make(row.purpose),
       ...(row.body === null ? {} : { body: Trait.TraitBody.make(row.body) })
     }),
