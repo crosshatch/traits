@@ -36,13 +36,17 @@ preserve existing configuration.
 
 ## Check results
 
-`check_traits` returns `{ traits, files, instructions }`, grouped by file for
-coordinated repairs. `instructions` reminds the agent to capture reusable
-guidance from the task as traits. Each referenced trait definition appears once.
-Each file includes its path, full-snapshot SHA-256 revision, and source chunks;
-each chunk contains its text once and findings that reference trait names.
-Classifications and probabilities are preserved. Chunk start lines are not exact
-violation locations.
+`check_traits` takes the files to check and the task's `userMessages`. It
+returns `{ traits, files, captureCandidates, instructions }`, grouped by file
+for coordinated repairs. `captureCandidates` are draft traits for reusable
+guidance the server found in `userMessages`, including preferences stated in
+passing. Candidates that refine a stored trait name it in `existingTrait`.
+`instructions` tells the agent to call `derive_trait` for each candidate, so
+capture doesn't depend on the agent remembering to review the conversation. Each
+referenced trait definition appears once. Each file includes its path,
+full-snapshot SHA-256 revision, and source chunks; each chunk contains its text
+once and findings that reference trait names. Classifications and probabilities
+are preserved. Chunk start lines are not exact violation locations.
 
 No findings returns empty `traits` and `files` for the checked selection.
 

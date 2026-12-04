@@ -4,6 +4,7 @@ import { Hex } from "effect/encoding"
 
 import * as Capture from "./_util/Capture.ts"
 import { Assessment } from "./Assessment.ts"
+import { CaptureCandidate } from "./CaptureCandidate.ts"
 import * as Trait from "./Trait.ts"
 
 export type Finding = typeof Finding.Type
@@ -30,6 +31,7 @@ export type CheckReport = typeof CheckReport.Type
 export const CheckReport = S.Struct({
   traits: S.Array(Trait.Trait),
   files: S.Array(File),
+  captureCandidates: S.Array(CaptureCandidate),
   instructions: S.String
 })
 
@@ -41,7 +43,12 @@ export const revision = Effect.fnUntraced(function* (text: string) {
     .pipe(Effect.map((bytes) => `sha256:${Hex.encode(bytes)}`))
 })
 
-export const compact = (report: Omit<CheckReport, "instructions">): CheckReport => {
+export const compact = (
+  report: Pick<CheckReport, "traits" | "files"> & {
+    readonly capture: { readonly candidates: ReadonlyArray<CaptureCandidate>; readonly failure?: string | undefined }
+  }
+): CheckReport => {
+  const { capture } = report
   const names = pipe(
     report.files,
     Array.flatMap((file) => file.chunks),
@@ -56,6 +63,7 @@ export const compact = (report: Omit<CheckReport, "instructions">): CheckReport 
       Array.sortBy(Order.mapInput(String.Order, (trait: Trait.Trait) => trait.name))
     ),
     files: pipe(report.files, Array.sortBy(Order.mapInput(String.Order, (file: File) => file.path))),
-    instructions: Capture.reminder
+    captureCandidates: capture.candidates,
+    instructions: Capture.candidateInstructions(capture)
   })
 }

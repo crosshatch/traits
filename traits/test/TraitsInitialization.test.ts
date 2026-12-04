@@ -146,7 +146,7 @@ for (const fixture of [
       for (const index of [3, 4]) {
         const tool =
           index === 3
-            ? { name: "check_traits", arguments: { include: [] } }
+            ? { name: "check_traits", arguments: { include: [], userMessages: [] } }
             : {
                 name: "derive_trait",
                 arguments: {
@@ -188,7 +188,10 @@ for (const fixture of [
           traitPath,
           "---\nname: outdated-trait\nsubject: An artifact.\nassertion: Keep this rule.\npurpose: Preserve consistency.\n---\n"
         )
-        const recovered = yield* request(6, "tools/call", { name: "check_traits", arguments: { include: [] } })
+        const recovered = yield* request(6, "tools/call", {
+          name: "check_traits",
+          arguments: { include: [], userMessages: [] }
+        })
         expect(recovered).toMatchObject({ isError: false })
       }
       const ping = yield* request(5, "ping")
@@ -295,7 +298,10 @@ it.effect(
       )
     })
     yield* notify("notifications/initialized")
-    const result = yield* request(2, "tools/call", { name: "check_traits", arguments: { include: [] } })
+    const result = yield* request(2, "tools/call", {
+      name: "check_traits",
+      arguments: { include: [], userMessages: [] }
+    })
     expect(result).toMatchObject({ isError: true })
     expect(JSON.stringify(result)).toContain("ask the user to restart the Traits MCP server")
     const ping = yield* request(3, "ping")

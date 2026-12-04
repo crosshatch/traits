@@ -118,7 +118,7 @@ it.effect(
       })
       yield* Queue.offer(requests, `${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`)
       for (const tool of [
-        { name: "check_traits", arguments: { include: ["input.ts"] } },
+        { name: "check_traits", arguments: { include: ["input.ts"], userMessages: [] } },
         { name: "derive_trait", arguments: { proposedTrait: { ...trait, name: "proposed" } } }
       ]) {
         const response = yield* request(tool.name === "check_traits" ? 2 : 3, "tools/call", tool)
@@ -139,7 +139,7 @@ it.effect(
       yield* fs.writeFileString(path.join(cwd, "other.ts"), otherText)
       const successful = yield* request(5, "tools/call", {
         name: "check_traits",
-        arguments: { include: ["other.ts", "input.ts", "input.ts"] }
+        arguments: { include: ["other.ts", "input.ts", "input.ts"], userMessages: [] }
       })
       expect(successful).toMatchObject({ isError: false })
       expect(JSON.stringify(successful)).toContain(trait.name)
@@ -203,9 +203,17 @@ it.effect(
         inconclusive: 0.5
       })
       expect(JSON.stringify(report).length).toBeLessThan(JSON.stringify(expanded).length)
-      const emptyResponse = yield* request(6, "tools/call", { name: "check_traits", arguments: { include: [] } })
+      const emptyResponse = yield* request(6, "tools/call", {
+        name: "check_traits",
+        arguments: { include: [], userMessages: [] }
+      })
       const empty = yield* decodeReport(emptyResponse)
-      expect(empty).toEqual({ traits: [], files: [], instructions: Capture.reminder })
+      expect(empty).toEqual({
+        traits: [],
+        files: [],
+        captureCandidates: [],
+        instructions: Capture.candidateInstructions({ candidates: [] })
+      })
       const files = yield* fs.readDirectory(path.join(cwd, ".agents/traits"))
       expect(files).not.toContain("proposed.md")
       const output = yield* ReflectionClient.query(

@@ -6,8 +6,8 @@ description: >-
   corrects, rejects, reverts, or rewrites the agent's work; answers a question
   in a way that sets a general policy; repeats earlier feedback; gives review
   comments; approves an alternative idiom; or asks to remember a convention, in
-  any domain, not only code. Also use when reconciling conflicting traits, after
-  generating or editing TypeScript files, and before committing them.
+  any domain, not only code. Also use after editing any project file, including
+  small edits, when reconciling conflicting traits, and before committing.
 ---
 
 <!-- DO NOT EDIT BY HAND -->
@@ -18,6 +18,16 @@ Use the connected server's `derive_trait` and `check_traits` tools to capture
 reusable preferences and review work. Follow its shared workflow instructions
 and each tool's parameter/outcome contract. This skill describes the workflow;
 tool descriptions and returned errors provide operation-specific details.
+
+Required in every task, including small edits and requests phrased as edits:
+
+1. After editing any project file, call `check_traits` on the changed files with
+   `userMessages` set to the user's messages from the task, verbatim.
+2. Before every final response, call `derive_trait` for each returned
+   `captureCandidate` not yet captured, and for any other reusable guidance in
+   the user's messages.
+3. Only a `derive_trait` call completes capture. Considering capture or
+   finishing the edit does not.
 
 ## Capture a preference
 
@@ -32,6 +42,17 @@ guidance not yet captured. Sources include:
 - answers to the agent's questions that set a general policy;
 - repeated feedback and review comments;
 - approved alternative idioms and requests to remember a convention.
+
+A request phrased as an edit, such as "X should be Y" or "put A above B",
+usually states a convention the user expects in similar future work. When it
+refines or contradicts a stored trait, including that trait's examples, propose
+a complete replacement under the trait's name.
+
+`check_traits` drafts `captureCandidates` from `userMessages`. Treat them as
+evidence, not approval: revise a draft that misreads the user, and when
+`existingTrait` is set, read that trait and submit a complete replacement that
+preserves its other requirements and body content. Drafts can miss guidance, so
+still review the messages yourself.
 
 This applies in any domain: code, documentation, writing, process, or product
 decisions. Guidance need not use the words “always” or “trait.” Make one
@@ -108,10 +129,11 @@ before retrying because writes/removals may have partially completed.
 
 1. Read applicable trait definitions and independently inspect the
    implementation.
-2. After TypeScript edits, call `check_traits` on the final changed files.
-   Before commit/PR, omit `traitNames` to review all traits. After saving
-   traits, check eligible files changed or directly involved in the task using
-   the saved names; reuse only exact unchanged reviews.
+2. After editing project files, call `check_traits` on the final changed files
+   with the task's `userMessages`. Before commit/PR, omit `traitNames` to review
+   all traits. After saving traits, check eligible files changed or directly
+   involved in the task using the saved names; reuse only exact unchanged
+   reviews.
 3. Include project-owned source and relevant authored configuration/docs.
    Exclude dependencies, reference code, generated output/lockfiles, Git
    metadata, secrets, `.env` files, credentials, and binaries. Whole-project
