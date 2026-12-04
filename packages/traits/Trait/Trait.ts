@@ -1,8 +1,8 @@
 import { Schema as S, Struct } from "effect"
 
-import { ContentPatterns } from "../util/ContentPatterns.ts"
-import { Patterns } from "../util/Patterns.ts"
+import { GlobPatterns } from "../util/GlobPatterns.ts"
 import { Reason } from "../util/Reason.ts"
+import { RegexPatterns } from "../util/RegexPatterns.ts"
 import { replacer } from "../util/replacer.ts"
 import { StringFromU8a } from "../util/StringFromU8a.ts"
 import { TraitAssertion } from "./TraitAssertion.ts"
@@ -24,13 +24,13 @@ export const TraitFrontmatter = S.Struct({
     description:
       "Why the trait was last revised, replaced with each revision; earlier reasons are kept in its history. Omitted until it is first revised."
   }).pipe(S.optionalKey),
-  path: Patterns.annotateKey({
+  path: GlobPatterns.annotateKey({
     description: "Glob patterns for the files the trait applies to, relative to the workspace root."
   }).pipe(S.optionalKey),
-  tool: Patterns.annotateKey({
+  tool: GlobPatterns.annotateKey({
     description: "Glob patterns for the names of the tool calls the trait applies to."
   }).pipe(S.optionalKey),
-  content: ContentPatterns.annotateKey({
+  content: RegexPatterns.annotateKey({
     description:
       "Regular expressions the text must match: a file's contents, or a tool call's parameters serialized as JSON."
   }).pipe(S.optionalKey),

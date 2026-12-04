@@ -1,11 +1,11 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Effect, Schema as S } from "effect"
 
-import { matcher, Patterns } from "../util/Patterns.ts"
+import { matcher, GlobPatterns } from "../util/GlobPatterns.ts"
 
-const decode = S.decodeUnknownEffect(Patterns)
+const decode = S.decodeUnknownEffect(GlobPatterns)
 
-describe("patterns", () => {
+describe("glob patterns", () => {
   it.effect("decode one pattern on its own or a list, and refuse blank or empty ones", () =>
     Effect.gen(function* () {
       const one = yield* decode("**/*.ts")
