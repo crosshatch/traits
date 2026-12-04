@@ -1,0 +1,42 @@
+name: Traits
+
+# Checks that every trait file parses, is named for its trait, and derives only
+# from traits that exist or once did on main. Make "traits check" a required status
+# check to keep broken trait files off main. A merge queue is optional: every
+# rule holds file by file, so pull requests merged ahead of one cannot break it.
+#
+# This workflow must not filter by path: a required check that never runs
+# leaves pull requests waiting on it.
+
+on:
+  pull_request:
+  merge_group:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: traits check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The full history, so a trait can derive from one that no longer exists.
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # A trait can derive only from traits that exist now or existed on the
+      # branch merged into: one added and removed within a pull request is lost
+      # when it is squashed.
+      - run: node packages/traits/main.ts check --base "$BASE"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}

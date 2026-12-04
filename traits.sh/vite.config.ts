@@ -2,6 +2,8 @@
 import { pipe, String } from "effect"
 import { createServer, defineConfig, type ViteDevServer } from "vite-plus"
 
+import type * as Prerender from "./src/prerender.tsx"
+
 let renderer: Promise<ViteDevServer> | undefined
 
 export default defineConfig({
@@ -23,7 +25,7 @@ export default defineConfig({
           server: { middlewareMode: true, ws: false, watch: null }
         })
         const server = await renderer
-        const { prerender } = (await server.ssrLoadModule("/src/prerender.tsx")) as typeof import("./src/prerender.tsx")
+        const { prerender } = (await server.ssrLoadModule("/src/prerender.tsx")) as typeof Prerender
         const placeholder = '<div id="root"></div>'
         if (!pipe(html, String.includes(placeholder))) {
           return html

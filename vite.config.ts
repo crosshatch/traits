@@ -52,6 +52,7 @@ const disabledRules = [
   "sort-imports",
   "sort-keys",
   "symbol-description",
+  "effecttsgo/api-stability-leak",
   "eslint/array-callback-return",
   "eslint/class-methods-use-this",
   "eslint/new-cap",

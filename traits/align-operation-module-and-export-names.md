@@ -1,13 +1,9 @@
 ---
 name: align-operation-module-and-export-names
-subject: Operation-focused modules and their primary exports.
 match: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
-assertion: For operation-focused modules, keep the filename and primary export
-  aligned with the operation's canonical name. When improving that name, rename
-  the file and export together and update consumers to import it directly,
-  rather than retaining the old source name behind an import alias.
-purpose: Make operations easy to locate and recognize without tracing aliases
-  across modules.
+subject: Operation-focused modules and their primary exports.
+assertion: For operation-focused modules, keep the filename and primary export aligned with the operation's canonical name. When improving that name, rename the file and export together and update consumers to import it directly, rather than retaining the old source name behind an import alias.
+purpose: Make operations easy to locate and recognize without tracing aliases across modules.
 ---
 
 ```diff

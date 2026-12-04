@@ -3,9 +3,9 @@
 A concise overview of the modules and context services the traits system needs,
 and what each is responsible for.
 
-This is the target layout. The code in this package covers `Trait/`, `Git/`
-and `Source/` as schemas and service contracts, and the rest is not written.
-There are no layers yet. Method lists are indicative, not exact signatures.
+This is the target layout. The code in this package covers `Trait/`, `Git/` and
+`Source/` as schemas and service contracts, and the rest is not written. There
+are no layers yet. Method lists are indicative, not exact signatures.
 
 ## Layout
 
@@ -99,8 +99,7 @@ Bench/                 Measuring the cost and speed of applying traits, to
   against the subject.
 - **Source.** A set of traits with an origin: managed by the server, a Git
   repository at a ref, or supplied by the client with a request (a project's
-  files, or one chat). A source can always be read, and may also have a
-  writer.
+  files, or one chat). A source can always be read, and may also have a writer.
 - **Scope.** Whose traits a source holds, from narrowest to widest: `Chat`,
   `Project`, `User`, `Org`, `External`. When sources hold a trait of the same
   name, the narrowest scope wins. The same rule applies to selections. A source
@@ -110,8 +109,8 @@ Bench/                 Measuring the cost and speed of applying traits, to
   trait name alone names a trait within one known source, which is how a change
   to a source and that source's journal name traits. A trait reference adds the
   source's name, and tells apart traits of the same name in different sources
-  within one profile. A trait pin is a name and a digest, and says which
-  content a trait had, wherever it is read.
+  within one profile. A trait pin is a name and a digest, and says which content
+  a trait had, wherever it is read.
 - **Selection.** A named list of trait references, kept by the server, with a
   scope.
 - **Prelude.** Setup steps that gather extra evidence before a trait is checked.
@@ -132,14 +131,13 @@ The sources one profile has.
 A Git source's ref is a branch, a tag, or a commit by its full hash. One whose
 ref is a full hash is exact already and has no lock entry. Any other follows a
 branch or tag, the repository's default branch when it has no ref. For one that
-follows a branch or tag, the declaration says what
-is intended and the source lock says which commit that was, and is the one
-place that does: the source is read at the commit its lock entry gives. An
-entry holds while the source is still declared with the repository and the
-branch or tag the entry was resolved from, and is resolved again once either
-differs. Any copy of a
-repository kept on the machine is a cache of a commit and decides nothing. A
-source kept in a directory has no entry and is read as it stands.
+follows a branch or tag, the declaration says what is intended and the source
+lock says which commit that was, and is the one place that does: the source is
+read at the commit its lock entry gives. An entry holds while the source is
+still declared with the repository and the branch or tag the entry was resolved
+from, and is resolved again once either differs. Any copy of a repository kept
+on the machine is a cache of a commit and decides nothing. A source kept in a
+directory has no entry and is read as it stands.
 
 A source that follows a branch or tag is resolved again only when asked.
 
@@ -156,10 +154,10 @@ the repository's own flow and are not part of this spec. A source is a plain
 value, found by name through `Sources`, and each backend builds its own.
 
 - `all`, `get`: the traits the source has now. For a directory, the files as
-  they stand, with any change not yet committed; for a repository whose ref is
-  a full commit hash, that commit; and for one that follows a branch or tag,
-  the commit its lock entry gives. A file that does not decode fails the read
-  with `TraitInvalidError`, naming the file and what failed.
+  they stand, with any change not yet committed; for a repository whose ref is a
+  full commit hash, that commit; and for one that follows a branch or tag, the
+  commit its lock entry gives. A file that does not decode fails the read with
+  `TraitInvalidError`, naming the file and what failed.
 - `journal`: the records of the changes agents made, optionally only those that
   touched one trait.
 - The test cases kept next to each trait are also read here.
@@ -169,8 +167,8 @@ value, found by name through `Sources`, and each backend builds its own.
 
 There is no way to read a source as it stood at an earlier commit. What a run
 read is recorded by commit and trait digest, and the journal links changes by
-digest, so history is found by content. A way to read at a revision can be
-added when something needs it.
+digest, so history is found by content. A way to read at a revision can be added
+when something needs it.
 
 A change is one or more operations. Each operation has the traits to put, the
 traits to remove, and a note saying what it does and why. A change is made as a
@@ -179,21 +177,21 @@ revision, so the same change holds across a rebase.
 
 There is no separate way to propose a change. A shared store takes changes the
 way any repository does: the change is written on a branch, committed, and put
-forward as a pull request. Changes made in parallel on different branches do
-not block one another. When a merge or rebase changes a trait that a record
-says a change drew on, the record's digest for it no longer matches. That
-mismatch shows the change was worked out against an older trait, and it never
-blocks the merge.
+forward as a pull request. Changes made in parallel on different branches do not
+block one another. When a merge or rebase changes a trait that a record says a
+change drew on, the record's digest for it no longer matches. That mismatch
+shows the change was worked out against an older trait, and it never blocks the
+merge.
 
 `write` is how agents change traits, and every change leaves one journal record
-for each of its operations. The records are files beside the traits, so they
-are committed with them and arrive with a branch when it is merged. The record
-names the traits the change drew on and the traits it left, each by name and
-digest, so records link to one another whatever the order of commits, and
-survive a squash or a rebase. A record is a new file and is never
-rewritten, so two branches cannot conflict in the journal. A trait changed
-since simply no longer matches the digest its record gives. A change made by
-hand, by editing the files, has no record and needs none.
+for each of its operations. The records are files beside the traits, so they are
+committed with them and arrive with a branch when it is merged. The record names
+the traits the change drew on and the traits it left, each by name and digest,
+so records link to one another whatever the order of commits, and survive a
+squash or a rebase. A record is a new file and is never rewritten, so two
+branches cannot conflict in the journal. A trait changed since simply no longer
+matches the digest its record gives. A change made by hand, by editing the
+files, has no record and needs none.
 
 ### `Selections`
 
@@ -212,8 +210,8 @@ segmentation name differently.
 - `reconcile`: given a proposed trait and the traits in force, returns a
   `SourceChange`.
 
-The change is inert data: operations, each with the traits to put, the traits
-to remove, and the reasoning, which becomes the operation's note. There is no
+The change is inert data: operations, each with the traits to put, the traits to
+remove, and the reasoning, which becomes the operation's note. There is no
 separate plan type. Its operations touch disjoint traits, so each can be
 approved or declined on its own, and the approved ones form the change that is
 applied through the source's `write`.

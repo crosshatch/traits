@@ -1,15 +1,9 @@
 ---
 name: nonredundant-trait-applicability-metadata
-subject: The subject field of trait files, whose opening sentence says what to
-  assess and whose later sentences state scope and exceptions.
 match: "**/*.md"
-assertion: Keep the parts of a trait's subject complementary. The opening
-  sentence identifies what to assess; later sentences add circumstances and
-  independent exceptions without repeating the opening sentence or restating its
-  negation. Omit scope sentences that add no restriction, including a
-  restriction to kinds of file, which belongs in the match field.
-purpose: Make applicability decisions easier by separating the subject from
-  genuinely additional scope and exceptions.
+subject: The subject field of trait files, whose opening sentence says what to assess and whose later sentences state scope and exceptions.
+assertion: Keep the parts of a trait's subject complementary. The opening sentence identifies what to assess; later sentences add circumstances and independent exceptions without repeating the opening sentence or restating its negation. Omit scope sentences that add no restriction, including a restriction to kinds of file, which belongs in the match field.
+purpose: Make applicability decisions easier by separating the subject from genuinely additional scope and exceptions.
 ---
 
 ```diff

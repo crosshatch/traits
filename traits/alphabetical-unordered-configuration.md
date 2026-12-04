@@ -1,21 +1,9 @@
 ---
 name: alphabetical-unordered-configuration
-subject: Configuration lists and fields whose ordering has no semantic
-  significance. Members of domain types and schemas (literal or union members,
-  struct fields, enum cases) are not configuration.
 match: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,yaml,yml,toml}"
-assertion: 'Prefer alphabetical ordering for miscellaneous configuration lists
-  and fields when their order has no semantic significance: projects:
-  ["oxlints/vite.config.ts", "traits.sh/vite.config.ts",
-  "packages/traits/vite.config.ts"]. Preserve intentional dependency, execution,
-  precedence, and user-facing order, key order that a formatter enforces, and
-  any order another trait prescribes, such as packages first in
-  pnpm-workspace.yaml (see workspace-packages-first), rather than sorting those
-  blindly. Alphabetical means the order of the entries as written, compared
-  character by character, including leading punctuation such as ./ and @; a list
-  already in that order complies.'
-purpose: Make unordered configuration easy to scan and reduce incidental diff
-  churn without changing execution semantics.
+subject: Configuration lists and fields whose ordering has no semantic significance. Members of domain types and schemas (literal or union members, struct fields, enum cases) are not configuration.
+assertion: 'Prefer alphabetical ordering for miscellaneous configuration lists and fields when their order has no semantic significance: projects: ["oxlints/vite.config.ts", "traits.sh/vite.config.ts", "packages/traits/vite.config.ts"]. Preserve intentional dependency, execution, precedence, and user-facing order, key order that a formatter enforces, and any order another trait prescribes, such as packages first in pnpm-workspace.yaml (see workspace-packages-first), rather than sorting those blindly. Alphabetical means the order of the entries as written, compared character by character, including leading punctuation such as ./ and @; a list already in that order complies.'
+purpose: Make unordered configuration easy to scan and reduce incidental diff churn without changing execution semantics.
 ---
 
 ```diff

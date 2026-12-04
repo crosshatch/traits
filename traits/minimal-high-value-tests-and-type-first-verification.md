@@ -1,17 +1,10 @@
 ---
 name: minimal-high-value-tests-and-type-first-verification
 subject: Test files and the verification steps chosen for a change.
-assertion: Prioritize development velocity and strong static types. Keep only
-  concise tests that protect important behavior types cannot establish; avoid
-  repetitive assertions, redundant suites, and broad end-to-end workflow tests.
-  For routine edits, prefer formatting, lint, and type checks and run only
-  relevant tests when warranted. When model-dependent behavior materially needs
-  verification, use a small, explicitly opt-in real-model check with meaningful
-  inputs and expected outcomes. Use of mocks in model-related tests is governed
-  by test-model-behavior-with-real-integrations.
-purpose: Preserve development speed while concentrating verification on
-  important risks that static types cannot establish.
+assertion: Prioritize development velocity and strong static types. Keep only concise tests that protect important behavior types cannot establish; avoid repetitive assertions, redundant suites, and broad end-to-end workflow tests. For routine edits, prefer formatting, lint, and type checks and run only relevant tests when warranted. When model-dependent behavior materially needs verification, use a small, explicitly opt-in real-model check with meaningful inputs and expected outcomes. Use of mocks in model-related tests is governed by test-model-behavior-with-real-integrations.
+purpose: Preserve development speed while concentrating verification on important risks that static types cannot establish.
 ---
+
 Correct: a narrow process-level test of behavior observable only by spawning a process.
 
 ```ts

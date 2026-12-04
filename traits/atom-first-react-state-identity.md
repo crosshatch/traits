@@ -1,15 +1,11 @@
 ---
 name: atom-first-react-state-identity
-subject: Ownership and identity of Effect reactivity atoms in React.
 match: "**/*.tsx"
-assertion: In React code using Effect reactivity atoms, prefer atom-first
-  ownership and identity rather than React useMemo to keep atom state stable.
-  Have Atom.family factories return atoms directly instead of ephemeral wrapper
-  objects containing atoms, so atom hooks retain the cached values without React
-  memoization.
-purpose: Keep state identity stable under atom lifecycle management without
-  relying on React memoization.
+subject: Ownership and identity of Effect reactivity atoms in React.
+assertion: In React code using Effect reactivity atoms, prefer atom-first ownership and identity rather than React useMemo to keep atom state stable. Have Atom.family factories return atoms directly instead of ephemeral wrapper objects containing atoms, so atom hooks retain the cached values without React memoization.
+purpose: Keep state identity stable under atom lifecycle management without relying on React memoization.
 ---
+
 ```diff
 -import { useMemo } from "react"
  import { useAtomValue } from "@effect/atom-react"

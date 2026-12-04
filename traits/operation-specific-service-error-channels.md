@@ -1,12 +1,11 @@
 ---
 name: operation-specific-service-error-channels
-subject: Error types in explicit Effect service contracts.
 match: "**/*.{ts,tsx,mts,cts}"
-assertion: Give each service operation an operation-specific error type rather
-  than a generic service-wide error wrapper.
-purpose: Let callers identify the failed operation and choose operation-specific
-  recovery.
+subject: Error types in explicit Effect service contracts.
+assertion: Give each service operation an operation-specific error type rather than a generic service-wide error wrapper.
+purpose: Let callers identify the failed operation and choose operation-specific recovery.
 ---
+
 ```diff
 -readonly read: (name: string) => Effect.Effect<TraitsEnvironment, TraitsEnvironmentStoreError>
 -readonly write: (name: string, environment: TraitsEnvironment) => Effect.Effect<void, TraitsEnvironmentStoreError>

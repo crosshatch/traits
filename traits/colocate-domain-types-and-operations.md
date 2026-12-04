@@ -1,17 +1,9 @@
 ---
 name: colocate-domain-types-and-operations
-subject: Core domain types and the operations that act on them.
 match: "**/*.{ts,tsx,mts,cts}"
-assertion: "Keep each core domain type in its own module and export the
-  functions that operate on that type from the same module: TraitExpression.ts
-  exports both TraitExpression and check. This includes a function that builds
-  the type from another domain type, which is named for its source:
-  SourceIdentity.ts exports fromInputSource, rather than the module that calls
-  it defining a private sourceIdentity helper. Consumers such as tool adapters
-  should import these definitions rather than defining domain types and their
-  operations inline."
-purpose: Make domain behavior discoverable beside its data model and keep
-  adapters from owning domain logic.
+subject: Core domain types and the operations that act on them.
+assertion: "Keep each core domain type in its own module and export the functions that operate on that type from the same module: TraitExpression.ts exports both TraitExpression and check. This includes a function that builds the type from another domain type, which is named for its source: SourceIdentity.ts exports fromInputSource, rather than the module that calls it defining a private sourceIdentity helper. Consumers such as tool adapters should import these definitions rather than defining domain types and their operations inline."
+purpose: Make domain behavior discoverable beside its data model and keep adapters from owning domain logic.
 ---
 
 ```diff

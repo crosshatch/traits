@@ -8,7 +8,7 @@ class ClipboardWriteError extends S.TaggedError<ClipboardWriteError>()("Clipboar
 const statusAtom = Atom.family((_compact: boolean) => Atom.make("Paste into your coding agent"))
 const copyAtom = Atom.family((compact: boolean) =>
   Atom.fn(
-    Effect.fn("InstallCommand.copy")(function* (_event, ctx) {
+    Effect.fn("InstallCommand.copy")(function* (_event: unknown, ctx: Atom.FnContext) {
       const text = String.stripMargin(`
       |Set up Traits in this project using
       |${window.location.origin}/SETUP.md.

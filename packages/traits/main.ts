@@ -1,3 +1,14 @@
-import { Effect, Console } from "effect"
+import { NodeRuntime, NodeServices } from "@effect/platform-node"
+import { Effect } from "effect"
+import { Command } from "effect/cli"
 
-Console.log("TODO").pipe(Effect.runPromise)
+import { check } from "./commands/check.ts"
+import PackageJson from "./package.json" with { type: "json" }
+import * as GitHubActions from "./util/GitHubActions.ts"
+
+Command.make("traits").pipe(
+  Command.withSubcommands([check]),
+  Command.run({ version: PackageJson.version }),
+  Effect.provide([NodeServices.layer, GitHubActions.layer]),
+  NodeRuntime.runMain
+)
