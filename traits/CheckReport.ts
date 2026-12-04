@@ -46,6 +46,8 @@ export const revision = Effect.fnUntraced(function* (text: string) {
 export const compact = (
   report: Pick<CheckReport, "traits" | "files"> & {
     readonly capture: { readonly candidates: ReadonlyArray<CaptureCandidate>; readonly failure?: string | undefined }
+    /** How many files the check read. */
+    readonly checked: number
   }
 ): CheckReport => {
   const { capture } = report
@@ -64,6 +66,9 @@ export const compact = (
     ),
     files: pipe(report.files, Array.sortBy(Order.mapInput(String.Order, (file: File) => file.path))),
     captureCandidates: capture.candidates,
-    instructions: Capture.candidateInstructions(capture)
+    instructions:
+      report.checked === 0
+        ? `${Capture.uncheckedFiles} ${Capture.candidateInstructions(capture)}`
+        : Capture.candidateInstructions(capture)
   })
 }

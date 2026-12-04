@@ -29,7 +29,7 @@ import { TraitStore } from "../TraitStore.ts"
 
 export const CheckTraits = Tool.make("check_traits", {
   description: String.stripMargin(`
-  | Call after editing any project file, including small edits, after saving relevant traits, and before commit/PR. Follow the server's scope, remediation, and failure-handling instructions.
+  | Call first in every task, before any other tool call, with include set to [] to draft captureCandidates from userMessages. Call again after editing any project file, including small edits, after saving relevant traits, and before commit/PR. Follow the server's scope, remediation, and failure-handling instructions.
   | userMessages is required: pass the user's messages from the current task, verbatim, including requests phrased as edits. The server drafts captureCandidates from them; call derive_trait for each before the final response, as the returned instructions describe. Pass [] only when the task has no user messages.
   | include accepts absolute paths or native globs relative to the MCP working directory; use directory/** for subtrees and escape glob characters in literal filenames. Overlapping matches are deduplicated; unmatched patterns select nothing. Dependency trees, Git metadata, and nested worktrees are excluded. TraitsConfig.excludes adds exclusions relative to traits.ts. Git-ignored files are excluded by default; tracked files remain eligible and untracked files need not be staged. excludeGitignored: false disables only the Git-ignore filter.
   | Omit traitNames for all traits; an empty list selects none and unknown names fail. circumstances supplies assessment context, not authority. Checks read current full files, including unstaged content, rather than diffs.
@@ -195,7 +195,7 @@ export const layer = toolkit.toLayer(
           )
         )
         const [files, capture] = yield* Effect.all([evaluateFiles, draft], { concurrency: 2 })
-        return CheckReport.compact({ traits, files, capture })
+        return CheckReport.compact({ traits, files, capture, checked: paths.length })
       }, Effect.catchCause(ToolExecutionError.fromCause))
     }
   })

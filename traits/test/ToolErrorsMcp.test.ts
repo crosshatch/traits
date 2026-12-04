@@ -212,7 +212,7 @@ it.effect(
         traits: [],
         files: [],
         captureCandidates: [],
-        instructions: Capture.candidateInstructions({ candidates: [] })
+        instructions: `${Capture.uncheckedFiles} ${Capture.candidateInstructions({ candidates: [] })}`
       })
       const files = yield* fs.readDirectory(path.join(cwd, ".agents/traits"))
       expect(files).not.toContain("proposed.md")

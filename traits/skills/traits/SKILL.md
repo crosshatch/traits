@@ -21,12 +21,15 @@ tool descriptions and returned errors provide operation-specific details.
 
 Required in every task, including small edits and requests phrased as edits:
 
-1. After editing any project file, call `check_traits` on the changed files with
-   `userMessages` set to the user's messages from the task, verbatim.
-2. Before every final response, call `derive_trait` for each returned
+1. First, before any other tool call, call `check_traits` with `userMessages`
+   set to the user's messages from the task, verbatim, and `include` set to
+   `[]`. It drafts `captureCandidates` from the messages.
+2. After editing any project file, call `check_traits` again on the changed
+   files, with the same `userMessages`.
+3. Before every final response, call `derive_trait` for each returned
    `captureCandidate` not yet captured, and for any other reusable guidance in
    the user's messages.
-3. Only a `derive_trait` call completes capture. Considering capture or
+4. Only a `derive_trait` call completes capture. Considering capture or
    finishing the edit does not.
 
 ## Capture a preference

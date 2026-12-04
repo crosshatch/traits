@@ -50,18 +50,6 @@ are preserved. Chunk start lines are not exact violation locations.
 
 No findings returns empty `traits` and `files` for the checked selection.
 
-## Capture hooks
-
-An agent can finish a turn without calling Traits at all. The OpenCode plugin
-(`traits/opencode`) and the Claude Code `Stop` hook
-(`traits hook claude-code-stop`) cover that case: when a turn ends without a
-`derive_trait` call, they draft capture candidates from the turn's user messages
-and, if there are any, send the agent back with them. Each turn gets at most one
-follow-up, and nothing is sent when nothing is drafted. Drafting uses one
-language-model request per turn. See
-[SETUP.md](https://github.com/crosshatch/traits/blob/main/SETUP.md) to install
-them. `traits capture` exposes the same drafting for other agents.
-
 ## Upgrading
 
 Traits files now use `subject`, `assertion`, `purpose`, and an optional Markdown
