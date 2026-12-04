@@ -124,7 +124,9 @@ configured. Install the Traits package's bundled skill
 agent actually discovers—for example, `.agents/skills/traits/SKILL.md` for
 OpenCode or `.claude/skills/traits/SKILL.md` for Claude Code. For other agents,
 consult their current documentation and project configuration rather than
-assuming a shared path. Preserve customizations and avoid duplicate copies.
+assuming a shared path. Avoid duplicate copies. The skill is generated and
+marked `<!-- DO NOT EDIT BY HAND -->`: put project-specific guidance in traits
+or the project's agent instructions rather than in the skill.
 
 Prefer native dependency-linked skills when the package manager supports them,
 ensuring its targets include the current agent's skill directory. Otherwise use
@@ -140,7 +142,16 @@ npx --yes skills add ./node_modules/traits --skill traits --agent claude-code
 
 Adapt the package runner, source path, and agent name to the project. Do not
 pass the skills CLI's `--yes` flag before reviewing any overwrite plan with the
-user. Its installation is a snapshot; rerun after updating Traits.
+user. Its installation is a snapshot. When the MCP server starts, it compares
+the skill in `.agents/skills`, `.claude/skills`, and `.opencode/skills` with the
+skill packaged in the installed Traits version. If a copy differs, the server
+instructions ask the agent to replace it with the packaged file, which
+`traits sync-skill` also does.
+
+The launcher installs the project's dependencies, with the project's package
+manager and writing only to stderr, before the server starts. The first start
+after an upgrade can therefore exceed an agent's startup timeout. Run the
+install once beforehand or raise the timeout, for example 120 seconds.
 
 ### 6. Connect and verify
 
@@ -193,13 +204,16 @@ apply. Git failures fail the check rather than bypass filtering.
 Configuration and providers initialize when the MCP server starts. If setup
 fails, the connection stays alive with fallback `derive_trait` and
 `check_traits` tools using the normal descriptions and parameters. Each tool
-returns the original error diagnostics. Surface the failure, fix the reported
-error, and restart the Traits MCP server to load the corrected setup. Then retry
-the same operation; keep any trait proposal pending and retry its derivation
-with identical arguments. Diagnostics include the full Effect cause and may
-contain sensitive values embedded in errors; do not paste credentials into chat.
-Handler failures and defects use the declared `ToolExecutionError` MCP error
-result.
+returns the original error diagnostics. The same applies when the server is
+started outside a Git repository: the connection stays alive, and the server
+instructions begin with the diagnostic. Surface the failure, fix the reported
+error, and ask the user to restart the Traits MCP server to load the corrected
+setup; agents usually cannot restart it themselves and should not terminate the
+server process. Then retry the same operation; keep any trait proposal pending
+and retry its derivation with identical arguments. Diagnostics include the full
+Effect cause and may contain sensitive values embedded in errors; do not paste
+credentials into chat. Handler failures and defects use the declared
+`ToolExecutionError` MCP error result.
 
 ### External trait edits
 
@@ -227,13 +241,16 @@ repaired; previously indexed rows are retained when reconciliation fails.
 
 ### Stored trait parsing fails
 
-If a stored trait cannot be parsed, tools return `TraitParseError` with the file
-path and original diagnostic instead of stopping the server. Update all stored
-traits only after obtaining repair consent. Inspect the installed package's
-`Trait` schema and `serialize` format, preserving the rules and metadata.
-Validate the repaired files and retry; synchronization is automatic and no
-server restart is needed. A failed check is not a clean review, and no automatic
-migration is performed.
+If stored traits cannot be parsed, tools return one `TraitParseError` listing
+every failing file with its diagnostic, instead of stopping the server. It
+includes the installed Traits version and the installed trait format as JSON
+Schema. If the files use a newer format than the installed server supports,
+update Traits and ask the user to restart the server rather than rewriting them.
+Otherwise, repair the files only after obtaining consent, preserving the rules
+and metadata, then retry; synchronization is automatic. The agent performs the
+migration itself by editing the files to the installed format; there is no
+conversion command. A failed check is not a clean review, and nothing is
+migrated without consent.
 
 ### Reconciliation fails after approval
 

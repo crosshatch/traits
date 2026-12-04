@@ -1,51 +1,27 @@
 import { Effect, pipe, Schema as S, String, Struct } from "effect"
 import { Decision, DecisionModel, LanguageModel } from "effect/ai"
-import { VariantSchema } from "effect/schema"
 
 import * as Frontmatter from "./_util/Frontmatter.ts"
+import { TraitAssertion } from "./Trait/TraitAssertion.ts"
+import { TraitBody } from "./Trait/TraitBody.ts"
+import { TraitName } from "./Trait/TraitName.ts"
+import { TraitPurpose } from "./Trait/TraitPurpose.ts"
+import { TraitSubject } from "./Trait/TraitSubject.ts"
 import { TraitsContext } from "./TraitsContext.ts"
 
-export type TraitName = typeof TraitName.Type
-export const TraitName = S.String.check(S.isPattern(/^(?!trait-)[a-z0-9]+(?:-[a-z0-9]+)*$/), S.isMaxLength(80))
-  .pipe(S.brand("traits/TraitName"))
-  .annotate({
-    description:
-      "The unique trait identity: a descriptive kebab-case name without a redundant trait- prefix, also used as its Markdown filename stem."
-  })
-
-const variants = VariantSchema.make({
-  variants: ["stored", "frontmatter"],
-  defaultVariant: "stored"
-})
-
-const fields = variants.Struct({
-  name: TraitName,
-  subject: S.String.check(S.isPattern(/\S/)).annotate({
-    description: "The kind of artifact, action, transaction, relationship, or situation to identify and assess."
-  }),
-  requirement: S.String.check(S.isPattern(/\S/)).annotate({
-    description: "What should be true about the subject. The authoritative, standalone assessment criterion."
-  }),
-  applicability: S.String.check(S.isPattern(/\S/)).pipe(S.optional).annotate({
-    description:
-      "Circumstances and exceptions determining when the requirement applies. Omit when there is no additional restriction beyond the subject."
-  }),
-  purpose: S.String.check(S.isPattern(/\S/)).annotate({
-    description: "What the trait aims to achieve or protect, and why that matters; not additional obligations."
-  }),
-  context: S.String.pipe(S.optional)
-    .annotate({
-      description:
-        "Optional supporting Markdown context, guidance, examples, diffs, references, or procedural detail; not hidden requirements or authority to act."
-    })
-    .pipe(variants.FieldOnly(["stored"]))
-})
+export { TraitAssertion, TraitBody, TraitName, TraitPurpose, TraitSubject }
 
 export type Trait = typeof Trait.Type
-export const Trait = variants.extract(fields, "stored")
+export const Trait = S.Struct({
+  name: TraitName,
+  subject: TraitSubject.pipe(S.optionalKey),
+  assertion: TraitAssertion,
+  purpose: TraitPurpose,
+  body: TraitBody.pipe(S.optionalKey)
+})
 
 export type TraitFrontmatter = typeof TraitFrontmatter.Type
-export const TraitFrontmatter = variants.extract(fields, "frontmatter")
+export const TraitFrontmatter = Trait.mapFields(Struct.omit(["body"]))
 
 export const parse = Effect.fn("Trait.parse")((text: string, path: string) =>
   pipe(
@@ -54,7 +30,7 @@ export const parse = Effect.fn("Trait.parse")((text: string, path: string) =>
     Effect.map((document) =>
       Trait.make({
         ...document.frontmatter,
-        ...(document.body === "" ? {} : { context: document.body })
+        ...(pipe(document.body, String.trim, String.isEmpty) ? {} : { body: TraitBody.make(document.body) })
       })
     )
   )
@@ -62,8 +38,8 @@ export const parse = Effect.fn("Trait.parse")((text: string, path: string) =>
 
 export const serialize = (trait: Trait): string =>
   Frontmatter.serialize({
-    frontmatter: Struct.omit(trait, ["context"]),
-    body: trait.context ?? ""
+    frontmatter: Struct.omit(trait, ["body"]),
+    body: trait.body ?? ""
   })
 
 export const checkDecomposability = Effect.fn("Trait.checkDecomposability")(function* (proposedTrait: string) {

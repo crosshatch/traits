@@ -14,6 +14,8 @@ import {
   pipe,
   PlatformError,
   Predicate,
+  Record,
+  Result,
   Schedule,
   Schema as S,
   Semaphore,
@@ -24,6 +26,8 @@ import { Digest } from "effect/crypto"
 import { dual } from "effect/Function"
 
 import * as AtomicFile from "./_util/AtomicFile.ts"
+import * as Restart from "./_util/Restart.ts"
+import PackageJson from "./package.json" with { type: "json" }
 import { ProjectPaths } from "./ProjectPaths.ts"
 import { T } from "./tables/traitIndex/index.ts"
 import * as Trait from "./Trait.ts"
@@ -31,29 +35,104 @@ import { TraitIndex } from "./TraitIndex.ts"
 import { TraitsContext } from "./TraitsContext.ts"
 import { TraitWriteLock } from "./TraitWriteLock.ts"
 
+const installedFormat = JSON.stringify(
+  S.toJsonSchemaDocument(Trait.Trait, { onExcessProperty: "error", generateDescriptions: true }).schema
+)
+
+export type TraitParseFailure = typeof TraitParseFailure.Type
+export const TraitParseFailure = S.Struct({ path: S.String, cause: S.Defect() })
+
 export class TraitParseError extends S.TaggedError<TraitParseError>()("TraitParseError", {
-  path: S.String,
-  cause: S.Defect()
+  failures: S.NonEmptyArray(TraitParseFailure),
+  checked: S.Int.check(S.isGreaterThan(0))
 }) {
   override get message() {
-    const diagnosis = S.isSchemaError(this.cause)
-      ? "The document does not match the installed Trait schema. This may be a legacy format or invalid field values; inspect it before deciding migration is appropriate."
-      : "The document could not be parsed. Inspect the original diagnostic for malformed YAML or missing/unterminated frontmatter; do not assume this is a schema migration."
-    return String.stripMargin(`
-    | Unable to parse trait ${this.path}.
-    | ${Cause.pretty(Cause.fail(this.cause))}
-    |
-    | ${diagnosis}
+    // Stack traces would repeat per file without helping repairs; keep each diagnostic to its essentials.
+    const detail = (cause: unknown): string =>
+      S.isSchemaError(cause)
+        ? Cause.pretty(Cause.fail(cause))
+        : Predicate.isError(cause)
+          ? Array.join(
+              [
+                `${cause.name}: ${cause.message}`,
+                ...(Predicate.isError(cause.cause) ? [`Caused by ${cause.cause.name}: ${cause.cause.message}`] : [])
+              ],
+              "\n"
+            )
+          : globalThis.String(cause)
+    const diagnose = (failure: TraitParseFailure) =>
+      Array.join(
+        [
+          S.isSchemaError(failure.cause)
+            ? "Does not match the installed Trait schema: an older format, a newer format than this server supports, or invalid field values."
+            : "Could not be parsed: inspect the diagnostic for malformed YAML or missing/unterminated frontmatter; this is not a schema migration.",
+          ...String.split(String.trim(detail(failure.cause)), "\n")
+        ],
+        "\n  "
+      )
+    // Files sharing a diagnostic are listed together so store-wide migrations stay readable.
+    const groups = Array.map(
+      Record.toEntries(Array.groupBy(this.failures, diagnose)),
+      ([diagnostic, failures]) =>
+        `${pipe(
+          failures,
+          Array.map((failure) => `- ${failure.path}`),
+          Array.join("\n")
+        )}\n  ${diagnostic}`
+    )
+    const storeWideSchemaFailure =
+      this.checked > 1 &&
+      this.failures.length === this.checked &&
+      Array.every(this.failures, (failure) => S.isSchemaError(failure.cause))
+    const summary = `Unable to parse ${this.failures.length} of ${this.checked} trait files read. Installed traits version: ${PackageJson.version}.`
+    const skew = storeWideSchemaFailure
+      ? "Every trait file read failed schema validation. This usually means the installed Traits server is older or newer than the format the files were written in, not that every file is broken.\n"
+      : ""
+    const recovery = String.stripMargin(`
+    | Check for version skew before migrating. Compare failing files with the installed format below. If they use fields the installed format does not define and appear intentionally authored in a newer format, for example consistently across the store or alongside a newer traits version in package.json or the lockfile, do not rewrite them: update the traits package and have the MCP server restarted. Migrate only files written in an older format.
     | Recovery requires developer consent. Ask the developer: "May I automatically resolve the stored-trait parse errors and retry the blocked operation?"
     | Do not change files before approval. Do not merely report the blocker and stop without offering this recovery choice. If declined, leave files unchanged and report the operation as incomplete.
-    | After approval, inspect the entire affected trait store, not just the first failing file. Classify each failure and migrate repairable legacy formats to the installed Trait schema; repair malformed documents only where the intended content is clear.
-    | Preserve names, authoritative requirements, applicability, exceptions, examples, and all other supporting context. If a repair is ambiguous or unsupported, ask a focused question rather than guessing, inventing intent, or dropping information. Leave already-valid traits unchanged.
-    | The current format requires name, subject, requirement, and purpose in YAML frontmatter; applicability is optional text, and the Markdown body is optional context. Advisory guidance belongs in context; move legacy guidance there only after migration approval. Purpose explains intended benefit, not additional obligations. Legacy body requirements belong in requirement; when/mime/skip become applicability prose; diffs and additional information belong in context.
-    | Validate all files in the affected store with the installed Trait schema and serialize format, then retry the originally blocked operation with its original arguments. Synchronization after repairs is automatic. A server restart is not necessary.
+    | After approval, repair every failing file listed above, and inspect the rest of the trait store for the same problems. Migrate repairable older formats to the installed format; repair malformed documents only where the intended content is clear.
+    | Preserve names, authoritative assertions, scope, exceptions, examples, and all other supporting content. If a repair is ambiguous or unsupported, ask a focused question rather than guessing, inventing intent, or dropping information. Leave already-valid traits unchanged.
+    | Installed format, as JSON Schema. Every property except body belongs in YAML frontmatter; body is the optional Markdown after the closing --- delimiter: ${installedFormat}
+    | Do the migration yourself by editing each failing file; there is no conversion command. Infer the mapping from each file's content and the installed format rather than from a fixed field list: the assertion states what should be true, the subject says in plain language what to match and what not to match, the purpose says why, and guidance, examples, and diffs belong in the body. Rewrite wording where fields are merged so it reads naturally and stays within each field's length limit, moving overflow detail to the body instead of dropping it.
+    | Validate all repaired files against the installed format, then retry the originally blocked operation with its original arguments. Synchronization after file repairs is automatic; a server restart is needed only after updating the traits package. ${Restart.request}.
     | No automatic migration has occurred. The original operation failed; do not treat it as successful or claim a completed check until the retry succeeds.
     `)
+    return `${summary}\n${Array.join(groups, "\n")}\n\n${skew}${String.trimStart(recovery)}`
   }
 }
+
+/** Parses every stored trait file without indexing, so the server can report repairs before any tool call. */
+export const scan = Effect.fn("TraitStore.scan")(function* (traitsDirectory: string) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const entries = yield* fs.readDirectory(traitsDirectory)
+  const files = yield* pipe(
+    entries,
+    Array.filter(String.endsWith(".md")),
+    Array.sort(String.Order),
+    Array.map((name) => path.join(traitsDirectory, name)),
+    Effect.filter((file) => Effect.map(fs.stat(file), (info) => info.type === "File"), { concurrency: "unbounded" })
+  )
+  const failures = yield* Effect.forEach(
+    files,
+    (file) =>
+      fs.readFileString(file).pipe(
+        Effect.flatMap((text) => Effect.result(Trait.parse(text, file))),
+        Effect.map(
+          flow(
+            Result.getFailure,
+            Option.map((cause): TraitParseFailure => ({ path: file, cause }))
+          )
+        )
+      ),
+    { concurrency: "unbounded" }
+  ).pipe(Effect.map(Array.getSomes))
+  return Array.isArrayNonEmpty(failures)
+    ? Option.some(TraitParseError.make({ failures, checked: files.length }))
+    : Option.none<TraitParseError>()
+})
 
 export class TraitNotFoundError extends S.TaggedError<TraitNotFoundError>()("TraitNotFoundError", {
   traitName: Trait.TraitName
@@ -122,7 +201,7 @@ export const expectation: {
     Array.findFirst((stored) => stored.trait.name === name),
     Option.match({
       onNone: () => TraitExpectation.cases.Absent.make({}),
-      onSome: ({ version }) => TraitExpectation.cases.Present.make({ version })
+      onSome: (stored) => TraitExpectation.cases.Present.make({ version: stored.version })
     })
   )
 )
@@ -159,7 +238,7 @@ const make = Effect.gen(function* () {
   const readFile = Effect.fn("TraitStore.readFile")(function* (file: string) {
     const text = yield* fs.readFileString(file)
     const trait = yield* Trait.parse(text, file).pipe(
-      Effect.mapError((cause) => TraitParseError.make({ path: file, cause })),
+      Effect.mapError((cause) => TraitParseError.make({ failures: [{ path: file, cause }], checked: 1 })),
       Effect.filterOrFail(
         (trait) => `${trait.name}.md` === path.basename(file),
         (trait) => TraitFilenameMismatchError.make({ path: file, expectedFilename: `${trait.name}.md` })
@@ -168,6 +247,25 @@ const make = Effect.gen(function* () {
     const version = yield* hash(text)
     return { trait, version } satisfies StoredTrait
   })
+  // Reports every unparseable file at once so a single repair pass can address them all.
+  const settle = <A, E>(
+    results: ReadonlyArray<Result.Result<A, E | TraitParseError>>
+  ): Effect.Effect<Array<A>, E | TraitParseError> => {
+    const [documents, errors] = Array.separate(results)
+    const [parseErrors, others] = Array.partition(errors, (error: E | TraitParseError) =>
+      S.is(TraitParseError)(error) ? Result.succeed(error) : Result.fail(error)
+    )
+    if (Array.isArrayNonEmpty(others)) return Effect.fail(others[0])
+    if (Array.isArrayNonEmpty(parseErrors)) {
+      return Effect.fail(
+        TraitParseError.make({
+          failures: Array.flatMap(parseErrors, (error) => error.failures),
+          checked: results.length
+        })
+      )
+    }
+    return Effect.succeed(documents)
+  }
   const absent = TraitExpectation.cases.Absent.make({})
   // The current on-disk state, read under the write lock for compare-and-swap checks.
   const readExpectation = (name: Trait.TraitName) =>
@@ -192,20 +290,19 @@ const make = Effect.gen(function* () {
   const invalidate = Effect.sync(() => {
     fullRevision = ++revision
   })
-  const values = ({ trait, version }: StoredTrait) => ({
-    ...trait,
-    applicability: trait.applicability ?? null,
-    context: trait.context ?? null,
-    version
+  const values = (stored: StoredTrait) => ({
+    ...stored.trait,
+    subject: stored.trait.subject ?? null,
+    body: stored.trait.body ?? null,
+    version: stored.version
   })
   const fromRow = (row: T.traits["$inferSelect"]): StoredTrait => ({
     trait: Trait.Trait.make({
       name: Trait.TraitName.make(row.name),
-      subject: row.subject,
-      requirement: row.requirement,
-      ...(row.applicability === null ? {} : { applicability: row.applicability }),
-      purpose: row.purpose,
-      ...(row.context === null ? {} : { context: row.context })
+      ...(row.subject === null ? {} : { subject: Trait.TraitSubject.make(row.subject) }),
+      assertion: Trait.TraitAssertion.make(row.assertion),
+      purpose: Trait.TraitPurpose.make(row.purpose),
+      ...(row.body === null ? {} : { body: Trait.TraitBody.make(row.body) })
     }),
     version: ContentHash.make(row.version)
   })
@@ -221,16 +318,20 @@ const make = Effect.gen(function* () {
           Array.sort(String.Order),
           Array.filter(String.endsWith(".md")),
           Effect.forEach(
-            Effect.fn("TraitStore.readEntry")(function* (name) {
-              const file = path.join(traitsDirectory, name)
-              const info = yield* fs.stat(file)
-              if (info.type !== "File") return undefined
-              return yield* readFile(file)
-            }, asFileRead),
+            Effect.fn("TraitStore.readEntry")(
+              function* (name) {
+                const file = path.join(traitsDirectory, name)
+                const info = yield* fs.stat(file)
+                if (info.type !== "File") return undefined
+                return yield* readFile(file)
+              },
+              flow(asFileRead, Effect.result)
+            ),
             { concurrency: "unbounded" }
           )
         )
       ),
+      Effect.flatMap(settle),
       Effect.map(Array.filter(Predicate.isNotUndefined)),
       Effect.withSpan("TraitStore.scanMarkdown")
     )
@@ -250,19 +351,22 @@ const make = Effect.gen(function* () {
     // Validate the entire pending batch before touching SQLite. Failed batches remain dirty.
     const documents = yield* Effect.forEach(
       snapshot.keys(),
-      Effect.fnUntraced(function* (file) {
-        const document = yield* Effect.gen(function* () {
-          const info = yield* fs.stat(file)
-          return info.type === "File" ? yield* readFile(file) : undefined
-        }).pipe(
-          Effect.catchTags({
-            PlatformError: (error) => (error.reason._tag === "NotFound" ? Effect.undefined : error)
-          })
-        )
-        return { name: path.basename(file, ".md"), document }
-      }, asFileRead),
+      Effect.fnUntraced(
+        function* (file) {
+          const document = yield* Effect.gen(function* () {
+            const info = yield* fs.stat(file)
+            return info.type === "File" ? yield* readFile(file) : undefined
+          }).pipe(
+            Effect.catchTags({
+              PlatformError: (error) => (error.reason._tag === "NotFound" ? Effect.undefined : error)
+            })
+          )
+          return { name: path.basename(file, ".md"), document }
+        },
+        flow(asFileRead, Effect.result)
+      ),
       { concurrency: "unbounded" }
-    )
+    ).pipe(Effect.flatMap(settle))
     yield* Effect.gen(function* () {
       const removed: Array<string> = []
       yield* Effect.forEach(
@@ -340,9 +444,12 @@ const make = Effect.gen(function* () {
         const puts = Array.filter(changes, TraitChange.guards.Put)
         const removes = Array.filter(changes, TraitChange.guards.Remove)
         yield* Effect.gen(function* () {
+          // The directory can be removed while the server runs, for example by a checkout reset.
+          yield* fs.makeDirectory(traitsDirectory, { recursive: true })
           const staged = yield* Effect.forEach(
             puts,
-            Effect.fnUntraced(function* ({ trait, expected }) {
+            Effect.fnUntraced(function* (put) {
+              const trait = put.trait
               const destination = traitPath(trait.name)
               const mode = yield* fs.stat(destination).pipe(
                 Effect.map((info) => info.mode),
@@ -358,7 +465,7 @@ const make = Effect.gen(function* () {
                 mode
               })
               const version = yield* hash(contents)
-              return { stored: { trait, version }, expected, destination, temporary }
+              return { stored: { trait, version }, expected: put.expected, destination, temporary }
             })
           )
           yield* lock.withLock(
@@ -366,49 +473,49 @@ const make = Effect.gen(function* () {
               const targets = Array.map(
                 changes,
                 TraitChange.match({
-                  Put: ({ trait, expected }) => ({ traitName: trait.name, expected }),
-                  Remove: ({ traitName, version }) => ({
-                    traitName,
-                    expected: TraitExpectation.cases.Present.make({ version })
+                  Put: (put) => ({ traitName: put.trait.name, expected: put.expected }),
+                  Remove: (remove) => ({
+                    traitName: remove.traitName,
+                    expected: TraitExpectation.cases.Present.make({ version: remove.version })
                   })
                 })
               )
               const conflicts = yield* Effect.forEach(
                 targets,
-                Effect.fnUntraced(function* ({ traitName, expected }) {
-                  const actual = yield* readExpectation(traitName)
-                  return sameExpectation(expected, actual) ? undefined : traitName
+                Effect.fnUntraced(function* (target) {
+                  const actual = yield* readExpectation(target.traitName)
+                  return sameExpectation(target.expected, actual) ? undefined : target.traitName
                 })
               ).pipe(Effect.map(Array.filter(Predicate.isNotUndefined)))
               if (conflicts.length > 0) return yield* TraitChangedError.make({ traitNames: conflicts })
               yield* Effect.forEach(
                 staged,
-                ({ stored, expected, destination, temporary }) =>
+                (entry) =>
                   AtomicFile.install(
-                    temporary,
-                    destination,
-                    TraitExpectation.guards.Absent(expected) ? "create" : "replace"
+                    entry.temporary,
+                    entry.destination,
+                    TraitExpectation.guards.Absent(entry.expected) ? "create" : "replace"
                   ).pipe(
                     Effect.catchTags({
                       PlatformError: (error) =>
                         error.reason._tag === "AlreadyExists"
-                          ? TraitChangedError.make({ traitNames: [stored.trait.name] })
+                          ? TraitChangedError.make({ traitNames: [entry.stored.trait.name] })
                           : error
                     })
                   ),
                 { discard: true }
               )
-              yield* Effect.forEach(removes, ({ traitName }) => fs.remove(traitPath(traitName)), { discard: true })
+              yield* Effect.forEach(removes, (remove) => fs.remove(traitPath(remove.traitName)), { discard: true })
             })
           )
           yield* Effect.gen(function* () {
             yield* Effect.forEach(
               staged,
-              ({ stored }) =>
+              (entry) =>
                 db
                   .insert(table)
-                  .values(values(stored))
-                  .onConflictDoUpdate({ target: table.name, set: values(stored) }),
+                  .values(values(entry.stored))
+                  .onConflictDoUpdate({ target: table.name, set: values(entry.stored) }),
               { discard: true }
             )
             yield* Effect.forEach(

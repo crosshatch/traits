@@ -1,8 +1,11 @@
 ---
 name: effect-utilities-with-native-behavior-exceptions
-purpose: Keep transformations consistent with Effect APIs without sacrificing required behavior or efficient local mutation.
-subject: Collection, string, numeric, and other utility choices beyond inline comparisons and simple runtime checks.
-requirement: "Except for inline comparisons and simple runtime checks, prefer
+subject: Collection, string, numeric, and other utility choices beyond inline
+  comparisons and simple runtime checks in TypeScript or TSX. Excludes cases
+  where all native utility choices under assessment are required to preserve
+  behavior or lack a suitable Effect equivalent, including local mutations
+  without an Effect mutation equivalent.
+assertion: "Except for inline comparisons and simple runtime checks, prefer
   equivalent Effect utilities over JavaScript built-in methods and functions,
   including utilities from Array, Record, BigInt, Boolean, Number, RegExp,
   String, and Struct; for example, use `Array.map(items, f)` instead of
@@ -11,9 +14,8 @@ requirement: "Except for inline comparisons and simple runtime checks, prefer
   built-in mutations when Effect has no equivalent mutation: use
   `items.push(value)`, not copying and reassigning with `items =
   Array.append(items, value)`."
-applicability: |-
-  File types or languages: text/typescript, text/tsx.
-  Exception: When all native utility choices under assessment are required to preserve behavior or lack a suitable Effect equivalent, including local mutations without an Effect mutation equivalent.
+purpose: Keep transformations consistent with Effect APIs without sacrificing
+  required behavior or efficient local mutation.
 ---
 ```diff
 -const names = items.map((item) => item.name)

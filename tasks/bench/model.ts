@@ -33,21 +33,21 @@ export const WorkerOptions = S.Struct({
   warmupMs: S.Int.check(S.isGreaterThan(0))
 })
 
-export type Fixture = typeof Fixture.Type
+export type FixtureRecord = typeof FixtureRecord.Type
 // Keep this wire schema independent of Trait.ts: importing it before the worker timer would hide its startup cost.
+export const FixtureRecord = S.Struct({
+  assertion: S.String,
+  body: S.String.pipe(S.optionalKey),
+  name: S.NonEmptyString,
+  purpose: S.String,
+  subject: S.String.pipe(S.optionalKey)
+})
+
+export type Fixture = typeof Fixture.Type
 export const Fixture = S.Struct({
   bytes: S.Int.check(S.isGreaterThan(0)),
   query: S.NonEmptyString,
-  records: S.Array(
-    S.Struct({
-      applicability: S.String.pipe(S.UndefinedOr, S.optional),
-      context: S.String.pipe(S.UndefinedOr, S.optional),
-      name: S.NonEmptyString,
-      purpose: S.String,
-      requirement: S.String,
-      subject: S.String
-    })
-  ).check(S.isMinLength(1))
+  records: S.Array(FixtureRecord).check(S.isMinLength(1))
 })
 
 export type Measurement = typeof Measurement.Type

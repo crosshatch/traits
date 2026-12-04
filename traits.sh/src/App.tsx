@@ -292,7 +292,8 @@ export const App = () => {
                   </h3>
                   <p>
                     Select files or glob patterns. The tool reviews current contents in 200-line chunks, compares them
-                    with the selected traits, and returns assessments that need attention.
+                    with the selected traits, and returns assessments that need attention. It also drafts traits from
+                    preferences in the task's messages, so they are captured even when stated in passing.
                   </p>
                   <p className="small-note">
                     Use <code>traitNames</code> for a focused review. Overlapping matches are deduplicated, while

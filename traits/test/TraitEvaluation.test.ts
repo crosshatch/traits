@@ -12,10 +12,9 @@ const source = Source.Source.make({ text: "const value = 1", location: Source.So
 const traits = Array.makeBy(20, (index) =>
   Trait.Trait.make({
     name: Trait.TraitName.make(`example-trait-${index}`),
-    subject: "Binding declarations.",
-    requirement: "Prefer const declarations.",
-    purpose: "Make immutable bindings explicit.",
-    applicability: "In TypeScript, except when mutation is required."
+    subject: Trait.TraitSubject.make("Binding declarations in TypeScript, except where mutation is required."),
+    assertion: Trait.TraitAssertion.make("Prefer const declarations."),
+    purpose: Trait.TraitPurpose.make("Make immutable bindings explicit.")
   })
 )
 
@@ -126,7 +125,7 @@ it.effect(
   "splits UTF-8 request sizes without truncating trait text",
   Effect.fnUntraced(function* () {
     const selected = Array.map(Array.take(traits, 6), (trait) =>
-      Trait.Trait.make({ ...trait, context: pipe("語", String.repeat(2000)) })
+      Trait.Trait.make({ ...trait, body: Trait.TraitBody.make(pipe("語", String.repeat(2000))) })
     )
     const { calls, result } = yield* run(selected)
     expect(calls.length).toBeGreaterThan(1)
@@ -236,7 +235,9 @@ it.effect(
     const repeated = yield* fixture.evaluate({ source: Source.Source.make({ ...source }) })
     expect(repeated).toEqual(initial)
     expect(fixture.calls).toHaveLength(1)
-    yield* fixture.evaluate({ traits: [Trait.Trait.make({ ...traits[0]!, context: "Changed supporting context." })] })
+    yield* fixture.evaluate({
+      traits: [Trait.Trait.make({ ...traits[0]!, body: Trait.TraitBody.make("Changed supporting context.") })]
+    })
     yield* fixture.evaluate({ source: Source.Source.make({ ...source, text: "const changed = 1" }) })
     yield* fixture.evaluate({
       source: Source.Source.make({

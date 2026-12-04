@@ -15,11 +15,10 @@ it.effect(
       const db = yield* TraitIndex.TraitIndex
       const document = Trait.Trait.make({
         name: Trait.TraitName.make("relational-query"),
-        subject: "Database metadata.",
-        requirement: "Preserve the table metadata in relational queries.",
-        applicability: "Database-backed trait storage.",
-        purpose: "Keep relational queries typed and executable.",
-        context: "Query individual columns. Markdown body with a searchable example.\n"
+        subject: Trait.TraitSubject.make("Database metadata in database-backed trait storage."),
+        assertion: Trait.TraitAssertion.make("Preserve the table metadata in relational queries."),
+        purpose: Trait.TraitPurpose.make("Keep relational queries typed and executable."),
+        body: Trait.TraitBody.make("Query individual columns. Markdown body with a searchable example.\n")
       })
       const version = "content-hash"
       yield* db.insert(T.traits).values({ ...document, version })
@@ -28,7 +27,7 @@ it.effect(
       const matches = yield* db
         .select({ name: T.traits.name })
         .from(T.traits)
-        .where(and(like(T.traits.subject, "%metadata%"), like(T.traits.context, "%searchable example%")))
+        .where(and(like(T.traits.subject, "%metadata%"), like(T.traits.body, "%searchable example%")))
       expect(matches).toEqual([{ name: document.name }])
     },
     Effect.provide(TraitIndex.layer.pipe(Layer.provide(Layer.mergeAll(NodeServices.layer, Reactivity.layer))))
@@ -46,7 +45,7 @@ it.effect(
       yield* db.insert(T.traits).values({
         name: "isolated",
         subject: "Storage.",
-        requirement: "Isolate connections.",
+        assertion: "Isolate connections.",
         purpose: "Avoid shared state.",
         version: "content-hash"
       })

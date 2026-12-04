@@ -65,12 +65,14 @@ it.effect(
   Effect.fnUntraced(function* () {
     const trait = Trait.Trait.make({
       name: Trait.TraitName.make("delegated-payments"),
-      subject: "A proposed autonomous payment.",
-      requirement: "The payment amount must not exceed the remaining delegated budget.",
-      applicability: "Before committing funds on behalf of another party.",
-      purpose: "Prevent unauthorized spending.",
-      context:
-        "Negotiate, decline, or escalate when the budget is insufficient. A payment exactly equal to the remaining budget satisfies this requirement."
+      subject: Trait.TraitSubject.make(
+        "A proposed autonomous payment, before committing funds on behalf of another party."
+      ),
+      assertion: Trait.TraitAssertion.make("The payment amount must not exceed the remaining delegated budget."),
+      purpose: Trait.TraitPurpose.make("Prevent unauthorized spending."),
+      body: Trait.TraitBody.make(
+        "Negotiate, decline, or escalate when the budget is insufficient. A payment exactly equal to the remaining budget satisfies this assertion."
+      )
     })
     for (const example of [
       { text: "Proposed autonomous payment: USD 12.", classification: "violation" },
@@ -91,11 +93,11 @@ it.effect(
 
 const callbacks = Trait.Trait.make({
   name: Trait.TraitName.make("direct-callbacks"),
-  subject: "Callbacks.",
-  requirement:
-    "Pass compatible functions directly as callbacks instead of wrapping them in forwarding arrows. Retain wrappers needed to preserve the receiver or control forwarded arguments.",
-  applicability: "In TypeScript.",
-  purpose: "Expose callback behavior without redundant forwarding wrappers."
+  subject: Trait.TraitSubject.make("Callbacks in TypeScript."),
+  assertion: Trait.TraitAssertion.make(
+    "Pass compatible functions directly as callbacks instead of wrapping them in forwarding arrows. Retain wrappers needed to preserve the receiver or control forwarded arguments."
+  ),
+  purpose: Trait.TraitPurpose.make("Expose callback behavior without redundant forwarding wrappers.")
 })
 const broaderProposal =
   "Pass compatible functions directly instead of wrapping them in forwarding arrows, both for callbacks and service method definitions. Use a curried library overload directly when it produces the required function. Retain wrappers needed to preserve the receiver or control forwarded arguments."

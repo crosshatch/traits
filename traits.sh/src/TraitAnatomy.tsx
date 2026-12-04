@@ -7,7 +7,7 @@ type TraitField = {
   readonly description: string
 }
 
-const context = String.stripMargin(`
+const body = String.stripMargin(`
 |\`\`\`diff
 |-// Parse.ts
 |-import { InvalidDocument } from "./InvalidDocument.ts"
@@ -29,14 +29,15 @@ const fields: ReadonlyArray<TraitField> = [
   {
     name: "subject",
     number: "02",
-    value: "Small domain-specific error types.",
-    description: "What to look at. Identifies the thing being assessed."
+    value:
+      "Small domain-specific error types, except where separate ownership or dependency constraints justify a separate module.",
+    description: "What to look at, in plain language. Describes what to match and what not to match."
   },
   {
-    name: "requirement",
+    name: "assertion",
     number: "03",
     value:
-      "Define small domain-specific error types alongside the domain operations that produce them rather than creating standalone error modules, unless separate ownership or dependency constraints justify a separate module.",
+      "Define the error types alongside the domain operations that produce them rather than in standalone error modules.",
     description: "What should be true about the subject. The authoritative criterion."
   },
   {
@@ -46,9 +47,9 @@ const fields: ReadonlyArray<TraitField> = [
     description: "The reason behind it. What the preference aims to protect."
   },
   {
-    name: "context",
+    name: "body",
     number: "05",
-    value: String.trim(context),
+    value: String.trim(body),
     description: "Any additional context with which the agent should interpret the current trait."
   }
 ]
@@ -57,7 +58,7 @@ const TraitFieldRow = (props: { readonly field: TraitField }) => {
   const { field } = props
   return (
     <>
-      {field.name === "context" && (
+      {field.name === "body" && (
         <pre className="anatomy-delimiter">
           <code>---</code>
         </pre>
@@ -69,8 +70,8 @@ const TraitFieldRow = (props: { readonly field: TraitField }) => {
         <div className="anatomy-field-content">
           <pre className="anatomy-example" id={`anatomy-field-${field.name}`}>
             <code>
-              {field.name !== "context" && <span className="anatomy-key">{field.name}: </span>}
-              {field.name === "context"
+              {field.name !== "body" && <span className="anatomy-key">{field.name}: </span>}
+              {field.name === "body"
                 ? Array.map(String.split(field.value, "\n"), (line, index) => (
                     <span
                       className="anatomy-diff-line"

@@ -8,9 +8,12 @@ import { TraitsContext } from "../TraitsContext.ts"
 const name = Trait.TraitName.make("delegated-spending")
 const minimal = Trait.Trait.make({
   name,
-  subject: "A payment an agent is considering authorizing.",
-  requirement: "The payment must fall within delegated spending authority.",
-  purpose: "Prevent unauthorized spending."
+  assertion: Trait.TraitAssertion.make("The payment must fall within delegated spending authority."),
+  purpose: Trait.TraitPurpose.make("Prevent unauthorized spending.")
+})
+const complete = Trait.Trait.make({
+  ...minimal,
+  subject: Trait.TraitSubject.make("A payment an agent is considering authorizing.")
 })
 
 const multilineContext = String.stripMargin(`
@@ -29,14 +32,13 @@ const multilineContext = String.stripMargin(`
 const foldedDocument = String.stripMargin(`
 |---
 |name: ${name}
-|subject: A payment.
-|requirement: >
+|subject: |-
+|  A payment, before it is made.
+|  Except test transactions.
+|assertion: >
 |  Stay within
 |  delegated authority.
 |purpose: Protect funds.
-|applicability: |-
-|  Before payment.
-|  Except test transactions.
 |---
 |
 |# Context
@@ -99,54 +101,62 @@ it.effect(
 )
 
 it.effect(
-  "roundtrips a minimal trait without optional fields or context",
+  "roundtrips minimal and bodiless traits without optional fields",
   Effect.fnUntraced(function* () {
-    const text = Trait.serialize(minimal)
-    const parsed = yield* Trait.parse(text, "/traits/test.md")
-    expect(parsed).toEqual(minimal)
-    expect(text).not.toContain("context:")
-    expect(text).not.toContain("applicability:")
-    const atEnd = yield* Trait.parse(pipe(text, String.trimEnd), "/traits/test.md")
-    expect(atEnd).toEqual(minimal)
+    for (const trait of [minimal, complete]) {
+      const text = Trait.serialize(trait)
+      const parsed = yield* Trait.parse(text, "/traits/test.md")
+      expect(parsed).toEqual(trait)
+      expect(text).not.toContain("body:")
+      const atEnd = yield* Trait.parse(pipe(text, String.trimEnd), "/traits/test.md")
+      expect(atEnd).toEqual(trait)
+    }
+    const minimalText = Trait.serialize(minimal)
+    expect(minimalText).not.toContain("subject:")
+    const blankBody = yield* Trait.parse(`${Trait.serialize(complete)}\n  \n`, "/traits/test.md")
+    expect(blankBody).toEqual(complete)
   })
 )
 
 it.effect(
-  "preserves complete multiline traits and Markdown context through YAML roundtrips",
+  "preserves complete multiline traits and Markdown bodies through YAML roundtrips",
   Effect.fnUntraced(function* () {
     for (const suffix of ["", "\n", "\n\n"]) {
       const trait = Trait.Trait.make({
         ...minimal,
-        subject: ` A payment proposal\nwith indented context.${suffix}`,
-        requirement: `Require delegated authority.\n---\nDo not exceed the budget.${suffix}`,
-        applicability: `Before committing funds.\nExcept explicitly authorized test transactions.${suffix}`,
-        purpose: `Protect funds.\nEnable autonomous purchases.${suffix}`,
-        context: `Negotiate, decline, or escalate.\nDo not assume permission.\n\n${String.trim(multilineContext)}${suffix}`
+        subject: Trait.TraitSubject.make(
+          ` A payment proposal\nbefore committing funds.\nExcept explicitly authorized test transactions.${suffix}`
+        ),
+        assertion: Trait.TraitAssertion.make(`Require delegated authority.\n---\nDo not exceed the budget.${suffix}`),
+        purpose: Trait.TraitPurpose.make(`Protect funds.\nEnable autonomous purchases.${suffix}`),
+        body: Trait.TraitBody.make(
+          `Negotiate, decline, or escalate.\nDo not assume permission.\n\n${String.trim(multilineContext)}${suffix}`
+        )
       })
       const text = Trait.serialize(trait)
-      expect(text).toContain("requirement: |")
+      expect(text).toContain("assertion: |")
       const parsed = yield* Trait.parse(text, "/traits/test.md")
       expect(parsed).toEqual(trait)
       const crlf = yield* Trait.parse(pipe(text, String.replaceAll("\n", "\r\n")), "/traits/test.md")
-      expect(crlf).toEqual({ ...trait, context: pipe(trait.context!, String.replaceAll("\n", "\r\n")) })
+      expect(crlf).toEqual({ ...trait, body: pipe(trait.body!, String.replaceAll("\n", "\r\n")) })
     }
   })
 )
 
 it.effect(
-  "parses literal and folded YAML while leaving Markdown context untouched",
+  "parses literal and folded YAML while leaving the Markdown body untouched",
   Effect.fnUntraced(function* () {
     const trait = yield* Trait.parse(String.trimStart(foldedDocument), "/traits/test.md")
-    expect(trait.requirement).toBe("Stay within delegated authority.\n")
-    expect(trait.applicability).toBe("Before payment.\nExcept test transactions.")
-    expect(trait.context).toBe("\n# Context\n\n---\nNot frontmatter.\n")
+    expect(trait.assertion).toBe("Stay within delegated authority.\n")
+    expect(trait.subject).toBe("A payment, before it is made.\nExcept test transactions.")
+    expect(trait.body).toBe("\n# Context\n\n---\nNot frontmatter.\n")
   })
 )
 
 it.effect(
   "rejects old-format traits and unsupported frontmatter rather than discarding content",
   Effect.fnUntraced(function* () {
-    const header = `name: ${name}\nsubject: A payment.\nrequirement: Stay within authority.\npurpose: Protect funds.\n`
+    const header = `name: ${name}\nsubject: A payment.\nassertion: Stay within authority.\npurpose: Protect funds.\n`
     for (const text of [
       `---\nname: ${name}\n---\nAn old body-only requirement.`,
       ...Array.map(
@@ -157,6 +167,8 @@ it.effect(
           "diff: example",
           "body: hidden",
           "context: hidden",
+          "requirement: Stay within authority.",
+          "applicability: Before payment.",
           "priority: 2",
           "extensionMetadata: {}"
         ],
@@ -172,18 +184,16 @@ it.effect(
 it.effect(
   "rejects missing, empty, and incorrectly typed core fields",
   Effect.fnUntraced(function* () {
-    for (const field of ["name", "subject", "requirement", "applicability", "purpose"]) {
-      for (const value of ["", "   ", false, {}, []]) {
-        const input: unknown = { ...minimal, [field]: value }
+    for (const field of ["name", "subject", "assertion", "purpose", "body"]) {
+      for (const value of ["", "   ", false, {}, [], undefined]) {
+        const input: unknown = { ...complete, [field]: value }
         const result = yield* pipe(input, S.decodeUnknownEffect(Trait.Trait), Effect.result)
         expect(Result.isFailure(result)).toBe(true)
       }
     }
     for (const header of [
-      `name: ${name}\nsubject: A payment.\nrequirement: Stay within authority.`,
-      `name: ${name}\nsubject: A payment.\npurpose: Protect funds.`,
-      `name: ${name}\nrequirement: Stay within authority.\npurpose: Protect funds.`,
-      "subject: A payment.\nrequirement: Stay within authority.\npurpose: Protect funds."
+      `name: ${name}\nsubject: A payment.\nassertion: Stay within authority.`,
+      "subject: A payment.\nassertion: Stay within authority.\npurpose: Protect funds."
     ]) {
       const result = yield* Trait.parse(`---\n${header}\n---`, "/traits/test.md").pipe(Effect.result)
       expect(Result.isFailure(result)).toBe(true)
@@ -196,7 +206,7 @@ it.effect(
   Effect.fn("test.Trait.legacyGuidance")(function* () {
     const advice = "Negotiate or decline.\nDo not assume permission.\n"
     for (const body of ["", "# Existing context\n\n```diff\n-old\n+new\n```\n"]) {
-      const text = `---\nname: ${name}\nsubject: A payment.\nrequirement: Stay within authority.\npurpose: Protect funds.\nguidance: |\n  Negotiate or decline.\n  Do not assume permission.\n---\n${body}`
+      const text = `---\nname: ${name}\nsubject: A payment.\nassertion: Stay within authority.\npurpose: Protect funds.\nguidance: |\n  Negotiate or decline.\n  Do not assume permission.\n---\n${body}`
       const result = yield* Trait.parse(text, "/traits/legacy.md").pipe(Effect.result)
       expect(result).toMatchObject({ _tag: "Failure", failure: { _tag: "SchemaError" } })
     }

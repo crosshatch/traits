@@ -30,12 +30,14 @@ import type { TraitStore } from "traits/TraitStore"
 import * as Model from "./model.ts"
 
 type Store = TraitStore["Service"]
-type WriteError = Effect.Error<Store["snapshot"]> | Effect.Error<ReturnType<Store["commit"]>>
+type CommitError = Effect.Error<ReturnType<Store["commit"]>>
+// update and rm read a snapshot before committing; add commits directly.
+type WriteError = Effect.Error<Store["snapshot"]> | CommitError
 // Main exposes add/update/rm directly; head adapts them onto compare-and-swap commits.
 interface StoreApi {
   readonly ls: Store["ls"]
   readonly get: Store["get"]
-  readonly add: (trait: TraitTypes.Trait) => Effect.Effect<void, WriteError>
+  readonly add: (trait: TraitTypes.Trait) => Effect.Effect<void, CommitError>
   readonly update: (trait: TraitTypes.Trait) => Effect.Effect<void, WriteError>
   readonly rm: (names: ReadonlyArray<TraitTypes.TraitName>) => Effect.Effect<void, WriteError>
   readonly refresh?: Store["refresh"] | undefined
@@ -122,9 +124,11 @@ const output = await Effect.runPromise(
             store.commit(
               pipe(
                 snapshot.traits,
-                Array.filterMap(({ trait, version }) =>
-                  names.includes(trait.name)
-                    ? Result.succeed(Store.TraitChange.cases.Remove.make({ traitName: trait.name, version }))
+                Array.filterMap((stored) =>
+                  names.includes(stored.trait.name)
+                    ? Result.succeed(
+                        Store.TraitChange.cases.Remove.make({ traitName: stored.trait.name, version: stored.version })
+                      )
                     : Result.failVoid
                 )
               )
@@ -204,16 +208,18 @@ const output = await Effect.runPromise(
     const names = Array.map(fixture.records, (trait) => trait.name)
     let cursor = 0
     let sink = 0
-    const matches = (trait: TraitTypes.Trait) =>
-      Array.some([trait.name, trait.subject, trait.requirement, trait.purpose, trait.context ?? ""], (text) =>
-        pipe(text, String.includes(fixture.query))
+    const matches = (trait: Model.FixtureRecord) =>
+      Array.some(
+        [trait.name, trait.subject ?? "", trait.assertion, trait.purpose, trait.body ?? ""],
+        String.includes(fixture.query)
       )
     const expectedMatches = pipe(
       fixture.records,
-      Array.filter((record) => matches({ ...record, name: Trait.TraitName.make(record.name) })),
+      Array.filter(matches),
       Array.map((record) => record.name)
     )
-    const original = Trait.Trait.make({ ...fixture.records[0]!, name: Trait.TraitName.make(fixture.records[0]!.name) })
+    const original = yield* S.decodeEffect(Trait.Trait)(fixture.records[0]!)
+    const revise = (suffix: string) => Trait.TraitAssertion.make(`${original.assertion}\n${suffix}`)
     const key = original.name
     const missing = Trait.TraitName.make("benchmark-missing-trait")
     const parallelNames = Array.take(names, 16)
@@ -329,7 +335,7 @@ const output = await Effect.runPromise(
               store.update(
                 Trait.Trait.make({
                   ...original,
-                  requirement: `${original.requirement}\nBenchmark revision ${++version}.`
+                  assertion: revise(`Benchmark revision ${++version}.`)
                 })
               )
             ),
@@ -338,7 +344,7 @@ const output = await Effect.runPromise(
       )
       results.push(updateResult)
       const updated = yield* Effect.promise(() => run(store.get(key)))
-      assert.equal(updated.requirement, `${original.requirement}\nBenchmark revision ${version}.`)
+      assert.equal(updated.assertion, revise(`Benchmark revision ${version}.`))
       const cycle = Trait.Trait.make({ ...original, name: Trait.TraitName.make("benchmark-write-cycle") })
       const cycleResult = yield* measure(
         task(
@@ -363,21 +369,21 @@ const output = await Effect.runPromise(
               Effect.gen(function* () {
                 const replacement = Trait.Trait.make({
                   ...original,
-                  requirement: `${original.requirement}\nExternal revision ${++externalVersion}.`
+                  assertion: revise(`External revision ${++externalVersion}.`)
                 })
                 const temporary = path.join(directory, ".benchmark-replacement")
                 yield* fs.writeFileString(temporary, Trait.serialize(replacement))
                 yield* fs.rename(temporary, path.join(directory, `${original.name}.md`))
                 return yield* store.get(key).pipe(
                   Effect.filterOrFail(
-                    (value) => value.requirement === replacement.requirement,
+                    (value) => value.assertion === replacement.assertion,
                     () => "Waiting for synchronization"
                   ),
                   Effect.retry({ schedule: Schedule.spaced("1 millis"), times: 10_000 })
                 )
               })
             ),
-          (result) => assert.equal(result.requirement, `${original.requirement}\nExternal revision ${externalVersion}.`)
+          (result) => assert.equal(result.assertion, revise(`External revision ${externalVersion}.`))
         )
       )
       results.push(externalResult)
@@ -389,13 +395,13 @@ const output = await Effect.runPromise(
               Effect.gen(function* () {
                 const replacement = Trait.Trait.make({
                   ...original,
-                  requirement: `${original.requirement}\nBenchmark revision ${++version}.`
+                  assertion: revise(`Benchmark revision ${++version}.`)
                 })
                 yield* store.update(replacement)
                 return yield* store.get(key)
               })
             ),
-          (result) => assert.equal(result.requirement, `${original.requirement}\nBenchmark revision ${version}.`)
+          (result) => assert.equal(result.assertion, revise(`Benchmark revision ${version}.`))
         )
       )
       results.push(updateRead)
@@ -411,7 +417,7 @@ const output = await Effect.runPromise(
                     Trait.Trait.make({
                       ...original,
                       name: Trait.TraitName.make(name),
-                      requirement: `${original.requirement}\nBenchmark revision ${++version}.`
+                      assertion: revise(`Benchmark revision ${++version}.`)
                     })
                   ),
                 { discard: true }
@@ -427,7 +433,7 @@ const output = await Effect.runPromise(
           () =>
             run(
               Effect.gen(function* () {
-                const requirement = `${original.requirement}\nExternal burst ${++externalVersion}.`
+                const assertion = revise(`External burst ${++externalVersion}.`)
                 yield* Effect.forEach(
                   parallelNames,
                   (name) =>
@@ -435,7 +441,7 @@ const output = await Effect.runPromise(
                       const replacement = Trait.Trait.make({
                         ...original,
                         name: Trait.TraitName.make(name),
-                        requirement
+                        assertion
                       })
                       const temporary = path.join(directory, ".benchmark-replacement")
                       yield* fs.writeFileString(temporary, Trait.serialize(replacement))
@@ -445,7 +451,7 @@ const output = await Effect.runPromise(
                 )
                 return yield* Effect.forEach(parallelNames, (name) => store.get(Trait.TraitName.make(name))).pipe(
                   Effect.filterOrFail(
-                    (traits) => Array.every(traits, (trait) => trait.requirement === requirement),
+                    (traits) => Array.every(traits, (trait) => trait.assertion === assertion),
                     () => "Waiting for burst synchronization"
                   ),
                   Effect.retry({ schedule: Schedule.spaced("1 millis"), times: 10_000 })
@@ -453,12 +459,7 @@ const output = await Effect.runPromise(
               })
             ),
           (traits) =>
-            assert.ok(
-              Array.every(
-                traits,
-                (trait) => trait.requirement === `${original.requirement}\nExternal burst ${externalVersion}.`
-              )
-            )
+            assert.ok(Array.every(traits, (trait) => trait.assertion === revise(`External burst ${externalVersion}.`)))
         )
       )
       results.push(externalBurst)

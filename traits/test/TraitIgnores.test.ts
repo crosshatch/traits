@@ -6,15 +6,15 @@ import { excludeIgnored, traitIgnores } from "../traitIgnores.ts"
 
 const first = Trait.Trait.make({
   name: Trait.TraitName.make("direct-callbacks"),
-  subject: "Callbacks.",
-  requirement: "Pass callbacks directly.",
-  purpose: "Avoid redundant forwarding wrappers."
+  subject: Trait.TraitSubject.make("Callbacks."),
+  assertion: Trait.TraitAssertion.make("Pass callbacks directly."),
+  purpose: Trait.TraitPurpose.make("Avoid redundant forwarding wrappers.")
 })
 const second = Trait.Trait.make({
   name: Trait.TraitName.make("use-arrow-functions"),
-  subject: "Ordinary functions.",
-  requirement: "Use arrow functions.",
-  purpose: "Keep function syntax consistent."
+  subject: Trait.TraitSubject.make("Ordinary functions."),
+  assertion: Trait.TraitAssertion.make("Use arrow functions."),
+  purpose: Trait.TraitPurpose.make("Keep function syntax consistent.")
 })
 
 it("reads repeated directives from the leading header", () => {

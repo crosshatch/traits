@@ -13,7 +13,7 @@ sessions. Each trait is a Markdown file in `.agents/traits/<name>.md`:
 ---
 name: direct-callbacks
 subject: Callbacks passed to functions.
-requirement: >
+assertion: >
   Pass compatible functions directly instead of wrapping them in forwarding
   arrows.
 purpose: Expose callback behavior without redundant wrappers.
@@ -36,14 +36,38 @@ preserve existing configuration.
 
 ## Check results
 
-`check_traits` returns `{ traits, files }`, grouped by file for coordinated
-repairs. Each referenced trait definition appears once. Each file includes its
-path, full-snapshot SHA-256 revision, and source chunks; each chunk contains its
-text once and findings that reference trait names. Classifications and
-probabilities are preserved. Chunk start lines are not exact violation
-locations.
+`check_traits` takes the files to check and the task's `userMessages`. It
+returns `{ traits, files, captureCandidates, instructions }`, grouped by file
+for coordinated repairs. `captureCandidates` are draft traits for reusable
+guidance the server found in `userMessages`, including preferences stated in
+passing. Candidates that refine a stored trait name it in `existingTrait`.
+`instructions` tells the agent to call `derive_trait` for each candidate, so
+capture doesn't depend on the agent remembering to review the conversation. Each
+referenced trait definition appears once. Each file includes its path,
+full-snapshot SHA-256 revision, and source chunks; each chunk contains its text
+once and findings that reference trait names. Classifications and probabilities
+are preserved. Chunk start lines are not exact violation locations.
 
-No findings returns `{ "traits": [], "files": [] }` for the checked selection.
+No findings returns empty `traits` and `files` for the checked selection.
+
+## Upgrading
+
+Traits files now use `subject`, `assertion`, `purpose`, and an optional Markdown
+body. Files written in the older format fail to parse until they are rewritten.
+There is no migration command: on the first failed tool call the server returns
+a `TraitParseError` with the installed format as JSON Schema, and your agent
+offers to rewrite the failing files, with your consent, preserving each trait's
+meaning. Review the resulting diff before committing.
+
+```sh
+npx traits sync-skill          # refresh installed skill copies
+```
+
+After updating the package, restart your agent's MCP server.
+
+The first start after an upgrade installs your project's dependencies before the
+server answers, which can take longer than your agent's startup timeout. Run
+your package manager's install once beforehand, or raise the timeout.
 
 ## License
 

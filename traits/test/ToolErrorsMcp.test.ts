@@ -6,6 +6,7 @@ import { Array, Effect, FileSystem, Path, pipe, Queue, Schedule, Schema as S, St
 import { Digest } from "effect/crypto"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
+import * as Capture from "../_util/Capture.ts"
 import * as CheckReport from "../CheckReport.ts"
 import * as Source from "../Source.ts"
 import * as Trait from "../Trait.ts"
@@ -51,16 +52,15 @@ it.effect(
       yield* fs.writeFileString(path.join(cwd, "traits.ts"), configSource)
       const trait = Trait.Trait.make({
         name: Trait.TraitName.make("existing"),
-        subject: "Bindings.",
-        requirement: "Prefer const.",
-        purpose: "Keep bindings immutable.",
-        applicability: "TypeScript bindings.",
-        context: "Preserve this supporting example and explanation."
+        subject: Trait.TraitSubject.make("TypeScript bindings."),
+        assertion: Trait.TraitAssertion.make("Prefer const."),
+        purpose: Trait.TraitPurpose.make("Keep bindings immutable."),
+        body: Trait.TraitBody.make("Preserve this supporting example and explanation.")
       })
       const uncertain = Trait.Trait.make({
         ...trait,
         name: Trait.TraitName.make("uncertain"),
-        requirement: "Inspect surrounding context."
+        assertion: Trait.TraitAssertion.make("Inspect surrounding context.")
       })
       const clean = Trait.Trait.make({ ...trait, name: Trait.TraitName.make("clean") })
       yield* fs.makeDirectory(path.join(cwd, ".agents/traits"), { recursive: true })
@@ -118,7 +118,7 @@ it.effect(
       })
       yield* Queue.offer(requests, `${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`)
       for (const tool of [
-        { name: "check_traits", arguments: { include: ["input.ts"] } },
+        { name: "check_traits", arguments: { include: ["input.ts"], userMessages: [] } },
         { name: "derive_trait", arguments: { proposedTrait: { ...trait, name: "proposed" } } }
       ]) {
         const response = yield* request(tool.name === "check_traits" ? 2 : 3, "tools/call", tool)
@@ -139,11 +139,11 @@ it.effect(
       yield* fs.writeFileString(path.join(cwd, "other.ts"), otherText)
       const successful = yield* request(5, "tools/call", {
         name: "check_traits",
-        arguments: { include: ["other.ts", "input.ts", "input.ts"] }
+        arguments: { include: ["other.ts", "input.ts", "input.ts"], userMessages: [] }
       })
       expect(successful).toMatchObject({ isError: false })
       expect(JSON.stringify(successful)).toContain(trait.name)
-      expect(JSON.stringify(successful)).toContain(trait.requirement)
+      expect(JSON.stringify(successful)).toContain(trait.assertion)
       const decodeReport = Effect.fnUntraced(function* (response: unknown) {
         const result = yield* pipe(
           response,
@@ -203,9 +203,17 @@ it.effect(
         inconclusive: 0.5
       })
       expect(JSON.stringify(report).length).toBeLessThan(JSON.stringify(expanded).length)
-      const emptyResponse = yield* request(6, "tools/call", { name: "check_traits", arguments: { include: [] } })
+      const emptyResponse = yield* request(6, "tools/call", {
+        name: "check_traits",
+        arguments: { include: [], userMessages: [] }
+      })
       const empty = yield* decodeReport(emptyResponse)
-      expect(empty).toEqual({ traits: [], files: [] })
+      expect(empty).toEqual({
+        traits: [],
+        files: [],
+        captureCandidates: [],
+        instructions: `${Capture.uncheckedFiles} ${Capture.candidateInstructions({ candidates: [] })}`
+      })
       const files = yield* fs.readDirectory(path.join(cwd, ".agents/traits"))
       expect(files).not.toContain("proposed.md")
       const output = yield* ReflectionClient.query(

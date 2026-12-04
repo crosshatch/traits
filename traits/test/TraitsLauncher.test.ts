@@ -98,7 +98,7 @@ it.effect(
           method: "tools/call",
           params: {
             name: "check_traits",
-            arguments: { include: [] }
+            arguments: { include: [], userMessages: [] }
           }
         })}\n`
       )

@@ -9,13 +9,18 @@ const protect = Effect.catchCause(ToolExecutionError.fromCause)
 it.effect(
   "returns domain recovery diagnostics in the shared envelope and preserves pure interruptions",
   Effect.fn("test.ToolExecutionError.preserve")(function* () {
-    const error = TraitStore.TraitParseError.make({ path: "example.md", cause: "invalid YAML" })
+    const error = TraitStore.TraitParseError.make({
+      failures: [{ path: "example.md", cause: "invalid YAML" }],
+      checked: 1
+    })
     const result = yield* pipe(error, protect, Effect.result)
     expect(Result.isFailure(result)).toBe(true)
     if (Result.isFailure(result)) {
       expect(result.failure._tag).toBe("ToolExecutionError")
       expect(result.failure.details).toContain("example.md")
       expect(result.failure.details).toContain("Recovery requires developer consent")
+      expect(result.failure.details).toMatch(/^TraitParseError: /)
+      expect(result.failure.details).not.toMatch(/^\s+at /m)
     }
     const interrupted = yield* Effect.interrupt.pipe(protect, Effect.exit)
     expect(Exit.isFailure(interrupted)).toBe(true)
