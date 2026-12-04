@@ -2,13 +2,13 @@ import { Array, Schema as S, Tuple } from "effect"
 
 import { TraitFrontmatter } from "./Trait/Trait.ts"
 import { TraitName } from "./Trait/TraitName.ts"
-import { TraitReason } from "./Trait/TraitReason.ts"
 import { isNonBlankPattern } from "./util/checks/isNonBlankPattern.ts"
+import { Reason } from "./util/Reason.ts"
 
 const retires = S.NonEmptyArray(
   S.Struct({
     name: TraitName,
-    because: TraitReason.annotateKey({ description: "Why the trait is retired." })
+    because: Reason.annotateKey({ description: "Why the trait is retired." })
   })
 ).annotateKey({
   description:
@@ -17,7 +17,7 @@ const retires = S.NonEmptyArray(
 
 const adds = S.NonEmptyArray(TraitFrontmatter).annotateKey({
   description:
-    "The traits to add or revise, each in full. A trait derived from others names them, and why, in its derived; a revised trait says why in its revision, in place of the reason for its last one. None when omitted."
+    "The traits to add or revise, each in full. A trait that descends from others names them, and why, in its lineage; a revised trait says why in its revision, in place of the reason for its last one. None when omitted."
 })
 
 export type TraitProposal = typeof TraitProposal.Type

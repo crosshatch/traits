@@ -16,7 +16,7 @@ export const check = Command.make("check", {
   )
 }).pipe(
   Command.withDescription(
-    "Checks the traits and the retired traits: every file parses and is named for its trait, retired names stay reserved, derivations name only traits that will exist once merged, and every revision since the base says why."
+    "Checks the traits and the retired traits: every file parses and is named for its trait, retired names stay reserved, lineages name only traits that will exist once merged, and every revision since the base says why."
   ),
   Command.withHandler(
     Effect.fnUntraced(function* (options) {

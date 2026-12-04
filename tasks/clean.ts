@@ -15,11 +15,11 @@ export const clean = Command.make("clean", {
 }).pipe(
   Command.withHandler(
     Effect.fn("tasks.clean")(function* (params) {
-      const exclude = Array.appendAll(alwaysIgnore, params.ignore)
+      const patterns = Array.map(Array.appendAll(alwaysIgnore, params.ignore), (pattern) => `!${pattern}`)
 
       const path = yield* Path.Path
       const fs = yield* FileSystem.FileSystem
-      const packages = yield* fs.glob("**/package.json", { exclude })
+      const packages = yield* fs.glob(["**/package.json", ...patterns])
 
       yield* Effect.forEach(
         packages,

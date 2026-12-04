@@ -1,10 +1,10 @@
 import { Struct } from "effect"
 
+import { Reason } from "../util/Reason.ts"
 import { TraitFrontmatter, Trait } from "./Trait.ts"
-import { TraitReason } from "./TraitReason.ts"
 
 const assignRetired = Struct.assign({
-  retired: TraitReason.annotateKey({ description: "Why the trait was retired." })
+  retired: Reason.annotateKey({ description: "Why the trait was retired." })
 })
 
 export type RetiredTraitFrontmatter = typeof RetiredTraitFrontmatter.Type

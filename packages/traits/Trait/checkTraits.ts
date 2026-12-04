@@ -79,8 +79,8 @@ const namesInHistory = Effect.fnUntraced(function* (cwd: string, directory: stri
   return names
 })
 
-/** What a trait derived from, as of the last commit reachable from HEAD that added it, active or retired; none when no commit did. */
-const derivedFromInHistory = Effect.fnUntraced(function* (cwd: string, directory: string, name: TraitName) {
+/** What a trait descended from, as of the last commit reachable from HEAD that added it, active or retired; none when no commit did. */
+const lineageInHistory = Effect.fnUntraced(function* (cwd: string, directory: string, name: TraitName) {
   const activePath = `${directory}/${name}.md`
   const retiredPath = `${directory}/${retiredDirectory}/${name}.md`
   const output = yield* git(
@@ -99,7 +99,7 @@ const derivedFromInHistory = Effect.fnUntraced(function* (cwd: string, directory
   return Option.some(
     Option.match(trait, {
       onNone: () => [],
-      onSome: (trait) => trait.derived?.from ?? []
+      onSome: (trait) => trait.lineage?.from ?? []
     })
   )
 })
@@ -124,7 +124,7 @@ export interface CheckTraitsOptions {
   /** The directory the traits are kept in, relative to the repository root. */
   readonly directory: string
   /**
-   * The commit the traits will be merged into. A trait can derive only from
+   * The commit the traits will be merged into. A trait can descend only from
    * traits that exist now or that existed in this commit's history, since
    * traits added and removed again on the way to it are lost once it merges,
    * as by a squash; and a trait that differs from this commit's must
@@ -138,7 +138,7 @@ export interface CheckTraitsOptions {
 /**
  * Checks the traits kept in a directory, and the retired ones kept in its
  * retired directory: each file parses and is named for its trait, no name is
- * both in force and retired, each trait derives only from traits that will
+ * both in force and retired, each trait descends only from traits that will
  * exist once it merges, and each revision since the base says why.
  */
 export const checkTraits = Effect.fnUntraced(function* (options: CheckTraitsOptions) {
@@ -188,11 +188,11 @@ export const checkTraits = Effect.fnUntraced(function* (options: CheckTraitsOpti
     }
   }
 
-  // Derivations name only traits that will still exist once the change merges.
+  // Lineages name only traits that will still exist once the change merges.
   const current = new Set([...activeNames, ...Array.map(retired, ({ trait }) => trait.name)])
   const unknown = Array.flatMap([...active, ...retired], ({ path: where, trait }) =>
     pipe(
-      trait.derived?.from ?? Array.empty<TraitName>(),
+      trait.lineage?.from ?? Array.empty<TraitName>(),
       Array.filter((from) => !current.has(from)),
       Array.map((from) => ({ where, from }))
     )
@@ -201,9 +201,9 @@ export const checkTraits = Effect.fnUntraced(function* (options: CheckTraitsOpti
     const kept = yield* namesInHistory(cwd, directory, base)
     const lasting = (name: TraitName) => current.has(name) || kept.has(name)
 
-    /** What a trait that will not last derived from, followed back to traits that will; none when it never existed. */
+    /** What a trait that will not last descended from, followed back to traits that will; none when it never existed. */
     const lastingSources = Effect.fnUntraced(function* (name: TraitName) {
-      const first = yield* derivedFromInHistory(cwd, directory, name)
+      const first = yield* lineageInHistory(cwd, directory, name)
       if (Option.isNone(first)) {
         return first
       }
@@ -218,7 +218,7 @@ export const checkTraits = Effect.fnUntraced(function* (options: CheckTraitsOpti
         if (lasting(source)) {
           resolved.push(source)
         } else {
-          const further = yield* derivedFromInHistory(cwd, directory, source)
+          const further = yield* lineageInHistory(cwd, directory, source)
           pending.push(...Option.getOrElse(further, () => []))
         }
       }
@@ -229,23 +229,23 @@ export const checkTraits = Effect.fnUntraced(function* (options: CheckTraitsOpti
       if (lasting(from)) {
         continue
       }
-      const derives = `${where}: it derives from ${from}`
+      const descends = `${where}: it descends from ${from}`
       const sources = yield* lastingSources(from)
       if (Option.isNone(sources)) {
-        found.push(`${derives}, which is not a trait and never was one.`)
+        found.push(`${descends}, which is not a trait and never was one.`)
       } else if (Array.isReadonlyArrayNonEmpty(sources.value)) {
         found.push(
-          `${derives}, which was added and removed in this change and will not exist once it merges; derive from ${Array.join(sources.value, ", ")} instead.`
+          `${descends}, which was added and removed in this change and will not exist once it merges; descend from ${Array.join(sources.value, ", ")} instead.`
         )
       } else {
         found.push(
-          `${derives}, which was added and removed in this change and will not exist once it merges; it derived from no trait that will, so leave it out.`
+          `${descends}, which was added and removed in this change and will not exist once it merges; it descended from no trait that will, so leave it out.`
         )
       }
     }
   }
 
-  // A trait that changed since the base says why: in a new revision, or in a new derivation.
+  // A trait that changed since the base says why: in a new revision, or in a new lineage.
   const byPath = new Map(Array.map(active, (located) => [located.path, located.trait] as const))
   const revised = yield* revisedSince(cwd, directory, base)
   for (const where of revised) {
@@ -259,13 +259,13 @@ export const checkTraits = Effect.fnUntraced(function* (options: CheckTraitsOpti
     }
     const was = yield* encodeJsonString(before.value)
     const is = yield* encodeJsonString(now)
-    const derivedAnew =
-      now.derived !== undefined &&
-      (before.value.derived === undefined ||
-        before.value.derived.because !== now.derived.because ||
-        !sameNames(before.value.derived.from, now.derived.from))
+    const lineageAnew =
+      now.lineage !== undefined &&
+      (before.value.lineage === undefined ||
+        before.value.lineage.because !== now.lineage.because ||
+        !sameNames(before.value.lineage.from, now.lineage.from))
     const revisionAnew = now.revision !== undefined && now.revision !== before.value.revision
-    if (was !== is && !derivedAnew && !revisionAnew) {
+    if (was !== is && !lineageAnew && !revisionAnew) {
       found.push(`${where}: it was revised, so say why in its revision.`)
     }
   }

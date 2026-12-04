@@ -20,7 +20,7 @@ const trait = (name: string, fields: Fields = {}) => {
     ...(fields.from === undefined
       ? []
       : [
-          "derived:",
+          "lineage:",
           `  from: [${Array.join(fields.from, ", ")}]`,
           `  because: ${fields.because ?? `It takes part of ${Array.join(fields.from, ", ")}.`}`
         ]),
@@ -118,7 +118,7 @@ describe("checking traits", () => {
       )
     )
 
-    it.effect("takes a new derivation as the reason for a trait's revision", () =>
+    it.effect("takes a new lineage as the reason for a trait's revision", () =>
       Effect.scoped(
         Effect.gen(function* () {
           const ws = yield* workspace
@@ -152,7 +152,7 @@ describe("checking traits", () => {
       )
     )
 
-    it.effect("reports files that do not parse or are misnamed, and derivations from traits that never were", () =>
+    it.effect("reports files that do not parse or are misnamed, and lineages from traits that never were", () =>
       Effect.scoped(
         Effect.gen(function* () {
           const ws = yield* workspace
@@ -165,13 +165,13 @@ describe("checking traits", () => {
           expect(found).toStrictEqual([
             "traits/broken.md: Document must start with YAML frontmatter",
             "traits/misnamed.md: the trait is named named-otherwise, so its file must be named-otherwise.md.",
-            "traits/layout.md: it derives from styel, which is not a trait and never was one."
+            "traits/layout.md: it descends from styel, which is not a trait and never was one."
           ])
         })
       )
     )
 
-    it.effect("refuses deriving from a trait added and removed on the branch, naming what to derive from", () =>
+    it.effect("refuses descending from a trait added and removed on the branch, naming what to descend from", () =>
       Effect.scoped(
         Effect.gen(function* () {
           const ws = yield* workspace
@@ -190,15 +190,15 @@ describe("checking traits", () => {
           yield* ws.write("d.md", trait("d", { from: ["b-two"] }))
           yield* ws.commit("b to c, b-two to d")
 
-          // On the branch itself, every trait it derives from is in its history.
+          // On the branch itself, every trait it descends from is in its history.
           const onBranch = yield* ws.check()
           expect(onBranch).toStrictEqual({ active: 3, retired: 0 })
 
           const lost = "which was added and removed in this change and will not exist once it merges"
           const found = yield* ws.problems("main")
           expect(found).toStrictEqual([
-            `traits/c.md: it derives from b, ${lost}; derive from a instead.`,
-            `traits/d.md: it derives from b-two, ${lost}; derive from a, other instead.`
+            `traits/c.md: it descends from b, ${lost}; descend from a instead.`,
+            `traits/d.md: it descends from b-two, ${lost}; descend from a, other instead.`
           ])
 
           yield* ws.write("c.md", trait("c", { from: ["a"] }))

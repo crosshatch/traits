@@ -83,3 +83,15 @@ language-servers = [{ name = "vscode-html-language-server", except-features = ["
 name = "toml"
 auto-format = true
 language-servers = [{ name = "tombi", except-features = ["format"] }, "oxfmt"]
+
+[[language]]
+name = "github-action"
+auto-format = true
+language-servers = [
+  "actions-language-server",
+  { name = "yaml-language-server", except-features = [
+    "format"
+  ] },
+  "zizmor",
+  "oxfmt"
+]
