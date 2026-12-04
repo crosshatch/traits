@@ -354,6 +354,23 @@ it.effect(
 )
 
 it.effect(
+  "updates a same-named trait the comparison judged distinct instead of failing",
+  Effect.fnUntraced(function* () {
+    const test = yield* harness({ relationships: { [name]: "distinct" } })
+    const pending = yield* derive({ proposedTrait }).pipe(Effect.provide(test.layer))
+    expect(pending).toMatchObject({
+      _tag: "ApprovalRequired",
+      message: expect.stringContaining(`Clarify trait ${name}?`)
+    })
+    expect(test.mutations).toEqual([])
+    const saved = yield* derive({ proposedTrait, approved: true }).pipe(Effect.provide(test.layer))
+    expect(saved).toMatchObject({ _tag: "Updated", trait: proposedTrait })
+    expect(test.mutations).toEqual(["update"])
+    expect(test.stored.get(name)).toEqual(proposedTrait)
+  })
+)
+
+it.effect(
   "scopes post-save verification to the current task and distinguishes saving from auditing",
   Effect.fnUntraced(function* () {
     for (const relationship of ["distinct", "clarification", "conflict"] as const) {

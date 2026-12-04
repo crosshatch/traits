@@ -138,7 +138,19 @@ const deriveLocked = Effect.fn("TraitDerivation.deriveLocked")(function* (params
   }
   const results = reusable
     ? pending.results
-    : yield* Effect.forEach(traits, (trait) => check(trait, proposal), { concurrency: "unbounded" })
+    : yield* Effect.forEach(
+        traits,
+        (trait) =>
+          check(trait, proposal).pipe(
+            // Reusing a stored name explicitly targets that trait, so it is never a distinct new rule.
+            Effect.map((result) =>
+              trait.name === params.proposedTrait.name && TraitConflict.guards.Pass(result)
+                ? TraitConflict.cases.Clarification.make({ trait, proposedTrait: proposal })
+                : result
+            )
+          ),
+        { concurrency: "unbounded" }
+      )
   const result = yield* deriveAssessed(
     {
       ...params,
