@@ -1190,3 +1190,27 @@ it.effect(
     }).pipe(Effect.provide(layerStoreLibsql(dir)), Effect.provideService(FileSystem.FileSystem, failing))
   }, Effect.provide(NodeServices.layer))
 )
+
+it.effect(
+  "saves a trait after the trait directory is removed while the store is running",
+  Effect.fn("test.TraitStore.removedDirectory")(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: "traits-removed-directory-" })
+    const dir = path.join(root, "traits")
+    const trait = Trait.Trait.make({
+      name: Trait.TraitName.make("recreated-directory"),
+      subject: Trait.TraitSubject.make("Stored policies."),
+      assertion: Trait.TraitAssertion.make("Save after the directory is recreated."),
+      purpose: Trait.TraitPurpose.make("Keep approved saves from failing.")
+    })
+    yield* Effect.gen(function* () {
+      const store = yield* TraitStore.TraitStore
+      yield* store.ls
+      yield* fs.remove(dir, { recursive: true })
+      yield* writer(store).add(trait)
+      const saved = yield* fs.readFileString(path.join(dir, `${trait.name}.md`))
+      expect(saved).toBe(Trait.serialize(trait))
+    }).pipe(Effect.provide(layerStoreLibsql(dir)))
+  }, Effect.provide(NodeServices.layer))
+)

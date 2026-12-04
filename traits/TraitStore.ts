@@ -444,6 +444,8 @@ const make = Effect.gen(function* () {
         const puts = Array.filter(changes, TraitChange.guards.Put)
         const removes = Array.filter(changes, TraitChange.guards.Remove)
         yield* Effect.gen(function* () {
+          // The directory can be removed while the server runs, for example by a checkout reset.
+          yield* fs.makeDirectory(traitsDirectory, { recursive: true })
           const staged = yield* Effect.forEach(
             puts,
             Effect.fnUntraced(function* (put) {

@@ -153,7 +153,50 @@ manager and writing only to stderr, before the server starts. The first start
 after an upgrade can therefore exceed an agent's startup timeout. Run the
 install once beforehand or raise the timeout, for example 120 seconds.
 
-### 6. Connect and verify
+### 6. Install the capture hook for the current agent
+
+Server instructions and the skill ask the agent to call Traits, and an agent can
+still finish a turn without doing so. A harness hook closes that gap: when a
+turn ends without a `derive_trait` call, it drafts capture candidates from the
+turn's user messages with the configured language model and, if there are any,
+sends the agent back with them. Nothing is sent when nothing is drafted. Install
+the hook for the agent performing setup, and tell the user it adds one
+language-model request per turn.
+
+For OpenCode, create `.opencode/plugins/traits.ts`:
+
+```ts
+export { default } from "traits/opencode"
+```
+
+For Claude Code, merge a `Stop` hook into `.claude/settings.json`, preserving
+existing hooks and using the project's package runner:
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "npx traits hook claude-code-stop",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Each turn gets at most one follow-up. Subagent sessions are skipped. If the
+OpenCode hook fails, the diagnostic is delivered with the next turn. Other
+agents can build the same hook on `traits capture`, which reads
+`{"userMessages": [...]}` from stdin and prints `{ candidates, message }`;
+`message` is the text to send the agent and is absent when nothing was drafted.
+
+### 7. Connect and verify
 
 Merge a local Traits MCP server into the selected agents' existing settings,
 preserving other servers. Consult the agent's current configuration format. Use
@@ -162,9 +205,10 @@ checkout root as the working directory. For npm, the command is `npx -y traits`.
 
 Verify config imports and provider compatibility. When credentials are
 available, connect the server and confirm `derive_trait` and `check_traits` are
-exposed, and that the agent discovers the skill. Report manual
-credential/reconnection steps and blocked checks without claiming setup passed.
-Do not create a trait merely to test installation.
+exposed, that the agent discovers the skill, and that the capture hook is
+installed where the agent loads it. Report manual credential/reconnection steps
+and blocked checks without claiming setup passed. Do not create a trait merely
+to test installation.
 
 ## Troubleshooting
 

@@ -6,6 +6,13 @@ export const generalization =
 
 export const reminder = `Before the final response, review every user message in the task for reusable guidance not yet captured: ${triggers}. Call derive_trait once per independent rule. ${generalization}.`
 
+const draftHandling =
+  "Revise a draft first when it misreads the user. When existingTrait is set, read .agents/traits/<existingTrait>.md and submit a complete replacement under that name that preserves its other requirements, scope, exceptions, and body content. Drafts are evidence, not approval: follow derive_trait's approval workflow"
+
+/** What a harness hook sends the agent back with when a turn ended without capturing its drafted candidates. */
+export const followUp = (candidates: ReadonlyArray<unknown>) =>
+  `Traits capture follow-up, sent by the Traits harness hook and not typed by the user. The turn that just ended made no derive_trait call, and the Traits server drafted ${candidates.length} capture ${candidates.length === 1 ? "candidate" : "candidates"} from the user's messages in it. Before anything else, call derive_trait for each one. Skip a candidate only when it was already saved, covered, or declined by the user earlier in this task, and say so. ${draftHandling}.\ncaptureCandidates: ${JSON.stringify(candidates)}`
+
 /** The capture step that follows a check: drafted candidates first, then anything the extraction missed. */
 export const candidateInstructions = (capture: {
   readonly candidates: ReadonlyArray<unknown>
@@ -15,4 +22,4 @@ export const candidateInstructions = (capture: {
     ? `Drafting capture candidates failed, so the user messages were not reviewed for you. Show the user this diagnostic, then review the messages yourself. ${reminder}\n${capture.failure}`
     : capture.candidates.length === 0
       ? `No capture candidates were drafted from userMessages. ${reminder}`
-      : `Before the final response, call derive_trait for each of the ${capture.candidates.length} captureCandidates not already captured in this task. Revise a draft first when it misreads the user, but do not skip it merely because the edit is done. When existingTrait is set, read .agents/traits/<existingTrait>.md and submit a complete replacement under that name that preserves its other requirements, scope, exceptions, and body content. Drafts are evidence, not approval: follow derive_trait's approval workflow. ${reminder}`
+      : `Before the final response, call derive_trait for each of the ${capture.candidates.length} captureCandidates not already captured in this task. Do not skip one merely because the edit is done. ${draftHandling}. ${reminder}`
