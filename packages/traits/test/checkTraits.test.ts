@@ -2,8 +2,8 @@ import { NodeServices } from "@effect/platform-node"
 import { describe, expect, it } from "@effect/vitest"
 import { Array, Effect, FileSystem, Path } from "effect"
 
+import * as Git from "../Git/Git.ts"
 import { checkTraits } from "../Trait/checkTraits.ts"
-import { git } from "../util/git.ts"
 
 interface Fields {
   readonly purpose?: string
@@ -37,7 +37,7 @@ const workspace = Effect.gen(function* () {
   yield* fs.makeDirectory(path.join(cwd, "traits", "retired"), { recursive: true })
   const write = (file: string, content: string) => fs.writeFileString(path.join(cwd, "traits", file), content)
   const remove = (file: string) => fs.remove(path.join(cwd, "traits", file))
-  const run = (...args: ReadonlyArray<string>) => git(args, { cwd })
+  const run = (...args: ReadonlyArray<string>) => Git.run(args, { cwd })
   const commit = Effect.fnUntraced(function* (message: string) {
     yield* run("add", "-A")
     yield* run("commit", "-q", "-m", message)

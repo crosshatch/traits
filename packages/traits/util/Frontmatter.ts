@@ -64,5 +64,5 @@ export const parse = <Schema extends S.Top>(schema: Schema) =>
     return { frontmatter, body } satisfies ParseResult<Schema["Type"]>
   })
 
-export const serialize = (input: { readonly frontmatter: unknown; readonly body: string }): string =>
-  `---\n${Yaml.stringify(input.frontmatter, { blockQuote: "literal", lineWidth: 0 })}---\n${input.body}`
+export const serialize = (input: { readonly frontmatter: unknown; readonly body?: string | undefined }): string =>
+  `---\n${Yaml.stringify(input.frontmatter, { blockQuote: "literal", lineWidth: 0 })}---\n${input.body ?? ""}`

@@ -1,8 +1,9 @@
 import { Array, Effect, FileSystem, Option, Path, pipe, Schema as S, String } from "effect"
 import { CliError } from "effect/cli"
 
+import * as Git from "../Git/Git.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
-import { git } from "../util/git.ts"
+import { resolveFrontier } from "../util/resolveFrontier.ts"
 import { RetiredTrait, RetiredTraitFrontmatter } from "./RetiredTrait.ts"
 import { encodeJsonString, Trait, TraitFrontmatter } from "./Trait.ts"
 import { TraitName } from "./TraitName.ts"
@@ -18,7 +19,7 @@ export class TraitCheckError extends S.TaggedError<TraitCheckError>()("TraitChec
       this.problems,
       Array.map((problem) => `– ${problem}`),
       Array.join("\n"),
-      (list) => `The traits are not in order:\n${list}`
+      String.concat("The traits are not in order:\n")
     )
   }
   override get [CliError.userMessage]() {
@@ -27,8 +28,8 @@ export class TraitCheckError extends S.TaggedError<TraitCheckError>()("TraitChec
 }
 
 interface TraitInput {
-  readonly text: string
   readonly path: string
+  readonly text: string
 }
 
 /** Reads a trait file: strict frontmatter, then the body, when there is one, joined to it. */
@@ -66,11 +67,9 @@ const nameAt = (directory: string, path: string): Option.Option<TraitName> => {
 
 /** Every trait, active or retired, that has existed in the history of a commit, by name. */
 const namesInHistory = Effect.fnUntraced(function* (cwd: string, directory: string, commit: string) {
-  const output = yield* git(["log", "--format=", "--name-only", "--diff-filter=A", commit, "--", `${directory}/`], {
-    cwd
-  })
+  const added = yield* Git.addedPaths(commit, [`${directory}/`], { cwd })
   const names = new Set<TraitName>()
-  for (const path of String.linesIterator(output)) {
+  for (const path of added) {
     const name = nameAt(directory, path)
     if (Option.isSome(name)) {
       names.add(name.value)
@@ -83,18 +82,20 @@ const namesInHistory = Effect.fnUntraced(function* (cwd: string, directory: stri
 const lineageInHistory = Effect.fnUntraced(function* (cwd: string, directory: string, name: TraitName) {
   const activePath = `${directory}/${name}.md`
   const retiredPath = `${directory}/${retiredDirectory}/${name}.md`
-  const output = yield* git(
-    ["log", "-1", "--format=%H", "--name-only", "--diff-filter=A", "HEAD", "--", activePath, retiredPath],
-    { cwd }
+  const last = yield* Git.lastAdded("HEAD", [activePath, retiredPath], { cwd })
+  const added = Option.flatMap(last, ({ commit, paths }) =>
+    Option.map(
+      Array.findFirst(paths, (path) => path === activePath || path === retiredPath),
+      (path) => ({ commit, path })
+    )
   )
-  const [commit, ...added] = String.linesIterator(output)
-  const path = Array.findFirst(added, (path) => path === activePath || path === retiredPath)
-  if (Option.isNone(path)) {
+  if (Option.isNone(added)) {
     return Option.none<ReadonlyArray<TraitName>>()
   }
-  const text = yield* git(["show", `${commit}:${path.value}`], { cwd })
-  const file = { text, path: path.value }
-  const parsed = path.value === activePath ? readTrait(file) : readRetired(file)
+  const { commit, path } = added.value
+  const text = yield* Git.show(commit, path, { cwd })
+  const file = { text, path }
+  const parsed = path === activePath ? readTrait(file) : readRetired(file)
   const trait = yield* Effect.option(parsed)
   return Option.some(
     Option.match(trait, {
@@ -106,10 +107,9 @@ const lineageInHistory = Effect.fnUntraced(function* (cwd: string, directory: st
 
 /** The trait files in force that the working tree changed since a commit, where they were in force too. */
 const revisedSince = Effect.fnUntraced(function* (cwd: string, directory: string, commit: string) {
-  const output = yield* git(["diff", "--name-status", "--no-renames", commit, "--", `${directory}/`], { cwd })
+  const changed = yield* Git.changedPaths(commit, [`${directory}/`], { cwd })
   const revised: Array<string> = []
-  for (const line of String.linesIterator(output)) {
-    const [status, path = ""] = pipe(line, String.split("\t"))
+  for (const { status, path } of changed) {
     const inside = pipe(path, String.slice(directory.length + 1))
     if (status === "M" && !pipe(inside, String.includes("/")) && Option.isSome(nameOf(inside))) {
       revised.push(path)
@@ -207,21 +207,16 @@ export const checkTraits = Effect.fnUntraced(function* (options: CheckTraitsOpti
       if (Option.isNone(first)) {
         return first
       }
-      const resolved: Array<TraitName> = []
-      const seen = new Set<TraitName>([name])
-      const pending = [...first.value]
-      for (let source = pending.shift(); source !== undefined; source = pending.shift()) {
-        if (seen.has(source)) {
-          continue
-        }
-        seen.add(source)
-        if (lasting(source)) {
-          resolved.push(source)
-        } else {
-          const further = yield* lineageInHistory(cwd, directory, source)
-          pending.push(...Option.getOrElse(further, () => []))
-        }
-      }
+      const resolved = yield* resolveFrontier({
+        start: first.value,
+        visited: [name],
+        isTerminal: lasting,
+        expand: (source) =>
+          Effect.map(
+            lineageInHistory(cwd, directory, source),
+            Option.getOrElse(() => [])
+          )
+      })
       return Option.some<ReadonlyArray<TraitName>>(Array.sort(resolved, String.Order))
     })
 
@@ -250,7 +245,7 @@ export const checkTraits = Effect.fnUntraced(function* (options: CheckTraitsOpti
   const revised = yield* revisedSince(cwd, directory, base)
   for (const where of revised) {
     const now = byPath.get(where)
-    const before = yield* git(["show", `${base}:${where}`], { cwd }).pipe(
+    const before = yield* Git.show(base, where, { cwd }).pipe(
       Effect.flatMap((text) => readTrait({ text, path: where })),
       Effect.option
     )
