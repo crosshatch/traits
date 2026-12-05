@@ -1,7 +1,7 @@
 import { Console, Effect } from "effect"
 import { Command, Flag } from "effect/cli"
 
-import { checkTraits } from "../Trait/checkTraits.ts"
+import { ensureTraitIntegrity } from "../Integrity/ensureTraitIntegrity.ts"
 
 export const check = Command.make("check", {
   directory: Flag.String("directory").pipe(
@@ -20,7 +20,7 @@ export const check = Command.make("check", {
   ),
   Command.withHandler(
     Effect.fnUntraced(function* (options) {
-      const count = yield* checkTraits(options)
+      const count = yield* ensureTraitIntegrity(options)
       yield* Console.log(`All ${count.active} traits in force and ${count.retired} retired traits are in order.`)
     })
   )

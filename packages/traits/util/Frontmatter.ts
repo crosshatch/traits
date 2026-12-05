@@ -34,13 +34,19 @@ export class InvalidYamlError extends S.TaggedError<InvalidYamlError>()("Invalid
 const OPENING = /^---(?:\r?\n|$)/u
 const FRONTMATTER = /^---\r?\n(?<yaml>(?:[^\n]*\n)*?)---(?:\r?\n|$)/u
 
+export interface ParseInput {
+  readonly text: string
+  readonly path: string
+}
+
 export interface ParseResult<T> {
   readonly frontmatter: T
   readonly body: string
 }
 
-export const parse = <Schema extends S.Top>(schema: Schema) =>
-  Effect.fn("Frontmatter.parse")(function* (input: { readonly text: string; readonly path: string }) {
+export const parse = <T extends S.Top>(schema: T) => {
+  const decode = S.decodeUnknownEffect(S.toCodecJson(schema), { onExcessProperty: "error" })
+  return Effect.fn("Frontmatter.parse")(function* (input: ParseInput) {
     const match = FRONTMATTER.exec(input.text)
     if (match === null) {
       return yield* OPENING.test(input.text)
@@ -60,9 +66,21 @@ export const parse = <Schema extends S.Top>(schema: Schema) =>
           cause
         })
       }
-    }).pipe(Effect.flatMap(S.decodeUnknownEffect(schema, { onExcessProperty: "error" })))
-    return { frontmatter, body } satisfies ParseResult<Schema["Type"]>
+    }).pipe(Effect.flatMap(decode))
+    return { frontmatter, body } satisfies ParseResult<T["Type"]>
   })
+}
 
-export const serialize = (input: { readonly frontmatter: unknown; readonly body?: string | undefined }): string =>
-  `---\n${Yaml.stringify(input.frontmatter, { blockQuote: "literal", lineWidth: 0 })}---\n${input.body ?? ""}`
+export interface SerializeInput<T extends S.Top> {
+  readonly frontmatter: T["Type"]
+  readonly body?: string | undefined
+}
+
+/** Writes text as its frontmatter, encoded by the schema as `parse` decodes it, and the body after it. */
+export const serialize = <T extends S.Top>(schema: T) => {
+  const encode = S.encodeEffect(S.toCodecJson(schema), { onExcessProperty: "error" })
+  return Effect.fn("Frontmatter.serialize")(function* (input: SerializeInput<T>) {
+    const frontmatter = yield* encode(input.frontmatter)
+    return `---\n${Yaml.stringify(frontmatter, { blockQuote: "literal", lineWidth: 0 })}---\n${input.body ?? ""}`
+  })
+}

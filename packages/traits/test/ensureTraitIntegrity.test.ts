@@ -3,7 +3,8 @@ import { describe, expect, it } from "@effect/vitest"
 import { Array, Effect, FileSystem, Path } from "effect"
 
 import * as Git from "../Git/Git.ts"
-import { checkTraits } from "../Trait/checkTraits.ts"
+import { ensureTraitIntegrity } from "../Integrity/ensureTraitIntegrity.ts"
+import * as Repository from "../Repository.ts"
 
 interface Fields {
   readonly purpose?: string
@@ -37,7 +38,8 @@ const workspace = Effect.gen(function* () {
   yield* fs.makeDirectory(path.join(cwd, "traits", "retired"), { recursive: true })
   const write = (file: string, content: string) => fs.writeFileString(path.join(cwd, "traits", file), content)
   const remove = (file: string) => fs.remove(path.join(cwd, "traits", file))
-  const run = (...args: ReadonlyArray<string>) => Git.run(args, { cwd })
+  const repository = Repository.layer(cwd)
+  const run = (...args: ReadonlyArray<string>) => Git.run(args).pipe(Effect.provide(repository))
   const commit = Effect.fnUntraced(function* (message: string) {
     yield* run("add", "-A")
     yield* run("commit", "-q", "-m", message)
@@ -46,11 +48,11 @@ const workspace = Effect.gen(function* () {
   yield* run("config", "user.email", "test@example.com")
   yield* run("config", "user.name", "Test")
   yield* run("config", "commit.gpgsign", "false")
-  const check = (base?: string) => checkTraits({ directory: "traits", cwd, base })
+  const check = (base?: string) => ensureTraitIntegrity({ directory: "traits", base }).pipe(Effect.provide(repository))
   const problems = (base?: string) =>
     check(base).pipe(
       Effect.flip,
-      Effect.map((error) => (error._tag === "TraitCheckError" ? error.problems : [error.message]))
+      Effect.map((error) => (error._tag === "TraitIntegrityError" ? error.problems : [error.message]))
     )
   return { write, remove, commit, run, check, problems }
 })
@@ -112,6 +114,22 @@ describe("checking traits", () => {
           yield* ws.write("tests.md", trait("tests", { revision: "Frist." }))
           yield* ws.commit("init")
           yield* ws.write("tests.md", trait("tests", { revision: "First." }))
+          const counts = yield* ws.check()
+          expect(counts).toStrictEqual({ active: 1, retired: 0 })
+        })
+      )
+    )
+
+    it.effect("refuses a revision of the body alone that does not say why", () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const ws = yield* workspace
+          yield* ws.write("tests.md", `${trait("tests")}An example.\n`)
+          yield* ws.commit("init")
+          yield* ws.write("tests.md", `${trait("tests")}Another example.\n`)
+          const found = yield* ws.problems()
+          expect(found).toStrictEqual(["traits/tests.md: it was revised, so say why in its revision."])
+          yield* ws.write("tests.md", `${trait("tests", { revision: "The example misled." })}Another example.\n`)
           const counts = yield* ws.check()
           expect(counts).toStrictEqual({ active: 1, retired: 0 })
         })

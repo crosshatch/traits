@@ -1,14 +1,10 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Effect, Schema as S } from "effect"
 
-import { readRetired, readTrait } from "../Trait/checkTraits.ts"
+import { readRetiredTrait, readTrait, writeRetiredTrait, writeTrait } from "../Integrity/readTrait.ts"
 import { RetiredTrait } from "../Trait/RetiredTrait.ts"
-import { Trait } from "../Trait/Trait.ts"
-import * as Frontmatter from "../util/Frontmatter.ts"
 
 const decodeRetired = S.decodeEffect(RetiredTrait)
-const encodeRetired = S.encodeEffect(RetiredTrait)
-const encodeTrait = S.encodeEffect(Trait)
 
 const path = "traits/a-trait.md"
 
@@ -23,8 +19,8 @@ describe("traits", () => {
         purpose: "Why.",
         body: "An example.\n\n---\n\nAfter a rule."
       })
-      const { body, ...frontmatter } = yield* encodeTrait(trait)
-      expect(Frontmatter.serialize({ frontmatter, body: body ?? "" })).toBe(text)
+      const { body, ...frontmatter } = trait
+      expect(yield* writeTrait(frontmatter, body ?? "")).toBe(text)
     })
   )
 
@@ -58,11 +54,11 @@ describe("retired traits", () => {
         purpose: "Keeps legacy in check.",
         retired: "The runner checks this itself now."
       })
-      const text = Frontmatter.serialize({ frontmatter: yield* encodeRetired(retired), body: "" })
+      const text = yield* writeRetiredTrait(retired, "")
       expect(text).toBe(
         "---\nname: legacy\npurpose: Keeps legacy in check.\nretired: The runner checks this itself now.\n---\n"
       )
-      const parsed = yield* readRetired({ text, path: "traits/retired/legacy.md" })
+      const parsed = yield* readRetiredTrait({ text, path: "traits/retired/legacy.md" })
       expect(parsed).toStrictEqual(retired)
       const asInForce = yield* Effect.flip(readTrait({ text, path: "traits/legacy.md" }))
       expect(asInForce._tag).toBe("SchemaError")

@@ -4,8 +4,10 @@ import { Effect, pipe, Schema as S, String } from "effect"
 import * as Frontmatter from "../util/Frontmatter.ts"
 
 const Note = S.Struct({ title: S.String, tags: S.Array(S.String).pipe(S.optionalKey) })
-const parseNote = Frontmatter.parse(Note)
-const parseAnything = Frontmatter.parse(S.Unknown)
+const parseNote = (input: { readonly text: string; readonly path: string }) =>
+  Frontmatter.parse(Note)(input)
+const parseAnything = (input: { readonly text: string; readonly path: string }) =>
+  Frontmatter.parse(S.Unknown)(input)
 
 /** Text whose frontmatter nests lists this many levels deep around one value. */
 const deep = (depth: number) =>
@@ -21,7 +23,7 @@ describe("frontmatter", () => {
         frontmatter: { title: "Notes", tags: ["a", "b"] },
         body: "An example.\n\n---\n\nAfter a rule."
       })
-      expect(Frontmatter.serialize(parsed)).toBe(text)
+      expect(yield* Frontmatter.serialize(Note)(parsed)).toBe(text)
     })
   )
 
@@ -36,13 +38,32 @@ describe("frontmatter", () => {
     })
   )
 
-  it("writes frontmatter in its own key order, leaving out keys without a value, with text over lines as literal blocks", () => {
-    const written = Frontmatter.serialize({
-      frontmatter: { b: "One line.", a: "First.\n\nSecond.", c: undefined },
-      body: "Text"
+  it.effect(
+    "writes frontmatter in its schema's key order, leaving out keys without a value, with text over lines as literal blocks",
+    () =>
+      Effect.gen(function* () {
+        const written = yield* Frontmatter.serialize(
+          S.Struct({ b: S.String, a: S.String, c: S.String.pipe(S.optionalKey) })
+        )({
+          frontmatter: { a: "First.\n\nSecond.", b: "One line." },
+          body: "Text"
+        })
+        expect(written).toBe("---\nb: One line.\na: |-\n  First.\n\n  Second.\n---\nText")
+      })
+  )
+
+  it.effect("encodes frontmatter as the schema says, and refuses keys the schema does not have", () =>
+    Effect.gen(function* () {
+      const Counted = S.Struct({ count: S.NumberFromString })
+      const text = yield* Frontmatter.serialize(Counted)({ frontmatter: { count: 2 } })
+      expect(text).toBe('---\ncount: "2"\n---\n')
+      const parsed = yield* Frontmatter.parse(Counted)({ text, path: "counted.md" })
+      expect(parsed.frontmatter).toStrictEqual({ count: 2 })
+      const excess: typeof Note.Type = Object.assign({ title: "Notes" }, { scope: "file" })
+      const error = yield* Effect.flip(Frontmatter.serialize(Note)({ frontmatter: excess }))
+      expect(error._tag).toBe("SchemaError")
     })
-    expect(written).toBe("---\nb: One line.\na: |-\n  First.\n\n  Second.\n---\nText")
-  })
+  )
 
   it.effect.each([
     ["has no frontmatter", "title: Notes\n", "MissingFrontmatterError"],
