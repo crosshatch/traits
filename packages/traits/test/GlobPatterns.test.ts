@@ -9,12 +9,19 @@ describe("glob patterns", () => {
   it.effect("decode one pattern on its own or a list, and refuse blank or empty ones", () =>
     Effect.gen(function* () {
       const one = yield* decode("**/*.ts")
+
       expect(one).toBe("**/*.ts")
+
       const list = yield* decode(["**/*.ts", "**/*.tsx"])
+
       expect(list).toStrictEqual(["**/*.ts", "**/*.tsx"])
+
       const blank = yield* Effect.flip(decode("  "))
+
       expect(blank._tag).toBe("SchemaError")
+
       const empty = yield* Effect.flip(decode([]))
+
       expect(empty._tag).toBe("SchemaError")
     })
   )
@@ -25,6 +32,7 @@ describe("glob patterns", () => {
       const one = yield* decode("**/*.{ts,tsx}")
       const inList = matcher(list)
       const inOne = matcher(one)
+
       expect([
         inList("src/a/b.ts"),
         inList("src/.cache/b.ts"),

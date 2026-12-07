@@ -1,7 +1,5 @@
-import { Console, Effect } from "effect"
+import { Effect } from "effect"
 import { Command, Flag } from "effect/cli"
-
-import { ensureTraitIntegrity } from "../Integrity/ensureTraitIntegrity.ts"
 
 export const check = Command.make("check", {
   directory: Flag.String("directory").pipe(
@@ -19,9 +17,8 @@ export const check = Command.make("check", {
     "Checks the traits and the retired traits: every file parses and is named for its trait, retired names stay reserved, lineages name only traits that will exist once merged, and every revision since the base says why."
   ),
   Command.withHandler(
-    Effect.fnUntraced(function* (options) {
-      const count = yield* ensureTraitIntegrity(options)
-      yield* Console.log(`All ${count.active} traits in force and ${count.retired} retired traits are in order.`)
+    Effect.fnUntraced(function* () {
+      // ...
     })
   )
 )

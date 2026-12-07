@@ -179,7 +179,7 @@ export default defineConfig({
       { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" },
       { name: "custom", specifier: "./oxlints/oxlints.ts" }
     ],
-    options: { typeAware: true, typeCheck: false },
+    options: { typeAware: true, typeCheck: true },
     plugins: ["eslint", "typescript", "unicorn", "import", "oxc", "promise", "vitest", "effecttsgo"],
     categories: {
       correctness: "error",
@@ -225,6 +225,6 @@ export default defineConfig({
     }
   },
   test: {
-    projects: ["oxlints/vite.config.ts", "packages/traits/vite.config.ts"]
+    projects: ["oxlints/vite.config.ts", "packages/traits/vite.config.ts", "packages/@traits/opencode/vite.config.ts"]
   }
 })

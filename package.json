@@ -21,6 +21,7 @@
     "@effect/platform-node": "catalog:",
     "@effect/tsgo": "catalog:",
     "@opencode/plugin": "catalog:",
+    "@traits/opencode": "workspace:*",
     "@types/node": "catalog:",
     "alchemy": "catalog:",
     "effect": "catalog:",

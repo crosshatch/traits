@@ -1,20 +1,26 @@
-import { Config, Effect, Layer } from "effect"
-import { CliError, CliOutput } from "effect/cli"
+import { Array, Config, Effect, flow, Layer, pipe, Schema as S, String } from "effect"
+import { type CliError, CliOutput } from "effect/cli"
 
 import { TraitIntegrityError } from "../Integrity/TraitIntegrityError.ts"
 
-const escape = (text: string) => text.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A")
+const escape = flow(String.replaceAll("%", "%25"), String.replaceAll("\r", "%0D"), String.replaceAll("\n", "%0A"))
+
+const isTraitIntegrityError = S.is(TraitIntegrityError)
 
 const messages = (error: CliError.CliError): ReadonlyArray<string> =>
-  error._tag === "UserError" && error.cause instanceof TraitIntegrityError ? error.cause.problems : [error.message]
+  error._tag === "UserError" && isTraitIntegrityError(error.cause) ? error.cause.problems : [error.message]
 
 const annotations = (errors: ReadonlyArray<CliError.CliError>) =>
-  errors.flatMap(messages).map((message) => `::error title=traits::${escape(message)}`)
+  pipe(
+    errors,
+    Array.flatMap(messages),
+    Array.map((message) => `::error title=traits::${escape(message)}`)
+  )
 
 const annotating = (base: CliOutput.Formatter): CliOutput.Formatter => ({
   ...base,
-  formatError: (error) => [base.formatError(error), ...annotations([error])].join("\n"),
-  formatErrors: (errors) => [base.formatErrors(errors), ...annotations(errors)].join("\n")
+  formatError: (error) => Array.join([base.formatError(error), ...annotations([error])], "\n"),
+  formatErrors: (errors) => Array.join([base.formatErrors(errors), ...annotations(errors)], "\n")
 })
 
 /** Emits GitHub Actions error annotations alongside the usual CLI error output, when running there. */

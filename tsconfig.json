@@ -1,4 +1,9 @@
 {
   "files": [],
-  "references": [{ "path": "./packages/traits" }, { "path": "./traits.sh" }, { "path": "./tsconfig.node.json" }]
+  "references": [
+    { "path": "./packages/traits" },
+    { "path": "./packages/@traits/opencode" },
+    { "path": "./traits.sh" },
+    { "path": "./tsconfig.node.json" }
+  ]
 }

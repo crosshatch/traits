@@ -1,0 +1,45 @@
+{
+  "name": "@traits/opencode",
+  "version": "0.0.0",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/crosshatch/traits.git",
+    "directory": "packages/@traits/opencode"
+  },
+  "files": [
+    "CHANGELOG.md",
+    "dist/**/*.d.ts",
+    "dist/**/*.d.ts.map",
+    "dist/**/*.js",
+    "dist/**/*.js.map",
+    "!/test/**",
+    "!dist/test/**",
+    "!dist/vite.config.*",
+    "!vite.config.ts"
+  ],
+  "type": "module",
+  "exports": {
+    "./server": "./server.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      "./server": "./dist/server.js"
+    },
+    "access": "public"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@opencode/plugin": "catalog:",
+    "@opencode/schema": "catalog:",
+    "@opencode/sdk": "catalog:",
+    "effect": "catalog:"
+  },
+  "peerDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@opencode/plugin": "catalog:",
+    "@opencode/schema": "catalog:",
+    "effect": "catalog:"
+  }
+}

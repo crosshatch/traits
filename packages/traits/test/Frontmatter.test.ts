@@ -4,10 +4,8 @@ import { Effect, pipe, Schema as S, String } from "effect"
 import * as Frontmatter from "../util/Frontmatter.ts"
 
 const Note = S.Struct({ title: S.String, tags: S.Array(S.String).pipe(S.optionalKey) })
-const parseNote = (input: { readonly text: string; readonly path: string }) =>
-  Frontmatter.parse(Note)(input)
-const parseAnything = (input: { readonly text: string; readonly path: string }) =>
-  Frontmatter.parse(S.Unknown)(input)
+const parseNote = (input: { readonly text: string; readonly path: string }) => Frontmatter.parse(Note)(input)
+const parseAnything = (input: { readonly text: string; readonly path: string }) => Frontmatter.parse(S.Unknown)(input)
 
 /** Text whose frontmatter nests lists this many levels deep around one value. */
 const deep = (depth: number) =>
@@ -18,12 +16,16 @@ describe("frontmatter", () => {
     Effect.gen(function* () {
       const text = "---\ntitle: Notes\ntags:\n  - a\n  - b\n---\nAn example.\n\n---\n\nAfter a rule."
       const parsed = yield* parseNote({ text: `${text}\n`, path: "note.md" })
+
       // A --- line after the frontmatter has closed belongs to the body.
       expect(parsed).toStrictEqual({
         frontmatter: { title: "Notes", tags: ["a", "b"] },
         body: "An example.\n\n---\n\nAfter a rule."
       })
-      expect(yield* Frontmatter.serialize(Note)(parsed)).toBe(text)
+
+      const serialized = yield* Frontmatter.serialize(Note)(parsed)
+
+      expect(serialized).toBe(text)
     })
   )
 
@@ -31,6 +33,7 @@ describe("frontmatter", () => {
     Effect.gen(function* () {
       const crlf = yield* parseNote({ text: "---\r\ntitle: Notes\r\n---\r\n", path: "crlf.md" })
       const bare = yield* parseNote({ text: "---\ntitle: Notes\n---", path: "bare.md" })
+
       expect([crlf, bare]).toStrictEqual([
         { frontmatter: { title: "Notes" }, body: "" },
         { frontmatter: { title: "Notes" }, body: "" }
@@ -48,19 +51,27 @@ describe("frontmatter", () => {
           frontmatter: { a: "First.\n\nSecond.", b: "One line." },
           body: "Text"
         })
+
         expect(written).toBe("---\nb: One line.\na: |-\n  First.\n\n  Second.\n---\nText")
       })
   )
 
   it.effect("encodes frontmatter as the schema says, and refuses keys the schema does not have", () =>
     Effect.gen(function* () {
-      const Counted = S.Struct({ count: S.NumberFromString })
+      const Counted = S.Struct({ count: S.FiniteFromString })
       const text = yield* Frontmatter.serialize(Counted)({ frontmatter: { count: 2 } })
+
       expect(text).toBe('---\ncount: "2"\n---\n')
+
       const parsed = yield* Frontmatter.parse(Counted)({ text, path: "counted.md" })
+
       expect(parsed.frontmatter).toStrictEqual({ count: 2 })
-      const excess: typeof Note.Type = Object.assign({ title: "Notes" }, { scope: "file" })
+
+      // Through a variable, so the type allows the key the schema lacks.
+      const withScope = { title: "Notes", scope: "file" }
+      const excess: typeof Note.Type = withScope
       const error = yield* Effect.flip(Frontmatter.serialize(Note)({ frontmatter: excess }))
+
       expect(error._tag).toBe("SchemaError")
     })
   )
@@ -74,6 +85,7 @@ describe("frontmatter", () => {
   ] as const)("reports text that %s", ([, text, tag]) =>
     Effect.gen(function* () {
       const error = yield* Effect.flip(parseNote({ text, path: "note.md" }))
+
       expect(error._tag).toBe(tag)
     })
   )
@@ -83,6 +95,7 @@ describe("frontmatter", () => {
       // The duplicate key is the YAML's second line, and the file's third, after the opening ---.
       const error = yield* Effect.flip(parseNote({ text: "---\ntitle: Notes\ntitle: Again\n---\n", path: "note.md" }))
       const where = error._tag === "InvalidYamlError" && { path: error.path, line: error.line, column: error.column }
+
       expect([where, error.message]).toStrictEqual([
         { path: "note.md", line: 3, column: 1 },
         "Invalid YAML frontmatter"
@@ -96,6 +109,7 @@ describe("frontmatter", () => {
     (depth) =>
       Effect.gen(function* () {
         const result = yield* Effect.result(parseAnything({ text: deep(depth), path: "deep.md" }))
+
         expect(["Success", "Failure"]).toContain(result._tag)
       })
   )

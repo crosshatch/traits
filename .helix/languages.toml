@@ -89,9 +89,7 @@ name = "github-action"
 auto-format = true
 language-servers = [
   "actions-language-server",
-  { name = "yaml-language-server", except-features = [
-    "format"
-  ] },
+  { name = "yaml-language-server", except-features = ["format"] },
   "zizmor",
   "oxfmt"
 ]

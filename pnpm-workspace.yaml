@@ -1,9 +1,10 @@
 packages:
   - packages/traits
+  - packages/@traits/opencode
   - traits.sh
 
 allowBuilds:
-  esbuild: true
+  "@parcel/watcher": false
   workerd: true
 
 catalog:
@@ -11,18 +12,20 @@ catalog:
   "@alchemy.run/github": ^2.0.0-beta.88
   "@changesets/changelog-github": ^2.0.1
   "@changesets/cli": ^3.1.0
-  "@effect/ai-amazon-bedrock": 4.1.7
-  "@effect/ai-anthropic": 4.1.7
-  "@effect/ai-cloudflare": 4.1.7
-  "@effect/ai-openai": 4.1.7
-  "@effect/ai-openai-compat": 4.1.7
-  "@effect/ai-openrouter": 4.1.7
-  "@effect/atom-react": ^4.1.7
-  "@effect/platform-node": ^4.1.7
-  "@effect/tsgo": 0.74.4
-  "@effect/vitest": ^4.1.7
+  "@effect/ai-amazon-bedrock": 4.2.0
+  "@effect/ai-anthropic": 4.2.0
+  "@effect/ai-cloudflare": 4.2.0
+  "@effect/ai-openai": 4.2.0
+  "@effect/ai-openai-compat": 4.2.0
+  "@effect/ai-openrouter": 4.2.0
+  "@effect/atom-react": ^4.2.0
+  "@effect/platform-node": ^4.2.0
+  "@effect/tsgo": 0.76.0
+  "@effect/vitest": ^4.2.0
   "@fontsource/libre-baskerville": ^5.3.0
-  "@opencode/plugin": 2.4.4
+  "@opencode/plugin": 2.4.5
+  "@opencode/schema": 2.4.5
+  "@opencode/sdk": 2.4.5
   "@types/node": ^26.6.11
   "@types/react": ^19.3.3
   "@types/react-dom": ^19.3.0
@@ -38,18 +41,16 @@ catalog:
   vitest: ^5.1.0
   yaml: ^2.9.1
 
-minimumReleaseAgeExclude:
-  - "@effect/tsgo-linux-arm64@0.73.7"
-  - "@effect/tsgo-linux-x64@0.73.7"
-  - "@effect/tsgo@0.73.7"
-
 overrides:
   "@effect/sql-d1": ^4.2.0
   "@effect/platform-node": "catalog:"
-  "@effect/sql-sqlite-do": ^4.2.0
+  "@effect/platform-node-shared": ^4.2.0
   effect: "catalog:"
   vite@*: "catalog:"
   vitest@*: "catalog:"
+
+patchedDependencies:
+  "@opencode/sdk@2.4.5": patches/@opencode__sdk@2.4.5.patch
 
 peerDependencyRules:
   allowAny:

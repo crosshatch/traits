@@ -24,10 +24,9 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vp check
+      - run: pnpm exec effect-tsgo vp check
       - run: pnpm build
 
-  # Verify the newest Effect releases allowed by the published peer ranges.
   latest-effect:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -41,10 +40,9 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm update -r effect "@effect/*"
-      # Updating dependencies can replace patched binaries without running prepare.
       - run: pnpm run prepare
       - run: pnpm ls -r --depth 0 effect @effect/platform-node
-      - run: pnpm exec vp check --no-fmt
+      - run: pnpm exec effect-tsgo vp check --no-fmt
       - run: pnpm test
 
   test:

@@ -1,6 +1,7 @@
 {
   "extends": "./tsconfig.base.json",
   "include": ["*.ts", ".opencode/**/*.ts", "oxlints/**/*.ts", "tasks/**/*.ts"],
+  "references": [{ "path": "./packages/@traits/opencode" }],
   "compilerOptions": {
     "types": ["node"]
   }

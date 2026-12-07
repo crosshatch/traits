@@ -11,7 +11,12 @@ export const changedPaths = (commit: string, pathspecs: ReadonlyArray<string>) =
         nonEmptyLines,
         Array.flatMap((line) => {
           const [status, path] = String.split(line, "\t")
-          return status?.trim() && path ? [{ status, path }] : []
+          return status !== undefined &&
+            String.isNonEmpty(String.trim(status)) &&
+            path !== undefined &&
+            String.isNonEmpty(path)
+            ? [{ status, path }]
+            : []
         })
       )
     )

@@ -1,0 +1,190 @@
+diff --git a/dist/effect/index.d.ts b/dist/effect/index.d.ts
+index aa708ba74e9936e3e3566f50f9e1a7b6e860d67d..267a0eca8fee583855fc38d917317dd0257ea429 100644
+--- a/dist/effect/index.d.ts
++++ b/dist/effect/index.d.ts
+@@ -1,5 +1,5 @@
+-export * as OpenCode from "./opencode";
+-export * as Tool from "./tool";
++export * as OpenCode from "./opencode.js";
++export * as Tool from "./tool.js";
+ export { EnvironmentDriver } from "@opencode/core/environment/driver";
+ export { EnvironmentFiles } from "@opencode/core/environment/files";
+ export { Identity } from "@opencode/core/machine/identity";
+@@ -7,4 +7,4 @@ export { WorkerClient } from "@opencode/core/machine/worker-client";
+ export { WorkspaceDriver } from "@opencode/core/workspace/driver";
+ export { ClientError } from "@opencode/client/effect";
+ export type { OpenCodeEvent } from "@opencode/client/effect";
+-export * from "../contracts";
++export * from "../contracts.js";
+diff --git a/dist/effect/opencode.d.ts b/dist/effect/opencode.d.ts
+index a88de180b8273ef7572f2e6d0f0fbd298e4fa762..be386d62a2b43503137a2c045494e1f5015634ad 100644
+--- a/dist/effect/opencode.d.ts
++++ b/dist/effect/opencode.d.ts
+@@ -1,12 +1,12 @@
+-export * as OpenCode from "./opencode";
++export * as OpenCode from "./opencode.js";
+ import type { OpenCodeClient } from "@opencode/client/effect";
+ import type { Session } from "@opencode/core/session";
+ import type { Workspace } from "@opencode/core/workspace";
+ import { Context, Layer } from "effect";
+ import type { Config, Effect, Scope } from "effect";
+-import type { EmbeddedHost } from "../internal/host";
+-import type { SdkInstances } from "../internal/instances";
+-export type { LogEntry, LogLevel, LogOptions, LogWriter } from "../logging";
++import type { EmbeddedHost } from "../internal/host.js";
++import type { SdkInstances } from "../internal/instances.js";
++export type { LogEntry, LogLevel, LogOptions, LogWriter } from "../logging.js";
+ export type CreateOptions<R = never> = EmbeddedHost.CreateOptions<R>;
+ /**
+  * @deprecated Runtime-profile overrides are an internal hook; use `OpenCodeWorkerd.create` from
+diff --git a/dist/effect/workerd.d.ts b/dist/effect/workerd.d.ts
+index 41fd7daa4aa0c08468337c221787445bd2a281fe..7a96a37e6652624740c8545a71b7daecca5f54ca 100644
+--- a/dist/effect/workerd.d.ts
++++ b/dist/effect/workerd.d.ts
+@@ -1,9 +1,9 @@
+-export * as OpenCodeWorkerd from "./workerd";
++export * as OpenCodeWorkerd from "./workerd.js";
+ import { Effect, Layer } from "effect";
+ import type { Config, Scope } from "effect";
+-import { WorkerdProfile } from "../internal/workerd";
+-import { OpenCode } from "./opencode";
+-export type { Configuration, ImageLimits, ImageResizer, ImageResizerInput, ImageResizerOutput, } from "../internal/workerd";
++import { WorkerdProfile } from "../internal/workerd.js";
++import { OpenCode } from "./opencode.js";
++export type { Configuration, ImageLimits, ImageResizer, ImageResizerInput, ImageResizerOutput, } from "../internal/workerd.js";
+ export interface CreateOptions<R = never> extends WorkerdProfile.Options {
+     readonly log?: OpenCode.CreateOptions["log"];
+     readonly plugins?: OpenCode.CreateOptions["plugins"];
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+index 3e403791d8a44e61671ec57f70f7c0f7c9fe1c0e..9af73505116d3f9a3d4166c51ea556f9187c5839 100644
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -1,5 +1,5 @@
+-export * as OpenCode from "./opencode";
+-export * as Tool from "./tool";
++export * as OpenCode from "./opencode.js";
++export * as Tool from "./tool.js";
+ export { ClientError } from "@opencode/client";
+ export type { OpenCodeEvent } from "@opencode/client";
+-export * from "./contracts";
++export * from "./contracts.js";
+diff --git a/dist/internal/effect.d.ts b/dist/internal/effect.d.ts
+index 88ad443a6b0cf3e1386abb1c7005b0f4521c585b..68653f3a3a00ad05d7f390037d9178fa0a846c66 100644
+--- a/dist/internal/effect.d.ts
++++ b/dist/internal/effect.d.ts
+@@ -1,8 +1,8 @@
+-export * as EffectSdk from "./effect";
++export * as EffectSdk from "./effect.js";
+ import { Effect } from "effect";
+ import type { Config, Scope } from "effect";
+-import type { CreateOptions, Interface } from "../effect/opencode";
+-import { EmbeddedHost } from "./host";
++import type { CreateOptions, Interface } from "../effect/opencode.js";
++import { EmbeddedHost } from "./host.js";
+ /** `OpenCode.create` with the host hooks a runtime profile (such as workerd) needs. */
+ export declare const create: <R = never>(options?: CreateOptions<R>, embed?: EmbeddedHost.EmbedOptions) => Effect.Effect<Interface, Config.ConfigError | Error, Scope.Scope | R>;
+ /** `create`, returning the host too. */
+diff --git a/dist/internal/fetch.d.ts b/dist/internal/fetch.d.ts
+index 6332af77835cbac15f89eb7254e34eff8789bef8..11a2b972bfe3be62b29a5738da11f69121dcb05d 100644
+--- a/dist/internal/fetch.d.ts
++++ b/dist/internal/fetch.d.ts
+@@ -1,4 +1,4 @@
+-export * as OwnedFetch from "./fetch";
++export * as OwnedFetch from "./fetch.js";
+ export declare function make(handler: (request: Request) => Promise<Response>, dispose: () => Promise<void>): {
+     fetch: ((input: RequestInfo | URL, init?: RequestInit) => Promise<Response>) & {
+         preconnect: () => undefined;
+diff --git a/dist/internal/host.d.ts b/dist/internal/host.d.ts
+index 552c0fcd8805fe1cb8ed1464847bd02ada65f91d..209e4f03566542df91905612ab31e36a8aca7ba1 100644
+--- a/dist/internal/host.d.ts
++++ b/dist/internal/host.d.ts
+@@ -1,4 +1,4 @@
+-export * as EmbeddedHost from "./host";
++export * as EmbeddedHost from "./host.js";
+ import { Automation } from "@opencode/core/automation";
+ import { Instance } from "@opencode/core/instance/service";
+ import { SdkPlugins } from "@opencode/core/plugin/sdk";
+@@ -10,8 +10,8 @@ import { createEmbeddedRoutes } from "@opencode/server/routes";
+ import type { AppOptions, ServerOptions } from "@opencode/server/options";
+ import type { LayerNode } from "@opencode/util/effect/layer-node";
+ import { Context, Effect, Layer, ManagedRuntime, Scope } from "effect";
+-import { type LogOptions } from "../logging";
+-import { SdkInstances } from "./instances";
++import { type LogOptions } from "../logging.js";
++import { SdkInstances } from "./instances.js";
+ export interface CreateOptions<R = never> extends AppOptions {
+     readonly log?: LogOptions;
+     readonly plugins?: ReadonlyArray<Plugin>;
+diff --git a/dist/internal/instances.d.ts b/dist/internal/instances.d.ts
+index 4e21866895854546ff86f76dbaf15b2ed8bbe48e..0376e2d9c4981a119a6466f36d7bb2421c88b5f7 100644
+--- a/dist/internal/instances.d.ts
++++ b/dist/internal/instances.d.ts
+@@ -1,4 +1,4 @@
+-export * as SdkInstances from "./instances";
++export * as SdkInstances from "./instances.js";
+ import { Instance } from "@opencode/core/instance";
+ import type { InstancePlugins } from "@opencode/core/plugin/instance";
+ import type { Session } from "@opencode/schema/session";
+diff --git a/dist/internal/promise.d.ts b/dist/internal/promise.d.ts
+index 4abee0df413a5cab2a6ce6f3a05576b75fe2731f..682dce1dab1f12a55ddb93cc1502353eaefa21a9 100644
+--- a/dist/internal/promise.d.ts
++++ b/dist/internal/promise.d.ts
+@@ -1,6 +1,6 @@
+-export * as PromiseSdk from "./promise";
+-import type { CreateOptions, Interface } from "../opencode";
+-import { EmbeddedHost } from "./host";
++export * as PromiseSdk from "./promise.js";
++import type { CreateOptions, Interface } from "../opencode.js";
++import { EmbeddedHost } from "./host.js";
+ /** `OpenCode.create` with the host hooks a runtime profile (such as workerd) needs, returning the host too. */
+ export declare function createWithHost<H extends EmbeddedHost.RequestHandler = EmbeddedHost.RequestHandler>(options?: CreateOptions, embed?: EmbeddedHost.EmbedOptions<H>): Promise<{
+     readonly sdk: Interface;
+diff --git a/dist/internal/workerd.d.ts b/dist/internal/workerd.d.ts
+index 3ac0bbc2c73b291fef1565bcedfea91db195eb07..1a652e319da1c2e7af3338692ae9ca635d5c25c8 100644
+--- a/dist/internal/workerd.d.ts
++++ b/dist/internal/workerd.d.ts
+@@ -1,7 +1,7 @@
+-export * as WorkerdProfile from "./workerd";
++export * as WorkerdProfile from "./workerd.js";
+ import type { Config } from "@opencode/schema/config";
+ import { ServerWorkerd } from "@opencode/server/workerd";
+-import type { EmbeddedHost } from "./host";
++import type { EmbeddedHost } from "./host.js";
+ export type { ImageLimits, ImageResizer, ImageResizerInput, ImageResizerOutput } from "@opencode/server/workerd";
+ export type { Hibernation } from "@opencode/server/workerd-machine-link";
+ export type Configuration = Omit<typeof Config.Info.Encoded, "plugins">;
+diff --git a/dist/opencode.d.ts b/dist/opencode.d.ts
+index 429e484005372f979550f62f6401d4b29b2cadb4..df6e33d9c172e898891700d78b752a5f2bda30ff 100644
+--- a/dist/opencode.d.ts
++++ b/dist/opencode.d.ts
+@@ -1,9 +1,9 @@
+-export * as OpenCode from "./opencode";
++export * as OpenCode from "./opencode.js";
+ import type { OpenCodeClient } from "@opencode/client";
+ import type { Plugin } from "@opencode/plugin";
+ import type { Session } from "@opencode/schema/session";
+-import type { EmbeddedHost } from "./internal/host";
+-export type { LogEntry, LogLevel, LogOptions, LogWriter } from "./logging";
++import type { EmbeddedHost } from "./internal/host.js";
++export type { LogEntry, LogLevel, LogOptions, LogWriter } from "./logging.js";
+ export interface InstanceConfiguration {
+     readonly plugins: ReadonlyArray<Plugin.Plugin>;
+ }
+diff --git a/dist/workerd.d.ts b/dist/workerd.d.ts
+index a50c4d5ab8d48dfc7d837d4bdc11478f33177341..23f2c82ed4944469936436dd88ae408154e4779e 100644
+--- a/dist/workerd.d.ts
++++ b/dist/workerd.d.ts
+@@ -1,8 +1,8 @@
+-export * as OpenCodeWorkerd from "./workerd";
+-import { WorkerdProfile } from "./internal/workerd";
+-import type { LogOptions } from "./logging";
+-import { OpenCode } from "./opencode";
+-export type { Configuration, ImageLimits, ImageResizer, ImageResizerInput, ImageResizerOutput, } from "./internal/workerd";
++export * as OpenCodeWorkerd from "./workerd.js";
++import { WorkerdProfile } from "./internal/workerd.js";
++import type { LogOptions } from "./logging.js";
++import { OpenCode } from "./opencode.js";
++export type { Configuration, ImageLimits, ImageResizer, ImageResizerInput, ImageResizerOutput, } from "./internal/workerd.js";
+ export interface CreateOptions extends WorkerdProfile.Options {
+     readonly log?: LogOptions;
+     readonly plugins?: OpenCode.CreateOptions["plugins"];
