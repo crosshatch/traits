@@ -1,6 +1,6 @@
 ---
 name: effect-fn-transformations-for-operation-error-boundaries
-match: "**/*.{ts,tsx,mts,cts}"
+path: "**/*.{ts,tsx,mts,cts}"
 subject: Whole-operation error translation in reusable Effect functions. Applies only where a reusable function translates failures of its stages uniformly into one operation-specific error for recovery or a meaningful external boundary. Raising domain rejections from successful values (e.g. Effect.filterOrFail) is not translation.
 assertion: Use Effect.fn transformation arguments to apply a uniform error translation around the whole reusable function rather than repeating it per stage or applying it only to some stages. Stage-local translation is acceptable when stages need distinct actionable context (different messages or fields), provided no recoverable failure of the operation escapes untranslated.
 purpose: Ensure reusable functions apply their recoverable error contract consistently across all operational stages.

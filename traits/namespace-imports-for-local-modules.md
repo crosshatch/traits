@@ -1,6 +1,6 @@
 ---
 name: namespace-imports-for-local-modules
-match: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+path: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
 subject: Named imports from local project modules (relative paths). Excludes, judged from the import path itself, imports from any module under a util/ directory (the project's schema utilities, e.g. ./Change.ts inside util/, or ../util/Input.ts), from barrel/re-export modules, and from directory-specific _common utility modules; these use named imports.
 assertion: Use a namespace import with qualified member access when a single import statement from one local module names three or more exports, or names two or more exports that would otherwise need aliases prefixed with the module name (e.g. `parse as parseTrait`, `serialize as serializeTrait`). Importing one or two exports without such aliases is fine. Exported names that merely share a prefix without aliasing (e.g. `Profile, ProfileName`) count only toward the three-export threshold, not as prefixed aliases.
 purpose: Make related local exports visibly belong to their module without repetitive aliases or crowded named imports.

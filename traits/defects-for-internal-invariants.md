@@ -1,6 +1,6 @@
 ---
 name: defects-for-internal-invariants
-match: "**/*.{ts,tsx,mts,cts}"
+path: "**/*.{ts,tsx,mts,cts}"
 subject: Classification of internal invariant violations and recoverable failures in Effect error channels, including library validation and encoding of internally constructed data.
 assertion: Treat genuine internal invariant violations as defects, including validation or encoding failures of internally constructed, already-typed data when consumers cannot meaningfully recover. Preserve typed errors for actionable failures such as invalid consumer input, configuration, network, storage, and recoverable encoding failures. Neither typed input nor a handler's failure to catch an error is sufficient reason to classify a recoverable failure as a defect. Encoding or validating values built solely from module constants or already-typed internal data, where the schema cannot reject them, checks an internal invariant; exposing its SchemaError in the typed error channel is a violation.
 purpose: Keep recoverable error channels focused on actionable failures while exposing genuine internal invariant violations as defects.

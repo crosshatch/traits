@@ -1,6 +1,6 @@
 ---
 name: schema-tagged-union-case-factories
-match: "**/*.{ts,tsx,mts,cts}"
+path: "**/*.{ts,tsx,mts,cts}"
 subject: Construction of decoded (Type-side) values of Effect Schema tagged-union members, including expected decoded values in test assertions. Excludes encoded representations (e.g. values typed as Union.Encoded or returned from schema transformation decode functions) and inputs passed to S.decode*/S.is/S.validate*, including deliberately invalid fixtures and objects whose tag is chosen at runtime for decoding.
 assertion: 'Construct decoded instances of Effect Schema tagged unions with their case-specific factories, not manually tagged object literals: Union.cases.Fail.make({ reason }), not { _tag: "Fail", reason }. This applies to values used as the decoded type, such as results returned from domain code and expected values compared in test assertions.'
 purpose: Keep tagged-union construction aligned with the schema's case definitions and validation behavior.

@@ -27,9 +27,6 @@ export const TraitFrontmatter = S.Struct({
   path: GlobPatterns.annotateKey({
     description: "Glob patterns for the files the trait applies to, relative to the workspace root."
   }).pipe(S.optionalKey),
-  tool: GlobPatterns.annotateKey({
-    description: "Glob patterns for the names of the tool calls the trait applies to."
-  }).pipe(S.optionalKey),
   content: RegexPatterns.annotateKey({
     description:
       "Regular expressions the text must match: a file's contents, or a tool call's parameters serialized as JSON."

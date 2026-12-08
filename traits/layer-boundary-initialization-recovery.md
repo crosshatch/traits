@@ -1,6 +1,6 @@
 ---
 name: layer-boundary-initialization-recovery
-match: "**/*.{ts,tsx,mts,cts}"
+path: "**/*.{ts,tsx,mts,cts}"
 subject: Recoverable Effect application initialization failures.
 assertion: For recoverable Effect application initialization failures, prefer recovery at the existing Layer boundary with a minimal degraded service over adding deferred runtimes or per-operation initialization wrappers when fixing setup and restarting is sufficient.
 purpose: Keep recoverable startup failures localized without spreading initialization machinery across operations.

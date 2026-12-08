@@ -39,6 +39,8 @@
     "@effect/ai-openai": "catalog:",
     "@effect/ai-openai-compat": "catalog:",
     "@effect/ai-openrouter": "catalog:",
+    "@huggingface/transformers": "catalog:",
+    "@lancedb/lancedb": "catalog:",
     "oxc-parser": "catalog:",
     "yaml": "catalog:"
   },

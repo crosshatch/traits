@@ -1,6 +1,6 @@
 ---
 name: schema-parsers-for-structured-documents
-match: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+path: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
 subject: Parsing of structured domain documents.
 assertion: Prefer Effect Schema parsers for structured domain documents when their string segments can be modeled declaratively. Decode typed segments with S.decode* (the Effect variant, or the Option/Result variants when a failed decode is an ordinary non-match rather than an error) rather than manually matching regex captures, checking match positions, and slicing strings. Preserve document boundaries, untouched content, and meaningful domain-error mappings.
 purpose: Make document structure declarative and validated while preserving boundaries and meaningful diagnostics.

@@ -1,6 +1,6 @@
 ---
 name: audience-focused-consumer-guidance
-match:
+path:
   - "**/*.{md,mdx}"
   - "**/README*"
   - "**/Readme*"

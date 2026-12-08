@@ -1,6 +1,6 @@
 ---
 name: operation-specific-service-error-channels
-match: "**/*.{ts,tsx,mts,cts}"
+path: "**/*.{ts,tsx,mts,cts}"
 subject: Error types in explicit Effect service contracts.
 assertion: Give each service operation an operation-specific error type rather than a generic service-wide error wrapper.
 purpose: Let callers identify the failed operation and choose operation-specific recovery.

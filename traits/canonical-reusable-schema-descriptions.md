@@ -1,6 +1,6 @@
 ---
 name: canonical-reusable-schema-descriptions
-match: "**/*.{ts,tsx,mts,cts}"
+path: "**/*.{ts,tsx,mts,cts}"
 subject: Description annotations on reusable project-defined Effect schemas that carry their own description, and their use as object fields. Built-in primitives and checks without a domain description (S.String, S.NonEmptyString, S.Natural, S.Finite) are not reusable domain schemas, so describing them at a field is allowed.
 assertion: Describe a reusable value’s intrinsic meaning once with .annotate({ description }) on its schema. Reuse that schema directly when field semantics are unchanged, rather than repeating or replacing its description. Use .annotateKey({ description }) for genuinely contextual property documentation. Override the schema description at a use site only when intentionally replacing its description for that use, preserving relevant constraints and semantics. Keep field TSDoc aligned with the inherited or contextual description. An inline composite created at the field, such as S.Array(X) or S.NonEmptyArray(X), is not a reusable schema; describing it with .annotate is allowed when X keeps its canonical description.
 purpose: Preserve canonical domain documentation and prevent redundant or less informative field annotations from obscuring it.

@@ -1,6 +1,6 @@
 ---
 name: tagged-union-case-guards
-match: "**/*.{ts,tsx,mts,cts}"
+path: "**/*.{ts,tsx,mts,cts}"
 subject: Case checks and filtering, including manual tag comparisons such as x._tag === "Fail", on values whose static type comes from an Effect Schema tagged union (S.TaggedUnion or S.toTaggedUnion) exposing .guards. Excludes plain-interface or library unions without guards (e.g. effect/ai Decision.Any) and reading or asserting the tag as data.
 assertion: 'Use tagged unions’ built-in case guards when testing or filtering cases rather than manually comparing the tag: Array.filter(TraitExpression.guards.Fail), not Array.filter((value) => value._tag === "Fail"). Reading or asserting the tag as data, such as expect(x._tag).toBe("Failed") or mapping tags to labels, is not a case test.'
 purpose: Keep case detection aligned with union definitions and preserve useful type narrowing without manual tag checks.

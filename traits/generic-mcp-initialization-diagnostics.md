@@ -1,6 +1,6 @@
 ---
 name: generic-mcp-initialization-diagnostics
-match: "**/*.{ts,tsx,mts,cts}"
+path: "**/*.{ts,tsx,mts,cts}"
 subject: Final MCP startup-failure diagnostics.
 assertion: For final MCP startup-failure reporting, use generic Effect cause formatting instead of error-class-specific extraction, so the coding agent receives diagnostics for arbitrary failures and defects. This reporting convention does not change domain error types or parsing-error modeling.
 purpose: Preserve useful startup diagnostics for arbitrary failures rather than only anticipated error classes.

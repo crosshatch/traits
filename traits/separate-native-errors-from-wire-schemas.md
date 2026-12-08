@@ -1,6 +1,6 @@
 ---
 name: separate-native-errors-from-wire-schemas
-match: "**/*.{ts,tsx,mts,cts}"
+path: "**/*.{ts,tsx,mts,cts}"
 subject: Native error-channel types and simplified wire-response schemas for explicit Effect service contracts.
 assertion: Keep native error-channel types distinct from simplified wire-response schemas. Type service operations with their actual domain or platform errors, retaining structured information needed for recovery. Translate errors into simplified transport representations at the transport boundary, not inside the service solely to satisfy a response schema.
 purpose: Preserve native failure information and typed recovery for service callers while allowing transport responses to expose a deliberate, serializable subset.

@@ -1,6 +1,6 @@
 ---
 name: static-imports-first
-match: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+path: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
 subject: Static module import declarations.
 assertion: 'Place all static import declarations at the top of a module, before executable statements and other declarations: import { Layer } from "effect" before export default ..., never after it. Dynamic import() expressions may remain where needed.'
 purpose: Make module dependencies easy to discover before reading declarations and executable behavior.

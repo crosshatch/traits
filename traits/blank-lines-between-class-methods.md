@@ -1,6 +1,6 @@
 ---
 name: blank-lines-between-class-methods
-match: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+path: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
 subject: Adjacent method and accessor implementations in classes.
 assertion: Separate adjacent class method implementations with a blank line. Apply the same spacing to getters, setters, constructors, and static methods, even when the implementations are short.
 purpose: Keep class members visually distinct and easy to scan.

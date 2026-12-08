@@ -1,6 +1,6 @@
 ---
 name: catch-tags-for-tagged-errors
-match: "**/*.{ts,tsx,mts,cts}"
+path: "**/*.{ts,tsx,mts,cts}"
 subject: Tagged-error recovery in Effect programs.
 assertion: 'Always prefer Effect.catchTags over Effect.catchTag for tagged-error recovery, including when handling only one error tag: Effect.catchTags({ UnknownError: handler }), not Effect.catchTag("UnknownError", handler). Preserve the existing handlers and error propagation behavior.'
 purpose: Keep tagged-error recovery consistent and make related handlers easy to extend together.

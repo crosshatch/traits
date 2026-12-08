@@ -1,6 +1,6 @@
 ---
 name: host-specific-code-in-host-directories
-match: "**/*.{ts,tsx,mts,cts}"
+path: "**/*.{ts,tsx,mts,cts}"
 subject: Modules that depend on one host environment (such as the local filesystem, Git, processes, or a CLI), and imports between a package's portable core, its host directories, and its front ends.
 assertion: Put host-specific functionality shared by more than one front end in a dedicated host directory, such as local/, rather than the package's top level, and have front ends such as Cli/ and mcp/ import it from there; host-specific code used by only one front end may stay in that front end's directory. Portable core modules never import from host directories or front ends. Contracts stay in the core, and their host-specific implementations, including layers, go in the host directory, split as separate-host-specific-service-implementations describes.
 purpose: Keep the core usable by other hosts, such as a hosted service, and make host-specific dependencies visible from file paths.

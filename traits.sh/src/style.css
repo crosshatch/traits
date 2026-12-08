@@ -523,6 +523,15 @@ p {
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
 }
+.anatomy-row:is([data-field="lineage"], [data-field="revision"]) {
+  --field-color: var(--muted);
+}
+.anatomy-row:is([data-field="path"], [data-field="content"]) {
+  --field-color: color-mix(in srgb, var(--blue), var(--green));
+}
+.anatomy-row[data-field="prelude"] {
+  --field-color: color-mix(in srgb, var(--gold), var(--coral));
+}
 .anatomy-row[data-field="subject"] {
   --field-color: var(--blue);
 }
@@ -549,6 +558,36 @@ p {
 }
 .anatomy-key {
   color: var(--field-color);
+}
+.anatomy-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0.4rem 0 0.3rem;
+  padding: 0.45rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--field-color), transparent 82%);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--field-color), transparent 94%);
+}
+.anatomy-block .anatomy-block {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.anatomy-item,
+.anatomy-entry {
+  display: block;
+  padding-left: 2ch;
+  text-indent: -2ch;
+}
+.anatomy-entry .anatomy-block {
+  text-indent: 0;
+}
+.anatomy-bullet {
+  color: color-mix(in srgb, var(--field-color), transparent 30%);
 }
 .anatomy-delimiter {
   margin: 0 1rem;
@@ -602,6 +641,9 @@ p {
   .anatomy-example {
     padding-right: 0.75rem;
     font-size: 1rem;
+  }
+  .anatomy-block {
+    padding-inline: 0.65rem;
   }
   .anatomy-row[data-field="body"] .anatomy-example {
     margin-right: 0.75rem;

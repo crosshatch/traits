@@ -46,6 +46,17 @@ Resolution/            Working out which traits are in force: the narrowest
                        scope wins, across kept and supplied sources.
 Proposal/              A candidate trait drawn from feedback, before it is
                        reconciled with the traits in force.
+Embedding/             Embedding text: a local model with its prompt and
+                       identity. Nearness says two texts are about the same
+                       thing. It does not say whether a trait applies to an
+                       input, which is for the path, the content patterns and
+                       the model.
+VectorStore/           Where vectors are kept and searched by nearness: a
+                       LanceDB database, its tables, and search by vector.
+TraitIndex             A source's traits by their embeddings, each embedded
+                       again only when its digest changes, and all of them
+                       when the model, weights, dimensions or prompts do. It
+                       gives the traits nearest a proposed one.
 Decisions              The questions put to the model (does the subject apply,
                        does the assertion hold), and the keys and IDs their
                        answers are stored under.
@@ -67,8 +78,8 @@ Profile/               Switching between accounts, configurations, token
 Agent/                 A description of the client's coding agent (binary and
                        flags), so it can be launched non-interactively to
                        carry out preludes and fix violations.
-Server/                The RPC groups, the MCP tools that mirror them, and the
-                       local daemon with the port file clients find it by.
+Daemon/                The RPC groups, the MCP tools that mirror them, and the
+                       local daemon at the per-user socket clients find it by.
 Client.ts              The typed client, and the loop that drives a run:
                        start, hand preludes to the agent, report back.
 Bench/                 Measuring the cost and speed of applying traits, to
@@ -87,8 +98,8 @@ Bench/                 Measuring the cost and speed of applying traits, to
 ## Concepts
 
 - **Trait.** A named preference to check work against. Fields: `name`,
-  `purpose`, and optionally `subject`, `segments`, `match`, `assertion`,
-  `prelude`, `body`.
+  `purpose`, and optionally `lineage`, `revision`, `path`, `content`, `subject`,
+  `segments`, `assertion`, `prelude`, `body`.
 - **Subject.** What kind of thing the trait is about. The model judges whether
   an input, or a segment of it, is one.
 - **Segments.** How an input is divided before checking: a record from a
@@ -210,6 +221,12 @@ segmentation name differently.
 - `reconcile`: given a proposed trait and the traits in force, returns a
   `SourceChange`.
 
+The model is asked only about the ten traits in force nearest the proposed one,
+which `TraitIndex` gives, and not about every trait. Nearness finds the traits
+about the same thing and not whether they agree: a trait and its opposite are as
+near as a trait and its paraphrase. So what each has to do with the proposed
+trait (the same, narrower, contradictory, or unrelated) is the model's to say.
+
 The change is inert data: operations, each with the traits to put, the traits to
 remove, and the reasoning, which becomes the operation's note. There is no
 separate plan type. Its operations touch disjoint traits, so each can be
@@ -301,9 +318,10 @@ Someone mentions `@traits` in a PR comment. A workflow then:
 
 ## Running the server
 
-- **Local.** One daemon per machine user on the loopback interface, with no
-  authentication. It writes its port to a file any project can read, so every
-  project connects to the same daemon and a second one is never started.
+- **Local.** One daemon per machine user, with no authentication. It listens at
+  a Unix socket (a named pipe on Windows) at a fixed path in the user's own
+  directory, so every project connects to the same daemon. Only one process can
+  listen there, so a second daemon is never started.
 - **Hosted.** The same RPC surface over hosted storage, likely one Cloudflare
   Durable Object per user with hibernatable WebSockets.
 - **Auth.** Outside this spec. A `traits auth` command will take the user

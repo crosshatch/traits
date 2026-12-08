@@ -1,6 +1,6 @@
 ---
 name: omit-nominal-brands-on-schema-errors
-match: "**/*.{ts,tsx,mts,cts}"
+path: "**/*.{ts,tsx,mts,cts}"
 subject: Type arguments of Effect Schema error class signatures such as `S.TaggedError<Self, Brand>()` and `S.ErrorClass<Self, Brand>()`.
 assertion: Omit the optional second `Brand` type argument on Schema error classes rather than passing it solely to satisfy schema-class-missing-brand linting. The first `Self` type argument (the class itself, e.g. `S.TaggedError<MyError>()`) is required and is not a brand; never flag it.
 purpose: Keep error signatures concise without unnecessary type-level complexity.

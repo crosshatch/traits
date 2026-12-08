@@ -1,6 +1,6 @@
 ---
 name: document-schema-inferred-type-aliases
-match: "**/*.{ts,tsx,mts,cts}"
+path: "**/*.{ts,tsx,mts,cts}"
 subject: Exported TypeScript type aliases inferred from schemas.
 assertion: Provide concise, accurate JSDoc immediately above each exported schema-inferred type alias. Place documentation describing the modeled value on the type alias rather than only on the schema constant; retain field-level comments and runtime schema descriptions where relevant.
 purpose: Make domain meaning visible when consumers inspect or import the inferred type.

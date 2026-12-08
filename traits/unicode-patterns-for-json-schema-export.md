@@ -1,6 +1,6 @@
 ---
 name: unicode-patterns-for-json-schema-export
-match: "**/*.{ts,tsx,mts,cts}"
+path: "**/*.{ts,tsx,mts,cts}"
 subject: Effect Schema isPattern regular expressions used in schemas exported to JSON Schema.
 assertion: Use Unicode-mode regular expressions with the u flag for Schema.isPattern constraints that must survive JSON Schema export. Verify that generated JSON Schema retains the intended pattern constraints. When adding u would change intended matching semantics or make a pattern invalid, adapt the pattern or choose an explicitly supported representation rather than silently dropping the constraint.
 purpose: Keep runtime validation and exported JSON Schema constraints aligned for structured output and API consumers.

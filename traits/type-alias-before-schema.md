@@ -1,6 +1,6 @@
 ---
 name: type-alias-before-schema
-match: "**/*.{ts,tsx,mts,cts}"
+path: "**/*.{ts,tsx,mts,cts}"
 subject: Static type aliases extracted from Effect schemas.
 assertion: "When extracting a schema’s static type, place the type alias immediately above the schema definition: `export type User = typeof User.Type` directly before `export const User = S.Struct({ id: S.String })`, not after it."
 purpose: Make a schema's static type immediately discoverable beside its runtime definition.

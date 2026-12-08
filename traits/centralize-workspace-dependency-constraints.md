@@ -1,6 +1,6 @@
 ---
 name: centralize-workspace-dependency-constraints
-match:
+path:
   - "**/package.json"
   - "**/pnpm-workspace.yaml"
 subject: Dependency version declarations in pnpm workspaces that use catalogs.

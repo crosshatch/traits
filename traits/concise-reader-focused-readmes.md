@@ -1,6 +1,6 @@
 ---
 name: concise-reader-focused-readmes
-match:
+path:
   - "**/README*"
   - "**/Readme*"
   - "**/readme*"

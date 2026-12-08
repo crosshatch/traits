@@ -1,6 +1,6 @@
 ---
 name: wildcard-reexports-in-subsystem-barrels
-match: "**/*.{ts,tsx,mts,cts}"
+path: "**/*.{ts,tsx,mts,cts}"
 subject: TypeScript subsystem barrel modules intended to expose their constituent modules' complete public APIs.
 assertion: Use wildcard re-exports for constituent modules (export * from, or export * as Name from when the barrel exposes module namespaces) rather than enumerating individual symbols. Preserve intentionally selective exports when a barrel is meant to restrict its API, and resolve name collisions explicitly rather than introducing ambiguous wildcard exports.
 purpose: Keep complete subsystem APIs discoverable without maintaining redundant symbol lists.

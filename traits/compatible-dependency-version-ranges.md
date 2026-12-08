@@ -1,6 +1,6 @@
 ---
 name: compatible-dependency-version-ranges
-match:
+path:
   - "**/package.json"
   - "**/pnpm-workspace.yaml"
 subject: Dependency version constraints in package manifests and workspace catalogs.

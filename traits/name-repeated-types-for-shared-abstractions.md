@@ -1,6 +1,6 @@
 ---
 name: name-repeated-types-for-shared-abstractions
-match: "**/*.{ts,tsx,mts,cts}"
+path: "**/*.{ts,tsx,mts,cts}"
 subject: Repeated TypeScript type expressions representing the same abstraction.
 assertion: Extract a descriptive named type and reuse it when multiple declarations repeat the same type expression for the same abstraction. Preserve generic parameters and their relationships. Two repetitions of a non-trivial type expression, such as a full function signature, are enough. Interchangeable roles in one contract, such as primary and fallback, before and after, or sibling handlers, represent the same abstraction. Do not unify types solely because their current structure matches when they represent independently evolving concepts.
 purpose: Make shared contracts explicit and avoid duplicated type signatures drifting apart.

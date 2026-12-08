@@ -1,6 +1,6 @@
 ---
 name: effect-foreach-for-collection-results
-match: "**/*.{ts,tsx,mts,cts}"
+path: "**/*.{ts,tsx,mts,cts}"
 subject: Effectful collection traversals that collect results.
 assertion: When traversing a collection to perform Effects and collect results, prefer Effect.forEach over a for loop that pushes into a mutable accumulator array. Preserve intended ordering, filtering, and concurrency semantics.
 purpose: Express effectful traversal and result collection together with visible ordering and concurrency semantics.

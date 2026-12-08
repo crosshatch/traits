@@ -1,6 +1,6 @@
 ---
 name: direct-property-access-in-parameters
-match: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+path: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
 subject: Parameters of functions, arrow callbacks, and generators.
 assertion: "Use direct property access rather than object destructuring in function parameters, including arrow callbacks, ordinary functions, and generator/Effect handlers: `(v) => v.id`, not `({ id }) => id`; `function* (params) { yield* check(params.files) }`, not `function* ({ files }) { yield* check(files) }`. This applies regardless of the function body's complexity, not only to property selectors. Local destructuring inside a function body is unaffected."
 purpose: Keep parameter identity and property provenance visible throughout function bodies.
