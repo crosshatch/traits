@@ -9,8 +9,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: traits check
+  evaluate:
+    name: traits evaluate
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -25,6 +25,6 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: node packages/traits/Cli/main.ts check --base "$BASE"
+      - run: node packages/traits/Cli/main.ts evaluate --base "$BASE"
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}

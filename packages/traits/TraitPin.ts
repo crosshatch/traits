@@ -1,11 +1,11 @@
 import { Schema as S } from "effect"
 
-import { TraitDigest } from "./Trait/TraitDigest.ts"
-import { TraitName } from "./Trait/TraitName.ts"
+import * as Trait from "./Trait.ts"
+import { TraitDigest } from "./TraitDigest.ts"
 
 export type TraitPin = typeof TraitPin.Type
 export const TraitPin = S.Struct({
-  name: TraitName,
+  name: Trait.TraitName,
   digest: TraitDigest
 }).annotate({
   description:

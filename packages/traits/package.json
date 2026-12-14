@@ -7,6 +7,9 @@
     "url": "git+https://github.com/crosshatch/traits.git",
     "directory": "packages/traits"
   },
+  "bin": {
+    "traits": "./Cli/main.ts"
+  },
   "files": [
     "CHANGELOG.md",
     "dist/**/*.d.ts",
@@ -15,20 +18,15 @@
     "dist/**/*.js.map",
     "dist/package.json",
     "docs/**/*.md",
-    "!dist/bundle/**",
-    "!dist/executable/**",
     "!/test/**",
     "!dist/test/**",
     "!dist/vite.config.*",
     "!vite.config.ts"
   ],
   "type": "module",
-  "exports": {
-    ".": "./index.ts"
-  },
   "publishConfig": {
-    "exports": {
-      ".": "./dist/index.js"
+    "bin": {
+      "traits": "./dist/Cli/main.js"
     },
     "access": "public"
   },
@@ -39,9 +37,6 @@
     "@effect/ai-openai": "catalog:",
     "@effect/ai-openai-compat": "catalog:",
     "@effect/ai-openrouter": "catalog:",
-    "@huggingface/transformers": "catalog:",
-    "@lancedb/lancedb": "catalog:",
-    "oxc-parser": "catalog:",
     "yaml": "catalog:"
   },
   "devDependencies": {
