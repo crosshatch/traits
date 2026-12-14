@@ -225,6 +225,10 @@ export default defineConfig({
     }
   },
   test: {
-    projects: ["oxlints/vite.config.ts", "packages/traits/vite.config.ts", "packages/@traits/opencode/vite.config.ts"]
+    projects: [
+      "oxlints/vite.config.ts",
+      { test: { name: "traits", include: ["packages/traits/**/*.test.ts"] } },
+      "packages/@traits/opencode/vite.config.ts"
+    ]
   }
 })

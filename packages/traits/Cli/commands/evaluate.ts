@@ -17,13 +17,13 @@ export const evaluate = Command.make("evaluate", { traitsNames, paths, threshold
       const traitResolver = yield* TraitResolver
       const inputResolver = yield* InputResolver
       const segmenter = yield* Segmenter
-      const evaluation = yield* Evaluator.evaluate({
+      const violations = yield* Evaluator.evaluate({
         budget: args.budget,
         threshold: args.threshold,
         traits: traitResolver.resolveTraits(args.traitsNames),
         segments: inputResolver.resolveInputs(args.paths).pipe(Stream.flatMap(segmenter.segment))
       })
-      yield* Console.log(evaluation)
+      yield* Console.log(violations)
     })
   )
 )

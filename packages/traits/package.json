@@ -19,9 +19,7 @@
     "dist/package.json",
     "docs/**/*.md",
     "!/test/**",
-    "!dist/test/**",
-    "!dist/vite.config.*",
-    "!vite.config.ts"
+    "!dist/test/**"
   ],
   "type": "module",
   "publishConfig": {
@@ -41,7 +39,6 @@
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",
-    "@effect/vitest": "catalog:",
     "effect": "catalog:"
   },
   "peerDependencies": {

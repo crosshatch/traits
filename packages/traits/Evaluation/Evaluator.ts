@@ -1,17 +1,11 @@
 import { Effect } from "effect"
 
-import type { Evaluation } from "../Evaluation/Evaluation.ts"
-import * as EvaluationContext from "../Evaluation/EvaluationContext.ts"
+import * as EvaluationContext from "./EvaluationContext.ts"
 import type { EvaluatorInput } from "./EvaluatorInput.ts"
 
 export const evaluate = Effect.fn(
-  function* (input: EvaluatorInput) {
-    // 1. resolve traits and inputs
-    yield* Effect.log(input)
-    return {
-      fileEvaluations: null!,
-      traits: null!
-    } satisfies Evaluation
+  function* (_input: EvaluatorInput) {
+    return yield* Effect.die("Trait evaluation is not implemented yet")
   },
   (effect, input) =>
     Effect.provide(
