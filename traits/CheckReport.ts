@@ -25,10 +25,20 @@ export const File = S.Struct({
   chunks: S.NonEmptyArray(Chunk)
 })
 
+/** Chunks too large for a decision request. They have no findings because the model was never asked. */
+export type Unassessed = typeof Unassessed.Type
+export const Unassessed = S.Struct({
+  path: S.String,
+  startLines: S.NonEmptyArray(S.Int.check(S.isGreaterThan(0))),
+  reason: S.String
+})
+
 export type CheckReport = typeof CheckReport.Type
 export const CheckReport = S.Struct({
   traits: S.Array(Trait.Trait),
-  files: S.Array(File)
+  files: S.Array(File),
+  /** Present only when part of the selection could not be assessed. */
+  unassessed: S.NonEmptyArray(Unassessed).pipe(S.optional)
 })
 
 /** Identifies the complete file snapshot read for evaluation, including line endings. */
@@ -53,6 +63,14 @@ export const compact = (report: CheckReport): CheckReport => {
       Array.filter((trait) => HashSet.has(names, trait.name)),
       Array.sortBy(Order.mapInput(String.Order, (trait: Trait.Trait) => trait.name))
     ),
-    files: pipe(report.files, Array.sortBy(Order.mapInput(String.Order, (file: File) => file.path)))
+    files: pipe(report.files, Array.sortBy(Order.mapInput(String.Order, (file: File) => file.path))),
+    ...(report.unassessed === undefined
+      ? {}
+      : {
+          unassessed: pipe(
+            report.unassessed,
+            Array.sortBy(Order.mapInput(String.Order, (entry: Unassessed) => entry.path))
+          )
+        })
   })
 }

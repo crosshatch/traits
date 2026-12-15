@@ -206,13 +206,37 @@ it.effect(
       const emptyResponse = yield* request(6, "tools/call", { name: "check_traits", arguments: { include: [] } })
       const empty = yield* decodeReport(emptyResponse)
       expect(empty).toEqual({ traits: [], files: [] })
+      // The model fails on text without the marker, so this also proves that the oversized chunk is never sent.
+      const generated = path.join(cwd, "generated.ts")
+      yield* fs.writeFileString(
+        generated,
+        pipe(
+          Array.makeBy(200, () => "// serialize-success"),
+          Array.append(pipe("x", String.repeat(30_000))),
+          Array.join("\n")
+        )
+      )
+      const partialResponse = yield* request(7, "tools/call", {
+        name: "check_traits",
+        arguments: { include: ["generated.ts", "input.ts"] }
+      })
+      const partial = yield* decodeReport(partialResponse)
+      expect(
+        Array.map(partial.files, (file) => [file.path, Array.map(file.chunks, (chunk) => chunk.startLine)])
+      ).toEqual([
+        [generated, [1]],
+        [path.join(cwd, "input.ts"), [1]]
+      ])
+      expect(partial.unassessed).toEqual([
+        { path: generated, startLines: [201], reason: expect.stringContaining("exceed the decision request budget") }
+      ])
       const files = yield* fs.readDirectory(path.join(cwd, ".agents/traits"))
       expect(files).not.toContain("proposed.md")
       const output = yield* ReflectionClient.query(
         cwd,
         "SELECT spans.record FROM spans JOIN runs ON spans.runId = runs.id WHERE runs.sectionId = 'traits' AND spans.name IN ('CheckTraits.check', 'DeriveTrait.derive') LIMIT 1000"
       ).pipe(
-        Effect.repeat({ schedule: Schedule.spaced("100 millis"), until: (rows) => rows.length === 4 }),
+        Effect.repeat({ schedule: Schedule.spaced("100 millis"), until: (rows) => rows.length === 5 }),
         Effect.timeout("15 seconds")
       )
       yield* child.kill({ killSignal: "SIGTERM" })
@@ -237,14 +261,14 @@ it.effect(
         spans,
         (span) => span.record.name === "CheckTraits.check" || span.record.name === "DeriveTrait.derive"
       )
-      expect(roots).toHaveLength(4)
+      expect(roots).toHaveLength(5)
       expect(
         pipe(
           roots,
           Array.map((span) => span.record.traceId),
           Array.dedupe
         )
-      ).toHaveLength(4)
+      ).toHaveLength(5)
       for (const span of roots) expect(span.record.parentSpanId ?? "").toBe("")
     },
     Effect.provide([NodeServices.layer, Digest.layerWebCrypto])

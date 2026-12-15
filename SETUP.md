@@ -194,6 +194,11 @@ and generated files. Checks apply exclusions to both the matched path and its
 resolved target before reading source content. Checks deduplicate symlinks that
 resolve to the same file. Large files can still require multiple model requests.
 
+A section with very long lines, as in minified or generated code, can be too
+large for a decision request. Checks skip that section, list it under
+`unassessed` with its path and starting line, and still return findings for
+everything else. Add generated files to `excludes` to leave them out entirely.
+
 Exclusions are relative to the directory containing `traits.ts`. To exclude
 files outside the project, use an absolute path or a parent path such as
 `../external/**`. Checks resolve symlinks in the existing literal prefix of each
