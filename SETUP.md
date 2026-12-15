@@ -194,6 +194,10 @@ and generated files. Checks apply exclusions to both the matched path and its
 resolved target before reading source content. Checks deduplicate symlinks that
 resolve to the same file. Large files can still require multiple model requests.
 
+Use `excludes: ["."]` to skip every file inside the project root. Parent paths
+such as `../src/**/*.ts` are supported. A `..` segment after a wildcard, as in
+`**/../**/*.ts`, fails the check before any file is assessed.
+
 ### Startup failures
 
 Configuration and providers initialize when the MCP server starts. If setup

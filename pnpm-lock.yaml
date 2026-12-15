@@ -186,8 +186,8 @@ catalogs:
       specifier: ^4.2.0
       version: 4.2.1
     '@effect/sql-libsql':
-      specifier: ^4.2.0
-      version: 4.2.1
+      specifier: 4.2.0
+      version: 4.2.0
     '@effect/tsgo':
       specifier: 0.67.3
       version: 0.67.3
@@ -300,13 +300,13 @@ importers:
     dependencies:
       '@effect/sql-libsql':
         specifier: 'catalog:'
-        version: 4.2.1(effect@4.2.1)
+        version: 4.2.0(effect@4.2.1)
       drizzle-kit:
         specifier: 'catalog:'
         version: 1.0.0-rc.5-ab785fc
       drizzle-orm:
         specifier: 'catalog:'
-        version: 1.0.0-rc.5-ab785fc(@cloudflare/workers-types@5.20261104.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-libsql@4.2.1(effect@4.2.1))(@libsql/client@0.18.0)(effect@4.2.1)
+        version: 1.0.0-rc.5-ab785fc(@cloudflare/workers-types@5.20261104.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-libsql@4.2.0(effect@4.2.1))(@libsql/client@0.18.0)(effect@4.2.1)
       yaml:
         specifier: 'catalog:'
         version: 2.9.1
@@ -658,10 +658,10 @@ packages:
     peerDependencies:
       effect: ^4.1.2
 
-  '@effect/sql-libsql@4.2.1':
-    resolution: {integrity: sha512-560EYFQd0AVfmcrNqp3m4MZ1lPIirCmosgtPcN5dXw2H4QXtPR7G6bHSzKCdoeiu3r8MJ2E9/fyyRIZHG0z2wg==}
+  '@effect/sql-libsql@4.2.0':
+    resolution: {integrity: sha512-g8xiREF//X5+Kug6RPGyeOhLYdT+JKEDv6eKdFOt7IcZIOJEqNPdXSXlUZOluwVCOJCmDlGxnqSdm4kQ6VS4tA==}
     peerDependencies:
-      effect: ^4.2.1
+      effect: ^4.2.0
 
   '@effect/tsgo-darwin-arm64@0.67.3':
     resolution: {integrity: sha512-9GnBnz1vuqRQ8fvxwNEYlnLqYXzASbABGzk1H9YXMnC34TlRmVTKquQ1muPOiIGskb2XhmoqBQBN7GiQWNqxEg==}
@@ -3084,7 +3084,7 @@ snapshots:
       - utf-8-validate
     optional: true
 
-  '@effect/sql-libsql@4.2.1(effect@4.2.1)':
+  '@effect/sql-libsql@4.2.0(effect@4.2.1)':
     dependencies:
       '@libsql/client': 0.18.0
       effect: 4.2.1
@@ -3364,7 +3364,7 @@ snapshots:
   '@libsql/isomorphic-ws@0.1.5':
     dependencies:
       '@types/ws': 8.18.2
-      ws: 8.22.1
+      ws: 8.23.2
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -4034,11 +4034,11 @@ snapshots:
       get-tsconfig: 4.14.3
       jiti: 2.7.0
 
-  drizzle-orm@1.0.0-rc.5-ab785fc(@cloudflare/workers-types@5.20261104.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-libsql@4.2.1(effect@4.2.1))(@libsql/client@0.18.0)(effect@4.2.1):
+  drizzle-orm@1.0.0-rc.5-ab785fc(@cloudflare/workers-types@5.20261104.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-libsql@4.2.0(effect@4.2.1))(@libsql/client@0.18.0)(effect@4.2.1):
     optionalDependencies:
       '@cloudflare/workers-types': 5.20261104.1
       '@effect/sql-d1': 4.2.1(effect@4.2.1)
-      '@effect/sql-libsql': 4.2.1(effect@4.2.1)
+      '@effect/sql-libsql': 4.2.0(effect@4.2.1)
       '@libsql/client': 0.18.0
       effect: 4.2.1
 

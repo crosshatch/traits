@@ -57,12 +57,7 @@ export const layer = Effect.gen(function* () {
     Layer.effect(
       TraitsContext,
       Effect.gen(function* () {
-        const excludes = Array.appendAll(
-          ["**/.git", "**/.worktrees", "**/node_modules"],
-          Array.map(config.excludes, (pattern) =>
-            path.isAbsolute(pattern) ? path.relative(configRoot, pattern) : pattern
-          )
-        )
+        const excludes = Array.appendAll(["**/.git", "**/.worktrees", "**/node_modules"], config.excludes)
         const asDecision =
           config.decisionConcurrency === "unbounded"
             ? identity

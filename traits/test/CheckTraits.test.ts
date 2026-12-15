@@ -9,6 +9,7 @@ import { ProjectPaths } from "../ProjectPaths.ts"
 import * as CheckTraits from "../toolkit/CheckTraits.ts"
 import * as Trait from "../Trait.ts"
 import * as TraitsConfig from "../TraitsConfig.ts"
+import { TraitsContext } from "../TraitsContext.ts"
 import { TraitStore } from "../TraitStore.ts"
 
 const effectUrl = new URL("../../node_modules/effect/dist/index.js", import.meta.url).href
@@ -46,6 +47,11 @@ it.effect(
         yield* fs.makeDirectory(path.dirname(path.join(root, file)), { recursive: true })
         yield* fs.writeFileString(path.join(root, file), "const value = 1\n")
       }
+      const route = path.join(root, "src/[id]")
+      yield* fs.makeDirectory(route)
+      yield* fs.makeDirectory(path.join(root, "src/i"))
+      yield* fs.writeFileString(path.join(route, "kept.ts"), "route")
+      yield* fs.writeFileString(path.join(root, "src/i/unrelated.ts"), "unrelated")
       yield* fs.symlink(path.join(root, "relative/a.ts"), path.join(root, "alias.ts"))
       yield* fs.writeFileString(
         path.join(root, "traits.ts"),
@@ -56,7 +62,7 @@ it.effect(
         |  excludeGitignored: false,
         |  excludes: ["relative/**", "**/*.generated.ts", "../external/**", ${JSON.stringify(path.join(root, "absolute", "**"))}],
         |  layerDecisionModel: Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({
-        |    decide: (options) => options.state.source.location.path !== ${JSON.stringify(path.join(root, "kept.ts"))}
+        |    decide: (options) => !${JSON.stringify([path.join(root, "kept.ts"), path.join(route, "kept.ts")])}.includes(options.state.source.location.path)
         |      ? Effect.die(new Error("Excluded file reached the decision model"))
         |      : Effect.succeed({
         |      answers: Record.map(options.decisions, () => ({
@@ -76,11 +82,17 @@ it.effect(
         () => Effect.sync(() => process.chdir(cwd))
       )
       const check = Effect.fnUntraced(
-        function* (include: ReadonlyArray<string>) {
+        function* (include: ReadonlyArray<string>, excludes?: ReadonlyArray<string>) {
           const toolkit = yield* CheckTraits.toolkit
-          const stream = yield* toolkit.handle("check_traits", { include })
+          const stream = yield* toolkit
+            .handle("check_traits", { include })
+            .pipe(
+              Effect.updateService(TraitsContext, (context) =>
+                excludes === undefined ? context : { ...context, excludes }
+              )
+            )
           const [result] = yield* Stream.runCollect(stream)
-          expect(result?.isFailure).toBe(false)
+          if (result?.isFailure === true) return result.result
           return Array.map((result!.result as CheckReport.CheckReport).files, (file) => file.path)
         },
         Effect.provide(
@@ -95,10 +107,26 @@ it.effect(
       )
       const relative = yield* check(files)
       const absolute = yield* check(Array.map(files, (file) => path.join(root, file)))
-      const blocked = yield* check(["src/**/*.ts", "../proj*/relative/**", "RELATIVE/a.ts", "alias.ts"])
+      const blocked = yield* check(["src/**/*.generated.ts", "../proj*/relative/**", "RELATIVE/a.ts", "alias.ts"])
       expect(blocked).toEqual([])
       expect(relative).toEqual([path.join(root, "kept.ts")])
       expect(absolute).toEqual([path.join(root, "kept.ts")])
+      for (const pattern of [".", root]) {
+        const skipped = yield* check(["**/*.ts", "kept.ts"], [pattern])
+        expect(skipped).toEqual([])
+      }
+      const invalid = yield* check(["kept.ts", "**/../**/*.ts"])
+      expect(invalid).toMatchObject({
+        _tag: "ToolExecutionError",
+        details: expect.stringContaining("PathFilter patterns")
+      })
+      if (process.platform === "darwin") {
+        const alias = yield* check([`/System/Volumes/Data${root}/relative/a.ts`])
+        expect(alias).toEqual([])
+      }
+      process.chdir(route)
+      const nested = yield* check(["**/*.ts"])
+      expect(nested).toEqual([path.join(route, "kept.ts")])
     },
     Effect.provide([NodeServices.layer, Digest.layerWebCrypto, FetchHttpClient.layer])
   )

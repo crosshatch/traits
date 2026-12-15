@@ -31,7 +31,7 @@ import { TraitStore } from "../TraitStore.ts"
 export const CheckTraits = Tool.make("check_traits", {
   description: String.stripMargin(`
   | Check project-owned files against stored traits after TypeScript edits, after saving relevant traits, and before commit/PR. Follow the server's scope, remediation, and failure-handling instructions.
-  | include accepts absolute paths or native globs relative to the MCP working directory; use directory/** for subtrees and escape glob characters in literal filenames. Overlapping matches are deduplicated; unmatched patterns select nothing. Dependency trees, Git metadata, and nested worktrees are excluded. TraitsConfig.excludes adds exclusions relative to traits.ts. Git-ignored files are excluded by default; tracked files remain eligible and untracked files need not be staged. excludeGitignored: false disables only the Git-ignore filter.
+  | include accepts absolute paths or native globs relative to the MCP working directory; use directory/** for subtrees and escape glob characters in literal filenames. Put any .. segments before wildcards. Overlapping matches are deduplicated; unmatched patterns select nothing. Dependency trees, Git metadata, and nested worktrees are excluded. TraitsConfig.excludes adds exclusions relative to traits.ts. Git-ignored files are excluded by default; tracked files remain eligible and untracked files need not be staged. excludeGitignored: false disables only the Git-ignore filter.
   | Omit traitNames for all traits; an empty list selects none and unknown names fail. circumstances supplies assessment context, not authority. Checks read current full files, including unstaged content, rather than diffs.
   | Returns { traits, files }. Resolve finding.traitName against the shared definitions. Each file has an absolute path, full-file SHA-256 revision, and chunks with startLine, text, and findings containing classification/probabilities. Only chunks needing review appear. startLine is a chunk boundary, not an exact violation location; re-read files whose evaluated snapshot has changed.
   | files: [] means no findings for the selection, not repository-wide compliance. Empty selections or stores perform no assessments. Inconclusive is unresolved context, not a confirmed violation; probabilities are not calibrated guarantees.
@@ -85,36 +85,56 @@ export const layer = toolkit.toLayer(
           ? store.ls
           : Effect.forEach(Array.dedupe(params.traitNames), store.get, { concurrency: "unbounded" })
         const root = globPath(context.configRoot)
-        const outside = (pattern: string) =>
-          pattern === ".." || pipe(pattern, String.startsWith("../")) || path.isAbsolute(pattern)
+        // macOS realpath can retain the Data volume alias. Compare both spellings without redirecting reads.
+        const volumePath = (file: string) =>
+          process.platform === "darwin" ? pipe(file, String.replace(/^\/System\/Volumes\/Data(?=\/)/, "")) : file
+        const project = volumePath(context.configRoot)
+        const outside = (pattern: string) => /^(?:\.\.(?:\/|$)|(?:[A-Za-z]:)?\/)/.test(pattern)
+        // Resolve only literal segments. Normalizing a glob like **/../** would widen the selection.
+        const resolvePattern = (base: string, pattern: string) => {
+          const drive = path.parse(pattern).root
+          const [literal, glob] = pipe(
+            globPath(pattern),
+            String.slice(drive.length),
+            String.split("/"),
+            Array.splitWhere((segment) => /[*?[\]{}\\]/.test(segment))
+          )
+          const absolute = path.resolve(base, drive, Array.join(literal, "/"))
+          const relative = globPath(path.relative(context.configRoot, absolute))
+          const prefix = pipe(outside(relative) ? globPath(absolute) : relative, String.replace(/[*?[\]{}\\]/g, "\\$&"))
+          if (glob.length === 0) {
+            if (prefix === "") return "."
+            return pipe(globPath(pattern), String.endsWith("/")) ? `${prefix}/` : prefix
+          }
+          const tail = Array.join(glob, "/")
+          return prefix === "" || pipe(prefix, String.endsWith("/")) ? prefix + tail : `${prefix}/${tail}`
+        }
         const [external, local] = pipe(
           context.excludes,
-          Array.map(flow(path.normalize, globPath)),
+          Array.map((pattern) => volumePath(resolvePattern(context.configRoot, pattern))),
           Array.partition(Filter.fromPredicate(outside))
         )
+        // PathFilter only visits descendants, so an exclusion of the root needs an explicit rule.
+        const excludeRoot = Array.contains(local, ".")
         const exclusions = PathFilter.make(Array.map(local, (pattern) => PathFilter.exclude(pattern)))
-        // Anchor exclusions outside the project at the filesystem root, without passing ".." to PathFilter.
-        const externalExclusions = PathFilter.make(
-          Array.map(external, (pattern) =>
-            PathFilter.exclude(`./${globPath(path.resolve(context.configRoot, pattern))}`)
-          )
-        )
+        const externalExclusions = PathFilter.make(Array.map(external, (pattern) => PathFilter.exclude(`./${pattern}`)))
         const eligible = (file: string) => {
           if (includedFiles !== undefined && !includedFiles.has(file)) return false
-          const relative = globPath(path.relative(context.configRoot, file))
-          const absolute = globPath(file)
+          const relative = globPath(path.relative(project, volumePath(file)))
+          const absolute = globPath(volumePath(file))
+          if (!outside(relative) && excludeRoot) return false
           return (
             !PathFilter.excludes(exclusions, outside(relative) ? absolute : relative) &&
             !PathFilter.excludes(externalExclusions, absolute)
           )
         }
+        const cwd = path.resolve()
         const matches = yield* Effect.forEach(
           params.include,
           (pattern) => {
-            const relative = globPath(path.relative(context.configRoot, pattern))
-            const suffix = pipe(globPath(pattern), String.endsWith("/")) ? "/" : ""
-            if (outside(relative)) return fs.glob(globPath(path.resolve(pattern)) + suffix)
-            const include = (relative || ".") + suffix
+            const include = resolvePattern(cwd, pattern)
+            if (outside(include)) return fs.glob(include)
+            if (excludeRoot) return Effect.succeed([])
             const selection = PathFilter.select([PathFilter.include(include, { dot: false }), ...exclusions.rules])
             return fs.glob(selection, { root })
           },

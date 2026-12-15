@@ -16,7 +16,8 @@ catalog:
   "@effect/atom-react": ^4.2.0
   "@effect/platform-browser": ^4.2.0
   "@effect/platform-node": ^4.2.0
-  "@effect/sql-libsql": ^4.2.0
+  # Later adapter patches require newer Effect peers and break fresh npm installs on 4.2.0.
+  "@effect/sql-libsql": 4.2.0
   "@effect/tsgo": 0.67.3
   "@effect/vitest": ^4.2.0
   "@fontsource/libre-baskerville": ^5.3.0
