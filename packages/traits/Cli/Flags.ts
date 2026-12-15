@@ -32,6 +32,14 @@ export const budget = Flag.Finite("budget").pipe(
   optional
 )
 
+export const config = Flag.String("config").pipe(
+  Flag.withMetavar("file"),
+  Flag.withDescription(
+    "The Traits configuration file, relative to the project root or given as an absolute path. Defaults to traits.json."
+  ),
+  Flag.withDefault("traits.json")
+)
+
 export const dotenv = Flag.String("dotenv").pipe(
   Flag.withMetavar("file"),
   Flag.withDescription(
