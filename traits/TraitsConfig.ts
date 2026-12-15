@@ -1,5 +1,5 @@
 import type { NodeServices } from "@effect/platform-node"
-import { Array, Effect, identity, Layer, Path, pipe, Schema as S, Semaphore } from "effect"
+import { Effect, identity, Layer, Path, pipe, Schema as S, Semaphore } from "effect"
 import { DecisionModel, LanguageModel } from "effect/ai"
 import { HttpClient } from "effect/http"
 
@@ -57,7 +57,6 @@ export const layer = Effect.gen(function* () {
     Layer.effect(
       TraitsContext,
       Effect.gen(function* () {
-        const excludes = Array.appendAll(["**/.git", "**/.worktrees", "**/node_modules"], config.excludes)
         const asDecision =
           config.decisionConcurrency === "unbounded"
             ? identity
@@ -70,7 +69,7 @@ export const layer = Effect.gen(function* () {
             : yield* Semaphore.make(config.fileReadConcurrency).pipe(
                 Effect.map((semaphore) => semaphore.withPermits(1))
               )
-        return { config, configRoot, excludes, asDecision, asFileRead }
+        return { config, configRoot, excludes: config.excludes, asDecision, asFileRead }
       })
     )
   )

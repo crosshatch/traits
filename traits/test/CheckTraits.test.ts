@@ -3,6 +3,7 @@ import { expect, it } from "@effect/vitest"
 import { Array, Effect, FileSystem, Layer, Path, Stream, String } from "effect"
 import { Digest } from "effect/crypto"
 import { FetchHttpClient } from "effect/http"
+import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import * as CheckReport from "../CheckReport.ts"
 import { ProjectPaths } from "../ProjectPaths.ts"
@@ -33,11 +34,16 @@ it.effect(
         .makeTempDirectoryScoped({ prefix: "traits-check-excludes-" })
         .pipe(Effect.flatMap(fs.realPath))
       const root = path.join(sandbox, "project")
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+      yield* fs.makeDirectory(root)
+      const init = yield* spawner.exitCode(ChildProcess.make("git", ["init", "--quiet"], { cwd: root }))
+      expect(init).toBe(0)
       const files = [
         "kept.ts",
         "relative/a.ts",
         "absolute/a.ts",
         "src/a.generated.ts",
+        "src/report[1].ts",
         "src/node_modules/pkg/a.ts",
         ".git/a.ts",
         ".worktrees/branch/a.ts",
@@ -47,6 +53,14 @@ it.effect(
         yield* fs.makeDirectory(path.dirname(path.join(root, file)), { recursive: true })
         yield* fs.writeFileString(path.join(root, file), "const value = 1\n")
       }
+      const add = yield* spawner.exitCode(
+        ChildProcess.make("git", ["add", "-f", "relative/a.ts", "kept.ts"], { cwd: root })
+      )
+      expect(add).toBe(0)
+      const external = path.join(sandbox, "external/kept.ts")
+      yield* fs.writeFileString(external, "eligible")
+      const checkout = path.join(sandbox, "checkout")
+      yield* fs.symlink(root, checkout)
       const route = path.join(root, "src/[id]")
       yield* fs.makeDirectory(route)
       yield* fs.makeDirectory(path.join(root, "src/i"))
@@ -60,9 +74,9 @@ it.effect(
         |import { DecisionModel } from ${JSON.stringify(aiUrl)};
         |export default {
         |  excludeGitignored: false,
-        |  excludes: ["relative/**", "**/*.generated.ts", "../external/**", ${JSON.stringify(path.join(root, "absolute", "**"))}],
+        |  excludes: ["relative/**", "src/report[[]1[]].ts", "**/*.generated.ts", "../external/**", ${JSON.stringify(path.join(root, "absolute", "**"))}],
         |  layerDecisionModel: Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({
-        |    decide: (options) => !${JSON.stringify([path.join(root, "kept.ts"), path.join(route, "kept.ts")])}.includes(options.state.source.location.path)
+        |    decide: (options) => !${JSON.stringify([path.join(root, "kept.ts"), path.join(route, "kept.ts"), external])}.includes(options.state.source.location.path)
         |      ? Effect.die(new Error("Excluded file reached the decision model"))
         |      : Effect.succeed({
         |      answers: Record.map(options.decisions, () => ({
@@ -76,24 +90,37 @@ it.effect(
         |};
         `)
       )
-      const cwd = process.cwd()
+      const cwd = path.resolve()
       yield* Effect.acquireRelease(
         Effect.sync(() => process.chdir(root)),
         () => Effect.sync(() => process.chdir(cwd))
       )
       const check = Effect.fnUntraced(
-        function* (include: ReadonlyArray<string>, excludes?: ReadonlyArray<string>) {
+        function* (include: ReadonlyArray<string>, excludes?: ReadonlyArray<string>, excludeGitignored = false) {
+          const reads: Array<string> = []
           const toolkit = yield* CheckTraits.toolkit
-          const stream = yield* toolkit
-            .handle("check_traits", { include })
-            .pipe(
-              Effect.updateService(TraitsContext, (context) =>
-                excludes === undefined ? context : { ...context, excludes }
-              )
-            )
+          const stream = yield* toolkit.handle("check_traits", { include }).pipe(
+            Effect.updateService(TraitsContext, (context) => ({
+              ...context,
+              config: { ...context.config, excludeGitignored },
+              excludes: excludes ?? context.excludes
+            })),
+            Effect.updateService(FileSystem.FileSystem, (service) => ({
+              ...service,
+              readFileString: (file, encoding) => {
+                reads.push(file)
+                return service.readFileString(file, encoding)
+              }
+            }))
+          )
           const [result] = yield* Stream.runCollect(stream)
-          if (result?.isFailure === true) return result.result
-          return Array.map((result!.result as CheckReport.CheckReport).files, (file) => file.path)
+          if (result?.isFailure === true) {
+            expect(reads).toEqual([])
+            return result.result
+          }
+          const paths = Array.map((result!.result as CheckReport.CheckReport).files, (file) => file.path)
+          expect(reads).toEqual(paths)
+          return paths
         },
         Effect.provide(
           CheckTraits.layer.pipe(
@@ -107,11 +134,27 @@ it.effect(
       )
       const relative = yield* check(files)
       const absolute = yield* check(Array.map(files, (file) => path.join(root, file)))
-      const blocked = yield* check(["src/**/*.generated.ts", "../proj*/relative/**", "RELATIVE/a.ts", "alias.ts"])
+      const blocked = yield* check([
+        "src/report*.ts",
+        "src/**/*.generated.ts",
+        "../proj*/relative/**",
+        "RELATIVE/a.ts",
+        "alias.ts"
+      ])
       expect(blocked).toEqual([])
       expect(relative).toEqual([path.join(root, "kept.ts")])
       expect(absolute).toEqual([path.join(root, "kept.ts")])
-      for (const pattern of [".", root]) {
+      for (const git of [false, true]) {
+        const selected = yield* check(["relative/a.ts", "kept.ts"], [path.join(checkout, "relative", "**")], git)
+        expect(selected).toEqual([path.join(root, "kept.ts")])
+      }
+      if (yield* fs.exists(path.join(root, "RELATIVE"))) {
+        const caseAlias = yield* check(["relative/a.ts"], ["RELATIVE/**"])
+        expect(caseAlias).toEqual([])
+      }
+      const outside = yield* check([external, "kept.ts"], ["**/kept.ts"])
+      expect(outside).toEqual([external])
+      for (const pattern of [".", root, path.parse(root).root]) {
         const skipped = yield* check(["**/*.ts", "kept.ts"], [pattern])
         expect(skipped).toEqual([])
       }

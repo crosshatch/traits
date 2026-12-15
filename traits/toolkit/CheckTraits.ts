@@ -90,8 +90,24 @@ export const layer = toolkit.toLayer(
           process.platform === "darwin" ? pipe(file, String.replace(/^\/System\/Volumes\/Data(?=\/)/, "")) : file
         const project = volumePath(context.configRoot)
         const outside = (pattern: string) => /^(?:\.\.(?:\/|$)|(?:[A-Za-z]:)?\/)/.test(pattern)
+        // Native realpath recovers actual filename casing on case-insensitive macOS volumes.
+        const canonicalPath = (file: string) =>
+          (process.platform === "darwin"
+            ? Effect.tryPromise({
+                try: () => realpath(file),
+                catch: (cause) =>
+                  PlatformError.systemError({
+                    _tag: "Unknown",
+                    module: "FileSystem",
+                    method: "realPath",
+                    pathOrDescriptor: file,
+                    cause
+                  })
+              })
+            : fs.realPath(file)
+          ).pipe(context.asFileRead)
         // Resolve only literal segments. Normalizing a glob like **/../** would widen the selection.
-        const resolvePattern = (base: string, pattern: string) => {
+        const splitPattern = (base: string, pattern: string) => {
           const drive = path.parse(pattern).root
           const [literal, glob] = pipe(
             globPath(pattern),
@@ -100,39 +116,66 @@ export const layer = toolkit.toLayer(
             Array.splitWhere((segment) => /[*?[\]{}\\]/.test(segment))
           )
           const absolute = path.resolve(base, drive, Array.join(literal, "/"))
-          const relative = globPath(path.relative(context.configRoot, absolute))
-          const prefix = pipe(outside(relative) ? globPath(absolute) : relative, String.replace(/[*?[\]{}\\]/g, "\\$&"))
-          if (glob.length === 0) {
-            if (prefix === "") return "."
-            return pipe(globPath(pattern), String.endsWith("/")) ? `${prefix}/` : prefix
+          const render = (directory: string) => {
+            const relative = globPath(path.relative(context.configRoot, directory))
+            const prefix = pipe(
+              outside(relative) ? globPath(directory) : relative,
+              String.replace(/[*?[\]{}\\]/g, "\\$&")
+            )
+            if (glob.length === 0) {
+              if (prefix === "") return "."
+              return pipe(globPath(pattern), String.endsWith("/")) && !pipe(prefix, String.endsWith("/"))
+                ? `${prefix}/`
+                : prefix
+            }
+            const tail = Array.join(glob, "/")
+            return prefix === "" || pipe(prefix, String.endsWith("/")) ? prefix + tail : `${prefix}/${tail}`
           }
-          const tail = Array.join(glob, "/")
-          return prefix === "" || pipe(prefix, String.endsWith("/")) ? prefix + tail : `${prefix}/${tail}`
+          return { absolute, render, pattern: render(absolute) }
         }
-        const [external, local] = pipe(
+        // Keep both spellings. An exclusion may name a symlink, or a directory that doesn't exist yet.
+        const patterns = yield* Effect.forEach(
           context.excludes,
-          Array.map((pattern) => volumePath(resolvePattern(context.configRoot, pattern))),
+          Effect.fnUntraced(function* (rule) {
+            const { absolute, render, pattern } = splitPattern(context.configRoot, rule)
+            if (absolute === context.configRoot || !(yield* fs.exists(absolute))) return [pattern]
+            const canonical = yield* canonicalPath(absolute)
+            return [pattern, render(canonical)]
+          })
+        )
+        const [external, local] = pipe(
+          patterns,
+          Array.flatten,
+          Array.map(volumePath),
+          Array.dedupe,
           Array.partition(Filter.fromPredicate(outside))
+        )
+        const builtins = PathFilter.make(
+          Array.map(["**/.git", "**/.worktrees", "**/node_modules"], (pattern) => PathFilter.exclude(pattern))
         )
         // PathFilter only visits descendants, so an exclusion of the root needs an explicit rule.
         const excludeRoot = Array.contains(local, ".")
-        const exclusions = PathFilter.make(Array.map(local, (pattern) => PathFilter.exclude(pattern)))
-        const externalExclusions = PathFilter.make(Array.map(external, (pattern) => PathFilter.exclude(`./${pattern}`)))
+        const exclusions = PathFilter.make([
+          ...builtins.rules,
+          ...Array.map(local, (pattern) => PathFilter.exclude(pattern))
+        ])
+        // The filesystem root itself has no name for PathFilter to match.
+        const externalExclusions = PathFilter.make(
+          Array.map(external, (pattern) => PathFilter.exclude(pattern === "/" ? "**" : `./${pattern}`))
+        )
         const eligible = (file: string) => {
           if (includedFiles !== undefined && !includedFiles.has(file)) return false
           const relative = globPath(path.relative(project, volumePath(file)))
           const absolute = globPath(volumePath(file))
-          if (!outside(relative) && excludeRoot) return false
-          return (
-            !PathFilter.excludes(exclusions, outside(relative) ? absolute : relative) &&
-            !PathFilter.excludes(externalExclusions, absolute)
-          )
+          if (PathFilter.excludes(externalExclusions, absolute)) return false
+          if (outside(relative)) return !PathFilter.excludes(builtins, absolute)
+          return !excludeRoot && !PathFilter.excludes(exclusions, relative)
         }
         const cwd = path.resolve()
         const matches = yield* Effect.forEach(
           params.include,
           (pattern) => {
-            const include = resolvePattern(cwd, pattern)
+            const include = splitPattern(cwd, pattern).pattern
             if (outside(include)) return fs.glob(include)
             if (excludeRoot) return Effect.succeed([])
             const selection = PathFilter.select([PathFilter.include(include, { dot: false }), ...exclusions.rules])
@@ -147,26 +190,8 @@ export const layer = toolkit.toLayer(
           Array.dedupe
         )
         // Recheck matches from outside globs and resolve aliases before any source reads or decisions.
-        // Node's native realpath also recovers actual filename casing on case-insensitive macOS volumes.
-        const targets = yield* Effect.forEach(
-          Array.filter(resolved, eligible),
-          (file) =>
-            (process.platform === "darwin"
-              ? Effect.tryPromise({
-                  try: () => realpath(file),
-                  catch: (cause) =>
-                    PlatformError.systemError({
-                      _tag: "Unknown",
-                      module: "FileSystem",
-                      method: "realPath",
-                      pathOrDescriptor: file,
-                      cause
-                    })
-                })
-              : fs.realPath(file)
-            ).pipe(context.asFileRead),
-          { concurrency: "unbounded" }
-        )
+        const candidates = Array.filter(resolved, eligible)
+        const targets = yield* Effect.forEach(candidates, canonicalPath, { concurrency: "unbounded" })
         const paths = yield* Effect.filter(
           pipe(targets, Array.dedupe, Array.filter(eligible)),
           flow(
