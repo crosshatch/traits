@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   check:
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
@@ -29,7 +29,7 @@ jobs:
 
   # Verify the newest Effect releases allowed by the published peer ranges.
   latest-effect:
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
@@ -51,7 +51,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [blacksmith-2vcpu-ubuntu-2604, blacksmith-6vcpu-macos-latest, blacksmith-2vcpu-windows-2025]
+        # GitHub-hosted macOS jobs often wait too long for a runner and get cancelled.
+        os: [ubuntu-latest, blacksmith-6vcpu-macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     permissions:
