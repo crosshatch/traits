@@ -1,6 +1,20 @@
 import { expect, it } from "@effect/vitest"
-import { Array, Effect, Layer, pipe, Predicate, Record, Schema as S, Semaphore, Stream, String } from "effect"
-import { DecisionModel, LanguageModel, OpenAiStructuredOutput } from "effect/ai"
+import {
+  Array,
+  Deferred,
+  Effect,
+  Exit,
+  Fiber,
+  Layer,
+  pipe,
+  Predicate,
+  Record,
+  Schema as S,
+  Semaphore,
+  Stream,
+  String
+} from "effect"
+import { DecisionModel, LanguageModel, McpSchema, OpenAiStructuredOutput } from "effect/ai"
 
 import * as Trait from "../Trait.ts"
 import { derive } from "../TraitDerivation.ts"
@@ -455,5 +469,67 @@ it.effect(
     const saved = yield* derive({ proposedTrait, approved: true }).pipe(Effect.provide(test.layer))
     expect(saved._tag).toBe("Updated")
     expect(test.mutations).toEqual(["update"])
+  })
+)
+
+const formClient = (elicit: Effect.Effect<unknown, McpSchema.McpReverseOperationError>) =>
+  Layer.succeed(McpSchema.McpServerClient, {
+    clientCapabilities: { elicitation: {} },
+    clientInfo: { name: "test", version: "1" },
+    getClient: Effect.succeed({ elicit: () => elicit })
+  } as unknown as McpSchema.McpServerClient["Service"])
+
+it.effect(
+  "falls back to conversational approval when the client cancels or fails the approval form",
+  Effect.fn("test.TraitDerivation.unavailableForm")(function* () {
+    const proposal = Trait.Trait.make({ ...proposedTrait, name: Trait.TraitName.make("new-proposal") })
+    const forms = {
+      cancelled: Effect.succeed({ action: "cancel" }),
+      failed: Effect.fail(
+        new McpSchema.McpReverseOperationError({ operation: "elicitation/create", cause: "Method not found" })
+      )
+    }
+    for (const form of [forms.cancelled, forms.failed]) {
+      const test = yield* harness({ relationships: { [name]: "distinct", [proposal.name]: "distinct" } })
+      const layer = Layer.merge(test.layer, formClient(form))
+      // The user has not seen this proposal, so the caller's claim of approval is not enough without a form.
+      const unseen = yield* derive({ proposedTrait: proposal, approved: true }).pipe(Effect.provide(layer))
+      expect(unseen).toMatchObject({ _tag: "ApprovalRequired", message: expect.stringContaining(proposal.name) })
+      const changed = yield* derive({
+        proposedTrait: Trait.Trait.make({ ...proposal, purpose: "Changed purpose." }),
+        approved: true
+      }).pipe(Effect.provide(layer))
+      expect(changed._tag).toBe("ApprovalRequired")
+      const pending = yield* derive({ proposedTrait: proposal }).pipe(Effect.provide(layer))
+      expect(pending._tag).toBe("ApprovalRequired")
+      expect(test.mutations).toEqual([])
+      const saved = yield* derive({ proposedTrait: proposal, approved: true }).pipe(Effect.provide(layer))
+      expect(saved._tag).toBe("Created")
+      expect(test.mutations).toEqual(["add"])
+    }
+  })
+)
+
+it.effect(
+  "honors a declined form and an interrupted request instead of falling back",
+  Effect.fn("test.TraitDerivation.declinedForm")(function* () {
+    const test = yield* harness({ relationships: { [name]: "clarification" } })
+    const shown = yield* derive({ proposedTrait }).pipe(Effect.provide(test.layer))
+    expect(shown._tag).toBe("ApprovalRequired")
+    const opened = yield* Deferred.make<void>()
+    const open = Deferred.succeed(opened, undefined).pipe(Effect.andThen(Effect.never))
+    const request = yield* derive({ proposedTrait, approved: true }).pipe(
+      Effect.provide([test.layer, formClient(open)]),
+      Effect.forkChild
+    )
+    yield* Deferred.await(opened)
+    yield* Fiber.interrupt(request)
+    const exit = yield* Fiber.await(request)
+    expect(Exit.hasInterrupts(exit)).toBe(true)
+    const declined = yield* derive({ proposedTrait, approved: true }).pipe(
+      Effect.provide([test.layer, formClient(Effect.succeed({ action: "decline" }))])
+    )
+    expect(declined._tag).toBe("Declined")
+    expect(test.mutations).toEqual([])
   })
 )

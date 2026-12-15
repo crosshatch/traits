@@ -1,4 +1,4 @@
-import { Effect, Option, Schema as S, String } from "effect"
+import { Cause, Effect, Option, Schema as S, String } from "effect"
 import { McpSchema, McpServer } from "effect/ai"
 
 export type Approval = typeof Approval.Type
@@ -12,6 +12,8 @@ export const Approval = S.TaggedUnion({
 export const request = Effect.fn("Approval.request")(function* (options: {
   readonly message: string
   readonly approved?: boolean | undefined
+  /** Whether an earlier ApprovalRequired returned this exact message. */
+  readonly shown?: boolean | undefined
 }) {
   const client = yield* Effect.serviceOption(McpSchema.McpServerClient).pipe(Effect.map(Option.getOrUndefined))
   const supportsForm =
@@ -41,9 +43,19 @@ export const request = Effect.fn("Approval.request")(function* (options: {
   }).pipe(
     Effect.provideService(McpSchema.McpServerClient, client),
     Effect.catchTags({
-      ElicitationDeclined: (error) => (error.cause === undefined ? Effect.undefined : error)
-    })
+      ElicitationDeclined: (error) =>
+        error.cause === undefined ? Effect.undefined : Effect.succeed("unavailable" as const)
+    }),
+    // McpServer.elicit interrupts itself on `cancel`. Interrupting the request itself bypasses this handler.
+    Effect.catchCauseIf(Cause.hasInterruptsOnly, () => Effect.succeed("unavailable" as const))
   )
+  // A dismissed form looks the same as one the client never displayed. Neither is a decision, so ask in conversation,
+  // and accept the caller's approval only for a message it was already given to show.
+  if (response === "unavailable") {
+    return options.approved === true && options.shown === true
+      ? Approval.cases.Approved.make({})
+      : Approval.cases.ApprovalRequired.make({ message: options.message })
+  }
   if (response === undefined || response.decision === "skip") return Approval.cases.Declined.make({})
   if (response.decision === "revise" || (response.feedback !== undefined && String.trim(response.feedback) !== "")) {
     const feedback = response.feedback === undefined ? "" : String.trim(response.feedback)

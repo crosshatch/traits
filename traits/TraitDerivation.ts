@@ -65,7 +65,8 @@ const requestApproval = Effect.fn("TraitDerivation.requestApproval")(function* (
     approved:
       options.approvedMessage !== undefined && options.approvedMessage !== options.message
         ? undefined
-        : options.approved
+        : options.approved,
+    shown: options.approvedMessage === options.message
   })
   if (Approval.Approval.guards.Approved(approval)) {
     const current = yield* store.snapshot
