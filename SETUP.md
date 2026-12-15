@@ -188,6 +188,23 @@ matches them. Set `excludeGitignored: false` in `traits.ts` to disable the
 filter, including for files outside the checkout. Explicit `excludes` still
 apply. Git failures fail the check rather than bypass filtering.
 
+Checks always skip `.git`, `.worktrees`, and `node_modules` directories. Use
+`excludes: ["apps/website/**", "**/*.generated.ts"]` to skip a project subtree
+and generated files. Checks apply exclusions to both the matched path and its
+resolved target before reading source content. Checks deduplicate symlinks that
+resolve to the same file. Large files can still require multiple model requests.
+
+Exclusions are relative to the directory containing `traits.ts`. To exclude
+files outside the project, use an absolute path or a parent path such as
+`../external/**`. Checks resolve symlinks in the existing literal prefix of each
+rule. Wildcards match case-sensitively. For literal brackets on Windows, use
+`src/report[[]1[]].ts` to match `src/report[1].ts`. Backslashes separate paths
+on Windows.
+
+Use `excludes: ["."]` to skip every file inside the project root. Parent paths
+such as `../src/**/*.ts` are supported. A `..` segment after a wildcard, as in
+`**/../**/*.ts`, fails the check before any file is assessed.
+
 ### Startup failures
 
 Configuration and providers initialize when the MCP server starts. If setup
