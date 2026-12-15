@@ -92,7 +92,7 @@ export const layer = toolkit.toLayer(
         const outside = (pattern: string) => /^(?:\.\.(?:\/|$)|(?:[A-Za-z]:)?\/)/.test(pattern)
         // Native realpath recovers actual filename casing on case-insensitive macOS volumes.
         const canonicalPath = (file: string) =>
-          (process.platform === "darwin"
+          process.platform === "darwin"
             ? Effect.tryPromise({
                 try: () => realpath(file),
                 catch: (cause) =>
@@ -105,7 +105,6 @@ export const layer = toolkit.toLayer(
                   })
               })
             : fs.realPath(file)
-          ).pipe(context.asFileRead)
         // Resolve only literal segments. Normalizing a glob like **/../** would widen the selection.
         const splitPattern = (base: string, pattern: string) => {
           const drive = path.parse(pattern).root
@@ -141,7 +140,8 @@ export const layer = toolkit.toLayer(
             if (absolute === context.configRoot || !(yield* fs.exists(absolute))) return [pattern]
             const canonical = yield* canonicalPath(absolute)
             return [pattern, render(canonical)]
-          })
+          }),
+          { concurrency: "unbounded" }
         )
         const [external, local] = pipe(
           patterns,
