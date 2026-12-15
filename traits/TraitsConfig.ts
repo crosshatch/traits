@@ -1,6 +1,6 @@
 import type { NodeServices } from "@effect/platform-node"
-import { Effect, identity, Layer, Path, pipe, Schema as S, Semaphore } from "effect"
-import { DecisionModel, LanguageModel } from "effect/ai"
+import { Duration, Effect, identity, Layer, Path, pipe, Schedule, Schema as S, Semaphore } from "effect"
+import { AiError, DecisionModel, LanguageModel } from "effect/ai"
 import { HttpClient } from "effect/http"
 
 import { ProjectPaths } from "./ProjectPaths.ts"
@@ -42,6 +42,28 @@ export const TraitsConfig = S.Struct({
   )
 })
 
+/** The longest wait a provider can ask for before the request fails instead, such as for a daily limit. */
+const maxRetryAfter = Duration.minutes(1)
+
+const rateLimitBackoff = Schedule.exponential("1 second").pipe(
+  Schedule.jittered,
+  Schedule.modifyDelay((step) => {
+    const retryAfter = AiError.isAiError(step.input) ? step.input.retryAfter : undefined
+    return Effect.succeed(Duration.max(step.duration, retryAfter ?? Duration.zero))
+  })
+)
+
+/** Waits as long as the provider asks, and at least about 1, 2, 4, 8, then 16 seconds, before failing. */
+const retryRateLimited = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.retry(effect, {
+    times: 5,
+    while: (error) =>
+      AiError.isAiError(error) &&
+      error.reason._tag === "RateLimitError" &&
+      Duration.isLessThanOrEqualTo(error.retryAfter ?? Duration.zero, maxRetryAfter),
+    schedule: rateLimitBackoff
+  })
+
 export const layer = Effect.gen(function* () {
   const path = yield* Path.Path
   const { projectRoot } = yield* ProjectPaths
@@ -57,7 +79,7 @@ export const layer = Effect.gen(function* () {
     Layer.effect(
       TraitsContext,
       Effect.gen(function* () {
-        const asDecision =
+        const limitDecision =
           config.decisionConcurrency === "unbounded"
             ? identity
             : yield* Semaphore.make(config.decisionConcurrency).pipe(
@@ -69,7 +91,14 @@ export const layer = Effect.gen(function* () {
             : yield* Semaphore.make(config.fileReadConcurrency).pipe(
                 Effect.map((semaphore) => semaphore.withPermits(1))
               )
-        return { config, configRoot, excludes: config.excludes, asDecision, asFileRead }
+        return {
+          config,
+          configRoot,
+          excludes: config.excludes,
+          // Waiting requests keep their permit, so fewer are sent while the provider is limiting them.
+          asDecision: (effect) => effect.pipe(retryRateLimited, limitDecision),
+          asFileRead
+        }
       })
     )
   )
