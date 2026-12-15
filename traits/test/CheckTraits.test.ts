@@ -167,6 +167,20 @@ it.effect(
         const alias = yield* check([`/System/Volumes/Data${root}/relative/a.ts`])
         expect(alias).toEqual([])
       }
+      yield* fs.symlink(path.join(root, "missing.ts"), path.join(root, "dangling.ts"))
+      yield* fs.symlink(path.join(root, "loop.ts"), path.join(root, "loop.ts"))
+      // Paths that resolve to nothing can't hide a source, so they must not fail the rest of the check.
+      const unresolvable = {
+        excludeBeneathFile: yield* check(["relative/a.ts", "kept.ts"], ["relative/a.ts/sub/**", "relative/**"]),
+        excludeLoop: yield* check(["relative/a.ts", "kept.ts"], ["loop.ts/**", "relative/**"]),
+        includeDangling: yield* check(["dangling.ts", "kept.ts"], [])
+      }
+      const kept = [path.join(root, "kept.ts")]
+      expect(unresolvable).toEqual({
+        excludeBeneathFile: kept,
+        excludeLoop: kept,
+        includeDangling: kept
+      })
       process.chdir(route)
       const nested = yield* check(["**/*.ts"])
       expect(nested).toEqual([path.join(route, "kept.ts")])

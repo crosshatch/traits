@@ -91,13 +91,20 @@ export const layer = toolkit.toLayer(
         const project = volumePath(context.configRoot)
         const outside = (pattern: string) => /^(?:\.\.(?:\/|$)|(?:[A-Za-z]:)?\/)/.test(pattern)
         // Native realpath recovers actual filename casing on case-insensitive macOS volumes.
+        // Missing targets, symlink loops, and paths beneath a file have no canonical path. Other failures propagate.
         const canonicalPath = (file: string) =>
-          process.platform === "darwin"
+          (process.platform === "darwin"
             ? Effect.tryPromise({
                 try: () => realpath(file),
                 catch: (cause) =>
                   PlatformError.systemError({
-                    _tag: "Unknown",
+                    _tag: !Predicate.hasProperty(cause, "code")
+                      ? "Unknown"
+                      : cause.code === "ENOENT"
+                        ? "NotFound"
+                        : cause.code === "ENOTDIR" || cause.code === "ELOOP"
+                          ? "BadResource"
+                          : "Unknown",
                     module: "FileSystem",
                     method: "realPath",
                     pathOrDescriptor: file,
@@ -105,6 +112,12 @@ export const layer = toolkit.toLayer(
                   })
               })
             : fs.realPath(file)
+          ).pipe(
+            Effect.catchTags({
+              PlatformError: (error) =>
+                error.reason._tag === "NotFound" || error.reason._tag === "BadResource" ? Effect.undefined : error
+            })
+          )
         // Resolve only literal segments. Normalizing a glob like **/../** would widen the selection.
         const splitPattern = (base: string, pattern: string) => {
           const drive = path.parse(pattern).root
@@ -137,9 +150,9 @@ export const layer = toolkit.toLayer(
           context.excludes,
           Effect.fnUntraced(function* (rule) {
             const { absolute, render, pattern } = splitPattern(context.configRoot, rule)
-            if (absolute === context.configRoot || !(yield* fs.exists(absolute))) return [pattern]
+            if (absolute === context.configRoot) return [pattern]
             const canonical = yield* canonicalPath(absolute)
-            return [pattern, render(canonical)]
+            return canonical === undefined ? [pattern] : [pattern, render(canonical)]
           }),
           { concurrency: "unbounded" }
         )
@@ -193,7 +206,7 @@ export const layer = toolkit.toLayer(
         const candidates = Array.filter(resolved, eligible)
         const targets = yield* Effect.forEach(candidates, canonicalPath, { concurrency: "unbounded" })
         const paths = yield* Effect.filter(
-          pipe(targets, Array.dedupe, Array.filter(eligible)),
+          pipe(targets, Array.filter(Predicate.isNotUndefined), Array.dedupe, Array.filter(eligible)),
           flow(
             fs.stat,
             Effect.map((info) => info.type === "File")
