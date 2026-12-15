@@ -218,6 +218,14 @@ contain sensitive values embedded in errors; do not paste credentials into chat.
 Handler failures and defects use the declared `ToolExecutionError` MCP error
 result.
 
+### Rate limits
+
+`decisionConcurrency` in `traits.ts` sets how many decision model requests run
+at once. It defaults to `4`. When the provider rate-limits a request, Traits
+retries it up to five times, waiting at least as long as the provider asks. The
+tool call fails if the limit persists or the provider asks for a wait longer
+than one minute. Lower `decisionConcurrency` if that happens often.
+
 ### External trait edits
 
 `fileReadConcurrency` in `traits.ts` controls the maximum number of trait-file
