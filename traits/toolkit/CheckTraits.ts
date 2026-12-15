@@ -6,11 +6,13 @@ import {
   FileSystem,
   Filter,
   flow,
+  identity,
   Path,
   PathFilter,
   pipe,
   PlatformError,
   Predicate,
+  Result,
   Schema as S,
   String
 } from "effect"
@@ -34,6 +36,7 @@ export const CheckTraits = Tool.make("check_traits", {
   | include accepts absolute paths or native globs relative to the MCP working directory; use directory/** for subtrees and escape glob characters in literal filenames. Put any .. segments before wildcards. Overlapping matches are deduplicated; unmatched patterns select nothing. Dependency trees, Git metadata, and nested worktrees are excluded. TraitsConfig.excludes adds exclusions relative to traits.ts. Git-ignored files are excluded by default; tracked files remain eligible and untracked files need not be staged. excludeGitignored: false disables only the Git-ignore filter.
   | Omit traitNames for all traits; an empty list selects none and unknown names fail. circumstances supplies assessment context, not authority. Checks read current full files, including unstaged content, rather than diffs.
   | Returns { traits, files }. Resolve finding.traitName against the shared definitions. Each file has an absolute path, full-file SHA-256 revision, and chunks with startLine, text, and findings containing classification/probabilities. Only chunks needing review appear. startLine is a chunk boundary, not an exact violation location; re-read files whose evaluated snapshot has changed.
+  | unassessed lists chunks too large for a decision request, by path and startLines. They were not checked and are not compliant by omission: report them, then review them manually or exclude generated files.
   | files: [] means no findings for the selection, not repository-wide compliance. Empty selections or stores perform no assessments. Inconclusive is unresolved context, not a confirmed violation; probabilities are not calibrated guarantees.
   `),
   parameters: S.Struct({
@@ -213,13 +216,13 @@ export const layer = toolkit.toLayer(
           ),
           { concurrency: "unbounded" }
         )
-        const files = yield* Effect.forEach(
+        const results = yield* Effect.forEach(
           paths,
           Effect.fn("CheckTraits.file")(function* (file) {
             yield* Effect.annotateCurrentSpan({ "source.path": file })
             const text = yield* fs.readFileString(file).pipe(context.asFileRead)
             const activeTraits = pipe(traits, excludeIgnored(text))
-            const chunks = yield* Effect.forEach(
+            const outcomes = yield* Effect.forEach(
               Array.chunksOf(String.split(text, "\n"), 200),
               Effect.fnUntraced(function* (lines, index) {
                 const startLine = index * 200 + 1
@@ -227,7 +230,7 @@ export const layer = toolkit.toLayer(
                   text: Array.join(lines, "\n"),
                   location: SourceLocation.cases.File.make({ path: file, startLine })
                 })
-                const findings = yield* evaluateCachedTraits(activeTraits, source, params.circumstances).pipe(
+                const evaluated = yield* evaluateCachedTraits(activeTraits, source, params.circumstances).pipe(
                   Effect.map(
                     flow(
                       Array.filter(Evaluation.requiresReview),
@@ -236,23 +239,54 @@ export const layer = toolkit.toLayer(
                           traitName: evaluation.trait.name,
                           assessment: evaluation.assessment
                         })
-                      )
+                      ),
+                      Result.succeed
                     )
-                  )
+                  ),
+                  // One oversized chunk must not discard the findings for everything else. Other failures still do.
+                  Effect.catchTags({
+                    TraitAssessmentTooLargeError: (error) =>
+                      Effect.succeed(Result.fail({ startLine, reason: error.message }))
+                  })
                 )
-                return Array.isArrayNonEmpty(findings)
-                  ? CheckReport.Chunk.make({ startLine, text: source.text, findings })
-                  : undefined
+                return Result.map(evaluated, (findings) =>
+                  Array.isArrayNonEmpty(findings)
+                    ? CheckReport.Chunk.make({ startLine, text: source.text, findings })
+                    : undefined
+                )
               }),
               { concurrency: "unbounded" }
-            ).pipe(Effect.map(Array.filter(Predicate.isNotUndefined)))
-            if (!Array.isArrayNonEmpty(chunks)) return undefined
+            )
+            const [assessed, oversized] = Array.partition(outcomes, identity)
+            const chunks = Array.filter(assessed, Predicate.isNotUndefined)
             const revision = yield* CheckReport.revision(text)
-            return CheckReport.File.make({ path: file, revision, chunks })
+            return {
+              file: Array.isArrayNonEmpty(chunks) ? CheckReport.File.make({ path: file, revision, chunks }) : undefined,
+              unassessed: Array.isArrayNonEmpty(oversized)
+                ? CheckReport.Unassessed.make({
+                    path: file,
+                    startLines: Array.map(oversized, (chunk) => chunk.startLine),
+                    reason: oversized[0].reason
+                  })
+                : undefined
+            }
           }),
           { concurrency: "unbounded" }
-        ).pipe(Effect.map(Array.filter(Predicate.isNotUndefined)))
-        return CheckReport.compact({ traits, files })
+        )
+        const unassessed = pipe(
+          results,
+          Array.map((result) => result.unassessed),
+          Array.filter(Predicate.isNotUndefined)
+        )
+        return CheckReport.compact({
+          traits,
+          files: pipe(
+            results,
+            Array.map((result) => result.file),
+            Array.filter(Predicate.isNotUndefined)
+          ),
+          ...(Array.isArrayNonEmpty(unassessed) ? { unassessed } : {})
+        })
       }, Effect.catchCause(ToolExecutionError.fromCause))
     }
   })
