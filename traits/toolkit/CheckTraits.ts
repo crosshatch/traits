@@ -1,4 +1,19 @@
-import { Array, Effect, FileSystem, flow, Path, pipe, Predicate, Schema as S, String } from "effect"
+import { realpath } from "node:fs/promises"
+
+import {
+  Array,
+  Effect,
+  FileSystem,
+  Filter,
+  flow,
+  Path,
+  PathFilter,
+  pipe,
+  PlatformError,
+  Predicate,
+  Schema as S,
+  String
+} from "effect"
 import { DecisionModel, Tool, Toolkit } from "effect/ai"
 import { Digest } from "effect/crypto"
 import { ChildProcessSpawner } from "effect/process"
@@ -63,21 +78,45 @@ export const layer = toolkit.toLayer(
         const context = yield* TraitsContext
         const fs = yield* FileSystem.FileSystem
         const path = yield* Path.Path
-        const cwd = path.resolve()
         // Effect glob patterns use forward slashes, including on Windows.
         const globPath = (value: string) => (path.sep === "\\" ? pipe(value, String.replaceAll("\\", "/")) : value)
         const includedFiles = yield* getIncludedFiles
         const traits = yield* params.traitNames === undefined
           ? store.ls
           : Effect.forEach(Array.dedupe(params.traitNames), store.get, { concurrency: "unbounded" })
+        const root = globPath(context.configRoot)
+        const outside = (pattern: string) =>
+          pattern === ".." || pipe(pattern, String.startsWith("../")) || path.isAbsolute(pattern)
+        const [external, local] = pipe(
+          context.excludes,
+          Array.map(flow(path.normalize, globPath)),
+          Array.partition(Filter.fromPredicate(outside))
+        )
+        const exclusions = PathFilter.make(Array.map(local, (pattern) => PathFilter.exclude(pattern)))
+        // Anchor exclusions outside the project at the filesystem root, without passing ".." to PathFilter.
+        const externalExclusions = PathFilter.make(
+          Array.map(external, (pattern) =>
+            PathFilter.exclude(`./${globPath(path.resolve(context.configRoot, pattern))}`)
+          )
+        )
+        const eligible = (file: string) => {
+          if (includedFiles !== undefined && !includedFiles.has(file)) return false
+          const relative = globPath(path.relative(context.configRoot, file))
+          const absolute = globPath(file)
+          return (
+            !PathFilter.excludes(exclusions, outside(relative) ? absolute : relative) &&
+            !PathFilter.excludes(externalExclusions, absolute)
+          )
+        }
         const matches = yield* Effect.forEach(
           params.include,
           (pattern) => {
-            const absolute = path.isAbsolute(pattern) ? pattern : `${cwd}${path.sep}${pattern}`
-            return fs.glob(globPath(absolute), {
-              root: globPath(context.configRoot),
-              exclude: Array.map(context.excludes, globPath)
-            })
+            const relative = globPath(path.relative(context.configRoot, pattern))
+            const suffix = pipe(globPath(pattern), String.endsWith("/")) ? "/" : ""
+            if (outside(relative)) return fs.glob(globPath(path.resolve(pattern)) + suffix)
+            const include = (relative || ".") + suffix
+            const selection = PathFilter.select([PathFilter.include(include, { dot: false }), ...exclusions.rules])
+            return fs.glob(selection, { root })
           },
           { concurrency: "unbounded" }
         )
@@ -87,8 +126,29 @@ export const layer = toolkit.toLayer(
           Array.map((file) => path.resolve(context.configRoot, file)),
           Array.dedupe
         )
+        // Recheck matches from outside globs and resolve aliases before any source reads or decisions.
+        // Node's native realpath also recovers actual filename casing on case-insensitive macOS volumes.
+        const targets = yield* Effect.forEach(
+          Array.filter(resolved, eligible),
+          (file) =>
+            (process.platform === "darwin"
+              ? Effect.tryPromise({
+                  try: () => realpath(file),
+                  catch: (cause) =>
+                    PlatformError.systemError({
+                      _tag: "Unknown",
+                      module: "FileSystem",
+                      method: "realPath",
+                      pathOrDescriptor: file,
+                      cause
+                    })
+                })
+              : fs.realPath(file)
+            ).pipe(context.asFileRead),
+          { concurrency: "unbounded" }
+        )
         const paths = yield* Effect.filter(
-          includedFiles === undefined ? resolved : Array.filter(resolved, (file) => includedFiles.has(file)),
+          pipe(targets, Array.dedupe, Array.filter(eligible)),
           flow(
             fs.stat,
             Effect.map((info) => info.type === "File")

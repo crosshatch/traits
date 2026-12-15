@@ -28,14 +28,25 @@ it.effect(
     function* () {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      const root = yield* fs
+      const sandbox = yield* fs
         .makeTempDirectoryScoped({ prefix: "traits-check-excludes-" })
         .pipe(Effect.flatMap(fs.realPath))
-      const files = ["kept.ts", "relative/a.ts", "absolute/a.ts", ".git/a.ts", ".worktrees/branch/a.ts"]
+      const root = path.join(sandbox, "project")
+      const files = [
+        "kept.ts",
+        "relative/a.ts",
+        "absolute/a.ts",
+        "src/a.generated.ts",
+        "src/node_modules/pkg/a.ts",
+        ".git/a.ts",
+        ".worktrees/branch/a.ts",
+        "../external/a.ts"
+      ]
       for (const file of files) {
         yield* fs.makeDirectory(path.dirname(path.join(root, file)), { recursive: true })
         yield* fs.writeFileString(path.join(root, file), "const value = 1\n")
       }
+      yield* fs.symlink(path.join(root, "relative/a.ts"), path.join(root, "alias.ts"))
       yield* fs.writeFileString(
         path.join(root, "traits.ts"),
         String.stripMargin(`
@@ -43,9 +54,11 @@ it.effect(
         |import { DecisionModel } from ${JSON.stringify(aiUrl)};
         |export default {
         |  excludeGitignored: false,
-        |  excludes: ["relative/**", ${JSON.stringify(path.join(root, "absolute", "**"))}],
+        |  excludes: ["relative/**", "**/*.generated.ts", "../external/**", ${JSON.stringify(path.join(root, "absolute", "**"))}],
         |  layerDecisionModel: Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({
-        |    decide: (options) => Effect.succeed({
+        |    decide: (options) => options.state.source.location.path !== ${JSON.stringify(path.join(root, "kept.ts"))}
+        |      ? Effect.die(new Error("Excluded file reached the decision model"))
+        |      : Effect.succeed({
         |      answers: Record.map(options.decisions, () => ({
         |        _tag: "Classify", label: "violation",
         |        probabilities: { compliant: 0, violation: 1, "not-applicable": 0, inconclusive: 0 }
@@ -82,6 +95,8 @@ it.effect(
       )
       const relative = yield* check(files)
       const absolute = yield* check(Array.map(files, (file) => path.join(root, file)))
+      const blocked = yield* check(["src/**/*.ts", "../proj*/relative/**", "RELATIVE/a.ts", "alias.ts"])
+      expect(blocked).toEqual([])
       expect(relative).toEqual([path.join(root, "kept.ts")])
       expect(absolute).toEqual([path.join(root, "kept.ts")])
     },

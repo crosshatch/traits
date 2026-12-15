@@ -188,6 +188,12 @@ matches them. Set `excludeGitignored: false` in `traits.ts` to disable the
 filter, including for files outside the checkout. Explicit `excludes` still
 apply. Git failures fail the check rather than bypass filtering.
 
+Checks always skip `.git`, `.worktrees`, and `node_modules` directories. Use
+`excludes: ["apps/website/**", "**/*.generated.ts"]` to skip a project subtree
+and generated files. Checks apply exclusions to both the matched path and its
+resolved target before reading source content. Checks deduplicate symlinks that
+resolve to the same file. Large files can still require multiple model requests.
+
 ### Startup failures
 
 Configuration and providers initialize when the MCP server starts. If setup

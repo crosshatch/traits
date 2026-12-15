@@ -13,7 +13,7 @@ export const clean = Command.make("clean", {
 
       const path = yield* Path.Path
       const fs = yield* FileSystem.FileSystem
-      const packages = yield* fs.glob("**/package.json", { exclude })
+      const packages = yield* fs.glob(["**/package.json", ...Array.map(exclude, (pattern) => `!${pattern}`)])
 
       yield* Effect.forEach(
         packages,

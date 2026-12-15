@@ -20,7 +20,7 @@ export const TraitsConfig = S.Struct({
     .pipe(S.withDecodingDefault(Effect.succeed([])))
     .annotate({
       description:
-        "Filenames or native filesystem glob patterns excluded from trait checks, relative to traits.ts or absolute. Use directory/** to exclude a subtree. Bare directories are not expanded; escape glob characters in literal filenames using native glob syntax."
+        "Filenames or native filesystem glob patterns excluded from trait checks, relative to traits.ts or absolute. A matching directory excludes its subtree. Escape glob characters in literal filenames using native glob syntax."
     }),
   fileReadConcurrency: S.Union([S.Int.check(S.isGreaterThan(0)), S.Literal("unbounded")])
     .pipe(S.withDecodingDefault(Effect.succeed(16)))
@@ -57,13 +57,11 @@ export const layer = Effect.gen(function* () {
     Layer.effect(
       TraitsContext,
       Effect.gen(function* () {
-        // check_traits globs absolute include patterns, and Effect matches excludes in the same coordinates.
-        const excludes = Array.map(
-          Array.appendAll(
-            Array.flatMap([".git", ".worktrees"], (directory) => [`**/${directory}`, `**/${directory}/**`]),
-            config.excludes
-          ),
-          (pattern) => (path.isAbsolute(pattern) ? pattern : `${configRoot}${path.sep}${pattern}`)
+        const excludes = Array.appendAll(
+          ["**/.git", "**/.worktrees", "**/node_modules"],
+          Array.map(config.excludes, (pattern) =>
+            path.isAbsolute(pattern) ? path.relative(configRoot, pattern) : pattern
+          )
         )
         const asDecision =
           config.decisionConcurrency === "unbounded"
