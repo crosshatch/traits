@@ -35,23 +35,17 @@
     "@effect/ai-openai": "catalog:",
     "@effect/ai-openai-compat": "catalog:",
     "@effect/ai-openrouter": "catalog:",
+    "@effect/platform-node": "catalog:",
     "gpt-tokenizer": "catalog:",
     "oxc-parser": "catalog:",
     "yaml": "catalog:"
   },
   "devDependencies": {
-    "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "effect": "catalog:"
   },
   "peerDependencies": {
-    "@effect/platform-node": "catalog:",
     "effect": "catalog:"
-  },
-  "peerDependenciesMeta": {
-    "@effect/platform-node": {
-      "optional": true
-    }
   },
   "engines": {
     "node": ">=26"

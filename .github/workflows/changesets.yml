@@ -6,6 +6,7 @@ on:
 concurrency: ${{ github.workflow }}-${{ github.ref }}
 jobs:
   changesets:
+    # npm trusted publishing rejects OIDC tokens from runners GitHub does not host, so releases stay off Blacksmith.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
