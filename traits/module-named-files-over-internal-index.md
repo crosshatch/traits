@@ -1,19 +1,28 @@
 ---
 name: module-named-files-over-internal-index
+revision: Allow a cohesive module to expose a namespace through a dedicated barrel while keeping its core definition easy to find.
 path: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
-subject: Filenames of internal modules, directory entry modules, and barrels. Judged on the checked file's own name, not on the modules it imports.
-assertion: Use the module's name instead of index.ts for internal modules, including barrels and the core module of a directory representing that module. Keep a directory's core module inside that directory, such as Cli/Cli.ts or auth/auth.ts. Reserve index.ts for entrypoints exposed as package exports and for the tables/index.ts barrel of database table definitions (see separate-table-definitions-with-barrel); being a barrel alone does not otherwise justify index.ts. Whether a file is a package entry point is stated by the prelude's report, derived from its nearest package.json; an index.ts it reports as an entry point complies. Update imports when renaming.
-purpose: Make module identity and ownership visible in filenames and import paths while preserving package export entrypoints.
-prelude: Find whether this file is an entry point in its nearest package.json.
+subject: Filenames of internal modules, directory entry modules, and barrels. Judge the checked file's own name and role independently of the modules it imports.
+assertion: Name internal implementation files after the module or operation they define. Keep a directory's core module in a same-named file inside the directory, such as Report/Report.ts. An internal index.ts complies only when its directory has a same-named core module and the index.ts contains nothing but re-exports of that directory's modules; such a barrel is optional, and a directory of independent modules, such as util/, needs none. An index.ts the prelude reports as a package export also complies, as does the tables/index.ts barrel of database table definitions (see separate-table-definitions-with-barrel). Update imports when renaming.
+purpose: Make the core definition easy to locate and give callers a single import path for related operations.
+prelude: Report whether the nearest package.json has a package export pointing to this file. For an index.ts, also list its sibling modules and report whether one is named after the directory.
 ---
 
-```diff
--import { Cli } from "./Cli/index.ts"
-+import { Cli } from "./Cli/Cli.ts"
+For example, `Report/Report.ts` defines the report schema and `Report/fromEvaluation.ts` builds a report. The barrel in `Report/index.ts` exposes both.
+
+```ts
+export * from "./Report.ts"
+export * from "./fromEvaluation.ts"
 ```
 
-A module directory owns its entry file: use auth/auth.ts rather than a sibling auth.ts.
+Callers can then use the directory as a namespace.
 
-When the directory already has a core module of that name, that module also hosts the barrel's re-exports, as Profile/Profile.ts does with `export * from "./ProfileName.ts"`. If a re-exported module imports the core module's runtime values, break the cycle first, for example with `S.suspend`.
+```ts
+import * as Report from "./Report/index.ts"
 
-Importing an index.ts does not make the importer a violation: `import { Server } from "../../../mcp/index.ts"` in Cli/commands/mcp/mcp.ts complies, since mcp.ts is module-named and mcp/index.ts is a package export.
+const report = Report.fromEvaluation(evaluation)
+```
+
+Within the directory, import siblings directly to avoid cycles through the barrel. A single-file module can keep its named file without adding a barrel.
+
+Importing an index.ts does not make the importer a violation: `import * as Report from "../../Report/index.ts"` in Cli/commands/evaluate.ts complies, since evaluate.ts is named for its own operation.

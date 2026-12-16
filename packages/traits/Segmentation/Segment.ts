@@ -1,6 +1,6 @@
 import { Schema as S, String } from "effect"
 
-import { Input } from "../Input.ts"
+import { Input } from "../Input/index.ts"
 import type { Line } from "../schema/Line.ts"
 import type { Location } from "../schema/Location.ts"
 import { OffsetRange } from "../schema/OffsetRange.ts"
@@ -10,7 +10,7 @@ export type Segment = typeof Segment.Type
 export const Segment = S.Struct({
   input: Input,
   /** Omitted when the segment covers the whole file. */
-  offsets: S.optionalKey(OffsetRange)
+  offsets: OffsetRange.pipe(S.optionalKey)
 }).check(
   S.makeFilter(
     ({ input, offsets }) =>

@@ -1,14 +1,14 @@
 import { Effect, Stream, String } from "effect"
 
-import type { Input } from "../../Input.ts"
+import type { Input } from "../../Input/index.ts"
 import { Offset } from "../../schema/Offset.ts"
 import type { Segment } from "../Segment.ts"
+import type { SegmentationError } from "../SegmentationError.ts"
 import { SegmentationPolicy } from "../SegmentationPolicy.ts"
-import type { SegmentError } from "../SegmentError.ts"
 import { TokenCounter } from "../TokenCounter.ts"
 import { makeSplitter } from "./makeSplitter.ts"
 
-export type SegmentStream = Stream.Stream<Segment, SegmentError>
+export type SegmentStream = Stream.Stream<Segment, SegmentationError>
 
 type Boundaries = (fits: (text: string) => boolean) => Iterable<number>
 

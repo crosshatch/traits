@@ -1,0 +1,157 @@
+import { assert, describe, it, layer } from "@effect/vitest"
+import { Array, Effect, Exit, Schema as S, Stream, String } from "effect"
+import { Digest as CryptoDigest } from "effect/crypto"
+
+import * as Evaluation from "../Evaluation/index.ts"
+import { makeExclusionCheck } from "../Evaluation/makeExclusionCheck.ts"
+import { Threshold } from "../schema/Threshold.ts"
+import { WorkspacePath } from "../schema/WorkspacePath.ts"
+import * as Trait from "../Trait/index.ts"
+import * as TraitsLock from "../TraitsLock/index.ts"
+import * as Digest from "../util/Digest.ts"
+import * as JsonString from "../util/JsonString.ts"
+
+const digest = String.repeat("a", 64)
+
+/** Validate the way the lock and report are decoded, where an unknown key is an error. */
+const accepts = (schema: Parameters<typeof S.decodeUnknownExit>[0]) => {
+  const decode = S.decodeUnknownExit(schema, { onExcessProperty: "error" })
+  return (value: unknown) => Exit.isSuccess(decode(value))
+}
+
+describe("evaluation results", () => {
+  it("requires canonical workspace-relative paths and trait names as keys", () => {
+    const valid = S.is(WorkspacePath)
+    const excluded = { _tag: "Excluded", by: "path" }
+    assert.isTrue(valid(".config/a.ts"))
+    for (const path of ["", ".", "..", "./a", "a/../b", "a//b", "a/", "/a", "C:/a", "a\\b"]) {
+      assert.isFalse(valid(path))
+      assert.isFalse(
+        accepts(Evaluation.Evaluation)({ traits: [], files: { [path]: { digest, traits: { example: excluded } } } })
+      )
+    }
+    assert.isTrue(accepts(Evaluation.FileEvaluation)({ digest, traits: { example: excluded } }))
+    assert.isFalse(accepts(Evaluation.FileEvaluation)({ digest, traits: { "traits/example.md": excluded } }))
+    assert.isFalse(accepts(Evaluation.FileEvaluation)({ digest, traits: {} }))
+  })
+
+  it("gives every trait and file pair exactly one tagged outcome", () => {
+    const valid = S.is(Evaluation.TraitEvaluation)
+    const assessment = { threshold: 0.5, segments: [{ adherence: 0.4 }] }
+    assert.isTrue(valid({ _tag: "Excluded", by: "content" }))
+    assert.isTrue(valid({ _tag: "Assessed", assessment }))
+    assert.isTrue(valid({ _tag: "Incomplete", reason: { _tag: "BudgetExhausted" } }))
+    assert.isTrue(valid({ _tag: "Incomplete", reason: { _tag: "ModelTimeout" }, partial: assessment }))
+    assert.isFalse(valid({}))
+    assert.isFalse(valid({ by: "path" }))
+    assert.isFalse(valid({ _tag: "Assessed", assessment: { threshold: 0.5, segments: [] } }))
+    assert.isFalse(valid({ _tag: "Assessed", assessment: { segments: [{ adherence: 0.4 }] } }))
+    assert.isFalse(valid({ _tag: "Assessed", ...assessment }))
+    assert.isFalse(valid({ _tag: "Incomplete", reason: "Budget exhausted." }))
+  })
+
+  it.effect("requires adherence exactly when the trait applies, and judges segments at the recorded cutoff", () =>
+    Effect.gen(function* () {
+      const valid = S.is(Evaluation.Assessment)
+      assert.isFalse(valid({ threshold: 0.5, segments: [{ applicability: 0.7 }] }))
+      assert.isFalse(valid({ threshold: 0.5, segments: [{ applicability: 0.2, adherence: 0.9 }] }))
+      assert.isFalse(valid({ threshold: 0.5, segments: [{ adherence: 1.1 }] }))
+      const location = { start: 2, end: 4 }
+      const assessment = yield* S.decodeEffect(Evaluation.Assessment)({
+        threshold: 0.5,
+        segments: [{ applicability: 0.49 }, { applicability: 0.5, adherence: 0.5 }, { location, adherence: 0.49 }]
+      })
+      const outcome = Evaluation.TraitEvaluation.cases.Assessed.make({ assessment })
+      const json = yield* JsonString.encode(Evaluation.TraitEvaluation)(outcome)
+      const saved = yield* JsonString.decode(Evaluation.TraitEvaluation)(json)
+      assert.deepEqual<unknown>(saved, { _tag: "Assessed", assessment })
+      const violating = Array.filter(assessment.segments, Evaluation.violates(assessment.threshold))
+      assert.deepEqual<unknown>(violating, [{ location, adherence: 0.49 }])
+      const stricter = yield* S.decodeEffect(Threshold)(0.6)
+      assert.lengthOf(Array.filter(assessment.segments, Evaluation.violates(stricter)), 2)
+      assert.deepEqual<unknown>(Array.map(assessment.segments, Evaluation.applies(assessment.threshold)), [
+        false,
+        true,
+        true
+      ])
+    })
+  )
+})
+
+describe("filter exclusions", () => {
+  it.effect("treats omitted filters as matches and names the filter that ruled a file out", () =>
+    Effect.gen(function* () {
+      const base = { name: "example", purpose: "Example" }
+      const decode = S.decodeEffect(Trait.Trait)
+      const unfiltered = yield* decode(base)
+      const both = yield* decode({ ...base, path: "**/*.ts", content: "target" })
+      const overlapping = yield* decode({ ...base, path: ["**/*.ts", "**/*.js"], content: ["target", "other"] })
+      assert.isUndefined(makeExclusionCheck(unfiltered)({ path: "src/a.js", content: "other" }))
+      const exclusion = makeExclusionCheck(both)
+      assert.deepEqual<unknown>(exclusion({ path: "src/a.js", content: "target" }), { _tag: "Excluded", by: "path" })
+      assert.deepEqual<unknown>(exclusion({ path: "src/a.ts", content: "other" }), { _tag: "Excluded", by: "content" })
+      assert.isUndefined(exclusion({ path: "src/a.ts", content: "target" }))
+      const other = makeExclusionCheck(overlapping)
+      assert.isUndefined(other({ path: "src/a.js", content: "other" }))
+      assert.isUndefined(other({ path: "src/.hidden.ts", content: "target" }))
+    })
+  )
+})
+
+layer(CryptoDigest.layerWebCrypto)("evaluation lifecycle", (it) => {
+  it.effect("records an outcome for every assessable pair and reuses current assessments", () =>
+    Effect.gen(function* () {
+      const decode = S.decodeEffect(Trait.Trait)
+      const trait = yield* decode({
+        name: "example",
+        purpose: "Example",
+        assertion: "Check this.",
+        path: "**/*.ts",
+        content: "target"
+      })
+      const guidance = yield* decode({ name: "guidance", purpose: "Guidance only.", path: "**/*.md" })
+      const resolved = yield* Trait.resolve(trait)
+      const advisory = yield* Trait.resolve(guidance)
+      const input = {
+        traits: Stream.make(resolved, advisory),
+        inputs: Stream.make(
+          { path: "a.ts", content: "target" },
+          { path: "b.ts", content: "other" },
+          { path: "c.md", content: "target" }
+        ),
+        agent: undefined,
+        budget: undefined,
+        threshold: undefined
+      }
+      const first = yield* Evaluation.evaluate({ ...input, cached: TraitsLock.lookup(TraitsLock.empty) })
+      assert.deepEqual<unknown>(first.traits, [resolved, advisory])
+      assert.deepEqual<unknown>(first.files["a.ts"]?.traits, {
+        example: { _tag: "Incomplete", reason: { _tag: "ModelUnavailable" } }
+      })
+      assert.deepEqual<unknown>(first.files["b.ts"]?.traits, { example: { _tag: "Excluded", by: "content" } })
+      assert.deepEqual<unknown>(first.files["c.md"]?.traits, { example: { _tag: "Excluded", by: "path" } })
+      assert.deepEqual<unknown>(TraitsLock.merge(TraitsLock.empty, first), {
+        traits: { example: resolved.digest, guidance: advisory.digest },
+        files: {}
+      })
+
+      const target = yield* Digest.digest(S.String)("target")
+      const failed = yield* S.decodeEffect(Evaluation.Assessment)({
+        threshold: 0.5,
+        segments: [{ adherence: 0.1 }]
+      })
+      const lock = yield* S.decodeEffect(TraitsLock.TraitsLock)({
+        traits: { example: resolved.digest },
+        files: {
+          "a.ts": { digest: target, traits: { example: failed } },
+          "c.md": { digest: target, traits: { example: failed } },
+          "unselected.ts": { digest: target, traits: { example: failed } }
+        }
+      })
+      const second = yield* Evaluation.evaluate({ ...input, cached: TraitsLock.lookup(lock) })
+      assert.deepEqual<unknown>(second.files["a.ts"]?.traits, { example: { _tag: "Assessed", assessment: failed } })
+      assert.deepEqual<unknown>(second.files["c.md"]?.traits, { example: { _tag: "Excluded", by: "path" } })
+      assert.isUndefined(second.files["unselected.ts"])
+    })
+  )
+})

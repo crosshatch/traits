@@ -2,15 +2,8 @@ import { assert, layer } from "@effect/vitest"
 import { Array, Effect, Stream, String } from "effect"
 import { countTokens } from "gpt-tokenizer/encoding/o200k_base"
 
-import type { Input } from "../Input.ts"
-import { css } from "../Segmentation/DefaultSegmenter/css.ts"
-import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/DefaultSegmenter.ts"
-import { html } from "../Segmentation/DefaultSegmenter/html.ts"
-import { ini } from "../Segmentation/DefaultSegmenter/ini.ts"
-import { markdown } from "../Segmentation/DefaultSegmenter/markdown.ts"
-import { patch } from "../Segmentation/DefaultSegmenter/patch.ts"
-import { typescript } from "../Segmentation/DefaultSegmenter/typescript.ts"
-import { yaml } from "../Segmentation/DefaultSegmenter/yaml.ts"
+import type { Input } from "../Input/index.ts"
+import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as Segment from "../Segmentation/Segment.ts"
 import { SegmentationPolicy } from "../Segmentation/SegmentationPolicy.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
@@ -46,14 +39,14 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
   it.effect("dispatches to replayable factories even for small files", () =>
     Effect.gen(function* () {
       for (const [factory, path, line] of [
-        [markdown, "guide.md", "# Section"],
-        [ini, "config.toml", "[section]"],
-        [ini, "config.ini", "[section]"],
-        [css, "style.css", ".rule {}"],
-        [html, "index.html", "<section>"],
-        [patch, "file.patch", "@@ -1 +1 @@"],
-        [typescript, "example.ts", "work()"],
-        [yaml, "values.yaml", "- item"]
+        [DefaultSegmenter.markdown, "guide.md", "# Section"],
+        [DefaultSegmenter.ini, "config.toml", "[section]"],
+        [DefaultSegmenter.ini, "config.ini", "[section]"],
+        [DefaultSegmenter.css, "style.css", ".rule {}"],
+        [DefaultSegmenter.html, "index.html", "<section>"],
+        [DefaultSegmenter.patch, "file.patch", "@@ -1 +1 @@"],
+        [DefaultSegmenter.typescript, "example.ts", "work()"],
+        [DefaultSegmenter.yaml, "values.yaml", "- item"]
       ] as const) {
         const input = { path, content: String.repeat(`${line}\n`, 3) }
         const stream = factory(input)

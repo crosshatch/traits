@@ -1,23 +1,22 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Duration, Effect, Schema as S } from "effect"
 
-import { AgentConfig, AgentPreset, presets } from "../TraitsConfig/AgentConfig.ts"
-import { TraitsConfig } from "../TraitsConfig/TraitsConfig.ts"
+import * as TraitsConfig from "../TraitsConfig/index.ts"
 
 describe("agent configuration", () => {
   it("defines read and edit arguments for every preset", () => {
-    for (const name of AgentPreset.literals) {
-      const preset = presets[name]
-      assert.isTrue(S.is(AgentConfig)(preset))
+    for (const name of TraitsConfig.AgentPreset.literals) {
+      const preset = TraitsConfig.agentPresets[name]
+      assert.isTrue(S.is(TraitsConfig.AgentConfig)(preset))
       assert.isArray(preset.edit)
       assert.notDeepEqual(preset.read, preset.edit)
     }
-    assert.isFalse(S.is(AgentConfig)("unknown"))
+    assert.isFalse(S.is(TraitsConfig.AgentConfig)("unknown"))
   })
 
   it.effect("preserves shared options and explicit empty edit arguments", () =>
     Effect.gen(function* () {
-      const custom = yield* S.decodeEffect(AgentConfig)({
+      const custom = yield* S.decodeEffect(TraitsConfig.AgentConfig)({
         command: "wrapper",
         args: ["run"],
         read: ["--inspect"],
@@ -36,14 +35,14 @@ describe("agent configuration", () => {
 
   it.effect("defaults shared and read arguments to empty arrays and leaves edit absent", () =>
     Effect.gen(function* () {
-      const custom = yield* S.decodeEffect(AgentConfig)({ command: "wrapper" })
+      const custom = yield* S.decodeEffect(TraitsConfig.AgentConfig)({ command: "wrapper" })
       assert.deepEqual(custom, { command: "wrapper", args: [], read: [] })
     })
   )
 
   it.effect("accepts a preset in the project configuration", () =>
     Effect.gen(function* () {
-      const config = yield* S.decodeEffect(TraitsConfig)({
+      const config = yield* S.decodeEffect(TraitsConfig.TraitsConfig)({
         version: "1.0.0",
         models: { decision: "openai/example" },
         agent: "claude"

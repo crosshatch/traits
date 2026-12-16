@@ -16,8 +16,12 @@ export const GlobPatterns = S.Union([GlobPattern, S.NonEmptyArray(GlobPattern)])
     "Glob patterns that a path matches when it matches any one of them. One pattern can be written on its own in place of a list of one."
 })
 
+const cache = new Map<GlobPattern, Glob.Glob>()
+
 /** Whether a path, relative to the same directory as the patterns, matches any one of them. */
 export const matcher = (patterns: GlobPatterns) => {
-  const globs = Array.map(Array.ensure(patterns), (pattern) => Glob.make(pattern, { dot: true }))
+  const globs = Array.map(Array.ensure(patterns), (pattern) =>
+    cache.getOrInsertComputed(pattern, (source) => Glob.make(source, { dot: true }))
+  )
   return (path: string) => Array.some(globs, (glob) => Glob.match(glob, path))
 }

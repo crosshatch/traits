@@ -2,7 +2,7 @@ import { assert, describe, it, layer } from "@effect/vitest"
 import { Effect, Schema as S } from "effect"
 import { Digest as CryptoDigest } from "effect/crypto"
 
-import * as Trait from "../Trait.ts"
+import * as Trait from "../Trait/index.ts"
 import * as Digest from "../util/Digest.ts"
 
 describe("trait frontmatter", () => {

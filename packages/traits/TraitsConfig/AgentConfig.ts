@@ -41,7 +41,7 @@ const CustomAgent = S.Struct({
 export type AgentConfig = typeof AgentConfig.Type
 export const AgentConfig = S.Union([AgentPreset, CustomAgent])
 
-export const presets: Record<AgentPreset, typeof CustomAgent.Type> = {
+export const agentPresets: Record<AgentPreset, typeof CustomAgent.Type> = {
   opencode: {
     command: "opencode",
     args: ["run"],

@@ -1,0 +1,13 @@
+import { Schema as S } from "effect"
+
+import { WorkspacePath } from "../schema/WorkspacePath.ts"
+import { ResolvedTrait } from "../Trait/index.ts"
+import { FileEvaluation } from "./FileEvaluation.ts"
+
+/** The outcome of one run: every selected file against every selected trait that has an assertion. */
+export type Evaluation = typeof Evaluation.Type
+export const Evaluation = S.Struct({
+  traits: S.Array(ResolvedTrait),
+  /** Keyed by workspace-relative input path. */
+  files: S.Record(WorkspacePath, FileEvaluation)
+})

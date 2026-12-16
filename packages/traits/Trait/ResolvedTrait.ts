@@ -1,0 +1,17 @@
+import { Effect, Schema as S } from "effect"
+
+import * as Digest from "../util/Digest.ts"
+import { Trait } from "./Trait.ts"
+
+export type ResolvedTrait = typeof ResolvedTrait.Type
+export const ResolvedTrait = S.Struct({
+  /** Digest of the trait as resolved, compared against the digest recorded in the lock. */
+  digest: Digest.Digest,
+  trait: Trait
+})
+
+/** Digest the canonical decoded trait so frontmatter formatting alone does not invalidate results. */
+export const resolve = Effect.fn("Trait.resolve")(function* (trait: Trait) {
+  const digest = yield* Digest.digest(Trait)(trait)
+  return yield* ResolvedTrait.makeEffect({ digest, trait })
+})

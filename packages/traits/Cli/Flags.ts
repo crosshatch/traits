@@ -3,12 +3,12 @@ import { Argument, Flag } from "effect/cli"
 
 import { GlobPattern } from "../schema/GlobPatterns.ts"
 import { Threshold } from "../schema/Threshold.ts"
-import * as Trait from "../Trait.ts"
-import { AgentPreset } from "../TraitsConfig/AgentConfig.ts"
+import * as Trait from "../Trait/index.ts"
+import * as TraitsConfig from "../TraitsConfig/index.ts"
 
-export const optional = flow(Flag.optional, Flag.map(Option.getOrUndefined))
+const optional = flow(Flag.optional, Flag.map(Option.getOrUndefined))
 
-export const agent = Flag.Literals("agent", AgentPreset.literals).pipe(
+export const agent = Flag.Literals("agent", TraitsConfig.AgentPreset.literals).pipe(
   Flag.withDescription("Override the configured agent for this evaluation."),
   optional
 )

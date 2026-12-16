@@ -2,21 +2,26 @@ import { Array, Schema as S } from "effect"
 
 import { isNonBlankPattern } from "./checks.ts"
 
+// Shared expressions must stay free of the stateful global and sticky flags.
 const flags = "mu"
-
-const compiles = (source: string) => {
-  try {
-    return new RegExp(source, flags) instanceof RegExp
-  } catch {
-    return false
-  }
-}
+const cache = new Map<string, RegExp>()
+const compile = (source: string) => cache.getOrInsertComputed(source, (pattern) => new RegExp(pattern, flags))
 
 export type RegexPattern = typeof RegexPattern.Type
 export const RegexPattern = S.String.check(
   isNonBlankPattern,
   S.isMaxLength(500),
-  S.makeFilter(compiles, { message: "Expected a valid regular expression" })
+  S.makeFilter(
+    (source: string) => {
+      try {
+        compile(source)
+        return true
+      } catch {
+        return false
+      }
+    },
+    { message: "Expected a valid regular expression" }
+  )
 )
   .pipe(S.brand("traits/schema/RegexPattern"))
   .annotate({
@@ -32,6 +37,6 @@ export const RegexPatterns = S.Union([RegexPattern, S.NonEmptyArray(RegexPattern
 
 /** Whether some text matches any one of the patterns. */
 export const matcher = (patterns: RegexPatterns) => {
-  const expressions = Array.map(Array.ensure(patterns), (pattern) => new RegExp(pattern, flags))
+  const expressions = Array.map(Array.ensure(patterns), compile)
   return (text: string) => Array.some(expressions, (expression) => expression.test(text))
 }

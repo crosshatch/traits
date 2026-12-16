@@ -1,7 +1,7 @@
 import { Schema as S, Cause } from "effect"
 import { CliError } from "effect/cli"
 
-export class SegmentError extends S.TaggedError<SegmentError>()("SegmentError", {
+export class SegmentationError extends S.TaggedError<SegmentationError>()("SegmentationError", {
   path: S.String,
   cause: S.Defect()
 }) {

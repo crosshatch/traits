@@ -1,13 +1,13 @@
 import { Context, Effect, Layer, Ref } from "effect"
 
 import { Threshold } from "../schema/Threshold.ts"
-import type { AgentConfig } from "../TraitsConfig/AgentConfig.ts"
+import type { AgentConfig } from "../TraitsConfig/index.ts"
 
 export class EvaluationContext extends Context.Service<
   EvaluationContext,
   {
     readonly agent: AgentConfig | undefined
-    readonly budget?: number | undefined
+    readonly budget: number | undefined
     readonly spend: Ref.Ref<number>
     readonly threshold: Threshold
   }
@@ -25,7 +25,7 @@ export const layer = (input: {
         agent: input.agent,
         budget: input.budget,
         spend: yield* Ref.make(0),
-        threshold: input.threshold ?? (yield* Threshold.makeEffect(0.5))
+        threshold: input.threshold ?? Threshold.make(0.5)
       }
     })
   )

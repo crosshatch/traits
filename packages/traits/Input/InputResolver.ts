@@ -1,20 +1,22 @@
 import { Cause, Context, Schema as S, type Stream } from "effect"
 import { CliError } from "effect/cli"
 
+import type { GlobPattern } from "../schema/GlobPatterns.ts"
 import type { Input } from "./Input.ts"
 
 export class InputResolver extends Context.Service<
   InputResolver,
   {
-    readonly resolveInputs: (paths: ReadonlyArray<string>) => Stream.Stream<Input, ResolveInputError>
+    readonly resolveInputs: (patterns: ReadonlyArray<GlobPattern>) => Stream.Stream<Input, InputResolutionError>
   }
->()("traits/InputResolver") {}
+>()("traits/Input/InputResolver") {}
 
-export class ResolveInputError extends S.TaggedError<ResolveInputError>()("ResolveInputError", {
+export class InputResolutionError extends S.TaggedError<InputResolutionError>()("InputResolutionError", {
+  path: S.String,
   cause: S.Defect()
 }) {
   override get message() {
-    return "The files to check could not be resolved."
+    return `The file ${this.path} could not be resolved.`
   }
   override get [CliError.userMessage]() {
     return `${this.message} ${Cause.pretty(Cause.die(this.cause))}`

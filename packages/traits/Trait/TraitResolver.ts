@@ -1,16 +1,19 @@
 import { Cause, Context, Schema as S, type Stream } from "effect"
 import { CliError } from "effect/cli"
 
+import type { ResolvedTrait } from "./ResolvedTrait.ts"
 import * as Trait from "./Trait.ts"
 
 export class TraitResolver extends Context.Service<
   TraitResolver,
   {
-    readonly resolveTraits: (name: ReadonlyArray<Trait.TraitName>) => Stream.Stream<Trait.Trait, ResolveTraitError>
+    readonly resolveTraits: (
+      names: ReadonlyArray<Trait.TraitName>
+    ) => Stream.Stream<ResolvedTrait, TraitResolutionError>
   }
->()("traits/TraitResolver") {}
+>()("traits/Trait/TraitResolver") {}
 
-export class ResolveTraitError extends S.TaggedError<ResolveTraitError>()("ResolveTraitError", {
+export class TraitResolutionError extends S.TaggedError<TraitResolutionError>()("TraitResolutionError", {
   traitName: Trait.TraitName,
   cause: S.Defect()
 }) {
