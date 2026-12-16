@@ -1,12 +1,9 @@
 import { Schema as S, Struct } from "effect"
 
-import { isKebabCasePattern } from "./util/checks/isKebabCasePattern.ts"
-import { isNonBlankPattern } from "./util/checks/isNonBlankPattern.ts"
+import { isKebabCasePattern, isNonBlankPattern } from "./schema/checks.ts"
+import { RevisionReason } from "./schema/RevisionReason.ts"
 import { GlobPatterns } from "./util/GlobPatterns.ts"
 import { RegexPatterns } from "./util/RegexPatterns.ts"
-import { replacer } from "./util/replacer.ts"
-import { RevisionReason } from "./util/RevisionReason.ts"
-import { StringFromU8a } from "./util/StringFromU8a.ts"
 
 export type TraitName = typeof TraitName.Type
 export const TraitName = S.String.check(isKebabCasePattern).pipe(S.brand("traits/Trait/TraitName")).annotate({
@@ -73,12 +70,3 @@ export const Trait = TraitFrontmatter.mapFields(
       .pipe(S.optionalKey)
   })
 )
-
-export const TraitJson = S.toCodecJson(TraitFrontmatter)
-export const encodeJson = S.encodeEffect(TraitJson, { onExcessProperty: "error" })
-
-export const TraitJsonString = S.fromJsonString(TraitJson, { replacer })
-export const encodeJsonString = S.encodeEffect(TraitJsonString)
-
-export const TraitJsonU8a = StringFromU8a.pipe(S.decodeTo(TraitJsonString))
-export const encodeU8a = S.encodeEffect(TraitJsonU8a, { onExcessProperty: "error" })

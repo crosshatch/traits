@@ -1,9 +1,9 @@
 import { flow, Option, Schema as S } from "effect"
 import { Argument, Flag } from "effect/cli"
 
+import { Threshold } from "../schema/Threshold.ts"
 import * as Trait from "../Trait.ts"
 import { GlobPattern } from "../util/GlobPatterns.ts"
-import { Threshold } from "../util/schema/Threshold.ts"
 
 export const optional = flow(Flag.optional, Flag.map(Option.getOrUndefined))
 

@@ -40,7 +40,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           cache: pnpm
-          node-version: 24
+          node-version-file: .node-version
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm exec pkg-pr-new publish --pnpm --comment=update './packages/traits'

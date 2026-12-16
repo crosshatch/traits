@@ -39,6 +39,7 @@
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:",
     "effect": "catalog:"
   },
   "peerDependencies": {
@@ -49,5 +50,8 @@
     "@effect/platform-node": {
       "optional": true
     }
+  },
+  "engines": {
+    "node": ">=26"
   }
 }

@@ -1,7 +1,7 @@
 import { Schema as S } from "effect"
 
+import { Location } from "../schema/Location.ts"
 import * as Trait from "../Trait.ts"
-import { Location } from "../util/schema/Location.ts"
 
 export type Violation = typeof Violation.Type
 export const Violation = S.Struct({

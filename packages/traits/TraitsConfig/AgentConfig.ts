@@ -1,6 +1,6 @@
-import { Effect, Schema as S } from "effect"
+import { Duration, Effect, Schema as S } from "effect"
 
-import { isNonBlankPattern } from "../util/checks/isNonBlankPattern.ts"
+import { isNonBlankPattern } from "../schema/checks.ts"
 
 export type AgentConfig = typeof AgentConfig.Type
 export const AgentConfig = S.Struct({
@@ -15,10 +15,10 @@ export const AgentConfig = S.Struct({
         "Arguments for non-interactive execution, including any tool permissions. The prompt goes to standard input unless a standalone {prompt} argument takes its place."
     })
     .pipe(S.withDecodingDefaultKey(Effect.succeed([]))),
-  /** Maximum duration of one agent invocation in seconds. Defaults to 600. */
-  timeoutSeconds: S.Int.check(S.isGreaterThan(0))
-    .annotateKey({ description: "Maximum duration of one agent invocation in seconds. Defaults to 600." })
-    .pipe(S.withDecodingDefaultKey(Effect.succeed(600)))
+  /** Maximum duration of one agent invocation, e.g. "10 minutes". Omit for no timeout. */
+  timeout: S.DurationFromString.check(S.makeFilter(Duration.isPositive, { message: "Expected a positive duration." }))
+    .annotateKey({ description: 'Maximum duration of one agent invocation, e.g. "10 minutes". Omit for no timeout.' })
+    .pipe(S.optionalKey)
 }).annotate({
   description: "A non-interactive agent that accepts a task prompt and writes its reply to standard output."
 })

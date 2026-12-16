@@ -1,7 +1,7 @@
 import { Schema as S } from "effect"
 
 import { Input } from "../Input.ts"
-import { Location } from "../util/schema/Location.ts"
+import { Location } from "../schema/Location.ts"
 
 export type Segment = typeof Segment.Type
 export const Segment = S.Struct({

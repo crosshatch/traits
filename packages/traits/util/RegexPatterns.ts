@@ -1,6 +1,6 @@
 import { Array, Schema as S } from "effect"
 
-import { isNonBlankPattern } from "./checks/isNonBlankPattern.ts"
+import { isNonBlankPattern } from "../schema/checks.ts"
 
 const flags = "mu"
 
