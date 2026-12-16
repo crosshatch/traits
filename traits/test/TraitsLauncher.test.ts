@@ -5,6 +5,7 @@ import { expect, it } from "@effect/vitest"
 import { Array, Effect, Fiber, FileSystem, Path, pipe, Queue, Schedule, Schema as S, Stream, String } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
+import PackageJson from "../../package.json" with { type: "json" }
 import * as ReflectionClient from "./fixtures/reflectionClient.ts"
 
 const launcher = fileURLToPath(new URL("../bin.ts", import.meta.url))
@@ -186,6 +187,56 @@ it.effect(
       )
       expect(shutdown).toEqual([{ name: "traits.server", endedAt: expect.any(Number), exitCode: 130 }])
     }
+  }, Effect.provide(NodeServices.layer)),
+  { timeout: 60000 }
+)
+
+it.effect(
+  "installs with pnpm only when the checkout is not prepared",
+  Effect.fnUntraced(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "traits-prepared-" })
+    yield* spawner.exitCode(ChildProcess.make("git", ["init", "--quiet"], { cwd }))
+    yield* fs.makeDirectory(path.join(cwd, "dependency"))
+    yield* fs.writeFileString(
+      path.join(cwd, "dependency", "package.json"),
+      JSON.stringify({ name: "dependency", version: "1.0.0" })
+    )
+    yield* fs.writeFileString(
+      path.join(cwd, "package.json"),
+      JSON.stringify({
+        private: true,
+        packageManager: PackageJson.packageManager,
+        scripts: { preinstall: "node preinstall.cjs" },
+        dependencies: { dependency: "file:./dependency" }
+      })
+    )
+    yield* fs.writeFileString(
+      path.join(cwd, "preinstall.cjs"),
+      `require("node:fs").appendFileSync("installs.log", "x")`
+    )
+    const launch = Effect.gen(function* () {
+      const exitCode = yield* spawner.exitCode(
+        ChildProcess.make(process.execPath, [launcher, "mcp"], {
+          cwd,
+          stdin: "ignore",
+          stdout: "ignore",
+          stderr: "ignore",
+          extendEnv: true,
+          // pnpm sets this for processes it starts, such as `pnpm exec traits`; Windows ignores its casing.
+          env: { PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN: "false" }
+        })
+      )
+      expect(exitCode).toBe(0)
+      return yield* fs.readFileString(path.join(cwd, "installs.log"))
+    })
+    const fresh = yield* launch
+    const prepared = yield* launch
+    yield* fs.remove(path.join(cwd, "node_modules"), { recursive: true })
+    const removed = yield* launch
+    expect({ fresh, prepared, removed }).toEqual({ fresh: "x", prepared: "x", removed: "xx" })
   }, Effect.provide(NodeServices.layer)),
   { timeout: 60000 }
 )
