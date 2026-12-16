@@ -9,9 +9,9 @@ export const TraitsConfig = S.Struct({
   /** The version of Traits this project was last written for. */
   version: S.SemVerFromString.annotateKey({ description: "The version of Traits this project was last written for." }),
   models: ModelConfig,
-  /** The agent available for tasks such as running preludes and editing files. */
+  /** The agent for preludes and edits. Choose opencode, claude, codex, or a custom command. */
   agent: AgentConfig.annotateKey({
-    description: "The agent available for tasks such as running preludes and editing files."
+    description: "The agent for preludes and edits. Choose opencode, claude, codex, or a custom command."
   }).pipe(S.optionalKey),
   /** Project-relative globs for files to skip regardless of gitignore settings. */
   exclude: S.Array(GlobPattern)

@@ -6,8 +6,10 @@ import type { Segment } from "../Segmentation/Segment.ts"
 import type { SegmentError } from "../Segmentation/Segmenter.ts"
 import type * as Trait from "../Trait.ts"
 import type { ResolveTraitError } from "../TraitResolver.ts"
+import type { AgentConfig } from "../TraitsConfig/AgentConfig.ts"
 
 export interface EvaluatorInput {
+  readonly agent: AgentConfig | undefined
   readonly budget: number | undefined
   readonly threshold: Threshold | undefined
   readonly traits: Stream.Stream<Trait.Trait, ResolveTraitError>

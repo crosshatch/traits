@@ -11,6 +11,7 @@ export const evaluate = Effect.fn(
     Effect.provide(
       effect,
       EvaluationContext.layer({
+        agent: input.agent,
         budget: input.budget,
         threshold: input.threshold
       })
