@@ -1,5 +1,15 @@
 # traits
 
+## 0.6.1
+
+### Patch Changes
+
+- [#175](https://github.com/crosshatch/traits/pull/175)
+  [`805ed0d`](https://github.com/crosshatch/traits/commit/805ed0dcfee59f57b7d17b15238435feccd8eb68) -
+  Start without reinstalling when pnpm 10 or later reports that the checkout's
+  dependencies are current, so root lifecycle scripts such as `preinstall` no
+  longer rerun at each launch. Fresh and outdated checkouts still install first.
+
 ## 0.6.0
 
 ### Minor Changes
