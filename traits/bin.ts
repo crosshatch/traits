@@ -3,7 +3,7 @@
 // traits-ignore-file effect-platform-services: Native Node APIs must install project dependencies before Effect platform services are available.
 // traits-ignore-file effect-based-exception-handling: Dependency installation must finish before Effect error-handling APIs are available.
 /* oxlint-disable effecttsgo/prefer-effect-array, effecttsgo/prefer-effect-string -- Effect is unavailable until this launcher installs dependencies. */
-import { spawn } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import { once } from "node:events"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
@@ -14,6 +14,10 @@ const candidates = [
   ["yarn", ["yarn.lock"]],
   ["bun", ["bun.lock", "bun.lockb"]]
 ] as const
+
+// Windows package-manager shims are .cmd files, which Node cannot spawn directly.
+const shellCommand = (command: string, args: string[]): [string, string[]] =>
+  process.platform === "win32" ? ["cmd.exe", ["/d", "/s", "/c", command, ...args]] : [command, args]
 
 const installCommand = (root: string): [string, string[]] => {
   const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"))
@@ -40,13 +44,27 @@ const installCommand = (root: string): [string, string[]] => {
   return [manager, ["install", ...(locked ? ["--frozen-lockfile"] : [])]]
 }
 
-const install = (command: string, args: string[]) => {
-  // Windows package-manager shims are .cmd files, which Node cannot spawn directly.
-  const child = spawn(
-    process.platform === "win32" ? "cmd.exe" : command,
-    process.platform === "win32" ? ["/d", "/s", "/c", command, ...args] : args,
-    { stdio: ["ignore", process.stderr, process.stderr] }
+/** Whether pnpm reports that installed dependencies are current, so installing would only rerun lifecycle scripts. */
+const isPrepared = () => {
+  const version = spawnSync(...shellCommand("pnpm", ["--version"]), {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"]
+  })
+  // Earlier versions ignore the setting and would report every checkout as prepared.
+  if (version.status !== 0 || !(Number.parseInt(version.stdout, 10) >= 10)) return false
+  const check = spawnSync(
+    ...shellCommand("pnpm", ["--config.verify-deps-before-run=error", "exec", "node", "-e", "0"]),
+    {
+      // pnpm disables the check for processes it starts, and pnpm 12 prefers that variable over the flag.
+      env: { ...process.env, pnpm_config_verify_deps_before_run: "error" },
+      stdio: "ignore"
+    }
   )
+  return check.status === 0
+}
+
+const install = (command: string, args: string[]) => {
+  const child = spawn(...shellCommand(command, args), { stdio: ["ignore", process.stderr, process.stderr] })
   const interrupt = () => {
     child.kill("SIGINT")
   }
@@ -79,7 +97,9 @@ const informational = options.some((arg) =>
 )
 if (!utility && !informational) {
   const [command, installArgs] = installCommand(process.cwd())
-  process.stderr.write(`[traits] Installing dependencies in ${process.cwd()} using ${command}\n`)
-  await install(command, installArgs)
+  if (command !== "pnpm" || !isPrepared()) {
+    process.stderr.write(`[traits] Installing dependencies in ${process.cwd()} using ${command}\n`)
+    await install(command, installArgs)
+  }
 }
 await import("./main.ts")
