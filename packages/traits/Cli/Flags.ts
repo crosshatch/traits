@@ -13,6 +13,11 @@ export const agent = Flag.Literals("agent", AgentPreset.literals).pipe(
   optional
 )
 
+export const fix = Flag.Boolean("fix").pipe(
+  Flag.withDescription("After evaluation, run a separate agent to fix any trait violations."),
+  Flag.withDefault(false)
+)
+
 export const threshold = Flag.Finite("threshold").pipe(
   Flag.withSchema(Threshold),
   Flag.withDescription(

@@ -48,11 +48,10 @@ export const TraitFrontmatter = S.Struct({
   purpose: S.String.check(isNonBlankPattern, S.isMaxLength(2_000)).annotateKey({
     description: "What the trait aims to achieve or protect, and why that matters."
   }),
-  /** Setup for an agent to carry out before the trait is checked, to gather supporting data or trigger side effects; omitted when the trait needs none. */
+  /** Instructions for an agent to gather context without editing files before the trait is checked. */
   prelude: S.String.check(isNonBlankPattern)
     .annotateKey({
-      description:
-        "Setup for an agent to carry out before the trait is checked, to gather supporting data or trigger side effects; omitted when the trait needs none."
+      description: "Instructions for an agent to gather context without editing files before the trait is checked."
     })
     .pipe(S.optionalKey)
 }).annotate({

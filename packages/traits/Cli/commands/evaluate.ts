@@ -5,10 +5,11 @@ import * as Evaluator from "../../Evaluation/Evaluator.ts"
 import { InputResolver } from "../../InputResolver.ts"
 import { Segmenter } from "../../Segmentation/Segmenter.ts"
 import { TraitResolver } from "../../TraitResolver.ts"
-import { agent, base, budget, config, dotenv, threshold, traitsNames, paths } from "../Flags.ts"
+import { agent, base, budget, config, dotenv, fix, threshold, traitsNames, paths } from "../Flags.ts"
 
 export const evaluate = Command.make("evaluate", {
   agent,
+  fix,
   traitsNames,
   paths,
   threshold,
@@ -28,6 +29,7 @@ export const evaluate = Command.make("evaluate", {
       const segmenter = yield* Segmenter
       const violations = yield* Evaluator.evaluate({
         agent: args.agent,
+        fix: args.fix,
         budget: args.budget,
         threshold: args.threshold,
         traits: traitResolver.resolveTraits(args.traitsNames),

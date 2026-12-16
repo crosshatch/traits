@@ -10,6 +10,7 @@ import type { AgentConfig } from "../TraitsConfig/AgentConfig.ts"
 
 export interface EvaluatorInput {
   readonly agent: AgentConfig | undefined
+  readonly fix: boolean
   readonly budget: number | undefined
   readonly threshold: Threshold | undefined
   readonly traits: Stream.Stream<Trait.Trait, ResolveTraitError>
