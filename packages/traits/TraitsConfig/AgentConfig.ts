@@ -5,7 +5,8 @@ import { isNonBlankPattern } from "../schema/checks.ts"
 export type AgentPreset = typeof AgentPreset.Type
 export const AgentPreset = S.Literals(["opencode", "claude", "codex"])
 
-export type AgentPermission = "read" | "edit"
+export type AgentPermission = typeof AgentPermission.Type
+export const AgentPermission = S.Literals(["read", "edit"])
 
 const CustomAgent = S.Struct({
   /** The agent executable or wrapper script to run from the project root. */
@@ -37,12 +38,10 @@ const CustomAgent = S.Struct({
   description: "A non-interactive agent that accepts a task prompt and writes its reply to standard output."
 })
 
-export type AgentCommand = Omit<typeof CustomAgent.Type, "read" | "edit">
-
 export type AgentConfig = typeof AgentConfig.Type
 export const AgentConfig = S.Union([AgentPreset, CustomAgent])
 
-const presets: Record<AgentPreset, typeof CustomAgent.Type> = {
+export const presets: Record<AgentPreset, typeof CustomAgent.Type> = {
   opencode: {
     command: "opencode",
     args: ["run"],
@@ -62,18 +61,3 @@ const presets: Record<AgentPreset, typeof CustomAgent.Type> = {
     edit: ["--sandbox", "workspace-write", "-"]
   }
 }
-
-export class AgentEditUnsupported extends S.TaggedError<AgentEditUnsupported>()("AgentEditUnsupported", {
-  command: S.String
-}) {
-  override get message() {
-    return `Agent "${this.command}" does not support --fix. Configure its edit arguments to enable editing.`
-  }
-}
-
-export const resolve = Effect.fn("AgentConfig.resolve")(function* (agent: AgentConfig, permission: AgentPermission) {
-  const { read, edit, ...shared } = typeof agent === "string" ? presets[agent] : agent
-  const args = permission === "read" ? read : edit
-  if (args === undefined) return yield* AgentEditUnsupported.make({ command: shared.command })
-  return { ...shared, args: [...shared.args, ...args] } satisfies AgentCommand
-})
