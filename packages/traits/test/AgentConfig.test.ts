@@ -43,7 +43,6 @@ describe("agent configuration", () => {
   it.effect("accepts a preset in the project configuration", () =>
     Effect.gen(function* () {
       const config = yield* S.decodeEffect(TraitsConfig.TraitsConfig)({
-        version: "1.0.0",
         models: { decision: "openai/example" },
         agent: "claude"
       })

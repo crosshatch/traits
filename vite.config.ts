@@ -165,6 +165,7 @@ export default defineConfig({
         options: { printWidth: 80 }
       }
     ],
+    printWidth: 120,
     proseWrap: "always",
     semi: false,
     sortImports: {},

@@ -41,7 +41,7 @@ export const layer = Layer.effect(
       }
       root = parent
     }
-    const listed = yield* GitRun.run(root, ["worktree", "list", "--porcelain"]).pipe(Effect.option)
+    const listed = yield* GitRun.run(["worktree", "list", "--porcelain"]).pipe(Effect.option)
     const main = Option.map(listed, (stdout) => {
       const [first, second] = pipe(stdout, String.split("\n"))
       return first === undefined || second === "bare" || !pipe(first, String.startsWith("worktree "))

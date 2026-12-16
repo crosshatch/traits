@@ -3,7 +3,7 @@ import { Duration, Effect, Schema as S } from "effect"
 import { isNonBlankPattern } from "../schema/checks.ts"
 
 export type AgentPreset = typeof AgentPreset.Type
-export const AgentPreset = S.Literals(["opencode", "claude", "codex"])
+export const AgentPreset = S.Literals(["opencode", "claude", "codex", "grok", "copilot"])
 
 export type AgentPermission = typeof AgentPermission.Type
 export const AgentPermission = S.Literals(["read", "edit"])
@@ -59,5 +59,17 @@ export const agentPresets: Record<AgentPreset, typeof CustomAgent.Type> = {
     args: ["exec"],
     read: ["--sandbox", "read-only", "-"],
     edit: ["--sandbox", "workspace-write", "-"]
+  },
+  grok: {
+    command: "grok",
+    args: ["--single", "--deny", "mcp__*"],
+    read: ["--tools", "Read,Glob,Grep"],
+    edit: ["--tools", "Read,Glob,Grep,Edit,Write", "--permission-mode", "acceptEdits"]
+  },
+  copilot: {
+    command: "copilot",
+    args: ["--silent", "--no-ask-user", "--disable-builtin-mcps"],
+    read: ["--deny-tool=write"],
+    edit: ["--allow-tool=write"]
   }
 }

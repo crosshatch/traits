@@ -1,0 +1,124 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Traits configuration",
+  "type": "object",
+  "properties": {
+    "models": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "type": "string",
+          "pattern": "^(?:openai|openrouter|cloudflare)\\/[\\s\\S]*?$"
+        }
+      },
+      "required": ["decision"],
+      "additionalProperties": true
+    },
+    "agent": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": ["opencode", "claude", "codex", "grok", "copilot"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": "string",
+              "pattern": "\\S",
+              "allOf": [
+                {
+                  "description": "The agent executable or wrapper script to run from the project root."
+                }
+              ]
+            },
+            "args": {
+              "type": "array",
+              "allOf": [
+                {
+                  "description": "Shared arguments followed by the arguments for the requested permission. The prompt goes to standard input unless a standalone {prompt} argument takes its place."
+                }
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "timeout": {
+              "type": "string"
+            },
+            "read": {
+              "type": "array",
+              "allOf": [
+                {
+                  "description": "Arguments for gathering context without editing files. Omit to use only the shared arguments."
+                }
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "edit": {
+              "type": "array",
+              "allOf": [
+                {
+                  "description": "Arguments for fixing violations. Use [] if the shared arguments suffice. Omit to disable editing."
+                }
+              ],
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": ["command"],
+          "additionalProperties": true,
+          "description": "A non-interactive agent that accepts a task prompt and writes its reply to standard output."
+        }
+      ],
+      "allOf": [
+        {
+          "description": "The agent for preludes and edits. Choose opencode, claude, codex, grok, copilot, or a custom command."
+        }
+      ]
+    },
+    "whitelist": {
+      "type": "array",
+      "allOf": [
+        {
+          "description": "Project-relative globs for files to select even though the default selection leaves them out, such as the files of a Git submodule. By default the files Git tracks or would track in this repository are selected, which leaves out the contents of submodules."
+        }
+      ],
+      "items": {
+        "type": "string",
+        "pattern": "\\S",
+        "maxLength": 500,
+        "description": "A glob pattern for /-separated paths relative to some directory, such as **/*.{ts,tsx}: * matches within one name, ? one character, [abc] one of a set, ** any number of whole directories, and {a,b} either alternative. Names starting with . are matched like any other, and malformed syntax matches literally."
+      }
+    },
+    "exclude": {
+      "type": "array",
+      "allOf": [
+        {
+          "description": "Project-relative globs for files to skip. These win over whitelist and apply regardless of gitignore settings."
+        }
+      ],
+      "items": {
+        "type": "string",
+        "pattern": "\\S",
+        "maxLength": 500,
+        "description": "A glob pattern for /-separated paths relative to some directory, such as **/*.{ts,tsx}: * matches within one name, ? one character, [abc] one of a set, ** any number of whole directories, and {a,b} either alternative. Names starting with . are matched like any other, and malformed syntax matches literally."
+      }
+    },
+    "gitignore": {
+      "type": "boolean",
+      "allOf": [
+        {
+          "description": "Whether to leave out files that .gitignore rules ignore, unless whitelist selects them. Defaults to true."
+        }
+      ]
+    }
+  },
+  "required": ["models"],
+  "additionalProperties": true,
+  "description": "Project configuration for Traits, stored in traits.json by default.",
+  "definitions": {}
+}

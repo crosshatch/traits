@@ -3,10 +3,10 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { GitError } from "./GitError.ts"
 
-/** Runs git in a directory with the arguments given, and gives what it wrote to stdout. Fails when it exits other than cleanly. */
-export const run = Effect.fnUntraced(function* (cwd: string, args: ReadonlyArray<string>) {
+/** Runs git with the arguments given, and gives what it wrote to stdout. Fails when it exits other than cleanly. It runs in the current directory, from which Git finds the repository itself. */
+export const run = Effect.fnUntraced(function* (args: ReadonlyArray<string>) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-  const handle = yield* spawner.spawn(ChildProcess.make("git", args, { cwd }))
+  const handle = yield* spawner.spawn(ChildProcess.make("git", args))
   const { stdout, stderr, exitCode } = yield* Effect.all(
     {
       stdout: handle.stdout.pipe(Stream.decodeText, Stream.mkString),

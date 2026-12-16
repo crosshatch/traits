@@ -18,6 +18,7 @@
     "dist/**/*.js.map",
     "dist/package.json",
     "docs/**/*.md",
+    "traits.schema.json",
     "!/test/**",
     "!dist/test/**"
   ],

@@ -25,25 +25,35 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec effect-tsgo vp check
-      - run: pnpm build
+      - if: ${{ !cancelled() }}
+        run: pnpm build
 
-  latest-effect:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 10
+  codegen:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 5
     permissions:
       contents: read
+    env:
+      # The branch to push a regenerated schema to: the pull request's own, unless it comes from a fork, which gets no
+      # secrets. Empty otherwise, and then the job only checks.
+      PUSH_TO: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref || '' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The branch itself, not its merge with the base, so that a commit can be pushed onto it.
+          ref: ${{ env.PUSH_TO }}
+          # A push made with the workflow's own token would not start the checks again.
+          token: ${{ env.PUSH_TO && secrets.MADHATCHER_PAT || github.token }}
+      - run: |
+          git config user.name "madhatcher"
+          git config user.email "144481279+madhatcher@users.noreply.github.com"
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
           cache: pnpm
-      - run: pnpm update -r effect "@effect/*"
-      - run: pnpm run prepare
-      - run: pnpm ls -r --depth 0 effect @effect/platform-node
-      - run: pnpm exec effect-tsgo vp check --no-fmt
-      - run: pnpm test
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm tasks codegen
 
   test:
     strategy:
