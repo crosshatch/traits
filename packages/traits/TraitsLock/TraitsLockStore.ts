@@ -3,6 +3,7 @@ import { Context, Effect, FileSystem, Layer, Path, type PlatformError, type Sche
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as AtomicFile from "../util/AtomicFile.ts"
 import * as JsonString from "../util/JsonString.ts"
+import { Mutex, type MutexError } from "../util/Mutex.ts"
 import { empty, TraitsLock } from "./TraitsLock.ts"
 
 /** Where the lock is kept between runs. */
@@ -11,7 +12,10 @@ export class TraitsLockStore extends Context.Service<
   {
     /** The saved lock, or an empty one when nothing has been saved yet. */
     readonly read: Effect.Effect<TraitsLock, PlatformError.PlatformError | S.SchemaError>
-    readonly write: (lock: TraitsLock) => Effect.Effect<void, PlatformError.PlatformError | S.SchemaError>
+    /** Replaces the saved lock with what the function makes of it. Concurrent updates run one at a time, each seeing the one before it. */
+    readonly update: (
+      f: (lock: TraitsLock) => TraitsLock
+    ) => Effect.Effect<void, PlatformError.PlatformError | S.SchemaError | MutexError>
   }
 >()("traits/TraitsLock/TraitsLockStore") {}
 
@@ -24,18 +28,24 @@ export const layer = Layer.effect(
     const { root } = yield* GitRoot
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
+    const mutex = yield* Mutex
+    const decode = (content: string | undefined) =>
+      content === undefined ? Effect.succeed(empty) : JsonString.decode(TraitsLock)(content)
     const read = fs.readFileString(path.join(root, filename)).pipe(
-      Effect.flatMap(JsonString.decode(TraitsLock)),
-      Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(empty)),
+      Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined),
+      Effect.flatMap(decode),
       Effect.withSpan("TraitsLockStore.read")
     )
-    const write = Effect.fn("TraitsLockStore.write")(function* (lock: TraitsLock) {
-      const content = yield* JsonString.encode(TraitsLock)(lock)
-      yield* AtomicFile.write(
+    const update = Effect.fn("TraitsLockStore.update")(function* (f: (lock: TraitsLock) => TraitsLock) {
+      yield* AtomicFile.update(
         root,
         filename
-      )(content).pipe(Effect.provideService(FileSystem.FileSystem, fs), Effect.provideService(Path.Path, path))
+      )((content) => decode(content).pipe(Effect.map(f), Effect.flatMap(JsonString.encode(TraitsLock)))).pipe(
+        Effect.provideService(FileSystem.FileSystem, fs),
+        Effect.provideService(Path.Path, path),
+        Effect.provideService(Mutex, mutex)
+      )
     })
-    return { read, write }
+    return { read, update }
   })
 )

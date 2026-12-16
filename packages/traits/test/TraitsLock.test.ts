@@ -1,10 +1,12 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { Effect, Exit, FileSystem, Layer, Path, Schema as S } from "effect"
+import { Digest as CryptoDigest } from "effect/crypto"
 
 import { Evaluation } from "../Evaluation/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as TraitsLock from "../TraitsLock/index.ts"
+import * as Mutex from "../util/Mutex.ts"
 
 const digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 const changed = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
@@ -31,21 +33,24 @@ const accepts = (schema: Parameters<typeof S.decodeUnknownExit>[0]) => {
   return (value: unknown) => Exit.isSuccess(decode(value))
 }
 
-layer(NodeServices.layer)("TraitsLock", (it) => {
+layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitsLock", (it) => {
   it.effect("reads and atomically writes the workspace lock independently of the working directory", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const root = yield* fs.makeTempDirectoryScoped()
-      const workspace = TraitsLock.layer.pipe(Layer.provide(Layer.succeed(GitRoot, { root, main: undefined })))
+      const workspace = TraitsLock.layer.pipe(
+        Layer.provide(Mutex.layer(root)),
+        Layer.provide(Layer.succeed(GitRoot, { root, main: undefined }))
+      )
       yield* Effect.gen(function* () {
         const store = yield* TraitsLock.TraitsLockStore
         const empty = yield* store.read
         assert.deepEqual<unknown>(empty, TraitsLock.empty)
         const lock = yield* S.decodeEffect(TraitsLock.TraitsLock)(original)
-        yield* store.write(lock)
+        yield* store.update(() => lock)
         const entries = yield* fs.readDirectory(root)
-        assert.deepEqual<unknown>(entries, ["traits.lock"])
+        assert.sameMembers(entries, [".traits", "traits.lock"])
         const saved = yield* store.read
         assert.deepEqual<unknown>(saved, lock)
         yield* fs.writeFileString(

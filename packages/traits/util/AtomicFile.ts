@@ -1,5 +1,7 @@
 import { Effect, FileSystem, Path, PlatformError } from "effect"
 
+import { Mutex } from "./Mutex.ts"
+
 /** Create exclusively if absent, or atomically replace a regular file while preserving its mode. */
 export const write = (directory: string, filename: string) =>
   Effect.fn("AtomicFile.write")(function* (content: string) {
@@ -30,3 +32,24 @@ export const write = (directory: string, filename: string) =>
     yield* fs.chmod(staged, stat.mode)
     yield* fs.rename(staged, target)
   }, Effect.scoped)
+
+/**
+ * Replace the file with what the function makes of its content, which is undefined when the file is absent. The file is
+ * locked from the read to the write, so concurrent updates run one at a time and each sees the one before it.
+ */
+export const update = (directory: string, filename: string) =>
+  Effect.fn("AtomicFile.update")(function* <E, R>(f: (content: string | undefined) => Effect.Effect<string, E, R>) {
+    const mutex = yield* Mutex
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const target = path.join(directory, filename)
+    const parent = yield* fs.realPath(path.dirname(target))
+    return yield* Effect.gen(function* () {
+      const current = yield* fs
+        .readFileString(target)
+        .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined))
+      const next = yield* f(current)
+      yield* write(directory, filename)(next)
+      return next
+    }).pipe(mutex.withLock(path.join(parent, path.basename(target))))
+  })

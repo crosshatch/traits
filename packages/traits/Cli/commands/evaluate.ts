@@ -7,6 +7,7 @@ import { InputResolver } from "../../Input/index.ts"
 import * as Report from "../../Report/index.ts"
 import { TraitResolver } from "../../Trait/index.ts"
 import * as TraitsLock from "../../TraitsLock/index.ts"
+import * as Mutex from "../../util/Mutex.ts"
 import { agent, base, budget, config, dotenv, fix, threshold, traitsNames, paths } from "../Flags.ts"
 
 /** The report has already been printed. This carries the exit code for a run that found violations. */
@@ -50,14 +51,24 @@ export const evaluate = Command.make("evaluate", {
           traits: traitResolver.resolveTraits(args.traitsNames),
           inputs: inputResolver.resolveInputs(args.paths)
         })
-        yield* store.write(TraitsLock.merge(lock, evaluation))
+        yield* store.update((current) => TraitsLock.merge(current, evaluation))
         const report = Report.fromEvaluation(evaluation)
         if (report !== undefined) {
           yield* Console.log(Report.render(report))
           return yield* Report.hasIncomplete(report) ? IncompleteEvaluation.make({}) : ViolationsFound.make({})
         }
       },
-      Effect.provide(TraitsLock.layer.pipe(Layer.provide(GitRoot.layer)))
+      Effect.provide(
+        TraitsLock.layer.pipe(
+          Layer.provide(
+            GitRoot.GitRoot.pipe(
+              Effect.map(({ root }) => Mutex.layer(root)),
+              Layer.unwrap
+            )
+          ),
+          Layer.provide(GitRoot.layer)
+        )
+      )
     )
   )
 )
