@@ -225,8 +225,8 @@ it.effect(
           stdout: "ignore",
           stderr: "ignore",
           extendEnv: true,
-          // pnpm sets this for processes it starts, such as `pnpm exec traits`.
-          env: { pnpm_config_verify_deps_before_run: "false" }
+          // pnpm sets this for processes it starts, such as `pnpm exec traits`; Windows ignores its casing.
+          env: { PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN: "false" }
         })
       )
       expect(exitCode).toBe(0)

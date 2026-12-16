@@ -2,7 +2,7 @@
 // traits-ignore-file effect-utilities-with-native-behavior-exceptions: Effect utilities are unavailable until this launcher installs dependencies.
 // traits-ignore-file effect-platform-services: Native Node APIs must install project dependencies before Effect platform services are available.
 // traits-ignore-file effect-based-exception-handling: Dependency installation must finish before Effect error-handling APIs are available.
-/* oxlint-disable effecttsgo/prefer-effect-array, effecttsgo/prefer-effect-string -- Effect is unavailable until this launcher installs dependencies. */
+/* oxlint-disable effecttsgo/prefer-effect-array, effecttsgo/prefer-effect-record, effecttsgo/prefer-effect-string -- Effect is unavailable until this launcher installs dependencies. */
 import { spawn, spawnSync } from "node:child_process"
 import { once } from "node:events"
 import { existsSync, readFileSync } from "node:fs"
@@ -52,11 +52,15 @@ const isPrepared = () => {
   })
   // Earlier versions ignore the setting and would report every checkout as prepared.
   if (version.status !== 0 || !(Number.parseInt(version.stdout, 10) >= 10)) return false
+  // pnpm disables the check for processes it starts, and pnpm 12 prefers that variable over the flag. Windows names
+  // are case-insensitive, so remove every casing: Node would otherwise keep only one, not necessarily ours.
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter((entry) => entry[0].toLowerCase() !== "pnpm_config_verify_deps_before_run")
+  )
   const check = spawnSync(
     ...shellCommand("pnpm", ["--config.verify-deps-before-run=error", "exec", "node", "-e", "0"]),
     {
-      // pnpm disables the check for processes it starts, and pnpm 12 prefers that variable over the flag.
-      env: { ...process.env, pnpm_config_verify_deps_before_run: "error" },
+      env: { ...env, pnpm_config_verify_deps_before_run: "error" },
       stdio: "ignore"
     }
   )
