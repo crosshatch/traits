@@ -35,6 +35,8 @@
     "@effect/ai-openai": "catalog:",
     "@effect/ai-openai-compat": "catalog:",
     "@effect/ai-openrouter": "catalog:",
+    "gpt-tokenizer": "catalog:",
+    "oxc-parser": "catalog:",
     "yaml": "catalog:"
   },
   "devDependencies": {

@@ -1,0 +1,58 @@
+import { Effect, Stream, String } from "effect"
+
+import type { Input } from "../../Input.ts"
+import { Offset } from "../../schema/Offset.ts"
+import type { Segment } from "../Segment.ts"
+import { SegmentationPolicy } from "../SegmentationPolicy.ts"
+import type { SegmentError } from "../SegmentError.ts"
+import { TokenCounter } from "../TokenCounter.ts"
+import { makeSplitter } from "./makeSplitter.ts"
+
+export type SegmentStream = Stream.Stream<Segment, SegmentError>
+
+type Boundaries = (fits: (text: string) => boolean) => Iterable<number>
+
+/** Each offset starts a new unit. The first unit always starts at zero. */
+export const fromOffsets = Effect.fnUntraced(function* (input: Input, boundaries: Boundaries) {
+  const policy = yield* SegmentationPolicy
+  const counter = yield* TokenCounter
+  const offsets = boundaries((text) => counter.fits(text, policy.maxTokens))
+  return Stream.fromIteratorSucceed(segments(input, offsets, makeSplitter(input.content, policy, counter)), 1)
+}, Stream.unwrap)
+
+export const fromInput = (input: Input) => fromOffsets(input, () => [])
+
+export const fromLines = (input: Input, matches: (line: string, index: number) => boolean) =>
+  fromOffsets(input, function* () {
+    let offset = 0
+    let index = 0
+    for (const line of String.linesWithSeparators(input.content)) {
+      if (matches(String.replace(line, /(?:\r\n?|\n)$/u, ""), index++)) yield offset
+      offset += line.length
+    }
+  })
+
+export const fromPattern = (input: Input, pattern: RegExp) => fromLines(input, (line) => pattern.test(line))
+
+function* segments(
+  input: Input,
+  boundaries: Iterable<number>,
+  split: ReturnType<typeof makeSplitter>
+): Generator<Segment> {
+  const { length } = input.content
+
+  function* emit(from: number, to: number): Generator<Segment> {
+    for (const [start, end] of split(from, to))
+      yield start === 0 && end === length
+        ? { input }
+        : { input, offsets: { start: Offset.make(start), end: Offset.make(end) } }
+  }
+
+  let start = 0
+  for (const next of boundaries) {
+    if (next <= start || next >= length) continue
+    yield* emit(start, next)
+    start = next
+  }
+  yield* emit(start, length)
+}

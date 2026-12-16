@@ -18,7 +18,7 @@ export const RegexPattern = S.String.check(
   S.isMaxLength(500),
   S.makeFilter(compiles, { message: "Expected a valid regular expression" })
 )
-  .pipe(S.brand("traits/util/RegexPattern"))
+  .pipe(S.brand("traits/schema/RegexPattern"))
   .annotate({
     description:
       'A regular expression (JavaScript syntax, Unicode mode) that matches anywhere in some text, such as console\\.log\\( or ^import .* from "effect". It is case-sensitive, and ^ and $ match at the start and end of each line; . does not match a line break, so use [\\s\\S] to span lines.'

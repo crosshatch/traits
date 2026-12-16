@@ -4,7 +4,7 @@ import { isNonBlankPattern } from "./checks.ts"
 
 export type GlobPattern = typeof GlobPattern.Type
 export const GlobPattern = S.String.check(isNonBlankPattern, S.isMaxLength(500))
-  .pipe(S.brand("traits/util/GlobPattern"))
+  .pipe(S.brand("traits/schema/GlobPattern"))
   .annotate({
     description:
       "A glob pattern for /-separated paths relative to some directory, such as **/*.{ts,tsx}: * matches within one name, ? one character, [abc] one of a set, ** any number of whole directories, and {a,b} either alternative. Names starting with . are matched like any other, and malformed syntax matches literally."

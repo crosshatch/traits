@@ -1,24 +1,10 @@
-import { Schema as S, Context, type Stream, Cause } from "effect"
-import { CliError } from "effect/cli"
+import { Context } from "effect"
 
-import type { Input } from "../Input.ts"
-import type { Segment } from "./Segment.ts"
+import type { SegmentStreamFactory } from "./SegmentStreamFactory.ts"
 
 export class Segmenter extends Context.Service<
   Segmenter,
   {
-    readonly segment: (input: Input) => Stream.Stream<Segment, SegmentError>
+    readonly segment: SegmentStreamFactory
   }
 >()("traits/Segmentation/Segmenter") {}
-
-export class SegmentError extends S.TaggedError<SegmentError>()("SegmentError", {
-  path: S.String,
-  cause: S.Defect()
-}) {
-  override get message() {
-    return `${this.path} could not be segmented.`
-  }
-  override get [CliError.userMessage]() {
-    return `${this.message} ${Cause.pretty(Cause.die(this.cause))}`
-  }
-}
