@@ -2,7 +2,7 @@ import { Cause, Effect, pipe, Schema as S, String } from "effect"
 import { CliError } from "effect/cli"
 import * as Yaml from "yaml"
 
-import { Position } from "./Position.ts"
+const Position = S.Int.check(S.isGreaterThan(0)).pipe(S.optional)
 
 export class MissingFrontmatterError extends S.TaggedError<MissingFrontmatterError>()("MissingFrontmatterError", {
   path: S.String

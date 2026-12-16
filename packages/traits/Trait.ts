@@ -1,9 +1,9 @@
 import { Schema as S, Struct } from "effect"
 
 import { isKebabCasePattern, isNonBlankPattern } from "./schema/checks.ts"
+import { GlobPatterns } from "./schema/GlobPatterns.ts"
+import { RegexPatterns } from "./schema/RegexPatterns.ts"
 import { RevisionReason } from "./schema/RevisionReason.ts"
-import { GlobPatterns } from "./util/GlobPatterns.ts"
-import { RegexPatterns } from "./util/RegexPatterns.ts"
 
 export type TraitName = typeof TraitName.Type
 export const TraitName = S.String.check(isKebabCasePattern).pipe(S.brand("traits/Trait/TraitName")).annotate({

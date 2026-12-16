@@ -1,6 +1,6 @@
 import { Array, Glob, Schema as S } from "effect"
 
-import { isNonBlankPattern } from "../schema/checks.ts"
+import { isNonBlankPattern } from "./checks.ts"
 
 export type GlobPattern = typeof GlobPattern.Type
 export const GlobPattern = S.String.check(isNonBlankPattern, S.isMaxLength(500))

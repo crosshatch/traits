@@ -1,4 +1,4 @@
-import { Effect, Schema as S } from "effect"
+import { Effect, pipe, Schema as S } from "effect"
 import { Digest as CryptoDigest } from "effect/crypto"
 
 import * as JsonString from "./JsonString.ts"
@@ -14,12 +14,10 @@ export const Digest = S.String.check(
     description: "The SHA-256 digest of a value's canonical JSON, as 64 lowercase hexadecimal characters."
   })
 
-export const digest = <T extends S.Constraint & { readonly EncodingServices: never }>(schema: T) => {
-  const encode = JsonString.encode(schema)
-  return Effect.fn("Digest.digest")(function* (value: T["Type"]) {
+export const digest = <T extends S.Constraint & { readonly EncodingServices: never }>(schema: T) =>
+  Effect.fn("Digest.digest")(function* (value: T["Type"]) {
     const crypto = yield* CryptoDigest.Digest
-    const json = yield* encode(value)
+    const json = yield* pipe(value, JsonString.encode(schema))
     const hex = yield* crypto.digestHex(CryptoDigest.sha256, new TextEncoder().encode(json))
     return Digest.make(hex)
   })
-}

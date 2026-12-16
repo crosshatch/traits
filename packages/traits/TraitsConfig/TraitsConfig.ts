@@ -1,8 +1,8 @@
 import { Effect, Schema as S } from "effect"
 
+import { GlobPattern } from "../schema/GlobPatterns.ts"
 import { AgentConfig } from "./AgentConfig.ts"
 import { ModelConfig } from "./ModelConfig.ts"
-import { GlobPattern } from "../util/GlobPatterns.ts"
 
 export type TraitsConfig = typeof TraitsConfig.Type
 export const TraitsConfig = S.Struct({
