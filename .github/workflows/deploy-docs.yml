@@ -42,4 +42,5 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           PULL_REQUEST: ${{ github.event_name == 'pull_request' && github.event.number || '' }}
           STAGE: ${{ github.event_name == 'pull_request' && format('staging-{0}', github.event.number) || 'prod' }}
+        working-directory: traits.sh
         run: pnpm exec alchemy "$ACTION" --stage "$STAGE" --yes
