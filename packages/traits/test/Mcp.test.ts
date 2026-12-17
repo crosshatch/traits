@@ -1,8 +1,9 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Array, Effect, FileSystem, Layer, Path, Schema as S, Stream } from "effect"
+import { Array, ConfigProvider, Effect, FileSystem, Layer, Path, Schema as S, Stream } from "effect"
 import { McpProtocol, McpTest } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
+import { FetchHttpClient } from "effect/http"
 
 import { GitRoot } from "../Git/GitRoot.ts"
 import { Input, InputResolver } from "../Input/index.ts"
@@ -28,7 +29,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           Layer.succeed(Trait.TraitResolver, { traits: Stream.make(trait) }),
           Layer.succeed(InputResolver, { inputs: Stream.make(input) }),
           Layer.succeed(Mcp.BudgetInit.BudgetInit, Effect.succeed(1)),
-          TraitsLock.layer.pipe(Layer.provide(Mutex.layer(root)))
+          FetchHttpClient.layer,
+          ConfigProvider.layer(ConfigProvider.fromUnknown({ OPENAI_API_KEY: "key" })),
+          TraitsLock.layerFromFs.pipe(Layer.provide(Mutex.layer(root)))
         ).pipe(Layer.provideMerge(Layer.succeed(GitRoot, { root, main: undefined })))
       )
       const client = yield* McpTest.makeClient(Mcp.registrations, {

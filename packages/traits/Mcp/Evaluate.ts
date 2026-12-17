@@ -1,6 +1,7 @@
 import { Effect, FileSystem, Path, Schema as S, String } from "effect"
 import { McpSchema, Tool, Toolkit } from "effect/ai"
 import { Digest } from "effect/crypto"
+import { HttpClient } from "effect/http"
 
 import * as Evaluation from "../Evaluation/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
@@ -36,6 +37,7 @@ export const Evaluate = Tool.make("evaluate", {
     FileSystem.FileSystem,
     Path.Path,
     Digest.Digest,
+    HttpClient.HttpClient,
     BudgetInit,
     McpSchema.McpServerClient
   ]
@@ -48,10 +50,9 @@ export const toolkit = Toolkit.make(Evaluate)
 
 export const layer = toolkit.toLayer({
   evaluate: Effect.fn("Mcp.evaluate", { root: true })(function* () {
-    yield* Preflight.run
     const budget = yield* yield* BudgetInit
     const evaluation = yield* Evaluation.evaluate({ budget })
     const report = Report.fromEvaluation(evaluation)
     return report === undefined ? {} : { report }
-  })
+  }, Effect.provide(Preflight.layer))
 })

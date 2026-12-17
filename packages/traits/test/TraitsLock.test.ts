@@ -39,7 +39,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitsLo
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const root = yield* fs.makeTempDirectoryScoped()
-      const workspace = TraitsLock.layer.pipe(
+      const workspace = TraitsLock.layerFromFs.pipe(
         Layer.provide(Mutex.layer(root)),
         Layer.provide(Layer.succeed(GitRoot, { root, main: undefined }))
       )

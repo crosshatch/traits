@@ -33,7 +33,6 @@ export const evaluate = Command.make("evaluate", {
   Command.withHandler(
     Effect.fnUntraced(
       function* (args) {
-        yield* Preflight.run
         const evaluation = yield* Evaluation.evaluate({ budget: args.budget })
         const report = Report.fromEvaluation(evaluation)
         if (report !== undefined) {
@@ -41,8 +40,9 @@ export const evaluate = Command.make("evaluate", {
           return yield* Report.hasIncomplete(report) ? IncompleteEvaluation.make({}) : ViolationsFound.make({})
         }
       },
+      Effect.provide(Preflight.layer),
       Effect.provide(
-        TraitsLock.layer.pipe(
+        TraitsLock.layerFromFs.pipe(
           Layer.provide(
             GitRoot.GitRoot.pipe(
               Effect.map(({ root }) => Mutex.layer(root)),

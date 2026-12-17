@@ -1,11 +1,10 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, describe, it, layer } from "@effect/vitest"
-import { Array, Effect, Exit, FileSystem, Layer, Path, Ref, Schema as S, Stream, String } from "effect"
+import { Array, Effect, Exit, Layer, Ref, Schema as S, Stream, String } from "effect"
 import { Digest as CryptoDigest } from "effect/crypto"
 
 import * as Evaluation from "../Evaluation/index.ts"
 import { makeExclusionCheck } from "../Evaluation/makeExclusionCheck.ts"
-import { GitRoot } from "../Git/GitRoot.ts"
 import { Input, InputResolver } from "../Input/index.ts"
 import { Threshold } from "../schema/Threshold.ts"
 import { WorkspacePath } from "../schema/WorkspacePath.ts"
@@ -120,15 +119,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         { path: "b.ts", content: "other" },
         { path: "c.md", content: "target" }
       ])
-      const fs = yield* FileSystem.FileSystem
-      const path = yield* Path.Path
-      const root = yield* fs.makeTempDirectoryScoped()
-      yield* fs.writeFileString(path.join(root, "traits.json"), `{"models":{"decision":"openai/gpt"}}`)
       const saved = yield* Ref.make(TraitsLock.empty)
       const evaluate = Evaluation.evaluate({}).pipe(
         Effect.provideService(Trait.TraitResolver, { traits: Stream.make(resolved, advisory) }),
         Effect.provideService(InputResolver, { inputs: Stream.fromIterable(inputs) }),
-        Effect.provideService(GitRoot, { root, main: undefined }),
         Effect.provideService(TraitsLock.TraitsLockStore, {
           read: Ref.get(saved),
           update: (f) => Ref.update(saved, f)

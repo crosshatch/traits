@@ -1,14 +1,16 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Array, Effect, FileSystem, Layer, Path } from "effect"
+import { Array, ConfigProvider, Effect, FileSystem, Layer, Path } from "effect"
 import { Digest as CryptoDigest } from "effect/crypto"
+import { FetchHttpClient } from "effect/http"
 
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as Preflight from "../Preflight/index.ts"
+import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as TraitsLock from "../TraitsLock/index.ts"
 import * as Mutex from "../util/Mutex.ts"
 
-layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Preflight", (it) => {
+layer(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer, CryptoDigest.layerWebCrypto))("Preflight", (it) => {
   it.effect("reports every reason the setup is unusable, and passes once each is corrected", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
@@ -16,15 +18,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prefligh
       const root = yield* fs.makeTempDirectoryScoped()
       const config = path.join(root, "traits.json")
       const lock = path.join(root, "traits.lock")
-      const run = Preflight.run.pipe(
-        Effect.provide(
-          TraitsLock.layer.pipe(
-            Layer.provide(Mutex.layer(root)),
-            Layer.provideMerge(Layer.succeed(GitRoot, { root, main: undefined }))
-          )
-        )
+      const setup = TraitsLock.layerFromFs.pipe(
+        Layer.provide(Mutex.layer(root)),
+        Layer.provideMerge(Layer.succeed(GitRoot, { root, main: undefined }))
       )
-      const failure = run.pipe(Effect.catchTag("PlatformError", Effect.die), Effect.flip)
+      const run = Preflight.run.pipe(Effect.provide(setup))
+      const environment = (variables: Record<string, string>) =>
+        Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(variables)))
+      const failure = run.pipe(Effect.catchTag("PlatformError", Effect.die), Effect.flip, environment({}))
       const tags = (error: Preflight.PreflightError) => Array.map(error.reasons, ({ _tag }) => _tag)
 
       yield* fs.writeFileString(lock, "<<<<<<< HEAD")
@@ -40,7 +41,16 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prefligh
 
       yield* fs.writeFileString(config, `{"$schema":"./traits.schema.json","models":{"decision":"openai/gpt"}}`)
       yield* fs.remove(lock)
-      yield* run
+      const unauthenticated = yield* failure
+      assert.deepEqual(tags(unauthenticated), ["CredentialsMissing"])
+      assert.include(unauthenticated.message, "OPENAI_API_KEY")
+
+      const checked = yield* Effect.service(TraitsConfig.CurrentTraitsConfig).pipe(
+        Effect.provide(Preflight.layer),
+        Effect.provide(setup),
+        environment({ OPENAI_API_KEY: "key" })
+      )
+      assert.deepEqual(checked.models.decision, { provider: "openai", model: "gpt" })
     })
   )
 })

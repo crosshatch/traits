@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Path, Schema as S } from "effect"
+import { Context, Effect, FileSystem, Path, Schema as S } from "effect"
 
 import { GitRoot } from "../Git/GitRoot.ts"
 import { GlobPattern } from "../schema/GlobPatterns.ts"
@@ -51,6 +51,11 @@ export const TraitsConfig = S.Struct({
       "Whether to leave out files that .gitignore rules ignore, unless whitelist selects them. Defaults to true."
   }).pipe(S.withDecodingDefaultKey(Effect.succeed(true)))
 }).annotate({ description: "Project configuration for Traits, stored in traits.json." })
+
+/** The configuration that preflight read and checked. */
+export class CurrentTraitsConfig extends Context.Service<CurrentTraitsConfig, TraitsConfig>()(
+  "traits/TraitsConfig/CurrentTraitsConfig"
+) {}
 
 export const filename = "traits.json"
 

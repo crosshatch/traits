@@ -7,6 +7,8 @@ export const PreflightErrorReason = S.TaggedUnion({
   ConfigMissing: { path: S.String },
   /** The configuration file is not JSON or does not decode as a Traits configuration. */
   ConfigInvalid: { path: S.String, cause: S.instanceOf(S.SchemaError) },
+  /** The environment lacks variables that the credentials of the configured decision model's provider are read from. */
+  CredentialsMissing: { path: S.String, provider: S.String, variables: S.Array(S.String) },
   /** The lock file is not JSON or does not decode as a Traits lock. */
   LockInvalid: { path: S.String, cause: S.instanceOf(S.SchemaError) }
 })

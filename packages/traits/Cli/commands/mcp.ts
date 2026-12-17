@@ -13,7 +13,7 @@ export const mcp = Command.make("mcp").pipe(
   Command.withHandler(() =>
     Mcp.layer.pipe(
       Layer.provide(
-        TraitsLock.layer.pipe(
+        TraitsLock.layerFromFs.pipe(
           Layer.provide(
             GitRoot.GitRoot.pipe(
               Effect.map(({ root }) => Mutex.layer(root)),

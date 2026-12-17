@@ -23,13 +23,12 @@ export class TraitsLockStore extends Context.Service<
 export const filename = "traits.lock"
 
 /** Keeps the lock in traits.lock at the workspace root. */
-export const layer = Layer.effect(
+export const layerFromFs = Layer.effect(
   TraitsLockStore,
   Effect.gen(function* () {
     const { root } = yield* GitRoot
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
-    const mutex = yield* Mutex
     const decode = (content: string | undefined) =>
       content === undefined ? Effect.succeed(empty) : JsonString.decode(TraitsLock)(content)
     const read = fs.readFileString(path.join(root, filename)).pipe(
@@ -37,16 +36,15 @@ export const layer = Layer.effect(
       Effect.flatMap(decode),
       Effect.withSpan("TraitsLockStore.read")
     )
+    const context = yield* Effect.context<FileSystem.FileSystem | Path.Path | Mutex>().pipe(
+      Effect.map(Context.pick(FileSystem.FileSystem, Path.Path, Mutex))
+    )
     const update = Effect.fn("TraitsLockStore.update")(function* (f: (lock: TraitsLock) => TraitsLock) {
       yield* AtomicFile.update(
         root,
         filename
-      )((content) => decode(content).pipe(Effect.map(f), Effect.flatMap(JsonString.encode(TraitsLock)))).pipe(
-        Effect.provideService(FileSystem.FileSystem, fs),
-        Effect.provideService(Path.Path, path),
-        Effect.provideService(Mutex, mutex)
-      )
-    })
+      )((content) => decode(content).pipe(Effect.map(f), Effect.flatMap(JsonString.encode(TraitsLock))))
+    }, Effect.provide(context))
     return { read, update }
   })
 )
