@@ -1,0 +1,23 @@
+import { Effect, Option, Schema as S, SemVer } from "effect"
+import { HttpClient, HttpClientResponse } from "effect/http"
+
+import PackageJson from "./package.json" with { type: "json" }
+
+/** The version of Traits that is running. */
+export const current = SemVer.parseUnsafe(PackageJson.version)
+
+/** The latest version of Traits published to npm. */
+export const latest = HttpClient.get(`https://registry.npmjs.org/${PackageJson.name}/latest`).pipe(
+  Effect.flatMap(HttpClientResponse.filterStatusOk),
+  Effect.flatMap(HttpClientResponse.schemaBodyJson(S.Struct({ version: S.SemVerFromString }))),
+  Effect.map(({ version }) => version),
+  Effect.withSpan("TraitsVersion.latest")
+)
+
+/** The version to update to, when npm has a later one than the one running. None when it has not, or when npm does not answer in time. */
+export const updateAvailable = latest.pipe(
+  Effect.timeoutOption("3 seconds"),
+  Effect.map(Option.filter((version) => SemVer.isGreaterThan(version, current))),
+  Effect.catch(() => Effect.succeed(Option.none<SemVer.SemVer>())),
+  Effect.withSpan("TraitsVersion.updateAvailable")
+)

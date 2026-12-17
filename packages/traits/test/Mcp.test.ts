@@ -3,14 +3,15 @@ import { assert, layer } from "@effect/vitest"
 import { Array, ConfigProvider, Effect, FileSystem, Layer, Path, Schema as S, Stream } from "effect"
 import { McpProtocol, McpTest } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
-import { FetchHttpClient } from "effect/http"
 
 import { GitRoot } from "../Git/GitRoot.ts"
 import { Input, InputResolver } from "../Input/index.ts"
 import * as Mcp from "../Mcp/index.ts"
+import PackageJson from "../package.json" with { type: "json" }
 import * as Trait from "../Trait/index.ts"
 import * as TraitsLock from "../TraitsLock/index.ts"
 import * as Mutex from "../util/Mutex.ts"
+import * as Registry from "./Registry.ts"
 
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (it) => {
   it.effect("lists evaluate, reports what needs attention, and returns setup failures as tool errors", () =>
@@ -29,7 +30,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           Layer.succeed(Trait.TraitResolver, { traits: Stream.make(trait) }),
           Layer.succeed(InputResolver, { inputs: Stream.make(input) }),
           Layer.succeed(Mcp.BudgetInit.BudgetInit, Effect.succeed(1)),
-          FetchHttpClient.layer,
+          Registry.layerLatest(PackageJson.version),
           ConfigProvider.layer(ConfigProvider.fromUnknown({ OPENAI_API_KEY: "key" })),
           TraitsLock.layerFromFs.pipe(Layer.provide(Mutex.layer(root)))
         ).pipe(Layer.provideMerge(Layer.succeed(GitRoot, { root, main: undefined })))
