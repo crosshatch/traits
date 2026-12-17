@@ -1,7 +1,8 @@
-import { Array, Config, Console, Effect, FileSystem, JsonSchema, Option, Path, Schema as S } from "effect"
+import { Array, Config, Console, Effect, FileSystem, Option, Path } from "effect"
 import { CliError, Command } from "effect/cli"
 import * as GitRun from "traits/Git/GitRun.ts"
 import { TraitsConfig } from "traits/TraitsConfig/index.ts"
+import * as JsonSchema from "traits/util/JsonSchema.ts"
 import { format } from "vite-plus/fmt"
 
 import config from "../vite.config.ts"
@@ -16,15 +17,9 @@ export const codegen = Command.make("codegen").pipe(
       const pushTo = yield* Config.NonEmptyString("PUSH_TO").pipe(Config.option)
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      const document = TraitsConfig.pipe(S.toJsonSchemaDocument, JsonSchema.toDocumentDraft07)
       const dest = path.resolve("packages/traits/traits.schema.json")
-      const json = yield* S.encodeEffect(S.fromJsonString(S.Unknown, { space: 2 }))({
-        $schema: JsonSchema.META_SCHEMA_URI_DRAFT_07,
-        title: "Traits configuration",
-        ...document.schema,
-        definitions: document.definitions
-      })
-      const formatted = yield* Effect.promise(() => format(dest, json, config.fmt))
+      const jsonSchema = JsonSchema.make(TraitsConfig, "Traits configuration")
+      const formatted = yield* Effect.promise(() => format(dest, jsonSchema, config.fmt))
       if (Array.isReadonlyArrayNonEmpty(formatted.errors)) {
         return yield* CliError.UserError.make({ cause: `Failed to format "${dest}"` })
       }

@@ -4,6 +4,7 @@ import { CliError, Command } from "effect/cli"
 import * as Evaluation from "../../Evaluation/index.ts"
 import * as GitRoot from "../../Git/GitRoot.ts"
 import { InputResolver } from "../../Input/index.ts"
+import * as Preflight from "../../Preflight/index.ts"
 import * as Report from "../../Report/index.ts"
 import { TraitResolver } from "../../Trait/index.ts"
 import * as TraitsLock from "../../TraitsLock/index.ts"
@@ -34,11 +35,12 @@ export const evaluate = Command.make("evaluate", {
   dotenv
 }).pipe(
   Command.withDescription(
-    "Checks the integrity of all the traits, then checks files against traits, asking the decision model in the project configuration whether each trait applies and whether its assertion holds. The integrity check covers every trait and retired trait, whichever are selected: each file decodes and is named for its trait, retired names stay reserved, lineages name only traits that will exist once merged, and, with --base, every trait revised since the base says why. Exits with 1 when an assertion is violated, 2 when something could not be assessed, and 3 when the traits fail the integrity check, before the model is asked anything."
+    "Checks the integrity of all the traits, then checks files against traits, asking the decision model in the project configuration whether each trait applies and whether its assertion holds. The integrity check covers every trait and retired trait, whichever are selected: each file decodes and is named for its trait, retired names stay reserved, lineages name only traits that will exist once merged, and, with --base, every trait revised since the base says why. Exits with 1 when an assertion is violated, 2 when something could not be assessed, and 3 when the configuration or the lock is invalid or the traits fail the integrity check, before the model is asked anything; the message then says how to fix the setup."
   ),
   Command.withHandler(
     Effect.fnUntraced(
       function* (args) {
+        yield* Preflight.run({ config: args.config })
         const traitResolver = yield* TraitResolver
         const inputResolver = yield* InputResolver
         const store = yield* TraitsLock.TraitsLockStore
@@ -66,7 +68,7 @@ export const evaluate = Command.make("evaluate", {
               Layer.unwrap
             )
           ),
-          Layer.provide(GitRoot.layer)
+          Layer.provideMerge(GitRoot.layer)
         )
       )
     )

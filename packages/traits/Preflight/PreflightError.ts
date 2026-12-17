@@ -1,0 +1,33 @@
+import { Array, pipe, Runtime, Schema as S } from "effect"
+import { CliError } from "effect/cli"
+
+import { TraitsConfig } from "../TraitsConfig/index.ts"
+import { TraitsLock } from "../TraitsLock/index.ts"
+import * as JsonSchema from "../util/JsonSchema.ts"
+import { PreflightErrorReason } from "./PreflightErrorReason.ts"
+
+/** The project's setup has to be fixed before Traits can run. The message says how, for an agent to act on. */
+export class PreflightError extends S.TaggedError<PreflightError>()("PreflightError", {
+  reasons: S.NonEmptyArray(PreflightErrorReason)
+}) {
+  override readonly [Runtime.errorExitCode] = 3
+  override get message() {
+    return pipe(
+      this.reasons,
+      Array.map(
+        PreflightErrorReason.match({
+          ConfigMissing: ({ path }) =>
+            `There is no Traits configuration at ${path}. Create it as JSON that conforms to this JSON Schema, asking the user for any value you cannot determine:\n\n${JsonSchema.make(TraitsConfig, "Traits configuration")}`,
+          ConfigInvalid: ({ path, cause }) =>
+            `The Traits configuration at ${path} is invalid.\n\n${cause.message}\n\nCorrect it to conform to this JSON Schema, changing nothing else:\n\n${JsonSchema.make(TraitsConfig, "Traits configuration")}`,
+          LockInvalid: ({ path, cause }) =>
+            `The Traits lock at ${path} is invalid.\n\n${cause.message}\n\nCorrect it to conform to this JSON Schema. Keep every entry that is already valid, remove any that cannot be corrected, and never write an assessment yourself. Deleting the file is always safe, and costs only the reassessment of what it recorded.\n\n${JsonSchema.make(TraitsLock, "Traits lock")}`
+        })
+      ),
+      Array.join("\n\n")
+    )
+  }
+  override get [CliError.userMessage]() {
+    return this.message
+  }
+}

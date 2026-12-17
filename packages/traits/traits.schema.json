@@ -3,6 +3,14 @@
   "title": "Traits configuration",
   "type": "object",
   "properties": {
+    "$schema": {
+      "type": "string",
+      "allOf": [
+        {
+          "description": "The JSON Schema editors validate the file against, such as ./node_modules/traits/traits.schema.json."
+        }
+      ]
+    },
     "models": {
       "type": "object",
       "properties": {
@@ -12,7 +20,12 @@
         }
       },
       "required": ["decision"],
-      "additionalProperties": true
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "description": "The models Traits asks, one for each role a model plays."
+        }
+      ]
     },
     "agent": {
       "anyOf": [

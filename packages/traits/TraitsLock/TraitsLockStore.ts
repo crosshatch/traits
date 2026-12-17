@@ -19,7 +19,8 @@ export class TraitsLockStore extends Context.Service<
   }
 >()("traits/TraitsLock/TraitsLockStore") {}
 
-const filename = "traits.lock"
+/** The name of the lock file at the workspace root. */
+export const filename = "traits.lock"
 
 /** Keeps the lock in traits.lock at the workspace root. */
 export const layer = Layer.effect(
