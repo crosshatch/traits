@@ -104,6 +104,20 @@
         }
       ]
     },
+    "include": {
+      "type": "array",
+      "allOf": [
+        {
+          "description": "Project-relative globs that narrow what is checked to the files and directories they match, such as packages/core/** or docs/*.md. When omitted, every selected file is checked."
+        }
+      ],
+      "items": {
+        "type": "string",
+        "pattern": "\\S",
+        "maxLength": 500,
+        "description": "A glob pattern for /-separated paths relative to some directory, such as **/*.{ts,tsx}: * matches within one name, ? one character, [abc] one of a set, ** any number of whole directories, and {a,b} either alternative. Names starting with . are matched like any other, and malformed syntax matches literally."
+      }
+    },
     "whitelist": {
       "type": "array",
       "allOf": [
@@ -122,7 +136,7 @@
       "type": "array",
       "allOf": [
         {
-          "description": "Project-relative globs for files to skip. These win over whitelist and apply regardless of gitignore settings."
+          "description": "Project-relative globs for files to skip. These win over include and whitelist and apply regardless of gitignore settings."
         }
       ],
       "items": {

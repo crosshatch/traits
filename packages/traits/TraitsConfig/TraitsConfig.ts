@@ -24,6 +24,13 @@ export const TraitsConfig = S.Struct({
     description:
       "The probability, from 0 to 1, at or above which a trait applies to what is checked, and below which its assertion counts as violated. Defaults to 0.5."
   }).pipe(S.withDecodingDefaultKey(Effect.succeed(0.5))),
+  /** Project-relative globs that narrow what is checked to the files and directories they match, such as packages/core/** or docs/*.md. When omitted, every selected file is checked. */
+  include: S.Array(GlobPattern)
+    .annotateKey({
+      description:
+        "Project-relative globs that narrow what is checked to the files and directories they match, such as packages/core/** or docs/*.md. When omitted, every selected file is checked."
+    })
+    .pipe(S.optionalKey),
   /** Project-relative globs for files to select even though the default selection leaves them out, such as the files of a Git submodule. By default the files Git tracks or would track in this repository are selected, which leaves out the contents of submodules. */
   whitelist: S.Array(GlobPattern)
     .annotateKey({
@@ -31,11 +38,11 @@ export const TraitsConfig = S.Struct({
         "Project-relative globs for files to select even though the default selection leaves them out, such as the files of a Git submodule. By default the files Git tracks or would track in this repository are selected, which leaves out the contents of submodules."
     })
     .pipe(S.withDecodingDefaultKey(Effect.succeed([]))),
-  /** Project-relative globs for files to skip. These win over whitelist and apply regardless of gitignore settings. */
+  /** Project-relative globs for files to skip. These win over include and whitelist and apply regardless of gitignore settings. */
   exclude: S.Array(GlobPattern)
     .annotateKey({
       description:
-        "Project-relative globs for files to skip. These win over whitelist and apply regardless of gitignore settings."
+        "Project-relative globs for files to skip. These win over include and whitelist and apply regardless of gitignore settings."
     })
     .pipe(S.withDecodingDefaultKey(Effect.succeed([]))),
   /** Whether to leave out files that .gitignore rules ignore, unless whitelist selects them. Defaults to true. */
