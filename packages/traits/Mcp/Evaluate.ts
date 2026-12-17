@@ -1,16 +1,19 @@
-import { Effect, FileSystem, Path, Schema as S, String } from "effect"
+import { Effect, FileSystem, Option, Path, Record, Schema as S, Semaphore, String } from "effect"
 import { McpSchema, Tool, Toolkit } from "effect/ai"
 import { Digest } from "effect/crypto"
 import { HttpClient } from "effect/http"
 
+import { CurrentBudget } from "../Budget/index.ts"
 import * as Evaluation from "../Evaluation/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import { InputResolver } from "../Input/index.ts"
 import * as Preflight from "../Preflight/index.ts"
 import * as Report from "../Report/index.ts"
 import { TraitResolver } from "../Trait/index.ts"
+import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as TraitsLock from "../TraitsLock/index.ts"
-import { BudgetInit } from "./Elicitations/BudgetInit.ts"
+import * as BudgetInit from "./Elicitations/BudgetInit.ts"
+import * as BudgetTopOff from "./Elicitations/BudgetTopOff.ts"
 
 export type EvaluateResult = typeof EvaluateResult.Type
 export const EvaluateResult = S.Struct({
@@ -23,7 +26,7 @@ export const EvaluateResult = S.Struct({
 export const Evaluate = Tool.make("evaluate", {
   description: String.stripMargin(`
   | Call this tool whenever a project file or directory changes, or a command runs that may have changed one, including your own fixes. If unsure whether anything changed, call it.
-  | Checks files against traits, the project's conventions. Results are cached per file, so repeat calls are cheap. It takes no arguments. The first call of a session asks the user for a spending budget; if they decline, nothing is evaluated.
+  | Checks files against traits, the project's conventions. Results are cached per file, so repeat calls are cheap. It takes no arguments. The first call of a session asks the user for a spending budget; if they decline, nothing is evaluated. When the budget runs out, the user is asked to top it off; if they decline, the remaining checks are reported as incomplete.
   | Returns { report }, with report omitted when nothing is violated and every check finished. Otherwise it lists each file's violations and incomplete checks, plus guidance for each violated trait. adherence is the probability that the assertion holds; near the threshold it may be a false positive, so verify before editing. Incomplete checks are informational: never edit on their basis.
   | A failure is not a clean check. Its message says how to fix the setup; fix it, then call again.
   `),
@@ -38,7 +41,7 @@ export const Evaluate = Tool.make("evaluate", {
     Path.Path,
     Digest.Digest,
     HttpClient.HttpClient,
-    BudgetInit,
+    CurrentBudget,
     McpSchema.McpServerClient
   ]
 })
@@ -48,11 +51,41 @@ export const Evaluate = Tool.make("evaluate", {
 
 export const toolkit = Toolkit.make(Evaluate)
 
-export const layer = toolkit.toLayer({
-  evaluate: Effect.fn("Mcp.evaluate", { root: true })(function* () {
-    const budget = yield* yield* BudgetInit
-    const evaluation = yield* Evaluation.evaluate({ budget })
-    const report = Report.fromEvaluation(evaluation)
-    return report === undefined ? {} : { report }
-  }, Effect.provide(Preflight.layer))
-})
+export const layer = toolkit.toLayer(
+  Effect.gen(function* () {
+    const semaphore = yield* Semaphore.make(1)
+    return {
+      evaluate: Effect.fn("Mcp.evaluate")(
+        function* () {
+          const budget = yield* CurrentBudget
+          const limit = yield* budget.limit
+          if (Option.isNone(limit)) {
+            const amount = yield* BudgetInit.request
+            yield* budget.add(amount)
+          }
+          const { concurrency } = yield* TraitsConfig.CurrentTraitsConfig
+          while (true) {
+            const evaluation = yield* Evaluation.evaluate({ concurrency })
+            const exhausted = Record.some(evaluation.files, ({ traits }) =>
+              Record.some(
+                traits,
+                (outcome) => outcome._tag === "Incomplete" && outcome.reason._tag === "BudgetExhausted"
+              )
+            )
+            if (exhausted) {
+              const amount = yield* BudgetTopOff.request
+              if (Option.isSome(amount)) {
+                yield* budget.add(amount.value)
+                continue
+              }
+            }
+            const report = Report.fromEvaluation(evaluation)
+            return report === undefined ? {} : { report }
+          }
+        },
+        (effect) => semaphore.withPermit(effect),
+        Effect.provide(Preflight.layer)
+      )
+    }
+  })
+)

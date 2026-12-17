@@ -1,7 +1,6 @@
-import { Context, Deferred, Effect, Layer, Schema as S, Semaphore, String } from "effect"
-import { type McpSchema, McpServer } from "effect/ai"
+import { Effect, Schema as S, String } from "effect"
 
-import { Budget } from "../../schema/Budget.ts"
+import * as BudgetAmount from "./BudgetAmount.ts"
 
 export class BudgetDeclinedError extends S.TaggedError<BudgetDeclinedError>()("BudgetDeclinedError", {}) {
   override get message() {
@@ -9,12 +8,7 @@ export class BudgetDeclinedError extends S.TaggedError<BudgetDeclinedError>()("B
   }
 }
 
-export class BudgetInit extends Context.Service<
-  BudgetInit,
-  Effect.Effect<Budget, BudgetDeclinedError, McpSchema.McpServerClient>
->()("traits/Mcp/Elicitations/BudgetInit") {}
-
-const request = McpServer.elicit({
+export const request = BudgetAmount.request({
   message: String.stripMargin(`
   | Run trait evaluations?
   |
@@ -22,34 +16,9 @@ const request = McpServer.elicit({
   |
   | This will consume your Crosshatch credits.
   `),
-  schema: S.Struct({
-    budget: Budget.annotate({
-      title: "Budget (US dollars)",
-      description: "The spend, in US dollars, after which evaluations in this session ask the model nothing more."
-    })
-  })
+  title: "Budget (US dollars)",
+  description: "The spend, in US dollars, after which evaluations in this session ask the model nothing more."
 }).pipe(
-  Effect.mapBoth({
-    onSuccess: ({ budget }) => budget,
-    onFailure: () => BudgetDeclinedError.make({})
-  }),
+  Effect.mapError(() => BudgetDeclinedError.make({})),
   Effect.withSpan("BudgetInit.request")
-)
-
-export const layer = Layer.effect(
-  BudgetInit,
-  Effect.gen(function* () {
-    const deferred = yield* Deferred.make<Budget>()
-    const semaphore = yield* Semaphore.make(1)
-    const init = semaphore.withPermit(
-      Effect.gen(function* () {
-        if (yield* Deferred.isDone(deferred)) {
-          return
-        }
-        const budget = yield* request
-        yield* Deferred.succeed(deferred, budget)
-      })
-    )
-    return Effect.andThen(init, Deferred.await(deferred))
-  })
 )

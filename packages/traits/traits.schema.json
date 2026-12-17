@@ -104,6 +104,16 @@
         }
       ]
     },
+    "concurrency": {
+      "type": "integer",
+      "maximum": 9007199254740991,
+      "exclusiveMinimum": 0,
+      "allOf": [
+        {
+          "description": "How many files are checked at once. Defaults to 8."
+        }
+      ]
+    },
     "include": {
       "type": "array",
       "allOf": [

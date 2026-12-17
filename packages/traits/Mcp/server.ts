@@ -1,9 +1,9 @@
 import { Effect, Layer, String } from "effect"
 import { McpProtocol, type McpSchema, McpServer, type Tool } from "effect/ai"
 
+import * as Budget from "../Budget/index.ts"
 import PackageJson from "../package.json" with { type: "json" }
 import * as Preflight from "../Preflight/index.ts"
-import * as BudgetInit from "./Elicitations/BudgetInit.ts"
 import * as Evaluate from "./Evaluate.ts"
 
 type Services = Exclude<Tool.Requirements<typeof Evaluate.Evaluate>, McpSchema.McpServerClient>
@@ -37,7 +37,7 @@ export const layer = instructions.pipe(
       name: "traits",
       version: PackageJson.version,
       protocols: [McpProtocol.v2025_11_25],
-      registrations: registrations.pipe(Layer.provide(BudgetInit.layer)),
+      registrations: registrations.pipe(Layer.provide(Budget.layer())),
       instructions
     })
   ),

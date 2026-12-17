@@ -1,7 +1,7 @@
 import { Effect, flow, Option, Schema as S } from "effect"
 import { Flag, Prompt } from "effect/cli"
 
-import { Budget } from "../schema/Budget.ts"
+import { Budget } from "../Budget/index.ts"
 
 const optional = flow(Flag.optional, Flag.map(Option.getOrUndefined))
 

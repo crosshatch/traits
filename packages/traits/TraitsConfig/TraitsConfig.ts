@@ -24,6 +24,10 @@ export const TraitsConfig = S.Struct({
     description:
       "The probability, from 0 to 1, at or above which a trait applies to what is checked, and below which its assertion counts as violated. Defaults to 0.5."
   }).pipe(S.withDecodingDefaultKey(Effect.succeed(0.5))),
+  /** How many files are checked at once. Defaults to 8. */
+  concurrency: S.Int.check(S.isGreaterThan(0))
+    .annotateKey({ description: "How many files are checked at once. Defaults to 8." })
+    .pipe(S.withDecodingDefaultKey(Effect.succeed(8))),
   /** Project-relative globs that narrow what is checked to the files and directories they match, such as packages/core/** or docs/*.md. When omitted, every selected file is checked. */
   include: S.Array(GlobPattern)
     .annotateKey({

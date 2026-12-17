@@ -3,6 +3,7 @@ import { assert, describe, it, layer } from "@effect/vitest"
 import { Array, Effect, Exit, Layer, Ref, Schema as S, Stream, String } from "effect"
 import { Digest as CryptoDigest } from "effect/crypto"
 
+import * as Budget from "../Budget/index.ts"
 import * as Evaluation from "../Evaluation/index.ts"
 import { makeExclusionCheck } from "../Evaluation/makeExclusionCheck.ts"
 import { Input, InputResolver } from "../Input/index.ts"
@@ -120,7 +121,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         { path: "c.md", content: "target" }
       ])
       const saved = yield* Ref.make(TraitsLock.empty)
-      const evaluate = Evaluation.evaluate({}).pipe(
+      const evaluate = Evaluation.evaluate({ concurrency: 1 }).pipe(
+        Effect.provide(Budget.layer(1)),
         Effect.provideService(Trait.TraitResolver, { traits: Stream.make(resolved, advisory) }),
         Effect.provideService(InputResolver, { inputs: Stream.fromIterable(inputs) }),
         Effect.provideService(TraitsLock.TraitsLockStore, {
