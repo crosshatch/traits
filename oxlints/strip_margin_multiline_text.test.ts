@@ -17,7 +17,10 @@ tester.run("strip-margin-multiline-text", stripMarginMultilineText, {
     "const example = {\n  instructions: String.stripMargin(`\n  | text\n  `)\n}",
     "const run = () =>\n  generate({\n    prompt: {\n      task: String.stripMargin(`\n      |Assess the assertion.\n      |Use only that context.\n      `)\n    }\n  })",
     `const text = String.stripMargin(\`\n|Value: \${format(\n  value\n)}\n\`)`,
-    "const query = sql`\n  select 1\n`"
+    "const query = sql`\n  select 1\n`",
+    "const render = (url) => {\n  return String.stripMargin(`\n  |Open the preview.\n  `)\n}",
+    "const render = (url) =>\n  String.stripMargin(`\n  |Open the preview.\n  `)",
+    "const body = pipe(\n  url,\n  map((url) =>\n    String.stripMargin(`\n    |Open the preview.\n    `)\n  )\n)"
   ],
   invalid: [
     {
@@ -32,6 +35,16 @@ tester.run("strip-margin-multiline-text", stripMarginMultilineText, {
     {
       code: "const example = {\n  instructions: String.stripMargin(`\n    | text\n|   indented\n`)\n}",
       output: "const example = {\n  instructions: String.stripMargin(`\n  | text\n  |   indented\n  `)\n}",
+      errors: [{ messageId: "align" }]
+    },
+    {
+      code: "const render = (url) =>\n  String.stripMargin(`\n|Open the preview.\n`)",
+      output: "const render = (url) =>\n  String.stripMargin(`\n  |Open the preview.\n  `)",
+      errors: [{ messageId: "align" }]
+    },
+    {
+      code: "const render = (url) => {\n  return String.stripMargin(`\n    |Open the preview.\n    `)\n}",
+      output: "const render = (url) => {\n  return String.stripMargin(`\n  |Open the preview.\n  `)\n}",
       errors: [{ messageId: "align" }]
     },
     {

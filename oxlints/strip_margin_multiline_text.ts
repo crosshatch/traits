@@ -17,16 +17,16 @@ export const stripMarginMultilineText = defineRule({
     type: "layout",
     docs: {
       description:
-        "Require multiline template literals to use Effect String.stripMargin, as the whole value of a variable or property, with every | and the closing backtick aligned with that variable or property."
+        "Require multiline template literals to use Effect String.stripMargin, as the whole value of a variable, property or return, with every | and the closing backtick aligned with that variable, property or return."
     },
     fixable: "whitespace",
     messages: {
       missing: "Write multiline text with String.stripMargin and a leading | on each line.",
       extract:
-        "Make this String.stripMargin call the whole value of a variable or property, extracting a named constant if needed.",
+        "Make this String.stripMargin call the whole value of a variable, property or return, extracting a named constant if needed.",
       marker: "Start each line of String.stripMargin text with |.",
       align:
-        "Align every | and the closing backtick with the variable or property this String.stripMargin call is the value of."
+        "Align every | and the closing backtick with the variable, property or return this String.stripMargin call is the value of."
     },
     schema: []
   },
@@ -53,7 +53,11 @@ export const stripMarginMultilineText = defineRule({
           ? parent.parent
           : (parent.type === "Property" || parent.type === "PropertyDefinition") && parent.value === node
             ? parent
-            : undefined
+            : parent.type === "ReturnStatement"
+              ? parent
+              : parent.type === "ArrowFunctionExpression" && parent.body === node
+                ? node
+                : undefined
       if (anchor === undefined) {
         context.report({ node, messageId: "extract" })
         return
