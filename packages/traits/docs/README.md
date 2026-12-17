@@ -24,6 +24,12 @@ Your agent proposes traits, asks you to approve each one, and checks its work
 against them through MCP. The files live in your project, so you can edit,
 review, and share them with your team.
 
+## Telemetry
+
+Traits reports anonymous usage, and nothing of your project. Turn it off with
+`traits telemetry disable` or `DO_NOT_TRACK=1`. See
+[what is reported](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/telemetry.md).
+
 ## License
 
 [Apache-2.0](https://github.com/crosshatch/traits/blob/main/LICENSE)

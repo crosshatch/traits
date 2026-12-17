@@ -1,13 +1,17 @@
 import { assert, describe, it } from "@effect/vitest"
-import { ConfigProvider, Effect } from "effect"
+import { ConfigProvider, Effect, Layer, Path } from "effect"
 import { TerminalCapabilities } from "effect/cli"
+import { UserDirectories } from "effect/persistence"
 
 import * as NonInteractive from "../Cli/NonInteractive.ts"
+import * as TraitsEnv from "../TraitsEnv.ts"
 
 const canPrompt = (env: Record<string, string>) =>
   TerminalCapabilities.TerminalCapabilities.pipe(
     Effect.map(({ canPrompt }) => canPrompt),
-    Effect.provide(NonInteractive.layer),
+    Effect.provide(
+      NonInteractive.layer.pipe(Layer.provide(TraitsEnv.layer), Layer.provide([Path.layer, UserDirectories.layer]))
+    ),
     Effect.provideService(TerminalCapabilities.TerminalCapabilities, {
       canColor: true,
       canAnimate: true,

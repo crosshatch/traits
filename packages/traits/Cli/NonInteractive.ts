@@ -1,12 +1,13 @@
-import { Array, Config, Effect, Layer, Option, String } from "effect"
+import { Effect, Layer } from "effect"
 import { TerminalCapabilities } from "effect/cli"
+
+import * as TraitsEnv from "../TraitsEnv.ts"
 
 export const layer = Layer.effect(
   TerminalCapabilities.TerminalCapabilities,
   Effect.gen(function* () {
     const capabilities = yield* TerminalCapabilities.TerminalCapabilities
-    const ci = yield* Config.String("CI").pipe(Config.option, Effect.orDie)
-    const isCi = Option.exists(ci, (value) => !Array.contains(["", "0", "false"], String.toLowerCase(value)))
-    return isCi ? { ...capabilities, canPrompt: false } : capabilities
+    const { ci } = yield* TraitsEnv.TraitsEnv
+    return ci ? { ...capabilities, canPrompt: false } : capabilities
   })
 )

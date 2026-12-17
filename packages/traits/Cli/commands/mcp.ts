@@ -10,21 +10,23 @@ export const mcp = Command.make("mcp").pipe(
   Command.withDescription(
     "Runs the Traits MCP server over standard input and output, for an agent to check files against traits."
   ),
-  Command.withHandler(() =>
-    Mcp.layer.pipe(
-      Layer.provide(
-        TraitsLock.layerFromFs.pipe(
-          Layer.provide(
-            GitRoot.GitRoot.pipe(
-              Effect.map(({ root }) => Mutex.layer(root)),
-              Layer.unwrap
-            )
-          ),
-          Layer.provideMerge(GitRoot.layer)
-        )
-      ),
-      Layer.launch,
-      Effect.provideService(Logger.LogToStderr, true)
+  Command.withHandler(
+    Effect.fn("Cli.Mcp")(() =>
+      Mcp.layer.pipe(
+        Layer.provide(
+          TraitsLock.layerFromFs.pipe(
+            Layer.provide(
+              GitRoot.GitRoot.pipe(
+                Effect.map(({ root }) => Mutex.layer(root)),
+                Layer.unwrap
+              )
+            ),
+            Layer.provideMerge(GitRoot.layer)
+          )
+        ),
+        Layer.launch,
+        Effect.provideService(Logger.LogToStderr, true)
+      )
     )
   )
 )
