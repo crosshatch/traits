@@ -7,10 +7,12 @@ import { Digest } from "effect/crypto"
 import PackageJson from "../package.json" with { type: "json" }
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import { evaluate } from "./commands/evaluate.ts"
+import { mcp } from "./commands/mcp.ts"
+import * as NonInteractive from "./NonInteractive.ts"
 
 Command.make("traits").pipe(
-  Command.withSubcommands([evaluate]),
+  Command.withSubcommands([evaluate, mcp]),
   Command.run({ version: PackageJson.version }),
-  Effect.provide([NodeServices.layer, Digest.layerWebCrypto, DefaultSegmenter.layer]),
+  Effect.provide([NodeServices.layer, Digest.layerWebCrypto, DefaultSegmenter.layer, NonInteractive.layer]),
   NodeRuntime.runMain
 )

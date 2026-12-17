@@ -3,13 +3,11 @@ import { CliError, Command } from "effect/cli"
 
 import * as Evaluation from "../../Evaluation/index.ts"
 import * as GitRoot from "../../Git/GitRoot.ts"
-import { InputResolver } from "../../Input/index.ts"
 import * as Preflight from "../../Preflight/index.ts"
 import * as Report from "../../Report/index.ts"
-import { TraitResolver } from "../../Trait/index.ts"
 import * as TraitsLock from "../../TraitsLock/index.ts"
 import * as Mutex from "../../util/Mutex.ts"
-import { agent, base, budget, config, dotenv, fix, threshold, traitsNames, paths } from "../Flags.ts"
+import { base, budget, dotenv, fix } from "../Flags.ts"
 
 /** The report has already been printed. This carries the exit code for a run that found violations. */
 class ViolationsFound extends S.TaggedError<ViolationsFound>()("ViolationsFound", {}) {
@@ -24,14 +22,9 @@ class IncompleteEvaluation extends S.TaggedError<IncompleteEvaluation>()("Incomp
 }
 
 export const evaluate = Command.make("evaluate", {
-  agent,
   fix,
-  traitsNames,
-  paths,
-  threshold,
   base,
   budget,
-  config,
   dotenv
 }).pipe(
   Command.withDescription(
@@ -40,20 +33,8 @@ export const evaluate = Command.make("evaluate", {
   Command.withHandler(
     Effect.fnUntraced(
       function* (args) {
-        yield* Preflight.run({ config: args.config })
-        const traitResolver = yield* TraitResolver
-        const inputResolver = yield* InputResolver
-        const store = yield* TraitsLock.TraitsLockStore
-        const lock = yield* store.read
-        const evaluation = yield* Evaluation.evaluate({
-          agent: args.agent,
-          budget: args.budget,
-          threshold: args.threshold,
-          cached: TraitsLock.lookup(lock),
-          traits: traitResolver.resolveTraits(args.traitsNames),
-          inputs: inputResolver.resolveInputs(args.paths)
-        })
-        yield* store.update((current) => TraitsLock.merge(current, evaluation))
+        yield* Preflight.run
+        const evaluation = yield* Evaluation.evaluate({ budget: args.budget })
         const report = Report.fromEvaluation(evaluation)
         if (report !== undefined) {
           yield* Console.log(Report.render(report))

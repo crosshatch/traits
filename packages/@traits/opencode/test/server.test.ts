@@ -122,19 +122,17 @@ layer(NodeServices.layer, { excludeTestServices: true })("plugin in an embedded 
     "returns violations in a written file with the result, and none once an edit fixes them",
     Effect.fn(function* () {
       const checked: string[] = []
-      const { info } = yield* run(
-        (params) => {
-          if (params._tag !== "Artifact") return Effect.void
-          const { content } = params.artifact
-          checked.push(content)
-          return usesVar(content) ? TraitViolation.make({ reason: "use const, not var" }) : Effect.void
-        },
-        `
-          const bad = await tools.write({ path: "src/a.ts", content: "var a = 1\\n" })
-          const good = await tools.edit({ path: "src/a.ts", oldString: "var", newString: "const" })
-          return { state: { bad, good } }
-        `
-      )
+      const script = String.stripMargin(`
+      |const bad = await tools.write({ path: "src/a.ts", content: "var a = 1\\n" })
+      |const good = await tools.edit({ path: "src/a.ts", oldString: "var", newString: "const" })
+      |return { state: { bad, good } }
+      `)
+      const { info } = yield* run((params) => {
+        if (params._tag !== "Artifact") return Effect.void
+        const { content } = params.artifact
+        checked.push(content)
+        return usesVar(content) ? TraitViolation.make({ reason: "use const, not var" }) : Effect.void
+      }, script)
       const state = info.state as { readonly bad: unknown; readonly good: unknown } | undefined
       const bad = yield* toJson(state?.bad ?? null)
       const good = yield* toJson(state?.good ?? null)
@@ -149,16 +147,16 @@ layer(NodeServices.layer, { excludeTestServices: true })("plugin in an embedded 
   it.effect(
     "checks the files a tool reports writing, a crash counting against the file it crashed on",
     Effect.fn(function* () {
-      const { results } = yield* run(
-        (params) => {
-          if (params._tag !== "Artifact") return Effect.void
-          if (String.endsWith("c.ts")(params.artifact.path)) return Effect.die("boom")
-          return usesVar(params.artifact.content) ? TraitViolation.make({ reason: "use const, not var" }) : Effect.void
-        },
-        `await tools.patch({
-          patchText: "*** Begin Patch\\n*** Add File: b.ts\\n+var b = 1\\n*** Add File: c.ts\\n+const c = 1\\n*** End Patch"
-        })`
-      )
+      const script = String.stripMargin(`
+      |await tools.patch({
+      |  patchText: "*** Begin Patch\\n*** Add File: b.ts\\n+var b = 1\\n*** Add File: c.ts\\n+const c = 1\\n*** End Patch"
+      |})
+      `)
+      const { results } = yield* run((params) => {
+        if (params._tag !== "Artifact") return Effect.void
+        if (String.endsWith("c.ts")(params.artifact.path)) return Effect.die("boom")
+        return usesVar(params.artifact.content) ? TraitViolation.make({ reason: "use const, not var" }) : Effect.void
+      }, script)
       const patch = pipe(
         results,
         Array.findFirst(([tool]) => tool === "patch"),

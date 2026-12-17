@@ -1,12 +1,9 @@
 import { Effect, Record, Schema as S, Stream } from "effect"
 
-import type { Input, InputResolutionError } from "../Input/index.ts"
-import type { Threshold } from "../schema/Threshold.ts"
-import type { WorkspacePath } from "../schema/WorkspacePath.ts"
-import type { ResolvedTrait, TraitResolutionError } from "../Trait/index.ts"
-import type { AgentConfig } from "../TraitsConfig/index.ts"
+import { InputResolver } from "../Input/index.ts"
+import { type ResolvedTrait, TraitResolver } from "../Trait/index.ts"
+import * as TraitsLock from "../TraitsLock/index.ts"
 import * as Digest from "../util/Digest.ts"
-import type { Assessment } from "./Assessment.ts"
 import type { Evaluation } from "./Evaluation.ts"
 import * as EvaluationContext from "./EvaluationContext.ts"
 import type { FileEvaluation } from "./FileEvaluation.ts"
@@ -17,18 +14,16 @@ import { TraitEvaluation } from "./TraitEvaluation.ts"
 const { Assessed, Incomplete } = TraitEvaluation.cases
 
 export interface EvaluateInput {
-  readonly agent: AgentConfig | undefined
-  readonly budget: number | undefined
-  readonly threshold: Threshold | undefined
-  /** A previous assessment of this trait against this file, if one is still current. It is reused as is. */
-  readonly cached: (path: WorkspacePath, digest: Digest.Digest, trait: ResolvedTrait) => Assessment | undefined
-  readonly traits: Stream.Stream<ResolvedTrait, TraitResolutionError>
-  readonly inputs: Stream.Stream<Input, InputResolutionError>
+  readonly budget?: number | undefined
 }
 
 export const evaluate = Effect.fn("Evaluation.evaluate")(
-  function* ({ cached, traits, inputs }: EvaluateInput) {
-    const selected = yield* Stream.runCollect(traits)
+  function* (_input: EvaluateInput) {
+    const traitResolver = yield* TraitResolver
+    const inputResolver = yield* InputResolver
+    const store = yield* TraitsLock.TraitsLockStore
+    const cached = yield* store.read.pipe(Effect.map(TraitsLock.lookup))
+    const selected = yield* Stream.runCollect(traitResolver.traits)
     const assessable: Array<{
       readonly resolved: ResolvedTrait
       readonly exclusion: ReturnType<typeof makeExclusionCheck>
@@ -41,7 +36,7 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(
     }
     const files = new Map<string, FileEvaluation>()
     yield* Stream.runForEach(
-      inputs,
+      inputResolver.inputs,
       Effect.fnUntraced(function* (input) {
         const digest = yield* Digest.digest(S.String)(input.content)
         const outcomes = new Map<string, TraitEvaluation>()
@@ -65,7 +60,9 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(
         }
       })
     )
-    return { traits: selected, files: Record.fromEntries(files) } satisfies Evaluation
+    const evaluation = { traits: selected, files: Record.fromEntries(files) } satisfies Evaluation
+    yield* store.update((current) => TraitsLock.merge(current, evaluation))
+    return evaluation
   },
   (effect, input) => Effect.provide(effect, EvaluationContext.layer(input))
 )

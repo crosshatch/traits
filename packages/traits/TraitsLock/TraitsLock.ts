@@ -1,6 +1,7 @@
 import { Record, Schema as S } from "effect"
 
-import { Assessment, type Evaluation } from "../Evaluation/index.ts"
+import { Assessment } from "../Evaluation/Assessment.ts"
+import type { Evaluation } from "../Evaluation/Evaluation.ts"
 import { WorkspacePath } from "../schema/WorkspacePath.ts"
 import { type ResolvedTrait, TraitName } from "../Trait/index.ts"
 import { Digest } from "../util/Digest.ts"

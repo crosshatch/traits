@@ -1,9 +1,12 @@
+import { NodeServices } from "@effect/platform-node"
 import { assert, describe, it, layer } from "@effect/vitest"
-import { Array, Effect, Exit, Schema as S, Stream, String } from "effect"
+import { Array, Effect, Exit, FileSystem, Layer, Path, Ref, Schema as S, Stream, String } from "effect"
 import { Digest as CryptoDigest } from "effect/crypto"
 
 import * as Evaluation from "../Evaluation/index.ts"
 import { makeExclusionCheck } from "../Evaluation/makeExclusionCheck.ts"
+import { GitRoot } from "../Git/GitRoot.ts"
+import { Input, InputResolver } from "../Input/index.ts"
 import { Threshold } from "../schema/Threshold.ts"
 import { WorkspacePath } from "../schema/WorkspacePath.ts"
 import * as Trait from "../Trait/index.ts"
@@ -98,7 +101,7 @@ describe("filter exclusions", () => {
   )
 })
 
-layer(CryptoDigest.layerWebCrypto)("evaluation lifecycle", (it) => {
+layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluation lifecycle", (it) => {
   it.effect("records an outcome for every assessable pair and reuses current assessments", () =>
     Effect.gen(function* () {
       const decode = S.decodeEffect(Trait.Trait)
@@ -112,25 +115,34 @@ layer(CryptoDigest.layerWebCrypto)("evaluation lifecycle", (it) => {
       const guidance = yield* decode({ name: "guidance", purpose: "Guidance only.", path: "**/*.md" })
       const resolved = yield* Trait.resolve(trait)
       const advisory = yield* Trait.resolve(guidance)
-      const input = {
-        traits: Stream.make(resolved, advisory),
-        inputs: Stream.make(
-          { path: "a.ts", content: "target" },
-          { path: "b.ts", content: "other" },
-          { path: "c.md", content: "target" }
-        ),
-        agent: undefined,
-        budget: undefined,
-        threshold: undefined
-      }
-      const first = yield* Evaluation.evaluate({ ...input, cached: TraitsLock.lookup(TraitsLock.empty) })
+      const inputs = yield* S.decodeEffect(S.Array(Input))([
+        { path: "a.ts", content: "target" },
+        { path: "b.ts", content: "other" },
+        { path: "c.md", content: "target" }
+      ])
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const root = yield* fs.makeTempDirectoryScoped()
+      yield* fs.writeFileString(path.join(root, "traits.json"), `{"models":{"decision":"openai/gpt"}}`)
+      const saved = yield* Ref.make(TraitsLock.empty)
+      const evaluate = Evaluation.evaluate({}).pipe(
+        Effect.provideService(Trait.TraitResolver, { traits: Stream.make(resolved, advisory) }),
+        Effect.provideService(InputResolver, { inputs: Stream.fromIterable(inputs) }),
+        Effect.provideService(GitRoot, { root, main: undefined }),
+        Effect.provideService(TraitsLock.TraitsLockStore, {
+          read: Ref.get(saved),
+          update: (f) => Ref.update(saved, f)
+        })
+      )
+      const first = yield* evaluate
       assert.deepEqual<unknown>(first.traits, [resolved, advisory])
       assert.deepEqual<unknown>(first.files["a.ts"]?.traits, {
         example: { _tag: "Incomplete", reason: { _tag: "ModelUnavailable" } }
       })
       assert.deepEqual<unknown>(first.files["b.ts"]?.traits, { example: { _tag: "Excluded", by: "content" } })
       assert.deepEqual<unknown>(first.files["c.md"]?.traits, { example: { _tag: "Excluded", by: "path" } })
-      assert.deepEqual<unknown>(TraitsLock.merge(TraitsLock.empty, first), {
+      const recorded = yield* Ref.get(saved)
+      assert.deepEqual<unknown>(recorded, {
         traits: { example: resolved.digest, guidance: advisory.digest },
         files: {}
       })
@@ -148,7 +160,8 @@ layer(CryptoDigest.layerWebCrypto)("evaluation lifecycle", (it) => {
           "unselected.ts": { digest: target, traits: { example: failed } }
         }
       })
-      const second = yield* Evaluation.evaluate({ ...input, cached: TraitsLock.lookup(lock) })
+      yield* Ref.set(saved, lock)
+      const second = yield* evaluate
       assert.deepEqual<unknown>(second.files["a.ts"]?.traits, { example: { _tag: "Assessed", assessment: failed } })
       assert.deepEqual<unknown>(second.files["c.md"]?.traits, { example: { _tag: "Excluded", by: "path" } })
       assert.isUndefined(second.files["unselected.ts"])

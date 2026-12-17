@@ -93,6 +93,17 @@
         }
       ]
     },
+    "threshold": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "The minimum probability for applicability or for an assertion to hold.",
+      "allOf": [
+        {
+          "description": "The probability, from 0 to 1, at or above which a trait applies to what is checked, and below which its assertion counts as violated. Defaults to 0.5."
+        }
+      ]
+    },
     "whitelist": {
       "type": "array",
       "allOf": [
@@ -132,6 +143,6 @@
   },
   "required": ["models"],
   "additionalProperties": true,
-  "description": "Project configuration for Traits, stored in traits.json by default.",
+  "description": "Project configuration for Traits, stored in traits.json.",
   "definitions": {}
 }

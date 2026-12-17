@@ -7,9 +7,7 @@ import * as Trait from "./Trait.ts"
 export class TraitResolver extends Context.Service<
   TraitResolver,
   {
-    readonly resolveTraits: (
-      names: ReadonlyArray<Trait.TraitName>
-    ) => Stream.Stream<ResolvedTrait, TraitResolutionError>
+    readonly traits: Stream.Stream<ResolvedTrait, TraitResolutionError>
   }
 >()("traits/Trait/TraitResolver") {}
 

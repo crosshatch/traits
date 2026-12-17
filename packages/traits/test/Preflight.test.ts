@@ -16,7 +16,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prefligh
       const root = yield* fs.makeTempDirectoryScoped()
       const config = path.join(root, "traits.json")
       const lock = path.join(root, "traits.lock")
-      const run = Preflight.run({ config: "traits.json" }).pipe(
+      const run = Preflight.run.pipe(
         Effect.provide(
           TraitsLock.layer.pipe(
             Layer.provide(Mutex.layer(root)),
