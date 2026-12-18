@@ -25,6 +25,7 @@ const characterCounter: typeof TokenCounter.Service = {
 }
 
 interface Request {
+  readonly evidence: unknown
   readonly texts: ReadonlyArray<string>
   readonly questions: ReadonlyArray<string>
 }
@@ -47,7 +48,7 @@ const layerModel = (requests: Array<Request>, maxQuestions = Infinity) =>
           request.state
         ).pipe(Effect.orDie)
         const texts = Array.map(decoded.sources, (source) => source.text)
-        requests.push({ texts, questions })
+        requests.push({ texts, questions, evidence: request.decisions.beta?.instructions })
         return {
           answers: Record.fromEntries(
             Array.map(questions, (name) => {
@@ -125,7 +126,11 @@ describe("decision batching", () => {
       const config = yield* S.decodeEffect(TraitsConfig.TraitsConfig)({ models: { decision: "openai/example" } })
       const { outcomes, spend } = yield* decideCompliance({
         segments,
-        traits: [trait("alpha"), trait("beta"), trait("gamma")]
+        traits: [
+          { trait: trait("alpha") },
+          { trait: trait("beta"), enrichment: "Evidence." },
+          { trait: trait("gamma") }
+        ]
       }).pipe(
         Effect.provide(layerModel(requests)),
         Effect.provideService(DecisionPolicy, policy),
@@ -142,6 +147,9 @@ describe("decision batching", () => {
           [1, ["beta"]]
         ]
       )
+      for (const request of requests) {
+        assert.deepInclude(request.evidence, { enrichment: "Evidence." })
+      }
       assert.strictEqual(spend.requests, 5)
       assert.deepEqual(
         Array.map(outcomes, (answered) =>

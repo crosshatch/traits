@@ -4,6 +4,7 @@ import { Array, Effect, Layer } from "effect"
 import { Digest as CryptoDigest } from "effect/crypto"
 
 import * as Trait from "../Trait/index.ts"
+import * as ResolvedTrait from "../Trait/ResolvedTrait.ts"
 import * as TempRepo from "./TempRepo.ts"
 
 const collect = (root: string) =>
@@ -35,7 +36,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitRes
       const b = resolved.at(0)
       const a = resolved.at(-1)
       assert.strictEqual(a?.trait.body, "Body text.")
-      assert.deepEqual(a, a && (yield* Trait.resolve(a.trait)))
+      assert.deepEqual(a, a && (yield* ResolvedTrait.make(a.trait)))
       assert.isFalse(b && "body" in b.trait)
     })
   )

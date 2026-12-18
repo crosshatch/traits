@@ -40,6 +40,8 @@ export const empty: TraitsState = { traits: {}, files: {} }
 export const lookup =
   (state: TraitsState) =>
   (path: WorkspacePath, digest: Digest, { trait, digest: version }: ResolvedTrait): Assessment | undefined => {
+    // Prelude evidence can change independently of both digests.
+    if (trait.prelude !== undefined) return undefined
     const file = Record.has(state.files, path) ? state.files[path] : undefined
     const recorded = Record.has(state.traits, trait.name) ? state.traits[trait.name] : undefined
     if (file?.digest !== digest || recorded !== version) {
@@ -51,8 +53,10 @@ export const lookup =
 /** A changed trait drops its assessments in every file. A changed file drops all of its assessments. */
 export const merge = (state: TraitsState, evaluation: Evaluation): TraitsState => {
   const traits = new Map(Record.toEntries(state.traits))
+  const dynamic = new Set<string>()
   const changed = new Set<string>()
   for (const { trait, digest } of evaluation.traits) {
+    if (trait.prelude !== undefined) dynamic.add(trait.name)
     const recorded = traits.get(trait.name)
     if (recorded !== undefined && recorded !== digest) {
       changed.add(trait.name)
@@ -62,7 +66,7 @@ export const merge = (state: TraitsState, evaluation: Evaluation): TraitsState =
 
   const files = new Map<string, FileState>()
   for (const [path, file] of Record.toEntries(state.files)) {
-    const current = Record.filter(file.traits, (_, name) => !changed.has(name))
+    const current = Record.filter(file.traits, (_, name) => !changed.has(name) && !dynamic.has(name))
     if (!Record.isEmptyRecord(current)) {
       files.set(path, { digest: file.digest, traits: current })
     }
@@ -71,7 +75,7 @@ export const merge = (state: TraitsState, evaluation: Evaluation): TraitsState =
     const previous = files.get(path)
     const next = new Map(previous?.digest === file.digest ? Record.toEntries(previous.traits) : [])
     for (const [name, outcome] of Record.toEntries(file.traits)) {
-      if (outcome._tag === "Assessed") {
+      if (outcome._tag === "Assessed" && !dynamic.has(name)) {
         next.set(name, outcome.assessment)
       }
     }

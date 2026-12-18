@@ -1,9 +1,10 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, describe, it, layer } from "@effect/vitest"
-import { Array, Effect, Exit, Layer, Ref, Result, Schema as S, String } from "effect"
+import { Array, Effect, Exit, Layer, Record, Ref, Result, Schema as S, Stream, String } from "effect"
 import { AiError, DecisionModel } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
 
+import { Agent, AgentError } from "../Agent/Agent.ts"
 import * as Budget from "../Budget/index.ts"
 import * as Evaluation from "../Evaluation/index.ts"
 import * as SegmentResult from "../Evaluation/SegmentResult.ts"
@@ -13,7 +14,9 @@ import * as RegexPatterns from "../schema/RegexPatterns.ts"
 import { Threshold } from "../schema/Threshold.ts"
 import { WorkspacePath } from "../schema/WorkspacePath.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
+import { Segmenter } from "../Segmentation/Segmenter.ts"
 import * as Trait from "../Trait/index.ts"
+import * as ResolvedTrait from "../Trait/ResolvedTrait.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as TraitsState from "../TraitsState/index.ts"
 import * as Digest from "../util/Digest.ts"
@@ -103,6 +106,94 @@ describe("trait filters", () => {
 })
 
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluation lifecycle", (it) => {
+  it.effect("prepares each matched trait once across packs, isolates failures and refreshes evidence", () =>
+    Effect.gen(function* () {
+      const input = yield* S.decodeEffect(Input)({ path: "a.ts", content: "target" })
+      const config = yield* S.decodeEffect(TraitsConfig.TraitsConfig)({ models: { decision: "openai/example" } })
+      const traits = yield* Effect.forEach(
+        [
+          { name: "dynamic", prelude: "Find callers." },
+          { name: "broken", prelude: "Fails." },
+          { name: "excluded", prelude: "Skip.", content: "absent" },
+          { name: "plain" }
+        ],
+        (fields) =>
+          S.decodeEffect(Trait.Trait)({ ...fields, purpose: "Test", assertion: "Holds." }).pipe(
+            Effect.flatMap(ResolvedTrait.make)
+          ),
+        { concurrency: "unbounded" }
+      )
+      const saved = yield* Ref.make(TraitsState.empty)
+      const prompts: Array<string> = []
+      let generation = 0
+      let requests = 0
+      const evaluate = (amount?: number) =>
+        Evaluation.evaluate.pipe(
+          Effect.provideService(Agent, {
+            run: ({ permission, prompt }) => {
+              assert.strictEqual(permission, "read")
+              assert.include(prompt, "a.ts")
+              prompts.push(prompt)
+              if (String.includes(prompt, "Fails.")) return Effect.fail(new AgentError({ message: "Failed." }))
+              assert.include(prompt, "Find callers.")
+              return Effect.succeed(`Evidence ${++generation}`)
+            }
+          }),
+          Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
+          Effect.provide([
+            Budget.layer(amount),
+            Layer.effect(
+              DecisionModel.DecisionModel,
+              DecisionModel.make({
+                decide: ({ decisions }) => {
+                  requests++
+                  assert.deepEqual(Record.keys(decisions), generation === 1 ? ["dynamic", "plain"] : ["dynamic"])
+                  assert.deepInclude(decisions.dynamic?.instructions, { enrichment: `Evidence ${generation}` })
+                  assert.notInclude(JSON.stringify(decisions), "Find callers.")
+                  if (decisions.plain !== undefined) assert.notProperty(decisions.plain.instructions, "enrichment")
+                  return Effect.succeed({
+                    answers: Record.map(decisions, () => ({
+                      _tag: "Classify" as const,
+                      label: "compliant",
+                      probabilities: { compliant: 1, violation: 0, "not-applicable": 0 }
+                    })),
+                    usage: { inputTokens: 1, outputTokens: 0 }
+                  })
+                }
+              })
+            )
+          ]),
+          Effect.provideService(Segmenter, { segment: () => Stream.fromIterable(Array.makeBy(5, () => ({ input }))) }),
+          Effect.provideService(Trait.TraitResolver, { traits: Effect.succeed(traits) }),
+          Effect.provideService(InputResolver, {
+            paths: Effect.succeed([input.path]),
+            read: () => Effect.succeed(input)
+          }),
+          Effect.provideService(TraitsState.TraitsStateStore, {
+            read: Ref.get(saved),
+            update: (f) => Ref.update(saved, f)
+          })
+        )
+      const unfunded = yield* evaluate()
+      assert.deepEqual<unknown>(unfunded.files[input.path]?.traits.dynamic, {
+        _tag: "Incomplete",
+        reason: { _tag: "BudgetExhausted" }
+      })
+      assert.isEmpty(prompts)
+      for (const round of [1, 2]) {
+        const { files } = yield* evaluate(1)
+        const outcomes = files[input.path]?.traits
+        assert.strictEqual(outcomes?.dynamic?._tag, "Assessed")
+        assert.strictEqual(outcomes?.plain?._tag, "Assessed")
+        assert.strictEqual(outcomes?.excluded?._tag, "Excluded")
+        assert.deepEqual<unknown>(outcomes?.broken, { _tag: "Incomplete", reason: { _tag: "PreludeFailed" } })
+        assert.lengthOf(prompts, round * 2)
+        assert.strictEqual(requests, round * 2)
+        assert.deepEqual(Record.keys((yield* Ref.get(saved)).files[input.path]!.traits), ["plain"])
+      }
+    })
+  )
+
   it.effect("records an outcome for every assessable pair and reuses current assessments", () =>
     Effect.gen(function* () {
       const decode = S.decodeEffect(Trait.Trait)
@@ -114,8 +205,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         content: "target"
       })
       const guidance = yield* decode({ name: "guidance", purpose: "Guidance only.", path: "**/*.md" })
-      const resolved = yield* Trait.resolve(trait)
-      const advisory = yield* Trait.resolve(guidance)
+      const resolved = yield* ResolvedTrait.make(trait)
+      const advisory = yield* ResolvedTrait.make(guidance)
       const inputs = yield* S.decodeEffect(S.Array(Input))([
         { path: "a.ts", content: "target" },
         { path: "b.ts", content: "other" },
@@ -141,6 +232,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       })
       const evaluate = (budget: number | undefined, answer: typeof unavailable | typeof violating) =>
         Evaluation.evaluate.pipe(
+          Effect.provideService(Agent, { run: () => Effect.die("Unexpected agent call") }),
           Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
           Effect.provide([
             Budget.layer(budget),
@@ -231,7 +323,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         name: "open",
         purpose: "Example",
         assertion: "Check this."
-      }).pipe(Effect.flatMap(Trait.resolve))
+      }).pipe(Effect.flatMap(ResolvedTrait.make))
       const inputs = yield* S.decodeEffect(S.Array(Input))([
         { path: "a.ts", content: "target" },
         { path: "docs/.hidden.md", content: "other" }
@@ -241,6 +333,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         AiError.make({ module: "Test", method: "decide", reason: AiError.UnknownError.make({}) })
       )
       const { files } = yield* Evaluation.evaluate.pipe(
+        Effect.provideService(Agent, { run: () => Effect.die("Unexpected agent call") }),
         Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
         Effect.provide([
           Budget.layer(1),

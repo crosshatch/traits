@@ -11,7 +11,7 @@ export const ResolvedTrait = S.Struct({
 })
 
 /** Digest the canonical decoded trait so frontmatter formatting alone does not invalidate results. */
-export const resolve = Effect.fn("Trait.resolve")(function* (trait: Trait) {
+export const make = Effect.fn("ResolvedTrait.make")(function* (trait: Trait) {
   const digest = yield* Digest.digest(Trait)(trait)
   return yield* ResolvedTrait.makeEffect({ digest, trait })
 })

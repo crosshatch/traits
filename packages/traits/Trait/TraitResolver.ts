@@ -5,13 +5,13 @@ import { Digest } from "effect/crypto"
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
 import * as WorkspaceFiles from "../WorkspaceFiles.ts"
-import { type ResolvedTrait, resolve } from "./ResolvedTrait.ts"
+import * as ResolvedTrait from "./ResolvedTrait.ts"
 import * as Trait from "./Trait.ts"
 
 export class TraitResolver extends Context.Service<
   TraitResolver,
   {
-    readonly traits: Effect.Effect<ReadonlyArray<ResolvedTrait>, TraitResolutionError>
+    readonly traits: Effect.Effect<ReadonlyArray<ResolvedTrait.ResolvedTrait>, TraitResolutionError>
   }
 >()("traits/Trait/TraitResolver") {}
 
@@ -45,7 +45,7 @@ export const layerFromFs = Layer.effect(
           function* (file) {
             const text = yield* fs.readFileString(path.join(root, file))
             const { frontmatter, body } = yield* parse({ text, path: file })
-            return yield* resolve(body === "" ? frontmatter : { ...frontmatter, body })
+            return yield* ResolvedTrait.make(body === "" ? frontmatter : { ...frontmatter, body })
           },
           (effect, file) =>
             effect.pipe(

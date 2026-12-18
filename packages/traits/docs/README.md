@@ -24,6 +24,10 @@ Your agent proposes traits, asks you to approve each one, and checks its work
 against them through MCP. The files live in your project, so you can edit,
 review, and share them with your team.
 
+When a check needs context from other files, add a
+[prelude](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/preludes.md)
+to the trait.
+
 ## Telemetry
 
 Traits reports anonymous usage, and nothing of your project. Turn it off with

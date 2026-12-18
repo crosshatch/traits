@@ -1,7 +1,7 @@
 import { Array, Effect, Record, Result, Schema as S } from "effect"
 
+import type { PreparedTrait } from "../../Evaluation/PreparedTrait.ts"
 import type * as Segment from "../../Segmentation/Segment.ts"
-import type { Trait } from "../../Trait/index.ts"
 import { CurrentTraitsConfig } from "../../TraitsConfig/index.ts"
 import { decideBatched } from "../decideBatched.ts"
 import { DecisionPolicy } from "../DecisionPolicy.ts"
@@ -18,16 +18,16 @@ import * as Source from "./Source.ts"
  */
 export const decideCompliance = Effect.fn("Decisions.decideCompliance")(function* (pack: {
   readonly segments: Array.NonEmptyReadonlyArray<Segment.Segment>
-  readonly traits: Array.NonEmptyReadonlyArray<Trait>
+  readonly traits: Array.NonEmptyReadonlyArray<PreparedTrait>
 }) {
   const config = yield* CurrentTraitsConfig
   const policy = yield* DecisionPolicy
 
-  const decide = (sources: Array.NonEmptyReadonlyArray<Segment.Segment>, asked: ReadonlyArray<Trait>) =>
+  const decide = (sources: Array.NonEmptyReadonlyArray<Segment.Segment>, asked: ReadonlyArray<PreparedTrait>) =>
     decideBatched({
       input: S.Struct({ sources: S.NonEmptyArray(Source.Source) }),
       value: { sources: Array.map(sources, Source.fromSegment) },
-      decisions: Record.fromIterableWith(asked, (trait) => [trait.name, ComplianceDecision.make(trait)])
+      decisions: Record.fromIterableWith(asked, (prepared) => [prepared.trait.name, ComplianceDecision.make(prepared)])
     })
 
   const together = yield* decide(pack.segments, pack.traits)
@@ -37,7 +37,7 @@ export const decideCompliance = Effect.fn("Decisions.decideCompliance")(function
       : yield* Effect.filter(
           pack.traits,
           Effect.fnUntraced(
-            function* (trait) {
+            function* ({ trait }) {
               const outcome = together.outcomes[trait.name]
               if (outcome === undefined || Result.isFailure(outcome)) {
                 return true

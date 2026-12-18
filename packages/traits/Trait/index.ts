@@ -1,4 +1,4 @@
-export * from "./ResolvedTrait.ts"
+export { ResolvedTrait } from "./ResolvedTrait.ts"
 export * from "./Trait.ts"
 export * from "./TraitFilePath.ts"
 export * from "./TraitGuidance.ts"

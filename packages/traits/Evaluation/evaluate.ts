@@ -13,11 +13,12 @@ import * as TraitsState from "../TraitsState/index.ts"
 import { chunksByWeight } from "../util/chunksByWeight.ts"
 import * as Digest from "../util/Digest.ts"
 import type { DecisionModelError } from "./DecisionModelError.ts"
-import { evaluatePack } from "./evaluatePack.ts"
+import { blockedBy, evaluatePack } from "./evaluatePack.ts"
 import type { Evaluation } from "./Evaluation.ts"
+import * as PreparedTrait from "./PreparedTrait.ts"
 import * as TraitEvaluation from "./TraitEvaluation.ts"
 
-const { Assessed, Excluded } = TraitEvaluation.TraitEvaluation.cases
+const { Assessed, Excluded, Incomplete } = TraitEvaluation.TraitEvaluation.cases
 
 export const evaluate = Effect.gen(function* () {
   const config = yield* CurrentTraitsConfig
@@ -76,22 +77,38 @@ export const evaluate = Effect.gen(function* () {
           evaluations[resolved.trait.name] = Assessed.make({ assessment })
         }
       }
-      if (Array.isArrayNonEmpty(pending)) {
-        const segments = yield* Stream.runCollect(segmenter.segment(input))
-        if (Array.isArrayNonEmpty(segments)) {
+      const segments = Array.isArrayNonEmpty(pending) ? yield* Stream.runCollect(segmenter.segment(input)) : []
+      if (Array.isArrayNonEmpty(segments)) {
+        const ready: Array<PreparedTrait.PreparedTrait> = []
+        for (const trait of pending) {
+          if (trait.prelude !== undefined) {
+            const reason = yield* blockedBy(rejection)
+            if (reason !== undefined) {
+              evaluations[trait.name] = Incomplete.make({ reason })
+              continue
+            }
+          }
+          const prepared = yield* Effect.result(PreparedTrait.make(trait, input))
+          if (Result.isFailure(prepared)) {
+            evaluations[trait.name] = Incomplete.make({ reason: prepared.failure })
+          } else {
+            ready.push(prepared.success)
+          }
+        }
+        if (Array.isArrayNonEmpty(ready)) {
           const results = yield* Effect.forEach(
             chunksByWeight(segments, {
               maxItems: policy.maxPackSegments,
               maxWeight: policy.maxPackTokens,
               weight: (segment) => counter.count(Segment.content(segment))
             }),
-            (chunk) => evaluatePack({ segments: chunk, traits: pending }, rejection),
+            (chunk) => evaluatePack({ segments: chunk, traits: ready }, rejection),
             { concurrency: 1 }
           )
           const segmentResults = Array.flatten(results)
-          for (const { name } of pending) {
-            evaluations[name] = TraitEvaluation.fromSegmentResults(
-              Array.map(segmentResults, (lookup) => lookup(name)),
+          for (const { trait } of ready) {
+            evaluations[trait.name] = TraitEvaluation.fromSegmentResults(
+              Array.map(segmentResults, (lookup) => lookup(trait.name)),
               config.threshold
             )
           }

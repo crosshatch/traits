@@ -50,7 +50,9 @@ When you are the one following this page:
    ```
 
    The schema that `$schema` names describes every other setting, all of them
-   optional.
+   optional. If your traits use [preludes](preludes.md), set `agent` in
+   `traits.json` to an installed preset such as `"claude"` or `"codex"`, or
+   configure a custom command.
 
 3. Give Traits the credentials of that provider.
 
