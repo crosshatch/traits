@@ -13,7 +13,7 @@ export const toPrompt = (report: Report, mode: "confirm" | "fix") => {
     JsonString.encode(Report),
     Effect.map(
       (json) =>
-        `${instructions} Verify each finding against the source and trait guidance. Do not run Traits or commit. Locations use one-based lines and UTF-16 columns with an exclusive end. Adherence is the probability that the assertion holds, given that the subject applies. Violations fall below the lower cutoff of the threshold pair. Ignore incomplete checks. Summarize your conclusions in plain text. For each false positive, use a separate line with the finding ID (e.g. #3), an explicit false positive conclusion and concrete evidence, at most 2000 characters. Distinguish fixes and uncertain findings from disputes.\n\n${json}`
+        `${instructions} Verify each finding against the source and trait guidance. Do not run Traits or commit. Locations use one-based lines and UTF-16 columns with an exclusive end. Adherence is the probability that the assertion holds, given that the subject applies. Violations fall below the lower cutoff of the threshold pair. Ignore incomplete checks. Summarize your conclusions in plain text. For each false positive, start a separate line with the finding ID and verdict (e.g. #3 False positive.) followed by concrete evidence, at most 2000 characters. Use only one finding ID per line. Distinguish fixes and uncertain findings from disputes.\n\n${json}`
     )
   )
 }

@@ -1,4 +1,4 @@
-import { Array, Effect, Record, Result, Schema as S, String } from "effect"
+import { Array, Effect, Iterable, Record, Result, Schema as S, String } from "effect"
 
 import type { Dispute } from "../Assessment/Dispute.ts"
 import { DisputeReason } from "../Assessment/DisputeReason.ts"
@@ -7,6 +7,17 @@ import { disputeFor, type Finding, findings } from "../Report/Finding.ts"
 import type { FindingId, Report } from "../Report/index.ts"
 import * as DisputeExtractionDecision from "./DisputeExtractionDecision.ts"
 import { ExtractionError } from "./ExtractionError.ts"
+
+/** A leading verdict identifies its target. IDs in the explanation may refer to related findings. */
+const conflictsWith = (reason: string, id: FindingId) => {
+  const expected = `#${id}`
+  const verdicts = String.matchAll(reason, /(?<target>#\d+)\s*[:—–-]?\s*(?:is\s+(?:a\s+)?)?false positive\b/giu)
+  const [first, ...others] = verdicts
+  if (first !== undefined && /^(?:[-*]\s+)?$/u.test(String.slice(reason, 0, first.index))) {
+    return first.groups?.target !== expected || others.length > 0
+  }
+  return Iterable.some(String.matchAll(reason, /#\d+\b/gu), (match) => match[0] !== expected)
+}
 
 export const extractDisputes = Effect.fn("Review.extractDisputes")(function* (report: Report, reply: string) {
   const disputes: Array<Dispute> = []
@@ -44,10 +55,7 @@ export const extractDisputes = Effect.fn("Review.extractDisputes")(function* (re
     if (reason === undefined || used.has(label))
       return yield* ExtractionError.make({ reason: { _tag: "AmbiguousEvidence" } })
     used.add(label)
-    // A selected line cannot override the agent's explicit reference to another finding.
-    for (const match of String.matchAll(reason, /#[0-9]+\b/gu)) {
-      if (match[0] !== `#${id}`) return yield* ExtractionError.make({ reason: { _tag: "ConflictingIds" } })
-    }
+    if (conflictsWith(reason, id)) return yield* ExtractionError.make({ reason: { _tag: "ConflictingIds" } })
     disputes.push(disputeFor(item, reason))
   }
   return disputes

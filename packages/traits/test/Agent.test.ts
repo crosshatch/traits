@@ -1,6 +1,8 @@
+import { stripVTControlCharacters } from "node:util"
+
 import { NodeServices } from "@effect/platform-node"
 import { assert, describe, it } from "@effect/vitest"
-import { Effect, FileSystem, Runtime, Schema as S } from "effect"
+import { Array, Console, Effect, FileSystem, Runtime, Schema as S, String } from "effect"
 import { CliError } from "effect/cli"
 
 import * as Agent from "../Agent/Agent.ts"
@@ -31,6 +33,7 @@ const run = Effect.fnUntraced(
 describe("agent process", () => {
   it.effect("reads stdin in the project root and keeps diagnostics out of the reply", () =>
     Effect.gen(function* () {
+      const messages: Array<string> = []
       const result = yield* run({
         command: process.execPath,
         args: [
@@ -39,7 +42,13 @@ describe("agent process", () => {
         ],
         read: ["read"],
         edit: ["edit"]
-      })
+      }).pipe(
+        Effect.provideService(Console.Console, {
+          ...console,
+          error: (line: string) => messages.push(String.trimStart(stripVTControlCharacters(line)))
+        })
+      )
+      assert.deepEqual(messages, [`Agent (${process.execPath}) started`, "Agent finished"])
       assert.strictEqual(result._tag, "Success")
       if (result._tag === "Success") assert.strictEqual(result.success, `root read ${prompt}`)
     })
@@ -73,6 +82,25 @@ describe("agent process", () => {
     })
   )
 
+  it.effect("shows only the tail of failed agent diagnostics", () =>
+    Effect.gen(function* () {
+      const messages: Array<string> = []
+      const result = yield* run({
+        command: process.execPath,
+        args: ["-e", "console.error('omitted' + 'x'.repeat(5000) + 'failure'); process.exitCode = 1"]
+      }).pipe(
+        Effect.provideService(Console.Console, {
+          ...console,
+          error: (line: string) => messages.push(line)
+        })
+      )
+      assert.strictEqual(result._tag, "Failure")
+      const output = Array.join(messages, "\n")
+      assert.include(output, "failure")
+      assert.notInclude(output, "omitted")
+    })
+  )
+
   it.live("fails on missing configuration, spawn errors, nonzero exits, empty replies and timeouts", () =>
     Effect.gen(function* () {
       for (const [config, expected] of [
@@ -85,7 +113,14 @@ describe("agent process", () => {
           "TimeoutError"
         ]
       ] as const) {
-        const result = yield* run(config)
+        const messages: Array<string> = []
+        const result = yield* run(config).pipe(
+          Effect.provideService(Console.Console, {
+            ...console,
+            error: (line: string) => messages.push(String.trimStart(stripVTControlCharacters(line)))
+          })
+        )
+        assert.deepEqual(messages, config !== undefined ? [`Agent (${config.command}) started`, "Agent finished"] : [])
         assert.strictEqual(result._tag, "Failure")
         if (result._tag === "Failure") {
           assert.strictEqual(result.failure.cause?._tag, expected)

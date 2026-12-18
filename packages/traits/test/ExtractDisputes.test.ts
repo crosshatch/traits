@@ -112,6 +112,42 @@ describe("dispute extraction", () => {
     }).pipe(Effect.provide([noExtraction(0), config]))
   )
 
+  it.effect("distinguishes cross-references from conflicting dispute targets", () =>
+    Effect.gen(function* () {
+      const source = yield* report
+      const numbered = Report.withFindingIds(source)
+      const review = (line: string) => Review.extractDisputes(numbered, line)
+      const reason = "#1 False positive. As with #2 and #3, this is a Result constant, not an Effect."
+      const accepted = yield* review(reason)
+      assert.strictEqual(accepted[0]?.reason, reason)
+      for (const line of [
+        "#2 False positive. Same reason as #1.",
+        "#1 and #2 are false positives. Both are constants.",
+        "#1 False positive. This is a constant. #2 is a false positive too."
+      ]) {
+        const error = yield* Effect.flip(review(line))
+        assert.deepInclude(error, { reason: ExtractionErrorReason.cases.ConflictingIds.make({}) })
+      }
+    }).pipe(
+      Effect.provide([
+        Budget.layer(1),
+        config,
+        Layer.effect(
+          DecisionModel.DecisionModel,
+          DecisionModel.make({
+            decide: () =>
+              Effect.succeed({
+                answers: {
+                  finding1: { _tag: "Classify" as const, label: "line1", probabilities: { line1: 1, none: 0 } }
+                },
+                usage: { inputTokens: 10, outputTokens: 2 }
+              })
+          })
+        )
+      ])
+    )
+  )
+
   it.effect("rejects reused evidence and leaves uncertain findings alone", () =>
     Effect.gen(function* () {
       const source = yield* report

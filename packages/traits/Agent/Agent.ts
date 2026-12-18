@@ -14,11 +14,14 @@ import {
 import { CliError } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
+import * as Display from "../Cli/Display.ts"
+import * as Progress from "../Cli/Progress.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
-import { type AgentPermission, agentPresets, CurrentTraitsConfig } from "../TraitsConfig/index.ts"
+import { type AgentPermission, type AgentPreset, agentPresets, CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 
 export class AgentError extends Data.TaggedError("AgentError")<{
   readonly message: string
+  readonly diagnostics?: string | undefined
   readonly cause?: PlatformError.PlatformError | Cause.TimeoutError
 }> {
   override get [CliError.userMessage]() {
@@ -33,9 +36,18 @@ export class Agent extends Context.Service<
     readonly run: (request: {
       readonly permission: AgentPermission
       readonly prompt: string
+      readonly verbose?: boolean | undefined
     }) => Effect.Effect<string, AgentError>
   }
 >()("traits/Agent/Agent") {}
+
+const agentNames: Record<AgentPreset, string> = {
+  claude: "Claude Code",
+  codex: "Codex",
+  copilot: "GitHub Copilot",
+  grok: "Grok",
+  opencode: "OpenCode"
+}
 
 export const layer = Layer.effect(
   Agent,
@@ -45,7 +57,7 @@ export const layer = Layer.effect(
     const config = typeof agent === "string" ? agentPresets[agent] : agent
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
     return Agent.of({
-      run: ({ permission, prompt }) => {
+      run: ({ permission, prompt, verbose }) => {
         const extra = config?.[permission]
         if (config === undefined || extra === undefined) {
           return new AgentError({
@@ -59,24 +71,42 @@ export const layer = Layer.effect(
           {
             cwd: root,
             stdout: "pipe",
-            stderr: "inherit",
+            stderr: verbose === true ? "inherit" : "pipe",
             stdin: Array.contains(args, "{prompt}") ? "ignore" : Stream.make(new TextEncoder().encode(prompt)),
             // On timeout or cancellation, give the agent time to exit after SIGTERM before sending SIGKILL.
             forceKillAfter: "2 seconds"
           }
         )
+        const name = typeof agent === "string" ? agentNames[agent] : config.command
         const run = Effect.gen(function* () {
           const handle = yield* spawner.spawn(command)
-          const [reply, exitCode] = yield* Effect.all(
-            [handle.stdout.pipe(Stream.decodeText, Stream.mkString, Effect.map(String.trim)), handle.exitCode],
+          const [reply, exitCode, diagnostics] = yield* Effect.all(
+            [
+              handle.stdout.pipe(Stream.decodeText, Stream.mkString, Effect.map(String.trim)),
+              handle.exitCode,
+              handle.stderr.pipe(
+                Stream.decodeText,
+                Stream.runFold(
+                  () => "",
+                  (tail, chunk) => String.takeRight(`${tail}${chunk}`, 4096)
+                ),
+                Effect.map(String.trim)
+              )
+            ],
             { concurrency: "unbounded" }
           )
-          if (exitCode !== 0) return yield* new AgentError({ message: `Agent exited with code ${exitCode}.` })
+          if (exitCode !== 0) {
+            return yield* new AgentError({ message: `Agent exited with code ${exitCode}.`, diagnostics })
+          }
           if (permission === "read" && reply.length === 0)
             return yield* new AgentError({ message: "Agent returned an empty reply." })
           return reply
         }).pipe(
           Effect.scoped,
+          (task) => Progress.track(task, name, verbose === false),
+          Effect.tapErrorTag("AgentError", ({ diagnostics }) =>
+            diagnostics === undefined || diagnostics.length === 0 ? Effect.void : Display.diagnostic(diagnostics)
+          ),
           Effect.catchTag(
             "PlatformError",
             (cause) => new AgentError({ message: `Could not run agent ${config.command}. ${cause.message}`, cause })

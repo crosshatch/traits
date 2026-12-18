@@ -1,16 +1,17 @@
-import { Console, Effect, Layer } from "effect"
+import { Effect, Layer } from "effect"
 import { Command } from "effect/cli"
 
 import * as GitRoot from "../../Git/GitRoot.ts"
 import * as TraitsConfig from "../../TraitsConfig/index.ts"
 import * as WorkspaceFiles from "../../WorkspaceFiles.ts"
+import * as Display from "../Display.ts"
 import * as FileTree from "../FileTree.ts"
 
 const show = (section: "traits" | "files") =>
   Effect.fn("Cli.List")(
     function* () {
       const { traitFiles, files } = yield* WorkspaceFiles.list
-      yield* Console.log(
+      yield* Display.log(
         section === "traits" ? FileTree.renderSection("Traits", traitFiles) : FileTree.renderSection("Files", files)
       )
     },

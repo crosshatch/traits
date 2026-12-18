@@ -37,10 +37,17 @@ export const fromResponse = ({ usage, metadata }: DecisionModel.DecideSettledRes
   }
 }
 
-export const render = ({ inputTokens, outputTokens, cost, requests, unpricedRequests }: DecisionSpend): string => {
+const tokens = new Intl.NumberFormat("en-US")
+
+export const render = (
+  { inputTokens, outputTokens, cost, requests, unpricedRequests }: DecisionSpend,
+  verbose = false
+): string => {
   const price =
     requests > 0 && unpricedRequests === requests
-      ? "unavailable"
-      : `${Usd.format(cost)} USD${unpricedRequests > 0 ? " (partial)" : ""}`
-  return `Decision model tokens: ${inputTokens + outputTokens} total · ${inputTokens} input · ${outputTokens} output · cost: ${price}`
+      ? "cost unavailable"
+      : `${Usd.format(cost)}${unpricedRequests > 0 ? " (partial)" : ""}`
+  const total = inputTokens + outputTokens
+  const breakdown = verbose ? ` (${tokens.format(inputTokens)} in · ${tokens.format(outputTokens)} out)` : ""
+  return `${tokens.format(total)} ${total === 1 ? "token" : "tokens"}${breakdown} · ${price}`
 }

@@ -10,14 +10,14 @@ layer(NodeServices.layer)("workspace lookup", (it) => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const denied = PlatformError.systemError({ _tag: "PermissionDenied", module: "FileSystem", method: "access" })
-      const inaccessible = { ...fs, exists: () => Effect.fail(denied) }
+      const inaccessible = { ...fs, exists: () => denied }
       const root = yield* Layer.build(GitRoot.layer).pipe(
         Effect.provideService(FileSystem.FileSystem, inaccessible),
         Effect.flip
       )
       assert.strictEqual(root, denied)
       const realPath = yield* Layer.build(GitRoot.layer).pipe(
-        Effect.provideService(FileSystem.FileSystem, { ...fs, realPath: () => Effect.fail(denied) }),
+        Effect.provideService(FileSystem.FileSystem, { ...fs, realPath: () => denied }),
         Effect.flip
       )
       assert.strictEqual(realPath, denied)

@@ -1,17 +1,19 @@
-import { Console, Effect, Layer, Option, Runtime, Schema as S } from "effect"
+import { Effect, Layer, Option, Runtime, Schema as S } from "effect"
 import { CliError, Command } from "effect/cli"
 
 import * as DecisionSpend from "../../../Budget/DecisionSpend.ts"
 import * as Budget from "../../../Budget/index.ts"
 import * as Evaluation from "../../../Evaluation/index.ts"
 import * as GitRoot from "../../../Git/GitRoot.ts"
+import * as Refinement from "../../../Refinement.ts"
 import * as Report from "../../../Report/index.ts"
 import * as TraitsNodeServices from "../../../TraitsNodeServices.ts"
 import * as TraitsState from "../../../TraitsState/index.ts"
 import * as TraitsVersion from "../../../TraitsVersion.ts"
 import * as Mutex from "../../../util/Mutex.ts"
+import * as Display from "../../Display.ts"
 import * as EnvFile from "../../EnvFile.ts"
-import { after, base, budget, dotenv, verbose } from "../../Flags.ts"
+import { after, base, budget, dotenv, fixInconclusives, fixViolations, verbose } from "../../Flags.ts"
 import * as After from "./After.ts"
 import { IncompleteEvaluation } from "./IncompleteEvaluation.ts"
 import { printReport } from "./printReport.ts"
@@ -27,6 +29,8 @@ export const evaluate = Command.make("evaluate", {
   base,
   budget,
   dotenv,
+  fixInconclusives,
+  fixViolations,
   verbose
 }).pipe(
   Command.withShortDescription("Check files against traits and report violations."),
@@ -36,25 +40,44 @@ export const evaluate = Command.make("evaluate", {
   Command.withHandler(
     Effect.fn("Cli.Evaluate")(
       function* (args) {
+        if (args.after !== undefined && (args.fixViolations || args.fixInconclusives)) {
+          return yield* CliError.InvalidValue.make({
+            kind: "flag",
+            option: "after",
+            value: args.after,
+            expected: "confirm without fix flags"
+          })
+        }
         const notice = yield* TraitsVersion.updateNotice
-        if (Option.isSome(notice)) yield* Console.error(notice.value)
+        if (Option.isSome(notice)) {
+          const prefix = Display.styleStderr("yellowBright", "Warning:")
+          yield* Display.diagnostic(`${prefix} ${notice.value}\n`)
+        }
         const before = yield* Evaluation.evaluateFromFs()
         const report = Report.fromEvaluation(before)
         if (report === undefined) return
-        const compact = args.after === "fix" && !args.verbose
-        if (!compact || !Report.hasViolations(report)) yield* printReport(report, compact)
-        const remaining = args.after === undefined ? report : yield* After.run(args.after, before, report, compact)
+        const fixSource = args.fixViolations && Report.hasViolations(report)
+        const refine = args.fixInconclusives && report.inconclusive !== undefined
+        if (args.verbose || (!fixSource && !refine)) yield* printReport(report, args.verbose)
+        const mode = args.fixViolations ? "fix" : args.after
+        let remaining = mode === undefined ? report : yield* After.run(mode, before, report, args.verbose)
+        if (args.fixInconclusives && remaining?.inconclusive !== undefined) {
+          remaining = yield* Refinement.run(remaining, args.verbose)
+          if (remaining !== undefined) yield* printReport(remaining, args.verbose)
+        }
         if (remaining === undefined) return
         if (Report.hasIncomplete(remaining)) return yield* new IncompleteEvaluation({})
         if (Report.hasViolations(remaining)) return yield* ViolationsFound.make({})
       },
-      Effect.ensuring(
-        Effect.gen(function* () {
-          const budget = yield* Budget.CurrentBudget
-          const spend = yield* budget.spend
-          yield* Console.error(DecisionSpend.render(spend))
-        })
-      ),
+      (effect, { verbose }) =>
+        Effect.ensuring(
+          effect,
+          Effect.gen(function* () {
+            const budget = yield* Budget.CurrentBudget
+            const spend = yield* budget.spend
+            yield* Display.diagnostic(Display.styleStderr("dim", DecisionSpend.render(spend, verbose)))
+          })
+        ),
       (effect, { budget }) => Effect.provide(effect, Budget.layer(budget)),
       Effect.provide(TraitsNodeServices.layer),
       (effect, { dotenv }) => Effect.provide(effect, EnvFile.layer({ dotenv })),

@@ -54,7 +54,7 @@ const WriteInput = S.Struct({ path: S.String })
 
 /** Paths a completed call left files at, as the tool reported them; deleted files are left out. */
 export const writtenPaths = (event: CompletedCall): ReadonlyArray<string> => {
-  const reported = S.decodeUnknownOption(FilesMetadata)(event.result.metadata)
+  const reported = pipe(event.result.metadata, S.decodeUnknownOption(FilesMetadata))
   if (Option.isSome(reported)) {
     return pipe(
       reported.value.files,
@@ -63,7 +63,9 @@ export const writtenPaths = (event: CompletedCall): ReadonlyArray<string> => {
     )
   }
   if (event.tool !== "write") return []
-  return S.decodeUnknownOption(WriteInput)(event.input).pipe(
+  return pipe(
+    event.input,
+    S.decodeUnknownOption(WriteInput),
     Option.match({ onNone: () => [], onSome: ({ path }) => [path] })
   )
 }

@@ -178,7 +178,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           Effect.provide(services)
         )
         assert.notInclude(outdated, "Traits cannot run")
-        assert.include(outdated, "Update the traits package to 999.0.0")
+        assert.match(outdated, /^Warning: Traits update available \(.* → 999\.0\.0\)\./u)
         assert.deepEqual(evaluated.structuredContent, {
           report: {
             files: [
@@ -233,7 +233,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           guidance: {}
         }
       })
-      const { report } = yield* S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult)(result.structuredContent)
+      const { report } = yield* pipe(result.structuredContent, S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult))
       assert.isDefined(report)
       const text = yield* Report.render(report)
       assert.include(text, "Retry in 30 seconds.")
@@ -249,8 +249,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       purpose: "Explain why.",
       assertion: "Check this."
     })
-    const version = yield* Hash.digest(Trait.Trait)(trait)
-    const digest = yield* Hash.digest(S.String)("export {}")
+    const version = yield* pipe(trait, Hash.digest(Trait.Trait))
+    const digest = yield* pipe("export {}", Hash.digest(S.String))
     const statePath = path.join(root, "traits.state")
     const evaluate = () => client.callTool({ name: "evaluate", arguments: {} })
     const cache = (files: Array<string>, applicability = 1, adherence = 0.1) =>
@@ -331,7 +331,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const dispute = (id: number) =>
         client.callTool({ name: "dispute", arguments: { disputes: [{ id, reason: "Encoded fixture" }] } })
       const first = yield* evaluate()
-      const response = yield* S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult)(first.structuredContent)
+      const response = yield* pipe(first.structuredContent, S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult))
       assert.strictEqual(response.report?.files[0]?.violations?.[0].id, 1)
       yield* evaluate()
       const expired = yield* dispute(1)
@@ -407,7 +407,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       for (const file of files) yield* fs.writeFileString(path.join(root, file), "export {}")
       yield* cache(files)
       const batch = yield* evaluate()
-      const { report } = yield* S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult)(batch.structuredContent)
+      const { report } = yield* pipe(batch.structuredContent, S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult))
       assert.isDefined(report)
       const ids = Record.fromIterableWith(report.files, (file): [string, number | undefined] => [
         file.path,

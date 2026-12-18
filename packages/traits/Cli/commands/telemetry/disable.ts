@@ -1,7 +1,8 @@
-import { Console, Effect, MutableRef } from "effect"
+import { Effect, MutableRef } from "effect"
 import { Command } from "effect/cli"
 
 import * as Telemetry from "../../../Telemetry/index.ts"
+import * as Display from "../../Display.ts"
 
 export const disable = Command.make("disable").pipe(
   Command.withDescription(
@@ -11,7 +12,7 @@ export const disable = Command.make("disable").pipe(
     Effect.fn("Cli.Telemetry.Disable")(function* () {
       yield* Telemetry.TelemetrySettings.update((settings) => ({ ...settings, enabled: false }))
       yield* Effect.map(Telemetry.TelemetryClient.OptedOut, MutableRef.set(true))
-      yield* Console.log("Telemetry is off.")
+      yield* Display.log("Telemetry is off.")
     })
   )
 )

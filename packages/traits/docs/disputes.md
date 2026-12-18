@@ -27,18 +27,22 @@ segment. If the subject match is inconclusive, the example gets the reason
 subject applies does Traits interpret adherence, the probability that the
 assertion holds given that the subject is present.
 
-The CLI and MCP's `report.inconclusive` group uncertain scores by trait. Each
-group includes the range, trait wording and every inconclusive segment in
-evaluation order. The length of the `segments` array gives the total count. Each
-segment identifies the file. A missing location means the whole file. Every
-segment includes an applicability score. Traits omits adherence only when
-applicability is zero.
+By default, `traits evaluate` lists the trait and location of each inconclusive
+finding. Use `--verbose` to see the subject, assertion, threshold range and
+scores.
+
+MCP's `report.inconclusive` groups uncertain scores by trait. Each group
+includes the range, trait wording and every inconclusive segment in evaluation
+order. The length of the `segments` array gives the total count. Each segment
+identifies the file. A missing location means the whole file. Every segment
+includes an applicability score. Traits omits adherence only when applicability
+is zero.
 
 For `applicability`, inspect the source and consider whether the subject needs a
 clearer scope. For `adherence`, look for ambiguity in the assertion. Propose any
 revision with a concrete example. Inconclusive scores never trigger source
-edits, receive dispute IDs, start a review agent or change the exit code.
-Incomplete checks still need a retry.
+edits, receive dispute IDs or change the exit code. Incomplete checks still need
+a retry.
 
 ## Reviewing findings with the CLI
 
@@ -49,16 +53,27 @@ mode.
 - `traits evaluate --after confirm` uses the agent's read arguments and applies
   disputes without repeating compliance checks. Custom commands must enforce
   read-only access themselves.
-- `traits evaluate --after fix` allows edits and verifies them using the
+- `traits evaluate --fix-violations` allows edits and verifies them using the
   remaining evaluation budget. The CLI shows counts before editing and lists
-  remaining violations and unfinished checks after verification. It summarizes
-  inconclusive segments in one line. Add `--verbose` to see the initial report
+  remaining violations, unfinished checks and inconclusive findings in the
+  outcomes table after verification. Add `--verbose` to see the initial report
   and full inconclusive details.
+- `traits evaluate --fix-inconclusives` runs a separate editing agent once when
+  there are uncertain findings, even if there are no violations. It receives
+  examples grouped by trait. For uncertain applicability it can clarify the
+  subject. For uncertain adherence it can clarify the assertion. Each changed
+  trait needs a new revision reason. Traits checks those fields and reruns
+  evaluation with the remaining budget. A clearer trait can reveal a violation.
 
-Both modes skip the agent when there are no violations. The agent receives the
-report grouped by file. Each entry in a file’s `violations` array has an `id`,
-numbered from 1 across the entire review. Unfinished checks appear in that
-file’s `incomplete` array and have no IDs.
+Combine both flags to fix source files first, then refine traits using the
+verified results. Each pass skips its agent when there is nothing to address.
+The two flags replace `--after fix`. Keep `--after confirm` separate for
+read-only review. The editing agent works directly in the workspace. Review its
+changes even if validation fails. Traits does not roll back edits.
+
+The violation review agent receives the report grouped by file. Each entry in a
+file’s `violations` array has an `id`, numbered from 1 across the entire review.
+Unfinished checks appear in that file’s `incomplete` array and have no IDs.
 
 The fix summary matches findings by path, trait, and exact source range. A
 shifted range can appear as one fixed finding and one new finding. A finding
@@ -66,14 +81,30 @@ that disappears during an incomplete check counts as unverified.
 
 ## How Traits reads agent output
 
-Both modes capture the agent’s stdout for dispute extraction. Traits prints one
-line per accepted dispute, using the same location and trait as the original
-violation. For example, `file.ts:2:5-3:1  disputed  example`. The agent’s
-explanation stays out of the terminal. Diagnostics written to stderr remain
-visible and are excluded from extraction.
+Violation review captures agent stdout for dispute extraction. Refinement uses
+the edited trait definitions and ignores the agent’s reply. The CLI lists
+accepted disputes alongside remaining findings, preserving the original trait
+and source range. For example:
 
-The agent should explain each false positive on a separate line of at most 2,000
-characters, including the finding ID and concrete evidence. For example,
+```text
+  Status     Trait    Location
+  disputed   example  file.ts:2:5-3:1
+  violation  example  other.ts:4:1-4:8
+```
+
+In narrow terminals the location moves to its own line. Redirected output uses
+plain columns without color or separator lines. The agent’s explanation stays
+out of the terminal. Traits shows a spinner and elapsed time on stderr during
+review and refinement. The timer measures how long the agent has been running.
+CI, redirected stderr and `--verbose` use separate start and finish lines. Use
+`--verbose` to see the review and refinement agents’ stderr live. Otherwise a
+nonzero exit shows the last 4,096 characters of diagnostics. Redirecting Traits’
+stdout saves the report without those messages.
+
+The agent should start each dispute with its finding ID and a false-positive
+verdict, followed by concrete evidence on the same line (at most 2,000
+characters). A reference to a related finding in the explanation does not change
+the target. Give each verdict its own line. For example,
 `#2 is a false positive because this literal is encoded test input.`
 
 Traits sends the agent's stdout and the original findings to the decision model.

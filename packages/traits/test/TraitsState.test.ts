@@ -125,13 +125,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitsSt
       )
       const resolved = run.traits[0]
       assert.isDefined(resolved)
-      assert.isUndefined(TraitsState.lookup(state, run.model, run.threshold)(file, state.files[file]!.digest, resolved))
+      const lookupSaved = TraitsState.lookup(state, run.model, run.threshold)
+      assert.isUndefined(lookupSaved(file, state.files[file]!.digest, resolved))
       const next = TraitsState.fromEvaluation(run, state)
-      assert.deepEqual<unknown>(
-        TraitsState.lookup(next, run.model, run.threshold)(file, state.files[file]!.digest, resolved),
-        fail
-      )
-      assert.isUndefined(TraitsState.lookup(next, run.model, run.threshold)(file, resolved.digest, resolved))
+      const lookupNext = TraitsState.lookup(next, run.model, run.threshold)
+      assert.deepEqual<unknown>(lookupNext(file, state.files[file]!.digest, resolved), fail)
+      assert.isUndefined(lookupNext(file, resolved.digest, resolved))
       assert.deepEqual<unknown>(next, {
         model: run.model,
         threshold,
@@ -186,7 +185,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitsSt
       assert.isUndefined(next.files["src/other.ts"])
       assert.isUndefined(next.files["src/both.ts"])
       assert.deepEqual<unknown>(next.traits, { example: digest })
-      assert.isTrue(S.is(TraitsState.TraitsState)(next))
+      assert.isTrue(pipe(next, S.is(TraitsState.TraitsState)))
     })
   )
 })

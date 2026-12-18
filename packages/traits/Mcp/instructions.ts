@@ -18,7 +18,7 @@ export const instructions = Effect.gen(function* () {
           )
         )
       ),
-      TraitsVersion.updateNotice
+      TraitsVersion.updateNotice.pipe(Effect.map(Option.map((notice) => `Warning: ${notice}`)))
     ],
     { concurrency: "unbounded" }
   )

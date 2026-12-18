@@ -74,7 +74,7 @@
               "type": "array",
               "allOf": [
                 {
-                  "description": "Arguments for fixing violations. Use [] if the shared arguments suffice. Omit to disable editing."
+                  "description": "Arguments for fixing violations and refining traits. Use [] if the shared arguments suffice. Omit to disable editing."
                 }
               ],
               "items": {
@@ -84,7 +84,7 @@
           },
           "required": ["command"],
           "additionalProperties": true,
-          "description": "A non-interactive agent that accepts a task prompt and writes replies to standard output. Traits uses stdout for prelude findings and dispute extraction in both review modes."
+          "description": "A non-interactive agent that accepts a task prompt and writes replies to standard output. Traits uses stdout for prelude findings and dispute extraction during violation review."
         }
       ],
       "allOf": [

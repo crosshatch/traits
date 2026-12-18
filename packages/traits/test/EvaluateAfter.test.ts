@@ -23,6 +23,7 @@ import { DisputeReason, IncompleteAssessmentReason } from "../Assessment/index.t
 import * as Budget from "../Budget/index.ts"
 import * as After from "../Cli/commands/evaluate/After.ts"
 import { evaluate } from "../Cli/commands/evaluate/evaluate.ts"
+import * as Refinement from "../Refinement.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
 import { defaultThreshold as threshold } from "../schema/Threshold.ts"
@@ -133,7 +134,7 @@ describe("evaluate --after", () => {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const trait = yield* pipe(
-        { name: "example", purpose: "Example", assertion: "Avoid bad.", content: "bad" },
+        { name: "example", purpose: "Example", subject: "Example files.", assertion: "Avoid bad.", content: "bad" },
         S.decodeEffect(Trait.Trait)
       )
       const frontmatter = yield* JsonString.stringifyUnknownEffect(trait)
@@ -245,15 +246,25 @@ describe("evaluate --after", () => {
             Effect.provideService(Path.Path, { ...path, resolve: (...parts) => path.resolve(root, ...parts) }),
             Effect.match({ onFailure: Runtime.getErrorExitCode, onSuccess: () => 0 })
           )
-        const result = yield* run("--after", mode)
+        const flags = mode === "fix" ? ["--fix-violations"] : ["--after", "confirm"]
+        const result = yield* run(...flags)
         if (inconclusive) {
           assert.strictEqual(result, 0)
-          if (mode === "fix") {
-            assert.deepEqual(output, ["1 inconclusive segment across 1 trait. Use --verbose for details."])
-            const verboseResult = yield* run("--after", mode, "--verbose")
-            assert.strictEqual(verboseResult, 0)
-          }
-          assert.include(Array.join(output, "\n"), "example  inconclusive")
+          const expectedOutput = [
+            "Status        Trait    Location\ninconclusive  example  file.ts\n",
+            "1 inconclusive finding. Use --verbose for details."
+          ]
+          assert.deepEqual(output, expectedOutput)
+          output.length = 0
+          const defaultResult = yield* run()
+          assert.strictEqual(defaultResult, 0)
+          assert.deepEqual(output, expectedOutput)
+          output.length = 0
+          const verboseResult = yield* run(...flags, "--verbose")
+          assert.strictEqual(verboseResult, 0)
+          assert.include(Array.join(output, "\n"), "inconclusive  example")
+          assert.include(Array.join(output, "\n"), "Subject:")
+          assert.include(Array.join(output, "\n"), "Assertion:")
           assert.include(Array.join(output, "\n"), mode === "fix" ? "review assertion" : "review subject")
           const edited = yield* fs.exists(path.join(root, "edits"))
           assert.isFalse(edited)
@@ -263,13 +274,15 @@ describe("evaluate --after", () => {
         if (mode === "fix") {
           const edits = yield* fs.readFileString(path.join(root, "edits"))
           assert.strictEqual(edits, "x")
-          assert.lengthOf(Array.filter(output, String.includes("file.ts  violation  example")), expected === 1 ? 1 : 0)
+          assert.lengthOf(Array.filter(output, String.includes("violation  example  file.ts")), expected === 1 ? 1 : 0)
           assert.isTrue(Array.some(messages, String.includes("Running fix agent for 1 violation across 1 file")))
+          assert.isTrue(Array.some(messages, String.includes("Verifying fixes…")))
+          assert.notInclude(output, "Verifying fixes…")
           if (expected === 1) {
             output.length = 0
-            const verboseResult = yield* run("--after", mode, "--verbose")
+            const verboseResult = yield* run(...flags, "--verbose")
             assert.strictEqual(verboseResult, 1)
-            assert.lengthOf(Array.filter(output, String.includes("file.ts  violation  example")), 2)
+            assert.lengthOf(Array.filter(output, String.includes("violation  example  file.ts")), 2)
           }
         } else {
           const source = yield* fs.readFileString(path.join(root, "file.ts"))
@@ -289,10 +302,7 @@ describe("evaluate --after", () => {
         }
         const stored = yield* fs.readFileString(path.join(root, "traits.state"))
         const disputed = editedContent === "bad" && expected === 0
-        assert.deepEqual(
-          Array.filter(output, String.includes("  disputed  ")),
-          disputed ? ["file.ts  disputed  example"] : []
-        )
+        assert.strictEqual(Array.some(output, String.includes("disputed  example  file.ts")), disputed)
         assert.strictEqual(String.includes(stored, "Encoded value"), disputed)
         const summary = mode === "fix" ? "Fixed: 0. Disputed: 1." : "Reported: 1 · Disputed: 1 · Remaining: 0"
         assert.strictEqual(Array.some(messages, String.includes(summary)), disputed)
@@ -301,8 +311,7 @@ describe("evaluate --after", () => {
           assert.strictEqual(next, disputed ? 0 : 1)
           assert.include(stored, '"adherence": 0.1')
         }
-        if (disputed)
-          assert.include(messages, "Decision model tokens: 15 total · 12 input · 3 output · cost: unavailable")
+        if (disputed) assert.isTrue(Array.some(messages, String.includes("15 tokens · cost unavailable")))
       }
     }).pipe(
       Effect.scoped,
@@ -313,6 +322,124 @@ describe("evaluate --after", () => {
         DefaultSegmenter.layer
       ])
     )
+  )
+
+  it.effect("refines uncertain wording once, after any source edits, and uses the verified verdict", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      for (const both of [false, true]) {
+        const script = String.stripMargin(`
+        |const fs = require("node:fs")
+        |const prompt = fs.readFileSync(0, "utf8")
+        |if (prompt.includes("Fix only genuine violations")) {
+        |  fs.writeFileSync("file.ts", "after fix")
+        |  fs.appendFileSync("calls", "fix ")
+        |} else {
+        |  if (!prompt.includes("Refine ambiguous") || !prompt.includes("file.ts") || !prompt.includes("adherence")) process.exit(1)
+        |  fs.appendFileSync("calls", "refine")
+        |  const file = "traits/example.md"
+        |  fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace("Avoid bad.", "Avoid the literal bad.\\nrevision: Clarify literal matches."))
+        |  console.log("This reply is not dispute evidence.")
+        |}
+        `)
+        const config = yield* JsonString.stringifyUnknownEffect({
+          models: { decision: "openai/example" },
+          include: ["file.ts"],
+          agent: { command: process.execPath, args: ["-e", script], edit: [] }
+        })
+        const root = yield* TempRepo.make({
+          "traits.json": config,
+          "file.ts": "bad",
+          ".env": "OPENAI_API_KEY=test",
+          "traits/example.md": "---\nname: example\npurpose: Example\nassertion: Avoid bad.\n---\n"
+        })
+        const scores = both ? [0, 0.5, 1] : [0.5, 0]
+        let requests = 0
+        const messages: Array<string> = []
+        const result = yield* Command.runWith(evaluate, { version: "test" })([
+          "--fix-inconclusives",
+          ...(both ? ["--fix-violations"] : []),
+          "--budget",
+          "1",
+          "--dotenv",
+          path.join(root, ".env")
+        ]).pipe(
+          Effect.provide(
+            Registry.layer(() => {
+              if (requests++ === 0) return Response.json({ version: "0.0.1" })
+              const score = scores[requests - 2]!
+              return Response.json({
+                answers: [
+                  {
+                    type: "choice",
+                    name: "0:example",
+                    choice: score >= 0.5 ? "compliant" : "violation",
+                    confidence: Math.max(score, 1 - score),
+                    probabilities: [
+                      { value: "compliant", probability: score },
+                      { value: "violation", probability: 1 - score },
+                      { value: "not-applicable", probability: 0 }
+                    ]
+                  }
+                ],
+                usage: { input_tokens: 12, output_tokens: 3 }
+              })
+            })
+          ),
+          Effect.provideService(Console.Console, {
+            ...console,
+            log: (line: string) => messages.push(line),
+            error: (line: string) => messages.push(line)
+          }),
+          Effect.provideService(Path.Path, { ...path, resolve: (...parts) => path.resolve(root, ...parts) }),
+          Effect.match({ onFailure: Runtime.getErrorExitCode, onSuccess: () => 0 })
+        )
+        assert.strictEqual(result, both ? 0 : 1, Array.join(messages, "\n"))
+        assert.include(Array.join(messages, "\n"), "Inconclusive findings resolved: 1")
+        assert.strictEqual(requests, scores.length + 1)
+        const calls = yield* fs.readFileString(path.join(root, "calls"))
+        assert.strictEqual(calls, both ? "fix refine" : "refine")
+        const source = yield* fs.readFileString(path.join(root, "file.ts"))
+        assert.strictEqual(source, both ? "after fix" : "bad")
+        assert.notInclude(Array.join(messages, "\n"), "This reply is not dispute evidence.")
+      }
+    }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, CryptoDigest.layerWebCrypto, DefaultSegmenter.layer]))
+  )
+
+  it.effect("rejects unrelated trait edits and missing revision reasons before verification", () =>
+    Effect.gen(function* () {
+      const findings = yield* S.decodeEffect(Report.Report)({
+        files: [],
+        guidance: {},
+        inconclusive: {
+          example: {
+            range: threshold,
+            segments: [{ path: "file.ts", reason: "applicability", applicability: 0.5, adherence: 1 }]
+          }
+        }
+      })
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const original = "---\nname: example\npurpose: Example\nsubject: Files.\nassertion: Avoid bad.\n---\n"
+      for (const replacement of ["Source files.", "Files.\nrevision: Change scope.\npath: other.ts"]) {
+        const root = yield* TempRepo.make({ "traits/example.md": original })
+        const error = yield* Refinement.run(findings, false).pipe(
+          Effect.provideService(Agent.Agent, {
+            run: ({ permission, prompt }) => {
+              assert.strictEqual(permission, "edit")
+              assert.include(prompt, '"reason":"applicability"')
+              return fs
+                .writeFileString(path.join(root, "traits/example.md"), String.replace(original, "Files.", replacement))
+                .pipe(Effect.orDie, Effect.as(""))
+            }
+          }),
+          Effect.provide(TempRepo.layer(root)),
+          Effect.flip
+        )
+        assert.strictEqual(error._tag, "AgentError")
+      }
+    }).pipe(Effect.scoped, Effect.provide(afterServices))
   )
 
   it.effect("verifies fixes after a failed request but stops on provider setup errors", () =>
@@ -360,7 +487,7 @@ describe("evaluate --after", () => {
         Effect.flip
       )
       assert.strictEqual(failure._tag, "TraitResolutionError")
-      assert.include(messages, "The evaluation budget was exhausted.")
+      assert.isTrue(Array.some(messages, String.includes("The evaluation budget was exhausted.")))
     }).pipe(Effect.scoped, Effect.provide(afterServices))
   )
 

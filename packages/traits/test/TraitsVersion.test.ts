@@ -9,22 +9,24 @@ describe("TraitsVersion", () => {
     Effect.gen(function* () {
       const available = (registry: ReturnType<typeof Registry.layer>) =>
         TraitsVersion.updateAvailable.pipe(Effect.map(Option.map(SemVer.format)), Effect.provide(registry))
-      assert.deepEqual(yield* available(Registry.layerLatest("999.0.0")), Option.some("999.0.0"))
-      assert.deepEqual(yield* available(Registry.layerLatest(SemVer.format(TraitsVersion.current))), Option.none())
-      assert.deepEqual(yield* available(Registry.layerLatest("0.0.1")), Option.none())
-      assert.deepEqual(yield* available(Registry.layerLatest("not a version")), Option.none())
-      assert.deepEqual(
-        yield* available(Registry.layer(() => new Response("Service Unavailable", { status: 503 }))),
-        Option.none()
-      )
+      const later = yield* available(Registry.layerLatest("999.0.0"))
+      assert.deepEqual(later, Option.some("999.0.0"))
+      const same = yield* available(Registry.layerLatest(SemVer.format(TraitsVersion.current)))
+      assert.deepEqual(same, Option.none())
+      const earlier = yield* available(Registry.layerLatest("0.0.1"))
+      assert.deepEqual(earlier, Option.none())
+      const invalid = yield* available(Registry.layerLatest("not a version"))
+      assert.deepEqual(invalid, Option.none())
+      const unreachable = yield* available(Registry.layer(() => new Response("Service Unavailable", { status: 503 })))
+      assert.deepEqual(unreachable, Option.none())
     })
   )
 
   it.effect("says which release to update to, and nothing when the one running is the latest", () =>
     Effect.gen(function* () {
       const notice = yield* TraitsVersion.updateNotice.pipe(Effect.provide(Registry.layerLatest("999.0.0")))
-      assert.include(Option.getOrThrow(notice), "Update the traits package to 999.0.0")
       const running = SemVer.format(TraitsVersion.current)
+      assert.deepEqual(notice, Option.some(`Traits update available (${running} → 999.0.0).`))
       const none = yield* TraitsVersion.updateNotice.pipe(Effect.provide(Registry.layerLatest(running)))
       assert.deepEqual(none, Option.none())
     })

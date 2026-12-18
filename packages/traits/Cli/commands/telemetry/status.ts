@@ -1,8 +1,9 @@
-import { Console, Effect, Match, Result } from "effect"
+import { Effect, Match, Result } from "effect"
 import { Command } from "effect/cli"
 
 import * as Telemetry from "../../../Telemetry/index.ts"
 import * as TraitsEnv from "../../../TraitsEnv.ts"
+import * as Display from "../../Display.ts"
 
 export const status = Command.make("status").pipe(
   Command.withDescription("Says whether usage is reported from this machine, and what turns reporting off when not."),
@@ -10,7 +11,7 @@ export const status = Command.make("status").pipe(
     Effect.fn("Cli.Telemetry.Status")(function* () {
       const { doNotTrack, telemetrySettingsPath } = yield* TraitsEnv.TraitsEnv
       if (doNotTrack) {
-        return yield* Console.log("Telemetry is off, because DO_NOT_TRACK is set.")
+        return yield* Display.log("Telemetry is off, because DO_NOT_TRACK is set.")
       }
       const settings = yield* Effect.result(Telemetry.TelemetrySettings.load)
       if (Result.isFailure(settings)) {
@@ -21,9 +22,9 @@ export const status = Command.make("status").pipe(
             PlatformError: (error) => error.message
           })
         )
-        return yield* Console.log(`Telemetry is off. Could not load ${telemetrySettingsPath}. ${reason}`)
+        return yield* Display.log(`Telemetry is off. Could not load ${telemetrySettingsPath}. ${reason}`)
       }
-      yield* Console.log(
+      yield* Display.log(
         settings.success.enabled ? "Telemetry is on." : `Telemetry is off, as saved in ${telemetrySettingsPath}.`
       )
     })

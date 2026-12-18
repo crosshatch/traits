@@ -5,11 +5,19 @@ import { Budget } from "../Budget/index.ts"
 
 const optional = flow(Flag.optional, Flag.map(Option.getOrUndefined))
 
-export const after = Flag.Literals("after", ["confirm", "fix"]).pipe(
-  Flag.withDescription(
-    "Review violations with the configured agent. Use confirm to check for false positives with read access. Use fix to also edit files and verify changes with the remaining budget. Both modes send agent stdout to the decision model to extract disputes using the evaluation budget."
-  ),
+export const after = Flag.Literals("after", ["confirm"]).pipe(
+  Flag.withDescription("Review violations for false positives with read access. Cannot be combined with fix flags."),
   optional
+)
+
+export const fixViolations = Flag.Boolean("fix-violations").pipe(
+  Flag.withDefault(false),
+  Flag.withDescription("Fix source violations, dispute false positives and verify the edits.")
+)
+
+export const fixInconclusives = Flag.Boolean("fix-inconclusives").pipe(
+  Flag.withDefault(false),
+  Flag.withDescription("Clarify ambiguous trait wording and re-evaluate once, after any violation fixes.")
 )
 
 export const base = Flag.String("base").pipe(

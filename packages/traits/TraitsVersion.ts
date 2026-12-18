@@ -22,14 +22,8 @@ export const updateAvailable = latest.pipe(
   Effect.withSpan("TraitsVersion.updateAvailable")
 )
 
-/** What to tell an agent when npm has a later release than the one running, which keeps working meanwhile. */
+/** A short notice when a newer release is available. */
 export const updateNotice = updateAvailable.pipe(
-  Effect.map(
-    Option.map((latest) => {
-      const running = SemVer.format(current)
-      const released = SemVer.format(latest)
-      return `Traits ${running} is running, and ${released} has been released. Update the traits package to ${released} with the project's package manager. If Traits runs as an MCP server, then ask the user to restart it afterwards, since the running server stays on ${running} until they do.`
-    })
-  ),
+  Effect.map(Option.map((latest) => `Traits update available (${SemVer.format(current)} → ${SemVer.format(latest)}).`)),
   Effect.withSpan("TraitsVersion.updateNotice")
 )

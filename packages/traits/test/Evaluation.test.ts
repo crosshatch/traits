@@ -228,7 +228,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
               assert.strictEqual(permission, "read")
               assert.include(prompt, "a.ts")
               prompts.push(prompt)
-              if (String.includes(prompt, "Fails.")) return Effect.fail(new AgentError({ message: "Failed." }))
+              if (String.includes(prompt, "Fails.")) return new AgentError({ message: "Failed." })
               assert.include(prompt, "Find callers.")
               return Effect.succeed(`Evidence ${++generation}`)
             }
@@ -425,7 +425,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         const changed = yield* evaluate(0, unavailable, settings)
         assert.notDeepEqual(changed.model, assessed.model)
         assert.strictEqual(changed.files["a.ts"]?.traits.example?._tag, "Incomplete")
-        assert.deepEqual((yield* Ref.get(saved)).files, {})
+        const cleared = yield* Ref.get(saved)
+        assert.deepEqual(cleared.files, {})
       }
       yield* Ref.set(saved, snapshot)
       const revised = yield* pipe([0.7, 0.8] as const, S.decodeEffect(Threshold))
@@ -672,7 +673,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
 describe("segment results", () => {
   it.effect("reads the model's answers and folds them into one outcome per trait", () =>
     Effect.gen(function* () {
-      const input = yield* S.decodeEffect(Input)({ path: "a.ts", content: "target" })
+      const input = yield* pipe({ path: "a.ts", content: "target" }, S.decodeEffect(Input))
       const read = (compliant: number, violation: number, inapplicable: number) =>
         segmentResultFromOutcome(
           { input },
@@ -697,12 +698,14 @@ describe("segment results", () => {
       assert.deepEqual<unknown>(inapplicable, Result.succeed({ applicability: 0 }))
       assert.deepEqual(unreadable, SegmentResult.invalid)
       assert.deepEqual(missing, SegmentResult.invalid)
-      const assessment = yield* S.decodeEffect(Assessment.Assessment)({
-        segments: [{ applicability: 1, adherence: 0.1 }, { applicability: 0 }]
-      })
-      const partial = yield* S.decodeEffect(Assessment.Assessment)({
-        segments: [{ applicability: 1, adherence: 0.1 }]
-      })
+      const assessment = yield* pipe(
+        { segments: [{ applicability: 1, adherence: 0.1 }, { applicability: 0 }] },
+        S.decodeEffect(Assessment.Assessment)
+      )
+      const partial = yield* pipe(
+        { segments: [{ applicability: 1, adherence: 0.1 }] },
+        S.decodeEffect(Assessment.Assessment)
+      )
       assert.deepEqual<unknown>(Evaluation.fromSegmentResults([violated, inapplicable]), Assessed.make({ assessment }))
       assert.deepEqual<unknown>(
         Evaluation.fromSegmentResults([violated, SegmentResult.budgetExhausted, unreadable]),
