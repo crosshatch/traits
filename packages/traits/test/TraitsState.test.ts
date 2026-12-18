@@ -7,6 +7,7 @@ import { Evaluation } from "../EvaluationResult/Evaluation.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import { defaultThreshold as threshold } from "../schema/Threshold.ts"
 import * as TraitsState from "../TraitsState/index.ts"
+import * as JsonString from "../util/JsonString.ts"
 import * as Mutex from "../util/Mutex.ts"
 
 const digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -72,11 +73,25 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitsSt
         const entries = yield* fs.readDirectory(root)
         assert.sameMembers(entries, [".traits", "traits.state"])
         const content = yield* fs.readFileString(path.join(root, "traits.state"))
-        assert.lengthOf(String.split(content, '"threshold"'), 2)
-        assert.include(content, '"model": "openrouter/vendor/example"')
-        assert.include(content, '"location": "1:2-2:3"')
+        assert.lengthOf(String.split(content, "threshold:"), 2)
+        assert.include(content, "model: openrouter/vendor/example")
+        assert.include(content, "location: 1:2-2:3")
         const saved = yield* store.read
         assert.deepEqual<unknown>(saved, state)
+        const legacy = yield* JsonString.encode(TraitsState.TraitsState)(state)
+        const target = path.join(root, "traits.state")
+        yield* fs.writeFileString(target, legacy)
+        yield* store.update((previous) => {
+          assert.deepEqual<unknown>(previous, state)
+          return previous ?? state
+        })
+        const migrated = yield* fs.readFileString(target)
+        assert.strictEqual(migrated, content)
+        yield* fs.writeFileString(target, "files: [")
+        const malformed = yield* Effect.flip(store.update(() => state))
+        assert.strictEqual(malformed._tag, "SchemaError")
+        const unchanged = yield* fs.readFileString(target)
+        assert.strictEqual(unchanged, "files: [")
         yield* fs.writeFileString(
           path.join(root, "traits.state"),
           `{"model":"openai/example","threshold":[0.45,0.55],"traits":{},"files":{"src/a":{"digest":"${digest}","traits":{"missing":{"segments":[{"applicability":1,"adherence":0.9}]}}}}}`

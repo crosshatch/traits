@@ -315,7 +315,7 @@ describe("evaluate --after", () => {
           const next = yield* run()
           assert.notInclude(Array.join(Array.drop(messages, previousCount), "\n"), "unknown agent costs")
           assert.strictEqual(next, disputed ? 0 : 1)
-          assert.include(stored, '"adherence": 0.1')
+          assert.include(stored, "adherence: 0.1")
         }
         if (disputed)
           assert.isTrue(Array.some(messages, String.includes("15 tokens · cost unavailable + unknown agent costs")))

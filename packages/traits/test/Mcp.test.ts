@@ -593,8 +593,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         rejectionReasons: { 3: "UnknownOrExpired" }
       })
       const saved = yield* fs.readFileString(statePath)
-      assert.include(saved, '"disputed": "Encoded fixture"')
-      assert.include(saved, '"adherence": 0.1')
+      assert.include(saved, "disputed: Encoded fixture")
+      assert.include(saved, "adherence: 0.1")
       const clean = yield* evaluate()
       assert.deepEqual(clean.structuredContent, {})
     })

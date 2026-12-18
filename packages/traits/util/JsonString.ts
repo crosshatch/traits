@@ -1,9 +1,8 @@
-import { Effect, Schema as S, Array, Order, pipe, Predicate, Record, type SchemaGetter } from "effect"
+import { Effect, Schema as S, type SchemaGetter } from "effect"
 
-const order = Order.mapInput(Order.String, ([key]: [string, unknown]) => key)
+import { sortKeys } from "./sortKeys.ts"
 
-export const replacer: SchemaGetter.JsonReplacer = (_, value: unknown) =>
-  Predicate.isObject(value) ? pipe(value, Record.toEntries, Array.sort(order), Record.fromEntries) : value
+export const replacer: SchemaGetter.JsonReplacer = (_, value: unknown) => sortKeys(value)
 
 const makeEncoder = (space: number) => {
   const encoders = new WeakMap<S.Constraint, (value: unknown) => Effect.Effect<string, S.SchemaError>>()
