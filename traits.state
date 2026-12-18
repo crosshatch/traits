@@ -3503,17 +3503,13 @@
       }
     },
     "packages/traits/Agent/Agent.ts": {
-      "digest": "760b1b6a0e597475143377cb419405689aa851d50a1fade8732442e2b1f6b44f",
+      "digest": "2ec871cb724c83c75d5cd378e04c501e85d98b273c682c6a67acff4e4cf967e2",
       "traits": {
         "pipe-immediate-curried-applications": {
           "segments": [
             {
               "applicability": 0,
-              "location": "1:1-14:1"
-            },
-            {
-              "applicability": 0,
-              "location": "14:1-15:1"
+              "location": "1:1-15:1"
             },
             {
               "applicability": 0,
@@ -3521,11 +3517,11 @@
             },
             {
               "applicability": 0,
-              "location": "16:1-18:1"
+              "location": "16:1-17:1"
             },
             {
               "applicability": 0,
-              "location": "18:1-19:1"
+              "location": "17:1-19:1"
             },
             {
               "applicability": 0,
@@ -3536,22 +3532,30 @@
               "location": "20:1-21:1"
             },
             {
+              "applicability": 0,
+              "location": "21:1-22:1"
+            },
+            {
               "adherence": 0,
               "applicability": 0.010000000000000009,
-              "location": "21:1-32:1"
+              "location": "22:1-33:1"
             },
             {
               "applicability": 0,
-              "location": "32:1-43:1"
+              "location": "33:1-44:1"
             },
             {
               "applicability": 0,
-              "location": "43:1-51:1"
+              "location": "44:1-52:1"
             },
             {
-              "adherence": 0.7790697674418604,
-              "applicability": 0.86,
-              "location": "51:1-129:1"
+              "applicability": 0,
+              "location": "52:1-54:1"
+            },
+            {
+              "adherence": 0.8181818181818181,
+              "applicability": 0.88,
+              "location": "54:1-134:1"
             }
           ]
         },
@@ -3559,11 +3563,7 @@
           "segments": [
             {
               "applicability": 0,
-              "location": "1:1-14:1"
-            },
-            {
-              "applicability": 0,
-              "location": "14:1-15:1"
+              "location": "1:1-15:1"
             },
             {
               "applicability": 0,
@@ -3571,11 +3571,11 @@
             },
             {
               "applicability": 0,
-              "location": "16:1-18:1"
+              "location": "16:1-17:1"
             },
             {
               "applicability": 0,
-              "location": "18:1-19:1"
+              "location": "17:1-19:1"
             },
             {
               "applicability": 0,
@@ -3586,21 +3586,29 @@
               "location": "20:1-21:1"
             },
             {
-              "adherence": 0.5,
-              "applicability": 0.020000000000000018,
-              "location": "21:1-32:1"
+              "applicability": 0,
+              "location": "21:1-22:1"
+            },
+            {
+              "adherence": 0,
+              "applicability": 0.010000000000000009,
+              "location": "22:1-33:1"
             },
             {
               "applicability": 0,
-              "location": "32:1-43:1"
+              "location": "33:1-44:1"
             },
             {
               "applicability": 0,
-              "location": "43:1-51:1"
+              "location": "44:1-52:1"
             },
             {
               "applicability": 0,
-              "location": "51:1-129:1"
+              "location": "52:1-54:1"
+            },
+            {
+              "applicability": 0,
+              "location": "54:1-134:1"
             }
           ]
         },
@@ -3608,11 +3616,7 @@
           "segments": [
             {
               "applicability": 0,
-              "location": "1:1-14:1"
-            },
-            {
-              "applicability": 0,
-              "location": "14:1-15:1"
+              "location": "1:1-15:1"
             },
             {
               "applicability": 0,
@@ -3620,11 +3624,11 @@
             },
             {
               "applicability": 0,
-              "location": "16:1-18:1"
+              "location": "16:1-17:1"
             },
             {
               "applicability": 0,
-              "location": "18:1-19:1"
+              "location": "17:1-19:1"
             },
             {
               "applicability": 0,
@@ -3636,20 +3640,28 @@
             },
             {
               "applicability": 0,
-              "location": "21:1-32:1"
+              "location": "21:1-22:1"
             },
             {
               "applicability": 0,
-              "location": "32:1-43:1"
+              "location": "22:1-33:1"
             },
             {
               "applicability": 0,
-              "location": "43:1-51:1"
+              "location": "33:1-44:1"
             },
             {
-              "adherence": 1,
-              "applicability": 0.010000000000000009,
-              "location": "51:1-129:1"
+              "applicability": 0,
+              "location": "44:1-52:1"
+            },
+            {
+              "applicability": 0,
+              "location": "52:1-54:1"
+            },
+            {
+              "adherence": 0.5,
+              "applicability": 0.020000000000000018,
+              "location": "54:1-134:1"
             }
           ]
         },
@@ -3657,11 +3669,7 @@
           "segments": [
             {
               "applicability": 0,
-              "location": "1:1-14:1"
-            },
-            {
-              "applicability": 0,
-              "location": "14:1-15:1"
+              "location": "1:1-15:1"
             },
             {
               "applicability": 0,
@@ -3669,11 +3677,11 @@
             },
             {
               "applicability": 0,
-              "location": "16:1-18:1"
+              "location": "16:1-17:1"
             },
             {
               "applicability": 0,
-              "location": "18:1-19:1"
+              "location": "17:1-19:1"
             },
             {
               "applicability": 0,
@@ -3685,19 +3693,27 @@
             },
             {
               "applicability": 0,
-              "location": "21:1-32:1"
+              "location": "21:1-22:1"
             },
             {
               "applicability": 0,
-              "location": "32:1-43:1"
+              "location": "22:1-33:1"
             },
             {
               "applicability": 0,
-              "location": "43:1-51:1"
+              "location": "33:1-44:1"
             },
             {
               "applicability": 0,
-              "location": "51:1-129:1"
+              "location": "44:1-52:1"
+            },
+            {
+              "applicability": 0,
+              "location": "52:1-54:1"
+            },
+            {
+              "applicability": 0,
+              "location": "54:1-134:1"
             }
           ]
         },
@@ -3705,11 +3721,7 @@
           "segments": [
             {
               "applicability": 0,
-              "location": "1:1-14:1"
-            },
-            {
-              "applicability": 0,
-              "location": "14:1-15:1"
+              "location": "1:1-15:1"
             },
             {
               "applicability": 0,
@@ -3717,11 +3729,11 @@
             },
             {
               "applicability": 0,
-              "location": "16:1-18:1"
+              "location": "16:1-17:1"
             },
             {
               "applicability": 0,
-              "location": "18:1-19:1"
+              "location": "17:1-19:1"
             },
             {
               "applicability": 0,
@@ -3733,19 +3745,28 @@
             },
             {
               "applicability": 0,
-              "location": "21:1-32:1"
+              "location": "21:1-22:1"
             },
             {
               "applicability": 0,
-              "location": "32:1-43:1"
+              "location": "22:1-33:1"
             },
             {
               "applicability": 0,
-              "location": "43:1-51:1"
+              "location": "33:1-44:1"
             },
             {
               "applicability": 0,
-              "location": "51:1-129:1"
+              "location": "44:1-52:1"
+            },
+            {
+              "applicability": 0,
+              "location": "52:1-54:1"
+            },
+            {
+              "adherence": 1,
+              "applicability": 0.010000000000000009,
+              "location": "54:1-134:1"
             }
           ]
         },
@@ -3753,11 +3774,7 @@
           "segments": [
             {
               "applicability": 0,
-              "location": "1:1-14:1"
-            },
-            {
-              "applicability": 0,
-              "location": "14:1-15:1"
+              "location": "1:1-15:1"
             },
             {
               "applicability": 0,
@@ -3765,11 +3782,11 @@
             },
             {
               "applicability": 0,
-              "location": "16:1-18:1"
+              "location": "16:1-17:1"
             },
             {
               "applicability": 0,
-              "location": "18:1-19:1"
+              "location": "17:1-19:1"
             },
             {
               "applicability": 0,
@@ -3781,20 +3798,28 @@
             },
             {
               "applicability": 0,
-              "location": "21:1-32:1"
+              "location": "21:1-22:1"
             },
             {
               "applicability": 0,
-              "location": "32:1-43:1"
+              "location": "22:1-33:1"
             },
             {
               "applicability": 0,
-              "location": "43:1-51:1"
+              "location": "33:1-44:1"
             },
             {
-              "adherence": 0.86,
+              "applicability": 0,
+              "location": "44:1-52:1"
+            },
+            {
+              "applicability": 0,
+              "location": "52:1-54:1"
+            },
+            {
+              "adherence": 0.88,
               "applicability": 1,
-              "location": "51:1-129:1"
+              "location": "54:1-134:1"
             }
           ]
         },
@@ -3802,11 +3827,7 @@
           "segments": [
             {
               "applicability": 0,
-              "location": "1:1-14:1"
-            },
-            {
-              "applicability": 0,
-              "location": "14:1-15:1"
+              "location": "1:1-15:1"
             },
             {
               "applicability": 0,
@@ -3814,11 +3835,11 @@
             },
             {
               "applicability": 0,
-              "location": "16:1-18:1"
+              "location": "16:1-17:1"
             },
             {
               "applicability": 0,
-              "location": "18:1-19:1"
+              "location": "17:1-19:1"
             },
             {
               "applicability": 0,
@@ -3830,21 +3851,29 @@
             },
             {
               "applicability": 0,
-              "location": "21:1-32:1"
+              "location": "21:1-22:1"
+            },
+            {
+              "applicability": 0,
+              "location": "22:1-33:1"
             },
             {
               "adherence": 1,
               "applicability": 0.010000000000000009,
-              "location": "32:1-43:1"
+              "location": "33:1-44:1"
             },
             {
               "applicability": 0,
-              "location": "43:1-51:1"
+              "location": "44:1-52:1"
             },
             {
-              "adherence": 0.9797979797979798,
-              "applicability": 0.99,
-              "location": "51:1-129:1"
+              "applicability": 0,
+              "location": "52:1-54:1"
+            },
+            {
+              "adherence": 0.94,
+              "applicability": 1,
+              "location": "54:1-134:1"
             }
           ]
         }
@@ -7933,7 +7962,7 @@
       }
     },
     "packages/traits/Cli/commands/evaluate/After.ts": {
-      "digest": "6531ebabaf6aa311547fc19b10094e704d4811ae79b51bdba63647ae227acdfd",
+      "digest": "ac1854b69571f05ea45a1cf22d0fffa82943e2d4952d7a92f48a8f22726181c2",
       "traits": {
         "pipe-immediate-curried-applications": {
           "segments": [
@@ -7978,9 +8007,9 @@
               "location": "11:1-12:1"
             },
             {
-              "adherence": 0.8888888888888888,
-              "applicability": 0.63,
-              "location": "12:1-73:1"
+              "adherence": 0.8,
+              "applicability": 0.35,
+              "location": "12:1-78:1"
             }
           ]
         },
@@ -8028,7 +8057,7 @@
             },
             {
               "applicability": 0,
-              "location": "12:1-73:1"
+              "location": "12:1-78:1"
             }
           ]
         },
@@ -8075,8 +8104,9 @@
               "location": "11:1-12:1"
             },
             {
-              "applicability": 0,
-              "location": "12:1-73:1"
+              "adherence": 0,
+              "applicability": 0.040000000000000036,
+              "location": "12:1-78:1"
             }
           ]
         },
@@ -8124,7 +8154,7 @@
             },
             {
               "applicability": 0,
-              "location": "12:1-73:1"
+              "location": "12:1-78:1"
             }
           ]
         },
@@ -8172,8 +8202,8 @@
             },
             {
               "adherence": 1,
-              "applicability": 0.020000000000000018,
-              "location": "12:1-73:1"
+              "applicability": 0.010000000000000009,
+              "location": "12:1-78:1"
             }
           ]
         },
@@ -8220,9 +8250,9 @@
               "location": "11:1-12:1"
             },
             {
-              "adherence": 0.88,
+              "adherence": 0.9,
               "applicability": 1,
-              "location": "12:1-73:1"
+              "location": "12:1-78:1"
             }
           ]
         },
@@ -8269,9 +8299,9 @@
               "location": "11:1-12:1"
             },
             {
-              "adherence": 0.9897959183673469,
-              "applicability": 0.98,
-              "location": "12:1-73:1"
+              "adherence": 0.9895833333333334,
+              "applicability": 0.96,
+              "location": "12:1-78:1"
             }
           ]
         }
@@ -8453,7 +8483,7 @@
       }
     },
     "packages/traits/Cli/commands/evaluate/evaluate.ts": {
-      "digest": "53bb9f708d2760839344bdafe328057d6b5685ef06980ea8d163c909cc458b57",
+      "digest": "f062546d6f081c9827ad6a850f8df47a078d98b6b5ac6bdc9934d23be66e0417",
       "traits": {
         "pipe-immediate-curried-applications": {
           "segments": [
@@ -8531,12 +8561,24 @@
             },
             {
               "applicability": 0,
-              "location": "20:1-26:1"
+              "location": "20:1-21:1"
             },
             {
-              "adherence": 0.7037037037037037,
-              "applicability": 0.27,
-              "location": "26:1-98:1"
+              "applicability": 0,
+              "location": "21:1-22:1"
+            },
+            {
+              "applicability": 0,
+              "location": "22:1-23:1"
+            },
+            {
+              "applicability": 0,
+              "location": "23:1-29:1"
+            },
+            {
+              "adherence": 0.7959183673469388,
+              "applicability": 0.49,
+              "location": "29:1-119:1"
             }
           ]
         },
@@ -8616,11 +8658,23 @@
             },
             {
               "applicability": 0,
-              "location": "20:1-26:1"
+              "location": "20:1-21:1"
             },
             {
               "applicability": 0,
-              "location": "26:1-98:1"
+              "location": "21:1-22:1"
+            },
+            {
+              "applicability": 0,
+              "location": "22:1-23:1"
+            },
+            {
+              "applicability": 0,
+              "location": "23:1-29:1"
+            },
+            {
+              "applicability": 0,
+              "location": "29:1-119:1"
             }
           ]
         },
@@ -8700,11 +8754,23 @@
             },
             {
               "applicability": 0,
-              "location": "20:1-26:1"
+              "location": "20:1-21:1"
             },
             {
               "applicability": 0,
-              "location": "26:1-98:1"
+              "location": "21:1-22:1"
+            },
+            {
+              "applicability": 0,
+              "location": "22:1-23:1"
+            },
+            {
+              "applicability": 0,
+              "location": "23:1-29:1"
+            },
+            {
+              "applicability": 0,
+              "location": "29:1-119:1"
             }
           ]
         },
@@ -8784,11 +8850,23 @@
             },
             {
               "applicability": 0,
-              "location": "20:1-26:1"
+              "location": "20:1-21:1"
             },
             {
               "applicability": 0,
-              "location": "26:1-98:1"
+              "location": "21:1-22:1"
+            },
+            {
+              "applicability": 0,
+              "location": "22:1-23:1"
+            },
+            {
+              "applicability": 0,
+              "location": "23:1-29:1"
+            },
+            {
+              "applicability": 0,
+              "location": "29:1-119:1"
             }
           ]
         },
@@ -8868,12 +8946,24 @@
             },
             {
               "applicability": 0,
-              "location": "20:1-26:1"
+              "location": "20:1-21:1"
+            },
+            {
+              "applicability": 0,
+              "location": "21:1-22:1"
+            },
+            {
+              "applicability": 0,
+              "location": "22:1-23:1"
+            },
+            {
+              "applicability": 0,
+              "location": "23:1-29:1"
             },
             {
               "adherence": 1,
-              "applicability": 0.10999999999999999,
-              "location": "26:1-98:1"
+              "applicability": 0.26,
+              "location": "29:1-119:1"
             }
           ]
         },
@@ -8953,12 +9043,24 @@
             },
             {
               "applicability": 0,
-              "location": "20:1-26:1"
+              "location": "20:1-21:1"
             },
             {
-              "adherence": 0.87,
+              "applicability": 0,
+              "location": "21:1-22:1"
+            },
+            {
+              "applicability": 0,
+              "location": "22:1-23:1"
+            },
+            {
+              "applicability": 0,
+              "location": "23:1-29:1"
+            },
+            {
+              "adherence": 0.49,
               "applicability": 1,
-              "location": "26:1-98:1"
+              "location": "29:1-119:1"
             }
           ]
         },
@@ -9037,21 +9139,33 @@
               "location": "19:1-20:1"
             },
             {
+              "applicability": 0,
+              "location": "20:1-21:1"
+            },
+            {
+              "applicability": 0,
+              "location": "21:1-22:1"
+            },
+            {
+              "applicability": 0,
+              "location": "22:1-23:1"
+            },
+            {
               "adherence": 1,
               "applicability": 0.010000000000000009,
-              "location": "20:1-26:1"
+              "location": "23:1-29:1"
             },
             {
               "adherence": 0.98989898989899,
               "applicability": 0.99,
-              "location": "26:1-98:1"
+              "location": "29:1-119:1"
             }
           ]
         }
       }
     },
     "packages/traits/Cli/commands/evaluate/printReport.ts": {
-      "digest": "68a2d394a31bcc99d64c0a1641e67476ca4b6481f55a69ef9a2cbefdd85e2562",
+      "digest": "209f7fe7a3258a2bc04cd5c887c5b55e1d04f15cf15910dfab02e865dedb5d33",
       "traits": {
         "pipe-immediate-curried-applications": {
           "segments": [
@@ -9089,13 +9203,13 @@
             },
             {
               "adherence": 1,
-              "applicability": 0.99,
+              "applicability": 1,
               "location": "10:1-14:1"
             },
             {
-              "adherence": 0.6666666666666667,
-              "applicability": 0.030000000000000027,
-              "location": "14:1-69:1"
+              "adherence": 1,
+              "applicability": 0.020000000000000018,
+              "location": "14:1-70:1"
             }
           ]
         },
@@ -9139,7 +9253,7 @@
             },
             {
               "applicability": 0,
-              "location": "14:1-69:1"
+              "location": "14:1-70:1"
             }
           ]
         },
@@ -9183,7 +9297,7 @@
             },
             {
               "applicability": 0,
-              "location": "14:1-69:1"
+              "location": "14:1-70:1"
             }
           ]
         },
@@ -9227,7 +9341,7 @@
             },
             {
               "applicability": 0,
-              "location": "14:1-69:1"
+              "location": "14:1-70:1"
             }
           ]
         },
@@ -9272,7 +9386,7 @@
             {
               "adherence": 0,
               "applicability": 0.010000000000000009,
-              "location": "14:1-69:1"
+              "location": "14:1-70:1"
             }
           ]
         },
@@ -9311,14 +9425,14 @@
               "location": "9:1-10:1"
             },
             {
-              "adherence": 0.71,
+              "adherence": 0.68,
               "applicability": 1,
               "location": "10:1-14:1"
             },
             {
-              "adherence": 0.98,
+              "adherence": 0.99,
               "applicability": 1,
-              "location": "14:1-69:1"
+              "location": "14:1-70:1"
             }
           ]
         },
@@ -9362,8 +9476,9 @@
               "location": "10:1-14:1"
             },
             {
-              "applicability": 0,
-              "location": "14:1-69:1"
+              "adherence": 1,
+              "applicability": 0.010000000000000009,
+              "location": "14:1-70:1"
             }
           ]
         }
@@ -16016,16 +16131,19 @@
             {
               "adherence": 0.022222222222222223,
               "applicability": 0.9,
+              "disputed": "#1 False positive. `SegmentResult.ts:9` calls `Result.fail(...)` from the synchronous `Result` module, not `Effect.fail`. `SegmentResult` is typed `Result.Result<SegmentAssessment, IncompleteAssessmentReason>`, which is a plain value and not an Effect. Returning the reason directly would change the type and the meaning. `IncompleteAssessmentReason` is also a schema tagged union of reasons, not an effectable error class.",
               "location": "7:1-10:1"
             },
             {
               "adherence": 0.021978021978021976,
               "applicability": 0.91,
+              "disputed": "#2 False positive. Same as #1: line 12 builds `budgetExhausted` with `Result.fail(IncompleteAssessmentReason.cases.BudgetExhausted.make({}))`. That's a `Result` value, and there is no `Effect.fail` wrapper to remove.",
               "location": "10:1-13:1"
             },
             {
               "adherence": 0.033707865168539325,
               "applicability": 0.89,
+              "disputed": "#3 False positive. Same as #1: line 14 builds `unavailable` with `Result.fail(IncompleteAssessmentReason.cases.ModelUnavailable.make({}))`. It's a `Result` constructor, not `Effect.fail`.",
               "location": "13:1-15:1"
             }
           ]
@@ -19402,6 +19520,7 @@
             {
               "adherence": 0.41,
               "applicability": 1,
+              "disputed": "#4 False positive. In `Mcp/Evaluate.ts:57-70` every `yield*` is on the right of an assignment: `const findings = yield* Findings` and `const evaluation = yield* Evaluation.evaluateFromFs().pipe(withBudget)`. In the second one, `.pipe` is called on the effect before it's yielded, so the yielded value isn't a `.pipe` receiver. The generators passed to `Effect.gen` and `Effect.fn`, and the `Effect.gen` passed to `toolkit.toLayer`, are excluded by the trait itself.",
               "location": "57:1-70:1"
             }
           ]
@@ -21380,7 +21499,7 @@
       }
     },
     "packages/traits/Refinement.ts": {
-      "digest": "2b61008e634f825949aa13de79743776ec1224ad3a8493baf247943bb5d4e2c9",
+      "digest": "c3a9968a3d41d37be376cd5c415e740510e384790d0cf308dcfaafa9d8d27ddd",
       "traits": {
         "pipe-immediate-curried-applications": {
           "segments": [
@@ -21429,14 +21548,14 @@
               "location": "12:1-13:1"
             },
             {
-              "adherence": 0.6666666666666667,
-              "applicability": 0.030000000000000027,
+              "adherence": 0.5,
+              "applicability": 0.040000000000000036,
               "location": "13:1-54:1"
             },
             {
               "adherence": 0.8421052631578947,
               "applicability": 0.38,
-              "location": "54:1-101:1"
+              "location": "54:1-102:1"
             }
           ]
         },
@@ -21492,7 +21611,7 @@
             },
             {
               "applicability": 0,
-              "location": "54:1-101:1"
+              "location": "54:1-102:1"
             }
           ]
         },
@@ -21548,7 +21667,7 @@
             },
             {
               "applicability": 0,
-              "location": "54:1-101:1"
+              "location": "54:1-102:1"
             }
           ]
         },
@@ -21604,7 +21723,7 @@
             },
             {
               "applicability": 0,
-              "location": "54:1-101:1"
+              "location": "54:1-102:1"
             }
           ]
         },
@@ -21655,14 +21774,14 @@
               "location": "12:1-13:1"
             },
             {
-              "adherence": 0.8333333333333333,
-              "applicability": 0.06000000000000005,
+              "adherence": 0.6666666666666667,
+              "applicability": 0.030000000000000027,
               "location": "13:1-54:1"
             },
             {
               "adherence": 1,
               "applicability": 0.010000000000000009,
-              "location": "54:1-101:1"
+              "location": "54:1-102:1"
             }
           ]
         },
@@ -21717,9 +21836,9 @@
               "location": "13:1-54:1"
             },
             {
-              "adherence": 0.98,
+              "adherence": 0.83,
               "applicability": 1,
-              "location": "54:1-101:1"
+              "location": "54:1-102:1"
             }
           ]
         },
@@ -21770,13 +21889,13 @@
               "location": "12:1-13:1"
             },
             {
-              "adherence": 0.9677419354838709,
+              "adherence": 0.989247311827957,
               "applicability": 0.9299999999999999,
               "location": "13:1-54:1"
             },
             {
               "applicability": 0,
-              "location": "54:1-101:1"
+              "location": "54:1-102:1"
             }
           ]
         }
@@ -24666,7 +24785,7 @@
       }
     },
     "packages/traits/Review/extractDisputes.ts": {
-      "digest": "84ad8fb132625db59065a6ace939ed4d2914d62f4ec20b2b2fbc96a8b29e7e6d",
+      "digest": "d6c148a7862296488c9be6b0602f10549c66b2681bc27ac08fdea06f14fbc2bf",
       "traits": {
         "pipe-immediate-curried-applications": {
           "segments": [
@@ -24703,9 +24822,14 @@
               "location": "9:1-10:1"
             },
             {
-              "adherence": 0.3636363636363636,
-              "applicability": 0.10999999999999999,
-              "location": "10:1-55:1"
+              "adherence": 0.5,
+              "applicability": 0.020000000000000018,
+              "location": "10:1-21:1"
+            },
+            {
+              "adherence": 0.5,
+              "applicability": 0.06000000000000005,
+              "location": "21:1-63:1"
             }
           ]
         },
@@ -24745,7 +24869,11 @@
             },
             {
               "applicability": 0,
-              "location": "10:1-55:1"
+              "location": "10:1-21:1"
+            },
+            {
+              "applicability": 0,
+              "location": "21:1-63:1"
             }
           ]
         },
@@ -24785,7 +24913,11 @@
             },
             {
               "applicability": 0,
-              "location": "10:1-55:1"
+              "location": "10:1-21:1"
+            },
+            {
+              "applicability": 0,
+              "location": "21:1-63:1"
             }
           ]
         },
@@ -24825,7 +24957,11 @@
             },
             {
               "applicability": 0,
-              "location": "10:1-55:1"
+              "location": "10:1-21:1"
+            },
+            {
+              "applicability": 0,
+              "location": "21:1-63:1"
             }
           ]
         },
@@ -24864,9 +25000,13 @@
               "location": "9:1-10:1"
             },
             {
-              "adherence": 0.7999999999999999,
-              "applicability": 0.19999999999999996,
-              "location": "10:1-55:1"
+              "applicability": 0,
+              "location": "10:1-21:1"
+            },
+            {
+              "adherence": 0.5,
+              "applicability": 0.28,
+              "location": "21:1-63:1"
             }
           ]
         },
@@ -24905,9 +25045,13 @@
               "location": "9:1-10:1"
             },
             {
-              "adherence": 0.99,
+              "applicability": 0,
+              "location": "10:1-21:1"
+            },
+            {
+              "adherence": 0.98,
               "applicability": 1,
-              "location": "10:1-55:1"
+              "location": "21:1-63:1"
             }
           ]
         },
@@ -24946,9 +25090,13 @@
               "location": "9:1-10:1"
             },
             {
-              "adherence": 0.9896907216494846,
-              "applicability": 0.97,
-              "location": "10:1-55:1"
+              "applicability": 0,
+              "location": "10:1-21:1"
+            },
+            {
+              "adherence": 0.9894736842105263,
+              "applicability": 0.95,
+              "location": "21:1-63:1"
             }
           ]
         }
@@ -25044,7 +25192,7 @@
       }
     },
     "packages/traits/Review/toPrompt.ts": {
-      "digest": "2c7874fc93b0eaf5e60036e04cad602e73642faa3e7be11995e8feaf8f9380f7",
+      "digest": "bebe42dc835d90f9dad1b769ee1d4b63b95898d4c3df43335f8ef7229889446c",
       "traits": {
         "pipe-immediate-curried-applications": {
           "segments": [
@@ -25061,8 +25209,8 @@
               "location": "4:1-5:1"
             },
             {
-              "adherence": 0.9836065573770492,
-              "applicability": 0.61,
+              "adherence": 0.9692307692307692,
+              "applicability": 0.65,
               "location": "5:1-20:1"
             }
           ]
@@ -32420,6 +32568,7 @@
             {
               "adherence": 0.1818181818181818,
               "applicability": 0.6599999999999999,
+              "disputed": "#5 False positive. `TraitsConfig.ts:9-11` is only the `TraitsConfig` type alias and the start of the struct. The optional fields already use `S.withDecodingDefaultKey(Effect.succeed(...))`: `threshold` at line 26, `concurrency` at 30, `whitelist` at 44, `exclude` at 51 and `gitignore` at 56. `load` (line 71) decodes typed JSON text through `JsonString.decode(TraitsConfig)`. There is no `??` fallback anywhere.",
               "location": "9:1-11:1"
             },
             {
@@ -39031,6 +39180,7 @@
             {
               "adherence": 0.014084507042253521,
               "applicability": 0.71,
+              "disputed": "#6 False positive. The `{ _tag: \"Classify\", label, probabilities }` objects at `Decision.test.ts:70-74` are the stubbed provider response from `DecisionModel.make({ decide })`. Its type is `ProviderResponse.answers: Record<string, ProviderAnswer>`, and `ProviderClassifyAnswer` is a plain TypeScript interface (`effect/src/ai/DecisionModel.ts:195-265`), not an Effect Schema tagged union with `.cases`. `DecisionModel` checks these answers itself with `validateAnswer`/`settleAnswers` (lines 435-545), so they are validator inputs, which the trait lists as out of scope.",
               "location": "37:1-83:1"
             },
             {
@@ -39687,7 +39837,7 @@
       }
     },
     "packages/traits/test/EvaluateAfter.test.ts": {
-      "digest": "b98ebc1b189a03b25dea7fc84d177b6bc5b6c092bf5e1e4f0fccb46a7c228800",
+      "digest": "0e9c7d2a6e71da28b074e02e0fa19f3d3db21e4cf0942d7f05cb21d320704c49",
       "traits": {
         "pipe-immediate-curried-applications": {
           "segments": [
@@ -39789,44 +39939,44 @@
               "location": "39:1-51:1"
             },
             {
-              "adherence": 0.4285714285714285,
-              "applicability": 0.06999999999999995,
+              "adherence": 0.5454545454545454,
+              "applicability": 0.10999999999999999,
               "location": "51:1-56:1"
             },
             {
               "adherence": 1,
-              "applicability": 0.99,
+              "applicability": 0.98,
               "location": "56:1-63:1"
             },
             {
-              "adherence": 0.9693877551020408,
+              "adherence": 0.9591836734693877,
               "applicability": 0.98,
               "location": "63:1-159:1"
             },
             {
-              "adherence": 0.6153846153846154,
-              "applicability": 0.52,
+              "adherence": 0.7058823529411764,
+              "applicability": 0.51,
               "location": "149:43-251:1"
             },
             {
-              "adherence": 0.6176470588235294,
-              "applicability": 0.33999999999999997,
-              "location": "239:32-329:1"
+              "adherence": 0.7222222222222223,
+              "applicability": 0.18000000000000005,
+              "location": "239:32-325:1"
             },
             {
-              "adherence": 0.7959183673469388,
-              "applicability": 0.49,
-              "location": "311:39-408:1"
+              "adherence": 0.625,
+              "applicability": 0.4,
+              "location": "310:17-412:1"
             },
             {
-              "adherence": 0.8115942028985508,
+              "adherence": 0.6811594202898551,
               "applicability": 0.69,
-              "location": "400:19-491:1"
+              "location": "402:35-490:1"
             },
             {
-              "adherence": 0.7962962962962963,
-              "applicability": 0.54,
-              "location": "481:6-518:1"
+              "adherence": 0.8604651162790697,
+              "applicability": 0.43000000000000005,
+              "location": "480:42-546:1"
             }
           ]
         },
@@ -39946,19 +40096,19 @@
             },
             {
               "applicability": 0,
-              "location": "239:32-329:1"
+              "location": "239:32-325:1"
             },
             {
               "applicability": 0,
-              "location": "311:39-408:1"
+              "location": "310:17-412:1"
             },
             {
               "applicability": 0,
-              "location": "400:19-491:1"
+              "location": "402:35-490:1"
             },
             {
               "applicability": 0,
-              "location": "481:6-518:1"
+              "location": "480:42-546:1"
             }
           ]
         },
@@ -40081,20 +40231,20 @@
             },
             {
               "applicability": 0,
-              "location": "239:32-329:1"
+              "location": "239:32-325:1"
             },
             {
               "adherence": 0.5,
               "applicability": 0.020000000000000018,
-              "location": "311:39-408:1"
+              "location": "310:17-412:1"
             },
             {
               "applicability": 0,
-              "location": "400:19-491:1"
+              "location": "402:35-490:1"
             },
             {
               "applicability": 0,
-              "location": "481:6-518:1"
+              "location": "480:42-546:1"
             }
           ]
         },
@@ -40214,19 +40364,19 @@
             },
             {
               "applicability": 0,
-              "location": "239:32-329:1"
+              "location": "239:32-325:1"
             },
             {
               "applicability": 0,
-              "location": "311:39-408:1"
+              "location": "310:17-412:1"
             },
             {
               "applicability": 0,
-              "location": "400:19-491:1"
+              "location": "402:35-490:1"
             },
             {
               "applicability": 0,
-              "location": "481:6-518:1"
+              "location": "480:42-546:1"
             }
           ]
         },
@@ -40321,53 +40471,54 @@
               "location": "36:1-37:1"
             },
             {
-              "adherence": 0.5,
-              "applicability": 0.020000000000000018,
+              "adherence": 0.33333333333333337,
+              "applicability": 0.030000000000000027,
               "location": "37:1-39:1"
             },
             {
               "adherence": 1,
-              "applicability": 0.020000000000000018,
+              "applicability": 0.030000000000000027,
               "location": "39:1-51:1"
             },
             {
-              "adherence": 0.9880952380952381,
-              "applicability": 0.84,
+              "adherence": 1,
+              "applicability": 0.92,
               "location": "51:1-56:1"
             },
             {
-              "applicability": 0,
+              "adherence": 1,
+              "applicability": 0.010000000000000009,
               "location": "56:1-63:1"
             },
             {
-              "adherence": 0.9032258064516129,
-              "applicability": 0.31000000000000005,
+              "adherence": 0.9459459459459459,
+              "applicability": 0.37,
               "location": "63:1-159:1"
             },
             {
-              "adherence": 0.6923076923076923,
-              "applicability": 0.13,
+              "adherence": 0.8333333333333333,
+              "applicability": 0.12,
               "location": "149:43-251:1"
             },
             {
               "adherence": 1,
               "applicability": 0.010000000000000009,
-              "location": "239:32-329:1"
+              "location": "239:32-325:1"
             },
             {
               "adherence": 0.5,
               "applicability": 0.040000000000000036,
-              "location": "311:39-408:1"
+              "location": "310:17-412:1"
             },
             {
-              "adherence": 0.9285714285714285,
-              "applicability": 0.14,
-              "location": "400:19-491:1"
+              "adherence": 0.888888888888889,
+              "applicability": 0.08999999999999997,
+              "location": "402:35-490:1"
             },
             {
-              "adherence": 1,
-              "applicability": 0.030000000000000027,
-              "location": "481:6-518:1"
+              "adherence": 0.9473684210526315,
+              "applicability": 0.18999999999999995,
+              "location": "480:42-546:1"
             }
           ]
         },
@@ -40474,38 +40625,39 @@
               "location": "51:1-56:1"
             },
             {
-              "applicability": 0,
+              "adherence": 1,
+              "applicability": 0.010000000000000009,
               "location": "56:1-63:1"
             },
             {
-              "adherence": 0.84,
+              "adherence": 0.85,
               "applicability": 1,
               "location": "63:1-159:1"
             },
             {
-              "adherence": 0.898989898989899,
+              "adherence": 0.888888888888889,
               "applicability": 0.99,
               "location": "149:43-251:1"
             },
             {
               "adherence": 0.94,
               "applicability": 1,
-              "location": "239:32-329:1"
+              "location": "239:32-325:1"
             },
             {
-              "adherence": 0.88,
+              "adherence": 0.82,
               "applicability": 1,
-              "location": "311:39-408:1"
+              "location": "310:17-412:1"
             },
             {
-              "adherence": 0.88,
+              "adherence": 0.87,
               "applicability": 1,
-              "location": "400:19-491:1"
+              "location": "402:35-490:1"
             },
             {
-              "adherence": 0.88,
+              "adherence": 0.9,
               "applicability": 1,
-              "location": "481:6-518:1"
+              "location": "480:42-546:1"
             }
           ]
         },
@@ -40605,7 +40757,7 @@
             },
             {
               "adherence": 1,
-              "applicability": 0.24,
+              "applicability": 0.32999999999999996,
               "location": "39:1-51:1"
             },
             {
@@ -40617,7 +40769,8 @@
               "location": "56:1-63:1"
             },
             {
-              "applicability": 0,
+              "adherence": 1,
+              "applicability": 0.010000000000000009,
               "location": "63:1-159:1"
             },
             {
@@ -40626,23 +40779,24 @@
               "location": "149:43-251:1"
             },
             {
-              "applicability": 0,
-              "location": "239:32-329:1"
+              "adherence": 1,
+              "applicability": 0.010000000000000009,
+              "location": "239:32-325:1"
             },
             {
               "adherence": 1,
               "applicability": 0.030000000000000027,
-              "location": "311:39-408:1"
+              "location": "310:17-412:1"
             },
             {
-              "adherence": 0.9384615384615385,
-              "applicability": 0.65,
-              "location": "400:19-491:1"
+              "adherence": 0.9729729729729729,
+              "applicability": 0.74,
+              "location": "402:35-490:1"
             },
             {
-              "adherence": 0.98989898989899,
+              "adherence": 0.9797979797979798,
               "applicability": 0.99,
-              "location": "481:6-518:1"
+              "location": "480:42-546:1"
             }
           ]
         }
@@ -41490,11 +41644,13 @@
             {
               "adherence": 0.43023255813953487,
               "applicability": 0.86,
+              "disputed": "#7 False positive. In `Evaluation.test.ts:201-299`, the only manually tagged literal is the stubbed provider answer `{ _tag: \"Classify\" as const, ... }` at lines 250-254. Like #6, that's a `ProviderAnswer` interface value that `DecisionModel` validates. The decoded values in assertions already use factories: `Incomplete.make({ reason: Reason.BudgetExhausted.make({}) })` at 275 and `Reason.PreludeFailed.make` at 286. The `?._tag` checks at 281-283 compare strings, not constructed values.",
               "location": "201:1-299:1"
             },
             {
               "adherence": 0.11764705882352942,
               "applicability": 0.85,
+              "disputed": "#8 False positive. In `Evaluation.test.ts:284-382`, the only tagged literal is again a provider answer, `\"0:example\": { _tag: \"Classify\" as const, ... }` at lines 323-327, which is a validator input as in #6. Every decoded value in the assertions uses case factories: `Incomplete.make`, `Reason.UnknownError.make`, `Excluded.make({ by: \"content\" })`, `Reason.BudgetExhausted.make` and `Assessed.make`.",
               "location": "284:33-382:1"
             },
             {
@@ -41881,7 +42037,7 @@
       }
     },
     "packages/traits/test/ExtractDisputes.test.ts": {
-      "digest": "af341624e84eb605cb6a1c521fced027eed3bdd1ab2e860312e2ead8fbc77aea",
+      "digest": "223d7a7eba3f031d8c529e3c40d1ca0aad71f6caee8aa6dee16e79fa1436620a",
       "traits": {
         "pipe-immediate-curried-applications": {
           "segments": [
@@ -41926,29 +42082,29 @@
               "location": "11:1-12:1"
             },
             {
-              "adherence": 0.9896907216494846,
-              "applicability": 0.97,
+              "adherence": 0.9791666666666666,
+              "applicability": 0.96,
               "location": "12:1-17:1"
             },
             {
               "adherence": 1,
-              "applicability": 0.97,
+              "applicability": 0.99,
               "location": "17:1-25:1"
             },
             {
-              "adherence": 0.5,
-              "applicability": 0.040000000000000036,
+              "adherence": 0.6666666666666667,
+              "applicability": 0.030000000000000027,
               "location": "25:1-35:1"
             },
             {
-              "adherence": 0.9285714285714285,
-              "applicability": 0.56,
-              "location": "35:1-147:1"
+              "adherence": 0.888888888888889,
+              "applicability": 0.44999999999999996,
+              "location": "35:1-143:1"
             },
             {
-              "adherence": 0.875,
-              "applicability": 0.24,
-              "location": "128:73-153:1"
+              "adherence": 0.8620689655172414,
+              "applicability": 0.29000000000000004,
+              "location": "126:56-189:1"
             }
           ]
         },
@@ -42008,11 +42164,11 @@
             },
             {
               "applicability": 0,
-              "location": "35:1-147:1"
+              "location": "35:1-143:1"
             },
             {
               "applicability": 0,
-              "location": "128:73-153:1"
+              "location": "126:56-189:1"
             }
           ]
         },
@@ -42059,8 +42215,8 @@
               "location": "11:1-12:1"
             },
             {
-              "adherence": 0.891891891891892,
-              "applicability": 0.37,
+              "adherence": 0.8947368421052632,
+              "applicability": 0.38,
               "location": "12:1-17:1"
             },
             {
@@ -42073,11 +42229,11 @@
             },
             {
               "applicability": 0,
-              "location": "35:1-147:1"
+              "location": "35:1-143:1"
             },
             {
               "applicability": 0,
-              "location": "128:73-153:1"
+              "location": "126:56-189:1"
             }
           ]
         },
@@ -42137,11 +42293,11 @@
             },
             {
               "applicability": 0,
-              "location": "35:1-147:1"
+              "location": "35:1-143:1"
             },
             {
               "applicability": 0,
-              "location": "128:73-153:1"
+              "location": "126:56-189:1"
             }
           ]
         },
@@ -42188,8 +42344,7 @@
               "location": "11:1-12:1"
             },
             {
-              "adherence": 1,
-              "applicability": 0.010000000000000009,
+              "applicability": 0,
               "location": "12:1-17:1"
             },
             {
@@ -42202,14 +42357,14 @@
               "location": "25:1-35:1"
             },
             {
-              "adherence": 0.16666666666666666,
+              "adherence": 0.71875,
               "applicability": 0.96,
-              "location": "35:1-147:1"
+              "location": "35:1-143:1"
             },
             {
-              "adherence": 0.18681318681318682,
+              "adherence": 0.5824175824175825,
               "applicability": 0.91,
-              "location": "128:73-153:1"
+              "location": "126:56-189:1"
             }
           ]
         },
@@ -42268,14 +42423,14 @@
               "location": "25:1-35:1"
             },
             {
-              "adherence": 0.91,
+              "adherence": 0.95,
               "applicability": 1,
-              "location": "35:1-147:1"
+              "location": "35:1-143:1"
             },
             {
-              "adherence": 0.9292929292929294,
-              "applicability": 0.99,
-              "location": "128:73-153:1"
+              "adherence": 0.9489795918367346,
+              "applicability": 0.98,
+              "location": "126:56-189:1"
             }
           ]
         },
@@ -42332,18 +42487,18 @@
             },
             {
               "adherence": 1,
-              "applicability": 0.18999999999999995,
+              "applicability": 0.28,
               "location": "25:1-35:1"
             },
             {
-              "adherence": 0.9897959183673469,
-              "applicability": 0.98,
-              "location": "35:1-147:1"
+              "adherence": 0.9896907216494846,
+              "applicability": 0.97,
+              "location": "35:1-143:1"
             },
             {
               "adherence": 1,
-              "applicability": 0.030000000000000027,
-              "location": "128:73-153:1"
+              "applicability": 0.06000000000000005,
+              "location": "126:56-189:1"
             }
           ]
         }
@@ -43281,6 +43436,7 @@
             {
               "adherence": 0,
               "applicability": 0.92,
+              "disputed": "#9 False positive. In `Mcp.test.ts:162-266`, the tagged literals at 187, 198 and 230 are compared against `structuredContent` from `client.callTool`. That is the JSON-encoded wire output of the MCP tool, not decoded instances. The test decodes that same encoded value separately with `S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult)` at line 236. The literals in `cache` (256-265) are encoded state passed to `JsonString.stringifyUnknownEffect` and written to disk, so they are serialized input. Neither case is in scope.",
               "location": "162:11-266:1"
             },
             {
@@ -44981,6 +45137,7 @@
             {
               "adherence": 0,
               "applicability": 0.78,
+              "disputed": "#10 False positive. `const excluded = { _tag: \"Excluded\", by: \"content\" }` at `Report.test.ts:25` is only used inside the raw objects passed to `S.decodeEffect(Evaluation)` (lines 177-182 and 196-215). It's decoder input, which the trait guidance explicitly lists as out of scope.",
               "location": "25:1-26:1"
             },
             {
@@ -46354,6 +46511,7 @@
             {
               "adherence": 0.09375,
               "applicability": 0.96,
+              "disputed": "#11 False positive. `TempRepo.ts:25-39` builds caller-authored configuration typed as `Partial<typeof TraitsConfig.TraitsConfig.Encoded>` and decodes it with `S.decodeEffect(TraitsConfig.TraitsConfig)`. That's what the trait prescribes for input already typed as the Encoded type, and defaults come from the schema's `withDecodingDefaultKey` fields. Spreading `{ models: ..., ...selection }` just fills a required field in a test fixture before decoding. It isn't a fallback at a consumption site.",
               "location": "25:1-39:1"
             }
           ]

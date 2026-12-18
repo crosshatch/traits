@@ -248,11 +248,12 @@ describe("evaluate --after", () => {
           )
         const flags = mode === "fix" ? ["--fix-violations"] : ["--after", "confirm"]
         const result = yield* run(...flags)
+        assert.strictEqual(Array.some(messages, String.includes(" + unknown agent costs")), !inconclusive)
         if (inconclusive) {
           assert.strictEqual(result, 0)
           const expectedOutput = [
             "Status        Trait    Location\ninconclusive  example  file.ts\n",
-            "1 inconclusive finding. Use --verbose for details."
+            "1 inconclusive finding."
           ]
           assert.deepEqual(output, expectedOutput)
           output.length = 0
@@ -307,11 +308,14 @@ describe("evaluate --after", () => {
         const summary = mode === "fix" ? "Fixed: 0. Disputed: 1." : "Reported: 1 · Disputed: 1 · Remaining: 0"
         assert.strictEqual(Array.some(messages, String.includes(summary)), disputed)
         if (mode === "confirm") {
+          const previousCount = messages.length
           const next = yield* run()
+          assert.notInclude(Array.join(Array.drop(messages, previousCount), "\n"), "unknown agent costs")
           assert.strictEqual(next, disputed ? 0 : 1)
           assert.include(stored, '"adherence": 0.1')
         }
-        if (disputed) assert.isTrue(Array.some(messages, String.includes("15 tokens · cost unavailable")))
+        if (disputed)
+          assert.isTrue(Array.some(messages, String.includes("15 tokens · cost unavailable + unknown agent costs")))
       }
     }).pipe(
       Effect.scoped,
@@ -404,6 +408,7 @@ describe("evaluate --after", () => {
         const transcript = Array.join(messages, "\n")
         assert.strictEqual(result, finalScore === 1 ? 0 : 1, transcript)
         assert.include(transcript, "Trait refinement")
+        assert.lengthOf(Array.filter(messages, String.includes(" + unknown agent costs")), 1)
         if (both) {
           assert.include(transcript, "Source fixes")
           assert.match(transcript, /Source fixes.*Fixed:.*Trait refinement/su)

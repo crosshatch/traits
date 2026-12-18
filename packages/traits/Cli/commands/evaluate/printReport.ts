@@ -63,7 +63,7 @@ export const printReport = Effect.fnUntraced(function* (
     summaryLines.push(`${formatCount(violations, "violation")} across ${formatCount(files, "file")}`)
   }
   if (!verbose && segments > 0) {
-    summaryLines.push(`${formatCount(segments, "inconclusive finding")}. Use --verbose for details.`)
+    summaryLines.push(`${formatCount(segments, "inconclusive finding")}.`)
   }
   if (summaryLines.length > 0) yield* Display.log(Array.join(summaryLines, "\n"), summarize)
 })

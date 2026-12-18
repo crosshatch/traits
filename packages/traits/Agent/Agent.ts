@@ -7,6 +7,7 @@ import {
   Effect,
   Layer,
   type PlatformError,
+  Ref,
   Runtime,
   Stream,
   String
@@ -49,12 +50,15 @@ const agentNames: Record<AgentPreset, string> = {
   opencode: "OpenCode"
 }
 
+export class AgentSpawned extends Context.Service<AgentSpawned, Ref.Ref<boolean>>()("traits/Agent/AgentSpawned") {}
+
 export const layer = Layer.effect(
   Agent,
   Effect.gen(function* () {
     const { root } = yield* GitRoot
     const { agent } = yield* CurrentTraitsConfig
     const config = typeof agent === "string" ? agentPresets[agent] : agent
+    const spawned = yield* AgentSpawned
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
     return Agent.of({
       run: ({ permission, prompt, verbose }) => {
@@ -80,6 +84,7 @@ export const layer = Layer.effect(
         const name = typeof agent === "string" ? agentNames[agent] : config.command
         const run = Effect.gen(function* () {
           const handle = yield* spawner.spawn(command)
+          yield* Ref.set(spawned, true)
           const [reply, exitCode, diagnostics] = yield* Effect.all(
             [
               handle.stdout.pipe(Stream.decodeText, Stream.mkString, Effect.map(String.trim)),
@@ -125,4 +130,4 @@ export const layer = Layer.effect(
       }
     })
   })
-)
+).pipe(Layer.provideMerge(Layer.effect(AgentSpawned, Ref.make(false))))

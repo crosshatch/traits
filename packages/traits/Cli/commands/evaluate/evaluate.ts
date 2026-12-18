@@ -1,6 +1,7 @@
-import { Effect, Layer, Option, Runtime, Schema as S } from "effect"
+import { Effect, Layer, Option, Ref, Runtime, Schema as S } from "effect"
 import { CliError, Command } from "effect/cli"
 
+import { AgentSpawned } from "../../../Agent/Agent.ts"
 import * as DecisionSpend from "../../../Budget/DecisionSpend.ts"
 import * as Budget from "../../../Budget/index.ts"
 import * as Evaluation from "../../../Evaluation/index.ts"
@@ -93,7 +94,9 @@ export const evaluate = Command.make("evaluate", {
           Effect.gen(function* () {
             const budget = yield* Budget.CurrentBudget
             const spend = yield* budget.spend
-            yield* Display.diagnostic(Display.styleStderr("dim", DecisionSpend.render(spend, verbose)))
+            const spawned = yield* Ref.get(yield* AgentSpawned)
+            const footer = DecisionSpend.render(spend, verbose) + (spawned ? " + unknown agent costs" : "")
+            yield* Display.diagnostic(Display.styleStderr("dim", footer))
           })
         ),
       (effect, { budget }) => Effect.provide(effect, Budget.layer(budget)),
