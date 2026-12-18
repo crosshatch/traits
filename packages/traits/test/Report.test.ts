@@ -4,6 +4,7 @@ import { Effect, Schema as S, String } from "effect"
 import { DisputeReason, IncompleteAssessmentReason } from "../Assessment/index.ts"
 import { Evaluation } from "../EvaluationResult/Evaluation.ts"
 import * as Comparison from "../Report/Comparison.ts"
+import * as Finding from "../Report/Finding.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
 import * as JsonString from "../util/JsonString.ts"
@@ -48,9 +49,13 @@ describe("reporting", () => {
         "Fixed: 0. Disputed: 0. Remaining: 0. New: 0. Unverified: 1. Verification incomplete (1 unfinished check)."
       )
       const file = before.files[0]
-      const disputed = Comparison.make(before, undefined, [
-        { path: file.path, trait: file.violations![0].trait, reason: DisputeReason.make("Encoded input") }
-      ])
+      const evidence = DisputeReason.make("Encoded input")
+      const item = { path: file.path, trait: file.violations![0].trait, reason: evidence }
+      const disputed = Comparison.make(before, undefined, [item])
+      assert.strictEqual(
+        Finding.render(Finding.disputeFor(Finding.findings(changed)[0]!, evidence)),
+        "file.ts:2:5-3:1  disputed  example"
+      )
       assert.deepEqual(disputed, { ...fixed, fixed: 0, disputed: 1 })
       assert.strictEqual(Comparison.render(disputed, "confirm"), "Reported: 1 · Disputed: 1 · Remaining: 0")
     })

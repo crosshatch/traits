@@ -1,23 +1,27 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Effect, Layer, Runtime, Schema as S } from "effect"
+import { Effect, Layer, pipe, Runtime, Schema as S } from "effect"
 import { AiError, DecisionModel } from "effect/ai"
 import { CliError } from "effect/cli"
 
 import * as Budget from "../Budget/index.ts"
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
 import * as Report from "../Report/index.ts"
+import { ExtractionErrorReason } from "../Review/ExtractionError.ts"
 import * as Review from "../Review/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 
 const config = Layer.effect(
   TraitsConfig.CurrentTraitsConfig,
-  S.decodeEffect(TraitsConfig.TraitsConfig)({ models: { decision: "openai/example" } }).pipe(Effect.orDie)
+  pipe({ models: { decision: "openai/example" } }, S.decodeEffect(TraitsConfig.TraitsConfig), Effect.orDie)
 )
 
-const report = S.decodeEffect(Report.Report)({
-  files: [{ path: "file.ts", violations: [{ trait: "example", adherence: 0.1, threshold: 0.5 }] }],
-  guidance: {}
-})
+const report = pipe(
+  {
+    files: [{ path: "file.ts", violations: [{ trait: "example", adherence: 0.1, threshold: 0.5 }] }],
+    guidance: {}
+  },
+  S.decodeEffect(Report.Report)
+)
 const noExtraction = (amount = 1) =>
   Layer.merge(
     Budget.layer(amount),
@@ -55,7 +59,7 @@ describe("dispute extraction", () => {
         )
         assert.strictEqual(error, cause)
         if (reason._tag === "ContentPolicyError") {
-          const description = yield* Effect.fail(error).pipe(
+          const description = yield* error.pipe(
             Effect.catchReason("AiError", "ContentPolicyError", (policy) => Effect.succeed(policy.description))
           )
           assert.strictEqual(description, reason.description)
@@ -75,7 +79,7 @@ describe("dispute extraction", () => {
         { ...source, files: [file, { ...file, path: "another.ts" }] },
         reply
       ).pipe(Effect.flip)
-      assert.deepInclude(error, { _tag: "ExtractionError", reason: { _tag: "ConflictingIds" } })
+      assert.deepInclude(error, { _tag: "ExtractionError", reason: ExtractionErrorReason.cases.ConflictingIds.make({}) })
     }).pipe(Effect.provide([noExtraction(), config]))
   )
 
@@ -87,7 +91,7 @@ describe("dispute extraction", () => {
         Effect.provideService(DecisionPolicy, { ...policy, maxRequestTokens: 20 }),
         Effect.flip
       )
-      assert.deepInclude(error, { _tag: "ExtractionError", reason: { _tag: "ReplyTooLarge" } })
+      assert.deepInclude(error, { _tag: "ExtractionError", reason: ExtractionErrorReason.cases.ReplyTooLarge.make({}) })
     }).pipe(Effect.provide([noExtraction(), config]))
   )
 
@@ -131,7 +135,7 @@ describe("dispute extraction", () => {
           )
         )
       const ambiguous = yield* Effect.flip(review(1))
-      assert.deepInclude(ambiguous, { _tag: "ExtractionError", reason: { _tag: "AmbiguousEvidence" } })
+      assert.deepInclude(ambiguous, { _tag: "ExtractionError", reason: ExtractionErrorReason.cases.AmbiguousEvidence.make({}) })
       const uncertain = yield* review(0.5)
       assert.lengthOf(uncertain, 1)
       assert.strictEqual(uncertain[0]?.path, first.path)

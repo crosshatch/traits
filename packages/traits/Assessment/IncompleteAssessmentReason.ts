@@ -29,10 +29,13 @@ export const fromAiReason = (reason: AiError.AiErrorReason): IncompleteAssessmen
   const { _tag } = reason
   if (_tag === "RateLimitError" && reason.retryAfter !== undefined) {
     const retryAfterSeconds = Math.ceil(Duration.toSeconds(reason.retryAfter))
-    if (Number.isSafeInteger(retryAfterSeconds) && retryAfterSeconds >= 0) return { _tag, retryAfterSeconds }
+    if (Number.isSafeInteger(retryAfterSeconds) && retryAfterSeconds >= 0)
+      return IncompleteAssessmentReason.cases.RateLimitError.make({ retryAfterSeconds })
   }
   const diagnostic = { _tag }
-  return S.is(IncompleteAssessmentReason)(diagnostic) ? diagnostic : { _tag: "UnknownError" }
+  return S.is(IncompleteAssessmentReason)(diagnostic)
+    ? diagnostic
+    : IncompleteAssessmentReason.cases.UnknownError.make({})
 }
 
 export const render = (reason: IncompleteAssessmentReason): string =>

@@ -464,11 +464,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       assert.deepEqual(confirmed.accepted, disputes)
       assert.deepEqual(retried.accepted, disputes)
       assert.deepEqual(confirmed.evaluation.files, retried.evaluation.files)
-      assert.deepEqual<unknown>(retried.evaluation.files[input.path]?.traits.example, {
-        _tag: "Incomplete",
-        reason: { _tag: "BudgetExhausted" },
-        partial: { threshold: updated.threshold, segments: [updated.segments[1]] }
-      })
+      assert.deepEqual<unknown>(
+        retried.evaluation.files[input.path]?.traits.example,
+        Incomplete.make({
+          reason: Reason.BudgetExhausted.make({}),
+          partial: { threshold: updated.threshold, segments: [updated.segments[1]!] }
+        })
+      )
       const changed = yield* verify.pipe(provide(0, { ...input, content: "ac" }))
       assert.isEmpty(changed.accepted)
       assert.strictEqual(changed.evaluation.files[input.path]?.traits[trait.name]?._tag, "Incomplete")

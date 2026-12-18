@@ -6,6 +6,7 @@ import { Probability } from "../schema/Probability.ts"
 import { Threshold } from "../schema/Threshold.ts"
 import { WorkspacePath } from "../schema/WorkspacePath.ts"
 import { TraitGuidance, TraitName } from "../Trait/index.ts"
+import * as Finding from "./Finding.ts"
 
 /** Identifies a violation within a CLI review or an MCP session. */
 export type FindingId = typeof FindingId.Type
@@ -91,17 +92,12 @@ export const counts = (report: Report | undefined) => {
   return { violations, files, incomplete }
 }
 
-const at = (path: string, location?: Location) =>
-  location === undefined
-    ? path
-    : `${path}:${location.start.line}:${location.start.column}-${location.end.line}:${location.end.column}`
-
 /** Format findings and unfinished checks separately so an incomplete run cannot look clean. */
 export const render = ({ files }: Report): string => {
   const lines: Array<string> = []
   for (const { path, violations, incomplete } of files) {
-    for (const { trait, location } of violations ?? []) {
-      lines.push(`${at(path, location)}  violation  ${trait}`)
+    for (const violation of violations ?? []) {
+      lines.push(Finding.render({ path, violation }))
     }
     for (const { trait, reason } of incomplete ?? []) {
       lines.push(`${path}  incomplete  ${trait} — ${IncompleteAssessmentReason.render(reason)}`)

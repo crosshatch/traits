@@ -27,10 +27,11 @@ that disappears during an incomplete check counts as unverified.
 
 ## How Traits reads agent output
 
-Both modes forward stdout unchanged as the agent writes it, including in CI. The
-agent controls when it flushes output. Traits keeps a copy of stdout for dispute
-extraction. The agent inherits stderr, so diagnostics written there stay out of
-extraction.
+Both modes capture the agent’s stdout for dispute extraction. Traits prints
+one line per accepted dispute, using the same location and trait as the
+original violation. For example, `file.ts:2:5-3:1  disputed  example`.
+The agent’s explanation stays out of the terminal. Diagnostics written to
+stderr remain visible and are excluded from extraction.
 
 The agent should explain each false positive on a separate line of at most 2,000
 characters, including the finding ID and concrete evidence. For example,

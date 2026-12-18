@@ -1,8 +1,9 @@
-import { Console, Effect, Result, Stdio } from "effect"
+import { Console, Effect, Result } from "effect"
 
 import { Agent } from "../../../Agent/Agent.ts"
 import * as Evaluation from "../../../Evaluation/index.ts"
 import * as Comparison from "../../../Report/Comparison.ts"
+import * as Finding from "../../../Report/Finding.ts"
 import * as Report from "../../../Report/index.ts"
 import * as Review from "../../../Review/index.ts"
 import { formatCount } from "../../../util/formatCount.ts"
@@ -24,11 +25,9 @@ export const run = Effect.fn("Cli.evaluate.after")(function* (
       ? `Checking ${violationCount} for false positives…`
       : `Running fix agent for ${violationCount} across ${formatCount(files, "file")}…`
   )
-  const stdio = yield* Stdio.Stdio
   const reply = yield* agent.run({
     permission: mode === "fix" ? "edit" : "read",
-    prompt,
-    stdout: stdio.stdout({ endOnDone: false })
+    prompt
   })
   const extraction = yield* Review.extractDisputes(numbered, reply).pipe(
     Effect.catchTag("AiError", (cause) => new IncompleteEvaluation({ cause })),
@@ -56,6 +55,7 @@ export const run = Effect.fn("Cli.evaluate.after")(function* (
       : yield* Evaluation.applyDisputes(before, disputes)
   const after = Report.fromEvaluation(evaluation)
   const comparison = Comparison.make(report, after, accepted)
+  for (const dispute of accepted) yield* Console.log(Finding.render(dispute))
   yield* Console.error(Comparison.render(comparison, mode))
   if (Result.isFailure(extraction)) return yield* extraction.failure
   if (after === undefined) {

@@ -8,7 +8,6 @@ import {
   Layer,
   type PlatformError,
   Runtime,
-  type Sink,
   Stream,
   String
 } from "effect"
@@ -34,8 +33,6 @@ export class Agent extends Context.Service<
     readonly run: (request: {
       readonly permission: AgentPermission
       readonly prompt: string
-      /** Forward a review reply as it arrives. Prelude replies stay private. */
-      readonly stdout?: Sink.Sink<void, Uint8Array, never, PlatformError.PlatformError>
     }) => Effect.Effect<string, AgentError>
   }
 >()("traits/Agent/Agent") {}
@@ -48,7 +45,7 @@ export const layer = Layer.effect(
     const config = typeof agent === "string" ? agentPresets[agent] : agent
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
     return Agent.of({
-      run: ({ permission, prompt, stdout }) => {
+      run: ({ permission, prompt }) => {
         const extra = config?.[permission]
         if (config === undefined || extra === undefined) {
           return new AgentError({
@@ -70,9 +67,8 @@ export const layer = Layer.effect(
         )
         const run = Effect.gen(function* () {
           const handle = yield* spawner.spawn(command)
-          const output = stdout === undefined ? handle.stdout : handle.stdout.pipe(Stream.tapSink(stdout))
           const [reply, exitCode] = yield* Effect.all(
-            [output.pipe(Stream.decodeText, Stream.mkString, Effect.map(String.trim)), handle.exitCode],
+            [handle.stdout.pipe(Stream.decodeText, Stream.mkString, Effect.map(String.trim)), handle.exitCode],
             { concurrency: "unbounded" }
           )
           if (exitCode !== 0) return yield* new AgentError({ message: `Agent exited with code ${exitCode}.` })

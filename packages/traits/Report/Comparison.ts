@@ -1,9 +1,8 @@
 import { Array } from "effect"
 
-import * as Dispute from "../Assessment/Dispute.ts"
-import * as Location from "../schema/Location.ts"
+import type { Dispute } from "../Assessment/Dispute.ts"
 import { formatCount } from "../util/formatCount.ts"
-import { findings } from "./Finding.ts"
+import * as Finding from "./Finding.ts"
 import { counts, type Report } from "./Report.ts"
 
 export interface Comparison {
@@ -17,36 +16,26 @@ export interface Comparison {
 }
 
 /** Match findings by path, trait and exact source range across two reports. */
-export const make = (
-  before: Report,
-  after: Report | undefined,
-  accepted: ReadonlyArray<Dispute.Dispute> = []
-): Comparison => {
+export const make = (before: Report, after: Report | undefined, accepted: ReadonlyArray<Dispute> = []): Comparison => {
   const { incomplete } = counts(after)
-  const previous = findings(before)
-  const current = findings(after)
+  const previous = Finding.findings(before)
+  const current = Finding.findings(after)
   let disputed = 0
   let remaining = 0
   let unverified = 0
-  for (const { path, violation } of previous) {
-    if (Array.some(accepted, (item) => Dispute.matches(item, path, violation.trait, violation.location))) {
+  for (const finding of previous) {
+    if (Array.some(accepted, (item) => Finding.equivalence(item, finding))) {
       disputed++
       continue
     }
-    if (
-      Array.some(
-        current,
-        (next) =>
-          next.path === path &&
-          next.violation.trait === violation.trait &&
-          Location.equivalence(next.violation.location, violation.location)
-      )
-    ) {
+    if (Array.some(current, (next) => Finding.equivalence(next, finding))) {
       remaining++
     } else if (
       Array.some(
         after?.files ?? [],
-        (file) => file.path === path && Array.some(file.incomplete ?? [], (check) => check.trait === violation.trait)
+        (file) =>
+          file.path === finding.path &&
+          Array.some(file.incomplete ?? [], (check) => check.trait === finding.violation.trait)
       )
     ) {
       unverified++

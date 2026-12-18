@@ -70,17 +70,20 @@ describe("evaluate --after", () => {
       const violation = { trait: "example", adherence: 0.1, threshold: 0.5 }
       const location = { start: { line: 2, column: 1 }, end: { line: 3, column: 1 } }
       const { guidance } = yield* report
-      const source = yield* S.decodeEffect(Report.Report)({
-        files: [
-          incomplete,
-          { path: "a.ts", violations: [violation] },
-          { path: "b.ts", violations: [{ ...violation, location }] }
-        ],
-        guidance
-      })
+      const source = yield* pipe(
+        {
+          files: [
+            incomplete,
+            { path: "a.ts", violations: [violation] },
+            { path: "b.ts", violations: [{ ...violation, location }] }
+          ],
+          guidance
+        },
+        S.decodeEffect(Report.Report)
+      )
       const numbered = Report.withFindingIds(source)
       const prompt = yield* Review.toPrompt(numbered, "fix")
-      const encoded = yield* JsonString.decode(Report.Report)(String.split(prompt, "\n\n")[1] ?? "")
+      const encoded = yield* pipe(String.split(prompt, "\n\n")[1] ?? "", JsonString.decode(Report.Report))
       assert.deepEqual(encoded, numbered)
       assert.deepEqual<unknown>(encoded.files, [
         incomplete,
@@ -126,15 +129,13 @@ describe("evaluate --after", () => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      const trait = yield* S.decodeEffect(Trait.Trait)({
-        name: "example",
-        purpose: "Example",
-        assertion: "Avoid bad.",
-        content: "bad"
-      })
+      const trait = yield* pipe(
+        { name: "example", purpose: "Example", assertion: "Avoid bad.", content: "bad" },
+        S.decodeEffect(Trait.Trait)
+      )
       const frontmatter = yield* JsonString.stringifyUnknownEffect(trait)
-      const version = yield* Digest.digest(Trait.Trait)(trait)
-      const digest = yield* Digest.digest(S.String)("bad")
+      const version = yield* pipe(trait, Digest.digest(Trait.Trait))
+      const digest = yield* pipe("bad", Digest.digest(S.String))
       const state = yield* JsonString.stringifyUnknownEffect({
         traits: { example: version },
         files: { "file.ts": { digest, traits: { example: { threshold: 0.5, segments: [{ adherence: 0.1 }] } } } }
@@ -184,7 +185,7 @@ describe("evaluate --after", () => {
         })
         const chooseLine = evidence === dispute || evidence === conflicting
         const messages: Array<string> = []
-        const output: Array<number> = []
+        const output: Array<string> = []
         const run = (...flags: Array<string>) =>
           Command.runWith(evaluate, { version: "test" })([
             ...flags,
@@ -216,21 +217,18 @@ describe("evaluate --after", () => {
                   usage: { input_tokens: 12, output_tokens: 3 }
                 })
               ),
-              Stdio.layerTest({
-                stdout: () =>
-                  Sink.forEach((chunk) =>
-                    Effect.sync(() => {
-                      output.push(...(typeof chunk === "string" ? new TextEncoder().encode(chunk) : chunk))
-                    })
-                  )
-              })
+              Stdio.layerTest({ stdout: () => Sink.forEach(() => Effect.die("Unexpected raw agent output")) })
             ]),
             Effect.provideService(TerminalCapabilities.TerminalCapabilities, {
               canColor: false,
               canPrompt: false,
               canAnimate: false
             }),
-            Effect.provideService(Console.Console, { ...console, error: (line: string) => messages.push(line) }),
+            Effect.provideService(Console.Console, {
+              ...console,
+              log: (line: string) => output.push(line),
+              error: (line: string) => messages.push(line)
+            }),
             Effect.provideService(Path.Path, { ...path, resolve: (...parts) => path.resolve(root, ...parts) }),
             Effect.match({ onFailure: Runtime.getErrorExitCode, onSuccess: () => 0 })
           )
@@ -244,7 +242,8 @@ describe("evaluate --after", () => {
           assert.strictEqual(source, "bad")
           assert.isFalse(edited)
         }
-        assert.deepEqual(output, [...new TextEncoder().encode(evidence)])
+        if (evidence.length > 0) assert.notInclude(Array.join([...output, ...messages], "\n"), evidence)
+        assert.notInclude(Array.join(output, "\n"), "Encoded value")
         assert.strictEqual(result, expected)
         if (evidence === conflicting) {
           assert.lengthOf(Array.filter(messages, String.includes("Conflicting finding IDs in dispute evidence.")), 1)
@@ -255,6 +254,10 @@ describe("evaluate --after", () => {
         }
         const stored = yield* fs.readFileString(path.join(root, "traits.state"))
         const disputed = editedContent === "bad" && expected === 0
+        assert.deepEqual(
+          Array.filter(output, String.includes("  disputed  ")),
+          disputed ? ["file.ts  disputed  example"] : []
+        )
         assert.strictEqual(String.includes(stored, "Encoded value"), disputed)
         const summary = mode === "fix" ? "Fixed: 0. Disputed: 1." : "Reported: 1 · Disputed: 1 · Remaining: 0"
         assert.strictEqual(Array.some(messages, String.includes(summary)), disputed)

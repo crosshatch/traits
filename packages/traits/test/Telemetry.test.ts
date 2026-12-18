@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { ConfigProvider, Console, Effect, FileSystem, Layer, MutableRef, Path, Schema as S } from "effect"
+import { ConfigProvider, Console, Effect, FileSystem, Layer, MutableRef, Path, pipe, Schema as S } from "effect"
 import { Command } from "effect/cli"
 import { Digest, SecureRandom } from "effect/crypto"
 import { HttpClient, HttpClientResponse } from "effect/http"
@@ -28,7 +28,9 @@ layer(services)("Telemetry", (it) => {
       const telemetrySettingsPath = `${home}/telemetry.json`
       yield* fs.writeFileString(telemetrySettingsPath, "private malformed settings")
       const messages: Array<string> = []
-      yield* Command.runWith(status, { version: "test" })([]).pipe(
+      yield* pipe(
+        [],
+        Command.runWith(status, { version: "test" }),
         Effect.provideService(TraitsEnv.TraitsEnv, {
           ci: false,
           doNotTrack: false,

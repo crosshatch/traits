@@ -41,7 +41,7 @@ export const applyDisputes = (
   const matches = Array.filter(disputes, (item) => item.path === path && item.trait === name)
   if (matches.length === 0) return { assessment, accepted }
   const segments = Array.map(assessment.segments, (segment) => {
-    if (!violates(assessment.threshold)(segment)) return segment
+    if (!pipe(segment, violates(assessment.threshold))) return segment
     const dispute = Array.findFirst(matches, (item) => Location.equivalence(item.location, segment.location)).pipe(
       Option.getOrUndefined
     )

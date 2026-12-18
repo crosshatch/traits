@@ -14,7 +14,7 @@ import { chunksByWeight } from "../util/chunksByWeight.ts"
 
 const config = Layer.effect(
   TraitsConfig.CurrentTraitsConfig,
-  S.decodeEffect(TraitsConfig.TraitsConfig)({ models: { decision: "openai/example" } }).pipe(Effect.orDie)
+  pipe({ models: { decision: "openai/example" } }, S.decodeEffect(TraitsConfig.TraitsConfig), Effect.orDie)
 )
 
 const policy: typeof DecisionPolicy.Service = {
