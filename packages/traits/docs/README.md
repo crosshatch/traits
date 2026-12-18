@@ -28,6 +28,10 @@ When a check needs context from other files, add a
 [prelude](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/preludes.md)
 to the trait.
 
+After an evaluation, you can
+[review violations and dispute false positives](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/disputes.md)
+through the CLI or MCP.
+
 ## Telemetry
 
 Traits reports anonymous usage, and nothing of your project. Turn it off with

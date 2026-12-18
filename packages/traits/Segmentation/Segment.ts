@@ -10,7 +10,9 @@ export const Segment = S.Struct({
   input: Input,
   /** Omitted when the segment covers the whole file. */
   offsets: OffsetRange.pipe(S.optionalKey)
-}).check(
+})
+  .annotate({ description: "A nonempty part of an input file, or the whole file when no range is given." })
+  .check(
   S.makeFilter(
     ({ input, offsets }) =>
       offsets === undefined || (offsets.start < offsets.end && offsets.end <= input.content.length),

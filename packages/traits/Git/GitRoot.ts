@@ -33,8 +33,8 @@ export const layer = Layer.effect(
     const path = yield* Path.Path
     const fs = yield* FileSystem.FileSystem
     const start = path.resolve()
-    let root = yield* fs.realPath(start).pipe(Effect.mapError(() => GitRootError.make({ start })))
-    while (!(yield* fs.exists(path.join(root, ".git")).pipe(Effect.orElseSucceed(() => false)))) {
+    let root = yield* fs.realPath(start)
+    while (!(yield* fs.exists(path.join(root, ".git")))) {
       const parent = path.dirname(root)
       if (parent === root) {
         return yield* GitRootError.make({ start })

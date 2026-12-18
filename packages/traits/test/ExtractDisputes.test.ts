@@ -1,0 +1,140 @@
+import { assert, describe, it } from "@effect/vitest"
+import { Effect, Layer, Runtime, Schema as S } from "effect"
+import { AiError, DecisionModel } from "effect/ai"
+import { CliError } from "effect/cli"
+
+import * as Budget from "../Budget/index.ts"
+import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
+import * as Report from "../Report/index.ts"
+import * as Review from "../Review/index.ts"
+import * as TraitsConfig from "../TraitsConfig/index.ts"
+
+const config = Layer.effect(
+  TraitsConfig.CurrentTraitsConfig,
+  S.decodeEffect(TraitsConfig.TraitsConfig)({ models: { decision: "openai/example" } }).pipe(Effect.orDie)
+)
+
+const report = S.decodeEffect(Report.Report)({
+  files: [{ path: "file.ts", violations: [{ trait: "example", adherence: 0.1, threshold: 0.5 }] }],
+  guidance: {}
+})
+const noExtraction = (amount = 1) =>
+  Layer.merge(
+    Budget.layer(amount),
+    Layer.effect(
+      DecisionModel.DecisionModel,
+      DecisionModel.make({
+        decide: () => Effect.die("Unexpected extraction")
+      })
+    )
+  )
+
+describe("dispute extraction", () => {
+  it.effect("distinguishes provider failures during extraction", () =>
+    Effect.gen(function* () {
+      const source = yield* report
+      const numbered = Report.withFindingIds(source)
+      for (const reason of [
+        AiError.RateLimitError.make({}),
+        AiError.InvalidRequestError.make({}),
+        AiError.ContentPolicyError.make({ description: "private input" }),
+        AiError.InvalidResponseError.make({ description: "Malformed" }),
+        AiError.UnknownError.make({})
+      ] as const) {
+        const cause = AiError.make({ module: "Test", method: "decide", reason })
+        const error = yield* Review.extractDisputes(numbered, "Evidence").pipe(
+          Effect.provide(
+            Layer.effect(
+              DecisionModel.DecisionModel,
+              DecisionModel.make({
+                decide: () => cause
+              })
+            )
+          ),
+          Effect.flip
+        )
+        assert.strictEqual(error, cause)
+        if (reason._tag === "ContentPolicyError") {
+          const description = yield* Effect.fail(error).pipe(
+            Effect.catchReason("AiError", "ContentPolicyError", (policy) => Effect.succeed(policy.description))
+          )
+          assert.strictEqual(description, reason.description)
+        }
+      }
+    }).pipe(Effect.provide([Budget.layer(1), config]))
+  )
+
+  it.effect("skips unnumbered findings and rejects ambiguous IDs before asking the model", () =>
+    Effect.gen(function* () {
+      const source = yield* report
+      const reply = "#1 is a false positive. Encoded value."
+      const skipped = yield* Review.extractDisputes(source, reply)
+      assert.isEmpty(skipped)
+      const [file] = Report.withFindingIds(source).files
+      const error = yield* Review.extractDisputes(
+        { ...source, files: [file, { ...file, path: "another.ts" }] },
+        reply
+      ).pipe(Effect.flip)
+      assert.deepInclude(error, { _tag: "ExtractionError", reason: { _tag: "ConflictingIds" } })
+    }).pipe(Effect.provide([noExtraction(), config]))
+  )
+
+  it.effect("rejects oversized requests before calling the model", () =>
+    Effect.gen(function* () {
+      const source = yield* report
+      const policy = yield* DecisionPolicy
+      const error = yield* Review.extractDisputes(Report.withFindingIds(source), "A short reply.").pipe(
+        Effect.provideService(DecisionPolicy, { ...policy, maxRequestTokens: 20 }),
+        Effect.flip
+      )
+      assert.deepInclude(error, { _tag: "ExtractionError", reason: { _tag: "ReplyTooLarge" } })
+    }).pipe(Effect.provide([noExtraction(), config]))
+  )
+
+  it.effect("leaves findings unchanged when extraction has no budget", () =>
+    Effect.gen(function* () {
+      const source = yield* report
+      const result = yield* Review.extractDisputes(
+        Report.withFindingIds(source),
+        "#1 is a false positive. Encoded value."
+      ).pipe(Effect.flip)
+      assert.instanceOf(result, Budget.BudgetExhausted)
+      assert.strictEqual(Runtime.getErrorExitCode(result), 2)
+      assert.strictEqual(CliError.getUserMessage(result), "The evaluation budget was exhausted.")
+    }).pipe(Effect.provide([noExtraction(0), config]))
+  )
+
+  it.effect("rejects reused evidence and leaves uncertain findings alone", () =>
+    Effect.gen(function* () {
+      const source = yield* report
+      const [first] = source.files
+      const second = { ...first, path: "another.ts" }
+      const numbered = Report.withFindingIds({ ...source, files: [first, second] })
+      const answer = (probability: number) => ({
+        _tag: "Classify" as const,
+        label: "line1",
+        probabilities: { line1: probability, none: 1 - probability }
+      })
+      const review = (probability: number) =>
+        Review.extractDisputes(numbered, "False positive because this is encoded test input.").pipe(
+          Effect.provide(
+            Layer.effect(
+              DecisionModel.DecisionModel,
+              DecisionModel.make({
+                decide: () =>
+                  Effect.succeed({
+                    answers: { finding1: answer(1), finding2: answer(probability) },
+                    usage: { inputTokens: 10, outputTokens: 2 }
+                  })
+              })
+            )
+          )
+        )
+      const ambiguous = yield* Effect.flip(review(1))
+      assert.deepInclude(ambiguous, { _tag: "ExtractionError", reason: { _tag: "AmbiguousEvidence" } })
+      const uncertain = yield* review(0.5)
+      assert.lengthOf(uncertain, 1)
+      assert.strictEqual(uncertain[0]?.path, first.path)
+    }).pipe(Effect.provide([Budget.layer(1), config]))
+  )
+})

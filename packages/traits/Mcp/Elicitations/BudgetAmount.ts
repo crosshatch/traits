@@ -1,7 +1,15 @@
-import { Effect, Schema as S } from "effect"
-import { McpServer } from "effect/ai"
+import { Data, Effect, Option, Schema as S } from "effect"
+import { type McpSchema, McpServer } from "effect/ai"
 
 import { Budget } from "../../Budget/index.ts"
+
+export class BudgetPromptError extends Data.TaggedError("BudgetPromptError")<{
+  readonly cause: McpSchema.ElicitationDeclined
+}> {
+  override get message() {
+    return "The MCP client could not display or complete the budget prompt. Check that it supports form elicitation."
+  }
+}
 
 const presets = { $10: 10, $20: 20, $50: 50 } as const
 
@@ -26,4 +34,9 @@ export const request = ({
       schema: S.Struct({ custom: Budget.annotate(annotations) })
     })
     return custom
-  })
+  }).pipe(
+    Effect.asSome,
+    Effect.catchTag("ElicitationDeclined", (error) =>
+      error.cause === undefined ? Effect.succeed(Option.none<Budget>()) : new BudgetPromptError({ cause: error })
+    )
+  )

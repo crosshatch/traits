@@ -1,0 +1,258 @@
+import { assert, describe, it } from "@effect/vitest"
+import { Array, Effect, Layer, pipe, Record, Result, Schema as S, String } from "effect"
+import { AiError, Decision, DecisionModel } from "effect/ai"
+
+import * as DecisionSpend from "../Budget/DecisionSpend.ts"
+import * as Budget from "../Budget/index.ts"
+import { decideBatched } from "../Decision/decideBatched.ts"
+import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
+import { decideCompliance } from "../Evaluation/Compliance/decideCompliance.ts"
+import { TokenCounter } from "../Segmentation/TokenCounter.ts"
+import * as Trait from "../Trait/index.ts"
+import * as TraitsConfig from "../TraitsConfig/index.ts"
+import { chunksByWeight } from "../util/chunksByWeight.ts"
+
+const config = Layer.effect(
+  TraitsConfig.CurrentTraitsConfig,
+  S.decodeEffect(TraitsConfig.TraitsConfig)({ models: { decision: "openai/example" } }).pipe(Effect.orDie)
+)
+
+const policy: typeof DecisionPolicy.Service = {
+  maxRequestTokens: 1_000_000,
+  maxQuestions: 64,
+  maxPackSegments: 4,
+  maxPackTokens: 1_000_000
+}
+
+const characterCounter: typeof TokenCounter.Service = {
+  fits: (value, limit) => value.length <= limit,
+  count: (value) => value.length
+}
+
+interface Request {
+  readonly evidence: unknown
+  readonly texts: ReadonlyArray<string>
+  readonly questions: ReadonlyArray<string>
+}
+
+/** Flags a question when its target names the trait, and rejects requests over the question limit. */
+const layerModel = (requests: Array<Request>, maxQuestions = Infinity) =>
+  Layer.effect(
+    DecisionModel.DecisionModel,
+    DecisionModel.make({
+      decide: Effect.fnUntraced(function* (request) {
+        const questions = Record.keys(request.decisions)
+        if (questions.length > maxQuestions) {
+          return yield* AiError.make({
+            module: "Test",
+            method: "decide",
+            reason: AiError.InvalidRequestError.make({})
+          })
+        }
+        const decoded = yield* pipe(
+          request.state,
+          S.decodeUnknownEffect(S.Struct({ sources: S.Array(S.Struct({ text: S.String })) })),
+          Effect.orDie
+        )
+        const texts = Array.map(decoded.sources, (source) => source.text)
+        requests.push({ texts, questions, evidence: request.decisions["1:beta"]?.instructions })
+        return {
+          answers: Record.fromEntries(
+            Array.map(questions, (name) => {
+              const [id, traitName] = String.split(name, ":")
+              const matches =
+                traitName === undefined
+                  ? Array.some(texts, String.includes(name))
+                  : String.includes(texts[Number(id)]!, traitName)
+              const violation = matches ? 0.9 : 0
+              return [
+                name,
+                {
+                  _tag: "Classify" as const,
+                  label: violation > 0 ? "violation" : "compliant",
+                  probabilities: { compliant: 1 - violation, violation, "not-applicable": 0 }
+                }
+              ]
+            })
+          ),
+          usage: { inputTokens: 10, outputTokens: 3 }
+        }
+      })
+    })
+  )
+
+const criteria = { compliant: null, violation: null, "not-applicable": null }
+
+const trait = (name: string) =>
+  Trait.Trait.make({ name: Trait.TraitName.make(name), assertion: "Holds.", purpose: "Testing." })
+
+describe("decision spend", () => {
+  it("distinguishes a free request from an unpriced request", () => {
+    const usage = DecisionModel.DecisionUsage.make({ inputTokens: 12, outputTokens: 3 })
+    const free = DecisionSpend.fromResponse({ outcomes: {}, usage, metadata: { openrouter: { cost: 0 } } })
+    const missing = DecisionSpend.fromResponse({ outcomes: {}, usage, metadata: {} })
+    assert.deepEqual(free, { requests: 1, inputTokens: 12, outputTokens: 3, cost: 0, unpricedRequests: 0 })
+    assert.deepEqual(missing, { ...free, unpricedRequests: 1 })
+  })
+})
+
+describe("decision batching", () => {
+  it("chunks consecutively within the item and weight limits", () => {
+    const groups = chunksByWeight([3, 3, 3, 9, 1, 1, 1], { maxItems: 2, maxWeight: 6, weight: (n) => n })
+    assert.deepEqual(groups, [[3, 3], [3], [9], [1, 1], [1]])
+  })
+
+  it.effect("skips empty batches and blocks unfunded requests until the budget is topped up", () =>
+    Effect.gen(function* () {
+      const requests: Array<Request> = []
+      const batch = {
+        input: S.Struct({ sources: S.Array(S.Struct({ text: S.String })) }),
+        value: { sources: [{ text: "a" }] },
+        decisions: { a: Decision.classify({ instructions: "a", criteria }) }
+      }
+      const model = layerModel(requests)
+      const empty = yield* decideBatched({ ...batch, decisions: {} }).pipe(Effect.provide(model))
+      assert.deepEqual(empty, { outcomes: {}, spend: DecisionSpend.empty })
+      const run = decideBatched(batch).pipe(Effect.provide(model))
+      const failure = yield* Effect.flip(run)
+      assert.strictEqual(failure._tag, "BudgetExhausted")
+      assert.isEmpty(requests)
+      const budget = yield* Budget.CurrentBudget
+      yield* budget.add(1)
+      yield* run
+      assert.lengthOf(requests, 1)
+    }).pipe(Effect.provide([Budget.layer(), config]))
+  )
+
+  it.effect("propagates a missing model without splitting the batch", () =>
+    Effect.gen(function* () {
+      const cause = AiError.make({
+        module: "Test",
+        method: "decide",
+        reason: AiError.InvalidRequestError.make({ http: { response: { status: 404, headers: {} } } })
+      })
+      let calls = 0
+      const model = yield* DecisionModel.make({
+        decide: () => {
+          calls++
+          return cause
+        }
+      })
+      const question = Decision.classify({ instructions: "a", criteria })
+      const failure = yield* decideBatched({
+        input: S.Struct({}),
+        value: {},
+        decisions: { a: question, b: question }
+      }).pipe(Effect.provideService(DecisionModel.DecisionModel, model), Effect.flip)
+      assert.deepInclude(failure, {
+        _tag: "DecisionModelError",
+        problem: "Model",
+        model: { provider: "openai", model: "example" }
+      })
+      assert.propertyVal(failure, "cause", cause)
+      assert.strictEqual(calls, 1)
+    }).pipe(Effect.provide([Budget.layer(1), config]))
+  )
+
+  it.effect("checks the latest spend before retrying a rejected batch", () =>
+    Effect.gen(function* () {
+      const budget = yield* Budget.CurrentBudget
+      let calls = 0
+      const model = yield* DecisionModel.make({
+        decide: Effect.fnUntraced(function* () {
+          calls++
+          // A concurrent request consumes the remaining budget while this request is in flight.
+          yield* budget.charge({ ...DecisionSpend.empty, requests: 1, cost: 1 })
+          return yield* AiError.make({ module: "Test", method: "decide", reason: AiError.InvalidRequestError.make({}) })
+        })
+      })
+      const question = Decision.classify({ instructions: "a", criteria })
+      const failure = yield* decideBatched({
+        input: S.Struct({}),
+        value: {},
+        decisions: { a: question, b: question }
+      }).pipe(Effect.provideService(DecisionModel.DecisionModel, model), Effect.flip)
+      assert.strictEqual(failure._tag, "BudgetExhausted")
+      assert.strictEqual(calls, 1)
+    }).pipe(Effect.provide([Budget.layer(1), config]))
+  )
+
+  it.effect("asks each decision once, splitting by the question limit and halving rejected requests", () =>
+    Effect.gen(function* () {
+      const requests: Array<Request> = []
+      const names = ["a", "b", "c", "d", "e", "f", "g"]
+      const { outcomes, spend } = yield* decideBatched({
+        input: S.Struct({ sources: S.Array(S.Struct({ text: S.String })) }),
+        value: { sources: [{ text: "c" }] },
+        decisions: Record.fromEntries(
+          Array.map(names, (name) => [name, Decision.classify({ instructions: name, criteria })])
+        )
+      }).pipe(
+        Effect.provide(layerModel(requests, 2)),
+        Effect.provideService(DecisionPolicy, { ...policy, maxQuestions: 4 })
+      )
+      assert.deepEqual(
+        Array.sort(
+          Array.flatMap(requests, (request) => request.questions),
+          String.Order
+        ),
+        names
+      )
+      assert.deepEqual(
+        Array.map(requests, (request) => request.questions.length),
+        [2, 2, 2, 1]
+      )
+      assert.strictEqual(spend.requests, 4)
+      assert.strictEqual(spend.inputTokens, 40)
+      assert.strictEqual(spend.outputTokens, 12)
+      const budget = yield* Budget.CurrentBudget
+      const total = yield* budget.spend
+      assert.deepEqual(total, spend)
+      assert.deepEqual(
+        Array.filter(names, (name) => {
+          const outcome = outcomes[name]
+          return outcome !== undefined && Result.isSuccess(outcome) && outcome.success.label === "violation"
+        }),
+        ["c"]
+      )
+    }).pipe(Effect.provideService(TokenCounter, characterCounter), Effect.provide([Budget.layer(1), config]))
+  )
+
+  it.effect("asks one question per segment and trait, sharing excerpts without sharing answers", () =>
+    Effect.gen(function* () {
+      const requests: Array<Request> = []
+      const segments = Array.map(["one", "two has beta", "three", "four"] as const, (content, index) => ({
+        input: { path: `${index}.ts`, content }
+      }))
+      const { outcomes, spend } = yield* decideCompliance({
+        segments,
+        traits: [
+          { trait: trait("alpha") },
+          { trait: trait("beta"), enrichment: "Evidence." },
+          { trait: trait("gamma") }
+        ]
+      }).pipe(Effect.provide(layerModel(requests)), Effect.provideService(DecisionPolicy, policy))
+
+      assert.strictEqual(spend.requests, 1)
+      assert.lengthOf(requests, 1)
+      assert.deepEqual(requests[0]!.texts, ["one", "two has beta", "three", "four"])
+      assert.deepEqual(
+        requests[0]!.questions,
+        Array.flatMap([0, 1, 2, 3], (id) => [`${id}:alpha`, `${id}:beta`, `${id}:gamma`])
+      )
+      assert.deepInclude(requests[0]!.evidence, { enrichment: "Evidence." })
+      assert.deepEqual(
+        Array.map(outcomes, (answered) =>
+          Record.keys(
+            Record.filter(
+              answered,
+              (outcome) => outcome !== undefined && Result.isSuccess(outcome) && outcome.success.label === "violation"
+            )
+          )
+        ),
+        [[], ["beta"], [], []]
+      )
+      assert.deepEqual(Array.map(outcomes, Record.size), [3, 3, 3, 3])
+    }).pipe(Effect.provideService(TokenCounter, characterCounter), Effect.provide([Budget.layer(1), config]))
+  )
+})

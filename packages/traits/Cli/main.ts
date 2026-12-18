@@ -10,7 +10,7 @@ import PackageJson from "../package.json" with { type: "json" }
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as Telemetry from "../Telemetry/index.ts"
 import * as TraitsEnv from "../TraitsEnv.ts"
-import { evaluate } from "./commands/evaluate.ts"
+import { evaluate } from "./commands/evaluate/evaluate.ts"
 import { list } from "./commands/list.ts"
 import { mcp } from "./commands/mcp.ts"
 import { telemetry } from "./commands/telemetry.ts"

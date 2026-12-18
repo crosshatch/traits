@@ -5,11 +5,11 @@ import { Budget } from "../Budget/index.ts"
 
 const optional = flow(Flag.optional, Flag.map(Option.getOrUndefined))
 
-export const fix = Flag.Boolean("fix").pipe(
+export const after = Flag.Literals("after", ["confirm", "fix"]).pipe(
   Flag.withDescription(
-    "Run the configured agent once non-interactively to fix reported violations. Verify the result with the remaining evaluation budget. The exit status reflects verification."
+    "Review violations with the configured agent. Use confirm to check for false positives with read access. Use fix to also edit files and verify changes with the remaining budget. Both modes send agent stdout to the decision model to extract disputes using the evaluation budget."
   ),
-  Flag.withDefault(false)
+  optional
 )
 
 export const base = Flag.String("base").pipe(

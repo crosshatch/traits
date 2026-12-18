@@ -1,8 +1,14 @@
-import { Array, Effect, Function, Option, Record, Ref, Result, Schema as S, Stream } from "effect"
+import { Array, Effect, Function, Option, pipe, Record, Ref, Result, Schema as S, Stream } from "effect"
 
-import { DecisionPolicy } from "../Decisions/DecisionPolicy.ts"
+import type { Dispute } from "../Assessment/Dispute.ts"
+import { IncompleteAssessmentReason } from "../Assessment/IncompleteAssessmentReason.ts"
+import type { DecisionModelError } from "../Decision/DecisionModelError.ts"
+import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
+import type { Evaluation } from "../EvaluationResult/Evaluation.ts"
+import * as TraitEvaluation from "../EvaluationResult/TraitEvaluation.ts"
 import * as Input from "../Input/index.ts"
 import * as GlobPatterns from "../schema/GlobPatterns.ts"
+import * as Location from "../schema/Location.ts"
 import * as RegexPatterns from "../schema/RegexPatterns.ts"
 import * as Segment from "../Segmentation/Segment.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
@@ -12,15 +18,18 @@ import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import * as TraitsState from "../TraitsState/index.ts"
 import { chunksByWeight } from "../util/chunksByWeight.ts"
 import * as Digest from "../util/Digest.ts"
-import type { DecisionModelError } from "./DecisionModelError.ts"
-import { blockedBy, evaluatePack } from "./evaluatePack.ts"
-import type { Evaluation } from "./Evaluation.ts"
+import { makeOverrideLookup } from "./Disputes/makeOverrideLookup.ts"
+import { evaluatePack } from "./evaluatePack.ts"
 import * as PreparedTrait from "./PreparedTrait.ts"
-import * as TraitEvaluation from "./TraitEvaluation.ts"
 
 const { Assessed, Excluded, Incomplete } = TraitEvaluation.TraitEvaluation.cases
 
-export const evaluate = Effect.gen(function* () {
+interface Review {
+  readonly lookup: ReturnType<typeof makeOverrideLookup>
+  readonly accepted: Array<Dispute>
+}
+
+export const evaluate = Effect.fn("Evaluation.evaluate")(function* (review?: Review) {
   const config = yield* CurrentTraitsConfig
   const traitResolver = yield* Trait.TraitResolver
   const inputResolver = yield* Input.InputResolver
@@ -65,32 +74,77 @@ export const evaluate = Effect.gen(function* () {
         return Result.failVoid
       }
       const input = yield* inputResolver.read(path)
-      const digest = yield* Digest.digest(S.String)(input.content)
-      const pending: Array<Trait.ResolvedTrait["trait"]> = []
+      const digest = yield* pipe(input.content, Digest.digest(S.String))
+      const pending: Array<{
+        readonly trait: Trait.ResolvedTrait["trait"]
+        readonly previous: ReturnType<Review["lookup"]>
+      }> = []
       for (const { resolved, matchesContent } of matched) {
-        const assessment = cached(path, digest, resolved)
         if (!matchesContent(input.content)) {
           evaluations[resolved.trait.name] = Excluded.make({ by: "content" })
-        } else if (assessment === undefined) {
-          pending.push(resolved.trait)
-        } else {
-          evaluations[resolved.trait.name] = Assessed.make({ assessment })
+          continue
         }
+        const override = review?.lookup(path, digest, resolved)
+        if (override?.complete === true) {
+          review?.accepted.push(...override.accepted)
+          evaluations[resolved.trait.name] = Assessed.make({ assessment: override.assessment })
+          continue
+        }
+        const assessment = cached(path, digest, resolved)
+        if (assessment === undefined) pending.push({ trait: resolved.trait, previous: override })
+        else evaluations[resolved.trait.name] = Assessed.make({ assessment })
       }
       const segments = Array.isArrayNonEmpty(pending) ? yield* Stream.runCollect(segmenter.segment(input)) : []
       if (Array.isArrayNonEmpty(segments)) {
         const ready: Array<PreparedTrait.PreparedTrait> = []
-        for (const trait of pending) {
+        for (const { trait, previous } of pending) {
           if (trait.prelude !== undefined) {
-            const reason = yield* blockedBy(rejection)
-            if (reason !== undefined) {
-              evaluations[trait.name] = Incomplete.make({ reason })
+            const prior = yield* Ref.get(rejection)
+            if (Option.isSome(prior)) {
+              evaluations[trait.name] = Incomplete.make({
+                reason: IncompleteAssessmentReason.cases.ModelUnavailable.make({}),
+                ...(previous && { partial: previous.assessment })
+              })
               continue
             }
           }
           const prepared = yield* Effect.result(PreparedTrait.make(trait, input))
           if (Result.isFailure(prepared)) {
-            evaluations[trait.name] = Incomplete.make({ reason: prepared.failure })
+            if (previous !== undefined) review?.accepted.push(...previous.accepted)
+            const error = prepared.failure
+            if (error._tag === "SchemaError") return yield* error
+            const reason =
+              error._tag === "BudgetExhausted"
+                ? IncompleteAssessmentReason.cases.BudgetExhausted.make({})
+                : IncompleteAssessmentReason.cases.PreludeFailed.make({
+                    message:
+                      error.cause?._tag === "PlatformError"
+                        ? `Agent process failed (${error.cause.reason._tag}).`
+                        : error.message
+                  })
+            evaluations[trait.name] = Incomplete.make({ reason, ...(previous && { partial: previous.assessment }) })
+          } else if (previous !== undefined) {
+            // Retry unfinished segments without asking the model about a disputed finding.
+            const results = yield* Effect.forEach(
+              segments,
+              Effect.fnUntraced(function* (segment) {
+                const location = Segment.location(segment)
+                const saved = Array.findFirst(previous.assessment.segments, (item) =>
+                  Location.equivalence(item.location, location)
+                )
+                if (Option.isSome(saved)) {
+                  const dispute = Array.findFirst(previous.accepted, (item) =>
+                    Location.equivalence(item.location, location)
+                  )
+                  if (Option.isSome(dispute)) review?.accepted.push(dispute.value)
+                  return Result.succeed(saved.value)
+                }
+                const [lookup] = yield* evaluatePack({ segments: [segment], traits: [prepared.success] }, rejection)
+                return lookup(trait.name)
+              }),
+              { concurrency: 1 }
+            )
+            evaluations[trait.name] = TraitEvaluation.fromSegmentResults(results, config.threshold)
           } else {
             ready.push(prepared.success)
           }
@@ -127,7 +181,19 @@ export const evaluate = Effect.gen(function* () {
     return yield* rejected.value
   }
   return evaluation
-}).pipe(Effect.withSpan("Evaluation.evaluate"))
+})
 
-/** Both resolvers share one workspace listing for this pass. Verification gets a fresh listing. */
-export const evaluateFromFs = evaluate.pipe(Effect.provide([Input.layerFromFs, Trait.layerFromFs]))
+export const verifyFixes = Effect.fn("Evaluation.verifyFixes")(function* (
+  before: Evaluation,
+  disputes: ReadonlyArray<Dispute>
+) {
+  const accepted: Array<Dispute> = []
+  const evaluation = yield* evaluate(
+    disputes.length === 0 ? undefined : { lookup: makeOverrideLookup(before, disputes), accepted }
+  )
+  return { evaluation, accepted }
+})
+
+/** Both resolvers share one workspace listing per pass. */
+export const fromFs = Effect.provide([Input.layerFromFs, Trait.layerFromFs])
+export const evaluateFromFs = () => evaluate().pipe(fromFs)

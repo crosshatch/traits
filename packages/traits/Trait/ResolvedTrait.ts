@@ -1,4 +1,4 @@
-import { Effect, Schema as S } from "effect"
+import { Effect, pipe, Schema as S } from "effect"
 
 import * as Digest from "../util/Digest.ts"
 import { Trait } from "./Trait.ts"
@@ -12,6 +12,6 @@ export const ResolvedTrait = S.Struct({
 
 /** Digest the canonical decoded trait so frontmatter formatting alone does not invalidate results. */
 export const make = Effect.fn("ResolvedTrait.make")(function* (trait: Trait) {
-  const digest = yield* Digest.digest(Trait)(trait)
+  const digest = yield* pipe(trait, Digest.digest(Trait))
   return yield* ResolvedTrait.makeEffect({ digest, trait })
 })

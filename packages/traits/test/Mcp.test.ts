@@ -1,44 +1,138 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Array, ConfigProvider, Context, Effect, FileSystem, Layer, Path } from "effect"
-import { McpProtocol, McpTest } from "effect/ai"
+import { Array, ConfigProvider, Context, Effect, FileSystem, Layer, Option, Path, Record, Schema as S } from "effect"
+import { McpProtocol, McpSchema, McpTest } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
 
 import * as Budget from "../Budget/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
+import * as BudgetInit from "../Mcp/Elicitations/BudgetInit.ts"
 import * as Mcp from "../Mcp/index.ts"
+import { withBudget } from "../Mcp/withBudget.ts"
 import PackageJson from "../package.json" with { type: "json" }
+import * as Report from "../Report/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
+import * as Trait from "../Trait/index.ts"
 import * as TraitsState from "../TraitsState/index.ts"
+import * as Hash from "../util/Digest.ts"
+import * as JsonString from "../util/JsonString.ts"
 import * as Mutex from "../util/Mutex.ts"
 import * as Registry from "./Registry.ts"
 import * as TempRepo from "./TempRepo.ts"
 
+const setup = Effect.fnUntraced(function* (
+  http: ReturnType<typeof Registry.layer> = Registry.layerLatest(PackageJson.version)
+) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const root = yield* TempRepo.make({
+    "a.ts": "export {}",
+    "traits/example.md": '---\nname: example\npath: "**/*.ts"\npurpose: Explain why.\nassertion: Check this.\n---\n'
+  })
+  const services = yield* Layer.build(
+    Layer.mergeAll(
+      Budget.layer(),
+      DefaultSegmenter.layer,
+      http,
+      ConfigProvider.layer(ConfigProvider.fromUnknown({ OPENAI_API_KEY: "key" })),
+      TraitsState.layerFromFs.pipe(Layer.provide(Mutex.layer(root)))
+    ).pipe(Layer.provideMerge(Layer.succeed(GitRoot, { root, main: undefined })))
+  )
+  const client = yield* McpTest.makeClient(Mcp.layer, {
+    protocols: [McpProtocol.v2025_11_25]
+  }).pipe(Effect.provide(services))
+
+  return { fs, path, root, services, client }
+})
+
+const budgetClient = (elicit: McpSchema.McpReverseClient["elicit"]) => {
+  const clientInfo = McpSchema.Implementation.make({ name: "test", version: "1" })
+  const capabilities = McpSchema.ClientCapabilities.make({ elicitation: { form: {} } })
+  return Layer.succeed(McpSchema.McpServerClient, {
+    clientId: 1,
+    protocolVersion: "2025-11-25",
+    clientCapabilities: capabilities,
+    clientInfo,
+    initializePayload: { protocolVersion: "2025-11-25", capabilities, clientInfo },
+    getClient: Effect.succeed({
+      listRoots: () => Effect.die("Unexpected roots request"),
+      createMessage: () => Effect.die("Unexpected sampling request"),
+      elicit
+    })
+  })
+}
+
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (it) => {
+  it.effect("prompts once for concurrent checks and retries a declined top-off on the next call", () =>
+    Effect.gen(function* () {
+      let prompts = 0
+      const client = budgetClient(() =>
+        Effect.gen(function* () {
+          prompts++
+          yield* Effect.yieldNow
+          return prompts === 2
+            ? McpSchema.ElicitDeclineResult.make({ action: "decline" })
+            : McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "$10" } })
+        })
+      )
+      const session = yield* Budget.CurrentBudget
+      const checks = Budget.CurrentBudget.use((budget) =>
+        Effect.all([Effect.isSuccess(budget.check), Effect.isSuccess(budget.check)], { concurrency: "unbounded" })
+      )
+      const call = checks.pipe(withBudget, Effect.provide(client))
+      const initial = yield* call
+      assert.deepEqual(initial, [true, true])
+      assert.strictEqual(prompts, 1)
+      yield* session.charge({ requests: 1, inputTokens: 0, outputTokens: 0, cost: 10, unpricedRequests: 0 })
+      const declined = yield* call
+      assert.deepEqual(declined, [false, false])
+      assert.strictEqual(prompts, 2)
+      const resumed = yield* call
+      assert.deepEqual(resumed, [true, true])
+      assert.strictEqual(prompts, 3)
+      const limit = yield* session.limit
+      assert.deepEqual(limit, Option.some(20))
+    }).pipe(Effect.provide(Budget.layer()))
+  )
+
+  it.effect("continues the same operation after an approved top-off", () =>
+    Effect.gen(function* () {
+      const messages: Array<string> = []
+      const client = budgetClient(({ message }) => {
+        messages.push(message)
+        return Effect.succeed(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "$10" } }))
+      })
+      const spend = yield* Effect.gen(function* () {
+        const budget = yield* Budget.CurrentBudget
+        yield* budget.check
+        yield* budget.charge({ requests: 1, inputTokens: 0, outputTokens: 0, cost: 10, unpricedRequests: 0 })
+        yield* budget.check
+        return yield* budget.spend
+      }).pipe(withBudget, Effect.provide([client, Budget.layer()]))
+      assert.strictEqual(spend.requests, 1)
+      assert.lengthOf(messages, 2)
+      assert.include(messages[0], "Run trait evaluations?")
+      assert.include(messages[1], "Top off the evaluation budget?")
+    })
+  )
+
+  it.effect("returns an initial decline as a tool error even when checks handle exhaustion", () =>
+    Effect.gen(function* () {
+      const client = budgetClient(() => Effect.succeed(McpSchema.ElicitDeclineResult.make({ action: "decline" })))
+      const initial = yield* Budget.CurrentBudget.use((budget) => Effect.isSuccess(budget.check)).pipe(
+        withBudget,
+        Effect.provide([client, Budget.layer()]),
+        Effect.flip
+      )
+      assert.instanceOf(initial, BudgetInit.BudgetDeclinedError)
+    })
+  )
+
   it.effect(
     "lists evaluate, reports what needs attention, asks for a budget, and returns setup failures as tool errors",
     () =>
       Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem
-        const path = yield* Path.Path
-        const root = yield* TempRepo.make({
-          "a.ts": "export {}",
-          "traits/example.md":
-            '---\nname: example\npath: "**/*.ts"\npurpose: Explain why.\nassertion: Check this.\n---\n'
-        })
-        const services = yield* Layer.build(
-          Layer.mergeAll(
-            Budget.layer(),
-            DefaultSegmenter.layer,
-            Registry.layerLatest(PackageJson.version),
-            ConfigProvider.layer(ConfigProvider.fromUnknown({ OPENAI_API_KEY: "key" })),
-            TraitsState.layerFromFs.pipe(Layer.provide(Mutex.layer(root)))
-          ).pipe(Layer.provideMerge(Layer.succeed(GitRoot, { root, main: undefined })))
-        )
-        const client = yield* McpTest.makeClient(Mcp.registrations, {
-          protocols: [McpProtocol.v2025_11_25]
-        }).pipe(Effect.provide(services))
-
+        const { fs, path, root, services, client } = yield* setup()
         const broken = yield* Mcp.instructions.pipe(Effect.provide(services))
         assert.include(broken, "Traits cannot run until its setup is fixed.")
         assert.include(broken, path.join(root, "traits.json"))
@@ -46,7 +140,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         const { tools } = yield* client.listTools()
         assert.deepEqual(
           Array.map(tools, ({ name }) => name),
-          ["evaluate"]
+          ["evaluate", "dispute"]
         )
 
         const unconfigured = yield* client.callTool({ name: "evaluate", arguments: {} })
@@ -55,10 +149,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         assert.include(message?.type === "text" ? message.text : "", path.join(root, "traits.json"))
 
         yield* fs.writeFileString(path.join(root, "traits.json"), `{"models":{"decision":"openai/gpt"}}`)
-        const declined = yield* client.callTool({ name: "evaluate", arguments: {} })
-        assert.isTrue(declined.isError)
-        const [reason] = declined.content
-        assert.include(reason?.type === "text" ? reason.text : "", "No budget was approved")
+        const unsupported = yield* client.callTool({ name: "evaluate", arguments: {} })
+        assert.isTrue(unsupported.isError)
+        const [reason] = unsupported.content
+        assert.include(reason?.type === "text" ? reason.text : "", "supports form elicitation")
 
         const budget = Context.get(services, Budget.CurrentBudget)
         yield* budget.add(1)
@@ -74,12 +168,17 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         assert.include(outdated, "Update the traits package to 999.0.0")
         assert.deepEqual(evaluated.structuredContent, {
           report: {
-            files: [{ path: "a.ts", incomplete: [{ trait: "example", reason: { _tag: "InvalidModelResponse" } }] }],
+            files: [
+              {
+                path: "a.ts",
+                incomplete: [{ trait: "example", reason: { _tag: "InvalidResponseError" } }]
+              }
+            ],
             guidance: {}
           }
         })
 
-        yield* budget.charge(1)
+        yield* budget.charge({ requests: 1, inputTokens: 0, outputTokens: 0, cost: 1, unpricedRequests: 0 })
         const exhausted = yield* client.callTool({ name: "evaluate", arguments: {} })
         assert.deepEqual(exhausted.structuredContent, {
           report: {
@@ -88,5 +187,185 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           }
         })
       })
+  )
+
+  it.effect("reports retry timing without exposing the provider response", () =>
+    Effect.gen(function* () {
+      const { fs, path, root, services, client } = yield* setup(
+        Registry.layer(() =>
+          Response.json(
+            {
+              error: {
+                message: "private provider detail",
+                type: "rate_limit_error",
+                code: "rate_limit_exceeded",
+                param: null
+              }
+            },
+            { status: 429, headers: { "retry-after": "30" } }
+          )
+        )
+      )
+      yield* fs.writeFileString(path.join(root, "traits.json"), `{"models":{"decision":"openai/gpt"}}`)
+      yield* Context.get(services, Budget.CurrentBudget).add(1)
+      const result = yield* client.callTool({ name: "evaluate", arguments: {} })
+      assert.deepEqual(result.structuredContent, {
+        report: {
+          files: [
+            {
+              path: "a.ts",
+              incomplete: [{ trait: "example", reason: { _tag: "RateLimitError", retryAfterSeconds: 30 } }]
+            }
+          ],
+          guidance: {}
+        }
+      })
+      const { report } = yield* S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult)(result.structuredContent)
+      assert.isDefined(report)
+      assert.include(Report.render(report), "Retry in 30 seconds.")
+    })
+  )
+
+  const setupDisputes = Effect.gen(function* () {
+    const { fs, path, root, client } = yield* setup()
+    yield* fs.writeFileString(path.join(root, "traits.json"), `{"models":{"decision":"openai/gpt"}}`)
+    const trait = yield* S.decodeEffect(Trait.Trait)({
+      name: "example",
+      path: "**/*.ts",
+      purpose: "Explain why.",
+      assertion: "Check this."
+    })
+    const version = yield* Hash.digest(Trait.Trait)(trait)
+    const digest = yield* Hash.digest(S.String)("export {}")
+    const statePath = path.join(root, "traits.state")
+    const evaluate = () => client.callTool({ name: "evaluate", arguments: {} })
+    const cached = { digest, traits: { example: { threshold: 0.5, segments: [{ adherence: 0.1 }] } } }
+    const cache = (files: Array<string>) =>
+      JsonString.stringifyUnknownEffect({
+        traits: { example: version },
+        files: Record.fromIterableWith(files, (file) => [file, cached])
+      }).pipe(Effect.flatMap((state) => fs.writeFileString(statePath, state)))
+    return { fs, path, root, client, statePath, evaluate, cache }
+  })
+
+  it.effect("limits disputes to current, unchanged findings and persists accepted evidence", () =>
+    Effect.gen(function* () {
+      const { fs, path, root, client, statePath, evaluate, cache } = yield* setupDisputes
+      yield* cache(["a.ts"])
+      const dispute = (id: number) =>
+        client.callTool({ name: "dispute", arguments: { disputes: [{ id, reason: "Encoded fixture" }] } })
+      const first = yield* evaluate()
+      const response = yield* S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult)(first.structuredContent)
+      assert.strictEqual(response.report?.files[0].violations?.[0].id, 1)
+      yield* evaluate()
+      const expired = yield* dispute(1)
+      assert.deepEqual(expired.structuredContent, {
+        accepted: [],
+        rejected: [1],
+        rejectionReasons: { 1: "UnknownOrExpired" }
+      })
+      yield* fs.writeFileString(path.join(root, "a.ts"), "changed")
+      const changed = yield* dispute(2)
+      assert.deepEqual(changed.structuredContent, { accepted: [], rejected: [2], rejectionReasons: { 2: "Changed" } })
+      yield* fs.writeFileString(path.join(root, "a.ts"), "export {}")
+      yield* evaluate()
+      const accepted = yield* dispute(3)
+      assert.deepEqual(accepted.structuredContent, { accepted: [3], rejected: [] })
+      const duplicate = yield* dispute(3)
+      assert.deepEqual(duplicate.structuredContent, {
+        accepted: [],
+        rejected: [3],
+        rejectionReasons: { 3: "UnknownOrExpired" }
+      })
+      const saved = yield* fs.readFileString(statePath)
+      assert.include(saved, '"disputed": "Encoded fixture"')
+      assert.include(saved, '"adherence": 0.1')
+      const clean = yield* evaluate()
+      assert.deepEqual(clean.structuredContent, {})
+    })
+  )
+
+  it.effect("keeps IDs after a failed evaluation and accepts a retry only once", () =>
+    Effect.gen(function* () {
+      const { fs, path, root, client, evaluate, cache } = yield* setupDisputes
+      yield* cache(["a.ts"])
+      yield* evaluate()
+      const config = path.join(root, "traits.json")
+      const original = yield* fs.readFileString(config)
+      yield* fs.writeFileString(config, "invalid")
+      const failed = yield* evaluate()
+      assert.isTrue(failed.isError)
+      yield* fs.writeFileString(config, original)
+
+      const entry = { id: 1, reason: "Encoded fixture" }
+      const duplicate = yield* client.callTool({ name: "dispute", arguments: { disputes: [entry, entry] } })
+      assert.deepEqual(duplicate.structuredContent, {
+        accepted: [],
+        rejected: [1],
+        rejectionReasons: { 1: "Duplicate" }
+      })
+      const responses = yield* Effect.all(
+        Array.makeBy(2, () => client.callTool({ name: "dispute", arguments: { disputes: [entry] } })),
+        { concurrency: "unbounded" }
+      )
+      assert.sameDeepMembers(
+        Array.map(responses, (response) => response.structuredContent),
+        [
+          { accepted: [1], rejected: [] },
+          { accepted: [], rejected: [1], rejectionReasons: { 1: "UnknownOrExpired" } }
+        ]
+      )
+    })
+  )
+
+  it.effect("saves valid disputes together and rejects stale, repeated and unknown IDs", () =>
+    Effect.gen(function* () {
+      const { fs, path, root, client, statePath, evaluate, cache } = yield* setupDisputes
+      const files = ["a.ts", "b.ts", "c.ts", "d.ts", "e.ts", "f.ts"]
+      for (const file of files) yield* fs.writeFileString(path.join(root, file), "export {}")
+      yield* cache(files)
+      const batch = yield* evaluate()
+      const { report } = yield* S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult)(batch.structuredContent)
+      assert.isDefined(report)
+      const ids = Record.fromIterableWith(report.files, (file): [string, number | undefined] => [
+        file.path,
+        file.violations?.[0].id
+      ])
+      yield* fs.writeFileString(path.join(root, "b.ts"), "changed")
+      yield* fs.remove(path.join(root, "f.ts"))
+      yield* fs.symlink("missing-target", path.join(root, "f.ts"))
+      yield* cache(files.slice(0, 4))
+      const mixed = yield* client.callTool({
+        name: "dispute",
+        arguments: {
+          disputes: [
+            { id: ids["a.ts"], reason: "First evidence" },
+            { id: ids["b.ts"], reason: "Stale evidence" },
+            { id: ids["c.ts"], reason: "Other evidence" },
+            { id: ids["d.ts"], reason: "Duplicate" },
+            { id: ids["d.ts"], reason: "Conflicting duplicate" },
+            { id: ids["e.ts"], reason: "Removed assessment" },
+            { id: ids["f.ts"], reason: "Unreadable file" },
+            { id: 999, reason: "Unknown" }
+          ]
+        }
+      })
+      assert.deepEqual(mixed.structuredContent, {
+        accepted: [ids["a.ts"], ids["c.ts"]],
+        rejected: [ids["b.ts"], ids["d.ts"], ids["e.ts"], ids["f.ts"], 999],
+        rejectionReasons: {
+          [ids["b.ts"]!]: "Changed",
+          [ids["d.ts"]!]: "Duplicate",
+          [ids["e.ts"]!]: "NoLongerApplicable",
+          [ids["f.ts"]!]: "Unreadable",
+          999: "UnknownOrExpired"
+        }
+      })
+      const updated = yield* fs.readFileString(statePath)
+      assert.include(updated, "First evidence")
+      assert.include(updated, "Other evidence")
+      assert.notInclude(updated, "Stale evidence")
+      assert.notInclude(updated, "Duplicate")
+    })
   )
 })

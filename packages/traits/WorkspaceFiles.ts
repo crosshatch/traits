@@ -3,7 +3,7 @@ import { Array, Context, Effect, FileSystem, Function, Layer, PathFilter, pipe, 
 import * as GitFiles from "./Git/GitFiles.ts"
 import { GitRoot } from "./Git/GitRoot.ts"
 import * as GlobPatterns from "./schema/GlobPatterns.ts"
-import { isTraitFilePath } from "./Trait/TraitFilePath.ts"
+import { isTraitFilePath } from "./schema/TraitFilePath.ts"
 import { CurrentTraitsConfig } from "./TraitsConfig/index.ts"
 
 const sorted = (paths: Iterable<string>) => Array.sort(new Set(paths), String.Order)

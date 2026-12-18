@@ -1,4 +1,4 @@
-import { Context, Effect, FileSystem, Path, Schema as S } from "effect"
+import { Context, Effect, FileSystem, Path, pipe, Schema as S } from "effect"
 
 import { GitRoot } from "../Git/GitRoot.ts"
 import { GlobPattern } from "../schema/GlobPatterns.ts"
@@ -15,9 +15,10 @@ export const TraitsConfig = S.Struct({
   }).pipe(S.optionalKey),
   /** The models Traits asks, one for each role a model plays. */
   models: ModelConfig.annotateKey({ description: "The models Traits asks, one for each role a model plays." }),
-  /** The agent for preludes and edits. Choose opencode, claude, codex, grok, copilot, or a custom command. */
+  /** The agent for preludes, confirmation and fixes. Choose opencode, claude, codex, grok, copilot, or a custom command. */
   agent: AgentConfig.annotateKey({
-    description: "The agent for preludes and edits. Choose opencode, claude, codex, grok, copilot, or a custom command."
+    description:
+      "The agent for preludes, confirmation and fixes. Choose opencode, claude, codex, grok, copilot, or a custom command."
   }).pipe(S.optionalKey),
   /** The probability, from 0 to 1, at or above which a trait applies to what is checked, and below which its assertion counts as violated. Defaults to 0.5. */
   threshold: Threshold.annotateKey({
@@ -58,7 +59,7 @@ export const TraitsConfig = S.Struct({
 
 /** The configuration that preflight read and checked. */
 export class CurrentTraitsConfig extends Context.Service<CurrentTraitsConfig, TraitsConfig>()(
-  "traits/TraitsConfig/CurrentTraitsConfig"
+  "traits/TraitsConfig/TraitsConfig/CurrentTraitsConfig"
 ) {}
 
 export const filename = "traits.json"
@@ -68,5 +69,5 @@ export const load = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const content = yield* fs.readFileString(path.join(root, filename))
-  return yield* JsonString.decode(TraitsConfig)(content)
+  return yield* pipe(content, JsonString.decode(TraitsConfig))
 }).pipe(Effect.withSpan("TraitsConfig.load"))

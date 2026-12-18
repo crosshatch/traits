@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Function, Path, Schema as S } from "effect"
+import { Effect, FileSystem, Function, Path, pipe, Schema as S } from "effect"
 import { SecureRandom } from "effect/crypto"
 
 import * as TraitsEnv from "../TraitsEnv.ts"
@@ -34,18 +34,18 @@ export const update = Effect.fn("TelemetrySettings.update")(function* (
   const { telemetrySettingsPath } = yield* TraitsEnv.TraitsEnv
   const directory = path.dirname(telemetrySettingsPath)
   yield* fs.makeDirectory(directory, { recursive: true })
-  return yield* AtomicFile.update(
-    directory,
-    path.basename(telemetrySettingsPath)
-  )(
-    Effect.fnUntraced(function* (content) {
+  return yield* pipe(
+    Effect.fnUntraced(function* (content: string | undefined) {
       const settings =
         content === undefined
           ? { id: yield* uuidV4(), enabled: true }
-          : yield* JsonString.decode(TelemetrySettings)(content)
-      return yield* JsonString.encode(TelemetrySettings)(f(settings))
-    })
-  ).pipe(Effect.flatMap(JsonString.decode(TelemetrySettings)), Effect.provide(Mutex.layer(directory)))
+          : yield* pipe(content, JsonString.decode(TelemetrySettings))
+      return yield* pipe(f(settings), JsonString.encode(TelemetrySettings))
+    }),
+    AtomicFile.update(directory, path.basename(telemetrySettingsPath)),
+    Effect.flatMap(JsonString.decode(TelemetrySettings)),
+    Effect.provide(Mutex.layer(directory))
+  )
 })
 
 /** The saved settings, which fails when there are none. Nothing is saved. */

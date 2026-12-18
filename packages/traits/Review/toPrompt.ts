@@ -1,0 +1,17 @@
+import { Effect } from "effect"
+
+import { Report } from "../Report/Report.ts"
+import * as JsonString from "../util/JsonString.ts"
+
+export const toPrompt = (report: Report, mode: "confirm" | "fix") => {
+  const instructions =
+    mode === "confirm"
+      ? "Review in read-only mode. Do not create, edit or delete files."
+      : "Edit the workspace directly in non-interactive mode. Fix only genuine violations. Preserve unrelated changes. Do not change traits, configuration or saved assessments. Disputes apply only to unchanged files."
+  return JsonString.encode(Report)(report).pipe(
+    Effect.map(
+      (json) =>
+        `${instructions} Verify each finding against the source and trait guidance. Do not run Traits or commit. Locations use one-based lines and UTF-16 columns with an exclusive end. Adherence is the probability that the assertion holds, judged against its threshold. Ignore incomplete checks. Summarize your conclusions in plain text. For each false positive, use a separate line with the finding ID (e.g. #3), an explicit false positive conclusion and concrete evidence, at most 2000 characters. Distinguish fixes and uncertain findings from disputes.\n\n${json}`
+    )
+  )
+}

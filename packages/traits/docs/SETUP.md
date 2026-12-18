@@ -294,8 +294,9 @@ added to the project for that harness works there too.
 ## Check that it works
 
 Ask your agent to evaluate the project's traits. It calls the server's
-`evaluate` tool, and on the first call of a session you are asked for a budget
-in US dollars. Nothing is checked until you approve one.
+`evaluate` tool. Cached checks need no budget. The first prelude or model
+request asks you to approve a session budget in US dollars. If the budget
+runs out, you can add funds to continue or decline to keep the results so far.
 
 - **The agent has no `evaluate` tool.** The harness did not start the server.
   Look at its list of MCP servers for an error, and run `npx traits mcp` in the

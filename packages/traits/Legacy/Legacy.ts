@@ -2,7 +2,7 @@ import { Array, Effect, FileSystem, Option, Path, Predicate, Schema as S, String
 
 import * as GitFiles from "../Git/GitFiles.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
-import * as Trait from "../Trait/index.ts"
+import { isTraitFilePath } from "../schema/TraitFilePath.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
 
 /** The name of the module at the workspace root that configured earlier releases. */
@@ -31,7 +31,7 @@ export const traits = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const files = yield* GitFiles.list({ gitignore: true }).pipe(
-    Effect.map(Array.filter(Trait.isTraitFilePath)),
+    Effect.map(Array.filter(isTraitFilePath)),
     Effect.orElseSucceed(() => Array.empty<string>())
   )
   return yield* Effect.filter(

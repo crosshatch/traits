@@ -14,8 +14,8 @@ guidance. Traits reuses the findings across excerpts and rechecks of that file,
 then gathers fresh evidence on the next evaluation.
 
 If the agent is missing, the command fails or times out, or the reply is blank,
-Traits marks the check incomplete with `PreludeFailed`. Other traits can still
-run.
+Traits marks the check incomplete with `PreludeFailed` and includes the agent
+failure message. Other traits can still run.
 
 ## Configuring the agent
 
@@ -26,4 +26,20 @@ the decision model budget.
 Traits runs the command from the project root with its read arguments. Use a
 trusted command and restrict its tools to read access. The command receives the
 prompt on stdin unless a standalone `{prompt}` argument takes its place. Write
-only the findings to stdout and send diagnostics to stderr.
+only the findings to stdout and send diagnostics to stderr. Traits sends prelude
+stdout only to the decision model.
+
+```json
+{
+  "agent": {
+    "command": "codex",
+    "args": ["exec"],
+    "read": ["--sandbox", "read-only", "-"],
+    "edit": ["--sandbox", "workspace-write", "-"],
+    "timeout": "10 minutes"
+  }
+}
+```
+
+Preludes use only `read`. Omit `edit` to disable
+[post-evaluation fixes](disputes.md).

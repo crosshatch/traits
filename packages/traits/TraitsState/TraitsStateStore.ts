@@ -1,4 +1,4 @@
-import { Context, Effect, FileSystem, Layer, Path, type PlatformError, type Schema as S } from "effect"
+import { Context, Effect, FileSystem, Layer, Path, pipe, type PlatformError, type Schema as S } from "effect"
 
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as AtomicFile from "../util/AtomicFile.ts"
@@ -30,7 +30,7 @@ export const layerFromFs = Layer.effect(
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const decode = (content: string | undefined) =>
-      content === undefined ? Effect.succeed(empty) : JsonString.decode(TraitsState)(content)
+      content === undefined ? Effect.succeed(empty) : pipe(content, JsonString.decode(TraitsState))
     const read = fs.readFileString(path.join(root, filename)).pipe(
       Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined),
       Effect.flatMap(decode),
@@ -40,10 +40,11 @@ export const layerFromFs = Layer.effect(
       Effect.map(Context.pick(FileSystem.FileSystem, Path.Path, Mutex))
     )
     const update = Effect.fn("TraitsStateStore.update")(function* (f: (state: TraitsState) => TraitsState) {
-      yield* AtomicFile.update(
-        root,
-        filename
-      )((content) => decode(content).pipe(Effect.map(f), Effect.flatMap(JsonString.encode(TraitsState))))
+      yield* pipe(
+        (content: string | undefined) =>
+          decode(content).pipe(Effect.map(f), Effect.flatMap(JsonString.encode(TraitsState))),
+        AtomicFile.update(root, filename)
+      )
     }, Effect.provide(context))
     return { read, update }
   })

@@ -1,10 +1,12 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { ConfigProvider, Effect, FileSystem, Layer, MutableRef, Path, Schema as S } from "effect"
+import { ConfigProvider, Console, Effect, FileSystem, Layer, MutableRef, Path, Schema as S } from "effect"
+import { Command } from "effect/cli"
 import { Digest, SecureRandom } from "effect/crypto"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import { UserDirectories } from "effect/persistence"
 
+import { status } from "../Cli/commands/telemetry/status.ts"
 import * as Telemetry from "../Telemetry/index.ts"
 import * as TraitsEnv from "../TraitsEnv.ts"
 
@@ -19,6 +21,30 @@ const services = Layer.mergeAll(
 type Requirements = Layer.Success<typeof services>
 
 layer(services)("Telemetry", (it) => {
+  it.effect("explains invalid settings without printing their contents", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const home = yield* fs.makeTempDirectoryScoped()
+      const telemetrySettingsPath = `${home}/telemetry.json`
+      yield* fs.writeFileString(telemetrySettingsPath, "private malformed settings")
+      const messages: Array<string> = []
+      yield* Command.runWith(status, { version: "test" })([]).pipe(
+        Effect.provideService(TraitsEnv.TraitsEnv, {
+          ci: false,
+          doNotTrack: false,
+          telemetryDebug: false,
+          homeDirectory: home,
+          homeSource: "temporary",
+          telemetrySettingsPath
+        }),
+        Effect.provideService(Console.Console, { ...console, log: (message: string) => messages.push(message) })
+      )
+      assert.deepEqual(messages, [
+        `Telemetry is off. Could not load ${telemetrySettingsPath}. The settings file is invalid.`
+      ])
+    })
+  )
+
   it.effect("exports redacted traces under a saved identifier, and once turned off, only that it was", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem

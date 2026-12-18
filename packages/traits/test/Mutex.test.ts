@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Effect, FileSystem, Layer, Path } from "effect"
+import { Effect, FileSystem, Layer, Path, pipe } from "effect"
 import { Digest as CryptoDigest } from "effect/crypto"
 import { TestClock } from "effect/testing"
 
@@ -13,10 +13,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mutex", 
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const directory = yield* fs.makeTempDirectoryScoped()
-      const increment = AtomicFile.update(
-        directory,
-        "count"
-      )((content) => Effect.succeed(String(Number(content ?? "0") + 1)).pipe(Effect.delay("1 millis")))
+      const increment = pipe(
+        (content: string | undefined) =>
+          Effect.succeed(String(Number(content ?? "0") + 1)).pipe(Effect.delay("1 millis")),
+        AtomicFile.update(directory, "count")
+      )
       // Each layer has its own queues, as each process would, so the two contend only through the file lock.
       yield* Effect.forEach(
         [Mutex.layer(directory), Mutex.layer(directory)],

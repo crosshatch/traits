@@ -1,9 +1,9 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Effect, Exit, FileSystem, Layer, Path, Schema as S } from "effect"
+import { Effect, Exit, FileSystem, Layer, Path, pipe, Schema as S } from "effect"
 import { Digest as CryptoDigest } from "effect/crypto"
 
-import { Evaluation } from "../Evaluation/index.ts"
+import { Evaluation } from "../EvaluationResult/Evaluation.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as TraitsState from "../TraitsState/index.ts"
 import * as Mutex from "../util/Mutex.ts"
@@ -50,7 +50,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitsSt
         const store = yield* TraitsState.TraitsStateStore
         const empty = yield* store.read
         assert.deepEqual<unknown>(empty, TraitsState.empty)
-        const state = yield* S.decodeEffect(TraitsState.TraitsState)(original)
+        const state = yield* pipe(original, S.decodeEffect(TraitsState.TraitsState))
         yield* store.update(() => state)
         const entries = yield* fs.readDirectory(root)
         assert.sameMembers(entries, [".traits", "traits.state"])
@@ -81,11 +81,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitsSt
 
   it.effect("keeps only current files and referenced trait versions", () =>
     Effect.gen(function* () {
-      const state = yield* S.decodeEffect(TraitsState.TraitsState)(original)
-      const run = yield* S.decodeEffect(Evaluation)({
-        traits: [{ ...example, digest: changed }],
-        files: { [file]: { digest, traits: { example: { _tag: "Assessed", assessment: fail } } } }
-      })
+      const state = yield* pipe(original, S.decodeEffect(TraitsState.TraitsState))
+      const run = yield* pipe(
+        {
+          traits: [{ ...example, digest: changed }],
+          files: { [file]: { digest, traits: { example: { _tag: "Assessed", assessment: fail } } } }
+        },
+        S.decodeEffect(Evaluation)
+      )
       const resolved = run.traits[0]
       assert.isDefined(resolved)
       assert.isUndefined(TraitsState.lookup(state)(file, state.files[file]!.digest, resolved))
@@ -103,25 +106,28 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitsSt
 
   it.effect("drops exclusions and partial results while retaining matching concurrent completions", () =>
     Effect.gen(function* () {
-      const state = yield* S.decodeEffect(TraitsState.TraitsState)(original)
-      const run = yield* S.decodeEffect(Evaluation)({
-        traits: [example, other],
-        files: {
-          [file]: {
-            digest: changed,
-            traits: {
-              example: { _tag: "Assessed", assessment: fail },
-              other: { _tag: "Incomplete", reason: { _tag: "BudgetExhausted" }, partial: pass }
+      const state = yield* pipe(original, S.decodeEffect(TraitsState.TraitsState))
+      const run = yield* pipe(
+        {
+          traits: [example, other],
+          files: {
+            [file]: {
+              digest: changed,
+              traits: {
+                example: { _tag: "Assessed", assessment: fail },
+                other: { _tag: "Incomplete", reason: { _tag: "BudgetExhausted" }, partial: pass }
+              }
+            },
+            "src/other.ts": { digest: changed, traits: { example: { _tag: "Excluded", by: "content" } } },
+            "src/both.ts": { digest, traits: { example: { _tag: "Excluded", by: "path" } } },
+            "src/concurrent.ts": {
+              digest,
+              traits: { example: { _tag: "Incomplete", reason: { _tag: "BudgetExhausted" } } }
             }
-          },
-          "src/other.ts": { digest: changed, traits: { example: { _tag: "Excluded", by: "content" } } },
-          "src/both.ts": { digest, traits: { example: { _tag: "Excluded", by: "path" } } },
-          "src/concurrent.ts": {
-            digest,
-            traits: { example: { _tag: "Incomplete", reason: { _tag: "BudgetExhausted" } } }
           }
-        }
-      })
+        },
+        S.decodeEffect(Evaluation)
+      )
       const next = TraitsState.fromEvaluation(run, {
         ...state,
         files: { ...state.files, "src/concurrent.ts": state.files[file]! }

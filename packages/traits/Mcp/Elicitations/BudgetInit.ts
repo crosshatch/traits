@@ -12,13 +12,13 @@ export const request = BudgetAmount.request({
   message: String.stripMargin(`
   | Run trait evaluations?
   |
-  | Set the budget for this session. Once it is spent, evaluations ask the model nothing more, and what was not asked is left not assessed.
+  | Set the budget for this session. If more funds are needed, you can add to the budget or keep the results so far.
   |
   | This will consume your Crosshatch credits.
   `),
   title: "Budget (US dollars)",
   description: "The spend, in US dollars, after which evaluations in this session ask the model nothing more."
 }).pipe(
-  Effect.mapError(() => BudgetDeclinedError.make({})),
+  Effect.flatMap((amount) => Effect.fromOption(amount, () => BudgetDeclinedError.make({}))),
   Effect.withSpan("BudgetInit.request")
 )

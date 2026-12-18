@@ -10,6 +10,11 @@ describe("agent configuration", () => {
       assert.isTrue(S.is(TraitsConfig.AgentConfig)(preset))
       assert.isArray(preset.edit)
       assert.notDeepEqual(preset.read, preset.edit)
+      for (const flag of ["--format", "--output-format", "--json", "--verbose"]) {
+        assert.notInclude(preset.args, flag)
+        assert.notInclude(preset.read, flag)
+        assert.notInclude(preset.edit!, flag)
+      }
     }
     assert.isFalse(S.is(TraitsConfig.AgentConfig)("unknown"))
   })

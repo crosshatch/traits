@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, describe, it } from "@effect/vitest"
-import { Effect, FileSystem, Runtime, Schema as S } from "effect"
+import { Effect, FileSystem, Runtime, Schema as S, Sink } from "effect"
 import { CliError } from "effect/cli"
 
 import * as Agent from "../Agent/Agent.ts"
@@ -9,7 +9,7 @@ import * as TraitsConfig from "../TraitsConfig/index.ts"
 
 const prompt = "Find 'callers'.\n$(echo literal)"
 const run = Effect.fnUntraced(
-  function* (agent: unknown) {
+  function* (agent: unknown, stdout?: Sink.Sink<void, Uint8Array>) {
     const fs = yield* FileSystem.FileSystem
     const root = yield* fs.makeTempDirectoryScoped()
     yield* fs.writeFileString(`${root}/marker`, "root")
@@ -17,7 +17,9 @@ const run = Effect.fnUntraced(
       models: { decision: "openai/example" },
       ...(agent === undefined ? {} : { agent })
     })
-    return yield* Agent.Agent.use((service) => service.run({ permission: "read", prompt })).pipe(
+    return yield* Agent.Agent.use((service) =>
+      service.run({ permission: "read", prompt, ...(stdout && { stdout }) })
+    ).pipe(
       Effect.provide(Agent.layer),
       Effect.provideService(GitRoot, { root, main: root }),
       Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
@@ -61,18 +63,24 @@ describe("agent process", () => {
     })
   )
 
-  it.effect("keeps stderr separate and includes it in the CLI message", () =>
+  it.effect("forwards raw bytes without interpreting events or trimming the displayed stream", () =>
     Effect.gen(function* () {
-      const result = yield* run({
-        command: process.execPath,
-        args: ["-e", "process.stderr.write('edit denied'); process.exitCode = 1"]
-      })
-      assert.strictEqual(result._tag, "Failure")
-      if (result._tag === "Failure") {
-        assert.strictEqual(result.failure.message, "Agent exited with code 1.")
-        assert.strictEqual(result.failure.stderr, "edit denied")
-        assert.strictEqual(CliError.getUserMessage(result.failure), "Agent exited with code 1.\nedit denied")
-      }
+      const bytes: Array<number> = []
+      const output = '  {"type":"result","result":"unchanged"}\r\nΔ\n'
+      const result = yield* run(
+        {
+          command: process.execPath,
+          args: ["-e", "process.stdout.write(process.argv[1])", output]
+        },
+        Sink.forEach((chunk: Uint8Array) =>
+          Effect.sync(() => {
+            bytes.push(...chunk)
+          })
+        )
+      )
+      assert.deepEqual(bytes, [...new TextEncoder().encode(output)])
+      assert.strictEqual(result._tag, "Success")
+      if (result._tag === "Success") assert.strictEqual(result.success, '{"type":"result","result":"unchanged"}\r\nΔ')
     })
   )
 

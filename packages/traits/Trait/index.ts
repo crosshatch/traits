@@ -1,5 +1,4 @@
 export { ResolvedTrait } from "./ResolvedTrait.ts"
 export * from "./Trait.ts"
-export * from "./TraitFilePath.ts"
 export * from "./TraitGuidance.ts"
 export * from "./TraitResolver.ts"

@@ -28,9 +28,7 @@ export const layer = (options: { readonly dotenv?: string | undefined }) =>
           path.join(root, dotenv),
           ...(main === undefined ? [] : [path.join(main, dotenv)])
         ])
-    const resolved = yield* Effect.findFirst(candidates, (candidate) =>
-      fs.exists(candidate).pipe(Effect.orElseSucceed(() => false))
-    ).pipe(Effect.map(Option.getOrUndefined))
+    const resolved = yield* Effect.findFirst(candidates, fs.exists).pipe(Effect.map(Option.getOrUndefined))
     if (resolved === undefined) {
       return options.dotenv === undefined
         ? Layer.empty

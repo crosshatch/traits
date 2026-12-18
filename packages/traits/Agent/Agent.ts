@@ -8,6 +8,7 @@ import {
   Layer,
   type PlatformError,
   Runtime,
+  type Sink,
   Stream,
   String
 } from "effect"
@@ -16,21 +17,16 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { GitRoot } from "../Git/GitRoot.ts"
 import { type AgentPermission, agentPresets, CurrentTraitsConfig } from "../TraitsConfig/index.ts"
-import * as ClaudeOutput from "./ClaudeOutput.ts"
 
 export class AgentError extends Data.TaggedError("AgentError")<{
   readonly message: string
-  readonly stderr?: string
   readonly cause?: PlatformError.PlatformError | Cause.TimeoutError
 }> {
   override get [CliError.userMessage]() {
-    const { message, stderr = "" } = this
-    return stderr.length === 0 ? message : `${message}\n${stderr}`
+    return this.message
   }
   override readonly [Runtime.errorExitCode] = 2
 }
-
-export type Activity = "read" | "search" | "edit"
 
 export class Agent extends Context.Service<
   Agent,
@@ -38,7 +34,8 @@ export class Agent extends Context.Service<
     readonly run: (request: {
       readonly permission: AgentPermission
       readonly prompt: string
-      readonly onTool?: (activity: Activity) => void
+      /** Forward a review reply as it arrives. Prelude replies stay private. */
+      readonly stdout?: Sink.Sink<void, Uint8Array, never, PlatformError.PlatformError>
     }) => Effect.Effect<string, AgentError>
   }
 >()("traits/Agent/Agent") {}
@@ -51,7 +48,7 @@ export const layer = Layer.effect(
     const config = typeof agent === "string" ? agentPresets[agent] : agent
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
     return Agent.of({
-      run: ({ permission, prompt, onTool }) => {
+      run: ({ permission, prompt, stdout }) => {
         const extra = config?.[permission]
         if (config === undefined || extra === undefined) {
           return new AgentError({
@@ -59,13 +56,13 @@ export const layer = Layer.effect(
           })
         }
         const args = [...config.args, ...extra]
-        const progress = agent === "claude" && permission === "edit" ? onTool : undefined
-        if (progress !== undefined) args.push("--verbose", "--output-format", "stream-json")
         const command = ChildProcess.make(
           config.command,
           Array.map(args, (arg) => (arg === "{prompt}" ? prompt : arg)),
           {
             cwd: root,
+            stdout: "pipe",
+            stderr: "inherit",
             stdin: Array.contains(args, "{prompt}") ? "ignore" : Stream.make(new TextEncoder().encode(prompt)),
             // On timeout or cancellation, give the agent time to exit after SIGTERM before sending SIGKILL.
             forceKillAfter: "2 seconds"
@@ -73,27 +70,14 @@ export const layer = Layer.effect(
         )
         const run = Effect.gen(function* () {
           const handle = yield* spawner.spawn(command)
-          const output = handle.stdout.pipe(Stream.decodeText)
-          const { stdout, stderr, exitCode } = yield* Effect.all(
-            {
-              stdout:
-                progress === undefined
-                  ? output.pipe(
-                      Stream.mkString,
-                      Effect.map((reply) => ({ reply, failed: false }))
-                    )
-                  : ClaudeOutput.read(output, progress),
-              stderr: handle.stderr.pipe(Stream.decodeText, Stream.mkString),
-              exitCode: handle.exitCode
-            },
+          const output = stdout === undefined ? handle.stdout : handle.stdout.pipe(Stream.tapSink(stdout))
+          const [reply, exitCode] = yield* Effect.all(
+            [output.pipe(Stream.decodeText, Stream.mkString, Effect.map(String.trim)), handle.exitCode],
             { concurrency: "unbounded" }
           )
-          const reply = String.trim(stdout.reply)
-          if (stdout.failed) return yield* new AgentError({ message: reply || "Claude failed.", stderr })
-          if (exitCode !== 0 || reply.length === 0) {
-            const message = exitCode !== 0 ? `Agent exited with code ${exitCode}.` : "Agent returned an empty reply."
-            return yield* new AgentError({ message, stderr })
-          }
+          if (exitCode !== 0) return yield* new AgentError({ message: `Agent exited with code ${exitCode}.` })
+          if (permission === "read" && reply.length === 0)
+            return yield* new AgentError({ message: "Agent returned an empty reply." })
           return reply
         }).pipe(
           Effect.scoped,

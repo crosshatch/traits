@@ -26,7 +26,8 @@ const CustomAgent = S.Struct({
     .pipe(S.optionalKey),
   read: S.Array(S.String)
     .annotateKey({
-      description: "Arguments for gathering context without editing files. Omit to use only the shared arguments."
+      description:
+        "Arguments for gathering context and confirming violations without editing files. Omit to use only the shared arguments."
     })
     .pipe(S.withDecodingDefaultKey(Effect.succeed([]))),
   edit: S.Array(S.String)
@@ -35,7 +36,8 @@ const CustomAgent = S.Struct({
     })
     .pipe(S.optionalKey)
 }).annotate({
-  description: "A non-interactive agent that accepts a task prompt and writes its reply to standard output."
+  description:
+    "A non-interactive agent that accepts a task prompt and writes replies to standard output. Traits uses stdout for prelude findings and dispute extraction in both review modes."
 })
 
 export type AgentConfig = typeof AgentConfig.Type
@@ -68,8 +70,8 @@ export const agentPresets: Record<AgentPreset, typeof CustomAgent.Type> = {
   },
   copilot: {
     command: "copilot",
-    args: ["--silent", "--no-ask-user", "--disable-builtin-mcps"],
-    read: ["--deny-tool=write"],
+    args: ["--no-ask-user", "--disable-builtin-mcps"],
+    read: ["--silent", "--deny-tool=write"],
     edit: ["--allow-tool=write"]
   }
 }

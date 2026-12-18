@@ -63,7 +63,7 @@
               "type": "array",
               "allOf": [
                 {
-                  "description": "Arguments for gathering context without editing files. Omit to use only the shared arguments."
+                  "description": "Arguments for gathering context and confirming violations without editing files. Omit to use only the shared arguments."
                 }
               ],
               "items": {
@@ -84,12 +84,12 @@
           },
           "required": ["command"],
           "additionalProperties": true,
-          "description": "A non-interactive agent that accepts a task prompt and writes its reply to standard output."
+          "description": "A non-interactive agent that accepts a task prompt and writes replies to standard output. Traits uses stdout for prelude findings and dispute extraction in both review modes."
         }
       ],
       "allOf": [
         {
-          "description": "The agent for preludes and edits. Choose opencode, claude, codex, grok, copilot, or a custom command."
+          "description": "The agent for preludes, confirmation and fixes. Choose opencode, claude, codex, grok, copilot, or a custom command."
         }
       ]
     },

@@ -1,4 +1,4 @@
-import { Cause, Context, Effect, FileSystem, Layer, Path, Schema as S } from "effect"
+import { Cause, Context, Effect, FileSystem, Layer, Path, pipe, Schema as S } from "effect"
 import { CliError } from "effect/cli"
 
 import { GitRoot } from "../Git/GitRoot.ts"
@@ -41,7 +41,7 @@ export const layerFromFs = Layer.effect(
       read: Effect.fn("InputResolver.read")(
         function* (file) {
           const content = yield* fs.readFileString(path.join(root, file))
-          return yield* S.decodeEffect(Input)({ path: file, content })
+          return yield* pipe({ path: file, content }, S.decodeEffect(Input))
         },
         (effect, file) => Effect.mapError(effect, (cause) => InputResolutionError.make({ path: file, cause }))
       )

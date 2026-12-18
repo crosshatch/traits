@@ -1,6 +1,8 @@
 export const DecisionsCount = "decisions.count"
 export const DecisionsRequests = "decisions.requests"
 export const DecisionsInputTokens = "decisions.input_tokens"
+export const DecisionsOutputTokens = "decisions.output_tokens"
+export const DecisionsUnpricedRequests = "decisions.unpriced_requests"
 export const DecisionsCost = "decisions.cost"
 
 export const TraitsInstallId = "traits.install.id"

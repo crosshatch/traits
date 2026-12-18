@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Layer, Path, Record, Schema as S } from "effect"
+import { Effect, FileSystem, Layer, Path, pipe, Record, Schema as S } from "effect"
 
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as GitRun from "../Git/GitRun.ts"
@@ -29,6 +29,10 @@ export const layer = (root: string, selection: Partial<typeof TraitsConfig.Trait
     Layer.succeed(GitRoot, { root, main: undefined }),
     Layer.effect(
       TraitsConfig.CurrentTraitsConfig,
-      S.decodeEffect(TraitsConfig.TraitsConfig)({ models: { decision: "openai/gpt" }, ...selection }).pipe(Effect.orDie)
+      pipe(
+        { models: { decision: "openai/gpt" }, ...selection },
+        S.decodeEffect(TraitsConfig.TraitsConfig),
+        Effect.orDie
+      )
     )
   )

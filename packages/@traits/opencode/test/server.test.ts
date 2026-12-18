@@ -7,7 +7,7 @@ import { Array, DateTime, Effect, FileSystem, Option, Path, pipe, Schedule, Sche
 import { type Check, make, TraitViolation } from "../server.ts"
 
 /** A value as JSON text, for asserting on what a result contains. */
-const toJson = (value: unknown) => S.encodeUnknownEffect(S.fromJsonString(S.Unknown))(value).pipe(Effect.orDie)
+const toJson = (value: unknown) => pipe(value, S.encodeUnknownEffect(S.fromJsonString(S.Unknown)), Effect.orDie)
 
 /**
  * Runs `code` as a Code Mode automation in an embedded OpenCode host with the traits plugin installed around `check`,
@@ -154,7 +154,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("plugin in an embedded 
       `)
       const { results } = yield* run((params) => {
         if (params._tag !== "Artifact") return Effect.void
-        if (String.endsWith("c.ts")(params.artifact.path)) return Effect.die("boom")
+        if (pipe(params.artifact.path, String.endsWith("c.ts"))) return Effect.die("boom")
         return usesVar(params.artifact.content) ? TraitViolation.make({ reason: "use const, not var" }) : Effect.void
       }, script)
       const patch = pipe(
