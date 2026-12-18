@@ -6,10 +6,12 @@ import * as Budget from "../../../Budget/index.ts"
 import * as Evaluation from "../../../Evaluation/index.ts"
 import * as GitRoot from "../../../Git/GitRoot.ts"
 import * as Refinement from "../../../Refinement.ts"
+import * as Comparison from "../../../Report/Comparison.ts"
 import * as Report from "../../../Report/index.ts"
 import * as TraitsNodeServices from "../../../TraitsNodeServices.ts"
 import * as TraitsState from "../../../TraitsState/index.ts"
 import * as TraitsVersion from "../../../TraitsVersion.ts"
+import { formatCount } from "../../../util/formatCount.ts"
 import * as Mutex from "../../../util/Mutex.ts"
 import * as Display from "../../Display.ts"
 import * as EnvFile from "../../EnvFile.ts"
@@ -60,10 +62,26 @@ export const evaluate = Command.make("evaluate", {
         const refine = args.fixInconclusives && report.inconclusive !== undefined
         if (args.verbose || (!fixSource && !refine)) yield* printReport(report, args.verbose)
         const mode = args.fixViolations ? "fix" : args.after
-        let remaining = mode === undefined ? report : yield* After.run(mode, before, report, args.verbose)
+        const result =
+          mode === undefined ? { report, deferredDisputes: undefined } : yield* After.run(mode, before, report, args)
+        let remaining = result.report
         if (args.fixInconclusives && remaining?.inconclusive !== undefined) {
-          remaining = yield* Refinement.run(remaining, args.verbose)
-          if (remaining !== undefined) yield* printReport(remaining, args.verbose)
+          const previous = remaining
+          remaining = yield* Refinement.run(previous, args.verbose).pipe(
+            Effect.tapError(() => (args.verbose ? Effect.void : printReport(previous, false, result.deferredDisputes)))
+          )
+          yield* printReport(remaining, args.verbose, result.deferredDisputes, true)
+          if (remaining === undefined) {
+            const display = yield* Display.stdout
+            yield* Display.log(Display.style(display, "green", "No findings remain."), true)
+          } else {
+            const added = Comparison.make(previous, remaining).new
+            if (added > 0) {
+              yield* Display.diagnostic(
+                `Refinement revealed ${formatCount(added, "new violation")}. Run traits evaluate --fix-violations to address ${added === 1 ? "it" : "them"}.`
+              )
+            }
+          }
         }
         if (remaining === undefined) return
         if (Report.hasIncomplete(remaining)) return yield* new IncompleteEvaluation({})

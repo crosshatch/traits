@@ -15,7 +15,8 @@ const at = Effect.fnUntraced(function* (path: string, location: Location | undef
 export const printReport = Effect.fnUntraced(function* (
   report: Report.Report | undefined,
   verbose: boolean,
-  accepted?: ReadonlyArray<Dispute> | undefined
+  accepted?: ReadonlyArray<Dispute> | undefined,
+  summarize: boolean = accepted === undefined
 ) {
   const display = yield* Display.stdout
   const rows: Array<FindingsTable.Row> = []
@@ -57,12 +58,12 @@ export const printReport = Effect.fnUntraced(function* (
   }
   if (rows.length > 0) yield* Console.log(`${FindingsTable.render(rows, display)}\n`)
   const summaryLines: Array<string> = []
-  if (accepted === undefined && report !== undefined && Report.hasViolations(report)) {
+  if (summarize && report !== undefined && Report.hasViolations(report)) {
     const { violations, files } = Report.counts(report)
     summaryLines.push(`${formatCount(violations, "violation")} across ${formatCount(files, "file")}`)
   }
   if (!verbose && segments > 0) {
     summaryLines.push(`${formatCount(segments, "inconclusive finding")}. Use --verbose for details.`)
   }
-  if (summaryLines.length > 0) yield* Display.log(Array.join(summaryLines, "\n"), accepted === undefined)
+  if (summaryLines.length > 0) yield* Display.log(Array.join(summaryLines, "\n"), summarize)
 })

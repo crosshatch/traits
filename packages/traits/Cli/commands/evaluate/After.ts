@@ -14,14 +14,18 @@ export const run = Effect.fn("Cli.evaluate.after")(function* (
   mode: "confirm" | "fix",
   before: Evaluation.Evaluation,
   report: Report.Report,
-  verbose?: boolean | undefined
+  {
+    verbose = false,
+    fixInconclusives = false
+  }: { readonly verbose?: boolean; readonly fixInconclusives?: boolean } = {}
 ) {
   const { violations, files } = Report.counts(report)
-  if (violations === 0) return report
+  if (violations === 0) return { report, deferredDisputes: undefined }
   const numbered = Report.withFindingIds(report)
   const agent = yield* Agent
   const prompt = yield* Review.toPrompt(numbered, mode)
   const violationCount = formatCount(violations, "violation")
+  if (mode === "fix") yield* Display.diagnostic(Display.styleStderr("bold", "Source fixes"))
   yield* Display.diagnostic(
     mode === "confirm"
       ? `Checking ${violationCount} for false positives…`
@@ -58,8 +62,9 @@ export const run = Effect.fn("Cli.evaluate.after")(function* (
       : yield* Evaluation.applyDisputes(before, disputes)
   const after = Report.fromEvaluation(evaluation)
   const comparison = Comparison.make(report, after, accepted)
-  if (Result.isSuccess(extraction) && (mode === "fix" || comparison.disputed > 0)) {
-    yield* printReport(after, verbose ?? false, accepted)
+  const defer = fixInconclusives && !verbose && after?.inconclusive !== undefined
+  if (!defer && Result.isSuccess(extraction) && (mode === "fix" || comparison.disputed > 0)) {
+    yield* printReport(after, verbose, accepted)
   }
   const showSuccess = after === undefined && mode === "fix" && Result.isSuccess(extraction)
   yield* Display.diagnostic(Comparison.render(comparison, mode), !showSuccess)
@@ -68,5 +73,5 @@ export const run = Effect.fn("Cli.evaluate.after")(function* (
     const display = yield* Display.stdout
     yield* Display.log(Display.style(display, "green", "No violations remain."), true)
   }
-  return after
+  return { report: after, deferredDisputes: defer ? accepted : undefined }
 })

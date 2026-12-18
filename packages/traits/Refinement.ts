@@ -60,6 +60,7 @@ export const run = Effect.fn("Refinement.run")(function* (report: Report.Report,
   const agent = yield* Agent
   const evidence = yield* JsonString.stringifyUnknownEffect(groups)
   const count = Record.size(groups)
+  yield* Display.diagnostic(Display.styleStderr("bold", "Trait refinement"))
   yield* Display.diagnostic(`Refining ${formatCount(count, "trait")} with inconclusive findings…`)
   yield* agent.run({
     permission: "edit",

@@ -122,7 +122,7 @@ describe("evaluate --after", () => {
       )
       const content = yield* fs.readFileString(`${root}/file.ts`)
       const prompt = yield* Review.toPrompt(Report.withFindingIds(findings), "fix")
-      assert.isUndefined(remaining)
+      assert.isUndefined(remaining.report)
       assert.strictEqual(content, `before${prompt}`)
       const entries = yield* fs.readDirectory(root)
       assert.sameMembers(entries, [".git", "file.ts"])
@@ -328,7 +328,12 @@ describe("evaluate --after", () => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      for (const both of [false, true]) {
+      for (const [both, verbose, finalScore] of [
+        [false, false, 0],
+        [true, false, 1],
+        [true, false, 0],
+        [true, true, 0]
+      ] as const) {
         const script = String.stripMargin(`
         |const fs = require("node:fs")
         |const prompt = fs.readFileSync(0, "utf8")
@@ -354,12 +359,13 @@ describe("evaluate --after", () => {
           ".env": "OPENAI_API_KEY=test",
           "traits/example.md": "---\nname: example\npurpose: Example\nassertion: Avoid bad.\n---\n"
         })
-        const scores = both ? [0, 0.5, 1] : [0.5, 0]
+        const scores = both ? [0, 0.5, finalScore] : [0.5, finalScore]
         let requests = 0
         const messages: Array<string> = []
         const result = yield* Command.runWith(evaluate, { version: "test" })([
           "--fix-inconclusives",
           ...(both ? ["--fix-violations"] : []),
+          ...(verbose ? ["--verbose"] : []),
           "--budget",
           "1",
           "--dotenv",
@@ -395,7 +401,24 @@ describe("evaluate --after", () => {
           Effect.provideService(Path.Path, { ...path, resolve: (...parts) => path.resolve(root, ...parts) }),
           Effect.match({ onFailure: Runtime.getErrorExitCode, onSuccess: () => 0 })
         )
-        assert.strictEqual(result, both ? 0 : 1, Array.join(messages, "\n"))
+        const transcript = Array.join(messages, "\n")
+        assert.strictEqual(result, finalScore === 1 ? 0 : 1, transcript)
+        assert.include(transcript, "Trait refinement")
+        if (both) {
+          assert.include(transcript, "Source fixes")
+          assert.match(transcript, /Source fixes.*Fixed:.*Trait refinement/su)
+        }
+        assert.lengthOf(Array.filter(messages, String.includes("inconclusive  example")), verbose ? 1 : 0)
+        assert.lengthOf(
+          Array.filter(messages, String.includes("violation  example")),
+          (verbose ? 1 : 0) + (finalScore === 0 ? 1 : 0)
+        )
+        if (finalScore === 0) {
+          assert.include(transcript, "Refinement revealed 1 new violation. Run traits evaluate --fix-violations")
+        } else {
+          assert.include(transcript, "No findings remain.")
+          assert.notInclude(transcript, "Run traits evaluate")
+        }
         assert.include(Array.join(messages, "\n"), "Inconclusive findings resolved: 1")
         assert.strictEqual(requests, scores.length + 1)
         const calls = yield* fs.readFileString(path.join(root, "calls"))
@@ -501,7 +524,7 @@ describe("evaluate --after", () => {
       const run = (input: Report.Report) =>
         After.run("fix", emptyEvaluation, input).pipe(Effect.provide(TempRepo.layer(root)))
       const skipped = yield* run(unfinished)
-      assert.strictEqual(skipped, unfinished)
+      assert.strictEqual(skipped.report, unfinished)
       const failure = yield* Effect.flip(run(findings))
       assert.strictEqual(failure, error)
       const entries = yield* fs.readDirectory(root)
