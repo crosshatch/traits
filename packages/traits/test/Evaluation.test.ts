@@ -47,6 +47,7 @@ describe("evaluation results", () => {
       assert.isFalse(
         accepts(Evaluation.Evaluation)({
           model: "openai/example",
+          threshold,
           traits: [],
           files: { [path]: { digest, traits: { example: excluded } } }
         })
@@ -59,17 +60,29 @@ describe("evaluation results", () => {
 
   it("gives every trait and file pair exactly one tagged outcome", () => {
     const valid = S.is(Evaluation.TraitEvaluation)
-    const assessment = { threshold, segments: [{ applicability: 1, adherence: 0.4 }] }
+    const assessment = { segments: [{ applicability: 1, adherence: 0.4 }] }
     assert.isTrue(valid({ _tag: "Excluded", by: "content" }))
     assert.isTrue(valid({ _tag: "Assessed", assessment }))
     assert.isTrue(valid({ _tag: "Incomplete", reason: { _tag: "BudgetExhausted" } }))
     assert.isTrue(valid({ _tag: "Incomplete", reason: { _tag: "ModelTimeout" }, partial: assessment }))
     assert.isFalse(valid({}))
     assert.isFalse(valid({ by: "path" }))
-    assert.isFalse(valid({ _tag: "Assessed", assessment: { threshold, segments: [] } }))
-    assert.isFalse(valid({ _tag: "Assessed", assessment: { segments: [{ applicability: 1, adherence: 0.4 }] } }))
+    assert.isFalse(valid({ _tag: "Assessed", assessment: { segments: [] } }))
     assert.isFalse(valid({ _tag: "Assessed", ...assessment }))
     assert.isFalse(valid({ _tag: "Incomplete", reason: "Budget exhausted." }))
+  })
+
+  it("checks disputes against the evaluation threshold for complete and partial assessments", () => {
+    const valid = accepts(Evaluation.Evaluation)
+    const assessment = { segments: [{ applicability: 1, adherence: 0.5, disputed: "Evidence" }] }
+    for (const example of [
+      { _tag: "Assessed", assessment },
+      { _tag: "Incomplete", reason: { _tag: "BudgetExhausted" }, partial: assessment }
+    ]) {
+      const run = { model: "openai/example", traits: [], files: { "file.ts": { digest, traits: { example } } } }
+      assert.isTrue(valid({ ...run, threshold: [0.6, 0.7] }))
+      assert.isFalse(valid({ ...run, threshold }))
+    }
   })
 
   it("requires applicability and enforces conditional adherence on each segment", () => {
@@ -86,14 +99,12 @@ describe("evaluation results", () => {
   it.effect("keeps conditional adherence below the subject cutoff and judges only applicable segments", () =>
     Effect.gen(function* () {
       const valid = S.is(Assessment.Assessment)
-      assert.isFalse(valid({ threshold, segments: [{ applicability: 0.7 }] }))
-      assert.isTrue(valid({ threshold, segments: [{ applicability: 0.2, adherence: 0.9 }] }))
-      assert.isFalse(valid({ threshold, segments: [{ applicability: 1, adherence: 1.1 }] }))
-      assert.isFalse(valid({ threshold, segments: [{ applicability: 1, adherence: 0.1, disputed: " " }] }))
-      assert.isFalse(valid({ threshold, segments: [{ applicability: 1, adherence: 0.9, disputed: "Passed" }] }))
+      assert.isFalse(valid({ segments: [{ applicability: 0.7 }] }))
+      assert.isTrue(valid({ segments: [{ applicability: 0.2, adherence: 0.9 }] }))
+      assert.isFalse(valid({ segments: [{ applicability: 1, adherence: 1.1 }] }))
+      assert.isFalse(valid({ segments: [{ applicability: 1, adherence: 0.1, disputed: " " }] }))
       const location = { start: { line: 2, column: 1 }, end: { line: 4, column: 5 } }
       const assessment = yield* S.decodeEffect(Assessment.Assessment)({
-        threshold,
         segments: [
           { applicability: 0.49, adherence: 0.1 },
           { applicability: 0.55, adherence: 0.5 },
@@ -104,7 +115,7 @@ describe("evaluation results", () => {
       const json = yield* JsonString.encode(Evaluation.TraitEvaluation)(outcome)
       const saved = yield* JsonString.decode(Evaluation.TraitEvaluation)(json)
       assert.deepEqual<unknown>(saved, Assessed.make({ assessment }))
-      const violating = Array.filter(assessment.segments, Assessment.violates(assessment.threshold))
+      const violating = Array.filter(assessment.segments, Assessment.violates(threshold))
       assert.deepEqual<unknown>(violating, [{ location, applicability: 1, adherence: 0.44 }])
       assert.deepEqual<unknown>(
         Array.map(assessment.segments, (segment) => Assessment.verdict(threshold, segment)),
@@ -150,18 +161,23 @@ describe("shared cutoff pair", () => {
   it.effect("retains disputes only while a segment still violates the trait", () =>
     Effect.gen(function* () {
       const original = yield* pipe(
-        { threshold, segments: [{ applicability: 0.6, adherence: 0.1, disputed: "Evidence" }] },
+        { segments: [{ location: "2:1-4:5", applicability: 0.6, adherence: 0.1, disputed: "Evidence" }] },
         S.decodeEffect(Assessment.Assessment)
       )
       const range = S.decodeEffect(Threshold)
       const narrower = yield* range([0.4, 0.5])
       const kept = Assessment.reinterpret(original, narrower)
-      assert.strictEqual(kept.segments[0].disputed, "Evidence")
+      assert.strictEqual(kept.segments[0], original.segments[0])
+      assert.strictEqual(Assessment.verdict(narrower, kept.segments[0]), "disputed")
       const uncertainAssertion = yield* range([0.1, 0.5])
       assert.isUndefined(Assessment.reinterpret(original, uncertainAssertion).segments[0].disputed)
       const uncertainSubject = yield* range([0.5, 0.7])
       const changed = Assessment.reinterpret(original, uncertainSubject)
-      assert.isUndefined(changed.segments[0].disputed)
+      assert.deepEqual<unknown>(changed.segments[0], {
+        location: original.segments[0].location,
+        applicability: 0.6,
+        adherence: 0.1
+      })
       assert.isTrue(S.is(Assessment.Assessment)(changed))
     })
   )
@@ -201,7 +217,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
           ),
         { concurrency: "unbounded" }
       )
-      const saved = yield* Ref.make(TraitsState.empty(config.models.decision))
+      const saved = yield* Ref.make(TraitsState.empty(config.models.decision, config.threshold))
       const prompts: Array<string> = []
       let generation = 0
       let requests = 0
@@ -300,7 +316,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         models: { decision: "openai/example" },
         concurrency: 1
       })
-      const saved = yield* Ref.make(TraitsState.empty(config.models.decision))
+      const saved = yield* Ref.make(TraitsState.empty(config.models.decision, config.threshold))
       const unavailable = AiError.make({ module: "Test", method: "decide", reason: AiError.UnknownError.make({}) })
       const violating = Effect.succeed({
         answers: {
@@ -342,7 +358,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       assert.deepEqual<unknown>(first.files["b.ts"]?.traits, { example: Excluded.make({ by: "content" }) })
       assert.isUndefined(first.files["c.md"])
       const recorded = yield* Ref.get(saved)
-      assert.deepEqual(recorded, TraitsState.empty(first.model))
+      assert.deepEqual(recorded, TraitsState.empty(first.model, first.threshold))
 
       const unfunded = yield* evaluate(
         1,
@@ -367,7 +383,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       })
       const assessed = yield* evaluate(1, violating)
       const violated = yield* S.decodeEffect(Assessment.Assessment)({
-        threshold,
         segments: [{ applicability: 1, adherence: 0.1 }]
       })
       assert.deepEqual<unknown>(assessed.files["a.ts"]?.traits, {
@@ -377,9 +392,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       assert.deepEqual<unknown>(kept.files["a.ts"]?.traits, { example: violated })
 
       const target = yield* Digest.digest(S.String)("target")
-      const failed = { threshold, segments: [{ applicability: 1, adherence: 0.1 }] } as const
+      const failed = { segments: [{ applicability: 1, adherence: 0.1 }] } as const
       const state = yield* S.decodeEffect(TraitsState.TraitsState)({
         model: "openai/example",
+        threshold,
         traits: { example: resolved.digest },
         files: {
           "a.ts": { digest: target, traits: { example: failed } },
@@ -398,6 +414,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       const snapshot = yield* Ref.get(saved)
       assert.deepEqual<unknown>(snapshot, {
         model: assessed.model,
+        threshold,
         traits: { example: resolved.digest },
         files: { "a.ts": state.files["a.ts"] }
       })
@@ -416,29 +433,35 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         ...config,
         threshold: revised
       })
-      assert.strictEqual((yield* Ref.get(saved)).files["a.ts"]?.traits[trait.name]?.threshold[1], 0.8)
+      const refreshed = yield* Ref.get(saved)
+      assert.deepEqual(refreshed.threshold, revised)
+      assert.deepEqual(rescored.threshold, revised)
+      assert.deepEqual(refreshed.files, snapshot.files)
       assert.deepEqual(rescored.model, assessed.model)
     })
   )
 
-  it.effect("preserves a newer file, trait or model assessment saved during confirmation", () =>
+  it.effect("preserves newer files, traits, models and cutoffs saved during confirmation", () =>
     Effect.gen(function* () {
       const source = WorkspacePath.make("file.ts")
       const name = Trait.TraitName.make("example")
-      const assessment = { threshold, segments: [{ applicability: 1, adherence: 0.1 }] } as const
+      const assessment = { segments: [{ applicability: 1, adherence: 0.1 }] } as const
       const before = yield* S.decodeEffect(Evaluation.Evaluation)({
         model: "openai/example",
+        threshold,
         traits: [{ digest, trait: { name, purpose: "Example", assertion: "Check this." } }],
         files: { [source]: { digest, traits: { [name]: { _tag: "Assessed", assessment } } } }
       })
       const changed = String.repeat("b", 64)
-      for (const [fileDigest, traitDigest, model] of [
+      for (const [fileDigest, traitDigest, model, savedThreshold = threshold] of [
         [changed, digest, "openai/example"],
         [digest, changed, "openai/example"],
-        [digest, digest, "openai/other"]
+        [digest, digest, "openai/other"],
+        [digest, digest, "openai/example", [0.05, 0.1]]
       ] as const) {
         const current = yield* S.decodeEffect(TraitsState.TraitsState)({
           model,
+          threshold: savedThreshold,
           traits: { [name]: traitDigest },
           files: { [source]: { digest: fileDigest, traits: { [name]: assessment } } }
         })
@@ -472,7 +495,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       })
       const resolved = yield* ResolvedTrait.make(trait)
       const config = yield* S.decodeEffect(TraitsConfig.TraitsConfig)({ models: { decision: "openai/example" } })
-      const saved = yield* Ref.make(TraitsState.empty(config.models.decision))
+      const saved = yield* Ref.make(TraitsState.empty(config.models.decision, config.threshold))
       let requests = 0
       const provide = (amount?: number, source = input, version = resolved) =>
         Effect.provide([
@@ -525,10 +548,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       assert.deepEqual<unknown>(updated.segments[1], { ...finding, disputed: "Encoded value" })
       const outcome = cached.files[input.path]?.traits[trait.name]
       assert.strictEqual(outcome?._tag, "Assessed")
-      assert.lengthOf(Array.filter(updated.segments, Assessment.violates(updated.threshold)), 1)
+      assert.lengthOf(Array.filter(updated.segments, Assessment.violates(cached.threshold)), 1)
       const segment = yield* S.encodeEffect(Assessment.SegmentAssessment)(finding)
       const partial = yield* S.decodeEffect(Evaluation.Evaluation)({
         model: "openai/example",
+        threshold,
         traits: [resolved],
         files: {
           [input.path]: {
@@ -537,7 +561,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
               example: {
                 _tag: "Incomplete",
                 reason: { _tag: "BudgetExhausted" },
-                partial: { threshold: updated.threshold, segments: [segment] }
+                partial: { segments: [segment] }
               }
             }
           }
@@ -548,10 +572,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       const superseded = yield* Evaluation.verifyFixes(partial, disputes).pipe(provide(0))
       assert.isEmpty(superseded.accepted)
       assert.deepEqual(superseded.evaluation.files, cached.files)
-      yield* Ref.set(saved, TraitsState.empty(before.model))
+      yield* Ref.set(saved, TraitsState.empty(before.model, before.threshold))
       const confirmed = yield* Evaluation.applyDisputes(partial, disputes).pipe(provide(0))
       const afterConfirmation = yield* Ref.get(saved)
-      assert.deepEqual(afterConfirmation, TraitsState.empty(before.model))
+      assert.deepEqual(afterConfirmation, TraitsState.empty(before.model, before.threshold))
       assert.strictEqual(requests, 1)
       const retried = yield* Evaluation.verifyFixes(partial, disputes).pipe(provide(0))
       assert.deepEqual(confirmed.accepted, disputes)
@@ -561,7 +585,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         retried.evaluation.files[input.path]?.traits.example,
         Incomplete.make({
           reason: Reason.BudgetExhausted.make({}),
-          partial: { threshold: updated.threshold, segments: [updated.segments[1]!] }
+          partial: { segments: [updated.segments[1]!] }
         })
       )
       const changed = yield* verify.pipe(provide(0, { ...input, content: "ac" }))
@@ -674,23 +698,18 @@ describe("segment results", () => {
       assert.deepEqual(unreadable, SegmentResult.invalid)
       assert.deepEqual(missing, SegmentResult.invalid)
       const assessment = yield* S.decodeEffect(Assessment.Assessment)({
-        threshold,
         segments: [{ applicability: 1, adherence: 0.1 }, { applicability: 0 }]
       })
       const partial = yield* S.decodeEffect(Assessment.Assessment)({
-        threshold,
         segments: [{ applicability: 1, adherence: 0.1 }]
       })
+      assert.deepEqual<unknown>(Evaluation.fromSegmentResults([violated, inapplicable]), Assessed.make({ assessment }))
       assert.deepEqual<unknown>(
-        Evaluation.fromSegmentResults([violated, inapplicable], threshold),
-        Assessed.make({ assessment })
-      )
-      assert.deepEqual<unknown>(
-        Evaluation.fromSegmentResults([violated, SegmentResult.budgetExhausted, unreadable], threshold),
+        Evaluation.fromSegmentResults([violated, SegmentResult.budgetExhausted, unreadable]),
         Incomplete.make({ reason: Reason.BudgetExhausted.make({}), partial })
       )
       assert.deepEqual<unknown>(
-        Evaluation.fromSegmentResults([], threshold),
+        Evaluation.fromSegmentResults([]),
         Incomplete.make({ reason: Reason.InvalidModelResponse.make({}) })
       )
     })

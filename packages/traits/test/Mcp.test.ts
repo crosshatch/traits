@@ -256,10 +256,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     const cache = (files: Array<string>, applicability = 1, adherence = 0.1) =>
       JsonString.stringifyUnknownEffect({
         model: "openai/gpt",
+        threshold,
         traits: { example: version },
         files: Record.fromIterableWith(files, (file) => [
           file,
-          { digest, traits: { example: { threshold, segments: [{ applicability, adherence }] } } }
+          { digest, traits: { example: { segments: [{ applicability, adherence }] } } }
         ])
       }).pipe(Effect.flatMap((state) => fs.writeFileString(statePath, state)))
     return { fs, path, root, client, statePath, evaluate, cache }

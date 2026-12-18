@@ -2,7 +2,6 @@ import { Array, Schema as S } from "effect"
 
 import { Assessment } from "../Assessment/Assessment.ts"
 import { IncompleteAssessmentReason } from "../Assessment/IncompleteAssessmentReason.ts"
-import type { Threshold } from "../schema/Threshold.ts"
 import type { SegmentResult } from "./SegmentResult.ts"
 
 /** The outcome of evaluating one trait against one file. */
@@ -20,10 +19,10 @@ export const assessment = (outcome: TraitEvaluation | undefined) =>
   outcome?._tag === "Assessed" ? outcome.assessment : outcome?._tag === "Incomplete" ? outcome.partial : undefined
 
 /** Folds a trait's results for every segment of a file: assessed when all succeeded, otherwise incomplete for the first reason. */
-export const fromSegmentResults = (results: ReadonlyArray<SegmentResult>, threshold: Threshold): TraitEvaluation => {
+export const fromSegmentResults = (results: ReadonlyArray<SegmentResult>): TraitEvaluation => {
   const failures = Array.getFailures(results)
   const successes = Array.getSuccesses(results)
-  const assessment = Array.isArrayNonEmpty(successes) ? { threshold, segments: successes } : undefined
+  const assessment = Array.isArrayNonEmpty(successes) ? { segments: successes } : undefined
   return Array.isArrayNonEmpty(failures) || assessment === undefined
     ? TraitEvaluation.cases.Incomplete.make({
         reason: failures[0] ?? IncompleteAssessmentReason.cases.InvalidModelResponse.make({}),

@@ -19,11 +19,13 @@ export const SegmentAssessment = S.Struct({
   adherence: Probability.pipe(S.optionalKey),
   /** The agent's explanation for accepting this segment despite its score. */
   disputed: DisputeReason.pipe(S.optionalKey)
-}).check(
-  S.makeFilter(({ applicability, adherence }) => validScores(applicability, adherence), {
-    message: "Adherence must be present exactly when applicability is positive."
-  })
-)
+})
+  .annotate({ description: "The model's probabilities for one segment, which may cover the whole file." })
+  .check(
+    S.makeFilter(({ applicability, adherence }) => validScores(applicability, adherence), {
+      message: "Adherence must be present exactly when applicability is positive."
+    })
+  )
 
 /** An uncertain subject takes precedence over the conditional assertion score. */
 export const verdict = (threshold: Threshold, { applicability, adherence, disputed }: SegmentAssessment) => {

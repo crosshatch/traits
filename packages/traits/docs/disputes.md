@@ -7,10 +7,13 @@ review findings through the CLI or submit verified disputes directly through
 ## Reviewing inconclusive scores
 
 Traits uses one ordered pair of cutoffs for both decisions. The default in
-`traits.json` is `"threshold": [0.45, 0.55]`. Each number must be between 0 and
+`traits.json` is `"threshold": [0.45, 0.55]`. Both cutoffs must fall within the
+interval from 0 to 1. Equal cutoffs disable the inconclusive range. To preserve
+a previous `"threshold": 0.6` setting, use `"threshold": [0.6, 0.6]`.
 
-1. Equal cutoffs disable the inconclusive range. To preserve a previous
-   `"threshold": 0.6` setting, use `"threshold": [0.6, 0.6]`.
+Each evaluation saves its threshold pair once at the root of `traits.state`.
+Changing the pair reuses cached scores and drops disputes for segments that no
+longer qualify as violations.
 
 | Score                         | Applicability      | Adherence            |
 | ----------------------------- | ------------------ | -------------------- |
@@ -47,7 +50,10 @@ mode.
   disputes without repeating compliance checks. Custom commands must enforce
   read-only access themselves.
 - `traits evaluate --after fix` allows edits and verifies them using the
-  remaining evaluation budget.
+  remaining evaluation budget. The CLI shows counts before editing and lists
+  remaining violations and unfinished checks after verification. It summarizes
+  inconclusive segments in one line. Add `--verbose` to see the initial report
+  and full inconclusive details.
 
 Both modes skip the agent when there are no violations. The agent receives the
 report grouped by file. Each entry in a file’s `violations` array has an `id`,

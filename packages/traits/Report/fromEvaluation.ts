@@ -10,7 +10,7 @@ import type { Report } from "./Report.ts"
 import type { Violation } from "./Violation.ts"
 
 /** Report uncertain scores separately from actionable findings. */
-export const fromEvaluation = ({ traits, files: results }: Evaluation): Report | undefined => {
+export const fromEvaluation = ({ threshold, traits, files: results }: Evaluation): Report | undefined => {
   const groups = new Map<TraitName, Inconclusive & { readonly segments: Array.NonEmptyArray<InconclusiveSegment> }>()
   const files: Array<FileFindings> = []
   const guidance: Record<TraitName, TraitGuidance> = {}
@@ -29,7 +29,6 @@ export const fromEvaluation = ({ traits, files: results }: Evaluation): Report |
       if (assessment === undefined) {
         continue
       }
-      const { threshold } = assessment
       for (const segment of assessment.segments) {
         const { location, applicability, adherence } = segment
         const result = verdict(threshold, segment)

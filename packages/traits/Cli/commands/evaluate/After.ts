@@ -8,11 +8,13 @@ import * as Report from "../../../Report/index.ts"
 import * as Review from "../../../Review/index.ts"
 import { formatCount } from "../../../util/formatCount.ts"
 import { IncompleteEvaluation } from "./IncompleteEvaluation.ts"
+import { printReport } from "./printReport.ts"
 
 export const run = Effect.fn("Cli.evaluate.after")(function* (
   mode: "confirm" | "fix",
   before: Evaluation.Evaluation,
-  report: Report.Report
+  report: Report.Report,
+  compact?: boolean
 ) {
   const { violations, files } = Report.counts(report)
   if (violations === 0) return report
@@ -61,7 +63,7 @@ export const run = Effect.fn("Cli.evaluate.after")(function* (
   if (after === undefined) {
     if (mode === "fix") yield* Console.log("No violations remain.")
   } else if (mode === "fix" || comparison.disputed > 0) {
-    yield* Report.render(after).pipe(Effect.flatMap(Console.log))
+    yield* printReport(after, compact ?? false)
   }
   return after
 })

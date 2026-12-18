@@ -14,6 +14,7 @@ groups. Each violation now carries the threshold pair.
 
 The `model` field in `traits.state` now records the configured `provider/model`
 string. Changing either part invalidates cached assessments. Changing the
-threshold pair reuses saved scores. Back up and remove any snapshot with a
-single cutoff or without a `model` field before upgrading. The next evaluation
-needs a fresh budget and does not restore old disputes.
+threshold pair reuses saved scores. The pair is stored once at the top of
+`traits.state`. Back up and remove snapshots missing a top-level `threshold`
+pair or `model` field before upgrading. The next evaluation needs a fresh budget
+and does not restore old disputes.

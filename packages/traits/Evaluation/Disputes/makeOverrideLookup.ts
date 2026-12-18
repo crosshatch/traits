@@ -19,7 +19,13 @@ export const makeOverrideLookup = (before: Evaluation, disputes: ReadonlyArray<D
     const outcome = file.traits[name]
     const assessment = TraitEvaluation.assessment(outcome)
     if (assessment === undefined) return undefined
-    const updated = Assessment.applyDisputes(Assessment.reinterpret(assessment, threshold), disputes, path, name)
+    const updated = Assessment.applyDisputes(
+      Assessment.reinterpret(assessment, threshold),
+      threshold,
+      disputes,
+      path,
+      name
+    )
     if (updated.accepted.length === 0) return undefined
     return { complete: outcome?._tag === "Assessed", ...updated }
   }

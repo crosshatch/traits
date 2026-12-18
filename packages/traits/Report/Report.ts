@@ -14,14 +14,16 @@ export type Report = typeof Report.Type
 export const Report = S.Struct({
   files: S.Array(FileFindings),
   /** Uncertain subject or assertion scores grouped by trait, for review only. */
-  inconclusive: S.optionalKey(S.Record(TraitName, Inconclusive).check(S.isMinProperties(1))),
+  inconclusive: S.Record(TraitName, Inconclusive).check(S.isMinProperties(1)).pipe(S.optionalKey),
   /** Guidance for each violated trait, keyed by trait name. */
   guidance: S.Record(TraitName, TraitGuidance)
-}).check(
-  S.makeFilter(({ files, inconclusive }) => files.length > 0 || inconclusive !== undefined, {
-    message: "A report needs findings or inconclusive matches."
-  })
-)
+})
+  .annotate({ description: "The findings of one run, for a person to read or an agent to fix." })
+  .check(
+    S.makeFilter(({ files, inconclusive }) => files.length > 0 || inconclusive !== undefined, {
+      message: "A report needs findings or inconclusive matches."
+    })
+  )
 
 /** Number all violations for one review, independently of any MCP session IDs. */
 export const withFindingIds = (report: Report): Report => {

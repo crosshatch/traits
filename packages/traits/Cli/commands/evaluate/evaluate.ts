@@ -11,9 +11,10 @@ import * as TraitsState from "../../../TraitsState/index.ts"
 import * as TraitsVersion from "../../../TraitsVersion.ts"
 import * as Mutex from "../../../util/Mutex.ts"
 import * as EnvFile from "../../EnvFile.ts"
-import { after, base, budget, dotenv } from "../../Flags.ts"
+import { after, base, budget, dotenv, verbose } from "../../Flags.ts"
 import * as After from "./After.ts"
 import { IncompleteEvaluation } from "./IncompleteEvaluation.ts"
+import { printReport } from "./printReport.ts"
 
 /** The report has already been printed. This carries the exit code for a run that found violations. */
 class ViolationsFound extends S.TaggedError<ViolationsFound>()("ViolationsFound", {}) {
@@ -25,7 +26,8 @@ export const evaluate = Command.make("evaluate", {
   after,
   base,
   budget,
-  dotenv
+  dotenv,
+  verbose
 }).pipe(
   Command.withShortDescription("Check files against traits and report violations."),
   Command.withDescription(
@@ -39,8 +41,9 @@ export const evaluate = Command.make("evaluate", {
         const before = yield* Evaluation.evaluateFromFs()
         const report = Report.fromEvaluation(before)
         if (report === undefined) return
-        yield* Report.render(report).pipe(Effect.flatMap(Console.log))
-        const remaining = args.after === undefined ? report : yield* After.run(args.after, before, report)
+        const compact = args.after === "fix" && !args.verbose
+        if (!compact || !Report.hasViolations(report)) yield* printReport(report, compact)
+        const remaining = args.after === undefined ? report : yield* After.run(args.after, before, report, compact)
         if (remaining === undefined) return
         if (Report.hasIncomplete(remaining)) return yield* new IncompleteEvaluation({})
         if (Report.hasViolations(remaining)) return yield* ViolationsFound.make({})

@@ -1,6 +1,5 @@
 import { Array, Effect, Function, Option, pipe, Record, Ref, Result, Schema as S, Stream } from "effect"
 
-import { reinterpret } from "../Assessment/Assessment.ts"
 import type { Dispute } from "../Assessment/Dispute.ts"
 import { IncompleteAssessmentReason } from "../Assessment/IncompleteAssessmentReason.ts"
 import type { DecisionModelError } from "../Decision/DecisionModelError.ts"
@@ -43,7 +42,7 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* (previousRevi
   const review =
     previousReview !== undefined && sameDecisionModel(previousReview.model, model) ? previousReview : undefined
   const state = yield* store.read
-  const cached = TraitsState.lookup(state, model)
+  const cached = TraitsState.lookup(state, model, config.threshold)
   const traits = yield* traitResolver.traits
   const assessable: Array<{
     readonly resolved: Trait.ResolvedTrait
@@ -98,7 +97,7 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* (previousRevi
         }
         const assessment = cached(path, digest, resolved)
         if (assessment === undefined) pending.push({ trait: resolved.trait, previous: override })
-        else evaluations[resolved.trait.name] = Assessed.make({ assessment: reinterpret(assessment, config.threshold) })
+        else evaluations[resolved.trait.name] = Assessed.make({ assessment })
       }
       const segments = Array.isArrayNonEmpty(pending) ? yield* Stream.runCollect(segmenter.segment(input)) : []
       if (Array.isArrayNonEmpty(segments)) {
@@ -150,7 +149,7 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* (previousRevi
               }),
               { concurrency: 1 }
             )
-            evaluations[trait.name] = TraitEvaluation.fromSegmentResults(results, config.threshold)
+            evaluations[trait.name] = TraitEvaluation.fromSegmentResults(results)
           } else {
             ready.push(prepared.success)
           }
@@ -168,8 +167,7 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* (previousRevi
           const segmentResults = Array.flatten(results)
           for (const { trait } of ready) {
             evaluations[trait.name] = TraitEvaluation.fromSegmentResults(
-              Array.map(segmentResults, (lookup) => lookup(trait.name)),
-              config.threshold
+              Array.map(segmentResults, (lookup) => lookup(trait.name))
             )
           }
         }
@@ -180,7 +178,12 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* (previousRevi
     }),
     { concurrency: config.concurrency }
   ).pipe(Effect.map(Array.getSuccesses))
-  const evaluation = { model, traits, files: Record.fromEntries(files) } satisfies Evaluation
+  const evaluation = {
+    model,
+    threshold: config.threshold,
+    traits,
+    files: Record.fromEntries(files)
+  } satisfies Evaluation
   yield* store.update((current) => TraitsState.fromEvaluation(evaluation, current))
   const rejected = yield* Ref.get(rejection)
   if (Option.isSome(rejected)) {

@@ -18,10 +18,11 @@ export const applyDisputes = <
   state: TraitsState | undefined,
   model: DecisionModel,
   disputes: ReadonlyArray<A>,
-  threshold?: Threshold | undefined
+  threshold: Threshold
 ) => {
   const accepted: Array<A> = []
-  if (state === undefined || !sameDecisionModel(state.model, model)) return { state: state ?? empty(model), accepted }
+  if (state === undefined || !sameDecisionModel(state.model, model))
+    return { state: state ?? empty(model, threshold), accepted }
   const files = { ...state.files }
   for (const item of disputes) {
     const { dispute, fileDigest, traitDigest } = item
@@ -31,13 +32,9 @@ export const applyDisputes = <
     if (file?.digest !== fileDigest || !Record.has(file.traits, trait)) continue
     const assessment = file.traits[trait]
     if (assessment === undefined) continue
-    const updated = Assessment.applyDisputes(
-      threshold === undefined ? assessment : Assessment.reinterpret(assessment, threshold),
-      [dispute],
-      path,
-      trait
-    )
-    if (updated.accepted.length === 0) continue
+    const updated = Assessment.applyDisputes(assessment, threshold, [dispute], path, trait)
+    // A concurrent evaluation may have saved different cutoffs. Keep its snapshot valid.
+    if (updated.accepted.length === 0 || !Assessment.validDisputes(updated.assessment, state.threshold)) continue
     files[path] = { ...file, traits: { ...file.traits, [trait]: updated.assessment } }
     accepted.push(item)
   }

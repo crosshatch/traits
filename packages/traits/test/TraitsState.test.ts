@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Effect, Exit, FileSystem, Layer, Path, pipe, Schema as S } from "effect"
+import { Effect, Exit, FileSystem, Layer, Path, pipe, Schema as S, String } from "effect"
 import { Digest as CryptoDigest } from "effect/crypto"
 
 import { Evaluation } from "../EvaluationResult/Evaluation.ts"
@@ -12,16 +12,14 @@ import * as Mutex from "../util/Mutex.ts"
 const digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 const changed = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 const file = "src/index.ts"
-const pass = { threshold, segments: [{ applicability: 1, adherence: 0.9 }] } as const
+const pass = { segments: [{ applicability: 1, adherence: 0.9 }] } as const
 const encodedFail = {
-  threshold,
   segments: [
     { applicability: 1, adherence: 0.9 },
     { location: "1:2-2:3", applicability: 1, adherence: 0.4 }
   ]
 } as const
 const fail = {
-  threshold,
   segments: [
     { applicability: 1, adherence: 0.9 },
     { location: { start: { line: 1, column: 2 }, end: { line: 2, column: 3 } }, applicability: 1, adherence: 0.4 }
@@ -29,6 +27,7 @@ const fail = {
 } as const
 const original = {
   model: "openrouter/vendor/example",
+  threshold,
   traits: { example: digest, other: digest },
   files: {
     [file]: { digest, traits: { example: pass, other: pass } },
@@ -61,7 +60,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitsSt
         assert.isUndefined(empty)
         yield* fs.writeFileString(
           path.join(root, "traits.state"),
-          `{"model":"openai/example","traits":{"example":"${digest}"},"files":{"file.ts":{"digest":"${digest}","traits":{"example":{"threshold":0.5,"segments":[{"applicability":0.3}]}}}}}`
+          `{"model":"openai/example","traits":{"example":"${digest}"},"files":{"file.ts":{"digest":"${digest}","traits":{"example":{"threshold":[0.6,0.7],"segments":[{"applicability":1,"adherence":0.5}]}}}}}`
         )
         const obsolete = yield* Effect.flip(store.read)
         assert.strictEqual(obsolete._tag, "SchemaError")
@@ -73,13 +72,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitsSt
         const entries = yield* fs.readDirectory(root)
         assert.sameMembers(entries, [".traits", "traits.state"])
         const content = yield* fs.readFileString(path.join(root, "traits.state"))
+        assert.lengthOf(String.split(content, '"threshold"'), 2)
         assert.include(content, '"model": "openrouter/vendor/example"')
         assert.include(content, '"location": "1:2-2:3"')
         const saved = yield* store.read
         assert.deepEqual<unknown>(saved, state)
         yield* fs.writeFileString(
           path.join(root, "traits.state"),
-          `{"model":"openai/example","traits":{},"files":{"src/a":{"digest":"${digest}","traits":{"missing":{"threshold":[0.45,0.55],"segments":[{"applicability":1,"adherence":0.9}]}}}}}`
+          `{"model":"openai/example","threshold":[0.45,0.55],"traits":{},"files":{"src/a":{"digest":"${digest}","traits":{"missing":{"segments":[{"applicability":1,"adherence":0.9}]}}}}}`
         )
         const error = yield* Effect.flip(store.read)
         assert.strictEqual(error._tag, "SchemaError")
@@ -94,16 +94,21 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitsSt
     assert.isFalse(valid({ ...original, model: "openai/" }))
     const withOutcome = (outcome: unknown) => ({
       model: "openrouter/vendor/example",
+      threshold,
       traits: { example: digest },
       files: { [file]: { digest, traits: { example: outcome } } }
     })
     assert.isTrue(valid(withOutcome(pass)))
-    assert.isFalse(valid(withOutcome({ segments: pass.segments })))
+    assert.isFalse(valid(withOutcome({ segments: [{ applicability: 1, adherence: 0.9, disputed: "Passed" }] })))
+    assert.isFalse(valid({ ...original, threshold: [0.8, 0.5] }))
+    assert.isFalse(valid(withOutcome({ threshold, ...pass })))
     assert.isFalse(valid(withOutcome(fail)))
     assert.isFalse(valid(withOutcome({ _tag: "Assessed", assessment: pass })))
     assert.isFalse(valid(withOutcome({ _tag: "Excluded", by: "path" })))
     assert.isFalse(valid(withOutcome({ _tag: "Incomplete", reason: { _tag: "BudgetExhausted" } })))
-    assert.isFalse(valid({ model: "openrouter/vendor/example", traits: { "traits/example.md": digest }, files: {} }))
+    assert.isFalse(
+      valid({ model: "openrouter/vendor/example", threshold, traits: { "traits/example.md": digest }, files: {} })
+    )
   })
 
   it.effect("keeps only current files and referenced trait versions", () =>
@@ -112,6 +117,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitsSt
       const run = yield* pipe(
         {
           model: "openrouter/vendor/example",
+          threshold,
           traits: [{ ...example, digest: changed }],
           files: { [file]: { digest, traits: { example: { _tag: "Assessed", assessment: encodedFail } } } }
         },
@@ -119,18 +125,22 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitsSt
       )
       const resolved = run.traits[0]
       assert.isDefined(resolved)
-      assert.isUndefined(TraitsState.lookup(state, run.model)(file, state.files[file]!.digest, resolved))
+      assert.isUndefined(TraitsState.lookup(state, run.model, run.threshold)(file, state.files[file]!.digest, resolved))
       const next = TraitsState.fromEvaluation(run, state)
-      assert.deepEqual<unknown>(TraitsState.lookup(next, run.model)(file, state.files[file]!.digest, resolved), fail)
-      assert.isUndefined(TraitsState.lookup(next, run.model)(file, resolved.digest, resolved))
+      assert.deepEqual<unknown>(
+        TraitsState.lookup(next, run.model, run.threshold)(file, state.files[file]!.digest, resolved),
+        fail
+      )
+      assert.isUndefined(TraitsState.lookup(next, run.model, run.threshold)(file, resolved.digest, resolved))
       assert.deepEqual<unknown>(next, {
         model: run.model,
+        threshold,
         traits: { example: changed },
         files: { [file]: { digest, traits: { example: fail } } }
       })
       assert.deepEqual<unknown>(
-        TraitsState.fromEvaluation({ model: run.model, traits: [], files: {} }, state),
-        TraitsState.empty(run.model)
+        TraitsState.fromEvaluation({ model: run.model, threshold, traits: [], files: {} }, state),
+        TraitsState.empty(run.model, run.threshold)
       )
       assert.deepEqual<unknown>(state.files[file]?.traits, { example: pass, other: pass })
     })
@@ -142,6 +152,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitsSt
       const run = yield* pipe(
         {
           model: "openrouter/vendor/example",
+          threshold,
           traits: [example, other],
           files: {
             [file]: {

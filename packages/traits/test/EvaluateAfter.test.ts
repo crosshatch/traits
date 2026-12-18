@@ -34,7 +34,7 @@ import * as JsonString from "../util/JsonString.ts"
 import * as Registry from "./Registry.ts"
 import * as TempRepo from "./TempRepo.ts"
 
-const emptyEvaluation = { model: { provider: "openai", model: "example" } as const, traits: [], files: {} }
+const emptyEvaluation = { model: { provider: "openai", model: "example" } as const, threshold, traits: [], files: {} }
 
 const afterServices = Layer.mergeAll(
   NodeServices.layer,
@@ -142,9 +142,10 @@ describe("evaluate --after", () => {
       const snapshot = (applicability: number, adherence = 0.1) =>
         JsonString.stringifyUnknownEffect({
           model: "openai/example",
+          threshold,
           traits: { example: version },
           files: {
-            "file.ts": { digest, traits: { example: { threshold, segments: [{ applicability, adherence }] } } }
+            "file.ts": { digest, traits: { example: { segments: [{ applicability, adherence }] } } }
           }
         })
       const state = yield* snapshot(1)
@@ -247,6 +248,11 @@ describe("evaluate --after", () => {
         const result = yield* run("--after", mode)
         if (inconclusive) {
           assert.strictEqual(result, 0)
+          if (mode === "fix") {
+            assert.deepEqual(output, ["1 inconclusive segment across 1 trait. Use --verbose for details."])
+            const verboseResult = yield* run("--after", mode, "--verbose")
+            assert.strictEqual(verboseResult, 0)
+          }
           assert.include(Array.join(output, "\n"), "example  inconclusive")
           assert.include(Array.join(output, "\n"), mode === "fix" ? "review assertion" : "review subject")
           const edited = yield* fs.exists(path.join(root, "edits"))
@@ -257,6 +263,14 @@ describe("evaluate --after", () => {
         if (mode === "fix") {
           const edits = yield* fs.readFileString(path.join(root, "edits"))
           assert.strictEqual(edits, "x")
+          assert.lengthOf(Array.filter(output, String.includes("file.ts  violation  example")), expected === 1 ? 1 : 0)
+          assert.isTrue(Array.some(messages, String.includes("Running fix agent for 1 violation across 1 file")))
+          if (expected === 1) {
+            output.length = 0
+            const verboseResult = yield* run("--after", mode, "--verbose")
+            assert.strictEqual(verboseResult, 1)
+            assert.lengthOf(Array.filter(output, String.includes("file.ts  violation  example")), 2)
+          }
         } else {
           const source = yield* fs.readFileString(path.join(root, "file.ts"))
           const edited = yield* fs.exists(path.join(root, "edits"))

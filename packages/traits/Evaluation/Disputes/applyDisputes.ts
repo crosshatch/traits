@@ -17,7 +17,7 @@ export const applyDisputes = Effect.fn("Evaluation.applyDisputes")(function* (
       Struct.evolve(file, {
         traits: Record.map((outcome, name) => {
           const apply = (assessment: Assessment.Assessment) => {
-            const result = Assessment.applyDisputes(assessment, disputes, path, name)
+            const result = Assessment.applyDisputes(assessment, before.threshold, disputes, path, name)
             accepted.push(...result.accepted)
             return result.assessment
           }
@@ -40,7 +40,9 @@ export const applyDisputes = Effect.fn("Evaluation.applyDisputes")(function* (
   })
   if (cacheable.length > 0) {
     const store = yield* TraitsState.TraitsStateStore
-    yield* store.update((current) => TraitsState.applyDisputes(current, before.model, cacheable).state)
+    yield* store.update(
+      (current) => TraitsState.applyDisputes(current, before.model, cacheable, before.threshold).state
+    )
   }
   return { evaluation, accepted }
 })

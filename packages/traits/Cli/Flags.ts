@@ -44,3 +44,8 @@ export const dotenv = Flag.String("dotenv").pipe(
   ),
   optional
 )
+
+export const verbose = Flag.Boolean("verbose").pipe(
+  Flag.withDefault(false),
+  Flag.withDescription("Show detailed output.")
+)

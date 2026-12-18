@@ -78,6 +78,7 @@ describe("reporting", () => {
       const run = yield* pipe(
         {
           model: "openai/example",
+          threshold,
           traits: [{ ...example, trait: { ...example.trait, subject: "Callbacks" } }],
           files: {
             "first.ts": {
@@ -86,7 +87,6 @@ describe("reporting", () => {
                 example: {
                   _tag: "Assessed",
                   assessment: {
-                    threshold,
                     segments: [
                       { location: "1:1-2:1", applicability: 0.46, adherence: 0.1 },
                       { location: "2:5-3:1", applicability: 0.49, adherence: 0.2 },
@@ -101,7 +101,7 @@ describe("reporting", () => {
               traits: {
                 example: {
                   _tag: "Assessed",
-                  assessment: { threshold, segments: [{ applicability: 0.95, adherence: 0.45 }] }
+                  assessment: { segments: [{ applicability: 0.95, adherence: 0.45 }] }
                 }
               }
             }
@@ -159,6 +159,7 @@ describe("reporting", () => {
       const run = yield* pipe(
         {
           model: "openai/example",
+          threshold,
           traits: [example, other],
           files: {
             "clean.ts": {
@@ -167,7 +168,6 @@ describe("reporting", () => {
                 example: {
                   _tag: "Assessed",
                   assessment: {
-                    threshold,
                     segments: [
                       { applicability: 1, adherence: 0.9 },
                       { applicability: 0.1, adherence: 0.1 }
@@ -190,6 +190,7 @@ describe("reporting", () => {
       const run = yield* pipe(
         {
           model: "openai/example",
+          threshold,
           traits: [example, other],
           files: {
             "clean.ts": { digest, traits: { example: excluded, other: excluded } },
@@ -199,7 +200,6 @@ describe("reporting", () => {
                 example: {
                   _tag: "Assessed",
                   assessment: {
-                    threshold,
                     segments: [
                       { applicability: 1, adherence: 0.2 },
                       { location: "2:5-3:1", applicability: 1, adherence: 0.44 },
@@ -207,7 +207,7 @@ describe("reporting", () => {
                     ]
                   }
                 },
-                other: { _tag: "Assessed", assessment: { threshold, segments: [{ applicability: 1, adherence: 0.7 }] } }
+                other: { _tag: "Assessed", assessment: { segments: [{ applicability: 1, adherence: 0.7 }] } }
               }
             }
           }
@@ -242,6 +242,7 @@ describe("reporting", () => {
       const run = yield* pipe(
         {
           model: "openai/example",
+          threshold,
           traits: [example, other],
           files: {
             "a.ts": { digest, traits: { example: { _tag: "Incomplete", reason }, other: excluded } },
@@ -251,7 +252,7 @@ describe("reporting", () => {
                 example: {
                   _tag: "Incomplete",
                   reason,
-                  partial: { threshold, segments: [{ location: "2:5-3:1", applicability: 1, adherence: 0.1 }] }
+                  partial: { segments: [{ location: "2:5-3:1", applicability: 1, adherence: 0.1 }] }
                 }
               }
             }
