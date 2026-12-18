@@ -5,6 +5,8 @@ export type IncompleteReason = typeof IncompleteReason.Type
 export const IncompleteReason = S.TaggedUnion({
   BudgetExhausted: {},
   ModelUnavailable: {},
+  ModelRateLimited: {},
+  RequestRejected: {},
   ModelTimeout: {},
   InvalidModelResponse: {},
   PreludeFailed: {}

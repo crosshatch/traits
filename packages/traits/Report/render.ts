@@ -7,6 +7,10 @@ import type { Report } from "./Report.ts"
 const messages: Record<IncompleteReason["_tag"], string> = {
   BudgetExhausted: "The evaluation budget was exhausted.",
   ModelUnavailable: "The decision model is unavailable.",
+  ModelRateLimited:
+    "The decision model's provider is limiting the rate of requests. Lower concurrency in traits.json if this persists.",
+  RequestRejected:
+    "The decision model's provider rejected the request, and will again until the file or the configured model changes.",
   ModelTimeout: "The decision model timed out.",
   InvalidModelResponse: "The decision model returned an invalid response.",
   PreludeFailed: "The agent could not complete the trait prelude."

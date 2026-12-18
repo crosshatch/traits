@@ -1,4 +1,4 @@
-import { Array, Effect, flow, Record, Result, Schema as S, Stream } from "effect"
+import { Array, Effect, Option, Record, Ref, Result, Schema as S, Stream } from "effect"
 
 import { CurrentBudget } from "../Budget/index.ts"
 import { decideCompliance } from "../Decisions/Compliance/decideCompliance.ts"
@@ -12,6 +12,7 @@ import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import * as TraitsLock from "../TraitsLock/index.ts"
 import { chunksByWeight } from "../util/chunksByWeight.ts"
 import * as Digest from "../util/Digest.ts"
+import { DecisionModelError } from "./DecisionModelError.ts"
 import type { Evaluation } from "./Evaluation.ts"
 import { makeExclusionCheck } from "./makeExclusionCheck.ts"
 import * as SegmentResult from "./SegmentResult.ts"
@@ -78,6 +79,7 @@ export const evaluate = Effect.gen(function* () {
       : []
   })
 
+  const rejection = yield* Ref.make(Option.none<DecisionModelError>())
   const results = yield* Effect.forEach(
     packs,
     Effect.fnUntraced(function* (pack) {
@@ -86,6 +88,10 @@ export const evaluate = Effect.gen(function* () {
       const remaining = yield* budget.remaining
       if (remaining <= 0) {
         return unassessed(SegmentResult.budgetExhausted)
+      }
+      const rejected = yield* Ref.get(rejection)
+      if (Option.isSome(rejected)) {
+        return unassessed(SegmentResult.unavailable)
       }
       return yield* decideCompliance(pack).pipe(
         Effect.tap((assessed) => budget.charge(assessed.spend.cost)),
@@ -108,7 +114,16 @@ export const evaluate = Effect.gen(function* () {
             { concurrency: "unbounded" }
           )
         ),
-        Effect.catchTag("AiError", flow(SegmentResult.fromAiError, unassessed, Effect.succeed))
+        Effect.catchTags({
+          AiError: Effect.fnUntraced(function* (error) {
+            const rejected = DecisionModelError.fromAiError(error, config.models.decision)
+            if (rejected !== undefined) {
+              yield* Ref.set(rejection, Option.some(rejected))
+            }
+            const result = SegmentResult.fromAiError(error)
+            return unassessed(result)
+          })
+        })
       )
     }),
     { concurrency: config.concurrency }
@@ -131,5 +146,9 @@ export const evaluate = Effect.gen(function* () {
   })
   const evaluation = { traits: selected, files: Record.fromEntries(evaluated) } satisfies Evaluation
   yield* store.update((current) => TraitsLock.merge(current, evaluation))
+  const rejected = yield* Ref.get(rejection)
+  if (Option.isSome(rejected)) {
+    return yield* rejected.value
+  }
   return evaluation
 }).pipe(Effect.withSpan("Evaluation.evaluate"))

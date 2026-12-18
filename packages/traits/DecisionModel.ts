@@ -32,16 +32,25 @@ const credentials: <K extends string>(names: Record<K, string>) => Effect.Effect
     return Record.getSuccesses(found)
   })
 
+/** The environment variables each provider's credentials are read from. */
+export const variables = {
+  openai: { apiKey: "OPENAI_API_KEY" },
+  openrouter: { apiKey: "OPENROUTER_API_KEY" },
+  cloudflare: { accountId: "CLOUDFLARE_ACCOUNT_ID", apiKey: "CLOUDFLARE_API_TOKEN" }
+} satisfies Record<ModelConfig["decision"]["provider"], Record<string, string>>
+
+const gatewayId = Effect.option(Config.NonEmptyString("CLOUDFLARE_AI_GATEWAY_ID"))
+
 const layers = {
   openai: (model: string) =>
-    credentials({ apiKey: "OPENAI_API_KEY" }).pipe(
+    credentials(variables.openai).pipe(
       Effect.map(({ apiKey }) =>
         OpenAiDecisionModel.layer({ model }).pipe(Layer.provide(OpenAiClient.layer({ apiKey: Redacted.make(apiKey) })))
       ),
       Layer.unwrap
     ),
   openrouter: (model: string) =>
-    credentials({ apiKey: "OPENROUTER_API_KEY" }).pipe(
+    credentials(variables.openrouter).pipe(
       Effect.map(({ apiKey }) =>
         OpenRouterDecisionModel.layer({ model }).pipe(
           Layer.provide(OpenRouterClient.layer({ apiKey: Redacted.make(apiKey) }))
@@ -50,13 +59,7 @@ const layers = {
       Layer.unwrap
     ),
   cloudflare: (model: string) =>
-    Effect.all(
-      [
-        credentials({ accountId: "CLOUDFLARE_ACCOUNT_ID", apiKey: "CLOUDFLARE_API_TOKEN" }),
-        Effect.option(Config.NonEmptyString("CLOUDFLARE_AI_GATEWAY_ID"))
-      ],
-      { concurrency: "unbounded" }
-    ).pipe(
+    Effect.all([credentials(variables.cloudflare), gatewayId], { concurrency: "unbounded" }).pipe(
       Effect.map(([{ accountId, apiKey }, gatewayId]) =>
         CloudflareDecisionModel.layer({ model }).pipe(
           Layer.provide(

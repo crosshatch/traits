@@ -1,4 +1,5 @@
 export * from "./Assessment.ts"
+export * from "./DecisionModelError.ts"
 export * from "./evaluate.ts"
 export * from "./Evaluation.ts"
 export * from "./FileEvaluation.ts"

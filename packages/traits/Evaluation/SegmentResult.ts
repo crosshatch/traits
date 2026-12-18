@@ -1,4 +1,4 @@
-import { Effect, Result } from "effect"
+import { Effect, Match, Result } from "effect"
 import type { AiError } from "effect/ai"
 
 import * as ComplianceDecision from "../Decisions/Compliance/ComplianceDecision.ts"
@@ -16,10 +16,23 @@ export const invalid: SegmentResult = Result.fail(IncompleteReason.cases.Invalid
 /** Nothing was asked, because the budget had run out. */
 export const budgetExhausted: SegmentResult = Result.fail(IncompleteReason.cases.BudgetExhausted.make({}))
 
-export const fromAiError = (error: AiError.AiError): SegmentResult =>
-  error.reason._tag === "InvalidResponseError" || error.reason._tag === "InvalidOutputError"
-    ? invalid
-    : Result.fail(IncompleteReason.cases.ModelUnavailable.make({}))
+/** Nothing could be asked, or the provider gave no answer. */
+export const unavailable: SegmentResult = Result.fail(IncompleteReason.cases.ModelUnavailable.make({}))
+
+const rejected: SegmentResult = Result.fail(IncompleteReason.cases.RequestRejected.make({}))
+
+export const fromAiError = ({ reason }: AiError.AiError): SegmentResult =>
+  Match.value(reason).pipe(
+    Match.tags({
+      InvalidResponseError: () => invalid,
+      InvalidOutputError: () => invalid,
+      RateLimitError: () => Result.fail(IncompleteReason.cases.ModelRateLimited.make({})),
+      InvalidRequestError: () => rejected,
+      InvalidUserInputError: () => rejected,
+      ContentPolicyError: () => rejected
+    }),
+    Match.orElse(() => unavailable)
+  )
 
 /** Reads the model's answer about a segment. Adherence is kept only when the trait applies at the threshold. */
 export const fromOutcome = Effect.fnUntraced(

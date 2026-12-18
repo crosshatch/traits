@@ -170,6 +170,25 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         files: {}
       })
 
+      const unfunded = yield* evaluate(
+        1,
+        Effect.fail(
+          AiError.make({
+            module: "Test",
+            method: "decide",
+            reason: AiError.UnknownError.make({
+              description: "Insufficient credits.",
+              http: { response: { status: 402, headers: {} } }
+            })
+          })
+        )
+      ).pipe(Effect.flip)
+      assert.strictEqual(unfunded._tag, "DecisionModelError")
+      assert.include(unfunded.message, "OPENAI_API_KEY")
+      assert.include(unfunded.message, "openai said: Insufficient credits.")
+      const untouched = yield* Ref.get(saved)
+      assert.deepEqual(untouched, recorded)
+
       const exhausted = yield* evaluate(undefined, violating)
       assert.deepEqual<unknown>(exhausted.files["a.ts"]?.traits, {
         example: { _tag: "Incomplete", reason: { _tag: "BudgetExhausted" } }
