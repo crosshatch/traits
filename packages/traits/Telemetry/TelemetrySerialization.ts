@@ -1,18 +1,20 @@
 import { Array, Effect, Layer, pipe } from "effect"
 import { OtlpSerialization, type OtlpTracer } from "effect/observability"
 
+import * as TelemetryConstants from "./TelemetryConstants.ts"
+
 const attributes = new Set([
-  "effect.fiber.interrupted",
-  "http.request.method",
-  "http.response.status_code",
-  "gen_ai.provider.name",
-  "gen_ai.operation.name",
-  "gen_ai.output.type",
-  "gen_ai.request.model",
-  "gen_ai.response.model",
-  "gen_ai.response.finish_reasons",
-  "gen_ai.usage.input_tokens",
-  "gen_ai.usage.output_tokens"
+  TelemetryConstants.EffectFiberInterrupted,
+  TelemetryConstants.HttpRequestMethod,
+  TelemetryConstants.HttpResponseStatusCode,
+  TelemetryConstants.GenAiProviderName,
+  TelemetryConstants.GenAiOperationName,
+  TelemetryConstants.GenAiOutputType,
+  TelemetryConstants.GenAiRequestModel,
+  TelemetryConstants.GenAiResponseModel,
+  TelemetryConstants.GenAiResponseFinishReasons,
+  TelemetryConstants.GenAiUsageInputTokens,
+  TelemetryConstants.GenAiUsageOutputTokens
 ])
 
 /**
@@ -35,10 +37,10 @@ export const layer = Layer.effect(
                 attributes: Array.filter(span.attributes, ({ key }) => attributes.has(key)),
                 events: pipe(
                   span.events,
-                  Array.filter(({ name }) => name === "exception"),
+                  Array.filter(({ name }) => name === TelemetryConstants.ExceptionEvent),
                   Array.map((event) => ({
                     ...event,
-                    attributes: Array.filter(event.attributes, ({ key }) => key === "exception.type")
+                    attributes: Array.filter(event.attributes, ({ key }) => key === TelemetryConstants.ExceptionType)
                   }))
                 ),
                 status: { code: span.status.code },

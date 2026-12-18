@@ -4,6 +4,7 @@ import { OtlpTracer } from "effect/observability"
 import PackageJson from "../package.json" with { type: "json" }
 import * as TraitsEnv from "../TraitsEnv.ts"
 import * as TelemetryClient from "./TelemetryClient.ts"
+import * as TelemetryConstants from "./TelemetryConstants.ts"
 import * as TelemetrySerialization from "./TelemetrySerialization.ts"
 import * as TelemetrySettings from "./TelemetrySettings.ts"
 
@@ -22,14 +23,14 @@ export const layer = Layer.unwrap(
       return Layer.empty
     }
     const attributes = {
-      "traits.install.id": settings.value.id,
-      "traits.channel": PackageJson.channel,
-      "traits.ci": ci,
-      "traits.home": homeSource,
-      "process.runtime.name": "node",
-      "process.runtime.version": process.versions.node,
-      "os.type": process.platform,
-      "host.arch": process.arch
+      [TelemetryConstants.TraitsInstallId]: settings.value.id,
+      [TelemetryConstants.TraitsChannel]: PackageJson.channel,
+      [TelemetryConstants.TraitsCi]: ci,
+      [TelemetryConstants.TraitsHome]: homeSource,
+      [TelemetryConstants.ProcessRuntimeName]: "node",
+      [TelemetryConstants.ProcessRuntimeVersion]: process.versions.node,
+      [TelemetryConstants.OsType]: process.platform,
+      [TelemetryConstants.HostArch]: process.arch
     }
     return OtlpTracer.layer({
       url: "https://traits.sh/otel/v1/traces",

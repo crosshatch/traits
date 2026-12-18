@@ -2,6 +2,7 @@ import { Array, Effect, Record, type Schema as S } from "effect"
 import { Decision, DecisionModel } from "effect/ai"
 
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
+import { TelemetryConstants } from "../Telemetry/index.ts"
 import { chunksByWeight } from "../util/chunksByWeight.ts"
 import * as JsonString from "../util/JsonString.ts"
 import { DecisionPolicy } from "./DecisionPolicy.ts"
@@ -82,10 +83,10 @@ export const decideBatched = Effect.fn("Decisions.decideBatched")(function* <
   ) as Decision.Outcomes<Decisions>
   const spend = Array.reduce(answered, DecisionSpend.empty, (total, part) => DecisionSpend.add(total, part.spend))
   yield* Effect.annotateCurrentSpan({
-    "decisions.count": Record.size(options.decisions),
-    "decisions.requests": spend.requests,
-    "decisions.input_tokens": spend.inputTokens,
-    "decisions.cost": spend.cost
+    [TelemetryConstants.DecisionsCount]: Record.size(options.decisions),
+    [TelemetryConstants.DecisionsRequests]: spend.requests,
+    [TelemetryConstants.DecisionsInputTokens]: spend.inputTokens,
+    [TelemetryConstants.DecisionsCost]: spend.cost
   })
   return { outcomes, spend }
 })
