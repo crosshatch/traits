@@ -2,5 +2,6 @@
 "traits": patch
 ---
 
-`traits list` prints the traits and the files that `traits evaluate` would check
-against them, each as a file tree, without asking the model anything.
+`traits list traits` shows selected trait definitions and `traits list files`
+shows files selected for evaluation. Each command prints a tree without calling
+the model.

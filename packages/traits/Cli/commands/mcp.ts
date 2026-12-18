@@ -9,6 +9,7 @@ import * as EnvFile from "../EnvFile.ts"
 import { dotenv } from "../Flags.ts"
 
 export const mcp = Command.make("mcp", { dotenv }).pipe(
+  Command.withShortDescription("Start the Traits MCP server over stdio."),
   Command.withDescription(
     "Runs the Traits MCP server over standard input and output, for an agent to check files against traits."
   ),

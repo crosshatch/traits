@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "tasks": "node tasks/main.ts",
+    "traits": "traits",
     "changeset": "changeset",
     "format": "vp fmt .",
     "prepare": "effect-tsgo patch --oxlint",

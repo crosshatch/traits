@@ -3,5 +3,6 @@
   "models": {
     "decision": "openrouter/~typesafe/jev-latest"
   },
-  "agent": "claude"
+  "agent": "claude",
+  "exclude": ["packages/traits/CHANGELOG.md"]
 }
