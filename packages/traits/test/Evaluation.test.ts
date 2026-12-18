@@ -7,6 +7,7 @@ import { Digest as CryptoDigest } from "effect/crypto"
 import { Agent, AgentError } from "../Agent/Agent.ts"
 import * as Assessment from "../Assessment/index.ts"
 import * as Budget from "../Budget/index.ts"
+import { type Check, CheckProgress } from "../Evaluation/CheckProgress.ts"
 import { segmentResultFromOutcome } from "../Evaluation/Compliance/segmentResultFromOutcome.ts"
 import * as Evaluation from "../Evaluation/index.ts"
 import * as SegmentResult from "../EvaluationResult/SegmentResult.ts"
@@ -276,7 +277,34 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       )
       assert.isEmpty(prompts)
       for (const round of [1, 2]) {
-        const { files } = yield* evaluate(1)
+        const active = new Set<Check>()
+        const packs: Array<number> = []
+        let total = 0
+        let done = 0
+        let skipped = 0
+        const { files } = yield* evaluate(1).pipe(
+          Effect.provideService(CheckProgress, {
+            planned: (count) => {
+              total = count
+            },
+            start: (checks) => {
+              assert.strictEqual(total, round === 1 ? 15 : 10)
+              packs.push(checks.length)
+              for (const check of checks) active.add(check)
+            },
+            finish: (checks) => {
+              for (const check of checks) assert.isTrue(active.delete(check))
+              done += checks.length
+            },
+            skip: (count) => {
+              skipped += count
+            }
+          })
+        )
+        assert.deepEqual(packs, round === 1 ? [8, 2] : [4, 1])
+        assert.strictEqual(skipped, 5)
+        assert.strictEqual(done + skipped, total)
+        assert.strictEqual(active.size, 0)
         const outcomes = files[input.path]?.traits
         assert.strictEqual(outcomes?.dynamic?._tag, "Assessed")
         assert.strictEqual(outcomes?.plain?._tag, "Assessed")

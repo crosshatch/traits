@@ -3,6 +3,7 @@ import { Array, Effect, pipe, Record, Schema as S } from "effect"
 import { Agent, AgentError } from "./Agent/Agent.ts"
 import * as SegmentAssessment from "./Assessment/SegmentAssessment.ts"
 import * as Display from "./Cli/Display.ts"
+import * as Progress from "./Cli/Progress.ts"
 import * as Evaluation from "./Evaluation/index.ts"
 import * as TraitEvaluation from "./EvaluationResult/TraitEvaluation.ts"
 import type * as Report from "./Report/index.ts"
@@ -79,7 +80,7 @@ export const run = Effect.fn("Refinement.run")(function* (report: Report.Report,
     return undefined
   }
   yield* Display.diagnostic(`Verifying refinements (${formatCount(revised, "trait")} revised)…`)
-  const evaluation = yield* Evaluation.evaluateFromFs()
+  const evaluation = yield* Evaluation.evaluateFromFs().pipe(Progress.checks)
   let resolved = 0
   let violations = 0
   let unverified = 0

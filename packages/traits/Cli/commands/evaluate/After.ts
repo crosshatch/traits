@@ -7,6 +7,7 @@ import * as Report from "../../../Report/index.ts"
 import * as Review from "../../../Review/index.ts"
 import { formatCount } from "../../../util/formatCount.ts"
 import * as Display from "../../Display.ts"
+import * as Progress from "../../Progress.ts"
 import { IncompleteEvaluation } from "./IncompleteEvaluation.ts"
 import { printReport } from "./printReport.ts"
 
@@ -20,7 +21,7 @@ export const run = Effect.fn("Cli.evaluate.after")(function* (
   }: { readonly verbose?: boolean; readonly fixInconclusives?: boolean } = {}
 ) {
   const { violations, files } = Report.counts(report)
-  if (violations === 0) return { evaluation: before, report, deferredDisputes: undefined }
+  if (violations === 0) return { evaluation: before, report, deferredDisputes: undefined, definitions: undefined }
   const numbered = Report.withFindingIds(report)
   const agent = yield* Agent
   const prompt = yield* Review.toPrompt(numbered, mode)
@@ -55,6 +56,7 @@ export const run = Effect.fn("Cli.evaluate.after")(function* (
     mode === "fix"
       ? yield* Evaluation.verifyFixes(before, disputes).pipe(
           Evaluation.fromFs,
+          Progress.checks,
           Effect.tapError(() =>
             Result.isFailure(extraction) ? Display.diagnostic(extraction.failure.message) : Effect.void
           )
@@ -63,9 +65,10 @@ export const run = Effect.fn("Cli.evaluate.after")(function* (
   const after = Report.fromEvaluation(evaluation)
   const comparison = Comparison.make(report, after, accepted)
   const defer = fixInconclusives && !verbose && after?.inconclusive !== undefined
-  if (!defer && Result.isSuccess(extraction) && (mode === "fix" || comparison.disputed > 0)) {
-    yield* printReport(after, verbose, accepted)
-  }
+  const definitions =
+    !defer && Result.isSuccess(extraction) && (mode === "fix" || comparison.disputed > 0)
+      ? yield* printReport(after, verbose, accepted)
+      : undefined
   const showSuccess = after === undefined && mode === "fix" && Result.isSuccess(extraction)
   yield* Display.diagnostic(Comparison.render(comparison, mode), !showSuccess)
   if (Result.isFailure(extraction)) return yield* extraction.failure
@@ -73,5 +76,5 @@ export const run = Effect.fn("Cli.evaluate.after")(function* (
     const display = yield* Display.stdout
     yield* Display.log(Display.style(display, "green", "No violations remain."), true)
   }
-  return { evaluation, report: after, deferredDisputes: defer ? accepted : undefined }
+  return { evaluation, report: after, definitions, deferredDisputes: defer ? accepted : undefined }
 })

@@ -1,4 +1,4 @@
-import { Effect, Layer, Option, Ref, Runtime, Schema as S } from "effect"
+import { Console, Effect, Layer, Option, Ref, Result, Runtime, Schema as S } from "effect"
 import { CliError, Command } from "effect/cli"
 
 import { AgentSpawned } from "../../../Agent/Agent.ts"
@@ -18,6 +18,7 @@ import * as Mutex from "../../../util/Mutex.ts"
 import * as Display from "../../Display.ts"
 import * as EnvFile from "../../EnvFile.ts"
 import { after, base, budget, dotenv, fixInconclusives, fixViolations, loop, verbose } from "../../Flags.ts"
+import * as Progress from "../../Progress.ts"
 import * as After from "./After.ts"
 import { IncompleteEvaluation } from "./IncompleteEvaluation.ts"
 import { printReport } from "./printReport.ts"
@@ -68,34 +69,39 @@ export const evaluate = Command.make("evaluate", {
           const prefix = Display.styleStderr("yellowBright", "Warning:")
           yield* Display.diagnostic(`${prefix} ${notice.value}\n`)
         }
-        let before = yield* Evaluation.evaluateFromFs()
+        let before = yield* Evaluation.evaluateFromFs().pipe(Progress.checks)
         const initial = Report.fromEvaluation(before)
         if (initial === undefined) return
         let report: Report.Report = initial
         const fixSource = args.fixViolations && Report.hasViolations(report)
         const refine = args.fixInconclusives && report.inconclusive !== undefined
-        if (args.verbose || (!fixSource && !refine)) yield* printReport(report, args.verbose)
         const mode = args.fixViolations ? "fix" : args.after
+        // Only the last report gets a glossary, even when a later step fails.
+        let definitions = ""
+        yield* Effect.addFinalizer(() => (definitions === "" ? Effect.void : Console.log(`${definitions}\n`)))
+        if (args.verbose || (!fixSource && !refine)) definitions = yield* printReport(report, args.verbose)
         for (let pass = 1; ; pass++) {
           const result =
             mode === undefined
-              ? { evaluation: before, report, deferredDisputes: undefined }
+              ? { evaluation: before, report, deferredDisputes: undefined, definitions: undefined }
               : yield* After.run(mode, before, report, args)
+          definitions = result.definitions ?? definitions
           let verified = result.evaluation
           let remaining: Report.Report | undefined = result.report
           let added = 0
           if (args.fixInconclusives && remaining?.inconclusive !== undefined) {
             const previous = remaining
-            const revised = yield* Refinement.run(previous, args.verbose).pipe(
-              Effect.tapError(() =>
-                args.verbose ? Effect.void : printReport(previous, false, result.deferredDisputes)
-              )
-            )
+            const refinement = yield* Effect.result(Refinement.run(previous, args.verbose))
+            if (Result.isFailure(refinement)) {
+              if (!args.verbose) definitions = yield* printReport(previous, false, result.deferredDisputes)
+              return yield* refinement.failure
+            }
+            const revised = refinement.success
             if (revised !== undefined) {
               verified = revised
               remaining = Report.fromEvaluation(revised)
             }
-            yield* printReport(remaining, args.verbose, result.deferredDisputes, true)
+            definitions = yield* printReport(remaining, args.verbose, result.deferredDisputes, true)
             if (remaining === undefined) {
               const display = yield* Display.stdout
               yield* Display.log(Display.style(display, "green", "No findings remain."), true)
@@ -131,6 +137,7 @@ export const evaluate = Command.make("evaluate", {
           return
         }
       },
+      Effect.scoped,
       (effect, { verbose }) =>
         Effect.ensuring(
           effect,

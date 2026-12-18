@@ -10,6 +10,7 @@ import * as Input from "../Input/index.ts"
 import * as GlobPatterns from "../schema/GlobPatterns.ts"
 import * as Location from "../schema/Location.ts"
 import * as RegexPatterns from "../schema/RegexPatterns.ts"
+import type { WorkspacePath } from "../schema/WorkspacePath.ts"
 import * as Segment from "../Segmentation/Segment.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
@@ -18,6 +19,7 @@ import { CurrentTraitsConfig, type DecisionModel, sameDecisionModel } from "../T
 import * as TraitsState from "../TraitsState/index.ts"
 import { chunksByWeight } from "../util/chunksByWeight.ts"
 import * as Digest from "../util/Digest.ts"
+import { CheckProgress } from "./CheckProgress.ts"
 import { makeOverrideLookup } from "./Disputes/makeOverrideLookup.ts"
 import { evaluatePack } from "./evaluatePack.ts"
 import * as PreparedTrait from "./PreparedTrait.ts"
@@ -63,49 +65,63 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* (previousRevi
 
   const rejection = yield* Ref.make(Option.none<DecisionModelError>())
   const paths = yield* inputResolver.paths
-  const files = yield* Effect.forEach(
-    paths,
-    Effect.fnUntraced(function* (path) {
-      const evaluations: Record<string, TraitEvaluation.TraitEvaluation> = {}
-      const matched: typeof assessable = []
-      for (const candidate of assessable) {
-        if (candidate.matchesPath(path)) {
-          matched.push(candidate)
-        } else {
-          evaluations[candidate.resolved.trait.name] = Excluded.make({ by: "path" })
-        }
+  const progress = yield* CheckProgress
+  const plan = Effect.fnUntraced(function* (path: WorkspacePath) {
+    const evaluations: Record<string, TraitEvaluation.TraitEvaluation> = {}
+    const matched: typeof assessable = []
+    for (const candidate of assessable) {
+      if (candidate.matchesPath(path)) {
+        matched.push(candidate)
+      } else {
+        evaluations[candidate.resolved.trait.name] = Excluded.make({ by: "path" })
       }
-      if (!Array.isArrayNonEmpty(matched)) {
-        return Result.failVoid
+    }
+    if (!Array.isArrayNonEmpty(matched)) {
+      return { count: 0, run: Effect.succeed(Result.failVoid) }
+    }
+    const input = yield* inputResolver.read(path)
+    const digest = yield* pipe(input.content, Digest.digest(S.String))
+    const pending: Array<{
+      readonly trait: Trait.ResolvedTrait["trait"]
+      readonly previous: ReturnType<Review["lookup"]>
+    }> = []
+    for (const { resolved, matchesContent } of matched) {
+      if (!matchesContent(input.content)) {
+        evaluations[resolved.trait.name] = Excluded.make({ by: "content" })
+        continue
       }
-      const input = yield* inputResolver.read(path)
-      const digest = yield* pipe(input.content, Digest.digest(S.String))
-      const pending: Array<{
-        readonly trait: Trait.ResolvedTrait["trait"]
-        readonly previous: ReturnType<Review["lookup"]>
-      }> = []
-      for (const { resolved, matchesContent } of matched) {
-        if (!matchesContent(input.content)) {
-          evaluations[resolved.trait.name] = Excluded.make({ by: "content" })
-          continue
-        }
-        const override = review?.lookup(path, digest, resolved, config.threshold)
-        if (override?.complete === true) {
-          review?.accepted.push(...override.accepted)
-          evaluations[resolved.trait.name] = Assessed.make({ assessment: override.assessment })
-          continue
-        }
-        const assessment = cached(path, digest, resolved)
-        if (assessment === undefined) pending.push({ trait: resolved.trait, previous: override })
-        else evaluations[resolved.trait.name] = Assessed.make({ assessment })
+      const override = review?.lookup(path, digest, resolved, config.threshold)
+      if (override?.complete === true) {
+        review?.accepted.push(...override.accepted)
+        evaluations[resolved.trait.name] = Assessed.make({ assessment: override.assessment })
+        continue
       }
-      const segments = Array.isArrayNonEmpty(pending) ? yield* Stream.runCollect(segmenter.segment(input)) : []
+      const assessment = cached(path, digest, resolved)
+      if (assessment === undefined) pending.push({ trait: resolved.trait, previous: override })
+      else evaluations[resolved.trait.name] = Assessed.make({ assessment })
+    }
+    const segments = Array.isArrayNonEmpty(pending) ? yield* Stream.runCollect(segmenter.segment(input)) : []
+    const work = Array.map(pending, ({ trait, previous }) => {
+      const saved =
+        previous === undefined
+          ? undefined
+          : Array.map(segments, (segment) => {
+              const location = Segment.location(segment)
+              return Array.findFirst(previous.assessment.segments, (item) =>
+                Location.equivalence(item.location, location)
+              )
+            })
+      const count = saved === undefined ? segments.length : Array.filter(saved, Option.isNone).length
+      return { trait, previous, saved, count }
+    })
+    const run = Effect.gen(function* () {
       if (Array.isArrayNonEmpty(segments)) {
         const ready: Array<PreparedTrait.PreparedTrait> = []
-        for (const { trait, previous } of pending) {
+        for (const { trait, previous, saved, count } of work) {
           if (trait.prelude !== undefined) {
             const prior = yield* Ref.get(rejection)
             if (Option.isSome(prior)) {
+              progress?.skip(count)
               evaluations[trait.name] = Incomplete.make({
                 reason: IncompleteAssessmentReason.cases.ModelUnavailable.make({}),
                 ...(previous && { partial: previous.assessment })
@@ -115,6 +131,7 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* (previousRevi
           }
           const prepared = yield* Effect.result(PreparedTrait.make(trait, input))
           if (Result.isFailure(prepared)) {
+            progress?.skip(count)
             if (previous !== undefined) review?.accepted.push(...previous.accepted)
             const error = prepared.failure
             if (error._tag === "SchemaError") return yield* error
@@ -132,17 +149,15 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* (previousRevi
             // Retry unfinished segments without asking the model about a disputed finding.
             const results = yield* Effect.forEach(
               segments,
-              Effect.fnUntraced(function* (segment) {
-                const location = Segment.location(segment)
-                const saved = Array.findFirst(previous.assessment.segments, (item) =>
-                  Location.equivalence(item.location, location)
-                )
-                if (Option.isSome(saved)) {
+              Effect.fnUntraced(function* (segment, index) {
+                const existing = saved?.[index]
+                if (existing !== undefined && Option.isSome(existing)) {
+                  const location = Segment.location(segment)
                   const dispute = Array.findFirst(previous.accepted, (item) =>
                     Location.equivalence(item.location, location)
                   )
                   if (Option.isSome(dispute)) review?.accepted.push(dispute.value)
-                  return Result.succeed(saved.value)
+                  return Result.succeed(existing.value)
                 }
                 const [lookup] = yield* evaluatePack({ segments: [segment], traits: [prepared.success] }, rejection)
                 return lookup(trait.name)
@@ -175,9 +190,18 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* (previousRevi
       return Record.isEmptyRecord(evaluations)
         ? Result.failVoid
         : Result.succeed([path, { digest, traits: evaluations }] as const)
-    }),
-    { concurrency: config.concurrency }
-  ).pipe(Effect.map(Array.getSuccesses))
+    })
+    return { count: Array.reduce(work, 0, (total, item) => total + item.count), run }
+  })
+  const options = { concurrency: config.concurrency }
+  // Only an interactive pass needs the full denominator before dispatching the first pack.
+  const plans = progress === undefined ? undefined : yield* Effect.forEach(paths, plan, options)
+  if (plans !== undefined) progress?.planned(Array.reduce(plans, 0, (total, item) => total + item.count))
+  const results =
+    plans === undefined
+      ? yield* Effect.forEach(paths, (path) => plan(path).pipe(Effect.flatMap(({ run }) => run)), options)
+      : yield* Effect.forEach(plans, ({ run }) => run, options)
+  const files = Array.getSuccesses(results)
   const evaluation = {
     model,
     threshold: config.threshold,

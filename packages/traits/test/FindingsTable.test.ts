@@ -19,6 +19,26 @@ describe("findings table", () => {
     ])
   })
 
+  it("defines only the statuses shown, once each and in muted text", () => {
+    const display = { columns: 80, color: true }
+    const uncertain = { status: "inconclusive", trait: "example", location: "a.ts" } as const
+    const text = Table.renderDefinitions([...rows, uncertain, uncertain], display)
+    assert.include(text, "\u001B[2m")
+    assert.deepEqual(String.split(stripVTControlCharacters(text), "\n"), [
+      "  Definitions",
+      "",
+      "  Inconclusive  The model was unsure whether the trait applies",
+      "                or whether the code satisfies it.",
+      "  Disputed      The reviewing agent flagged a false positive.",
+      "                It no longer counts as a violation."
+    ])
+    assert.strictEqual(Table.renderDefinitions([], display), "")
+    assert.strictEqual(
+      Table.renderDefinitions([{ status: "violation", trait: "example", location: "a.ts" }], display),
+      ""
+    )
+  })
+
   it("fits exactly with or without color", () => {
     const plain = Table.render(rows, { columns: 37, color: false })
     const colored = Table.render(rows, { columns: 37, color: true })

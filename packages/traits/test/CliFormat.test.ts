@@ -3,6 +3,7 @@ import { assert, describe, it } from "@effect/vitest"
 import * as DecisionSpend from "../Budget/DecisionSpend.ts"
 import * as Display from "../Cli/Display.ts"
 import * as Progress from "../Cli/Progress.ts"
+import { Offset } from "../schema/Offset.ts"
 
 describe("agent progress", () => {
   it("advances the spinner and keeps long waits readable", () => {
@@ -16,6 +17,31 @@ describe("agent progress", () => {
   it("keeps the elapsed time on one line in narrow panes", () => {
     assert.strictEqual(Progress.frame("Claude Code", 61000, 24), "⠋ Agent · 1m 01s")
     assert.strictEqual(Progress.frame("Claude Code", 61000, 12), "⠋ 1m 01s")
+  })
+})
+
+describe("trait check progress", () => {
+  const input = { path: "src/a.ts", content: "ab\ncd" }
+  const active = new Set([
+    { trait: "first", segment: { input, offsets: { start: Offset.make(3), end: Offset.make(5) } } },
+    { trait: "second", segment: { input } }
+  ])
+
+  it("shows the completed count and a spinner for each active pair", () => {
+    assert.strictEqual(
+      Progress.checkFrame(1, 3, active, 0, 80, 24),
+      "1/3 trait checks\n⠋ first · src/a.ts:2:1-2:3\n⠋ second · src/a.ts"
+    )
+    assert.strictEqual(
+      Progress.checkFrame(1, 3, active, 1, 80, 2),
+      "1/3 trait checks · +1 more\n⠙ first · src/a.ts:2:1-2:3"
+    )
+    assert.strictEqual(Progress.checkFrame(3, 3, new Set(), 2, 80, 24), "3/3 trait checks")
+  })
+
+  it("keeps the counter visible and clips long labels in short, narrow terminals", () => {
+    assert.strictEqual(Progress.checkFrame(1, 3, active, 0, 16, 1), "1/3")
+    assert.strictEqual(Progress.checkFrame(1, 3, active, 0, 16, 2), "1/3\n⠋ firs…:1-2:3")
   })
 })
 

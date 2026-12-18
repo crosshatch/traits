@@ -1,6 +1,6 @@
 import { styleText } from "node:util"
 
-import { Config, Console, Effect, String } from "effect"
+import { Config, Console, Context, Effect, String } from "effect"
 import { TerminalCapabilities } from "effect/cli"
 
 import * as TruthyConfig from "../util/TruthyConfig.ts"
@@ -48,5 +48,11 @@ export const stderr = Effect.gen(function* () {
   return ci || term === "dumb" ? plain : { columns: process.stderr.columns, color: false }
 }).pipe(Effect.orElseSucceed(() => plain))
 
-export const diagnostic = (text: string, endSection = false) =>
-  Effect.flatMap(stderr, (display) => Console.error(format(display, text, endSection)))
+export const clearProgress = Context.Reference("traits/Cli/clearProgress", { defaultValue: () => Effect.void })
+
+export const diagnostic = Effect.fnUntraced(function* (text: string, endSection?: boolean) {
+  const display = yield* stderr
+  const clear = yield* clearProgress
+  yield* clear
+  yield* Console.error(format(display, text, endSection ?? false))
+})

@@ -2,7 +2,10 @@ import { Effect, Number, Option, Struct } from "effect"
 import { Decision } from "effect/ai"
 
 import * as Probability from "../../schema/Probability.ts"
+import type { TraitName } from "../../Trait/index.ts"
 import type { PreparedTrait } from "../PreparedTrait.ts"
+
+export const key = (id: number, name: TraitName) => `${id}:${name}` as const
 
 /** Asks whether one target excerpt abides by the trait. Only the fields the model judges by are sent. */
 export type ComplianceDecision = ReturnType<typeof make>

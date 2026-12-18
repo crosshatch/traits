@@ -66,4 +66,5 @@ export const printReport = Effect.fnUntraced(function* (
     summaryLines.push(`${formatCount(segments, "inconclusive finding")}.`)
   }
   if (summaryLines.length > 0) yield* Display.log(Array.join(summaryLines, "\n"), summarize)
+  return FindingsTable.renderDefinitions(rows, display)
 })

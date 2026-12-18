@@ -1,11 +1,12 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Array, Effect, Layer, pipe, Record, Result, Schema as S, String } from "effect"
+import { Array, Deferred, Effect, Layer, pipe, Record, Result, Schema as S, Stream, String } from "effect"
 import { AiError, Decision, DecisionModel } from "effect/ai"
 
 import * as DecisionSpend from "../Budget/DecisionSpend.ts"
 import * as Budget from "../Budget/index.ts"
-import { decideBatched } from "../Decision/decideBatched.ts"
+import { collectBatches, decideBatched, streamBatches } from "../Decision/decideBatched.ts"
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
+import { type Check, CheckProgress, trackPack } from "../Evaluation/CheckProgress.ts"
 import { decideCompliance } from "../Evaluation/Compliance/decideCompliance.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
 import * as Trait from "../Trait/index.ts"
@@ -180,14 +181,17 @@ describe("decision batching", () => {
   it.effect("asks each decision once, splitting by the question limit and halving rejected requests", () =>
     Effect.gen(function* () {
       const requests: Array<Request> = []
+      const answered: Array<ReadonlyArray<string>> = []
       const names = ["a", "b", "c", "d", "e", "f", "g"]
-      const { outcomes, spend } = yield* decideBatched({
+      const { outcomes, spend } = yield* streamBatches({
         input: S.Struct({ sources: S.Array(S.Struct({ text: S.String })) }),
         value: { sources: [{ text: "c" }] },
         decisions: Record.fromEntries(
           Array.map(names, (name) => [name, Decision.classify({ instructions: name, criteria })])
         )
       }).pipe(
+        Stream.tap(({ outcomes }) => Effect.sync(() => answered.push(Record.keys(outcomes)))),
+        collectBatches,
         Effect.provide(layerModel(requests, 2)),
         Effect.provideService(DecisionPolicy, { ...policy, maxQuestions: 4 })
       )
@@ -201,6 +205,10 @@ describe("decision batching", () => {
       assert.deepEqual(
         Array.map(requests, (request) => request.questions.length),
         [2, 2, 2, 1]
+      )
+      assert.sameDeepMembers(
+        answered,
+        Array.map(requests, (request) => request.questions)
       )
       assert.strictEqual(spend.requests, 4)
       assert.strictEqual(spend.inputTokens, 40)
@@ -216,6 +224,69 @@ describe("decision batching", () => {
         ["c"]
       )
     }).pipe(Effect.provideService(TokenCounter, characterCounter), Effect.provide([Budget.layer(1), config]))
+  )
+
+  it.effect("streams a faster batch before an earlier request completes", () =>
+    Effect.gen(function* () {
+      const release = yield* Deferred.make<void>()
+      const model = yield* DecisionModel.make({
+        decide: Effect.fnUntraced(function* ({ decisions }) {
+          if (decisions.slow !== undefined) yield* Deferred.await(release)
+          return {
+            answers: Record.map(decisions, () => ({
+              _tag: "Classify" as const,
+              label: "compliant",
+              probabilities: { compliant: 1, violation: 0, "not-applicable": 0 }
+            })),
+            usage: { inputTokens: 1, outputTokens: 1 }
+          }
+        })
+      })
+      const question = Decision.classify({ instructions: "test", criteria })
+      const batches = yield* streamBatches({
+        input: S.Struct({}),
+        value: {},
+        decisions: { slow: question, fast: question }
+      }).pipe(
+        Stream.map(({ outcomes }) => Record.keys(outcomes)),
+        Stream.tap(() => Deferred.succeed(release, undefined)),
+        Stream.runCollect,
+        Effect.provideService(DecisionModel.DecisionModel, model),
+        Effect.provideService(DecisionPolicy, { ...policy, maxQuestions: 1 })
+      )
+      assert.deepEqual(batches, [["fast"], ["slow"]])
+    }).pipe(Effect.provide([Budget.layer(1), config]))
+  )
+
+  it.effect("retires answered checks immediately and clears only outstanding checks on failure", () =>
+    Effect.gen(function* () {
+      const active = new Set<Check>()
+      const finished: Array<Array<string>> = []
+      const result = yield* Stream.make({ outcomes: { "0:beta": {}, "0:gamma": {} } }).pipe(
+        Stream.concat(Stream.fail("failed")),
+        trackPack({
+          segments: [{ input: { path: "a.ts", content: "alpha" } }],
+          traits: [{ trait: trait("alpha") }, { trait: trait("beta") }, { trait: trait("gamma") }]
+        }),
+        Stream.tap(() => Effect.sync(() => assert.strictEqual(active.size, 1))),
+        Stream.runDrain,
+        Effect.provideService(CheckProgress, {
+          planned: () => {},
+          skip: () => {},
+          start: (checks) => {
+            for (const check of checks) active.add(check)
+          },
+          finish: (checks) => {
+            for (const check of checks) assert.isTrue(active.delete(check))
+            finished.push(Array.map(checks, (check) => check.trait))
+          }
+        }),
+        Effect.result
+      )
+      assert.isTrue(Result.isFailure(result))
+      assert.deepEqual(finished, [["beta", "gamma"], ["alpha"]])
+      assert.strictEqual(active.size, 0)
+    })
   )
 
   it.effect("asks one question per segment and trait, sharing excerpts without sharing answers", () =>

@@ -23,6 +23,7 @@ import { DisputeReason, IncompleteAssessmentReason } from "../Assessment/index.t
 import * as Budget from "../Budget/index.ts"
 import * as After from "../Cli/commands/evaluate/After.ts"
 import { evaluate } from "../Cli/commands/evaluate/evaluate.ts"
+import { printReport } from "../Cli/commands/evaluate/printReport.ts"
 import * as Refinement from "../Refinement.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
@@ -64,6 +65,28 @@ const report = pipe(
 )
 
 describe("evaluate --after", () => {
+  it.effect("returns definitions separately so a later report can clear them", () =>
+    Effect.gen(function* () {
+      const output: Array<string> = []
+      const accepted = [
+        { path: "file.ts", trait: Trait.TraitName.make("example"), reason: DisputeReason.make("Already encoded.") }
+      ]
+      const findings = yield* report
+      const capture = Effect.provideService(Console.Console, { ...console, log: (line: string) => output.push(line) })
+      const disputed = yield* printReport(undefined, false, accepted).pipe(capture)
+      const violations = yield* printReport(findings, false).pipe(capture)
+      assert.include(disputed, "Disputed")
+      assert.strictEqual(violations, "")
+      assert.isFalse(Array.some(output, String.includes("Definitions")))
+    }).pipe(
+      Effect.provideService(TerminalCapabilities.TerminalCapabilities, {
+        canColor: false,
+        canPrompt: false,
+        canAnimate: false
+      })
+    )
+  )
+
   it("requires nonblank dispute reasons of at most 2000 characters", () => {
     const valid = S.is(DisputeReason)
     assert.isFalse(valid(" "))
@@ -255,7 +278,8 @@ describe("evaluate --after", () => {
           assert.strictEqual(result, 0)
           const expectedOutput = [
             "Status        Trait    Location\ninconclusive  example  file.ts\n",
-            "1 inconclusive finding."
+            "1 inconclusive finding.",
+            "Definitions\n\nInconclusive  The model was unsure whether the trait applies\n              or whether the code satisfies it.\n"
           ]
           assert.deepEqual(output, expectedOutput)
           output.length = 0
@@ -266,6 +290,7 @@ describe("evaluate --after", () => {
           const verboseResult = yield* run(...flags, "--verbose")
           assert.strictEqual(verboseResult, 0)
           assert.include(Array.join(output, "\n"), "inconclusive  example")
+          assert.lengthOf(Array.filter(output, String.includes("Definitions")), 1)
           assert.include(Array.join(output, "\n"), "Subject:")
           assert.include(Array.join(output, "\n"), "Assertion:")
           assert.include(Array.join(output, "\n"), mode === "fix" ? "review assertion" : "review subject")
@@ -307,6 +332,8 @@ describe("evaluate --after", () => {
         const stored = yield* fs.readFileString(path.join(root, "traits.state"))
         const disputed = editedContent === "bad" && expected === 0
         assert.strictEqual(Array.some(output, String.includes("disputed  example  file.ts")), disputed)
+        assert.strictEqual(Array.some(output, String.includes("Definitions")), disputed)
+        assert.strictEqual(Array.some(output, String.includes("It no longer counts as a violation.")), disputed)
         assert.strictEqual(String.includes(stored, "Encoded value"), disputed)
         const summary = mode === "fix" ? "Fixed: 0. Disputed: 1." : "Reported: 1 · Disputed: 1 · Remaining: 0"
         assert.strictEqual(Array.some(messages, String.includes(summary)), disputed)
