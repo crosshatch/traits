@@ -62,6 +62,7 @@ describe("reporting", () => {
   it.effect("reports nothing for a run of passes and exclusions", () =>
     Effect.gen(function* () {
       const run = yield* S.decodeEffect(Evaluation)({
+        evaluator: digest,
         traits: [example, other],
         files: {
           "clean.ts": {
@@ -83,6 +84,7 @@ describe("reporting", () => {
   it.effect("serializes whole-file and localized violations with only the violated traits' guidance", () =>
     Effect.gen(function* () {
       const run = yield* S.decodeEffect(Evaluation)({
+        evaluator: digest,
         traits: [example, other],
         files: {
           "clean.ts": { digest, traits: { example: excluded, other: excluded } },
@@ -127,6 +129,7 @@ describe("reporting", () => {
     Effect.gen(function* () {
       const reason = IncompleteAssessmentReason.cases.BudgetExhausted.make({})
       const run = yield* S.decodeEffect(Evaluation)({
+        evaluator: digest,
         traits: [example, other],
         files: {
           "a.ts": { digest, traits: { example: { _tag: "Incomplete", reason }, other: excluded } },

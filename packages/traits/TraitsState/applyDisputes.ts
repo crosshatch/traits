@@ -3,7 +3,7 @@ import { Record } from "effect"
 import * as Assessment from "../Assessment/Assessment.ts"
 import type { Dispute } from "../Assessment/Dispute.ts"
 import type { Digest } from "../util/Digest.ts"
-import type { TraitsState } from "./TraitsState.ts"
+import { empty, type TraitsState } from "./TraitsState.ts"
 
 /** Merge into the latest state under the store lock. Never recreate a missing or superseded assessment. */
 export const applyDisputes = <
@@ -13,11 +13,13 @@ export const applyDisputes = <
     readonly traitDigest: Digest
   }
 >(
-  state: TraitsState,
+  state: TraitsState | undefined,
+  evaluator: Digest,
   disputes: ReadonlyArray<A>
 ) => {
-  const files = { ...state.files }
   const accepted: Array<A> = []
+  if (state?.evaluator !== evaluator) return { state: state ?? empty(evaluator), accepted }
+  const files = { ...state.files }
   for (const item of disputes) {
     const { dispute, fileDigest, traitDigest } = item
     const { path, trait } = dispute

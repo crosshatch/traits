@@ -16,6 +16,8 @@ export const FileState = S.Struct({
 /** Finished assessments, and the version of each trait they were made against. */
 export type TraitsState = typeof TraitsState.Type
 export const TraitsState = S.Struct({
+  /** Digest of the evaluator that produced this snapshot. */
+  evaluator: Digest,
   /** The digest of each trait, keyed by trait name. */
   traits: S.Record(TraitName, Digest),
   /** Keyed by workspace-relative input path. */
@@ -35,10 +37,13 @@ export const TraitsState = S.Struct({
     })
   )
 
-export const empty: TraitsState = { traits: {}, files: {} }
+export const empty = (evaluator: Digest): TraitsState => ({ evaluator, traits: {}, files: {} })
 
-/** An assessment is current only while the file and the trait both still match their recorded digests. */
-export const lookup =
+/** A changed evaluator invalidates the entire snapshot before any pair is checked. */
+export const lookup = (state: TraitsState | undefined, evaluator: Digest) =>
+  state?.evaluator === evaluator ? lookupAssessment(state) : () => undefined
+
+const lookupAssessment =
   (state: TraitsState) =>
   (path: WorkspacePath, digest: Digest, { trait, digest: version }: ResolvedTrait): Assessment | undefined => {
     // Prelude evidence can change independently of both digests.

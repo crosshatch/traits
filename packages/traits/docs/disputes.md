@@ -27,11 +27,11 @@ that disappears during an incomplete check counts as unverified.
 
 ## How Traits reads agent output
 
-Both modes capture the agent’s stdout for dispute extraction. Traits prints
-one line per accepted dispute, using the same location and trait as the
-original violation. For example, `file.ts:2:5-3:1  disputed  example`.
-The agent’s explanation stays out of the terminal. Diagnostics written to
-stderr remain visible and are excluded from extraction.
+Both modes capture the agent’s stdout for dispute extraction. Traits prints one
+line per accepted dispute, using the same location and trait as the original
+violation. For example, `file.ts:2:5-3:1  disputed  example`. The agent’s
+explanation stays out of the terminal. Diagnostics written to stderr remain
+visible and are excluded from extraction.
 
 The agent should explain each false positive on a separate line of at most 2,000
 characters, including the finding ID and concrete evidence. For example,
@@ -81,6 +81,11 @@ Traits saves the explanation in `disputed` alongside the score in `traits.state`
 for cacheable assessments. Unfinished assessments and traits with preludes are
 not cached.
 
-A dispute applies only while the file and trait digests match the original
-finding. Even an edit elsewhere in the same file invalidates the dispute.
-Changed files and traits are checked normally using the remaining budget.
+A dispute applies only while the file, trait and evaluator digests match the
+original finding. Changing the decision provider, model or threshold invalidates
+saved assessments and disputes. Changing the budget or concurrency preserves
+them. Traits uses the configured model ID, so a change behind the same provider
+alias goes undetected.
+
+Even an edit elsewhere in the same file invalidates the dispute. Changed files
+and traits are checked normally using the remaining budget.

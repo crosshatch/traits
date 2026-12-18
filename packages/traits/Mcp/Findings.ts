@@ -14,6 +14,7 @@ export class Findings extends Context.Service<
   Findings,
   {
     readonly publish: (evaluation: Evaluation) => Report.Report | undefined
+    readonly evaluator: () => Digest | undefined
     readonly resolve: (id: Report.FindingId) => Entry | undefined
     readonly expire: (ids: ReadonlyArray<Report.FindingId>) => void
   }
@@ -21,10 +22,12 @@ export class Findings extends Context.Service<
 
 export const layer = Layer.sync(Findings, () => {
   const current = new Map<Report.FindingId, Entry>()
+  let evaluator: Digest | undefined
   let nextId = 1
   const publish = (evaluation: Evaluation): Report.Report | undefined => {
     const report = Report.fromEvaluation(evaluation)
     current.clear()
+    evaluator = evaluation.evaluator
     if (report === undefined) return
     const versions = new Map(
       Array.map(
@@ -40,7 +43,11 @@ export const layer = Layer.sync(Findings, () => {
           const traitDigest = versions.get(violation.trait)
           if (traitDigest === undefined || source.traits[violation.trait]?._tag !== "Assessed") return violation
           const id = Report.FindingId.make(nextId++)
-          current.set(id, { finding: { path: file.path, violation }, fileDigest: source.digest, traitDigest })
+          current.set(id, {
+            finding: { path: file.path, violation },
+            fileDigest: source.digest,
+            traitDigest
+          })
           return { ...violation, id }
         })
         return { ...file, violations }
@@ -49,6 +56,7 @@ export const layer = Layer.sync(Findings, () => {
   }
   return {
     publish,
+    evaluator: () => evaluator,
     resolve: (id) => current.get(id),
     expire: (ids) => {
       for (const id of ids) current.delete(id)

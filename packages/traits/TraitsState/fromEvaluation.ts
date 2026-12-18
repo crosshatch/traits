@@ -7,13 +7,13 @@ import type { Digest } from "../util/Digest.ts"
 import { type FileState, lookup, type TraitsState } from "./TraitsState.ts"
 
 /** Rebuild the cache from the full evaluation, including cache hits. Only referenced digests survive. */
-export const fromEvaluation = (evaluation: Evaluation, current: TraitsState): TraitsState => {
+export const fromEvaluation = (evaluation: Evaluation, current: TraitsState | undefined): TraitsState => {
   const reusable = new Map<string, ResolvedTrait>()
   for (const resolved of evaluation.traits) {
     if (resolved.trait.prelude === undefined) reusable.set(resolved.trait.name, resolved)
   }
 
-  const cached = lookup(current)
+  const cached = lookup(current, evaluation.evaluator)
   const traits = new Map<TraitName, Digest>()
   const files = new Map<string, FileState>()
   for (const [path, file] of Record.toEntries(evaluation.files)) {
@@ -31,5 +31,5 @@ export const fromEvaluation = (evaluation: Evaluation, current: TraitsState): Tr
       files.set(path, { digest: file.digest, traits: Record.fromEntries(assessments) })
     }
   }
-  return { traits: Record.fromEntries(traits), files: Record.fromEntries(files) }
+  return { evaluator: evaluation.evaluator, traits: Record.fromEntries(traits), files: Record.fromEntries(files) }
 }

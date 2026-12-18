@@ -13,6 +13,7 @@ import PackageJson from "../package.json" with { type: "json" }
 import * as Report from "../Report/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as Trait from "../Trait/index.ts"
+import { TraitsConfig } from "../TraitsConfig/index.ts"
 import * as TraitsState from "../TraitsState/index.ts"
 import * as Hash from "../util/Digest.ts"
 import * as JsonString from "../util/JsonString.ts"
@@ -236,6 +237,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       purpose: "Explain why.",
       assertion: "Check this."
     })
+    const evaluator = yield* S.decodeEffect(TraitsConfig)({ models: { decision: "openai/gpt" } }).pipe(
+      Effect.flatMap(TraitsState.evaluatorDigest)
+    )
     const version = yield* Hash.digest(Trait.Trait)(trait)
     const digest = yield* Hash.digest(S.String)("export {}")
     const statePath = path.join(root, "traits.state")
@@ -243,6 +247,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     const cached = { digest, traits: { example: { threshold: 0.5, segments: [{ adherence: 0.1 }] } } }
     const cache = (files: Array<string>) =>
       JsonString.stringifyUnknownEffect({
+        evaluator,
         traits: { example: version },
         files: Record.fromIterableWith(files, (file) => [file, cached])
       }).pipe(Effect.flatMap((state) => fs.writeFileString(statePath, state)))
@@ -265,6 +270,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         rejected: [1],
         rejectionReasons: { 1: "UnknownOrExpired" }
       })
+      const config = path.join(root, "traits.json")
+      const original = yield* fs.readFileString(config)
+      yield* fs.writeFileString(config, `{"models":{"decision":"openai/other"}}`)
+      const switched = yield* dispute(2)
+      assert.deepEqual(switched.structuredContent, { accepted: [], rejected: [2], rejectionReasons: { 2: "Changed" } })
+      yield* fs.writeFileString(config, original)
       yield* fs.writeFileString(path.join(root, "a.ts"), "changed")
       const changed = yield* dispute(2)
       assert.deepEqual(changed.structuredContent, { accepted: [], rejected: [2], rejectionReasons: { 2: "Changed" } })

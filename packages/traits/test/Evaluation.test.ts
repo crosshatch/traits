@@ -45,7 +45,11 @@ describe("evaluation results", () => {
     for (const path of ["", ".", "..", "./a", "a/../b", "a//b", "a/", "/a", "C:/a", "a\\b"]) {
       assert.isFalse(valid(path))
       assert.isFalse(
-        accepts(Evaluation.Evaluation)({ traits: [], files: { [path]: { digest, traits: { example: excluded } } } })
+        accepts(Evaluation.Evaluation)({
+          evaluator: digest,
+          traits: [],
+          files: { [path]: { digest, traits: { example: excluded } } }
+        })
       )
     }
     assert.isTrue(accepts(Evaluation.FileEvaluation)({ digest, traits: { example: excluded } }))
@@ -136,7 +140,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
           ),
         { concurrency: "unbounded" }
       )
-      const saved = yield* Ref.make(TraitsState.empty)
+      const saved = yield* Ref.make(TraitsState.empty(Digest.Digest.make(digest)))
       const prompts: Array<string> = []
       let generation = 0
       let requests = 0
@@ -231,7 +235,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         { path: "b.ts", content: "other" },
         { path: "c.md", content: "target" }
       ])
-      const saved = yield* Ref.make(TraitsState.empty)
+      const saved = yield* Ref.make(TraitsState.empty(Digest.Digest.make(digest)))
       const config = yield* S.decodeEffect(TraitsConfig.TraitsConfig)({
         models: { decision: "openai/example" },
         concurrency: 1
@@ -247,10 +251,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         },
         usage: { inputTokens: 1, outputTokens: 0 }
       })
-      const evaluate = (budget: number | undefined, answer: typeof unavailable | typeof violating) =>
+      const evaluate = (budget: number | undefined, answer: typeof unavailable | typeof violating, settings = config) =>
         Evaluation.evaluate().pipe(
           Effect.provideService(Agent, { run: () => Effect.die("Unexpected agent call") }),
-          Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
+          Effect.provideService(TraitsConfig.CurrentTraitsConfig, settings),
           Effect.provide([
             Budget.layer(budget),
             DefaultSegmenter.layer,
@@ -277,7 +281,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       assert.deepEqual<unknown>(first.files["b.ts"]?.traits, { example: Excluded.make({ by: "content" }) })
       assert.isUndefined(first.files["c.md"])
       const recorded = yield* Ref.get(saved)
-      assert.deepEqual<unknown>(recorded, TraitsState.empty)
+      assert.deepEqual(recorded, TraitsState.empty(first.evaluator))
 
       const unfunded = yield* evaluate(
         1,
@@ -314,6 +318,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       const target = yield* Digest.digest(S.String)("target")
       const failed = { threshold: 0.5, segments: [{ adherence: 0.1 }] } as const
       const state = yield* S.decodeEffect(TraitsState.TraitsState)({
+        evaluator: assessed.evaluator,
         traits: { example: resolved.digest },
         files: {
           "a.ts": { digest: target, traits: { example: failed } },
@@ -322,7 +327,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         }
       })
       yield* Ref.set(saved, state)
-      const second = yield* evaluate(1, unavailable)
+      const second = yield* evaluate(0, unavailable, { ...config, concurrency: 4 })
       assert.deepEqual<unknown>(second.files["a.ts"]?.traits, {
         example: { _tag: "Assessed", assessment: failed }
       })
@@ -330,27 +335,44 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       assert.isUndefined(second.files["unselected.ts"])
       const snapshot = yield* Ref.get(saved)
       assert.deepEqual<unknown>(snapshot, {
+        evaluator: assessed.evaluator,
         traits: { example: resolved.digest },
         files: { "a.ts": state.files["a.ts"] }
       })
+
+      for (const decision of ["openai/other", "openrouter/example"] as const) {
+        const settings = yield* S.decodeEffect(TraitsConfig.TraitsConfig)({ models: { decision } })
+        yield* Ref.set(saved, snapshot)
+        const changed = yield* evaluate(0, unavailable, settings)
+        assert.notStrictEqual(changed.evaluator, assessed.evaluator)
+        assert.strictEqual(changed.files["a.ts"]?.traits.example?._tag, "Incomplete")
+        assert.deepEqual((yield* Ref.get(saved)).files, {})
+      }
+      yield* Ref.set(saved, snapshot)
+      const rescored = yield* evaluate(1, violating, { ...config, threshold: Threshold.make(0.8) })
+      assert.strictEqual((yield* Ref.get(saved)).files["a.ts"]?.traits[trait.name]?.threshold, 0.8)
+      assert.notStrictEqual(rescored.evaluator, assessed.evaluator)
     })
   )
 
-  it.effect("preserves a newer file or trait assessment saved during confirmation", () =>
+  it.effect("preserves a newer file, trait or evaluator assessment saved during confirmation", () =>
     Effect.gen(function* () {
       const source = WorkspacePath.make("file.ts")
       const name = Trait.TraitName.make("example")
       const assessment = { threshold: 0.5, segments: [{ adherence: 0.1 }] } as const
       const before = yield* S.decodeEffect(Evaluation.Evaluation)({
+        evaluator: digest,
         traits: [{ digest, trait: { name, purpose: "Example", assertion: "Check this." } }],
         files: { [source]: { digest, traits: { [name]: { _tag: "Assessed", assessment } } } }
       })
       const changed = String.repeat("b", 64)
-      for (const [fileDigest, traitDigest] of [
-        [changed, digest],
-        [digest, changed]
+      for (const [fileDigest, traitDigest, evaluator] of [
+        [changed, digest, digest],
+        [digest, changed, digest],
+        [digest, digest, changed]
       ] as const) {
         const current = yield* S.decodeEffect(TraitsState.TraitsState)({
+          evaluator,
           traits: { [name]: traitDigest },
           files: { [source]: { digest: fileDigest, traits: { [name]: assessment } } }
         })
@@ -384,7 +406,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       })
       const resolved = yield* ResolvedTrait.make(trait)
       const config = yield* S.decodeEffect(TraitsConfig.TraitsConfig)({ models: { decision: "openai/example" } })
-      const saved = yield* Ref.make(TraitsState.empty)
+      const saved = yield* Ref.make(TraitsState.empty(Digest.Digest.make(digest)))
       let requests = 0
       const provide = (amount?: number, source = input, version = resolved) =>
         Effect.provide([
@@ -440,6 +462,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       assert.lengthOf(Array.filter(updated.segments, Assessment.violates(updated.threshold)), 1)
       const segment = yield* S.encodeEffect(Assessment.SegmentAssessment)(finding)
       const partial = yield* S.decodeEffect(Evaluation.Evaluation)({
+        evaluator: before.evaluator,
         traits: [resolved],
         files: {
           [input.path]: {
@@ -459,10 +482,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       const superseded = yield* Evaluation.verifyFixes(partial, disputes).pipe(provide(0))
       assert.isEmpty(superseded.accepted)
       assert.deepEqual(superseded.evaluation.files, cached.files)
-      yield* Ref.set(saved, TraitsState.empty)
+      yield* Ref.set(saved, TraitsState.empty(before.evaluator))
       const confirmed = yield* Evaluation.applyDisputes(partial, disputes).pipe(provide(0))
       const afterConfirmation = yield* Ref.get(saved)
-      assert.deepEqual(afterConfirmation, TraitsState.empty)
+      assert.deepEqual(afterConfirmation, TraitsState.empty(before.evaluator))
       assert.strictEqual(requests, 1)
       const retried = yield* Evaluation.verifyFixes(partial, disputes).pipe(provide(0))
       assert.deepEqual(confirmed.accepted, disputes)
@@ -503,7 +526,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         Effect.provide(TempRepo.layer(root, { include: ["*.ts"] })),
         Effect.provideService(Agent, { run: () => Effect.die("Unexpected agent call") }),
         Effect.provideService(TraitsState.TraitsStateStore, {
-          read: Effect.succeed(TraitsState.empty),
+          read: Effect.undefined,
           update: () => Effect.void
         }),
         Effect.provide([
@@ -545,7 +568,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
           read: (path) => Effect.fromOption(Array.findFirst(inputs, (input) => input.path === path)).pipe(Effect.orDie)
         }),
         Effect.provideService(TraitsState.TraitsStateStore, {
-          read: Effect.succeed(TraitsState.empty),
+          read: Effect.undefined,
           update: () => Effect.void
         })
       )
