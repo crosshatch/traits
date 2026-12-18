@@ -1,6 +1,7 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, describe, it } from "@effect/vitest"
-import { Effect, FileSystem, Schema as S } from "effect"
+import { Effect, FileSystem, Runtime, Schema as S } from "effect"
+import { CliError } from "effect/cli"
 
 import * as Agent from "../Agent/Agent.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
@@ -60,13 +61,28 @@ describe("agent process", () => {
     })
   )
 
+  it.effect("keeps stderr separate and includes it in the CLI message", () =>
+    Effect.gen(function* () {
+      const result = yield* run({
+        command: process.execPath,
+        args: ["-e", "process.stderr.write('edit denied'); process.exitCode = 1"]
+      })
+      assert.strictEqual(result._tag, "Failure")
+      if (result._tag === "Failure") {
+        assert.strictEqual(result.failure.message, "Agent exited with code 1.")
+        assert.strictEqual(result.failure.stderr, "edit denied")
+        assert.strictEqual(CliError.getUserMessage(result.failure), "Agent exited with code 1.\nedit denied")
+      }
+    })
+  )
+
   it.live("fails on missing configuration, spawn errors, nonzero exits, empty replies and timeouts", () =>
     Effect.gen(function* () {
       for (const [config, expected] of [
-        [undefined, "AgentError"],
+        [undefined, undefined],
         [{ command: "./missing" }, "PlatformError"],
-        [{ command: process.execPath, args: ["-e", "console.log('partial'); process.exit(1)"] }, "AgentError"],
-        [{ command: process.execPath, args: ["-e", "console.log('  ')"] }, "AgentError"],
+        [{ command: process.execPath, args: ["-e", "console.log('partial'); process.exit(1)"] }, undefined],
+        [{ command: process.execPath, args: ["-e", "console.log('  ')"] }, undefined],
         [
           { command: process.execPath, args: ["-e", "setInterval(() => {}, 1000)"], timeout: "100 millis" },
           "TimeoutError"
@@ -74,7 +90,11 @@ describe("agent process", () => {
       ] as const) {
         const result = yield* run(config)
         assert.strictEqual(result._tag, "Failure")
-        if (result._tag === "Failure") assert.strictEqual(result.failure._tag, expected)
+        if (result._tag === "Failure") {
+          assert.strictEqual(result.failure.cause?._tag, expected)
+          assert.strictEqual(result.failure[Runtime.errorExitCode], 2)
+          assert.strictEqual(CliError.getUserMessage(result.failure), result.failure.message)
+        }
       }
     })
   )

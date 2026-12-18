@@ -6,7 +6,9 @@ import { Budget } from "../Budget/index.ts"
 const optional = flow(Flag.optional, Flag.map(Option.getOrUndefined))
 
 export const fix = Flag.Boolean("fix").pipe(
-  Flag.withDescription("After evaluation, run a separate agent to fix any trait violations."),
+  Flag.withDescription(
+    "Run the configured agent once non-interactively to fix reported violations. The exit status reflects the original evaluation. Run evaluate again to verify edits."
+  ),
   Flag.withDefault(false)
 )
 

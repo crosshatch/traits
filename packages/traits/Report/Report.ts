@@ -49,3 +49,6 @@ export const Report = S.Struct({
 /** Whether any check could not finish, so the run cannot vouch for what it left out. */
 export const hasIncomplete = ({ files }: Report): boolean =>
   Array.some(files, ({ incomplete }) => incomplete !== undefined)
+
+export const hasViolations = ({ files }: Report): boolean =>
+  Array.some(files, ({ violations }) => violations !== undefined)
