@@ -14,13 +14,13 @@ import { WorkspacePath } from "../schema/WorkspacePath.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
-import * as TraitsLock from "../TraitsLock/index.ts"
+import * as TraitsState from "../TraitsState/index.ts"
 import * as Digest from "../util/Digest.ts"
 import * as JsonString from "../util/JsonString.ts"
 
 const digest = String.repeat("a", 64)
 
-/** Validate the way the lock and report are decoded, where an unknown key is an error. */
+/** Validate the way the state and report are decoded, where an unknown key is an error. */
 const accepts = (schema: Parameters<typeof S.decodeUnknownExit>[0]) => {
   const decode = S.decodeUnknownExit(schema, { onExcessProperty: "error" })
   return (value: unknown) => Exit.isSuccess(decode(value))
@@ -124,7 +124,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         { path: "b.ts", content: "other" },
         { path: "c.md", content: "target" }
       ])
-      const saved = yield* Ref.make(TraitsLock.empty)
+      const saved = yield* Ref.make(TraitsState.empty)
       const config = yield* S.decodeEffect(TraitsConfig.TraitsConfig)({
         models: { decision: "openai/example" },
         concurrency: 1
@@ -152,7 +152,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
           ]),
           Effect.provideService(Trait.TraitResolver, { traits: Stream.make(resolved, advisory) }),
           Effect.provideService(InputResolver, { inputs: Stream.fromIterable(inputs) }),
-          Effect.provideService(TraitsLock.TraitsLockStore, {
+          Effect.provideService(TraitsState.TraitsStateStore, {
             read: Ref.get(saved),
             update: (f) => Ref.update(saved, f)
           })
@@ -206,7 +206,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         threshold: 0.5,
         segments: [{ adherence: 0.1 }]
       })
-      const lock = yield* S.decodeEffect(TraitsLock.TraitsLock)({
+      const state = yield* S.decodeEffect(TraitsState.TraitsState)({
         traits: { example: resolved.digest },
         files: {
           "a.ts": { digest: target, traits: { example: failed } },
@@ -214,7 +214,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
           "unselected.ts": { digest: target, traits: { example: failed } }
         }
       })
-      yield* Ref.set(saved, lock)
+      yield* Ref.set(saved, state)
       const second = yield* evaluate(1, unavailable)
       assert.deepEqual<unknown>(second.files["a.ts"]?.traits, { example: { _tag: "Assessed", assessment: failed } })
       assert.deepEqual<unknown>(second.files["c.md"]?.traits, { example: { _tag: "Excluded", by: "path" } })

@@ -4,46 +4,46 @@ import { GitRoot } from "../Git/GitRoot.ts"
 import * as AtomicFile from "../util/AtomicFile.ts"
 import * as JsonString from "../util/JsonString.ts"
 import { Mutex, type MutexError } from "../util/Mutex.ts"
-import { empty, TraitsLock } from "./TraitsLock.ts"
+import { empty, TraitsState } from "./TraitsState.ts"
 
-/** Where the lock is kept between runs. */
-export class TraitsLockStore extends Context.Service<
-  TraitsLockStore,
+/** Where the state is kept between runs. */
+export class TraitsStateStore extends Context.Service<
+  TraitsStateStore,
   {
-    /** The saved lock, or an empty one when nothing has been saved yet. */
-    readonly read: Effect.Effect<TraitsLock, PlatformError.PlatformError | S.SchemaError>
-    /** Replaces the saved lock with what the function makes of it. Concurrent updates run one at a time, each seeing the one before it. */
+    /** The saved state, or an empty one when nothing has been saved yet. */
+    readonly read: Effect.Effect<TraitsState, PlatformError.PlatformError | S.SchemaError>
+    /** Replaces the saved state with what the function makes of it. Concurrent updates run one at a time, each seeing the one before it. */
     readonly update: (
-      f: (lock: TraitsLock) => TraitsLock
+      f: (state: TraitsState) => TraitsState
     ) => Effect.Effect<void, PlatformError.PlatformError | S.SchemaError | MutexError>
   }
->()("traits/TraitsLock/TraitsLockStore") {}
+>()("traits/TraitsState/TraitsStateStore") {}
 
-/** The name of the lock file at the workspace root. */
-export const filename = "traits.lock"
+/** The name of the state file at the workspace root. */
+export const filename = "traits.state"
 
-/** Keeps the lock in traits.lock at the workspace root. */
+/** Keeps the state in traits.state at the workspace root. */
 export const layerFromFs = Layer.effect(
-  TraitsLockStore,
+  TraitsStateStore,
   Effect.gen(function* () {
     const { root } = yield* GitRoot
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const decode = (content: string | undefined) =>
-      content === undefined ? Effect.succeed(empty) : JsonString.decode(TraitsLock)(content)
+      content === undefined ? Effect.succeed(empty) : JsonString.decode(TraitsState)(content)
     const read = fs.readFileString(path.join(root, filename)).pipe(
       Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined),
       Effect.flatMap(decode),
-      Effect.withSpan("TraitsLockStore.read")
+      Effect.withSpan("TraitsStateStore.read")
     )
     const context = yield* Effect.context<FileSystem.FileSystem | Path.Path | Mutex>().pipe(
       Effect.map(Context.pick(FileSystem.FileSystem, Path.Path, Mutex))
     )
-    const update = Effect.fn("TraitsLockStore.update")(function* (f: (lock: TraitsLock) => TraitsLock) {
+    const update = Effect.fn("TraitsStateStore.update")(function* (f: (state: TraitsState) => TraitsState) {
       yield* AtomicFile.update(
         root,
         filename
-      )((content) => decode(content).pipe(Effect.map(f), Effect.flatMap(JsonString.encode(TraitsLock))))
+      )((content) => decode(content).pipe(Effect.map(f), Effect.flatMap(JsonString.encode(TraitsState))))
     }, Effect.provide(context))
     return { read, update }
   })

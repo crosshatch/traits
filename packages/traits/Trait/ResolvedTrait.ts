@@ -5,7 +5,7 @@ import { Trait } from "./Trait.ts"
 
 export type ResolvedTrait = typeof ResolvedTrait.Type
 export const ResolvedTrait = S.Struct({
-  /** Digest of the trait as resolved, compared against the digest recorded in the lock. */
+  /** Digest of the trait as resolved, compared against the digest recorded in the state. */
   digest: Digest.Digest,
   trait: Trait
 })

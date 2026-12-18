@@ -11,6 +11,6 @@ export const PreflightErrorReason = S.TaggedUnion({
   CredentialsMissing: { path: S.String, provider: S.String, variables: S.Array(S.String) },
   /** npm has a later release of Traits than the one running. */
   Outdated: { current: S.String, latest: S.String },
-  /** The lock file is not JSON or does not decode as a Traits lock. */
-  LockInvalid: { path: S.String, cause: S.instanceOf(S.SchemaError) }
+  /** The state file is not JSON or does not decode as a Traits state. */
+  StateInvalid: { path: S.String, cause: S.instanceOf(S.SchemaError) }
 })

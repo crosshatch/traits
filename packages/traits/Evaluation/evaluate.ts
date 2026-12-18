@@ -9,7 +9,7 @@ import { Segmenter } from "../Segmentation/Segmenter.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
 import { type ResolvedTrait, TraitResolver } from "../Trait/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
-import * as TraitsLock from "../TraitsLock/index.ts"
+import * as TraitsState from "../TraitsState/index.ts"
 import { chunksByWeight } from "../util/chunksByWeight.ts"
 import * as Digest from "../util/Digest.ts"
 import { DecisionModelError } from "./DecisionModelError.ts"
@@ -22,12 +22,12 @@ export const evaluate = Effect.gen(function* () {
   const config = yield* CurrentTraitsConfig
   const traitResolver = yield* TraitResolver
   const inputResolver = yield* InputResolver
-  const store = yield* TraitsLock.TraitsLockStore
+  const store = yield* TraitsState.TraitsStateStore
   const budget = yield* CurrentBudget
   const segmenter = yield* Segmenter
   const policy = yield* DecisionPolicy
   const counter = yield* TokenCounter
-  const cached = yield* store.read.pipe(Effect.map(TraitsLock.lookup))
+  const cached = yield* store.read.pipe(Effect.map(TraitsState.lookup))
   const selected = yield* Stream.runCollect(traitResolver.traits)
   const assessable: Array<{
     readonly resolved: ResolvedTrait
@@ -145,7 +145,7 @@ export const evaluate = Effect.gen(function* () {
       : Result.succeed([file.path, { digest: file.digest, traits }] as const)
   })
   const evaluation = { traits: selected, files: Record.fromEntries(evaluated) } satisfies Evaluation
-  yield* store.update((current) => TraitsLock.merge(current, evaluation))
+  yield* store.update((current) => TraitsState.merge(current, evaluation))
   const rejected = yield* Ref.get(rejection)
   if (Option.isSome(rejected)) {
     return yield* rejected.value

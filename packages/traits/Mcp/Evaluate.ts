@@ -11,7 +11,7 @@ import * as Preflight from "../Preflight/index.ts"
 import * as Report from "../Report/index.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
 import { TraitResolver } from "../Trait/index.ts"
-import * as TraitsLock from "../TraitsLock/index.ts"
+import * as TraitsState from "../TraitsState/index.ts"
 import * as BudgetInit from "./Elicitations/BudgetInit.ts"
 import * as BudgetTopOff from "./Elicitations/BudgetTopOff.ts"
 
@@ -35,7 +35,7 @@ export const Evaluate = Tool.make("evaluate", {
   dependencies: [
     TraitResolver,
     InputResolver,
-    TraitsLock.TraitsLockStore,
+    TraitsState.TraitsStateStore,
     GitRoot,
     FileSystem.FileSystem,
     Path.Path,

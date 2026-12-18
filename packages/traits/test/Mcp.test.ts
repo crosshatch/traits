@@ -11,7 +11,7 @@ import * as Mcp from "../Mcp/index.ts"
 import PackageJson from "../package.json" with { type: "json" }
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as Trait from "../Trait/index.ts"
-import * as TraitsLock from "../TraitsLock/index.ts"
+import * as TraitsState from "../TraitsState/index.ts"
 import * as Mutex from "../util/Mutex.ts"
 import * as Registry from "./Registry.ts"
 
@@ -37,7 +37,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
             DefaultSegmenter.layer,
             Registry.layerLatest(PackageJson.version),
             ConfigProvider.layer(ConfigProvider.fromUnknown({ OPENAI_API_KEY: "key" })),
-            TraitsLock.layerFromFs.pipe(Layer.provide(Mutex.layer(root)))
+            TraitsState.layerFromFs.pipe(Layer.provide(Mutex.layer(root)))
           ).pipe(Layer.provideMerge(Layer.succeed(GitRoot, { root, main: undefined })))
         )
         const client = yield* McpTest.makeClient(Mcp.registrations, {

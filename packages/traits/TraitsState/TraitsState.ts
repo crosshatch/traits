@@ -6,8 +6,8 @@ import { WorkspacePath } from "../schema/WorkspacePath.ts"
 import { type ResolvedTrait, TraitName } from "../Trait/index.ts"
 import { Digest } from "../util/Digest.ts"
 
-export type LockedFile = typeof LockedFile.Type
-export const LockedFile = S.Struct({
+export type FileState = typeof FileState.Type
+export const FileState = S.Struct({
   /** Digest of the entire input file. */
   digest: Digest,
   /** Finished assessments keyed by trait name. Exclusions are recomputed and incomplete work is retried. */
@@ -15,12 +15,12 @@ export const LockedFile = S.Struct({
 })
 
 /** Finished assessments, and the version of each trait they were made against. */
-export type TraitsLock = typeof TraitsLock.Type
-export const TraitsLock = S.Struct({
+export type TraitsState = typeof TraitsState.Type
+export const TraitsState = S.Struct({
   /** The digest of each trait, keyed by trait name. */
   traits: S.Record(TraitName, Digest),
   /** Keyed by workspace-relative input path. */
-  files: S.Record(WorkspacePath, LockedFile)
+  files: S.Record(WorkspacePath, FileState)
 }).check(
   S.makeFilter(({ traits, files }) => {
     for (const [path, file] of Record.toEntries(files)) {
@@ -34,14 +34,14 @@ export const TraitsLock = S.Struct({
   })
 )
 
-export const empty: TraitsLock = { traits: {}, files: {} }
+export const empty: TraitsState = { traits: {}, files: {} }
 
 /** An assessment is current only while the file and the trait both still match their recorded digests. */
 export const lookup =
-  (lock: TraitsLock) =>
+  (state: TraitsState) =>
   (path: WorkspacePath, digest: Digest, { trait, digest: version }: ResolvedTrait): Assessment | undefined => {
-    const file = Record.has(lock.files, path) ? lock.files[path] : undefined
-    const recorded = Record.has(lock.traits, trait.name) ? lock.traits[trait.name] : undefined
+    const file = Record.has(state.files, path) ? state.files[path] : undefined
+    const recorded = Record.has(state.traits, trait.name) ? state.traits[trait.name] : undefined
     if (file?.digest !== digest || recorded !== version) {
       return undefined
     }
@@ -49,8 +49,8 @@ export const lookup =
   }
 
 /** A changed trait drops its assessments in every file. A changed file drops all of its assessments. */
-export const merge = (lock: TraitsLock, evaluation: Evaluation): TraitsLock => {
-  const traits = new Map(Record.toEntries(lock.traits))
+export const merge = (state: TraitsState, evaluation: Evaluation): TraitsState => {
+  const traits = new Map(Record.toEntries(state.traits))
   const changed = new Set<string>()
   for (const { trait, digest } of evaluation.traits) {
     const recorded = traits.get(trait.name)
@@ -60,8 +60,8 @@ export const merge = (lock: TraitsLock, evaluation: Evaluation): TraitsLock => {
     traits.set(trait.name, digest)
   }
 
-  const files = new Map<string, LockedFile>()
-  for (const [path, file] of Record.toEntries(lock.files)) {
+  const files = new Map<string, FileState>()
+  for (const [path, file] of Record.toEntries(state.files)) {
     const current = Record.filter(file.traits, (_, name) => !changed.has(name))
     if (!Record.isEmptyRecord(current)) {
       files.set(path, { digest: file.digest, traits: current })

@@ -3,7 +3,7 @@ import { Command } from "effect/cli"
 
 import * as GitRoot from "../../Git/GitRoot.ts"
 import * as Mcp from "../../Mcp/index.ts"
-import * as TraitsLock from "../../TraitsLock/index.ts"
+import * as TraitsState from "../../TraitsState/index.ts"
 import * as Mutex from "../../util/Mutex.ts"
 
 export const mcp = Command.make("mcp").pipe(
@@ -14,7 +14,7 @@ export const mcp = Command.make("mcp").pipe(
     Effect.fn("Cli.Mcp")(() =>
       Mcp.layer.pipe(
         Layer.provide(
-          TraitsLock.layerFromFs.pipe(
+          TraitsState.layerFromFs.pipe(
             Layer.provide(
               GitRoot.GitRoot.pipe(
                 Effect.map(({ root }) => Mutex.layer(root)),

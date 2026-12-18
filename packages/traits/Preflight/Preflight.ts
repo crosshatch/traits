@@ -3,24 +3,24 @@ import { Array, Context, Effect, Layer, Option, Path, SemVer } from "effect"
 import * as DecisionModel from "../DecisionModel.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
-import * as TraitsLock from "../TraitsLock/index.ts"
+import * as TraitsState from "../TraitsState/index.ts"
 import * as TraitsVersion from "../TraitsVersion.ts"
 import { PreflightError } from "./PreflightError.ts"
 import { PreflightErrorReason } from "./PreflightErrorReason.ts"
 
-const { ConfigMissing, ConfigInvalid, CredentialsMissing, LockInvalid, Outdated } = PreflightErrorReason.cases
+const { ConfigMissing, ConfigInvalid, CredentialsMissing, StateInvalid, Outdated } = PreflightErrorReason.cases
 
 /** Provides the configuration and the decision model it names, failing with every reason the project's setup keeps Traits from running. */
 export const layer = Layer.effectContext(
   Effect.gen(function* () {
     const { root } = yield* GitRoot
     const path = yield* Path.Path
-    const store = yield* TraitsLock.TraitsLockStore
+    const store = yield* TraitsState.TraitsStateStore
     const configPath = path.join(root, TraitsConfig.filename)
-    const lock = store.read.pipe(
+    const state = store.read.pipe(
       Effect.as(Option.none()),
       Effect.catchTag("SchemaError", (cause) =>
-        Effect.succeedSome(LockInvalid.make({ path: path.join(root, TraitsLock.filename), cause }))
+        Effect.succeedSome(StateInvalid.make({ path: path.join(root, TraitsState.filename), cause }))
       )
     )
     const outdated = Effect.map(
@@ -29,7 +29,7 @@ export const layer = Layer.effectContext(
         Outdated.make({ current: SemVer.format(TraitsVersion.current), latest: SemVer.format(latest) })
       )
     )
-    const others: ReadonlyArray<PreflightErrorReason> = yield* Effect.all([lock, outdated], {
+    const others: ReadonlyArray<PreflightErrorReason> = yield* Effect.all([state, outdated], {
       concurrency: "unbounded"
     }).pipe(Effect.map(Array.getSomes))
     const fail = (reason: PreflightErrorReason) => Effect.fail(PreflightError.make({ reasons: [reason, ...others] }))
