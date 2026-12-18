@@ -1,6 +1,18 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Array, ConfigProvider, Context, Effect, FileSystem, Layer, Option, Path, Record, Schema as S } from "effect"
+import {
+  Array,
+  ConfigProvider,
+  Context,
+  Effect,
+  FileSystem,
+  Layer,
+  Option,
+  Path,
+  pipe,
+  Record,
+  Schema as S
+} from "effect"
 import { McpProtocol, McpSchema, McpTest } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
 
@@ -11,9 +23,9 @@ import * as Mcp from "../Mcp/index.ts"
 import { withBudget } from "../Mcp/withBudget.ts"
 import PackageJson from "../package.json" with { type: "json" }
 import * as Report from "../Report/index.ts"
+import { defaultThreshold as threshold } from "../schema/Threshold.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as Trait from "../Trait/index.ts"
-import { TraitsConfig } from "../TraitsConfig/index.ts"
 import * as TraitsState from "../TraitsState/index.ts"
 import * as Hash from "../util/Digest.ts"
 import * as JsonString from "../util/JsonString.ts"
@@ -237,22 +249,79 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       purpose: "Explain why.",
       assertion: "Check this."
     })
-    const evaluator = yield* S.decodeEffect(TraitsConfig)({ models: { decision: "openai/gpt" } }).pipe(
-      Effect.flatMap(TraitsState.evaluatorDigest)
-    )
     const version = yield* Hash.digest(Trait.Trait)(trait)
     const digest = yield* Hash.digest(S.String)("export {}")
     const statePath = path.join(root, "traits.state")
     const evaluate = () => client.callTool({ name: "evaluate", arguments: {} })
-    const cached = { digest, traits: { example: { threshold: 0.5, segments: [{ adherence: 0.1 }] } } }
-    const cache = (files: Array<string>) =>
+    const cache = (files: Array<string>, applicability = 1, adherence = 0.1) =>
       JsonString.stringifyUnknownEffect({
-        evaluator,
+        model: "openai/gpt",
         traits: { example: version },
-        files: Record.fromIterableWith(files, (file) => [file, cached])
+        files: Record.fromIterableWith(files, (file) => [
+          file,
+          { digest, traits: { example: { threshold, segments: [{ applicability, adherence }] } } }
+        ])
       }).pipe(Effect.flatMap((state) => fs.writeFileString(statePath, state)))
     return { fs, path, root, client, statePath, evaluate, cache }
   })
+
+  it.effect(
+    "reinterprets cached subject scores without model calls and rejects disputes after the cutoff changes",
+    () =>
+      Effect.gen(function* () {
+        const { fs, path, root, client, evaluate, cache } = yield* setupDisputes
+        yield* cache(["a.ts"], 0.5)
+        const first = yield* evaluate()
+        const decoded = yield* pipe(first.structuredContent, S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult))
+        assert.deepEqual<unknown>(decoded.report?.inconclusive, {
+          example: {
+            assertion: "Check this.",
+            range: [0.45, 0.55],
+            segments: [{ path: "a.ts", reason: "applicability", applicability: 0.5, adherence: 0.1 }]
+          }
+        })
+        const config = path.join(root, "traits.json")
+        const original = yield* fs.readFileString(config)
+        yield* fs.writeFileString(config, `{"models":{"decision":"openai/gpt"},"threshold":[0.5,0.5]}`)
+        const second = yield* evaluate()
+        const changed = yield* pipe(second.structuredContent, S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult))
+        assert.strictEqual(changed.report?.files[0]?.violations?.[0].id, 1)
+        yield* fs.writeFileString(config, original)
+        const rejected = yield* client.callTool({
+          name: "dispute",
+          arguments: { disputes: [{ id: 1, reason: "Stale" }] }
+        })
+        assert.deepEqual(rejected.structuredContent, {
+          accepted: [],
+          rejected: [1],
+          rejectionReasons: { 1: "NoLongerApplicable" }
+        })
+      })
+  )
+
+  it.effect("reports uncertain adherence without a dispute ID and reinterprets it from cache", () =>
+    Effect.gen(function* () {
+      const { fs, path, root, evaluate, cache } = yield* setupDisputes
+      yield* cache(["a.ts"], 0.8, 0.49)
+      const first = yield* evaluate()
+      const decoded = yield* pipe(first.structuredContent, S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult))
+      assert.deepEqual<unknown>(decoded.report?.files, [])
+      assert.deepEqual<unknown>(decoded.report?.inconclusive, {
+        example: {
+          assertion: "Check this.",
+          range: [0.45, 0.55],
+          segments: [{ path: "a.ts", reason: "adherence", applicability: 0.8, adherence: 0.49 }]
+        }
+      })
+      yield* fs.writeFileString(
+        path.join(root, "traits.json"),
+        `{"models":{"decision":"openai/gpt"},"threshold":[0.5,0.5]}`
+      )
+      const next = yield* evaluate()
+      const changed = yield* pipe(next.structuredContent, S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult))
+      assert.strictEqual(changed.report?.files[0]?.violations?.[0].id, 1)
+    })
+  )
 
   it.effect("limits disputes to current, unchanged findings and persists accepted evidence", () =>
     Effect.gen(function* () {
@@ -262,7 +331,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         client.callTool({ name: "dispute", arguments: { disputes: [{ id, reason: "Encoded fixture" }] } })
       const first = yield* evaluate()
       const response = yield* S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult)(first.structuredContent)
-      assert.strictEqual(response.report?.files[0].violations?.[0].id, 1)
+      assert.strictEqual(response.report?.files[0]?.violations?.[0].id, 1)
       yield* evaluate()
       const expired = yield* dispute(1)
       assert.deepEqual(expired.structuredContent, {

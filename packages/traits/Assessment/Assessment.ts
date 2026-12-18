@@ -1,16 +1,16 @@
-import { Array, Option, pipe, Schema as S } from "effect"
+import { Array, Option, pipe, Schema as S, Struct } from "effect"
 
 import * as Location from "../schema/Location.ts"
-import { Threshold } from "../schema/Threshold.ts"
+import { equivalent, Threshold } from "../schema/Threshold.ts"
 import type { WorkspacePath } from "../schema/WorkspacePath.ts"
 import type { TraitName } from "../Trait/index.ts"
 import type { Dispute } from "./Dispute.ts"
-import { applies, SegmentAssessment, violates } from "./SegmentAssessment.ts"
+import { SegmentAssessment, violates } from "./SegmentAssessment.ts"
 
 /** The model's assessment of one trait against one file, segment by segment. */
 export type Assessment = typeof Assessment.Type
 export const Assessment = S.Struct({
-  /** The cutoff the probabilities were judged against. */
+  /** The cutoffs used for this assessment. */
   threshold: Threshold,
   segments: S.NonEmptyArray(SegmentAssessment)
 })
@@ -18,18 +18,21 @@ export const Assessment = S.Struct({
   .check(
     S.makeFilter(
       ({ threshold, segments }) =>
-        Array.every(segments, (segment) => pipe(segment, applies(threshold)) === (segment.adherence !== undefined)),
-      { message: "An adherence probability is required exactly when the trait applies." }
-    ),
-    S.makeFilter(
-      ({ threshold, segments }) =>
-        Array.every(
-          segments,
-          ({ disputed, adherence }) => disputed === undefined || (adherence !== undefined && adherence < threshold)
-        ),
+        Array.every(segments, (s) => s.disputed === undefined || violates(threshold)(Struct.omit(s, ["disputed"]))),
       { message: "Only a violating segment can be disputed." }
     )
   )
+
+/** Keep a dispute only while the same segment still qualifies as a violation. */
+export const reinterpret = (assessment: Assessment, threshold: Threshold): Assessment => {
+  if (equivalent(assessment.threshold, threshold)) return assessment
+  const segments = Array.map(assessment.segments, (segment) => {
+    if (segment.disputed === undefined) return segment
+    const score = Struct.omit(segment, ["disputed"])
+    return violates(threshold)(score) ? segment : score
+  })
+  return { threshold, segments }
+}
 
 export const applyDisputes = (
   assessment: Assessment,

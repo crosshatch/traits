@@ -4,7 +4,7 @@ import type { Dispute } from "../Assessment/Dispute.ts"
 import { DisputeReason } from "../Assessment/DisputeReason.ts"
 import { decideBatched } from "../Decision/decideBatched.ts"
 import { disputeFor, type Finding, findings } from "../Report/Finding.ts"
-import type { FindingId, Report } from "../Report/Report.ts"
+import type { FindingId, Report } from "../Report/index.ts"
 import * as DisputeExtractionDecision from "./DisputeExtractionDecision.ts"
 import { ExtractionError } from "./ExtractionError.ts"
 

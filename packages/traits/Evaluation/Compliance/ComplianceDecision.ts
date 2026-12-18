@@ -1,4 +1,4 @@
-import { Number, Option, Struct } from "effect"
+import { Effect, Number, Option, Struct } from "effect"
 import { Decision } from "effect/ai"
 
 import * as Probability from "../../schema/Probability.ts"
@@ -33,6 +33,5 @@ export const applicability = (probabilities: ComplianceAnswer["probabilities"]) 
 /** The probability that the assertion holds, given that the trait applies. */
 export const adherence = (probabilities: ComplianceAnswer["probabilities"]) =>
   Number.divide(probabilities.compliant, probabilities.compliant + probabilities.violation).pipe(
-    Option.getOrElse(() => 1),
-    Probability.clamp
+    Option.match({ onNone: () => Effect.undefined, onSome: Probability.clamp })
   )

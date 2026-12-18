@@ -2,7 +2,7 @@ import { Context, Effect, FileSystem, Path, pipe, Schema as S } from "effect"
 
 import { GitRoot } from "../Git/GitRoot.ts"
 import { GlobPattern } from "../schema/GlobPatterns.ts"
-import { Threshold } from "../schema/Threshold.ts"
+import { defaultThreshold, Threshold } from "../schema/Threshold.ts"
 import * as JsonString from "../util/JsonString.ts"
 import { AgentConfig } from "./AgentConfig.ts"
 import { ModelConfig } from "./ModelConfig.ts"
@@ -20,11 +20,10 @@ export const TraitsConfig = S.Struct({
     description:
       "The agent for preludes, confirmation and fixes. Choose opencode, claude, codex, grok, copilot, or a custom command."
   }).pipe(S.optionalKey),
-  /** The probability, from 0 to 1, at or above which a trait applies to what is checked, and below which its assertion counts as violated. Defaults to 0.5. */
   threshold: Threshold.annotateKey({
     description:
-      "The probability, from 0 to 1, at or above which a trait applies to what is checked, and below which its assertion counts as violated. Defaults to 0.5."
-  }).pipe(S.withDecodingDefaultKey(Effect.succeed(0.5))),
+      "Shared cutoffs for applicability and adherence. Scores from the lower cutoff up to but excluding the upper cutoff are inconclusive. Equal cutoffs disable uncertainty. Defaults to [0.45, 0.55]."
+  }).pipe(S.withDecodingDefaultKey(Effect.succeed(defaultThreshold))),
   /** How many files are checked at once. Defaults to 8. */
   concurrency: S.Int.check(S.isGreaterThan(0))
     .annotateKey({ description: "How many files are checked at once. Defaults to 8." })

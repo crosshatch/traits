@@ -3,6 +3,7 @@ import { Record, Schema as S } from "effect"
 import { Assessment } from "../Assessment/Assessment.ts"
 import { WorkspacePath } from "../schema/WorkspacePath.ts"
 import { type ResolvedTrait, TraitName } from "../Trait/index.ts"
+import { type DecisionModel, DecisionModelFromString, sameDecisionModel } from "../TraitsConfig/ModelConfig.ts"
 import { Digest } from "../util/Digest.ts"
 
 export type FileState = typeof FileState.Type
@@ -16,8 +17,8 @@ export const FileState = S.Struct({
 /** Finished assessments, and the version of each trait they were made against. */
 export type TraitsState = typeof TraitsState.Type
 export const TraitsState = S.Struct({
-  /** Digest of the evaluator that produced this snapshot. */
-  evaluator: Digest,
+  /** Decision model that produced this snapshot. */
+  model: DecisionModelFromString,
   /** The digest of each trait, keyed by trait name. */
   traits: S.Record(TraitName, Digest),
   /** Keyed by workspace-relative input path. */
@@ -37,11 +38,11 @@ export const TraitsState = S.Struct({
     })
   )
 
-export const empty = (evaluator: Digest): TraitsState => ({ evaluator, traits: {}, files: {} })
+export const empty = (model: DecisionModel): TraitsState => ({ model, traits: {}, files: {} })
 
-/** A changed evaluator invalidates the entire snapshot before any pair is checked. */
-export const lookup = (state: TraitsState | undefined, evaluator: Digest) =>
-  state?.evaluator === evaluator ? lookupAssessment(state) : () => undefined
+/** A changed model invalidates the entire snapshot before any pair is checked. */
+export const lookup = (state: TraitsState | undefined, model: DecisionModel) =>
+  state !== undefined && sameDecisionModel(state.model, model) ? lookupAssessment(state) : () => undefined
 
 const lookupAssessment =
   (state: TraitsState) =>

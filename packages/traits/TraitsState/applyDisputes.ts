@@ -2,6 +2,8 @@ import { Record } from "effect"
 
 import * as Assessment from "../Assessment/Assessment.ts"
 import type { Dispute } from "../Assessment/Dispute.ts"
+import type { Threshold } from "../schema/Threshold.ts"
+import { type DecisionModel, sameDecisionModel } from "../TraitsConfig/ModelConfig.ts"
 import type { Digest } from "../util/Digest.ts"
 import { empty, type TraitsState } from "./TraitsState.ts"
 
@@ -14,11 +16,12 @@ export const applyDisputes = <
   }
 >(
   state: TraitsState | undefined,
-  evaluator: Digest,
-  disputes: ReadonlyArray<A>
+  model: DecisionModel,
+  disputes: ReadonlyArray<A>,
+  threshold?: Threshold | undefined
 ) => {
   const accepted: Array<A> = []
-  if (state?.evaluator !== evaluator) return { state: state ?? empty(evaluator), accepted }
+  if (state === undefined || !sameDecisionModel(state.model, model)) return { state: state ?? empty(model), accepted }
   const files = { ...state.files }
   for (const item of disputes) {
     const { dispute, fileDigest, traitDigest } = item
@@ -28,7 +31,12 @@ export const applyDisputes = <
     if (file?.digest !== fileDigest || !Record.has(file.traits, trait)) continue
     const assessment = file.traits[trait]
     if (assessment === undefined) continue
-    const updated = Assessment.applyDisputes(assessment, [dispute], path, trait)
+    const updated = Assessment.applyDisputes(
+      threshold === undefined ? assessment : Assessment.reinterpret(assessment, threshold),
+      [dispute],
+      path,
+      trait
+    )
     if (updated.accepted.length === 0) continue
     files[path] = { ...file, traits: { ...file.traits, [trait]: updated.assessment } }
     accepted.push(item)

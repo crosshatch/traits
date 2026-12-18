@@ -50,7 +50,7 @@ export const layer = toolkit.toLayer(
       dispute: Effect.fn("Mcp.dispute")(function* ({ disputes }) {
         const reasons = new Map<Report.FindingId, typeof Rejection.Type>()
         const groups = Map.groupBy(disputes, ({ id }) => id)
-        const publishedEvaluator = findings.evaluator()
+        const publishedModel = findings.model()
         const items = Array.flatMap(Array.fromIterable(groups), ([id, entries]) => {
           const versioned = findings.resolve(id)
           const [entry] = entries
@@ -65,8 +65,8 @@ export const layer = toolkit.toLayer(
         if (items.length > 0) {
           yield* Effect.gen(function* () {
             const config = yield* TraitsConfig.CurrentTraitsConfig
-            const evaluator = yield* TraitsState.evaluatorDigest(config)
-            if (publishedEvaluator !== evaluator) {
+            const model = config.models.decision
+            if (publishedModel === undefined || !TraitsConfig.sameDecisionModel(publishedModel, model)) {
               for (const item of items) reasons.set(item.id, "Changed")
               return
             }
@@ -102,7 +102,7 @@ export const layer = toolkit.toLayer(
             if (candidates.length === 0) return
             const store = yield* TraitsState.TraitsStateStore
             yield* store.update((state) => {
-              const result = TraitsState.applyDisputes(state, evaluator, candidates)
+              const result = TraitsState.applyDisputes(state, model, candidates, config.threshold)
               for (const { id } of result.accepted) accepted.push(id)
               return result.state
             })

@@ -25,16 +25,16 @@ import * as After from "../Cli/commands/evaluate/After.ts"
 import { evaluate } from "../Cli/commands/evaluate/evaluate.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
+import { defaultThreshold as threshold } from "../schema/Threshold.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as Trait from "../Trait/index.ts"
-import { TraitsConfig } from "../TraitsConfig/index.ts"
 import * as TraitsState from "../TraitsState/index.ts"
 import * as Digest from "../util/Digest.ts"
 import * as JsonString from "../util/JsonString.ts"
 import * as Registry from "./Registry.ts"
 import * as TempRepo from "./TempRepo.ts"
 
-const emptyEvaluation = { evaluator: Digest.Digest.make(String.repeat("a", 64)), traits: [], files: {} }
+const emptyEvaluation = { model: { provider: "openai", model: "example" } as const, traits: [], files: {} }
 
 const afterServices = Layer.mergeAll(
   NodeServices.layer,
@@ -54,7 +54,7 @@ const incomplete = {
 } as const
 const report = pipe(
   {
-    files: [incomplete, { path: "file.ts", violations: [{ trait: "example", adherence: 0.1, threshold: 0.5 }] }],
+    files: [incomplete, { path: "file.ts", violations: [{ trait: "example", adherence: 0.1, threshold }] }],
     guidance: { example: { purpose: "Explain why.", assertion: "Check this." } }
   },
   S.decodeEffect(Report.Report)
@@ -70,7 +70,7 @@ describe("evaluate --after", () => {
 
   it.effect("binds disputes to original findings", () =>
     Effect.gen(function* () {
-      const violation = { trait: "example", adherence: 0.1, threshold: 0.5 }
+      const violation = { trait: "example", adherence: 0.1, threshold }
       const location = { start: { line: 2, column: 1 }, end: { line: 3, column: 1 } }
       const { guidance } = yield* report
       const source = yield* pipe(
@@ -137,21 +137,26 @@ describe("evaluate --after", () => {
         S.decodeEffect(Trait.Trait)
       )
       const frontmatter = yield* JsonString.stringifyUnknownEffect(trait)
-      const evaluator = yield* S.decodeEffect(TraitsConfig)({ models: { decision: "openai/example" } }).pipe(
-        Effect.flatMap(TraitsState.evaluatorDigest)
-      )
       const version = yield* pipe(trait, Digest.digest(Trait.Trait))
       const digest = yield* pipe("bad", Digest.digest(S.String))
-      const state = yield* JsonString.stringifyUnknownEffect({
-        evaluator,
-        traits: { example: version },
-        files: { "file.ts": { digest, traits: { example: { threshold: 0.5, segments: [{ adherence: 0.1 }] } } } }
-      })
+      const snapshot = (applicability: number, adherence = 0.1) =>
+        JsonString.stringifyUnknownEffect({
+          model: "openai/example",
+          traits: { example: version },
+          files: {
+            "file.ts": { digest, traits: { example: { threshold, segments: [{ applicability, adherence }] } } }
+          }
+        })
+      const state = yield* snapshot(1)
+      const uncertainSubject = yield* snapshot(0.5)
+      const uncertainAssertion = yield* snapshot(1, 0.49)
       // A clean edit stops matching, an unchanged file hits the cache, and a
       // changed match requires a fresh decision from the offline HTTP stub.
       const dispute = "Review complete.\n#1 is a false positive. Encoded value."
       const conflicting = "Review complete.\n#2 is a false positive. Encoded value."
-      for (const [mode, editedContent, expected, evidence = ""] of [
+      for (const [mode, editedContent, expected, evidence = "", inconclusive = false] of [
+        ["fix", "bad", 0, "", true],
+        ["confirm", "bad", 0, "", true],
         ["fix", "good", 0],
         ["fix", "bad", 1],
         ["fix", "still bad", 2],
@@ -185,7 +190,7 @@ describe("evaluate --after", () => {
         })
         const root = yield* TempRepo.make({
           "traits.json": config,
-          "traits.state": state,
+          "traits.state": inconclusive ? (mode === "fix" ? uncertainAssertion : uncertainSubject) : state,
           "file.ts": "bad",
           ".env": "OPENAI_API_KEY=test",
           "traits/example.md": `---\n${frontmatter}\n---\n`
@@ -240,6 +245,15 @@ describe("evaluate --after", () => {
             Effect.match({ onFailure: Runtime.getErrorExitCode, onSuccess: () => 0 })
           )
         const result = yield* run("--after", mode)
+        if (inconclusive) {
+          assert.strictEqual(result, 0)
+          assert.include(Array.join(output, "\n"), "example  inconclusive")
+          assert.include(Array.join(output, "\n"), mode === "fix" ? "review assertion" : "review subject")
+          const edited = yield* fs.exists(path.join(root, "edits"))
+          assert.isFalse(edited)
+          assert.isFalse(Array.some(messages, String.includes("Checking 1 violation")))
+          continue
+        }
         if (mode === "fix") {
           const edits = yield* fs.readFileString(path.join(root, "edits"))
           assert.strictEqual(edits, "x")

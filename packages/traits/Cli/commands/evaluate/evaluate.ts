@@ -42,7 +42,8 @@ export const evaluate = Command.make("evaluate", {
         yield* Report.render(report).pipe(Effect.flatMap(Console.log))
         const remaining = args.after === undefined ? report : yield* After.run(args.after, before, report)
         if (remaining === undefined) return
-        return yield* Report.hasIncomplete(remaining) ? new IncompleteEvaluation({}) : ViolationsFound.make({})
+        if (Report.hasIncomplete(remaining)) return yield* new IncompleteEvaluation({})
+        if (Report.hasViolations(remaining)) return yield* ViolationsFound.make({})
       },
       Effect.ensuring(
         Effect.gen(function* () {

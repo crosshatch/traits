@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Effect, Schema as S, String } from "effect"
+import { Effect, Exit, pipe, Schema as S, String } from "effect"
 
 import { DisputeReason, IncompleteAssessmentReason } from "../Assessment/index.ts"
 import { Evaluation } from "../EvaluationResult/Evaluation.ts"
@@ -7,6 +7,7 @@ import * as Comparison from "../Report/Comparison.ts"
 import * as Finding from "../Report/Finding.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
+import { defaultThreshold as threshold } from "../schema/Threshold.ts"
 import * as JsonString from "../util/JsonString.ts"
 
 const digest = String.repeat("a", 64)
@@ -25,10 +26,23 @@ const excluded = { _tag: "Excluded", by: "content" } as const
 const location = { start: { line: 2, column: 5 }, end: { line: 3, column: 1 } }
 
 describe("reporting", () => {
+  it("requires explicit cutoffs when decoding violations and inconclusive groups", () => {
+    const violation = { trait: "example", adherence: 0.1 }
+    const group = {
+      segments: [{ path: "file.ts", reason: "adherence", applicability: 1, adherence: 0.5 }]
+    }
+    const decodeViolation = S.decodeUnknownExit(Report.Violation)
+    const decodeGroup = S.decodeUnknownExit(Report.Inconclusive)
+    assert.isTrue(Exit.isSuccess(decodeViolation({ ...violation, threshold })))
+    assert.isTrue(Exit.isFailure(decodeViolation(violation)))
+    assert.isTrue(Exit.isSuccess(decodeGroup({ ...group, range: threshold })))
+    assert.isTrue(Exit.isFailure(decodeGroup(group)))
+  })
+
   it.effect("compares replacements, disputes and unfinished checks separately", () =>
     Effect.gen(function* () {
       const make = S.decodeEffect(Report.Report)
-      const violation = { trait: "example", adherence: 0.1, threshold: 0.5 }
+      const violation = { trait: "example", adherence: 0.1, threshold }
       const before = yield* make({ files: [{ path: "file.ts", violations: [violation] }], guidance: {} })
       const changed = yield* make({
         files: [{ path: "file.ts", violations: [{ ...violation, location }] }],
@@ -48,7 +62,7 @@ describe("reporting", () => {
         Comparison.render(partial, "fix"),
         "Fixed: 0. Disputed: 0. Remaining: 0. New: 0. Unverified: 1. Verification incomplete (1 unfinished check)."
       )
-      const file = before.files[0]
+      const file = before.files[0]!
       const evidence = DisputeReason.make("Encoded input")
       const item = { path: file.path, trait: file.violations![0].trait, reason: evidence }
       const disputed = Comparison.make(before, undefined, [item])
@@ -59,62 +73,159 @@ describe("reporting", () => {
     })
   )
 
-  it.effect("reports nothing for a run of passes and exclusions", () =>
+  it.effect("reports every inconclusive segment in evaluation order across files", () =>
     Effect.gen(function* () {
-      const run = yield* S.decodeEffect(Evaluation)({
-        evaluator: digest,
-        traits: [example, other],
-        files: {
-          "clean.ts": {
-            digest,
-            traits: {
-              example: {
-                _tag: "Assessed",
-                assessment: { threshold: 0.5, segments: [{ adherence: 0.9 }, { applicability: 0.1 }] }
-              },
-              other: excluded
+      const run = yield* pipe(
+        {
+          model: "openai/example",
+          traits: [{ ...example, trait: { ...example.trait, subject: "Callbacks" } }],
+          files: {
+            "first.ts": {
+              digest,
+              traits: {
+                example: {
+                  _tag: "Assessed",
+                  assessment: {
+                    threshold,
+                    segments: [
+                      { location: "1:1-2:1", applicability: 0.46, adherence: 0.1 },
+                      { location: "2:5-3:1", applicability: 0.49, adherence: 0.2 },
+                      { location: "3:1-4:1", applicability: 0.53, adherence: 0.3 }
+                    ]
+                  }
+                }
+              }
+            },
+            "second.ts": {
+              digest,
+              traits: {
+                example: {
+                  _tag: "Assessed",
+                  assessment: { threshold, segments: [{ applicability: 0.95, adherence: 0.45 }] }
+                }
+              }
             }
+          }
+        },
+        S.decodeEffect(Evaluation)
+      )
+      const report = Report.fromEvaluation(run)
+      assert.isDefined(report)
+      assert.deepEqual<unknown>(report, {
+        files: [],
+        guidance: {},
+        inconclusive: {
+          example: {
+            subject: "Callbacks",
+            assertion: "Check this.",
+            range: [0.45, 0.55],
+            segments: [
+              {
+                path: "first.ts",
+                reason: "applicability",
+                location: { start: { line: 1, column: 1 }, end: { line: 2, column: 1 } },
+                applicability: 0.46,
+                adherence: 0.1
+              },
+              { path: "first.ts", reason: "applicability", location, applicability: 0.49, adherence: 0.2 },
+              {
+                path: "first.ts",
+                reason: "applicability",
+                location: { start: { line: 3, column: 1 }, end: { line: 4, column: 1 } },
+                applicability: 0.53,
+                adherence: 0.3
+              },
+              { path: "second.ts", reason: "adherence", applicability: 0.95, adherence: 0.45 }
+            ]
           }
         }
       })
+      assert.isTrue(S.is(Report.Report)(report))
+      assert.isFalse(Report.hasIncomplete(report))
+      assert.isFalse(Report.hasViolations(report))
+      assert.isEmpty(Finding.findings(Report.withFindingIds(report)))
+      const rendered = yield* Report.render(report)
+      assert.include(rendered, "4 segments")
+      assert.include(rendered, "first.ts:3:1-4:1")
+      assert.include(rendered, "Subject: Callbacks")
+      assert.include(rendered, "Assertion: Check this.")
+      assert.include(rendered, "second.ts  review assertion")
+      assert.include(rendered, "first.ts:2:5-3:1  review subject")
+    })
+  )
+
+  it.effect("reports nothing for a run of passes and exclusions", () =>
+    Effect.gen(function* () {
+      const run = yield* pipe(
+        {
+          model: "openai/example",
+          traits: [example, other],
+          files: {
+            "clean.ts": {
+              digest,
+              traits: {
+                example: {
+                  _tag: "Assessed",
+                  assessment: {
+                    threshold,
+                    segments: [
+                      { applicability: 1, adherence: 0.9 },
+                      { applicability: 0.1, adherence: 0.1 }
+                    ]
+                  }
+                },
+                other: excluded
+              }
+            }
+          }
+        },
+        S.decodeEffect(Evaluation)
+      )
       assert.isUndefined(Report.fromEvaluation(run))
     })
   )
 
   it.effect("serializes whole-file and localized violations with only the violated traits' guidance", () =>
     Effect.gen(function* () {
-      const run = yield* S.decodeEffect(Evaluation)({
-        evaluator: digest,
-        traits: [example, other],
-        files: {
-          "clean.ts": { digest, traits: { example: excluded, other: excluded } },
-          "example.ts": {
-            digest,
-            traits: {
-              example: {
-                _tag: "Assessed",
-                assessment: {
-                  threshold: 0.5,
-                  segments: [{ adherence: 0.2 }, { location: "2:5-3:1", adherence: 0.49 }, { adherence: 0.8 }]
-                }
-              },
-              other: { _tag: "Assessed", assessment: { threshold: 0.5, segments: [{ adherence: 0.7 }] } }
+      const run = yield* pipe(
+        {
+          model: "openai/example",
+          traits: [example, other],
+          files: {
+            "clean.ts": { digest, traits: { example: excluded, other: excluded } },
+            "example.ts": {
+              digest,
+              traits: {
+                example: {
+                  _tag: "Assessed",
+                  assessment: {
+                    threshold,
+                    segments: [
+                      { applicability: 1, adherence: 0.2 },
+                      { location: "2:5-3:1", applicability: 1, adherence: 0.44 },
+                      { applicability: 1, adherence: 0.8 }
+                    ]
+                  }
+                },
+                other: { _tag: "Assessed", assessment: { threshold, segments: [{ applicability: 1, adherence: 0.7 }] } }
+              }
             }
           }
-        }
-      })
+        },
+        S.decodeEffect(Evaluation)
+      )
       const report = Report.fromEvaluation(run)
       assert.isDefined(report)
       assert.isFalse(Report.hasIncomplete(report))
-      const json = yield* JsonString.encode(Report.Report)(report)
-      const serialized = yield* JsonString.decode(S.Unknown)(json)
+      const json = yield* pipe(report, JsonString.encode(Report.Report))
+      const serialized = yield* pipe(json, JsonString.decode(S.Unknown))
       assert.deepEqual<unknown>(serialized, {
         files: [
           {
             path: "example.ts",
             violations: [
-              { trait: "example", adherence: 0.2, threshold: 0.5 },
-              { trait: "example", location, adherence: 0.49, threshold: 0.5 }
+              { trait: "example", adherence: 0.2, threshold },
+              { trait: "example", location, adherence: 0.44, threshold }
             ]
           }
         ],
@@ -128,23 +239,26 @@ describe("reporting", () => {
   it.effect("explains incomplete checks to users and agents and keeps the findings made before they stopped", () =>
     Effect.gen(function* () {
       const reason = IncompleteAssessmentReason.cases.BudgetExhausted.make({})
-      const run = yield* S.decodeEffect(Evaluation)({
-        evaluator: digest,
-        traits: [example, other],
-        files: {
-          "a.ts": { digest, traits: { example: { _tag: "Incomplete", reason }, other: excluded } },
-          "b.ts": {
-            digest,
-            traits: {
-              example: {
-                _tag: "Incomplete",
-                reason,
-                partial: { threshold: 0.5, segments: [{ location: "2:5-3:1", adherence: 0.1 }] }
+      const run = yield* pipe(
+        {
+          model: "openai/example",
+          traits: [example, other],
+          files: {
+            "a.ts": { digest, traits: { example: { _tag: "Incomplete", reason }, other: excluded } },
+            "b.ts": {
+              digest,
+              traits: {
+                example: {
+                  _tag: "Incomplete",
+                  reason,
+                  partial: { threshold, segments: [{ location: "2:5-3:1", applicability: 1, adherence: 0.1 }] }
+                }
               }
             }
           }
-        }
-      })
+        },
+        S.decodeEffect(Evaluation)
+      )
       const report = Report.fromEvaluation(run)
       assert.isDefined(report)
       assert.isTrue(Report.hasIncomplete(report))
@@ -152,7 +266,7 @@ describe("reporting", () => {
         { path: "a.ts", incomplete: [{ trait: "example", reason }] },
         {
           path: "b.ts",
-          violations: [{ trait: "example", location, adherence: 0.1, threshold: 0.5 }],
+          violations: [{ trait: "example", location, adherence: 0.1, threshold }],
           incomplete: [{ trait: "example", reason }]
         }
       ])

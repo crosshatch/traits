@@ -40,7 +40,7 @@ export const applyDisputes = Effect.fn("Evaluation.applyDisputes")(function* (
   })
   if (cacheable.length > 0) {
     const store = yield* TraitsState.TraitsStateStore
-    yield* store.update((current) => TraitsState.applyDisputes(current, before.evaluator, cacheable).state)
+    yield* store.update((current) => TraitsState.applyDisputes(current, before.model, cacheable).state)
   }
   return { evaluation, accepted }
 })

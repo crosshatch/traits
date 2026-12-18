@@ -3,7 +3,6 @@ import { Array, Effect, Option, Record, Ref, Result } from "effect"
 import * as IncompleteAssessmentReason from "../Assessment/IncompleteAssessmentReason.ts"
 import type { DecisionModelError } from "../Decision/DecisionModelError.ts"
 import * as SegmentResult from "../EvaluationResult/SegmentResult.ts"
-import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import { decideCompliance } from "./Compliance/decideCompliance.ts"
 import { segmentResultFromOutcome } from "./Compliance/segmentResultFromOutcome.ts"
 
@@ -12,7 +11,6 @@ export const evaluatePack = Effect.fn("Evaluation.evaluatePack")(function* (
   pack: Parameters<typeof decideCompliance>[0],
   rejection: Ref.Ref<Option.Option<DecisionModelError>>
 ) {
-  const config = yield* CurrentTraitsConfig
   const incomplete = (result: SegmentResult.SegmentResult) => Array.map(pack.segments, () => () => result)
   const prior = yield* Ref.get(rejection)
   if (Option.isSome(prior)) return incomplete(SegmentResult.unavailable)
@@ -25,7 +23,7 @@ export const evaluatePack = Effect.fn("Evaluation.evaluatePack")(function* (
           const entries = yield* Effect.forEach(
             pack.traits,
             ({ trait }) =>
-              segmentResultFromOutcome(segment, outcomes?.[trait.name], config.threshold).pipe(
+              segmentResultFromOutcome(segment, outcomes?.[trait.name]).pipe(
                 Effect.map((result) => [trait.name, result] as const)
               ),
             { concurrency: "unbounded" }

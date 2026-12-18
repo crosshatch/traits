@@ -94,13 +94,26 @@
       ]
     },
     "threshold": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 1,
-      "description": "The minimum probability for applicability or for an assertion to hold.",
+      "type": "array",
+      "maxItems": 2,
+      "minItems": 2,
       "allOf": [
         {
-          "description": "The probability, from 0 to 1, at or above which a trait applies to what is checked, and below which its assertion counts as violated. Defaults to 0.5."
+          "description": "Shared cutoffs for applicability and adherence. Scores from the lower cutoff up to but excluding the upper cutoff are inconclusive. Equal cutoffs disable uncertainty. Defaults to [0.45, 0.55]."
+        }
+      ],
+      "items": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A probability, from 0 to 1."
+        },
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A probability, from 0 to 1."
         }
       ]
     },

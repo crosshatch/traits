@@ -1,5 +1,4 @@
 export * from "./applyDisputes.ts"
-export * from "./evaluatorDigest.ts"
 export * from "./fromEvaluation.ts"
 export * from "./TraitsState.ts"
 export * from "./TraitsStateStore.ts"

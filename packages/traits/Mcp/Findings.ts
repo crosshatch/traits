@@ -2,6 +2,7 @@ import { Array, Context, Layer, Struct } from "effect"
 
 import type { Evaluation } from "../EvaluationResult/Evaluation.ts"
 import * as Report from "../Report/index.ts"
+import type { DecisionModel } from "../TraitsConfig/ModelConfig.ts"
 import type { Digest } from "../util/Digest.ts"
 
 interface Entry {
@@ -14,7 +15,7 @@ export class Findings extends Context.Service<
   Findings,
   {
     readonly publish: (evaluation: Evaluation) => Report.Report | undefined
-    readonly evaluator: () => Digest | undefined
+    readonly model: () => DecisionModel | undefined
     readonly resolve: (id: Report.FindingId) => Entry | undefined
     readonly expire: (ids: ReadonlyArray<Report.FindingId>) => void
   }
@@ -22,12 +23,12 @@ export class Findings extends Context.Service<
 
 export const layer = Layer.sync(Findings, () => {
   const current = new Map<Report.FindingId, Entry>()
-  let evaluator: Digest | undefined
+  let model: DecisionModel | undefined
   let nextId = 1
   const publish = (evaluation: Evaluation): Report.Report | undefined => {
     const report = Report.fromEvaluation(evaluation)
     current.clear()
-    evaluator = evaluation.evaluator
+    model = evaluation.model
     if (report === undefined) return
     const versions = new Map(
       Array.map(
@@ -56,7 +57,7 @@ export const layer = Layer.sync(Findings, () => {
   }
   return {
     publish,
-    evaluator: () => evaluator,
+    model: () => model,
     resolve: (id) => current.get(id),
     expire: (ids) => {
       for (const id of ids) current.delete(id)

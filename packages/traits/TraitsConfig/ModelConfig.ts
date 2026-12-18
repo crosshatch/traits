@@ -15,6 +15,8 @@ export const DecisionModel = S.Struct({
   model: ModelId
 })
 
+export const sameDecisionModel = S.toEquivalence(DecisionModel)
+
 export const DecisionModelFromString = DecisionModelParts.pipe(
   S.decodeTo(
     DecisionModel,

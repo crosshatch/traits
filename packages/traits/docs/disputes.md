@@ -4,6 +4,39 @@ A dispute records why a finding is a false positive. You can ask an agent to
 review findings through the CLI or submit verified disputes directly through
 [MCP](#recording-disputes-through-mcp).
 
+## Reviewing inconclusive scores
+
+Traits uses one ordered pair of cutoffs for both decisions. The default in
+`traits.json` is `"threshold": [0.45, 0.55]`. Each number must be between 0 and
+
+1. Equal cutoffs disable the inconclusive range. To preserve a previous
+   `"threshold": 0.6` setting, use `"threshold": [0.6, 0.6]`.
+
+| Score                         | Applicability      | Adherence            |
+| ----------------------------- | ------------------ | -------------------- |
+| Below 0.45                    | Subject absent     | Violation            |
+| 0.45 up to but excluding 0.55 | Review the subject | Review the assertion |
+| 0.55 or above                 | Subject present    | Compliant            |
+
+Traits checks applicability first. If the subject is absent, it skips the
+segment. If the subject match is inconclusive, the example gets the reason
+`applicability` even when the assertion score is also uncertain. Only when the
+subject applies does Traits interpret adherence, the probability that the
+assertion holds given that the subject is present.
+
+The CLI and MCP's `report.inconclusive` group uncertain scores by trait. Each
+group includes the range, trait wording and every inconclusive segment in
+evaluation order. The length of the `segments` array gives the total count. Each
+segment identifies the file. A missing location means the whole file. Every
+segment includes an applicability score. Traits omits adherence only when
+applicability is zero.
+
+For `applicability`, inspect the source and consider whether the subject needs a
+clearer scope. For `adherence`, look for ambiguity in the assertion. Propose any
+revision with a concrete example. Inconclusive scores never trigger source
+edits, receive dispute IDs, start a review agent or change the exit code.
+Incomplete checks still need a retry.
+
 ## Reviewing findings with the CLI
 
 By default, `traits evaluate` stops after reporting findings. To request a
@@ -81,11 +114,19 @@ Traits saves the explanation in `disputed` alongside the score in `traits.state`
 for cacheable assessments. Unfinished assessments and traits with preludes are
 not cached.
 
-A dispute applies only while the file, trait and evaluator digests match the
-original finding. Changing the decision provider, model or threshold invalidates
-saved assessments and disputes. Changing the budget or concurrency preserves
-them. Traits uses the configured model ID, so a change behind the same provider
-alias goes undetected.
+A dispute applies only while the file and trait digests match the original
+finding and the decision model stays the same. Traits stores the configured
+`provider/model` string in the top-level `model` field of `traits.state`.
+Changing either part invalidates the whole cache, including disputes. A change
+behind the same provider alias goes undetected.
+
+Threshold changes reuse saved probabilities without calling the model. On
+reevaluation, Traits keeps a dispute only if the same segment would still
+violate the trait. Changing the budget or concurrency preserves saved scores and
+disputes. When upgrading from a single cutoff, back up and remove the old
+`traits.state` before evaluating. Those snapshots lack some adherence scores and
+fail validation. The next evaluation starts with an empty cache and no saved
+disputes.
 
 Even an edit elsewhere in the same file invalidates the dispute. Changed files
 and traits are checked normally using the remaining budget.

@@ -17,7 +17,7 @@ const config = Layer.effect(
 
 const report = pipe(
   {
-    files: [{ path: "file.ts", violations: [{ trait: "example", adherence: 0.1, threshold: 0.5 }] }],
+    files: [{ path: "file.ts", violations: [{ trait: "example", adherence: 0.1, threshold: [0.45, 0.55] }] }],
     guidance: {}
   },
   S.decodeEffect(Report.Report)
@@ -59,10 +59,10 @@ describe("dispute extraction", () => {
         )
         assert.strictEqual(error, cause)
         if (reason._tag === "ContentPolicyError") {
-          const description = yield* error.pipe(
-            Effect.catchReason("AiError", "ContentPolicyError", (policy) => Effect.succeed(policy.description))
-          )
-          assert.strictEqual(description, reason.description)
+          if (error._tag !== "AiError" || error.reason._tag !== "ContentPolicyError") {
+            assert.fail("Expected a content policy error")
+          }
+          assert.strictEqual(error.reason.description, reason.description)
         }
       }
     }).pipe(Effect.provide([Budget.layer(1), config]))
@@ -75,11 +75,15 @@ describe("dispute extraction", () => {
       const skipped = yield* Review.extractDisputes(source, reply)
       assert.isEmpty(skipped)
       const [file] = Report.withFindingIds(source).files
+      assert.isDefined(file)
       const error = yield* Review.extractDisputes(
         { ...source, files: [file, { ...file, path: "another.ts" }] },
         reply
       ).pipe(Effect.flip)
-      assert.deepInclude(error, { _tag: "ExtractionError", reason: ExtractionErrorReason.cases.ConflictingIds.make({}) })
+      assert.deepInclude(error, {
+        _tag: "ExtractionError",
+        reason: ExtractionErrorReason.cases.ConflictingIds.make({})
+      })
     }).pipe(Effect.provide([noExtraction(), config]))
   )
 
@@ -112,6 +116,7 @@ describe("dispute extraction", () => {
     Effect.gen(function* () {
       const source = yield* report
       const [first] = source.files
+      assert.isDefined(first)
       const second = { ...first, path: "another.ts" }
       const numbered = Report.withFindingIds({ ...source, files: [first, second] })
       const answer = (probability: number) => ({
@@ -135,7 +140,10 @@ describe("dispute extraction", () => {
           )
         )
       const ambiguous = yield* Effect.flip(review(1))
-      assert.deepInclude(ambiguous, { _tag: "ExtractionError", reason: ExtractionErrorReason.cases.AmbiguousEvidence.make({}) })
+      assert.deepInclude(ambiguous, {
+        _tag: "ExtractionError",
+        reason: ExtractionErrorReason.cases.AmbiguousEvidence.make({})
+      })
       const uncertain = yield* review(0.5)
       assert.lengthOf(uncertain, 1)
       assert.strictEqual(uncertain[0]?.path, first.path)

@@ -3,7 +3,8 @@ import { Array, Effect, pipe, Schema as S } from "effect"
 import type { Dispute } from "../Assessment/Dispute.ts"
 import * as Location from "../schema/Location.ts"
 import type { WorkspacePath } from "../schema/WorkspacePath.ts"
-import type { Report, Violation } from "./Report.ts"
+import type { Report } from "./Report.ts"
+import type { Violation } from "./Violation.ts"
 
 export interface Finding {
   readonly path: WorkspacePath
@@ -34,6 +35,8 @@ export const findings = (report: Report | undefined): ReadonlyArray<Finding> =>
 export const render = Effect.fnUntraced(function* (item: Finding | Dispute) {
   const { trait, location } = subject(item)
   const at =
-    location === undefined ? item.path : `${item.path}:${yield* pipe(location, S.encodeEffect(Location.LocationFromString))}`
+    location === undefined
+      ? item.path
+      : `${item.path}:${yield* pipe(location, S.encodeEffect(Location.LocationFromString))}`
   return `${at}  ${"violation" in item ? "violation" : "disputed"}  ${trait}`
 })

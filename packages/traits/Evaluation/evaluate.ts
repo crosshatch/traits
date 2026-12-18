@@ -1,5 +1,6 @@
 import { Array, Effect, Function, Option, pipe, Record, Ref, Result, Schema as S, Stream } from "effect"
 
+import { reinterpret } from "../Assessment/Assessment.ts"
 import type { Dispute } from "../Assessment/Dispute.ts"
 import { IncompleteAssessmentReason } from "../Assessment/IncompleteAssessmentReason.ts"
 import type { DecisionModelError } from "../Decision/DecisionModelError.ts"
@@ -14,7 +15,7 @@ import * as Segment from "../Segmentation/Segment.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
 import * as Trait from "../Trait/index.ts"
-import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
+import { CurrentTraitsConfig, type DecisionModel, sameDecisionModel } from "../TraitsConfig/index.ts"
 import * as TraitsState from "../TraitsState/index.ts"
 import { chunksByWeight } from "../util/chunksByWeight.ts"
 import * as Digest from "../util/Digest.ts"
@@ -25,7 +26,7 @@ import * as PreparedTrait from "./PreparedTrait.ts"
 const { Assessed, Excluded, Incomplete } = TraitEvaluation.TraitEvaluation.cases
 
 interface Review {
-  readonly evaluator: Digest.Digest
+  readonly model: DecisionModel
   readonly lookup: ReturnType<typeof makeOverrideLookup>
   readonly accepted: Array<Dispute>
 }
@@ -38,10 +39,11 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* (previousRevi
   const segmenter = yield* Segmenter
   const policy = yield* DecisionPolicy
   const counter = yield* TokenCounter
-  const evaluator = yield* TraitsState.evaluatorDigest(config)
-  const review = previousReview?.evaluator === evaluator ? previousReview : undefined
+  const model = config.models.decision
+  const review =
+    previousReview !== undefined && sameDecisionModel(previousReview.model, model) ? previousReview : undefined
   const state = yield* store.read
-  const cached = TraitsState.lookup(state, evaluator)
+  const cached = TraitsState.lookup(state, model)
   const traits = yield* traitResolver.traits
   const assessable: Array<{
     readonly resolved: Trait.ResolvedTrait
@@ -88,7 +90,7 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* (previousRevi
           evaluations[resolved.trait.name] = Excluded.make({ by: "content" })
           continue
         }
-        const override = review?.lookup(path, digest, resolved)
+        const override = review?.lookup(path, digest, resolved, config.threshold)
         if (override?.complete === true) {
           review?.accepted.push(...override.accepted)
           evaluations[resolved.trait.name] = Assessed.make({ assessment: override.assessment })
@@ -96,7 +98,7 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* (previousRevi
         }
         const assessment = cached(path, digest, resolved)
         if (assessment === undefined) pending.push({ trait: resolved.trait, previous: override })
-        else evaluations[resolved.trait.name] = Assessed.make({ assessment })
+        else evaluations[resolved.trait.name] = Assessed.make({ assessment: reinterpret(assessment, config.threshold) })
       }
       const segments = Array.isArrayNonEmpty(pending) ? yield* Stream.runCollect(segmenter.segment(input)) : []
       if (Array.isArrayNonEmpty(segments)) {
@@ -178,7 +180,7 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* (previousRevi
     }),
     { concurrency: config.concurrency }
   ).pipe(Effect.map(Array.getSuccesses))
-  const evaluation = { evaluator, traits, files: Record.fromEntries(files) } satisfies Evaluation
+  const evaluation = { model, traits, files: Record.fromEntries(files) } satisfies Evaluation
   yield* store.update((current) => TraitsState.fromEvaluation(evaluation, current))
   const rejected = yield* Ref.get(rejection)
   if (Option.isSome(rejected)) {
@@ -193,9 +195,7 @@ export const verifyFixes = Effect.fn("Evaluation.verifyFixes")(function* (
 ) {
   const accepted: Array<Dispute> = []
   const evaluation = yield* evaluate(
-    disputes.length === 0
-      ? undefined
-      : { evaluator: before.evaluator, lookup: makeOverrideLookup(before, disputes), accepted }
+    disputes.length === 0 ? undefined : { model: before.model, lookup: makeOverrideLookup(before, disputes), accepted }
   )
   return { evaluation, accepted }
 })

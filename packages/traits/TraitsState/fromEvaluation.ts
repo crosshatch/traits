@@ -13,7 +13,7 @@ export const fromEvaluation = (evaluation: Evaluation, current: TraitsState | un
     if (resolved.trait.prelude === undefined) reusable.set(resolved.trait.name, resolved)
   }
 
-  const cached = lookup(current, evaluation.evaluator)
+  const cached = lookup(current, evaluation.model)
   const traits = new Map<TraitName, Digest>()
   const files = new Map<string, FileState>()
   for (const [path, file] of Record.toEntries(evaluation.files)) {
@@ -31,5 +31,5 @@ export const fromEvaluation = (evaluation: Evaluation, current: TraitsState | un
       files.set(path, { digest: file.digest, traits: Record.fromEntries(assessments) })
     }
   }
-  return { evaluator: evaluation.evaluator, traits: Record.fromEntries(traits), files: Record.fromEntries(files) }
+  return { model: evaluation.model, traits: Record.fromEntries(traits), files: Record.fromEntries(files) }
 }
