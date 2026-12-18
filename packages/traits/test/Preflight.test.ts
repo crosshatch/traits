@@ -54,10 +54,6 @@ layer(Layer.mergeAll(NodeServices.layer, Registry.layerLatest(PackageJson.versio
           environment({ OPENAI_API_KEY: "key" })
         )
         assert.deepEqual(checked.models.decision, { provider: "openai", model: "gpt" })
-
-        const outdated = yield* failure.pipe(Effect.provide(Registry.layerLatest("999.0.0")))
-        assert.deepEqual(tags(outdated), ["CredentialsMissing", "Outdated"])
-        assert.include(outdated.message, `Update the traits package to 999.0.0`)
       })
     )
   }

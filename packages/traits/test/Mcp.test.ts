@@ -71,6 +71,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         assert.isNotTrue(evaluated.isError)
         const working = yield* Mcp.instructions.pipe(Effect.provide(services))
         assert.notInclude(working, "Traits cannot run")
+        const outdated = yield* Mcp.instructions.pipe(
+          Effect.provide(Registry.layerLatest("999.0.0")),
+          Effect.provide(services)
+        )
+        assert.notInclude(outdated, "Traits cannot run")
+        assert.include(outdated, "Update the traits package to 999.0.0")
         assert.deepEqual(evaluated.structuredContent, {
           report: {
             files: [{ path: "a.ts", incomplete: [{ trait: "example", reason: { _tag: "InvalidModelResponse" } }] }],

@@ -1,9 +1,10 @@
-import { Effect, Layer, String } from "effect"
+import { Array, Effect, Layer, Option, String } from "effect"
 import { McpProtocol, type McpSchema, McpServer, type Tool } from "effect/ai"
 
 import * as Budget from "../Budget/index.ts"
 import PackageJson from "../package.json" with { type: "json" }
 import * as Preflight from "../Preflight/index.ts"
+import * as TraitsVersion from "../TraitsVersion.ts"
 import * as Evaluate from "./Evaluate.ts"
 
 type Services = Exclude<Tool.Requirements<typeof Evaluate.Evaluate>, McpSchema.McpServerClient>
@@ -22,13 +23,21 @@ const usage = String.stripMargin(`
 `)
 
 export const instructions = Effect.gen(function* () {
-  const problem = yield* Preflight.run.pipe(
-    Effect.as(undefined),
-    Effect.catch(({ message }) => Effect.succeed(message))
+  const [problem, notice] = yield* Effect.all(
+    [
+      Preflight.run.pipe(
+        Effect.as(Option.none<string>()),
+        Effect.catch(({ message }) =>
+          Effect.succeedSome(
+            `Traits cannot run until its setup is fixed. Tell the user now, before any other work, and fix what you can. evaluate checks the setup again on every call.\n\n${message}`
+          )
+        )
+      ),
+      TraitsVersion.updateNotice
+    ],
+    { concurrency: "unbounded" }
   )
-  return problem === undefined
-    ? usage
-    : `Traits cannot run until its setup is fixed. Tell the user now, before any other work, and fix what you can. evaluate checks the setup again on every call, so no restart is needed once it is fixed.\n\n${problem}\n\n${usage}`
+  return Array.join([...Array.getSomes([problem, notice]), usage], "\n\n")
 }).pipe(Effect.withSpan("Mcp.instructions"))
 
 export const layer = instructions.pipe(
@@ -36,7 +45,7 @@ export const layer = instructions.pipe(
     McpServer.layerStdio({
       name: "traits",
       version: PackageJson.version,
-      protocols: [McpProtocol.v2025_11_25],
+      protocols: [McpProtocol.v2025_11_25, McpProtocol.v2025_06_18],
       registrations: registrations.pipe(Layer.provide(Budget.layer())),
       instructions
     })

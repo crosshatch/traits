@@ -19,4 +19,14 @@ describe("TraitsVersion", () => {
       )
     })
   )
+
+  it.effect("says which release to update to, and nothing when the one running is the latest", () =>
+    Effect.gen(function* () {
+      const notice = yield* TraitsVersion.updateNotice.pipe(Effect.provide(Registry.layerLatest("999.0.0")))
+      assert.include(Option.getOrThrow(notice), "Update the traits package to 999.0.0")
+      const running = SemVer.format(TraitsVersion.current)
+      const none = yield* TraitsVersion.updateNotice.pipe(Effect.provide(Registry.layerLatest(running)))
+      assert.deepEqual(none, Option.none())
+    })
+  )
 })

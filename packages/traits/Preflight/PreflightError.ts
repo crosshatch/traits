@@ -21,9 +21,7 @@ export class PreflightError extends S.TaggedError<PreflightError>()("PreflightEr
           ConfigInvalid: ({ path, cause }) =>
             `The Traits configuration at ${path} is invalid.\n\n${cause.message}\n\nCorrect it to conform to this JSON Schema, changing nothing else:\n\n${JsonSchema.make(TraitsConfig, "Traits configuration")}`,
           CredentialsMissing: ({ path, provider, variables }) =>
-            `The decision model in ${path} is served by ${provider}, whose credentials are read from environment variables that are not set: ${Array.join(variables, ", ")}. Ask the user to set them in the environment Traits is started from, without sharing the values with you.`,
-          Outdated: ({ current, latest }) =>
-            `Traits ${current} is running, and ${latest} has been released. Update the traits package to ${latest} with the project's package manager before doing anything else. If Traits runs as an MCP server, then ask the user to restart it, since the running server stays on ${current} until they do.`,
+            `The decision model in ${path} is served by ${provider}, whose credentials are read from environment variables that are not set: ${Array.join(variables, ", ")}. Ask the user to set them in the environment Traits is started from, or in a .env file at the project root, without sharing the values with you. If Traits runs as an MCP server, then ask the user to restart it afterwards.`,
           StateInvalid: ({ path, cause }) =>
             `The Traits state at ${path} is invalid.\n\n${cause.message}\n\nCorrect it to conform to this JSON Schema. Keep every entry that is already valid, remove any that cannot be corrected, and never write an assessment yourself. Deleting the file is always safe, and costs only the reassessment of what it recorded.\n\n${JsonSchema.make(TraitsState, "Traits state")}`
         })

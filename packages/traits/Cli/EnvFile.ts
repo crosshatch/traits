@@ -32,7 +32,9 @@ export const layer = (options: { readonly dotenv?: string | undefined }) =>
       fs.exists(candidate).pipe(Effect.orElseSucceed(() => false))
     ).pipe(Effect.map(Option.getOrUndefined))
     if (resolved === undefined) {
-      return yield* EnvFileNotFoundError.make({ dotenv, searched: candidates })
+      return options.dotenv === undefined
+        ? Layer.empty
+        : yield* EnvFileNotFoundError.make({ dotenv, searched: candidates })
     }
     return ConfigProvider.layerAdd(ConfigProvider.fromDotEnv({ path: resolved }))
   }).pipe(Layer.unwrap)

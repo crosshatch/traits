@@ -1,4 +1,4 @@
-import { Console, Effect, Layer, Runtime, Schema as S } from "effect"
+import { Console, Effect, Layer, Option, Runtime, Schema as S } from "effect"
 import { CliError, Command } from "effect/cli"
 
 import * as Budget from "../../Budget/index.ts"
@@ -7,7 +7,9 @@ import * as GitRoot from "../../Git/GitRoot.ts"
 import * as Preflight from "../../Preflight/index.ts"
 import * as Report from "../../Report/index.ts"
 import * as TraitsState from "../../TraitsState/index.ts"
+import * as TraitsVersion from "../../TraitsVersion.ts"
 import * as Mutex from "../../util/Mutex.ts"
+import * as EnvFile from "../EnvFile.ts"
 import { base, budget, dotenv, fix } from "../Flags.ts"
 
 /** The report has already been printed. This carries the exit code for a run that found violations. */
@@ -34,6 +36,10 @@ export const evaluate = Command.make("evaluate", {
   Command.withHandler(
     Effect.fn("Cli.Evaluate")(
       function* (args) {
+        const notice = yield* TraitsVersion.updateNotice
+        if (Option.isSome(notice)) {
+          yield* Console.error(notice.value)
+        }
         const evaluation = yield* Evaluation.evaluate.pipe(Effect.provide(Budget.layer(args.budget)))
         const report = Report.fromEvaluation(evaluation)
         if (report !== undefined) {
@@ -42,6 +48,7 @@ export const evaluate = Command.make("evaluate", {
         }
       },
       Effect.provide(Preflight.layer),
+      (effect, { dotenv }) => Effect.provide(effect, EnvFile.layer({ dotenv })),
       Effect.provide(
         TraitsState.layerFromFs.pipe(
           Layer.provide(
