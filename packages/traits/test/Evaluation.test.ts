@@ -1,15 +1,19 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, describe, it, layer } from "@effect/vitest"
-import { Array, Effect, Exit, Layer, Ref, Schema as S, Stream, String } from "effect"
+import { Array, Effect, Exit, Layer, Ref, Result, Schema as S, Stream, String } from "effect"
+import { AiError, DecisionModel } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
 
 import * as Budget from "../Budget/index.ts"
 import * as Evaluation from "../Evaluation/index.ts"
 import { makeExclusionCheck } from "../Evaluation/makeExclusionCheck.ts"
+import * as SegmentResult from "../Evaluation/SegmentResult.ts"
 import { Input, InputResolver } from "../Input/index.ts"
 import { Threshold } from "../schema/Threshold.ts"
 import { WorkspacePath } from "../schema/WorkspacePath.ts"
+import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as Trait from "../Trait/index.ts"
+import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as TraitsLock from "../TraitsLock/index.ts"
 import * as Digest from "../util/Digest.ts"
 import * as JsonString from "../util/JsonString.ts"
@@ -121,16 +125,39 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         { path: "c.md", content: "target" }
       ])
       const saved = yield* Ref.make(TraitsLock.empty)
-      const evaluate = Evaluation.evaluate({ concurrency: 1 }).pipe(
-        Effect.provide(Budget.layer(1)),
-        Effect.provideService(Trait.TraitResolver, { traits: Stream.make(resolved, advisory) }),
-        Effect.provideService(InputResolver, { inputs: Stream.fromIterable(inputs) }),
-        Effect.provideService(TraitsLock.TraitsLockStore, {
-          read: Ref.get(saved),
-          update: (f) => Ref.update(saved, f)
-        })
+      const config = yield* S.decodeEffect(TraitsConfig.TraitsConfig)({
+        models: { decision: "openai/example" },
+        concurrency: 1
+      })
+      const unavailable = Effect.fail(
+        AiError.make({ module: "Test", method: "decide", reason: AiError.UnknownError.make({}) })
       )
-      const first = yield* evaluate
+      const violating = Effect.succeed({
+        answers: {
+          example: {
+            _tag: "Classify" as const,
+            label: "violation",
+            probabilities: { compliant: 0.1, violation: 0.9, "not-applicable": 0 }
+          }
+        },
+        usage: { inputTokens: 1, outputTokens: 0 }
+      })
+      const evaluate = (budget: number | undefined, answer: typeof unavailable | typeof violating) =>
+        Evaluation.evaluate.pipe(
+          Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
+          Effect.provide([
+            Budget.layer(budget),
+            DefaultSegmenter.layer,
+            Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({ decide: () => answer }))
+          ]),
+          Effect.provideService(Trait.TraitResolver, { traits: Stream.make(resolved, advisory) }),
+          Effect.provideService(InputResolver, { inputs: Stream.fromIterable(inputs) }),
+          Effect.provideService(TraitsLock.TraitsLockStore, {
+            read: Ref.get(saved),
+            update: (f) => Ref.update(saved, f)
+          })
+        )
+      const first = yield* evaluate(1, unavailable)
       assert.deepEqual<unknown>(first.traits, [resolved, advisory])
       assert.deepEqual<unknown>(first.files["a.ts"]?.traits, {
         example: { _tag: "Incomplete", reason: { _tag: "ModelUnavailable" } }
@@ -142,6 +169,18 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         traits: { example: resolved.digest, guidance: advisory.digest },
         files: {}
       })
+
+      const exhausted = yield* evaluate(undefined, violating)
+      assert.deepEqual<unknown>(exhausted.files["a.ts"]?.traits, {
+        example: { _tag: "Incomplete", reason: { _tag: "BudgetExhausted" } }
+      })
+      const assessed = yield* evaluate(1, violating)
+      const violated = { threshold: 0.5, segments: [{ applicability: 1, adherence: 0.1 }] }
+      assert.deepEqual<unknown>(assessed.files["a.ts"]?.traits, {
+        example: { _tag: "Assessed", assessment: violated }
+      })
+      const kept = yield* Ref.get(saved)
+      assert.deepEqual<unknown>(kept.files["a.ts"]?.traits, { example: violated })
 
       const target = yield* Digest.digest(S.String)("target")
       const failed = yield* S.decodeEffect(Evaluation.Assessment)({
@@ -157,10 +196,53 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         }
       })
       yield* Ref.set(saved, lock)
-      const second = yield* evaluate
+      const second = yield* evaluate(1, unavailable)
       assert.deepEqual<unknown>(second.files["a.ts"]?.traits, { example: { _tag: "Assessed", assessment: failed } })
       assert.deepEqual<unknown>(second.files["c.md"]?.traits, { example: { _tag: "Excluded", by: "path" } })
       assert.isUndefined(second.files["unselected.ts"])
+    })
+  )
+})
+
+describe("segment results", () => {
+  it.effect("reads the model's answers and folds them into one outcome per trait", () =>
+    Effect.gen(function* () {
+      const input = yield* S.decodeEffect(Input)({ path: "a.ts", content: "target" })
+      const threshold = yield* S.decodeEffect(Threshold)(0.5)
+      const read = (compliant: number, violation: number, inapplicable: number) =>
+        SegmentResult.fromOutcome(
+          { input },
+          Result.succeed({
+            _tag: "Classify",
+            label: "violation",
+            probabilities: { compliant, violation, "not-applicable": inapplicable }
+          }),
+          threshold
+        )
+      const violated = yield* read(0.1, 0.9, 0)
+      const inapplicable = yield* read(0, 0, 1)
+      const unreadable = yield* read(Number.NaN, 0.5, 0)
+      const missing = yield* SegmentResult.fromOutcome({ input }, undefined, threshold)
+      assert.deepEqual<unknown>(violated, Result.succeed({ applicability: 1, adherence: 0.1 }))
+      assert.deepEqual<unknown>(inapplicable, Result.succeed({ applicability: 0 }))
+      assert.deepEqual(unreadable, SegmentResult.invalid)
+      assert.deepEqual(missing, SegmentResult.invalid)
+      assert.deepEqual<unknown>(Evaluation.fromSegmentResults([violated, inapplicable], threshold), {
+        _tag: "Assessed",
+        assessment: { threshold: 0.5, segments: [{ applicability: 1, adherence: 0.1 }, { applicability: 0 }] }
+      })
+      assert.deepEqual<unknown>(
+        Evaluation.fromSegmentResults([violated, SegmentResult.budgetExhausted, unreadable], threshold),
+        {
+          _tag: "Incomplete",
+          reason: { _tag: "BudgetExhausted" },
+          partial: { threshold: 0.5, segments: [{ applicability: 1, adherence: 0.1 }] }
+        }
+      )
+      assert.deepEqual<unknown>(Evaluation.fromSegmentResults([], threshold), {
+        _tag: "Incomplete",
+        reason: { _tag: "InvalidModelResponse" }
+      })
     })
   )
 })

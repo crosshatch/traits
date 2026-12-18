@@ -22,3 +22,6 @@ export const decode = <T extends S.Constraint & { readonly DecodingServices: nev
   decoders.getOrInsertComputed(schema, () =>
     Effect.fn("JsonString.decode")(S.decodeEffect(make(schema), { onExcessProperty: "error" }))
   )
+
+/** Encodes any value as compact JSON, the form in which a request carries it. */
+export const stringifyUnknownEffect = S.encodeEffect(S.fromJsonString(S.Unknown))

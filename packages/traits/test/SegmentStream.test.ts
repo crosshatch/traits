@@ -17,7 +17,7 @@ describe("segment stream windowing", () => {
         if (String.includes(value, "z")) measuredTail = true
         return value.length
       }
-      const counter = { fits: (value: string, limit: number) => count(value) <= limit }
+      const counter = { fits: (value: string, limit: number) => count(value) <= limit, count }
       const first = yield* stream.pipe(
         Stream.take(1),
         Stream.runCollect,
@@ -40,7 +40,10 @@ describe("segment stream windowing", () => {
       const input = { path: "text", content: "abc\r\ndef\r\nghi" }
       const parts = yield* Stream.runCollect(SegmentStream.fromInput(input)).pipe(
         Effect.provideService(SegmentationPolicy, { maxTokens: 4, overlapTokens: 0 }),
-        Effect.provideService(TokenCounter, { fits: (value, limit) => value.length <= limit })
+        Effect.provideService(TokenCounter, {
+          fits: (value, limit) => value.length <= limit,
+          count: (value) => value.length
+        })
       )
       assert.deepEqual(Array.map(parts, Segment.content), ["abc", "\r\nde", "f\r\ng", "hi"])
       assert.deepEqual(

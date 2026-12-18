@@ -6,7 +6,6 @@ import * as Evaluation from "../../Evaluation/index.ts"
 import * as GitRoot from "../../Git/GitRoot.ts"
 import * as Preflight from "../../Preflight/index.ts"
 import * as Report from "../../Report/index.ts"
-import * as TraitsConfig from "../../TraitsConfig/index.ts"
 import * as TraitsLock from "../../TraitsLock/index.ts"
 import * as Mutex from "../../util/Mutex.ts"
 import { base, budget, dotenv, fix } from "../Flags.ts"
@@ -35,8 +34,7 @@ export const evaluate = Command.make("evaluate", {
   Command.withHandler(
     Effect.fn("Cli.Evaluate")(
       function* (args) {
-        const { concurrency } = yield* TraitsConfig.CurrentTraitsConfig
-        const evaluation = yield* Evaluation.evaluate({ concurrency }).pipe(Effect.provide(Budget.layer(args.budget)))
+        const evaluation = yield* Evaluation.evaluate.pipe(Effect.provide(Budget.layer(args.budget)))
         const report = Report.fromEvaluation(evaluation)
         if (report !== undefined) {
           yield* Console.log(Report.render(report))

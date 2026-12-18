@@ -9,8 +9,8 @@ import { GitRoot } from "../Git/GitRoot.ts"
 import { InputResolver } from "../Input/index.ts"
 import * as Preflight from "../Preflight/index.ts"
 import * as Report from "../Report/index.ts"
+import { Segmenter } from "../Segmentation/Segmenter.ts"
 import { TraitResolver } from "../Trait/index.ts"
-import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as TraitsLock from "../TraitsLock/index.ts"
 import * as BudgetInit from "./Elicitations/BudgetInit.ts"
 import * as BudgetTopOff from "./Elicitations/BudgetTopOff.ts"
@@ -42,6 +42,7 @@ export const Evaluate = Tool.make("evaluate", {
     Digest.Digest,
     HttpClient.HttpClient,
     CurrentBudget,
+    Segmenter,
     McpSchema.McpServerClient
   ]
 })
@@ -63,9 +64,8 @@ export const layer = toolkit.toLayer(
             const amount = yield* BudgetInit.request
             yield* budget.add(amount)
           }
-          const { concurrency } = yield* TraitsConfig.CurrentTraitsConfig
           while (true) {
-            const evaluation = yield* Evaluation.evaluate({ concurrency })
+            const evaluation = yield* Evaluation.evaluate
             const exhausted = Record.some(evaluation.files, ({ traits }) =>
               Record.some(
                 traits,

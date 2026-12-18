@@ -9,6 +9,7 @@ import { GitRoot } from "../Git/GitRoot.ts"
 import { Input, InputResolver } from "../Input/index.ts"
 import * as Mcp from "../Mcp/index.ts"
 import PackageJson from "../package.json" with { type: "json" }
+import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsLock from "../TraitsLock/index.ts"
 import * as Mutex from "../util/Mutex.ts"
@@ -33,6 +34,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
             Layer.succeed(Trait.TraitResolver, { traits: Stream.make(trait) }),
             Layer.succeed(InputResolver, { inputs: Stream.make(input) }),
             Budget.layer(),
+            DefaultSegmenter.layer,
             Registry.layerLatest(PackageJson.version),
             ConfigProvider.layer(ConfigProvider.fromUnknown({ OPENAI_API_KEY: "key" })),
             TraitsLock.layerFromFs.pipe(Layer.provide(Mutex.layer(root)))
@@ -71,7 +73,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         assert.notInclude(working, "Traits cannot run")
         assert.deepEqual(evaluated.structuredContent, {
           report: {
-            files: [{ path: "a.ts", incomplete: [{ trait: "example", reason: { _tag: "ModelUnavailable" } }] }],
+            files: [{ path: "a.ts", incomplete: [{ trait: "example", reason: { _tag: "InvalidModelResponse" } }] }],
             guidance: {}
           }
         })

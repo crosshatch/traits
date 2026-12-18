@@ -1,27 +1,31 @@
-import { Effect, Record, Schema as S, Stream, type Types } from "effect"
+import { Array, Effect, flow, Record, Result, Schema as S, Stream } from "effect"
 
 import { CurrentBudget } from "../Budget/index.ts"
+import { decideCompliance } from "../Decisions/Compliance/decideCompliance.ts"
+import { DecisionPolicy } from "../Decisions/DecisionPolicy.ts"
 import { InputResolver } from "../Input/index.ts"
+import * as Segment from "../Segmentation/Segment.ts"
+import { Segmenter } from "../Segmentation/Segmenter.ts"
+import { TokenCounter } from "../Segmentation/TokenCounter.ts"
 import { type ResolvedTrait, TraitResolver } from "../Trait/index.ts"
+import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import * as TraitsLock from "../TraitsLock/index.ts"
+import { chunksByWeight } from "../util/chunksByWeight.ts"
 import * as Digest from "../util/Digest.ts"
 import type { Evaluation } from "./Evaluation.ts"
-import { IncompleteReason } from "./IncompleteReason.ts"
 import { makeExclusionCheck } from "./makeExclusionCheck.ts"
-import { TraitEvaluation } from "./TraitEvaluation.ts"
+import * as SegmentResult from "./SegmentResult.ts"
+import * as TraitEvaluation from "./TraitEvaluation.ts"
 
-const { Assessed, Incomplete } = TraitEvaluation.cases
-
-export interface EvaluateInput {
-  readonly concurrency: Types.Concurrency
-}
-
-export const evaluate = Effect.fn("Evaluation.evaluate")(function* (input: EvaluateInput) {
+export const evaluate = Effect.gen(function* () {
+  const config = yield* CurrentTraitsConfig
   const traitResolver = yield* TraitResolver
   const inputResolver = yield* InputResolver
   const store = yield* TraitsLock.TraitsLockStore
   const budget = yield* CurrentBudget
-  const remaining = yield* budget.remaining
+  const segmenter = yield* Segmenter
+  const policy = yield* DecisionPolicy
+  const counter = yield* TokenCounter
   const cached = yield* store.read.pipe(Effect.map(TraitsLock.lookup))
   const selected = yield* Stream.runCollect(traitResolver.traits)
   const assessable: Array<{
@@ -34,33 +38,98 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* (input: Evalu
       assessable.push({ resolved, exclusion: makeExclusionCheck(resolved.trait) })
     }
   }
+
   const files = yield* inputResolver.inputs.pipe(
     Stream.mapEffect(
-      Effect.fnUntraced(function* (input) {
-        const digest = yield* Digest.digest(S.String)(input.content)
-        const traits: Record<string, TraitEvaluation> = {}
+      Effect.fnUntraced(function* (file) {
+        const digest = yield* Digest.digest(S.String)(file.content)
+        const settled: Record<string, TraitEvaluation.TraitEvaluation> = {}
+        const pending: Array<ResolvedTrait> = []
         for (const { resolved, exclusion } of assessable) {
-          const assessment = cached(input.path, digest, resolved)
-          traits[resolved.trait.name] =
-            exclusion(input) ??
-            (assessment === undefined
-              ? // Pending the segment and model assessment implementation.
-                Incomplete.make({
-                  reason:
-                    remaining > 0
-                      ? IncompleteReason.cases.ModelUnavailable.make({})
-                      : IncompleteReason.cases.BudgetExhausted.make({})
-                })
-              : Assessed.make({ assessment }))
+          const assessment = cached(file.path, digest, resolved)
+          const outcome =
+            exclusion(file) ??
+            (assessment === undefined ? undefined : TraitEvaluation.TraitEvaluation.cases.Assessed.make({ assessment }))
+          if (outcome === undefined) {
+            pending.push(resolved)
+          } else {
+            settled[resolved.trait.name] = outcome
+          }
         }
-        return [input.path, { digest, traits }] as const
+        const segments = Array.isArrayNonEmpty(pending) ? yield* Stream.runCollect(segmenter.segment(file)) : []
+        return { path: file.path, digest, settled, pending, segments }
       }),
-      { concurrency: input.concurrency }
+      { concurrency: config.concurrency }
     ),
-    Stream.filter(([, file]) => !Record.isEmptyRecord(file.traits)),
     Stream.runCollect
   )
-  const evaluation = { traits: selected, files: Record.fromEntries(files) } satisfies Evaluation
+
+  const packs = Array.flatMap(files, (file) => {
+    const traits = Array.map(file.pending, (resolved) => resolved.trait)
+    return Array.isArrayNonEmpty(traits)
+      ? Array.map(
+          chunksByWeight(file.segments, {
+            maxItems: policy.maxPackSegments,
+            maxWeight: policy.maxPackTokens,
+            weight: (segment) => counter.count(Segment.content(segment))
+          }),
+          (segments) => ({ segments, traits })
+        )
+      : []
+  })
+
+  const results = yield* Effect.forEach(
+    packs,
+    Effect.fnUntraced(function* (pack) {
+      const unassessed = (result: SegmentResult.SegmentResult) =>
+        Array.map(pack.segments, (segment) => [segment, () => result] as const)
+      const remaining = yield* budget.remaining
+      if (remaining <= 0) {
+        return unassessed(SegmentResult.budgetExhausted)
+      }
+      return yield* decideCompliance(pack).pipe(
+        Effect.tap((assessed) => budget.charge(assessed.spend.cost)),
+        Effect.flatMap((assessed) =>
+          Effect.forEach(
+            pack.segments,
+            Effect.fnUntraced(function* (segment, index) {
+              const outcomes = assessed.outcomes[index]
+              const entries = yield* Effect.forEach(
+                pack.traits,
+                (trait) =>
+                  SegmentResult.fromOutcome(segment, outcomes?.[trait.name], config.threshold).pipe(
+                    Effect.map((result) => [trait.name, result] as const)
+                  ),
+                { concurrency: "unbounded" }
+              )
+              const byTrait: Record<string, SegmentResult.SegmentResult> = Record.fromEntries(entries)
+              return [segment, (name: string) => byTrait[name] ?? SegmentResult.invalid] as const
+            }),
+            { concurrency: "unbounded" }
+          )
+        ),
+        Effect.catchTag("AiError", flow(SegmentResult.fromAiError, unassessed, Effect.succeed))
+      )
+    }),
+    { concurrency: config.concurrency }
+  )
+  const assessed = new Map(Array.flatten(results))
+
+  const evaluated = Array.filterMap(files, (file) => {
+    const traits = { ...file.settled }
+    if (Array.isArrayNonEmpty(file.segments)) {
+      for (const resolved of file.pending) {
+        traits[resolved.trait.name] = TraitEvaluation.fromSegmentResults(
+          Array.map(file.segments, (segment) => assessed.get(segment)?.(resolved.trait.name) ?? SegmentResult.invalid),
+          config.threshold
+        )
+      }
+    }
+    return Record.isEmptyRecord(traits)
+      ? Result.failVoid
+      : Result.succeed([file.path, { digest: file.digest, traits }] as const)
+  })
+  const evaluation = { traits: selected, files: Record.fromEntries(evaluated) } satisfies Evaluation
   yield* store.update((current) => TraitsLock.merge(current, evaluation))
   return evaluation
-})
+}).pipe(Effect.withSpan("Evaluation.evaluate"))
