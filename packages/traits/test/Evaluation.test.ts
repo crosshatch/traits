@@ -79,7 +79,11 @@ describe("evaluation results", () => {
       const location = { start: { line: 2, column: 1 }, end: { line: 4, column: 5 } }
       const assessment = yield* S.decodeEffect(Assessment.Assessment)({
         threshold: 0.5,
-        segments: [{ applicability: 0.49 }, { applicability: 0.5, adherence: 0.5 }, { location, adherence: 0.49 }]
+        segments: [
+          { applicability: 0.49 },
+          { applicability: 0.5, adherence: 0.5 },
+          { location: "2:1-4:5", adherence: 0.49 }
+        ]
       })
       const outcome = Evaluation.TraitEvaluation.cases.Assessed.make({ assessment })
       const json = yield* JsonString.encode(Evaluation.TraitEvaluation)(outcome)
@@ -308,10 +312,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       assert.deepEqual<unknown>(kept.files["a.ts"]?.traits, { example: violated })
 
       const target = yield* Digest.digest(S.String)("target")
-      const failed = yield* S.decodeEffect(Assessment.Assessment)({
-        threshold: 0.5,
-        segments: [{ adherence: 0.1 }]
-      })
+      const failed = { threshold: 0.5, segments: [{ adherence: 0.1 }] } as const
       const state = yield* S.decodeEffect(TraitsState.TraitsState)({
         traits: { example: resolved.digest },
         files: {
@@ -322,7 +323,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       })
       yield* Ref.set(saved, state)
       const second = yield* evaluate(1, unavailable)
-      assert.deepEqual<unknown>(second.files["a.ts"]?.traits, { example: Assessed.make({ assessment: failed }) })
+      assert.deepEqual<unknown>(second.files["a.ts"]?.traits, {
+        example: { _tag: "Assessed", assessment: failed }
+      })
       assert.isUndefined(second.files["c.md"])
       assert.isUndefined(second.files["unselected.ts"])
       const snapshot = yield* Ref.get(saved)
@@ -435,6 +438,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       const outcome = cached.files[input.path]?.traits[trait.name]
       assert.strictEqual(outcome?._tag, "Assessed")
       assert.lengthOf(Array.filter(updated.segments, Assessment.violates(updated.threshold)), 1)
+      const segment = yield* S.encodeEffect(Assessment.SegmentAssessment)(finding)
       const partial = yield* S.decodeEffect(Evaluation.Evaluation)({
         traits: [resolved],
         files: {
@@ -444,7 +448,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
               example: {
                 _tag: "Incomplete",
                 reason: { _tag: "BudgetExhausted" },
-                partial: { threshold: updated.threshold, segments: [finding] }
+                partial: { threshold: updated.threshold, segments: [segment] }
               }
             }
           }

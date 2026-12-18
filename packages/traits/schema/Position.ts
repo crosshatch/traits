@@ -1,4 +1,4 @@
-import { Array, Schema as S } from "effect"
+import { Array, Schema as S, SchemaTransformation } from "effect"
 
 import { Column } from "./Column.ts"
 import { Line } from "./Line.ts"
@@ -9,6 +9,18 @@ export const Position = S.Struct({
   line: Line,
   column: Column
 })
+
+const PositionParts = S.TemplateLiteralParser([Line, ":", Column])
+
+export const PositionFromString = PositionParts.pipe(
+  S.decodeTo(
+    S.toType(Position),
+    SchemaTransformation.transform({
+      decode: ([line, , column]) => ({ line, column }),
+      encode: ({ line, column }) => [line, ":", column] as const
+    })
+  )
+)
 
 /**
  * Maps UTF-16 offsets in `source` to positions. Scans only as far as requested, and

@@ -1,4 +1,4 @@
-import { Array } from "effect"
+import { Array, Effect, Schema as S } from "effect"
 
 import type { Dispute } from "../Assessment/Dispute.ts"
 import * as Location from "../schema/Location.ts"
@@ -31,12 +31,9 @@ export const findings = (report: Report | undefined): ReadonlyArray<Finding> =>
     Array.map(violations ?? [], (violation) => ({ path, violation }))
   )
 
-const at = (path: string, location?: Location.Location) =>
-  location === undefined
-    ? path
-    : `${path}:${location.start.line}:${location.start.column}-${location.end.line}:${location.end.column}`
-
-export const render = (item: Finding | Dispute): string => {
+export const render = Effect.fnUntraced(function* (item: Finding | Dispute) {
   const { trait, location } = subject(item)
-  return `${at(item.path, location)}  ${"violation" in item ? "violation" : "disputed"}  ${trait}`
-}
+  const at =
+    location === undefined ? item.path : `${item.path}:${yield* S.encodeEffect(Location.LocationFromString)(location)}`
+  return `${at}  ${"violation" in item ? "violation" : "disputed"}  ${trait}`
+})

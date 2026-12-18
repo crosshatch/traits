@@ -55,13 +55,13 @@ export const run = Effect.fn("Cli.evaluate.after")(function* (
       : yield* Evaluation.applyDisputes(before, disputes)
   const after = Report.fromEvaluation(evaluation)
   const comparison = Comparison.make(report, after, accepted)
-  for (const dispute of accepted) yield* Console.log(Finding.render(dispute))
+  for (const dispute of accepted) yield* Finding.render(dispute).pipe(Effect.flatMap(Console.log))
   yield* Console.error(Comparison.render(comparison, mode))
   if (Result.isFailure(extraction)) return yield* extraction.failure
   if (after === undefined) {
     if (mode === "fix") yield* Console.log("No violations remain.")
   } else if (mode === "fix" || comparison.disputed > 0) {
-    yield* Console.log(Report.render(after))
+    yield* Report.render(after).pipe(Effect.flatMap(Console.log))
   }
   return after
 })

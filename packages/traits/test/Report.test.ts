@@ -52,10 +52,8 @@ describe("reporting", () => {
       const evidence = DisputeReason.make("Encoded input")
       const item = { path: file.path, trait: file.violations![0].trait, reason: evidence }
       const disputed = Comparison.make(before, undefined, [item])
-      assert.strictEqual(
-        Finding.render(Finding.disputeFor(Finding.findings(changed)[0]!, evidence)),
-        "file.ts:2:5-3:1  disputed  example"
-      )
+      const rendered = yield* Finding.render(Finding.disputeFor(Finding.findings(changed)[0]!, evidence))
+      assert.strictEqual(rendered, "file.ts:2:5-3:1  disputed  example")
       assert.deepEqual(disputed, { ...fixed, fixed: 0, disputed: 1 })
       assert.strictEqual(Comparison.render(disputed, "confirm"), "Reported: 1 · Disputed: 1 · Remaining: 0")
     })
@@ -95,7 +93,7 @@ describe("reporting", () => {
                 _tag: "Assessed",
                 assessment: {
                   threshold: 0.5,
-                  segments: [{ adherence: 0.2 }, { location, adherence: 0.49 }, { adherence: 0.8 }]
+                  segments: [{ adherence: 0.2 }, { location: "2:5-3:1", adherence: 0.49 }, { adherence: 0.8 }]
                 }
               },
               other: { _tag: "Assessed", assessment: { threshold: 0.5, segments: [{ adherence: 0.7 }] } }
@@ -120,10 +118,8 @@ describe("reporting", () => {
         ],
         guidance: { example: { purpose: "Explain why.", assertion: "Check this.", body: "Details." } }
       })
-      assert.strictEqual(
-        Report.render(report),
-        "example.ts  violation  example\nexample.ts:2:5-3:1  violation  example"
-      )
+      const text = yield* Report.render(report)
+      assert.strictEqual(text, "example.ts  violation  example\nexample.ts:2:5-3:1  violation  example")
     })
   )
 
@@ -140,7 +136,7 @@ describe("reporting", () => {
               example: {
                 _tag: "Incomplete",
                 reason,
-                partial: { threshold: 0.5, segments: [{ location, adherence: 0.1 }] }
+                partial: { threshold: 0.5, segments: [{ location: "2:5-3:1", adherence: 0.1 }] }
               }
             }
           }
@@ -158,7 +154,7 @@ describe("reporting", () => {
         }
       ])
       assert.hasAllKeys(report.guidance, ["example"])
-      const text = Report.render(report)
+      const text = yield* Report.render(report)
       assert.include(text, "a.ts  incomplete  example — The evaluation budget was exhausted.")
       assert.include(text, "b.ts:2:5-3:1  violation  example")
       const prompt = yield* Review.toPrompt(Report.withFindingIds(report), "fix")

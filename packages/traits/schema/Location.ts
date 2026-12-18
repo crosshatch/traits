@@ -1,6 +1,6 @@
-import { Schema as S } from "effect"
+import { Schema as S, SchemaTransformation } from "effect"
 
-import { Position } from "./Position.ts"
+import { Position, PositionFromString } from "./Position.ts"
 
 /** A half-open range in the original source. */
 export type Location = typeof Location.Type
@@ -14,5 +14,17 @@ export const Location = S.Struct({
       message: "The exclusive end must follow the start."
     })
   )
+
+const LocationParts = S.TemplateLiteralParser([PositionFromString, "-", PositionFromString])
+
+export const LocationFromString = LocationParts.pipe(
+  S.decodeTo(
+    S.toType(Location),
+    SchemaTransformation.transform({
+      decode: ([start, , end]) => ({ start, end }),
+      encode: ({ start, end }) => [start, "-", end] as const
+    })
+  )
+)
 
 export const equivalence = S.toEquivalence(S.UndefinedOr(Location))

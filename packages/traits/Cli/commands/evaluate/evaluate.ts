@@ -39,7 +39,7 @@ export const evaluate = Command.make("evaluate", {
         const before = yield* Evaluation.evaluateFromFs()
         const report = Report.fromEvaluation(before)
         if (report === undefined) return
-        yield* Console.log(Report.render(report))
+        yield* Report.render(report).pipe(Effect.flatMap(Console.log))
         const remaining = args.after === undefined ? report : yield* After.run(args.after, before, report)
         if (remaining === undefined) return
         return yield* Report.hasIncomplete(remaining) ? new IncompleteEvaluation({}) : ViolationsFound.make({})

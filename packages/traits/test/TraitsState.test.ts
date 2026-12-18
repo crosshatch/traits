@@ -12,6 +12,10 @@ const digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 const changed = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 const file = "src/index.ts"
 const pass = { threshold: 0.5, segments: [{ adherence: 0.9 }] } as const
+const encodedFail = {
+  threshold: 0.5,
+  segments: [{ adherence: 0.9 }, { location: "1:2-2:3", adherence: 0.4 }]
+} as const
 const fail = {
   threshold: 0.5,
   segments: [
@@ -23,7 +27,7 @@ const original = {
   traits: { example: digest, other: digest },
   files: {
     [file]: { digest, traits: { example: pass, other: pass } },
-    "src/other.ts": { digest, traits: { example: fail } },
+    "src/other.ts": { digest, traits: { example: encodedFail } },
     "src/both.ts": { digest, traits: { example: pass, other: pass } }
   }
 } as const
@@ -54,6 +58,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitsSt
         yield* store.update(() => state)
         const entries = yield* fs.readDirectory(root)
         assert.sameMembers(entries, [".traits", "traits.state"])
+        const content = yield* fs.readFileString(path.join(root, "traits.state"))
+        assert.include(content, '"location": "1:2-2:3"')
         const saved = yield* store.read
         assert.deepEqual<unknown>(saved, state)
         yield* fs.writeFileString(
@@ -73,6 +79,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitsSt
       files: { [file]: { digest, traits: { example: outcome } } }
     })
     assert.isTrue(valid(withOutcome(pass)))
+    assert.isFalse(valid(withOutcome(fail)))
     assert.isFalse(valid(withOutcome({ _tag: "Assessed", assessment: pass })))
     assert.isFalse(valid(withOutcome({ _tag: "Excluded", by: "path" })))
     assert.isFalse(valid(withOutcome({ _tag: "Incomplete", reason: { _tag: "BudgetExhausted" } })))
@@ -85,7 +92,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitsSt
       const run = yield* pipe(
         {
           traits: [{ ...example, digest: changed }],
-          files: { [file]: { digest, traits: { example: { _tag: "Assessed", assessment: fail } } } }
+          files: { [file]: { digest, traits: { example: { _tag: "Assessed", assessment: encodedFail } } } }
         },
         S.decodeEffect(Evaluation)
       )
@@ -114,7 +121,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitsSt
             [file]: {
               digest: changed,
               traits: {
-                example: { _tag: "Assessed", assessment: fail },
+                example: { _tag: "Assessed", assessment: encodedFail },
                 other: { _tag: "Incomplete", reason: { _tag: "BudgetExhausted" }, partial: pass }
               }
             },

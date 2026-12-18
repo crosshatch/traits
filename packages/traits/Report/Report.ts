@@ -1,4 +1,4 @@
-import { Array, Schema as S, Struct } from "effect"
+import { Array, Effect, Schema as S, Struct } from "effect"
 
 import * as IncompleteAssessmentReason from "../Assessment/IncompleteAssessmentReason.ts"
 import { Location } from "../schema/Location.ts"
@@ -93,15 +93,16 @@ export const counts = (report: Report | undefined) => {
 }
 
 /** Format findings and unfinished checks separately so an incomplete run cannot look clean. */
-export const render = ({ files }: Report): string => {
+export const render = Effect.fnUntraced(function* ({ files }: Report) {
   const lines: Array<string> = []
   for (const { path, violations, incomplete } of files) {
     for (const violation of violations ?? []) {
-      lines.push(Finding.render({ path, violation }))
+      const line = yield* Finding.render({ path, violation })
+      lines.push(line)
     }
     for (const { trait, reason } of incomplete ?? []) {
       lines.push(`${path}  incomplete  ${trait} — ${IncompleteAssessmentReason.render(reason)}`)
     }
   }
   return Array.join(lines, "\n")
-}
+})

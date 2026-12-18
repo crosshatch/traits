@@ -222,7 +222,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       })
       const { report } = yield* S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult)(result.structuredContent)
       assert.isDefined(report)
-      assert.include(Report.render(report), "Retry in 30 seconds.")
+      const text = yield* Report.render(report)
+      assert.include(text, "Retry in 30 seconds.")
     })
   )
 

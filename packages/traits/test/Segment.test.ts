@@ -1,9 +1,10 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Schema as S } from "effect"
+import { Effect, Option, Schema as S } from "effect"
 
-import { Location } from "../schema/Location.ts"
+import { Location, LocationFromString } from "../schema/Location.ts"
 import { Offset } from "../schema/Offset.ts"
 import { OffsetRange } from "../schema/OffsetRange.ts"
+import { PositionFromString } from "../schema/Position.ts"
 import * as Segment from "../Segmentation/Segment.ts"
 
 describe("segment schema and accessors", () => {
@@ -30,6 +31,24 @@ describe("segment schema and accessors", () => {
     assert.isFalse(valid({ start, end: { line: 2, column: 3 } }))
     assert.isFalse(valid({ start, end: { line: 3, column: 0 } }))
   })
+
+  it.effect("round-trips positions and half-open locations as source coordinates", () =>
+    Effect.gen(function* () {
+      const start = yield* S.decodeEffect(PositionFromString)("12:4")
+      assert.deepEqual<unknown>(start, { line: 12, column: 4 })
+      const encodedPosition = yield* S.encodeEffect(PositionFromString)(start)
+      assert.strictEqual(encodedPosition, "12:4")
+
+      const location = yield* S.decodeEffect(LocationFromString)("12:4-13:1")
+      assert.deepEqual<unknown>(location, { start, end: { line: 13, column: 1 } })
+      const encodedLocation = yield* S.encodeEffect(LocationFromString)(location)
+      assert.strictEqual(encodedLocation, "12:4-13:1")
+      const decode = S.decodeUnknownOption(LocationFromString)
+      for (const invalid of ["12:4", "0:1-2:1", "1:1-2:0", "1:2.5-2:1", "1:2-1:2", "2:1-1:2"]) {
+        assert.isTrue(Option.isNone(decode(invalid)))
+      }
+    })
+  )
 
   it("derives half-open UTF-16 positions for out-of-order, overlapping ranges", () => {
     const input = { path: "example", content: "🌲\r\nb\rc\nd" }
