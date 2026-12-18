@@ -147,10 +147,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
               DecisionModel.make({
                 decide: ({ decisions }) => {
                   requests++
-                  assert.deepEqual(Record.keys(decisions), generation === 1 ? ["dynamic", "plain"] : ["dynamic"])
-                  assert.deepInclude(decisions.dynamic?.instructions, { enrichment: `Evidence ${generation}` })
+                  assert.strictEqual(Record.size(decisions), (requests % 2 === 1 ? 4 : 1) * (generation === 1 ? 2 : 1))
+                  assert.deepInclude(decisions["0:dynamic"]?.instructions, { enrichment: `Evidence ${generation}` })
                   assert.notInclude(JSON.stringify(decisions), "Find callers.")
-                  if (decisions.plain !== undefined) assert.notProperty(decisions.plain.instructions, "enrichment")
+                  if (decisions["0:plain"] !== undefined)
+                    assert.notProperty(decisions["0:plain"].instructions, "enrichment")
                   return Effect.succeed({
                     answers: Record.map(decisions, () => ({
                       _tag: "Classify" as const,
@@ -224,7 +225,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       )
       const violating = Effect.succeed({
         answers: {
-          example: {
+          "0:example": {
             _tag: "Classify" as const,
             label: "violation",
             probabilities: { compliant: 0.1, violation: 0.9, "not-applicable": 0 }

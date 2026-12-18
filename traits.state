@@ -6,7 +6,25 @@
         "yield-before-call-arguments": {
           "segments": [
             {
-              "applicability": 0
+              "applicability": 0,
+              "location": {
+                "end": 1,
+                "start": 1
+              }
+            },
+            {
+              "applicability": 0,
+              "location": {
+                "end": 2,
+                "start": 2
+              }
+            },
+            {
+              "applicability": 0,
+              "location": {
+                "end": 14,
+                "start": 3
+              }
             }
           ],
           "threshold": 0.5
@@ -19,8 +37,40 @@
         "yield-before-call-arguments": {
           "segments": [
             {
-              "adherence": 0.9680851063829787,
-              "applicability": 0.94
+              "applicability": 0,
+              "location": {
+                "end": 1,
+                "start": 1
+              }
+            },
+            {
+              "applicability": 0,
+              "location": {
+                "end": 3,
+                "start": 2
+              }
+            },
+            {
+              "applicability": 0,
+              "location": {
+                "end": 4,
+                "start": 4
+              }
+            },
+            {
+              "applicability": 0,
+              "location": {
+                "end": 6,
+                "start": 5
+              }
+            },
+            {
+              "adherence": 0.9574468085106382,
+              "applicability": 0.94,
+              "location": {
+                "end": 29,
+                "start": 7
+              }
             }
           ],
           "threshold": 0.5
@@ -33,8 +83,47 @@
         "yield-before-call-arguments": {
           "segments": [
             {
-              "adherence": 0.48,
-              "applicability": 1
+              "applicability": 0,
+              "location": {
+                "end": 1,
+                "start": 1
+              }
+            },
+            {
+              "applicability": 0,
+              "location": {
+                "end": 2,
+                "start": 2
+              }
+            },
+            {
+              "applicability": 0,
+              "location": {
+                "end": 4,
+                "start": 3
+              }
+            },
+            {
+              "applicability": 0,
+              "location": {
+                "end": 15,
+                "start": 5
+              }
+            },
+            {
+              "applicability": 0,
+              "location": {
+                "end": 27,
+                "start": 16
+              }
+            },
+            {
+              "adherence": 0.38,
+              "applicability": 1,
+              "location": {
+                "end": 53,
+                "start": 28
+              }
             }
           ],
           "threshold": 0.5
@@ -47,8 +136,33 @@
         "yield-before-call-arguments": {
           "segments": [
             {
-              "adherence": 0.7204301075268817,
-              "applicability": 0.9299999999999999
+              "applicability": 0,
+              "location": {
+                "end": 1,
+                "start": 1
+              }
+            },
+            {
+              "applicability": 0,
+              "location": {
+                "end": 2,
+                "start": 2
+              }
+            },
+            {
+              "applicability": 0,
+              "location": {
+                "end": 4,
+                "start": 3
+              }
+            },
+            {
+              "adherence": 0.8172043010752688,
+              "applicability": 0.9299999999999999,
+              "location": {
+                "end": 22,
+                "start": 5
+              }
             }
           ],
           "threshold": 0.5

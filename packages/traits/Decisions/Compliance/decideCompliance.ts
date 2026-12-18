@@ -1,65 +1,52 @@
-import { Array, Effect, Record, Result, Schema as S } from "effect"
+import { Array, Effect, Record, Schema as S } from "effect"
 
 import type { PreparedTrait } from "../../Evaluation/PreparedTrait.ts"
-import type * as Segment from "../../Segmentation/Segment.ts"
-import { CurrentTraitsConfig } from "../../TraitsConfig/index.ts"
+import { Location } from "../../schema/Location.ts"
+import { WorkspacePath } from "../../schema/WorkspacePath.ts"
+import * as Segment from "../../Segmentation/Segment.ts"
 import { decideBatched } from "../decideBatched.ts"
-import { DecisionPolicy } from "../DecisionPolicy.ts"
-import * as DecisionSpend from "../DecisionSpend.ts"
 import * as ComplianceDecision from "./ComplianceDecision.ts"
-import * as Source from "./Source.ts"
 
-/**
- * Decides whether each segment complies with each trait, asking about each pair at most twice.
- * The segments are first decided together. A trait is then decided for each segment alone only when
- * the answer for them together is missing, counts as a violation, or reaches the policy's recheck threshold.
- * The outcomes are returned in the order of the segments, keyed by trait name. Those of a trait that was
- * not decided alone are the ones for the segments together.
- */
+const Source = S.Struct({
+  id: S.Int,
+  path: WorkspacePath,
+  /** Omitted when the excerpt is the whole file. */
+  location: Location.pipe(S.optionalKey),
+  text: S.String
+})
+
+const key = (id: number, name: string) => `${id}:${name}`
+
+/** Share source text across questions, then return each segment's own answers in source order. */
 export const decideCompliance = Effect.fn("Decisions.decideCompliance")(function* (pack: {
   readonly segments: Array.NonEmptyReadonlyArray<Segment.Segment>
   readonly traits: Array.NonEmptyReadonlyArray<PreparedTrait>
 }) {
-  const config = yield* CurrentTraitsConfig
-  const policy = yield* DecisionPolicy
-
-  const decide = (sources: Array.NonEmptyReadonlyArray<Segment.Segment>, asked: ReadonlyArray<PreparedTrait>) =>
-    decideBatched({
-      input: S.Struct({ sources: S.NonEmptyArray(Source.Source) }),
-      value: { sources: Array.map(sources, Source.fromSegment) },
-      decisions: Record.fromIterableWith(asked, (prepared) => [prepared.trait.name, ComplianceDecision.make(prepared)])
-    })
-
-  const together = yield* decide(pack.segments, pack.traits)
-  const flagged =
-    pack.segments.length === 1
-      ? []
-      : yield* Effect.filter(
+  const sources = Array.map(pack.segments, (segment, id) => {
+    const location = Segment.location(segment)
+    return {
+      id,
+      path: segment.input.path,
+      ...(location !== undefined && { location }),
+      text: Segment.content(segment)
+    }
+  })
+  const { outcomes, spend } = yield* decideBatched({
+    input: S.Struct({ sources: S.NonEmptyArray(Source) }),
+    value: { sources },
+    decisions: Record.fromEntries(
+      Array.flatMap(sources, ({ id }) =>
+        Array.map(
           pack.traits,
-          Effect.fnUntraced(
-            function* ({ trait }) {
-              const outcome = together.outcomes[trait.name]
-              if (outcome === undefined || Result.isFailure(outcome)) {
-                return true
-              }
-              const { probabilities } = outcome.success
-              if (probabilities.violation >= policy.recheckThreshold) {
-                return true
-              }
-              const applicability = yield* ComplianceDecision.applicability(probabilities)
-              const adherence = yield* ComplianceDecision.adherence(probabilities)
-              return applicability >= config.threshold && adherence < config.threshold
-            },
-            Effect.orElseSucceed(() => true)
-          ),
-          { concurrency: "unbounded" }
+          (prepared) => [key(id, prepared.trait.name), ComplianceDecision.make(prepared, id)] as const
         )
-  if (!Array.isArrayNonEmpty(flagged)) {
-    return { outcomes: Array.map(pack.segments, () => together.outcomes), spend: together.spend }
-  }
-  const alone = yield* Effect.forEach(pack.segments, (one) => decide([one], flagged), { concurrency: "unbounded" })
+      )
+    )
+  })
   return {
-    outcomes: Array.map(alone, (recheck) => ({ ...together.outcomes, ...recheck.outcomes })),
-    spend: Array.reduce(alone, together.spend, (total, recheck) => DecisionSpend.add(total, recheck.spend))
+    outcomes: Array.map(sources, ({ id }) =>
+      Record.fromIterableWith(pack.traits, ({ trait }) => [trait.name, outcomes[key(id, trait.name)]])
+    ),
+    spend
   }
 })

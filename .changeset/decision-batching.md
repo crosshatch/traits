@@ -2,7 +2,7 @@
 "traits": patch
 ---
 
-Evaluation now asks the decision model about several segments at once and
-re-asks per segment only for the traits that look violated, which cuts input
-tokens substantially on large workspaces. Requests are sized to the model's
-limits and split automatically when a provider rejects one.
+Evaluation asks a separate question for each trait and source segment while
+sharing excerpts across questions in the same request. TypeScript findings
+report the affected syntax segment's line range when available. Requests are
+sized to the model's limits and split automatically when a provider rejects one.

@@ -5,18 +5,15 @@ import { AiError, Decision, DecisionModel } from "effect/ai"
 import { decideCompliance } from "../Decisions/Compliance/decideCompliance.ts"
 import { decideBatched } from "../Decisions/decideBatched.ts"
 import { DecisionPolicy } from "../Decisions/DecisionPolicy.ts"
-import { Threshold } from "../schema/Threshold.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
 import * as Trait from "../Trait/index.ts"
-import * as TraitsConfig from "../TraitsConfig/index.ts"
 import { chunksByWeight } from "../util/chunksByWeight.ts"
 
 const policy: typeof DecisionPolicy.Service = {
   maxRequestTokens: 1_000_000,
   maxQuestions: 64,
   maxPackSegments: 4,
-  maxPackTokens: 1_000_000,
-  recheckThreshold: Threshold.make(0.2)
+  maxPackTokens: 1_000_000
 }
 
 const characterCounter: typeof TokenCounter.Service = {
@@ -30,7 +27,7 @@ interface Request {
   readonly questions: ReadonlyArray<string>
 }
 
-/** Reports a violation of a decision exactly when some excerpt names it, and rejects requests over the question limit. */
+/** Flags a question when its target names the trait, and rejects requests over the question limit. */
 const layerModel = (requests: Array<Request>, maxQuestions = Infinity) =>
   Layer.effect(
     DecisionModel.DecisionModel,
@@ -48,11 +45,16 @@ const layerModel = (requests: Array<Request>, maxQuestions = Infinity) =>
           request.state
         ).pipe(Effect.orDie)
         const texts = Array.map(decoded.sources, (source) => source.text)
-        requests.push({ texts, questions, evidence: request.decisions.beta?.instructions })
+        requests.push({ texts, questions, evidence: request.decisions["1:beta"]?.instructions })
         return {
           answers: Record.fromEntries(
             Array.map(questions, (name) => {
-              const violation = Array.some(texts, String.includes(name)) ? 0.9 : 0
+              const [id, traitName] = String.split(name, ":")
+              const matches =
+                traitName === undefined
+                  ? Array.some(texts, String.includes(name))
+                  : String.includes(texts[Number(id)]!, traitName)
+              const violation = matches ? 0.9 : 0
               return [
                 name,
                 {
@@ -117,13 +119,12 @@ describe("decision batching", () => {
     }).pipe(Effect.provideService(TokenCounter, characterCounter))
   )
 
-  it.effect("decides segments together, then alone only for the traits flagged", () =>
+  it.effect("asks one question per segment and trait, sharing excerpts without sharing answers", () =>
     Effect.gen(function* () {
       const requests: Array<Request> = []
       const segments = Array.map(["one", "two has beta", "three", "four"] as const, (content, index) => ({
         input: { path: `${index}.ts`, content }
       }))
-      const config = yield* S.decodeEffect(TraitsConfig.TraitsConfig)({ models: { decision: "openai/example" } })
       const { outcomes, spend } = yield* decideCompliance({
         segments,
         traits: [
@@ -131,30 +132,23 @@ describe("decision batching", () => {
           { trait: trait("beta"), enrichment: "Evidence." },
           { trait: trait("gamma") }
         ]
-      }).pipe(
-        Effect.provide(layerModel(requests)),
-        Effect.provideService(DecisionPolicy, policy),
-        Effect.provideService(TraitsConfig.CurrentTraitsConfig, config)
-      )
+      }).pipe(Effect.provide(layerModel(requests)), Effect.provideService(DecisionPolicy, policy))
 
+      assert.strictEqual(spend.requests, 1)
+      assert.lengthOf(requests, 1)
+      assert.deepEqual(requests[0]!.texts, ["one", "two has beta", "three", "four"])
       assert.deepEqual(
-        Array.map(requests, (request) => [request.texts.length, request.questions]),
-        [
-          [4, ["alpha", "beta", "gamma"]],
-          [1, ["beta"]],
-          [1, ["beta"]],
-          [1, ["beta"]],
-          [1, ["beta"]]
-        ]
+        requests[0]!.questions,
+        Array.flatMap([0, 1, 2, 3], (id) => [`${id}:alpha`, `${id}:beta`, `${id}:gamma`])
       )
-      for (const request of requests) {
-        assert.deepInclude(request.evidence, { enrichment: "Evidence." })
-      }
-      assert.strictEqual(spend.requests, 5)
+      assert.deepInclude(requests[0]!.evidence, { enrichment: "Evidence." })
       assert.deepEqual(
         Array.map(outcomes, (answered) =>
           Record.keys(
-            Record.filter(answered, (outcome) => Result.isSuccess(outcome) && outcome.success.label === "violation")
+            Record.filter(
+              answered,
+              (outcome) => outcome !== undefined && Result.isSuccess(outcome) && outcome.success.label === "violation"
+            )
           )
         ),
         [[], ["beta"], [], []]
