@@ -56,5 +56,51 @@ layer(Layer.mergeAll(NodeServices.layer, Registry.layerLatest(PackageJson.versio
         assert.deepEqual(checked.models.decision, { provider: "openai", model: "gpt" })
       })
     )
+
+    it.effect("says how to carry over what an earlier release configured and wrote", () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const root = yield* fs.makeTempDirectoryScoped()
+        const legacy = path.join(root, "traits.ts")
+        const failure = Preflight.run.pipe(
+          Effect.provide(
+            TraitsState.layerFromFs.pipe(
+              Layer.provide(Mutex.layer(root)),
+              Layer.provideMerge(Layer.succeed(GitRoot, { root, main: undefined }))
+            )
+          ),
+          Effect.catchTag("PlatformError", Effect.die),
+          Effect.flip,
+          Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({})))
+        )
+        yield* fs.makeDirectory(path.join(root, ".agents/traits"), { recursive: true })
+        yield* fs.writeFileString(legacy, "export default { layerDecisionModel, layerLanguageModel }")
+        yield* fs.writeFileString(
+          path.join(root, ".agents/traits/earlier.md"),
+          "---\nname: earlier\nsubject: Things.\nrequirement: Do this.\npurpose: Example\n---\n"
+        )
+        yield* fs.writeFileString(
+          path.join(root, ".agents/traits/current.md"),
+          "---\nname: current\nassertion: Do this.\npurpose: Example\n---\n"
+        )
+
+        const earlier = yield* failure
+        assert.deepEqual(
+          Array.map(earlier.reasons, ({ _tag }) => _tag),
+          ["ConfigLegacy", "TraitsLegacy"]
+        )
+        assert.include(earlier.message, legacy)
+        assert.include(earlier.message, "- .agents/traits/earlier.md")
+        assert.notInclude(earlier.message, "current.md")
+
+        yield* fs.writeFileString(path.join(root, "traits.json"), `{"models":{"decision":"openai/gpt"}}`)
+        const configured = yield* failure
+        assert.deepEqual(
+          Array.map(configured.reasons, ({ _tag }) => _tag),
+          ["CredentialsMissing", "TraitsLegacy"]
+        )
+      })
+    )
   }
 )

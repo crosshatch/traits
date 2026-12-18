@@ -26,7 +26,10 @@ export class TraitResolutionError extends S.TaggedError<TraitResolutionError>()(
   }
 }
 
-const files = PathFilter.select(["**/*traits/*.md", "**/*.trait.md", "!**/.git", "!**/node_modules"], { dot: true })
+/** The files that hold traits: those directly inside a directory whose name ends in traits, and those named *.trait.md anywhere. */
+export const files = PathFilter.select(["**/*traits/*.md", "**/*.trait.md", "!**/.git", "!**/node_modules"], {
+  dot: true
+})
 
 const parse = Frontmatter.parse(Trait.TraitFrontmatter)
 

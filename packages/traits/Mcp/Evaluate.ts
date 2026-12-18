@@ -23,6 +23,20 @@ export const EvaluateResult = S.Struct({
   }).pipe(S.optionalKey)
 })
 
+/** The services the tool needs from the server, besides the client that calls it. */
+export const services = [
+  TraitResolver,
+  InputResolver,
+  TraitsState.TraitsStateStore,
+  GitRoot,
+  FileSystem.FileSystem,
+  Path.Path,
+  Digest.Digest,
+  HttpClient.HttpClient,
+  CurrentBudget,
+  Segmenter
+] as const
+
 export const Evaluate = Tool.make("evaluate", {
   description: String.stripMargin(`
   | Call this tool whenever a project file or directory changes, or a command runs that may have changed one, including your own fixes. If unsure whether anything changed, call it.
@@ -32,19 +46,7 @@ export const Evaluate = Tool.make("evaluate", {
   `),
   success: EvaluateResult,
   failure: S.ErrorInstance(),
-  dependencies: [
-    TraitResolver,
-    InputResolver,
-    TraitsState.TraitsStateStore,
-    GitRoot,
-    FileSystem.FileSystem,
-    Path.Path,
-    Digest.Digest,
-    HttpClient.HttpClient,
-    CurrentBudget,
-    Segmenter,
-    McpSchema.McpServerClient
-  ]
+  dependencies: [...services, McpSchema.McpServerClient]
 })
   .annotate(Tool.Title, "Evaluate Traits")
   .annotate(Tool.Readonly, false)

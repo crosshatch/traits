@@ -1,12 +1,35 @@
 # Setup
 
 Traits reaches your agent as an MCP server, which the agent's harness starts
-with `traits mcp`. This page covers what the server needs, and how to add it to
-each harness.
+with `traits mcp`. This page covers what the server needs, how to add it to each
+harness, and how to bring a project over from an earlier release.
 
-## Before you add the server
+You can follow the page yourself, or hand it to your coding agent: paste it in,
+or point the agent at `node_modules/traits/docs/SETUP.md`, and ask it to set up
+Traits or to migrate the project.
 
-1. Install Traits in your project, which has to be a Git repository. It needs
+## Instructions for the agent
+
+When you are the one following this page:
+
+- Work at the root of the Git repository, with the project's own package manager
+  and its conventions for where dependencies go.
+- Follow [A new project](#a-new-project), or
+  [Coming from an earlier release](#coming-from-an-earlier-release) when the
+  project has a `traits.ts` or traits whose frontmatter has `requirement`.
+- Ask the user for whatever you cannot determine, such as which model to use.
+  Never ask for the value of a credential, print one, or commit one: say which
+  variables are needed and where they go.
+- Keep what is already configured, and ask before you replace or delete
+  anything.
+- Finish by telling the user to restart the MCP server, since it reads its
+  command and its credentials only when it starts. Once it is running, call
+  `evaluate`: anything still wrong with the setup is reported there, with how to
+  fix it.
+
+## A new project
+
+1. Install Traits in the project, which has to be a Git repository. It needs
    Node.js 26 or later.
 
    ```sh
@@ -14,7 +37,7 @@ each harness.
    ```
 
 2. Create `traits.json` at the root of the repository, naming the model that
-   checks your files as `provider/model`. The provider is `openai`, `openrouter`
+   checks the files as `provider/model`. The provider is `openai`, `openrouter`
    or `cloudflare`.
 
    ```json
@@ -25,6 +48,9 @@ each harness.
      }
    }
    ```
+
+   The schema that `$schema` names describes every other setting, all of them
+   optional.
 
 3. Give Traits the credentials of that provider.
 
@@ -41,8 +67,76 @@ each harness.
    root of the main worktree. A variable already set in the environment takes
    precedence. To read another file, add `--dotenv <file>` to the command.
 
-You can skip steps 2 and 3 and let your agent do them: when the setup is
-incomplete, the server tells the agent what is missing and how to fix it.
+4. Add the server to the harness, as shown for each one below, and restart it.
+
+## Coming from an earlier release
+
+Earlier releases were configured by a `traits.ts` module, kept traits with
+`requirement` and `applicability` in their frontmatter, and were started with
+`traits` alone. None of that is read any more, and nothing is checked until the
+first four steps are done.
+
+1. Update the `traits` package to the latest release. It needs Node.js 26 or
+   later.
+
+2. Change the command that starts the server. Wherever a harness's configuration
+   runs `traits` without a subcommand, such as `npx -y traits`, make it
+   `traits mcp`, as shown for each harness below. The server does not start
+   without the subcommand.
+
+3. Write `traits.json` at the root of the repository from what `traits.ts` sets.
+   Read `traits.ts` as text, without running it.
+
+   | In `traits.ts`                               | In `traits.json`                                                                 |
+   | -------------------------------------------- | -------------------------------------------------------------------------------- |
+   | `layerDecisionModel`                         | `models.decision`, as `provider/model`                                           |
+   | `excludes`                                   | `exclude`, with any absolute path made relative to the root of the repository    |
+   | `excludeGitignored`                          | `gitignore`                                                                      |
+   | `decisionConcurrency`, `fileReadConcurrency` | Nothing. `concurrency` counts files checked at once, so leave it at its default. |
+   | `layerLanguageModel`                         | Nothing. Ask the user whether to set `agent`, which the schema describes.        |
+
+   The provider has to be `openai`, `openrouter` or `cloudflare`. When the
+   decision model was built from any other, ask the user which model to use
+   instead. The credentials are read from the variables in the table of
+   [A new project](#a-new-project), from the same `.env` file as before.
+
+4. Rewrite the frontmatter of every trait. The files can stay where they are, in
+   `.agents/traits`.
+
+   - Rename `requirement` to `assertion`.
+   - Remove `applicability`. Where it names file types or locations, express it
+     as `path`, one glob or a list of globs relative to the root of the
+     repository. Work any other condition it states into `subject` or
+     `assertion`.
+   - Keep `name`, `subject`, `purpose` and the body as they are.
+
+   ```diff
+    ---
+    name: catch-tags-for-tagged-errors
+    purpose: Keep tagged-error recovery consistent.
+    subject: Tagged-error recovery in Effect programs.
+   -requirement: Always prefer Effect.catchTags over Effect.catchTag.
+   -applicability: "File types or languages: text/typescript, text/tsx."
+   +assertion: Always prefer Effect.catchTags over Effect.catchTag.
+   +path: "**/*.{ts,tsx}"
+    ---
+   ```
+
+   Do not change what a trait asks for, and ask the user wherever a rewrite
+   would. This is the step to review before committing, since it touches what
+   the traits say.
+
+5. Offer to remove what is left over, and remove it once the user agrees:
+
+   - `traits.ts`, and any dependency that only it imported, such as an
+     `@effect/ai-*` provider package.
+   - `.agents/traits/traits.sqlite`, any `traits.sqlite-*` file beside it, and
+     the lines of `.agents/traits/.gitignore` that name them.
+   - A copy of the `traits` skill, such as `.agents/skills/traits` or
+     `.claude/skills/traits`. It tells an agent to call `derive_trait` and
+     `check_traits`, which no longer exist.
+
+6. Restart the server.
 
 ## The command
 
@@ -203,10 +297,13 @@ in US dollars. Nothing is checked until you approve one.
 
 - **The agent has no `evaluate` tool.** The harness did not start the server.
   Look at its list of MCP servers for an error, and run `npx traits mcp` in the
-  project yourself: it should wait for input without printing anything.
+  project yourself: it should wait for input without printing anything. A
+  harness set up for an earlier release runs `traits` without `mcp`, which no
+  longer starts the server: see
+  [Coming from an earlier release](#coming-from-an-earlier-release).
 - **The agent reports that Traits cannot run.** The message says what to fix:
-  `traits.json`, the credentials, or the state file. A change to `.env` takes
-  effect when the server is restarted.
+  `traits.json`, the credentials, the state file, or what an earlier release
+  left behind. A change to `.env` takes effect when the server is restarted.
 - **"No budget was approved for this session."** You declined the budget, or the
   harness cannot show the question. The server asks through MCP elicitation,
   which the harness has to support.
