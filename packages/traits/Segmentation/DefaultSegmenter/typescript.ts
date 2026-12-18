@@ -12,7 +12,7 @@ export const typescript: SegmentStreamFactory = Effect.fnUntraced(function* (inp
     try: () => parse(String.toLowerCase(input.path), content, { sourceType: "unambiguous" }),
     catch: (cause) => SegmentationError.make({ path: input.path, cause })
   })
-  return SegmentStream.fromOffsets(input, function* (fits) {
+  return SegmentStream.fromBoundaries(input, function* (fits) {
     for (const error of result.errors) {
       const severity: string = error.severity
       if (severity === "Error") return

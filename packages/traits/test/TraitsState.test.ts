@@ -14,7 +14,10 @@ const file = "src/index.ts"
 const pass = { threshold: 0.5, segments: [{ adherence: 0.9 }] } as const
 const fail = {
   threshold: 0.5,
-  segments: [{ adherence: 0.9 }, { location: { start: 1, end: 2 }, adherence: 0.4 }]
+  segments: [
+    { adherence: 0.9 },
+    { location: { start: { line: 1, column: 2 }, end: { line: 2, column: 3 } }, adherence: 0.4 }
+  ]
 } as const
 const original = {
   traits: { example: digest, other: digest },

@@ -67,7 +67,7 @@ describe("evaluation results", () => {
       assert.isFalse(valid({ threshold: 0.5, segments: [{ applicability: 0.7 }] }))
       assert.isFalse(valid({ threshold: 0.5, segments: [{ applicability: 0.2, adherence: 0.9 }] }))
       assert.isFalse(valid({ threshold: 0.5, segments: [{ adherence: 1.1 }] }))
-      const location = { start: 2, end: 4 }
+      const location = { start: { line: 2, column: 1 }, end: { line: 4, column: 5 } }
       const assessment = yield* S.decodeEffect(Evaluation.Assessment)({
         threshold: 0.5,
         segments: [{ applicability: 0.49 }, { applicability: 0.5, adherence: 0.5 }, { location, adherence: 0.49 }]

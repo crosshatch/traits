@@ -1,12 +1,16 @@
 import { Schema as S } from "effect"
 
-import { Line } from "./Line.ts"
+import { Position } from "./Position.ts"
 
-/** An inclusive range of file lines, counted from 1. */
+/** A half-open range in the original source. */
 export type Location = typeof Location.Type
 export const Location = S.Struct({
-  start: Line,
-  end: Line
+  start: Position,
+  end: Position
 })
-  .check(S.makeFilter(({ start, end }) => end >= start, { message: "The last line must be at or after the first." }))
-  .annotate({ description: "An inclusive range of file lines, counted from 1." })
+  .check(
+    S.makeFilter(({ start, end }) => end.line > start.line || (end.line === start.line && end.column > start.column), {
+      message: "The exclusive end must follow the start."
+    })
+  )
+  .annotate({ description: "Inclusive start and exclusive end, with one-based lines and UTF-16 columns." })

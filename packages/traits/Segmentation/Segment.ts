@@ -1,10 +1,9 @@
 import { Schema as S, String } from "effect"
 
 import { Input } from "../Input/index.ts"
-import type { Line } from "../schema/Line.ts"
 import type { Location } from "../schema/Location.ts"
 import { OffsetRange } from "../schema/OffsetRange.ts"
-import * as LineIndex from "../util/LineIndex.ts"
+import * as Position from "../schema/Position.ts"
 
 export type Segment = typeof Segment.Type
 export const Segment = S.Struct({
@@ -24,8 +23,8 @@ export const content = ({ input, offsets }: Segment) =>
 
 export const location = ({ input, offsets }: Segment): Location | undefined => {
   if (offsets === undefined) return undefined
-  const lineAt = lineIndexes.getOrInsertComputed(input, ({ content }) => LineIndex.make(content))
-  return { start: lineAt(offsets.start), end: lineAt(offsets.end - 1) }
+  const positionAt = positionLookups.getOrInsertComputed(input, ({ content }) => Position.fromOffset(content))
+  return { start: positionAt(offsets.start), end: positionAt(offsets.end) }
 }
 
-const lineIndexes = new WeakMap<Input, (offset: number) => Line>()
+const positionLookups = new WeakMap<Input, ReturnType<typeof Position.fromOffset>>()

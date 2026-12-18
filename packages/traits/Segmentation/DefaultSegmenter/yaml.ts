@@ -5,7 +5,7 @@ import * as SegmentStream from "../SegmentStream/SegmentStream.ts"
 import type { SegmentStreamFactory } from "../SegmentStreamFactory.ts"
 
 export const yaml: SegmentStreamFactory = (input) =>
-  SegmentStream.fromOffsets(input, function* (fits) {
+  SegmentStream.fromBoundaries(input, function* (fits) {
     const { content } = input
     const lines = new LineCounter()
     function* visit(collection: YAMLMap.Parsed | YAMLSeq.Parsed): Generator<number> {

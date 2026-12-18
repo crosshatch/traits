@@ -50,13 +50,13 @@ describe("segment stream windowing", () => {
         Array.map(parts, (part) => {
           const location = Segment.location(part)
           assert.isDefined(location)
-          return [location.start, location.end]
+          return [location.start.line, location.start.column, location.end.line, location.end.column]
         }),
         [
-          [1, 1],
-          [1, 2],
-          [2, 3],
-          [3, 3]
+          [1, 1, 1, 4],
+          [1, 4, 2, 3],
+          [2, 3, 3, 2],
+          [3, 2, 3, 4]
         ]
       )
     })

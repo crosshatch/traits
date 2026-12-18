@@ -13,17 +13,17 @@ export type SegmentStream = Stream.Stream<Segment, SegmentationError>
 type Boundaries = (fits: (text: string) => boolean) => Iterable<number>
 
 /** Each offset starts a new unit. The first unit always starts at zero. */
-export const fromOffsets = Effect.fnUntraced(function* (input: Input, boundaries: Boundaries) {
+export const fromBoundaries = Effect.fnUntraced(function* (input: Input, boundaries: Boundaries) {
   const policy = yield* SegmentationPolicy
   const counter = yield* TokenCounter
   const offsets = boundaries((text) => counter.fits(text, policy.maxTokens))
   return Stream.fromIteratorSucceed(segments(input, offsets, makeSplitter(input.content, policy, counter)), 1)
 }, Stream.unwrap)
 
-export const fromInput = (input: Input) => fromOffsets(input, () => [])
+export const fromInput = (input: Input) => fromBoundaries(input, () => [])
 
 export const fromLines = (input: Input, matches: (line: string, index: number) => boolean) =>
-  fromOffsets(input, function* () {
+  fromBoundaries(input, function* () {
     let offset = 0
     let index = 0
     for (const line of String.linesWithSeparators(input.content)) {

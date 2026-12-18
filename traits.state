@@ -8,22 +8,40 @@
             {
               "applicability": 0,
               "location": {
-                "end": 1,
-                "start": 1
+                "end": {
+                  "column": 1,
+                  "line": 2
+                },
+                "start": {
+                  "column": 1,
+                  "line": 1
+                }
               }
             },
             {
               "applicability": 0,
               "location": {
-                "end": 2,
-                "start": 2
+                "end": {
+                  "column": 1,
+                  "line": 3
+                },
+                "start": {
+                  "column": 1,
+                  "line": 2
+                }
               }
             },
             {
               "applicability": 0,
               "location": {
-                "end": 14,
-                "start": 3
+                "end": {
+                  "column": 1,
+                  "line": 15
+                },
+                "start": {
+                  "column": 1,
+                  "line": 3
+                }
               }
             }
           ],
@@ -39,37 +57,67 @@
             {
               "applicability": 0,
               "location": {
-                "end": 1,
-                "start": 1
+                "end": {
+                  "column": 1,
+                  "line": 2
+                },
+                "start": {
+                  "column": 1,
+                  "line": 1
+                }
               }
             },
             {
               "applicability": 0,
               "location": {
-                "end": 3,
-                "start": 2
+                "end": {
+                  "column": 1,
+                  "line": 4
+                },
+                "start": {
+                  "column": 1,
+                  "line": 2
+                }
               }
             },
             {
               "applicability": 0,
               "location": {
-                "end": 4,
-                "start": 4
+                "end": {
+                  "column": 1,
+                  "line": 5
+                },
+                "start": {
+                  "column": 1,
+                  "line": 4
+                }
               }
             },
             {
               "applicability": 0,
               "location": {
-                "end": 6,
-                "start": 5
+                "end": {
+                  "column": 1,
+                  "line": 7
+                },
+                "start": {
+                  "column": 1,
+                  "line": 5
+                }
               }
             },
             {
-              "adherence": 0.9574468085106382,
-              "applicability": 0.94,
+              "adherence": 0.9569892473118279,
+              "applicability": 0.9299999999999999,
               "location": {
-                "end": 29,
-                "start": 7
+                "end": {
+                  "column": 1,
+                  "line": 30
+                },
+                "start": {
+                  "column": 1,
+                  "line": 7
+                }
               }
             }
           ],
@@ -85,44 +133,80 @@
             {
               "applicability": 0,
               "location": {
-                "end": 1,
-                "start": 1
+                "end": {
+                  "column": 1,
+                  "line": 2
+                },
+                "start": {
+                  "column": 1,
+                  "line": 1
+                }
               }
             },
             {
               "applicability": 0,
               "location": {
-                "end": 2,
-                "start": 2
+                "end": {
+                  "column": 1,
+                  "line": 3
+                },
+                "start": {
+                  "column": 1,
+                  "line": 2
+                }
               }
             },
             {
               "applicability": 0,
               "location": {
-                "end": 4,
-                "start": 3
+                "end": {
+                  "column": 1,
+                  "line": 5
+                },
+                "start": {
+                  "column": 1,
+                  "line": 3
+                }
               }
             },
             {
               "applicability": 0,
               "location": {
-                "end": 15,
-                "start": 5
+                "end": {
+                  "column": 1,
+                  "line": 16
+                },
+                "start": {
+                  "column": 1,
+                  "line": 5
+                }
               }
             },
             {
               "applicability": 0,
               "location": {
-                "end": 27,
-                "start": 16
+                "end": {
+                  "column": 1,
+                  "line": 28
+                },
+                "start": {
+                  "column": 1,
+                  "line": 16
+                }
               }
             },
             {
-              "adherence": 0.38,
+              "adherence": 0.44,
               "applicability": 1,
               "location": {
-                "end": 53,
-                "start": 28
+                "end": {
+                  "column": 1,
+                  "line": 54
+                },
+                "start": {
+                  "column": 1,
+                  "line": 28
+                }
               }
             }
           ],
@@ -138,30 +222,54 @@
             {
               "applicability": 0,
               "location": {
-                "end": 1,
-                "start": 1
+                "end": {
+                  "column": 1,
+                  "line": 2
+                },
+                "start": {
+                  "column": 1,
+                  "line": 1
+                }
               }
             },
             {
               "applicability": 0,
               "location": {
-                "end": 2,
-                "start": 2
+                "end": {
+                  "column": 1,
+                  "line": 3
+                },
+                "start": {
+                  "column": 1,
+                  "line": 2
+                }
               }
             },
             {
               "applicability": 0,
               "location": {
-                "end": 4,
-                "start": 3
+                "end": {
+                  "column": 1,
+                  "line": 5
+                },
+                "start": {
+                  "column": 1,
+                  "line": 3
+                }
               }
             },
             {
-              "adherence": 0.8172043010752688,
-              "applicability": 0.9299999999999999,
+              "adherence": 0.782608695652174,
+              "applicability": 0.92,
               "location": {
-                "end": 22,
-                "start": 5
+                "end": {
+                  "column": 1,
+                  "line": 23
+                },
+                "start": {
+                  "column": 1,
+                  "line": 5
+                }
               }
             }
           ],

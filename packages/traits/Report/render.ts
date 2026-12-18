@@ -17,7 +17,9 @@ const messages: Record<IncompleteReason["_tag"], string> = {
 }
 
 const at = (path: string, location?: Location) =>
-  location === undefined ? path : `${path}:${location.start}-${location.end}`
+  location === undefined
+    ? path
+    : `${path}:${location.start.line}:${location.start.column}-${location.end.line}:${location.end.column}`
 
 /** Format findings and unfinished checks separately so an incomplete run cannot look clean. */
 export const render = ({ files }: Report): string => {

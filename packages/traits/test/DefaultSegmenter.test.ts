@@ -29,7 +29,7 @@ const assertRanges = (
     Array.map(parts, (part) => {
       const location = Segment.location(part)
       assert.isDefined(location)
-      return [location.start, location.end]
+      return [location.start.line, location.end.line - (location.end.column === 1 ? 1 : 0)]
     }),
     ranges
   )
@@ -104,6 +104,11 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
         [1, 1],
         [1, 1],
         [2, 3]
+      ])
+      assert.deepEqual<unknown>(Array.map(parts, Segment.location), [
+        { start: { line: 1, column: 1 }, end: { line: 1, column: 13 } },
+        { start: { line: 1, column: 13 }, end: { line: 2, column: 1 } },
+        { start: { line: 2, column: 1 }, end: { line: 4, column: 1 } }
       ])
       assert.deepEqual(Array.map(parts, Segment.content), [
         "work('🌲'); ",

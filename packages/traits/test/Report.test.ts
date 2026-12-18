@@ -18,7 +18,7 @@ const example = {
 }
 const other = { digest, trait: { name: "other", purpose: "Other.", assertion: "Check that." } }
 const excluded = { _tag: "Excluded", by: "content" } as const
-const location = { start: 2, end: 3 }
+const location = { start: { line: 2, column: 5 }, end: { line: 3, column: 1 } }
 
 describe("reporting", () => {
   it.effect("reports nothing for a run of passes and exclusions", () =>
@@ -80,7 +80,10 @@ describe("reporting", () => {
         ],
         guidance: { example: { purpose: "Explain why.", assertion: "Check this.", body: "Details." } }
       })
-      assert.strictEqual(Report.render(report), "example.ts  violation  example\nexample.ts:2-3  violation  example")
+      assert.strictEqual(
+        Report.render(report),
+        "example.ts  violation  example\nexample.ts:2:5-3:1  violation  example"
+      )
     })
   )
 
@@ -117,7 +120,7 @@ describe("reporting", () => {
       assert.hasAllKeys(report.guidance, ["example"])
       const text = Report.render(report)
       assert.include(text, "a.ts  incomplete  example — The evaluation budget was exhausted.")
-      assert.include(text, "b.ts:2-3  violation  example")
+      assert.include(text, "b.ts:2:5-3:1  violation  example")
       const prompt = yield* Report.toPrompt(report)
       assert.include(prompt, '"_tag": "BudgetExhausted"')
       assert.notInclude(prompt, "The evaluation budget was exhausted.")
