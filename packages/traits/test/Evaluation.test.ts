@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, describe, it, layer } from "@effect/vitest"
-import { Array, Effect, Exit, FileSystem, Layer, Record, Ref, Result, Schema as S, Stream, String } from "effect"
+import { Array, Effect, Exit, FileSystem, Layer, pipe, Record, Ref, Result, Schema as S, Stream, String } from "effect"
 import { AiError, DecisionModel } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
 
@@ -328,8 +328,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       })
       yield* Ref.set(saved, state)
       const second = yield* evaluate(0, unavailable, { ...config, concurrency: 4 })
+      const kept = yield* pipe(failed, S.decodeEffect(Assessment.Assessment))
       assert.deepEqual<unknown>(second.files["a.ts"]?.traits, {
-        example: { _tag: "Assessed", assessment: failed }
+        example: Assessed.make({ assessment: kept })
       })
       assert.isUndefined(second.files["c.md"])
       assert.isUndefined(second.files["unselected.ts"])

@@ -1,4 +1,4 @@
-import { Array, Effect, FileSystem, Path, Record, Schema as S } from "effect"
+import { Array, Effect, FileSystem, Path, pipe, Record, Schema as S } from "effect"
 import { Tool, Toolkit } from "effect/ai"
 import { Digest } from "effect/crypto"
 import { ChildProcessSpawner } from "effect/process"
@@ -92,7 +92,7 @@ export const layer = toolkit.toLayer(
                 const input = yield* inputs
                   .read(path)
                   .pipe(Effect.catchTag("InputResolutionError", () => Effect.undefined))
-                const digest = input === undefined ? undefined : yield* Hash.digest(S.String)(input.content)
+                const digest = input === undefined ? undefined : yield* pipe(input.content, Hash.digest(S.String))
                 digests.set(path, digest)
               }
               const current = digests.get(path)
