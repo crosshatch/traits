@@ -5,7 +5,7 @@ import * as SegmentAssessment from "./Assessment/SegmentAssessment.ts"
 import * as Display from "./Cli/Display.ts"
 import * as Evaluation from "./Evaluation/index.ts"
 import * as TraitEvaluation from "./EvaluationResult/TraitEvaluation.ts"
-import * as Report from "./Report/index.ts"
+import type * as Report from "./Report/index.ts"
 import * as Location from "./schema/Location.ts"
 import { RevisionReason } from "./schema/RevisionReason.ts"
 import * as Trait from "./Trait/index.ts"
@@ -24,7 +24,7 @@ const Proposals = S.Array(
 
 export const run = Effect.fn("Refinement.run")(function* (report: Report.Report, verbose: boolean) {
   const groups = report.inconclusive
-  if (groups === undefined) return report
+  if (groups === undefined) return undefined
   const readTraits = Trait.TraitResolver.use((resolver) => resolver.traits).pipe(Effect.provide(Trait.layerFromFs))
   const before = yield* readTraits
   const agent = yield* Agent
@@ -76,7 +76,7 @@ export const run = Effect.fn("Refinement.run")(function* (report: Report.Report,
   const revised = changes.length
   if (revised === 0) {
     yield* Display.diagnostic("No traits revised.")
-    return report
+    return undefined
   }
   yield* Display.diagnostic(`Verifying refinements (${formatCount(revised, "trait")} revised)…`)
   const evaluation = yield* Evaluation.evaluateFromFs()
@@ -102,5 +102,5 @@ export const run = Effect.fn("Refinement.run")(function* (report: Report.Report,
   yield* Display.diagnostic(
     `Inconclusive findings resolved: ${resolved} · Violations among them: ${violations} · Unverified: ${unverified}`
   )
-  return Report.fromEvaluation(evaluation)
+  return evaluation
 })

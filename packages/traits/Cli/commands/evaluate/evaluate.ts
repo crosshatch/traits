@@ -17,7 +17,7 @@ import { formatCount } from "../../../util/formatCount.ts"
 import * as Mutex from "../../../util/Mutex.ts"
 import * as Display from "../../Display.ts"
 import * as EnvFile from "../../EnvFile.ts"
-import { after, base, budget, dotenv, fixInconclusives, fixViolations, verbose } from "../../Flags.ts"
+import { after, base, budget, dotenv, fixInconclusives, fixViolations, loop, verbose } from "../../Flags.ts"
 import * as After from "./After.ts"
 import { IncompleteEvaluation } from "./IncompleteEvaluation.ts"
 import { printReport } from "./printReport.ts"
@@ -28,6 +28,13 @@ class ViolationsFound extends S.TaggedError<ViolationsFound>()("ViolationsFound"
   override readonly [Runtime.errorExitCode] = 1
 }
 
+class LoopRequiresFix extends S.TaggedError<LoopRequiresFix>()("LoopRequiresFix", {}) {
+  override readonly [CliError.userMessage] = "--loop requires --fix-violations or --fix-inconclusives."
+  override readonly [Runtime.errorExitCode] = 3
+}
+
+const sameEvaluation = S.toEquivalence(Evaluation.Evaluation)
+
 export const evaluate = Command.make("evaluate", {
   after,
   base,
@@ -35,6 +42,7 @@ export const evaluate = Command.make("evaluate", {
   dotenv,
   fixInconclusives,
   fixViolations,
+  loop,
   verbose
 }).pipe(
   Command.withShortDescription("Check files against traits and report violations."),
@@ -52,42 +60,76 @@ export const evaluate = Command.make("evaluate", {
             expected: "confirm without fix flags"
           })
         }
+        if (args.loop !== undefined && !args.fixViolations && !args.fixInconclusives) {
+          return yield* LoopRequiresFix.make({})
+        }
         const notice = yield* TraitsVersion.updateNotice
         if (Option.isSome(notice)) {
           const prefix = Display.styleStderr("yellowBright", "Warning:")
           yield* Display.diagnostic(`${prefix} ${notice.value}\n`)
         }
-        const before = yield* Evaluation.evaluateFromFs()
-        const report = Report.fromEvaluation(before)
-        if (report === undefined) return
+        let before = yield* Evaluation.evaluateFromFs()
+        const initial = Report.fromEvaluation(before)
+        if (initial === undefined) return
+        let report: Report.Report = initial
         const fixSource = args.fixViolations && Report.hasViolations(report)
         const refine = args.fixInconclusives && report.inconclusive !== undefined
         if (args.verbose || (!fixSource && !refine)) yield* printReport(report, args.verbose)
         const mode = args.fixViolations ? "fix" : args.after
-        const result =
-          mode === undefined ? { report, deferredDisputes: undefined } : yield* After.run(mode, before, report, args)
-        let remaining = result.report
-        if (args.fixInconclusives && remaining?.inconclusive !== undefined) {
-          const previous = remaining
-          remaining = yield* Refinement.run(previous, args.verbose).pipe(
-            Effect.tapError(() => (args.verbose ? Effect.void : printReport(previous, false, result.deferredDisputes)))
-          )
-          yield* printReport(remaining, args.verbose, result.deferredDisputes, true)
-          if (remaining === undefined) {
-            const display = yield* Display.stdout
-            yield* Display.log(Display.style(display, "green", "No findings remain."), true)
-          } else {
-            const added = Comparison.make(previous, remaining).new
-            if (added > 0) {
-              yield* Display.diagnostic(
-                `Refinement revealed ${formatCount(added, "new violation")}. Run traits evaluate --fix-violations to address ${added === 1 ? "it" : "them"}.`
+        for (let pass = 1; ; pass++) {
+          const result =
+            mode === undefined
+              ? { evaluation: before, report, deferredDisputes: undefined }
+              : yield* After.run(mode, before, report, args)
+          let verified = result.evaluation
+          let remaining: Report.Report | undefined = result.report
+          let added = 0
+          if (args.fixInconclusives && remaining?.inconclusive !== undefined) {
+            const previous = remaining
+            const revised = yield* Refinement.run(previous, args.verbose).pipe(
+              Effect.tapError(() =>
+                args.verbose ? Effect.void : printReport(previous, false, result.deferredDisputes)
               )
+            )
+            if (revised !== undefined) {
+              verified = revised
+              remaining = Report.fromEvaluation(revised)
+            }
+            yield* printReport(remaining, args.verbose, result.deferredDisputes, true)
+            if (remaining === undefined) {
+              const display = yield* Display.stdout
+              yield* Display.log(Display.style(display, "green", "No findings remain."), true)
+            } else {
+              added = Comparison.make(previous, remaining).new
             }
           }
+          if (remaining === undefined) return
+          const actionable =
+            (args.fixViolations && Report.hasViolations(remaining)) ||
+            (args.fixInconclusives && remaining.inconclusive !== undefined)
+          if (args.loop !== undefined && actionable && !Report.hasIncomplete(remaining)) {
+            if (pass >= args.loop) {
+              yield* Display.diagnostic(`Fix pass limit reached (${pass}).`)
+            } else if (sameEvaluation(before, verified)) {
+              yield* Display.diagnostic("Stopping because the evaluation is unchanged.")
+            } else {
+              yield* Budget.CurrentBudget.use((budget) => budget.check)
+              const limit = args.loop === Infinity ? "" : ` of ${args.loop}`
+              yield* Display.diagnostic(`Fix pass ${pass + 1}${limit}…`)
+              before = verified
+              report = remaining
+              continue
+            }
+          }
+          if (added > 0) {
+            yield* Display.diagnostic(
+              `Refinement revealed ${formatCount(added, "new violation")}. Run traits evaluate --fix-violations to address ${added === 1 ? "it" : "them"}.`
+            )
+          }
+          if (Report.hasIncomplete(remaining)) return yield* new IncompleteEvaluation({})
+          if (Report.hasViolations(remaining)) return yield* ViolationsFound.make({})
+          return
         }
-        if (remaining === undefined) return
-        if (Report.hasIncomplete(remaining)) return yield* new IncompleteEvaluation({})
-        if (Report.hasViolations(remaining)) return yield* ViolationsFound.make({})
       },
       (effect, { verbose }) =>
         Effect.ensuring(

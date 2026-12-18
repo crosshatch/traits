@@ -20,7 +20,7 @@ export const run = Effect.fn("Cli.evaluate.after")(function* (
   }: { readonly verbose?: boolean; readonly fixInconclusives?: boolean } = {}
 ) {
   const { violations, files } = Report.counts(report)
-  if (violations === 0) return { report, deferredDisputes: undefined }
+  if (violations === 0) return { evaluation: before, report, deferredDisputes: undefined }
   const numbered = Report.withFindingIds(report)
   const agent = yield* Agent
   const prompt = yield* Review.toPrompt(numbered, mode)
@@ -73,5 +73,5 @@ export const run = Effect.fn("Cli.evaluate.after")(function* (
     const display = yield* Display.stdout
     yield* Display.log(Display.style(display, "green", "No violations remain."), true)
   }
-  return { report: after, deferredDisputes: defer ? accepted : undefined }
+  return { evaluation, report: after, deferredDisputes: defer ? accepted : undefined }
 })

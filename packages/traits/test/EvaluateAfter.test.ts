@@ -283,7 +283,8 @@ describe("evaluate --after", () => {
           assert.notInclude(output, "Verifying fixes…")
           if (expected === 1) {
             output.length = 0
-            const verboseResult = yield* run(...flags, "--verbose")
+            const verboseResult = yield* run(...flags, "--verbose", "--loop")
+            assert.include(Array.join(messages, "\n"), "evaluation is unchanged")
             assert.strictEqual(verboseResult, 1)
             assert.lengthOf(Array.filter(output, String.includes("violation  example  file.ts")), 2)
           }
@@ -330,25 +331,32 @@ describe("evaluate --after", () => {
     )
   )
 
-  it.effect("refines uncertain wording once, after any source edits, and uses the verified verdict", () =>
+  it.effect("uses verified refinement results for the exit code and subsequent fix passes", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      for (const [both, verbose, finalScore] of [
+      for (const [both, verbose, finalScore, loop, sourceOnly = false] of [
         [false, false, 0],
         [true, false, 1],
         [true, false, 0],
-        [true, true, 0]
+        [true, true, 0],
+        [true, false, 0, "--loop=1"],
+        [true, false, 0, "--loop"],
+        [true, false, 0, "--loop=2"],
+        [true, false, 0, "--loop=2", true],
+        [true, false, 0, "--loop", true]
       ] as const) {
+        const longRun = sourceOnly && loop === "--loop"
         const script = String.stripMargin(`
         |const fs = require("node:fs")
         |const prompt = fs.readFileSync(0, "utf8")
         |if (prompt.includes("Fix only genuine violations")) {
-        |  fs.writeFileSync("file.ts", "after fix")
+        |  const edits = fs.existsSync("calls") ? fs.readFileSync("calls", "utf8").split("fix ").length - 1 : 0
+        |  fs.writeFileSync("file.ts", edits === ${longRun ? 5 : 1} ? "clean" : "after fix " + edits)
         |  fs.appendFileSync("calls", "fix ")
         |} else {
         |  if (!prompt.includes("Refine ambiguous") || !prompt.includes("file.ts") || !prompt.includes("adherence")) process.exit(1)
-        |  fs.appendFileSync("calls", "refine")
+        |  fs.appendFileSync("calls", "refine ")
         |  console.log(JSON.stringify([{ name: "example", assertion: "Avoid the literal bad.", reason: "Clarify literal matches." }]))
         |}
         `)
@@ -363,11 +371,15 @@ describe("evaluate --after", () => {
           ".env": "OPENAI_API_KEY=test",
           "traits/example.md": "---\nname: example\npurpose: Example\nassertion: Avoid bad.\n---\n"
         })
-        const scores = both ? [0, 0.5, finalScore] : [0.5, finalScore]
+        const repeat = loop === "--loop" || loop === "--loop=2"
+        const scores = sourceOnly ? [0, 0] : both ? [0, 0.5, finalScore] : [0.5, finalScore]
+        if (longRun) scores.push(0, 0, 0, 0)
+        if (repeat) scores.push(1)
         let requests = 0
         const messages: Array<string> = []
         const result = yield* Command.runWith(evaluate, { version: "test" })([
-          "--fix-inconclusives",
+          ...(sourceOnly ? [] : ["--fix-inconclusives"]),
+          ...(loop !== undefined ? [loop] : []),
           ...(both ? ["--fix-violations"] : []),
           ...(verbose ? ["--verbose"] : []),
           "--budget",
@@ -406,9 +418,19 @@ describe("evaluate --after", () => {
           Effect.match({ onFailure: Runtime.getErrorExitCode, onSuccess: () => 0 })
         )
         const transcript = Array.join(messages, "\n")
-        assert.strictEqual(result, finalScore === 1 ? 0 : 1, transcript)
-        assert.include(transcript, "Trait refinement")
+        assert.strictEqual(result, repeat || finalScore === 1 ? 0 : 1, transcript)
         assert.lengthOf(Array.filter(messages, String.includes(" + unknown agent costs")), 1)
+        assert.strictEqual(requests, scores.length + 1)
+        const calls = yield* fs.readFileString(path.join(root, "calls"))
+        const source = yield* fs.readFileString(path.join(root, "file.ts"))
+        if (sourceOnly) {
+          assert.strictEqual(calls, String.repeat("fix ", longRun ? 6 : 2))
+          if (longRun) assert.include(transcript, "Fix pass 6…")
+          assert.strictEqual(source, "clean")
+          assert.include(transcript, "No violations remain.")
+          continue
+        }
+        assert.include(transcript, "Trait refinement")
         if (both) {
           assert.include(transcript, "Source fixes")
           assert.match(transcript, /Source fixes.*Fixed:.*Trait refinement/su)
@@ -418,18 +440,20 @@ describe("evaluate --after", () => {
           Array.filter(messages, String.includes("violation  example")),
           (verbose ? 1 : 0) + (finalScore === 0 ? 1 : 0)
         )
-        if (finalScore === 0) {
+        if (loop === "--loop=1") assert.include(transcript, "Fix pass limit reached (1)")
+        if (repeat) {
+          assert.include(transcript, loop === "--loop" ? "Fix pass 2…" : "Fix pass 2 of 2…")
+          assert.include(transcript, "No violations remain.")
+          assert.notInclude(transcript, "Run traits evaluate")
+        } else if (finalScore === 0) {
           assert.include(transcript, "Refinement revealed 1 new violation. Run traits evaluate --fix-violations")
         } else {
           assert.include(transcript, "No findings remain.")
           assert.notInclude(transcript, "Run traits evaluate")
         }
         assert.include(Array.join(messages, "\n"), "Inconclusive findings resolved: 1")
-        assert.strictEqual(requests, scores.length + 1)
-        const calls = yield* fs.readFileString(path.join(root, "calls"))
-        assert.strictEqual(calls, both ? "fix refine" : "refine")
-        const source = yield* fs.readFileString(path.join(root, "file.ts"))
-        assert.strictEqual(source, both ? "after fix" : "bad")
+        assert.strictEqual(calls, repeat ? "fix refine fix " : both ? "fix refine " : "refine ")
+        assert.strictEqual(source, repeat ? "clean" : both ? "after fix 0" : "bad")
         const journal = yield* fs.readFileString(path.join(root, "traits.journal"))
         assert.include(journal, "Clarify literal matches.")
       }

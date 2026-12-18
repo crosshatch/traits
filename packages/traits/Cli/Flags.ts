@@ -17,7 +17,18 @@ export const fixViolations = Flag.Boolean("fix-violations").pipe(
 
 export const fixInconclusives = Flag.Boolean("fix-inconclusives").pipe(
   Flag.withDefault(false),
-  Flag.withDescription("Clarify ambiguous trait wording and re-evaluate once, after any violation fixes.")
+  Flag.withDescription("Clarify ambiguous trait wording and re-evaluate, after any violation fixes.")
+)
+
+export const loop = Flag.String("loop").pipe(
+  Flag.withOptionalValue("unlimited"),
+  Flag.withSchema(S.Union([S.Literal("unlimited"), S.NumberFromString.check(S.isInt(), S.isGreaterThan(0))])),
+  Flag.map((limit) => (limit === "unlimited" ? Infinity : limit)),
+  Flag.withMetavar("passes"),
+  Flag.withDescription(
+    "Repeat the selected fixes without a pass limit. Use --loop=N for up to N total passes. Requires --fix-violations or --fix-inconclusives."
+  ),
+  optional
 )
 
 export const base = Flag.String("base").pipe(

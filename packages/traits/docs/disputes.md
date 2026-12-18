@@ -58,19 +58,34 @@ mode.
   remaining violations, unfinished checks and inconclusive findings in the
   outcomes table after verification. Add `--verbose` to see the initial report
   and full inconclusive details.
-- `traits evaluate --fix-inconclusives` runs a separate read-only agent once when
+- `traits evaluate --fix-inconclusives` runs a separate read-only agent when
   there are uncertain findings, even if there are no violations. It receives
   examples grouped by trait. For uncertain applicability it can clarify the
   subject. For uncertain adherence it can clarify the assertion. Each changed
   trait needs a reason. Traits validates each proposal, records the change in
-  `traits.journal` and reruns
-  evaluation with the remaining budget. A clearer trait can reveal a violation.
+  `traits.journal` and reruns evaluation with the remaining budget. A clearer
+  trait can reveal a violation.
 
 Combine both flags to fix source files first, then refine traits using the
 verified results. Each pass skips its agent when there is nothing to address.
 The two flags replace `--after fix`. Keep `--after confirm` separate for
-read-only review. The violation repair agent works directly in the workspace. Review its
-changes even if validation fails. Traits does not roll back edits.
+read-only review. The violation repair agent works directly in the workspace.
+Review its changes even if validation fails. Traits does not roll back edits.
+
+### Repeating fixes
+
+Use `traits evaluate --fix-violations --loop` to fix violations introduced by
+earlier edits. Bare `--loop` has no pass limit. Use `--loop=N` to cap the total
+number of passes including the first, for example
+`traits evaluate --fix-violations --fix-inconclusives --loop=3`. Without
+`--loop`, the selected fixes run once.
+
+Each pass runs only the selected fixes, in the same order, using the previous
+verification results. All passes share one evaluation budget. The loop stops
+when no selected fix applies, the evaluation is unchanged, checks are
+incomplete, the budget runs out, an error occurs or the pass limit is reached.
+Remaining violations still give exit code 1. Inconclusive findings alone still
+give 0.
 
 The violation review agent receives the report grouped by file. Each entry in a
 file’s `violations` array has an `id`, numbered from 1 across the entire review.
@@ -82,12 +97,11 @@ that disappears during an incomplete check counts as unverified.
 
 ## How Traits reads agent output
 
-Violation review captures agent stdout for dispute extraction. For refinement the
-agent returns a JSON array on stdout. Each proposal includes `name`, `reason`
-and the revised `subject` or `assertion` or both. An empty array leaves
-everything unchanged. The CLI lists
-accepted disputes alongside remaining findings, preserving the original trait
-and source range. For example:
+Violation review captures agent stdout for dispute extraction. For refinement
+the agent returns a JSON array on stdout. Each proposal includes `name`,
+`reason` and the revised `subject` or `assertion` or both. An empty array leaves
+everything unchanged. The CLI lists accepted disputes alongside remaining
+findings, preserving the original trait and source range. For example:
 
 ```text
   Status     Trait    Location
