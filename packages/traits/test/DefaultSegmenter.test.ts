@@ -46,7 +46,6 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
         [DefaultSegmenter.css, "style.css", ".rule {}"],
         [DefaultSegmenter.html, "index.html", "<section>"],
         [DefaultSegmenter.patch, "file.patch", "@@ -1 +1 @@"],
-        [DefaultSegmenter.typescript, "example.ts", "work()"],
         [DefaultSegmenter.yaml, "values.yaml", "- item"]
       ] as const) {
         const input = { path, content: String.repeat(`${line}\n`, 3) }
@@ -69,6 +68,7 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
     Effect.gen(function* () {
       for (const input of [
         { path: "empty.ts", content: "" },
+        { path: "small.ts", content: "import { x } from './x'\nimport { y } from './y'\nexport const sum = x + y" },
         { path: "traits/example.md", content: "---\nname: example\n---\n# Example" },
         { path: "LICENSE", content: String.repeat("text\n", 200) },
         { path: "large.ts", content: `function large() {\n${String.repeat("  work()\n", 150)}}` }
@@ -93,20 +93,39 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
     })
   )
 
+  it.effect("packs adjacent TypeScript statements up to the budget", () =>
+    Effect.gen(function* () {
+      const input = { path: "example.ts", content: String.repeat("work()\n", 5) }
+      const parts = yield* collect(input).pipe(
+        Effect.provideService(SegmentationPolicy, { maxTokens: 14, overlapTokens: 0 }),
+        Effect.provideService(TokenCounter, characterCounter)
+      )
+      assertRanges(parts, input, [
+        [1, 2],
+        [3, 4],
+        [5, 5]
+      ])
+    })
+  )
+
   it.effect("distinguishes statements on the same line and attaches TSX documentation", () =>
     Effect.gen(function* () {
       const input = {
         path: "component.tsx",
-        content: "work('🌲'); next() // trailing\r\n/** Example */\r\nexport const App = () => <div />\r\n"
+        content:
+          "work('🌲 with a long argument for the boundary'); next() // trailing\r\n/** Example */\r\nexport const App = () => <div />\r\n"
       }
-      const parts = yield* collect(input)
+      const parts = yield* collect(input).pipe(
+        Effect.provideService(SegmentationPolicy, { maxTokens: 52, overlapTokens: 0 }),
+        Effect.provideService(TokenCounter, characterCounter)
+      )
       assertRanges(parts, input, [
         [1, 1],
         [1, 1],
         [2, 3]
       ])
       assert.deepEqual(Array.map(parts, Segment.content), [
-        "work('🌲'); ",
+        "work('🌲 with a long argument for the boundary'); ",
         "next() // trailing\r\n",
         "/** Example */\r\nexport const App = () => <div />\r\n"
       ])
@@ -181,7 +200,7 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
           Effect.provideService(SegmentationPolicy, { maxTokens: 28, overlapTokens: 4 }),
           Effect.provideService(TokenCounter, characterCounter)
         )
-        assert.strictEqual(parts.length, 3)
+        assert.strictEqual(parts.length, input.path === "example.ts" ? 2 : 3)
         assert.strictEqual(Array.join(Array.map(parts, Segment.content), ""), input.content)
       }
     })

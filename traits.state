@@ -1,0 +1,62 @@
+{
+  "files": {
+    "packages/traits/Git/GitError.ts": {
+      "digest": "a44f83457d6b08829bc48c16f23344fda964b636d54e13719928a0bfb97388a5",
+      "traits": {
+        "yield-before-call-arguments": {
+          "segments": [
+            {
+              "applicability": 0
+            }
+          ],
+          "threshold": 0.5
+        }
+      }
+    },
+    "packages/traits/Git/GitFiles.ts": {
+      "digest": "5cd834d8dd19affb87ae34ba57fb7e0020a60e664b52f33bd3af89de7be1256d",
+      "traits": {
+        "yield-before-call-arguments": {
+          "segments": [
+            {
+              "adherence": 0.9680851063829787,
+              "applicability": 0.94
+            }
+          ],
+          "threshold": 0.5
+        }
+      }
+    },
+    "packages/traits/Git/GitRoot.ts": {
+      "digest": "966769b15f1ee2357f8471962e74f78b712acc162ec1adf4482d8174e94df4b2",
+      "traits": {
+        "yield-before-call-arguments": {
+          "segments": [
+            {
+              "adherence": 0.48,
+              "applicability": 1
+            }
+          ],
+          "threshold": 0.5
+        }
+      }
+    },
+    "packages/traits/Git/GitRun.ts": {
+      "digest": "187a8e1923dfd10f1e31ae190eb17493158e129aaf60facf075edaa9f11be5a0",
+      "traits": {
+        "yield-before-call-arguments": {
+          "segments": [
+            {
+              "adherence": 0.7204301075268817,
+              "applicability": 0.9299999999999999
+            }
+          ],
+          "threshold": 0.5
+        }
+      }
+    }
+  },
+  "traits": {
+    "yield-before-call-arguments": "ea2810640890d687537173c677e129bfd757930b6d4531ceb74bad707a223b1e"
+  }
+}

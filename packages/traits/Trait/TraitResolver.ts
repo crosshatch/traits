@@ -29,7 +29,7 @@ export class TraitResolutionError extends S.TaggedError<TraitResolutionError>()(
 
 const parse = Frontmatter.parse(Trait.TraitFrontmatter)
 
-/** Resolves the traits written as Markdown files among the files the configuration selects, and those its whitelist adds: the files directly inside a directory whose name ends in traits, and those named *.trait.md anywhere. */
+/** Resolves the traits written as Markdown files discovered in the repository or added by whitelist: the files directly inside a directory whose name ends in traits, and those named *.trait.md anywhere. */
 export const layerFromFs = Layer.effect(
   TraitResolver,
   Effect.gen(function* () {

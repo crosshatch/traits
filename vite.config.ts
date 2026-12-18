@@ -4,7 +4,7 @@ import { defineConfig } from "vite-plus"
 
 import custom from "./oxlints/oxlints.ts"
 
-const ignorePatterns = ["**/.worktrees/**", "repos/**", "traits/**"]
+const ignorePatterns = ["**/.worktrees/**", "repos/**", "std.traits/**"]
 
 const disabledRules = [
   "arrow-body-style",

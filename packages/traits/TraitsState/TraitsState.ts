@@ -50,39 +50,29 @@ export const lookup =
     return Record.has(file.traits, trait.name) ? file.traits[trait.name] : undefined
   }
 
-/** A changed trait drops its assessments in every file. A changed file drops all of its assessments. */
-export const merge = (state: TraitsState, evaluation: Evaluation): TraitsState => {
-  const traits = new Map(Record.toEntries(state.traits))
-  const dynamic = new Set<string>()
-  const changed = new Set<string>()
-  for (const { trait, digest } of evaluation.traits) {
-    if (trait.prelude !== undefined) dynamic.add(trait.name)
-    const recorded = traits.get(trait.name)
-    if (recorded !== undefined && recorded !== digest) {
-      changed.add(trait.name)
-    }
-    traits.set(trait.name, digest)
+/** Rebuild the cache from the full evaluation, including cache hits. Only referenced digests survive. */
+export const fromEvaluation = (evaluation: Evaluation, current: TraitsState): TraitsState => {
+  const reusable = new Map<string, ResolvedTrait>()
+  for (const resolved of evaluation.traits) {
+    if (resolved.trait.prelude === undefined) reusable.set(resolved.trait.name, resolved)
   }
 
+  const cached = lookup(current)
+  const traits = new Map<TraitName, Digest>()
   const files = new Map<string, FileState>()
-  for (const [path, file] of Record.toEntries(state.files)) {
-    const current = Record.filter(file.traits, (_, name) => !changed.has(name) && !dynamic.has(name))
-    if (!Record.isEmptyRecord(current)) {
-      files.set(path, { digest: file.digest, traits: current })
-    }
-  }
   for (const [path, file] of Record.toEntries(evaluation.files)) {
-    const previous = files.get(path)
-    const next = new Map(previous?.digest === file.digest ? Record.toEntries(previous.traits) : [])
+    const assessments = new Map<TraitName, Assessment>()
     for (const [name, outcome] of Record.toEntries(file.traits)) {
-      if (outcome._tag === "Assessed" && !dynamic.has(name)) {
-        next.set(name, outcome.assessment)
-      }
+      const resolved = reusable.get(name)
+      if (resolved === undefined || outcome._tag === "Excluded") continue
+      // Another run may have finished this pair since our initial cache read.
+      const assessment = outcome._tag === "Assessed" ? outcome.assessment : cached(path, file.digest, resolved)
+      if (assessment === undefined) continue
+      assessments.set(resolved.trait.name, assessment)
+      traits.set(resolved.trait.name, resolved.digest)
     }
-    if (next.size === 0) {
-      files.delete(path)
-    } else {
-      files.set(path, { digest: file.digest, traits: Record.fromEntries(next) })
+    if (assessments.size > 0) {
+      files.set(path, { digest: file.digest, traits: Record.fromEntries(assessments) })
     }
   }
   return { traits: Record.fromEntries(traits), files: Record.fromEntries(files) }

@@ -76,7 +76,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitsSt
     assert.isFalse(valid({ traits: { "traits/example.md": digest }, files: {} }))
   })
 
-  it.effect("invalidates a changed trait across all files and preserves unrelated current results", () =>
+  it.effect("keeps only current files and referenced trait versions", () =>
     Effect.gen(function* () {
       const state = yield* S.decodeEffect(TraitsState.TraitsState)(original)
       const run = yield* S.decodeEffect(Evaluation)({
@@ -86,18 +86,19 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitsSt
       const resolved = run.traits[0]
       assert.isDefined(resolved)
       assert.isUndefined(TraitsState.lookup(state)(file, state.files[file]!.digest, resolved))
-      const next = TraitsState.merge(state, run)
+      const next = TraitsState.fromEvaluation(run, state)
       assert.deepEqual<unknown>(TraitsState.lookup(next)(file, state.files[file]!.digest, resolved), fail)
       assert.isUndefined(TraitsState.lookup(next)(file, resolved.digest, resolved))
-      assert.deepEqual<unknown>(next.traits, { example: changed, other: digest })
-      assert.deepEqual<unknown>(next.files[file]?.traits, { example: fail, other: pass })
-      assert.isUndefined(next.files["src/other.ts"])
-      assert.deepEqual<unknown>(next.files["src/both.ts"]?.traits, { other: pass })
+      assert.deepEqual<unknown>(next, {
+        traits: { example: changed },
+        files: { [file]: { digest, traits: { example: fail } } }
+      })
+      assert.deepEqual<unknown>(TraitsState.fromEvaluation({ traits: [], files: {} }, state), TraitsState.empty)
       assert.deepEqual<unknown>(state.files[file]?.traits, { example: pass, other: pass })
     })
   )
 
-  it.effect("replaces a changed file, leaving out exclusions and incomplete work without losing other files", () =>
+  it.effect("drops exclusions and partial results while retaining matching concurrent completions", () =>
     Effect.gen(function* () {
       const state = yield* S.decodeEffect(TraitsState.TraitsState)(original)
       const run = yield* S.decodeEffect(Evaluation)({
@@ -111,13 +112,22 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitsSt
             }
           },
           "src/other.ts": { digest: changed, traits: { example: { _tag: "Excluded", by: "content" } } },
-          "src/both.ts": { digest, traits: { example: { _tag: "Excluded", by: "path" } } }
+          "src/both.ts": { digest, traits: { example: { _tag: "Excluded", by: "path" } } },
+          "src/concurrent.ts": {
+            digest,
+            traits: { example: { _tag: "Incomplete", reason: { _tag: "BudgetExhausted" } } }
+          }
         }
       })
-      const next = TraitsState.merge(state, run)
+      const next = TraitsState.fromEvaluation(run, {
+        ...state,
+        files: { ...state.files, "src/concurrent.ts": state.files[file]! }
+      })
+      assert.deepEqual<unknown>(next.files["src/concurrent.ts"], { digest, traits: { example: pass } })
       assert.deepEqual<unknown>(next.files[file], { digest: changed, traits: { example: fail } })
       assert.isUndefined(next.files["src/other.ts"])
-      assert.deepEqual<unknown>(next.files["src/both.ts"], state.files["src/both.ts"])
+      assert.isUndefined(next.files["src/both.ts"])
+      assert.deepEqual<unknown>(next.traits, { example: digest })
       assert.isTrue(S.is(TraitsState.TraitsState)(next))
     })
   )

@@ -189,7 +189,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         assert.deepEqual<unknown>(outcomes?.broken, { _tag: "Incomplete", reason: { _tag: "PreludeFailed" } })
         assert.lengthOf(prompts, round * 2)
         assert.strictEqual(requests, round * 2)
-        assert.deepEqual(Record.keys((yield* Ref.get(saved)).files[input.path]!.traits), ["plain"])
+        const snapshot = yield* Ref.get(saved)
+        assert.deepEqual(Record.keys(snapshot.files[input.path]!.traits), ["plain"])
+        assert.deepEqual(Record.keys(snapshot.traits), ["plain"])
       }
     })
   )
@@ -260,10 +262,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       assert.deepEqual<unknown>(first.files["b.ts"]?.traits, { example: { _tag: "Excluded", by: "content" } })
       assert.isUndefined(first.files["c.md"])
       const recorded = yield* Ref.get(saved)
-      assert.deepEqual<unknown>(recorded, {
-        traits: { example: resolved.digest, guidance: advisory.digest },
-        files: {}
-      })
+      assert.deepEqual<unknown>(recorded, TraitsState.empty)
 
       const unfunded = yield* evaluate(
         1,
@@ -314,6 +313,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       assert.deepEqual<unknown>(second.files["a.ts"]?.traits, { example: { _tag: "Assessed", assessment: failed } })
       assert.isUndefined(second.files["c.md"])
       assert.isUndefined(second.files["unselected.ts"])
+      const snapshot = yield* Ref.get(saved)
+      assert.deepEqual<unknown>(snapshot, {
+        traits: { example: resolved.digest },
+        files: { "a.ts": state.files["a.ts"] }
+      })
     })
   )
 

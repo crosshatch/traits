@@ -35,6 +35,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Workspac
         traitFiles: ["src/y.trait.md", "traits/x.md"]
       })
 
+      const typescript = yield* list(root, { include: ["*.ts"] })
+      assert.deepEqual(typescript, {
+        files: ["a.ts"],
+        traitFiles: ["src/y.trait.md", "traits/x.md"]
+      })
+
       const narrowed = yield* list(root, {
         include: ["docs", "src/**", "traits/*.md"],
         exclude: ["docs/skip"],

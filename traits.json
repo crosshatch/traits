@@ -4,5 +4,6 @@
     "decision": "openrouter/~typesafe/jev-latest"
   },
   "agent": "claude",
+  "include": ["packages/traits/Git/*.ts"],
   "exclude": ["packages/traits/CHANGELOG.md"]
 }

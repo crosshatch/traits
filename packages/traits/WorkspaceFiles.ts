@@ -19,7 +19,7 @@ const covering = (patterns: ReadonlyArray<GlobPatterns.GlobPattern>) => {
   }
 }
 
-/** The workspace-relative paths of the files to check, and of the files that hold the traits to check them against, each list sorted. The files are those Git tracks or would track, narrowed by include and exclude, and the traits are the trait files among them along with those whitelist adds. */
+/** Lists sorted workspace paths. Include narrows evaluation targets, whitelist adds trait sources, and exclude applies to both lists. */
 export const list = Effect.gen(function* () {
   const { include, whitelist, exclude, gitignore } = yield* CurrentTraitsConfig
   const { root } = yield* GitRoot
@@ -43,7 +43,7 @@ export const list = Effect.gen(function* () {
   const excluded = covering(exclude)
   const files = sorted(Array.filter(listed, (path) => included(path) && !excluded(path)))
   const traitFiles = sorted(
-    Array.filter([...files, ...whitelisted], (path) => isTraitFilePath(path) && !excluded(path))
+    Array.filter([...listed, ...whitelisted], (path) => isTraitFilePath(path) && !excluded(path))
   )
   return { files, traitFiles }
 }).pipe(Effect.withSpan("WorkspaceFiles.list"))

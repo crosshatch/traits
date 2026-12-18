@@ -121,7 +121,7 @@ export const evaluate = Effect.gen(function* () {
     { concurrency: config.concurrency }
   ).pipe(Effect.map(Array.getSuccesses))
   const evaluation = { traits, files: Record.fromEntries(files) } satisfies Evaluation
-  yield* store.update((current) => TraitsState.merge(current, evaluation))
+  yield* store.update((current) => TraitsState.fromEvaluation(evaluation, current))
   const rejected = yield* Ref.get(rejection)
   if (Option.isSome(rejected)) {
     return yield* rejected.value

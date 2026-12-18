@@ -28,18 +28,18 @@ export const TraitsConfig = S.Struct({
   concurrency: S.Int.check(S.isGreaterThan(0))
     .annotateKey({ description: "How many files are checked at once. Defaults to 8." })
     .pipe(S.withDecodingDefaultKey(Effect.succeed(8))),
-  /** Project-relative globs that narrow what is selected to the files and directories they match, such as packages/core/** or docs/*.md. When omitted, every file Git tracks or would track in this repository is selected, which leaves out the contents of submodules. The selected files are checked, and the traits among them are the ones they are checked against. */
+  /** Project-relative globs that narrow which files are checked, such as packages/core/** or docs/*.md. By default, Traits checks files Git tracks or would track outside submodules. Trait discovery is independent of include. */
   include: S.Array(GlobPattern)
     .annotateKey({
       description:
-        "Project-relative globs that narrow what is selected to the files and directories they match, such as packages/core/** or docs/*.md. When omitted, every file Git tracks or would track in this repository is selected, which leaves out the contents of submodules. The selected files are checked, and the traits among them are the ones they are checked against."
+        "Project-relative globs that narrow which files are checked, such as packages/core/** or docs/*.md. By default, Traits checks files Git tracks or would track outside submodules. Trait discovery is independent of include."
     })
     .pipe(S.optionalKey),
-  /** Project-relative globs for places to take traits from even though the selection leaves them out, such as node_modules/@acme/conventions/**. Only the trait files they match are added: those directly inside a directory whose name ends in traits, and those named *.trait.md. Nothing they match is checked. */
+  /** Project-relative globs that add trait files from locations such as ignored directories or Git submodules. Traits recognizes Markdown files directly inside directories whose names end in traits and files named *.trait.md anywhere. These globs do not add evaluation targets. */
   whitelist: S.Array(GlobPattern)
     .annotateKey({
       description:
-        "Project-relative globs for places to take traits from even though the selection leaves them out, such as node_modules/@acme/conventions/**. Only the trait files they match are added: those directly inside a directory whose name ends in traits, and those named *.trait.md. Nothing they match is checked."
+        "Project-relative globs that add trait files from locations such as ignored directories or Git submodules. Traits recognizes Markdown files directly inside directories whose names end in traits and files named *.trait.md anywhere. These globs do not add evaluation targets."
     })
     .pipe(S.withDecodingDefaultKey(Effect.succeed([]))),
   /** Project-relative globs for files and directories to skip. These win over include and whitelist and apply regardless of gitignore settings. */
