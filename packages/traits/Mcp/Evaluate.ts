@@ -65,7 +65,7 @@ export const layer = toolkit.toLayer(
             yield* budget.add(amount)
           }
           while (true) {
-            const evaluation = yield* Evaluation.evaluate
+            const evaluation = yield* Evaluation.evaluateFromFs
             const exhausted = Record.some(evaluation.files, ({ traits }) =>
               Record.some(
                 traits,

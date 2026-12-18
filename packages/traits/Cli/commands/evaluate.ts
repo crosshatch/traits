@@ -1,7 +1,6 @@
 import { Console, Effect, Layer, Option, Runtime, Schema as S } from "effect"
 import { CliError, Command } from "effect/cli"
 
-import { Agent } from "../../Agent/Agent.ts"
 import * as Budget from "../../Budget/index.ts"
 import * as Evaluation from "../../Evaluation/index.ts"
 import * as GitRoot from "../../Git/GitRoot.ts"
@@ -11,6 +10,7 @@ import * as TraitsState from "../../TraitsState/index.ts"
 import * as TraitsVersion from "../../TraitsVersion.ts"
 import * as Mutex from "../../util/Mutex.ts"
 import * as EnvFile from "../EnvFile.ts"
+import * as FixProgress from "../FixProgress.ts"
 import { base, budget, dotenv, fix } from "../Flags.ts"
 
 /** The report has already been printed. This carries the exit code for a run that found violations. */
@@ -24,13 +24,6 @@ class IncompleteEvaluation extends S.TaggedError<IncompleteEvaluation>()("Incomp
   override readonly [CliError.userMessage] = "Some checks could not be completed."
   override readonly [Runtime.errorExitCode] = 2
 }
-
-export const fixViolations = Effect.fn("Cli.fixViolations")(function* (report: Report.Report) {
-  if (!Report.hasViolations(report)) return
-  const prompt = yield* Report.toPrompt(report)
-  const agent = yield* Agent
-  return yield* agent.run({ permission: "edit", prompt })
-})
 
 export const evaluate = Command.make("evaluate", {
   fix,
@@ -49,17 +42,26 @@ export const evaluate = Command.make("evaluate", {
         if (Option.isSome(notice)) {
           yield* Console.error(notice.value)
         }
-        const evaluation = yield* Evaluation.evaluate.pipe(Effect.provide(Budget.layer(args.budget)))
-        const report = Report.fromEvaluation(evaluation)
-        if (report !== undefined) {
-          yield* Console.log(Report.render(report))
-          if (args.fix) {
-            const reply = yield* fixViolations(report)
-            if (reply !== undefined) yield* Console.log(reply)
+        const check = Evaluation.evaluateFromFs.pipe(Effect.map(Report.fromEvaluation))
+        let report = yield* check
+        if (report === undefined) return
+        yield* Console.log(Report.render(report))
+        const reply = args.fix ? yield* FixProgress.run(report) : undefined
+        if (reply !== undefined) {
+          yield* Console.log(reply)
+          yield* Console.log("Verifying fixes…")
+          const before = report
+          report = yield* check
+          yield* Console.error(FixProgress.summary(before, report))
+          if (report === undefined) {
+            yield* Console.log("No violations remain.")
+            return
           }
-          return yield* Report.hasIncomplete(report) ? IncompleteEvaluation.make({}) : ViolationsFound.make({})
+          yield* Console.log(Report.render(report))
         }
+        return yield* Report.hasIncomplete(report) ? IncompleteEvaluation.make({}) : ViolationsFound.make({})
       },
+      (effect, { budget }) => Effect.provide(effect, Budget.layer(budget)),
       Effect.provide(TraitsNodeServices.layer),
       (effect, { dotenv }) => Effect.provide(effect, EnvFile.layer({ dotenv })),
       Effect.provide(

@@ -52,3 +52,18 @@ export const hasIncomplete = ({ files }: Report): boolean =>
 
 export const hasViolations = ({ files }: Report): boolean =>
   Array.some(files, ({ violations }) => violations !== undefined)
+
+/** Count violations, files with violations, and unfinished checks separately. */
+export const counts = (report: Report | undefined) => {
+  let violations = 0
+  let files = 0
+  let incomplete = 0
+  for (const file of report?.files ?? []) {
+    if (file.violations !== undefined) {
+      files++
+      violations += file.violations.length
+    }
+    incomplete += file.incomplete?.length ?? 0
+  }
+  return { violations, files, incomplete }
+}

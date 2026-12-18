@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Schema as S, String } from "effect"
 
-import { Evaluation } from "../Evaluation/index.ts"
+import { Evaluation, IncompleteReason } from "../Evaluation/index.ts"
 import * as Report from "../Report/index.ts"
 import * as JsonString from "../util/JsonString.ts"
 
@@ -89,7 +89,7 @@ describe("reporting", () => {
 
   it.effect("explains incomplete checks to users and agents and keeps the findings made before they stopped", () =>
     Effect.gen(function* () {
-      const reason = { _tag: "BudgetExhausted" } as const
+      const reason = IncompleteReason.cases.BudgetExhausted.make({})
       const run = yield* S.decodeEffect(Evaluation)({
         traits: [example, other],
         files: {

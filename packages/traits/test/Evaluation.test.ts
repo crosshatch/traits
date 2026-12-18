@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, describe, it, layer } from "@effect/vitest"
-import { Array, Effect, Exit, Layer, Record, Ref, Result, Schema as S, Stream, String } from "effect"
+import { Array, Effect, Exit, FileSystem, Layer, Record, Ref, Result, Schema as S, Stream, String } from "effect"
 import { AiError, DecisionModel } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
 
@@ -21,8 +21,12 @@ import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as TraitsState from "../TraitsState/index.ts"
 import * as Digest from "../util/Digest.ts"
 import * as JsonString from "../util/JsonString.ts"
+import * as TempRepo from "./TempRepo.ts"
 
 const digest = String.repeat("a", 64)
+
+const { Assessed, Excluded, Incomplete } = Evaluation.TraitEvaluation.cases
+const Reason = Evaluation.IncompleteReason.cases
 
 /** Validate the way the state and report are decoded, where an unknown key is an error. */
 const accepts = (schema: Parameters<typeof S.decodeUnknownExit>[0]) => {
@@ -176,10 +180,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
           })
         )
       const unfunded = yield* evaluate()
-      assert.deepEqual<unknown>(unfunded.files[input.path]?.traits.dynamic, {
-        _tag: "Incomplete",
-        reason: { _tag: "BudgetExhausted" }
-      })
+      assert.deepEqual<unknown>(
+        unfunded.files[input.path]?.traits.dynamic,
+        Incomplete.make({ reason: Reason.BudgetExhausted.make({}) })
+      )
       assert.isEmpty(prompts)
       for (const round of [1, 2]) {
         const { files } = yield* evaluate(1)
@@ -187,7 +191,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         assert.strictEqual(outcomes?.dynamic?._tag, "Assessed")
         assert.strictEqual(outcomes?.plain?._tag, "Assessed")
         assert.strictEqual(outcomes?.excluded?._tag, "Excluded")
-        assert.deepEqual<unknown>(outcomes?.broken, { _tag: "Incomplete", reason: { _tag: "PreludeFailed" } })
+        assert.deepEqual<unknown>(outcomes?.broken, Incomplete.make({ reason: Reason.PreludeFailed.make({}) }))
         assert.lengthOf(prompts, round * 2)
         assert.strictEqual(requests, round * 2)
         const snapshot = yield* Ref.get(saved)
@@ -220,9 +224,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         models: { decision: "openai/example" },
         concurrency: 1
       })
-      const unavailable = Effect.fail(
-        AiError.make({ module: "Test", method: "decide", reason: AiError.UnknownError.make({}) })
-      )
+      const unavailable = AiError.make({ module: "Test", method: "decide", reason: AiError.UnknownError.make({}) })
       const violating = Effect.succeed({
         answers: {
           "0:example": {
@@ -258,25 +260,23 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       const first = yield* evaluate(1, unavailable)
       assert.deepEqual<unknown>(first.traits, [resolved, advisory])
       assert.deepEqual<unknown>(first.files["a.ts"]?.traits, {
-        example: { _tag: "Incomplete", reason: { _tag: "ModelUnavailable" } }
+        example: Incomplete.make({ reason: Reason.ModelUnavailable.make({}) })
       })
-      assert.deepEqual<unknown>(first.files["b.ts"]?.traits, { example: { _tag: "Excluded", by: "content" } })
+      assert.deepEqual<unknown>(first.files["b.ts"]?.traits, { example: Excluded.make({ by: "content" }) })
       assert.isUndefined(first.files["c.md"])
       const recorded = yield* Ref.get(saved)
       assert.deepEqual<unknown>(recorded, TraitsState.empty)
 
       const unfunded = yield* evaluate(
         1,
-        Effect.fail(
-          AiError.make({
-            module: "Test",
-            method: "decide",
-            reason: AiError.UnknownError.make({
-              description: "Insufficient credits.",
-              http: { response: { status: 402, headers: {} } }
-            })
+        AiError.make({
+          module: "Test",
+          method: "decide",
+          reason: AiError.UnknownError.make({
+            description: "Insufficient credits.",
+            http: { response: { status: 402, headers: {} } }
           })
-        )
+        })
       ).pipe(Effect.flip)
       assert.strictEqual(unfunded._tag, "DecisionModelError")
       assert.include(unfunded.message, "OPENAI_API_KEY")
@@ -286,12 +286,15 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
 
       const exhausted = yield* evaluate(undefined, violating)
       assert.deepEqual<unknown>(exhausted.files["a.ts"]?.traits, {
-        example: { _tag: "Incomplete", reason: { _tag: "BudgetExhausted" } }
+        example: Incomplete.make({ reason: Reason.BudgetExhausted.make({}) })
       })
       const assessed = yield* evaluate(1, violating)
-      const violated = { threshold: 0.5, segments: [{ applicability: 1, adherence: 0.1 }] }
+      const violated = yield* S.decodeEffect(Evaluation.Assessment)({
+        threshold: 0.5,
+        segments: [{ applicability: 1, adherence: 0.1 }]
+      })
       assert.deepEqual<unknown>(assessed.files["a.ts"]?.traits, {
-        example: { _tag: "Assessed", assessment: violated }
+        example: Assessed.make({ assessment: violated })
       })
       const kept = yield* Ref.get(saved)
       assert.deepEqual<unknown>(kept.files["a.ts"]?.traits, { example: violated })
@@ -311,7 +314,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       })
       yield* Ref.set(saved, state)
       const second = yield* evaluate(1, unavailable)
-      assert.deepEqual<unknown>(second.files["a.ts"]?.traits, { example: { _tag: "Assessed", assessment: failed } })
+      assert.deepEqual<unknown>(second.files["a.ts"]?.traits, { example: Assessed.make({ assessment: failed }) })
       assert.isUndefined(second.files["c.md"])
       assert.isUndefined(second.files["unselected.ts"])
       const snapshot = yield* Ref.get(saved)
@@ -319,6 +322,38 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         traits: { example: resolved.digest },
         files: { "a.ts": state.files["a.ts"] }
       })
+    })
+  )
+
+  it.effect("refreshes input and trait paths between evaluations under the same services", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const trait = (name: string) => `---\nname: ${name}\npurpose: Example\nassertion: Check this.\n---\n`
+      const root = yield* TempRepo.make({ "a.ts": "example", "traits/first.md": trait("first") })
+      yield* Effect.gen(function* () {
+        const before = yield* Evaluation.evaluateFromFs
+        assert.deepEqual(Record.keys(before.files), ["a.ts"])
+        yield* fs.rename(`${root}/a.ts`, `${root}/b.ts`)
+        yield* TempRepo.write(root, "traits/second.md", trait("second"))
+        const after = yield* Evaluation.evaluateFromFs
+        assert.deepEqual(Record.keys(after.files), ["b.ts"])
+        assert.deepEqual(Record.keys(after.files["b.ts"]!.traits), ["first", "second"])
+      }).pipe(
+        Effect.provide(TempRepo.layer(root, { include: ["*.ts"] })),
+        Effect.provideService(Agent, { run: () => Effect.die("Unexpected agent call") }),
+        Effect.provideService(TraitsState.TraitsStateStore, {
+          read: Effect.succeed(TraitsState.empty),
+          update: () => Effect.void
+        }),
+        Effect.provide([
+          Budget.layer(),
+          DefaultSegmenter.layer,
+          Layer.effect(
+            DecisionModel.DecisionModel,
+            DecisionModel.make({ decide: () => Effect.die("Unexpected request") })
+          )
+        ])
+      )
     })
   )
 
@@ -334,9 +369,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         { path: "docs/.hidden.md", content: "other" }
       ])
       const config = yield* S.decodeEffect(TraitsConfig.TraitsConfig)({ models: { decision: "openai/example" } })
-      const unavailable = Effect.fail(
-        AiError.make({ module: "Test", method: "decide", reason: AiError.UnknownError.make({}) })
-      )
+      const unavailable = AiError.make({ module: "Test", method: "decide", reason: AiError.UnknownError.make({}) })
       const { files } = yield* Evaluation.evaluate.pipe(
         Effect.provideService(Agent, { run: () => Effect.die("Unexpected agent call") }),
         Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
@@ -355,7 +388,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
           update: () => Effect.void
         })
       )
-      const unassessed = { open: { _tag: "Incomplete", reason: { _tag: "ModelUnavailable" } } }
+      const unassessed = { open: Incomplete.make({ reason: Reason.ModelUnavailable.make({}) }) }
       assert.deepEqual<unknown>(files["a.ts"]?.traits, unassessed)
       assert.deepEqual<unknown>(files["docs/.hidden.md"]?.traits, unassessed)
     })
@@ -385,22 +418,26 @@ describe("segment results", () => {
       assert.deepEqual<unknown>(inapplicable, Result.succeed({ applicability: 0 }))
       assert.deepEqual(unreadable, SegmentResult.invalid)
       assert.deepEqual(missing, SegmentResult.invalid)
-      assert.deepEqual<unknown>(Evaluation.fromSegmentResults([violated, inapplicable], threshold), {
-        _tag: "Assessed",
-        assessment: { threshold: 0.5, segments: [{ applicability: 1, adherence: 0.1 }, { applicability: 0 }] }
+      const assessment = yield* S.decodeEffect(Evaluation.Assessment)({
+        threshold: 0.5,
+        segments: [{ applicability: 1, adherence: 0.1 }, { applicability: 0 }]
+      })
+      const partial = yield* S.decodeEffect(Evaluation.Assessment)({
+        threshold: 0.5,
+        segments: [{ applicability: 1, adherence: 0.1 }]
       })
       assert.deepEqual<unknown>(
-        Evaluation.fromSegmentResults([violated, SegmentResult.budgetExhausted, unreadable], threshold),
-        {
-          _tag: "Incomplete",
-          reason: { _tag: "BudgetExhausted" },
-          partial: { threshold: 0.5, segments: [{ applicability: 1, adherence: 0.1 }] }
-        }
+        Evaluation.fromSegmentResults([violated, inapplicable], threshold),
+        Assessed.make({ assessment })
       )
-      assert.deepEqual<unknown>(Evaluation.fromSegmentResults([], threshold), {
-        _tag: "Incomplete",
-        reason: { _tag: "InvalidModelResponse" }
-      })
+      assert.deepEqual<unknown>(
+        Evaluation.fromSegmentResults([violated, SegmentResult.budgetExhausted, unreadable], threshold),
+        Incomplete.make({ reason: Reason.BudgetExhausted.make({}), partial })
+      )
+      assert.deepEqual<unknown>(
+        Evaluation.fromSegmentResults([], threshold),
+        Incomplete.make({ reason: Reason.InvalidModelResponse.make({}) })
+      )
     })
   )
 })

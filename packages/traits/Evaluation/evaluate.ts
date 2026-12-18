@@ -1,13 +1,13 @@
 import { Array, Effect, Function, Option, Record, Ref, Result, Schema as S, Stream } from "effect"
 
 import { DecisionPolicy } from "../Decisions/DecisionPolicy.ts"
-import { InputResolver } from "../Input/index.ts"
+import * as Input from "../Input/index.ts"
 import * as GlobPatterns from "../schema/GlobPatterns.ts"
 import * as RegexPatterns from "../schema/RegexPatterns.ts"
 import * as Segment from "../Segmentation/Segment.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
-import { type ResolvedTrait, TraitResolver } from "../Trait/index.ts"
+import * as Trait from "../Trait/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import * as TraitsState from "../TraitsState/index.ts"
 import { chunksByWeight } from "../util/chunksByWeight.ts"
@@ -22,8 +22,8 @@ const { Assessed, Excluded, Incomplete } = TraitEvaluation.TraitEvaluation.cases
 
 export const evaluate = Effect.gen(function* () {
   const config = yield* CurrentTraitsConfig
-  const traitResolver = yield* TraitResolver
-  const inputResolver = yield* InputResolver
+  const traitResolver = yield* Trait.TraitResolver
+  const inputResolver = yield* Input.InputResolver
   const store = yield* TraitsState.TraitsStateStore
   const segmenter = yield* Segmenter
   const policy = yield* DecisionPolicy
@@ -31,7 +31,7 @@ export const evaluate = Effect.gen(function* () {
   const cached = yield* store.read.pipe(Effect.map(TraitsState.lookup))
   const traits = yield* traitResolver.traits
   const assessable: Array<{
-    readonly resolved: ResolvedTrait
+    readonly resolved: Trait.ResolvedTrait
     readonly matchesPath: (path: string) => boolean
     readonly matchesContent: (content: string) => boolean
   }> = []
@@ -66,7 +66,7 @@ export const evaluate = Effect.gen(function* () {
       }
       const input = yield* inputResolver.read(path)
       const digest = yield* Digest.digest(S.String)(input.content)
-      const pending: Array<ResolvedTrait["trait"]> = []
+      const pending: Array<Trait.ResolvedTrait["trait"]> = []
       for (const { resolved, matchesContent } of matched) {
         const assessment = cached(path, digest, resolved)
         if (!matchesContent(input.content)) {
@@ -128,3 +128,6 @@ export const evaluate = Effect.gen(function* () {
   }
   return evaluation
 }).pipe(Effect.withSpan("Evaluation.evaluate"))
+
+/** Both resolvers share one workspace listing for this pass. Verification gets a fresh listing. */
+export const evaluateFromFs = evaluate.pipe(Effect.provide([Input.layerFromFs, Trait.layerFromFs]))

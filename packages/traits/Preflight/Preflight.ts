@@ -27,7 +27,7 @@ export const layer = Layer.effectContext(
     const others = Array.isReadonlyArrayNonEmpty(paths)
       ? [...state, PreflightErrorReason.cases.TraitsLegacy.make({ paths })]
       : state
-    const fail = (reason: PreflightErrorReason) => Effect.fail(PreflightError.make({ reasons: [reason, ...others] }))
+    const fail = (reason: PreflightErrorReason) => PreflightError.make({ reasons: [reason, ...others] })
     const config = yield* TraitsConfig.load.pipe(
       Effect.catchTag("SchemaError", (cause) =>
         fail(PreflightErrorReason.cases.ConfigInvalid.make({ path: configPath, cause }))

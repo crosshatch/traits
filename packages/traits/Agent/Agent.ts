@@ -16,6 +16,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { GitRoot } from "../Git/GitRoot.ts"
 import { type AgentPermission, agentPresets, CurrentTraitsConfig } from "../TraitsConfig/index.ts"
+import * as ClaudeOutput from "./ClaudeOutput.ts"
 
 export class AgentError extends Data.TaggedError("AgentError")<{
   readonly message: string
@@ -29,12 +30,15 @@ export class AgentError extends Data.TaggedError("AgentError")<{
   override readonly [Runtime.errorExitCode] = 2
 }
 
+export type Activity = "read" | "search" | "edit"
+
 export class Agent extends Context.Service<
   Agent,
   {
     readonly run: (request: {
       readonly permission: AgentPermission
       readonly prompt: string
+      readonly onTool?: (activity: Activity) => void
     }) => Effect.Effect<string, AgentError>
   }
 >()("traits/Agent/Agent") {}
@@ -47,7 +51,7 @@ export const layer = Layer.effect(
     const config = typeof agent === "string" ? agentPresets[agent] : agent
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
     return Agent.of({
-      run: ({ permission, prompt }) => {
+      run: ({ permission, prompt, onTool }) => {
         const extra = config?.[permission]
         if (config === undefined || extra === undefined) {
           return new AgentError({
@@ -55,6 +59,8 @@ export const layer = Layer.effect(
           })
         }
         const args = [...config.args, ...extra]
+        const progress = agent === "claude" && permission === "edit" ? onTool : undefined
+        if (progress !== undefined) args.push("--verbose", "--output-format", "stream-json")
         const command = ChildProcess.make(
           config.command,
           Array.map(args, (arg) => (arg === "{prompt}" ? prompt : arg)),
@@ -67,15 +73,23 @@ export const layer = Layer.effect(
         )
         const run = Effect.gen(function* () {
           const handle = yield* spawner.spawn(command)
+          const output = handle.stdout.pipe(Stream.decodeText)
           const { stdout, stderr, exitCode } = yield* Effect.all(
             {
-              stdout: handle.stdout.pipe(Stream.decodeText, Stream.mkString),
+              stdout:
+                progress === undefined
+                  ? output.pipe(
+                      Stream.mkString,
+                      Effect.map((reply) => ({ reply, failed: false }))
+                    )
+                  : ClaudeOutput.read(output, progress),
               stderr: handle.stderr.pipe(Stream.decodeText, Stream.mkString),
               exitCode: handle.exitCode
             },
             { concurrency: "unbounded" }
           )
-          const reply = String.trim(stdout)
+          const reply = String.trim(stdout.reply)
+          if (stdout.failed) return yield* new AgentError({ message: reply || "Claude failed.", stderr })
           if (exitCode !== 0 || reply.length === 0) {
             const message = exitCode !== 0 ? `Agent exited with code ${exitCode}.` : "Agent returned an empty reply."
             return yield* new AgentError({ message, stderr })

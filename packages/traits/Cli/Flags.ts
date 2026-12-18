@@ -7,7 +7,7 @@ const optional = flow(Flag.optional, Flag.map(Option.getOrUndefined))
 
 export const fix = Flag.Boolean("fix").pipe(
   Flag.withDescription(
-    "Run the configured agent once non-interactively to fix reported violations. The exit status reflects the original evaluation. Run evaluate again to verify edits."
+    "Run the configured agent once non-interactively to fix reported violations. Verify the result with the remaining evaluation budget. The exit status reflects verification."
   ),
   Flag.withDefault(false)
 )
