@@ -10,6 +10,7 @@ import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as TraitsState from "../TraitsState/index.ts"
 import * as Mutex from "../util/Mutex.ts"
 import * as Registry from "./Registry.ts"
+import * as TempRepo from "./TempRepo.ts"
 
 layer(Layer.mergeAll(NodeServices.layer, Registry.layerLatest(PackageJson.version), CryptoDigest.layerWebCrypto))(
   "Preflight",
@@ -61,7 +62,7 @@ layer(Layer.mergeAll(NodeServices.layer, Registry.layerLatest(PackageJson.versio
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem
         const path = yield* Path.Path
-        const root = yield* fs.makeTempDirectoryScoped()
+        const root = yield* TempRepo.make({})
         const legacy = path.join(root, "traits.ts")
         const failure = Preflight.run.pipe(
           Effect.provide(

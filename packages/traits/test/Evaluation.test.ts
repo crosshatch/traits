@@ -1,14 +1,15 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, describe, it, layer } from "@effect/vitest"
-import { Array, Effect, Exit, Layer, Ref, Result, Schema as S, Stream, String } from "effect"
+import { Array, Effect, Exit, Layer, Ref, Result, Schema as S, String } from "effect"
 import { AiError, DecisionModel } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
 
 import * as Budget from "../Budget/index.ts"
 import * as Evaluation from "../Evaluation/index.ts"
-import { makeExclusionCheck } from "../Evaluation/makeExclusionCheck.ts"
 import * as SegmentResult from "../Evaluation/SegmentResult.ts"
 import { Input, InputResolver } from "../Input/index.ts"
+import * as GlobPatterns from "../schema/GlobPatterns.ts"
+import * as RegexPatterns from "../schema/RegexPatterns.ts"
 import { Threshold } from "../schema/Threshold.ts"
 import { WorkspacePath } from "../schema/WorkspacePath.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
@@ -85,22 +86,18 @@ describe("evaluation results", () => {
   )
 })
 
-describe("filter exclusions", () => {
-  it.effect("treats omitted filters as matches and names the filter that ruled a file out", () =>
+describe("trait filters", () => {
+  it.effect("match a file when any one of the patterns does, hidden files included", () =>
     Effect.gen(function* () {
-      const base = { name: "example", purpose: "Example" }
-      const decode = S.decodeEffect(Trait.Trait)
-      const unfiltered = yield* decode(base)
-      const both = yield* decode({ ...base, path: "**/*.ts", content: "target" })
-      const overlapping = yield* decode({ ...base, path: ["**/*.ts", "**/*.js"], content: ["target", "other"] })
-      assert.isUndefined(makeExclusionCheck(unfiltered)({ path: "src/a.js", content: "other" }))
-      const exclusion = makeExclusionCheck(both)
-      assert.deepEqual<unknown>(exclusion({ path: "src/a.js", content: "target" }), { _tag: "Excluded", by: "path" })
-      assert.deepEqual<unknown>(exclusion({ path: "src/a.ts", content: "other" }), { _tag: "Excluded", by: "content" })
-      assert.isUndefined(exclusion({ path: "src/a.ts", content: "target" }))
-      const other = makeExclusionCheck(overlapping)
-      assert.isUndefined(other({ path: "src/a.js", content: "other" }))
-      assert.isUndefined(other({ path: "src/.hidden.ts", content: "target" }))
+      const path = yield* S.decodeEffect(GlobPatterns.GlobPatterns)(["**/*.ts", "**/*.js"])
+      const content = yield* S.decodeEffect(RegexPatterns.RegexPatterns)(["target", "other"])
+      const matchesPath = GlobPatterns.matcher(path)
+      const matchesContent = RegexPatterns.matcher(content)
+      assert.isTrue(matchesPath("src/a.js"))
+      assert.isTrue(matchesPath("src/.hidden.ts"))
+      assert.isFalse(matchesPath("src/a.md"))
+      assert.isTrue(matchesContent("other"))
+      assert.isFalse(matchesContent("neither"))
     })
   )
 })
@@ -150,8 +147,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
             DefaultSegmenter.layer,
             Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({ decide: () => answer }))
           ]),
-          Effect.provideService(Trait.TraitResolver, { traits: Stream.make(resolved, advisory) }),
-          Effect.provideService(InputResolver, { inputs: Stream.fromIterable(inputs) }),
+          Effect.provideService(Trait.TraitResolver, { traits: Effect.succeed([resolved, advisory]) }),
+          Effect.provideService(InputResolver, {
+            paths: Effect.succeed(Array.map(inputs, ({ path }) => path)),
+            read: (path) =>
+              Effect.fromOption(Array.findFirst(inputs, (input) => input.path === path && path !== "c.md")).pipe(
+                Effect.orDie
+              )
+          }),
           Effect.provideService(TraitsState.TraitsStateStore, {
             read: Ref.get(saved),
             update: (f) => Ref.update(saved, f)
@@ -163,7 +166,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         example: { _tag: "Incomplete", reason: { _tag: "ModelUnavailable" } }
       })
       assert.deepEqual<unknown>(first.files["b.ts"]?.traits, { example: { _tag: "Excluded", by: "content" } })
-      assert.deepEqual<unknown>(first.files["c.md"]?.traits, { example: { _tag: "Excluded", by: "path" } })
+      assert.isUndefined(first.files["c.md"])
       const recorded = yield* Ref.get(saved)
       assert.deepEqual<unknown>(recorded, {
         traits: { example: resolved.digest, guidance: advisory.digest },
@@ -217,8 +220,46 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       yield* Ref.set(saved, state)
       const second = yield* evaluate(1, unavailable)
       assert.deepEqual<unknown>(second.files["a.ts"]?.traits, { example: { _tag: "Assessed", assessment: failed } })
-      assert.deepEqual<unknown>(second.files["c.md"]?.traits, { example: { _tag: "Excluded", by: "path" } })
+      assert.isUndefined(second.files["c.md"])
       assert.isUndefined(second.files["unselected.ts"])
+    })
+  )
+
+  it.effect("checks every file against a trait that has no filters", () =>
+    Effect.gen(function* () {
+      const open = yield* S.decodeEffect(Trait.Trait)({
+        name: "open",
+        purpose: "Example",
+        assertion: "Check this."
+      }).pipe(Effect.flatMap(Trait.resolve))
+      const inputs = yield* S.decodeEffect(S.Array(Input))([
+        { path: "a.ts", content: "target" },
+        { path: "docs/.hidden.md", content: "other" }
+      ])
+      const config = yield* S.decodeEffect(TraitsConfig.TraitsConfig)({ models: { decision: "openai/example" } })
+      const unavailable = Effect.fail(
+        AiError.make({ module: "Test", method: "decide", reason: AiError.UnknownError.make({}) })
+      )
+      const { files } = yield* Evaluation.evaluate.pipe(
+        Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
+        Effect.provide([
+          Budget.layer(1),
+          DefaultSegmenter.layer,
+          Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({ decide: () => unavailable }))
+        ]),
+        Effect.provideService(Trait.TraitResolver, { traits: Effect.succeed([open]) }),
+        Effect.provideService(InputResolver, {
+          paths: Effect.succeed(Array.map(inputs, ({ path }) => path)),
+          read: (path) => Effect.fromOption(Array.findFirst(inputs, (input) => input.path === path)).pipe(Effect.orDie)
+        }),
+        Effect.provideService(TraitsState.TraitsStateStore, {
+          read: Effect.succeed(TraitsState.empty),
+          update: () => Effect.void
+        })
+      )
+      const unassessed = { open: { _tag: "Incomplete", reason: { _tag: "ModelUnavailable" } } }
+      assert.deepEqual<unknown>(files["a.ts"]?.traits, unassessed)
+      assert.deepEqual<unknown>(files["docs/.hidden.md"]?.traits, unassessed)
     })
   )
 })

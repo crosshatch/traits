@@ -28,31 +28,31 @@ export const TraitsConfig = S.Struct({
   concurrency: S.Int.check(S.isGreaterThan(0))
     .annotateKey({ description: "How many files are checked at once. Defaults to 8." })
     .pipe(S.withDecodingDefaultKey(Effect.succeed(8))),
-  /** Project-relative globs that narrow what is checked to the files and directories they match, such as packages/core/** or docs/*.md. When omitted, every selected file is checked. */
+  /** Project-relative globs that narrow what is selected to the files and directories they match, such as packages/core/** or docs/*.md. When omitted, every file Git tracks or would track in this repository is selected, which leaves out the contents of submodules. The selected files are checked, and the traits among them are the ones they are checked against. */
   include: S.Array(GlobPattern)
     .annotateKey({
       description:
-        "Project-relative globs that narrow what is checked to the files and directories they match, such as packages/core/** or docs/*.md. When omitted, every selected file is checked."
+        "Project-relative globs that narrow what is selected to the files and directories they match, such as packages/core/** or docs/*.md. When omitted, every file Git tracks or would track in this repository is selected, which leaves out the contents of submodules. The selected files are checked, and the traits among them are the ones they are checked against."
     })
     .pipe(S.optionalKey),
-  /** Project-relative globs for files to select even though the default selection leaves them out, such as the files of a Git submodule. By default the files Git tracks or would track in this repository are selected, which leaves out the contents of submodules. */
+  /** Project-relative globs for places to take traits from even though the selection leaves them out, such as node_modules/@acme/conventions/**. Only the trait files they match are added: those directly inside a directory whose name ends in traits, and those named *.trait.md. Nothing they match is checked. */
   whitelist: S.Array(GlobPattern)
     .annotateKey({
       description:
-        "Project-relative globs for files to select even though the default selection leaves them out, such as the files of a Git submodule. By default the files Git tracks or would track in this repository are selected, which leaves out the contents of submodules."
+        "Project-relative globs for places to take traits from even though the selection leaves them out, such as node_modules/@acme/conventions/**. Only the trait files they match are added: those directly inside a directory whose name ends in traits, and those named *.trait.md. Nothing they match is checked."
     })
     .pipe(S.withDecodingDefaultKey(Effect.succeed([]))),
-  /** Project-relative globs for files to skip. These win over include and whitelist and apply regardless of gitignore settings. */
+  /** Project-relative globs for files and directories to skip. These win over include and whitelist and apply regardless of gitignore settings. */
   exclude: S.Array(GlobPattern)
     .annotateKey({
       description:
-        "Project-relative globs for files to skip. These win over include and whitelist and apply regardless of gitignore settings."
+        "Project-relative globs for files and directories to skip. These win over include and whitelist and apply regardless of gitignore settings."
     })
     .pipe(S.withDecodingDefaultKey(Effect.succeed([]))),
-  /** Whether to leave out files that .gitignore rules ignore, unless whitelist selects them. Defaults to true. */
+  /** Whether to leave out files that .gitignore rules ignore, apart from the traits whitelist adds. Defaults to true. */
   gitignore: S.Boolean.annotateKey({
     description:
-      "Whether to leave out files that .gitignore rules ignore, unless whitelist selects them. Defaults to true."
+      "Whether to leave out files that .gitignore rules ignore, apart from the traits whitelist adds. Defaults to true."
   }).pipe(S.withDecodingDefaultKey(Effect.succeed(true)))
 }).annotate({ description: "Project configuration for Traits, stored in traits.json." })
 

@@ -11,12 +11,13 @@ import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as Telemetry from "../Telemetry/index.ts"
 import * as TraitsEnv from "../TraitsEnv.ts"
 import { evaluate } from "./commands/evaluate.ts"
+import { list } from "./commands/list.ts"
 import { mcp } from "./commands/mcp.ts"
 import { telemetry } from "./commands/telemetry.ts"
 import * as NonInteractive from "./NonInteractive.ts"
 
 Command.make("traits").pipe(
-  Command.withSubcommands([evaluate, mcp, telemetry]),
+  Command.withSubcommands([evaluate, list, mcp, telemetry]),
   Command.run({ version: PackageJson.version }),
   Effect.provide(
     Telemetry.layer.pipe(

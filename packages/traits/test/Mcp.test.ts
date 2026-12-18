@@ -1,19 +1,18 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Array, ConfigProvider, Context, Effect, FileSystem, Layer, Path, Schema as S, Stream } from "effect"
+import { Array, ConfigProvider, Context, Effect, FileSystem, Layer, Path } from "effect"
 import { McpProtocol, McpTest } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
 
 import * as Budget from "../Budget/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
-import { Input, InputResolver } from "../Input/index.ts"
 import * as Mcp from "../Mcp/index.ts"
 import PackageJson from "../package.json" with { type: "json" }
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
-import * as Trait from "../Trait/index.ts"
 import * as TraitsState from "../TraitsState/index.ts"
 import * as Mutex from "../util/Mutex.ts"
 import * as Registry from "./Registry.ts"
+import * as TempRepo from "./TempRepo.ts"
 
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (it) => {
   it.effect(
@@ -22,17 +21,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem
         const path = yield* Path.Path
-        const root = yield* fs.makeTempDirectoryScoped()
-        const trait = yield* S.decodeEffect(Trait.Trait)({
-          name: "example",
-          purpose: "Explain why.",
-          assertion: "Check this."
-        }).pipe(Effect.flatMap(Trait.resolve))
-        const input = yield* S.decodeEffect(Input)({ path: "a.ts", content: "export {}" })
+        const root = yield* TempRepo.make({
+          "a.ts": "export {}",
+          "traits/example.md":
+            '---\nname: example\npath: "**/*.ts"\npurpose: Explain why.\nassertion: Check this.\n---\n'
+        })
         const services = yield* Layer.build(
           Layer.mergeAll(
-            Layer.succeed(Trait.TraitResolver, { traits: Stream.make(trait) }),
-            Layer.succeed(InputResolver, { inputs: Stream.make(input) }),
             Budget.layer(),
             DefaultSegmenter.layer,
             Registry.layerLatest(PackageJson.version),

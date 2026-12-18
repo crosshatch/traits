@@ -4,7 +4,9 @@ const ModelId = S.String.check(
   S.isPattern(/^[^\s#]+$/u, { message: "Expected a model ID without whitespace or #." })
 ).annotate({ description: "The provider's model ID, which may include slashes." })
 
-const DecisionModelProvider = S.Literals(["openai", "openrouter", "cloudflare"])
+export type DecisionModelProvider = typeof DecisionModelProvider.Type
+export const DecisionModelProvider = S.Literals(["openai", "openrouter", "cloudflare"])
+
 const DecisionModelParts = S.TemplateLiteralParser([DecisionModelProvider, "/", S.String])
 
 export type DecisionModel = typeof DecisionModel.Type

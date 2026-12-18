@@ -2,15 +2,14 @@ import { Effect, FileSystem, Option, Path, Record, Schema as S, Semaphore, Strin
 import { McpSchema, Tool, Toolkit } from "effect/ai"
 import { Digest } from "effect/crypto"
 import { HttpClient } from "effect/http"
+import { ChildProcessSpawner } from "effect/process"
 
 import { CurrentBudget } from "../Budget/index.ts"
 import * as Evaluation from "../Evaluation/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
-import { InputResolver } from "../Input/index.ts"
-import * as Preflight from "../Preflight/index.ts"
 import * as Report from "../Report/index.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
-import { TraitResolver } from "../Trait/index.ts"
+import * as TraitsNodeServices from "../TraitsNodeServices.ts"
 import * as TraitsState from "../TraitsState/index.ts"
 import * as BudgetInit from "./Elicitations/BudgetInit.ts"
 import * as BudgetTopOff from "./Elicitations/BudgetTopOff.ts"
@@ -25,12 +24,11 @@ export const EvaluateResult = S.Struct({
 
 /** The services the tool needs from the server, besides the client that calls it. */
 export const services = [
-  TraitResolver,
-  InputResolver,
   TraitsState.TraitsStateStore,
   GitRoot,
   FileSystem.FileSystem,
   Path.Path,
+  ChildProcessSpawner.ChildProcessSpawner,
   Digest.Digest,
   HttpClient.HttpClient,
   CurrentBudget,
@@ -85,8 +83,8 @@ export const layer = toolkit.toLayer(
             return report === undefined ? {} : { report }
           }
         },
-        (effect) => semaphore.withPermit(effect),
-        Effect.provide(Preflight.layer)
+        Effect.provide(TraitsNodeServices.layer),
+        (effect) => semaphore.withPermit(effect)
       )
     }
   })

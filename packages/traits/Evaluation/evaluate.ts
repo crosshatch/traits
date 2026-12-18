@@ -1,9 +1,9 @@
-import { Array, Effect, Option, Record, Ref, Result, Schema as S, Stream } from "effect"
+import { Array, Effect, Function, Option, Record, Ref, Result, Schema as S, Stream } from "effect"
 
-import { CurrentBudget } from "../Budget/index.ts"
-import { decideCompliance } from "../Decisions/Compliance/decideCompliance.ts"
 import { DecisionPolicy } from "../Decisions/DecisionPolicy.ts"
 import { InputResolver } from "../Input/index.ts"
+import * as GlobPatterns from "../schema/GlobPatterns.ts"
+import * as RegexPatterns from "../schema/RegexPatterns.ts"
 import * as Segment from "../Segmentation/Segment.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
@@ -12,139 +12,98 @@ import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import * as TraitsState from "../TraitsState/index.ts"
 import { chunksByWeight } from "../util/chunksByWeight.ts"
 import * as Digest from "../util/Digest.ts"
-import { DecisionModelError } from "./DecisionModelError.ts"
+import type { DecisionModelError } from "./DecisionModelError.ts"
+import { evaluatePack } from "./evaluatePack.ts"
 import type { Evaluation } from "./Evaluation.ts"
-import { makeExclusionCheck } from "./makeExclusionCheck.ts"
-import * as SegmentResult from "./SegmentResult.ts"
 import * as TraitEvaluation from "./TraitEvaluation.ts"
+
+const { Assessed, Excluded } = TraitEvaluation.TraitEvaluation.cases
 
 export const evaluate = Effect.gen(function* () {
   const config = yield* CurrentTraitsConfig
   const traitResolver = yield* TraitResolver
   const inputResolver = yield* InputResolver
   const store = yield* TraitsState.TraitsStateStore
-  const budget = yield* CurrentBudget
   const segmenter = yield* Segmenter
   const policy = yield* DecisionPolicy
   const counter = yield* TokenCounter
   const cached = yield* store.read.pipe(Effect.map(TraitsState.lookup))
-  const selected = yield* Stream.runCollect(traitResolver.traits)
+  const traits = yield* traitResolver.traits
   const assessable: Array<{
     readonly resolved: ResolvedTrait
-    readonly exclusion: ReturnType<typeof makeExclusionCheck>
+    readonly matchesPath: (path: string) => boolean
+    readonly matchesContent: (content: string) => boolean
   }> = []
-  for (const resolved of selected) {
+  for (const resolved of traits) {
+    const { assertion, path, content } = resolved.trait
     // A trait without an assertion only offers guidance, so there is nothing to assess.
-    if (resolved.trait.assertion !== undefined) {
-      assessable.push({ resolved, exclusion: makeExclusionCheck(resolved.trait) })
+    if (assertion !== undefined) {
+      assessable.push({
+        resolved,
+        matchesPath: path === undefined ? Function.constTrue : GlobPatterns.matcher(path),
+        matchesContent: content === undefined ? Function.constTrue : RegexPatterns.matcher(content)
+      })
     }
   }
 
-  const files = yield* inputResolver.inputs.pipe(
-    Stream.mapEffect(
-      Effect.fnUntraced(function* (file) {
-        const digest = yield* Digest.digest(S.String)(file.content)
-        const settled: Record<string, TraitEvaluation.TraitEvaluation> = {}
-        const pending: Array<ResolvedTrait> = []
-        for (const { resolved, exclusion } of assessable) {
-          const assessment = cached(file.path, digest, resolved)
-          const outcome =
-            exclusion(file) ??
-            (assessment === undefined ? undefined : TraitEvaluation.TraitEvaluation.cases.Assessed.make({ assessment }))
-          if (outcome === undefined) {
-            pending.push(resolved)
-          } else {
-            settled[resolved.trait.name] = outcome
+  const rejection = yield* Ref.make(Option.none<DecisionModelError>())
+  const paths = yield* inputResolver.paths
+  const files = yield* Effect.forEach(
+    paths,
+    Effect.fnUntraced(function* (path) {
+      const evaluations: Record<string, TraitEvaluation.TraitEvaluation> = {}
+      const matched: typeof assessable = []
+      for (const candidate of assessable) {
+        if (candidate.matchesPath(path)) {
+          matched.push(candidate)
+        } else {
+          evaluations[candidate.resolved.trait.name] = Excluded.make({ by: "path" })
+        }
+      }
+      if (!Array.isArrayNonEmpty(matched)) {
+        return Result.failVoid
+      }
+      const input = yield* inputResolver.read(path)
+      const digest = yield* Digest.digest(S.String)(input.content)
+      const pending: Array<ResolvedTrait["trait"]> = []
+      for (const { resolved, matchesContent } of matched) {
+        const assessment = cached(path, digest, resolved)
+        if (!matchesContent(input.content)) {
+          evaluations[resolved.trait.name] = Excluded.make({ by: "content" })
+        } else if (assessment === undefined) {
+          pending.push(resolved.trait)
+        } else {
+          evaluations[resolved.trait.name] = Assessed.make({ assessment })
+        }
+      }
+      if (Array.isArrayNonEmpty(pending)) {
+        const segments = yield* Stream.runCollect(segmenter.segment(input))
+        if (Array.isArrayNonEmpty(segments)) {
+          const results = yield* Effect.forEach(
+            chunksByWeight(segments, {
+              maxItems: policy.maxPackSegments,
+              maxWeight: policy.maxPackTokens,
+              weight: (segment) => counter.count(Segment.content(segment))
+            }),
+            (chunk) => evaluatePack({ segments: chunk, traits: pending }, rejection),
+            { concurrency: 1 }
+          )
+          const segmentResults = Array.flatten(results)
+          for (const { name } of pending) {
+            evaluations[name] = TraitEvaluation.fromSegmentResults(
+              Array.map(segmentResults, (lookup) => lookup(name)),
+              config.threshold
+            )
           }
         }
-        const segments = Array.isArrayNonEmpty(pending) ? yield* Stream.runCollect(segmenter.segment(file)) : []
-        return { path: file.path, digest, settled, pending, segments }
-      }),
-      { concurrency: config.concurrency }
-    ),
-    Stream.runCollect
-  )
-
-  const packs = Array.flatMap(files, (file) => {
-    const traits = Array.map(file.pending, (resolved) => resolved.trait)
-    return Array.isArrayNonEmpty(traits)
-      ? Array.map(
-          chunksByWeight(file.segments, {
-            maxItems: policy.maxPackSegments,
-            maxWeight: policy.maxPackTokens,
-            weight: (segment) => counter.count(Segment.content(segment))
-          }),
-          (segments) => ({ segments, traits })
-        )
-      : []
-  })
-
-  const rejection = yield* Ref.make(Option.none<DecisionModelError>())
-  const results = yield* Effect.forEach(
-    packs,
-    Effect.fnUntraced(function* (pack) {
-      const unassessed = (result: SegmentResult.SegmentResult) =>
-        Array.map(pack.segments, (segment) => [segment, () => result] as const)
-      const remaining = yield* budget.remaining
-      if (remaining <= 0) {
-        return unassessed(SegmentResult.budgetExhausted)
       }
-      const rejected = yield* Ref.get(rejection)
-      if (Option.isSome(rejected)) {
-        return unassessed(SegmentResult.unavailable)
-      }
-      return yield* decideCompliance(pack).pipe(
-        Effect.tap((assessed) => budget.charge(assessed.spend.cost)),
-        Effect.flatMap((assessed) =>
-          Effect.forEach(
-            pack.segments,
-            Effect.fnUntraced(function* (segment, index) {
-              const outcomes = assessed.outcomes[index]
-              const entries = yield* Effect.forEach(
-                pack.traits,
-                (trait) =>
-                  SegmentResult.fromOutcome(segment, outcomes?.[trait.name], config.threshold).pipe(
-                    Effect.map((result) => [trait.name, result] as const)
-                  ),
-                { concurrency: "unbounded" }
-              )
-              const byTrait: Record<string, SegmentResult.SegmentResult> = Record.fromEntries(entries)
-              return [segment, (name: string) => byTrait[name] ?? SegmentResult.invalid] as const
-            }),
-            { concurrency: "unbounded" }
-          )
-        ),
-        Effect.catchTags({
-          AiError: Effect.fnUntraced(function* (error) {
-            const rejected = DecisionModelError.fromAiError(error, config.models.decision)
-            if (rejected !== undefined) {
-              yield* Ref.set(rejection, Option.some(rejected))
-            }
-            const result = SegmentResult.fromAiError(error)
-            return unassessed(result)
-          })
-        })
-      )
+      return Record.isEmptyRecord(evaluations)
+        ? Result.failVoid
+        : Result.succeed([path, { digest, traits: evaluations }] as const)
     }),
     { concurrency: config.concurrency }
-  )
-  const assessed = new Map(Array.flatten(results))
-
-  const evaluated = Array.filterMap(files, (file) => {
-    const traits = { ...file.settled }
-    if (Array.isArrayNonEmpty(file.segments)) {
-      for (const resolved of file.pending) {
-        traits[resolved.trait.name] = TraitEvaluation.fromSegmentResults(
-          Array.map(file.segments, (segment) => assessed.get(segment)?.(resolved.trait.name) ?? SegmentResult.invalid),
-          config.threshold
-        )
-      }
-    }
-    return Record.isEmptyRecord(traits)
-      ? Result.failVoid
-      : Result.succeed([file.path, { digest: file.digest, traits }] as const)
-  })
-  const evaluation = { traits: selected, files: Record.fromEntries(evaluated) } satisfies Evaluation
+  ).pipe(Effect.map(Array.getSuccesses))
+  const evaluation = { traits, files: Record.fromEntries(files) } satisfies Evaluation
   yield* store.update((current) => TraitsState.merge(current, evaluation))
   const rejected = yield* Ref.get(rejection)
   if (Option.isSome(rejected)) {

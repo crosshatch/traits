@@ -1,5 +1,6 @@
 import { Array, Effect, FileSystem, Option, Path, Predicate, Schema as S, String } from "effect"
 
+import * as GitFiles from "../Git/GitFiles.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as Trait from "../Trait/index.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
@@ -29,7 +30,10 @@ export const traits = Effect.gen(function* () {
   const { root } = yield* GitRoot
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const files = yield* fs.glob(Trait.files, { root }).pipe(Effect.orElseSucceed(() => Array.empty<string>()))
+  const files = yield* GitFiles.list({ gitignore: true }).pipe(
+    Effect.map(Array.filter(Trait.isTraitFilePath)),
+    Effect.orElseSucceed(() => Array.empty<string>())
+  )
   return yield* Effect.filter(
     files,
     (file) =>

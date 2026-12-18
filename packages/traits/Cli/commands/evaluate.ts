@@ -4,8 +4,8 @@ import { CliError, Command } from "effect/cli"
 import * as Budget from "../../Budget/index.ts"
 import * as Evaluation from "../../Evaluation/index.ts"
 import * as GitRoot from "../../Git/GitRoot.ts"
-import * as Preflight from "../../Preflight/index.ts"
 import * as Report from "../../Report/index.ts"
+import * as TraitsNodeServices from "../../TraitsNodeServices.ts"
 import * as TraitsState from "../../TraitsState/index.ts"
 import * as TraitsVersion from "../../TraitsVersion.ts"
 import * as Mutex from "../../util/Mutex.ts"
@@ -47,7 +47,7 @@ export const evaluate = Command.make("evaluate", {
           return yield* Report.hasIncomplete(report) ? IncompleteEvaluation.make({}) : ViolationsFound.make({})
         }
       },
-      Effect.provide(Preflight.layer),
+      Effect.provide(TraitsNodeServices.layer),
       (effect, { dotenv }) => Effect.provide(effect, EnvFile.layer({ dotenv })),
       Effect.provide(
         TraitsState.layerFromFs.pipe(
