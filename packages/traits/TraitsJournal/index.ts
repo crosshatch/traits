@@ -1,0 +1,7 @@
+export * from "./AdjacencyIndex.ts"
+export * from "./ResolvedEvolution.ts"
+export * from "./Evolution.ts"
+export * from "./JournalIntegrityError.ts"
+export * from "./Lineage.ts"
+export * from "./TraitsJournal.ts"
+export * from "./TraitsJournalEntry.ts"

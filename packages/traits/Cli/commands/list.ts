@@ -15,9 +15,7 @@ const show = (section: "traits" | "files") =>
         section === "traits" ? FileTree.renderSection("Traits", traitFiles) : FileTree.renderSection("Files", files)
       )
     },
-    Effect.provide(
-      Layer.effect(TraitsConfig.CurrentTraitsConfig, TraitsConfig.load).pipe(Layer.provideMerge(GitRoot.layer))
-    )
+    Effect.provide(TraitsConfig.layer.pipe(Layer.provideMerge(GitRoot.layer)))
   )
 
 const traits = Command.make("traits").pipe(

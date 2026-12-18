@@ -9,6 +9,7 @@ import * as GitRoot from "../../../Git/GitRoot.ts"
 import * as Refinement from "../../../Refinement.ts"
 import * as Comparison from "../../../Report/Comparison.ts"
 import * as Report from "../../../Report/index.ts"
+import * as TraitsJournal from "../../../TraitsJournal/index.ts"
 import * as TraitsNodeServices from "../../../TraitsNodeServices.ts"
 import * as TraitsState from "../../../TraitsState/index.ts"
 import * as TraitsVersion from "../../../TraitsVersion.ts"
@@ -38,7 +39,7 @@ export const evaluate = Command.make("evaluate", {
 }).pipe(
   Command.withShortDescription("Check files against traits and report violations."),
   Command.withDescription(
-    "Checks the integrity of all the traits, then checks files against traits, asking the decision model in the project configuration whether each trait applies and whether its assertion holds. The integrity check covers every trait and retired trait, whichever are selected: each file decodes and is named for its trait, retired names stay reserved, lineages name only traits that will exist once merged, and, with --base, every trait revised since the base says why. Exits with 1 when an assertion is violated, 2 when something could not be assessed or the agent failed, and 3 when the setup has to be fixed: the configuration or the state is invalid or the traits fail the integrity check, before the model is asked anything, or the model's provider rejects the credentials, the account's credits or the model itself. The message then says how to fix it."
+    "Checks the integrity of all the traits, then checks files against traits, asking the decision model in the project configuration whether each trait applies and whether its assertion holds. With --fix-inconclusives, validated refinements and their reasons are recorded in traits.journal. Exits with 1 when an assertion is violated, 2 when something could not be assessed or the agent failed, and 3 when the setup has to be fixed: the configuration or the state is invalid or the traits fail the integrity check, before the model is asked anything, or the model's provider rejects the credentials, the account's credits or the model itself. The message then says how to fix it."
   ),
   Command.withHandler(
     Effect.fn("Cli.Evaluate")(
@@ -94,7 +95,8 @@ export const evaluate = Command.make("evaluate", {
           Effect.gen(function* () {
             const budget = yield* Budget.CurrentBudget
             const spend = yield* budget.spend
-            const spawned = yield* Ref.get(yield* AgentSpawned)
+            const agentSpawned = yield* AgentSpawned
+            const spawned = yield* Ref.get(agentSpawned)
             const footer = DecisionSpend.render(spend, verbose) + (spawned ? " + unknown agent costs" : "")
             yield* Display.diagnostic(Display.styleStderr("dim", footer))
           })
@@ -103,8 +105,8 @@ export const evaluate = Command.make("evaluate", {
       Effect.provide(TraitsNodeServices.layer),
       (effect, { dotenv }) => Effect.provide(effect, EnvFile.layer({ dotenv })),
       Effect.provide(
-        TraitsState.layerFromFs.pipe(
-          Layer.provide(
+        Layer.merge(TraitsState.layerFromFs, TraitsJournal.layerFromFs).pipe(
+          Layer.provideMerge(
             GitRoot.GitRoot.pipe(
               Effect.map(({ root }) => Mutex.layer(root)),
               Layer.unwrap

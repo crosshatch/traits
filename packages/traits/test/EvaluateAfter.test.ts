@@ -29,9 +29,11 @@ import * as Review from "../Review/index.ts"
 import { defaultThreshold as threshold } from "../schema/Threshold.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as Trait from "../Trait/index.ts"
+import * as TraitsJournal from "../TraitsJournal/index.ts"
 import * as TraitsState from "../TraitsState/index.ts"
 import * as Digest from "../util/Digest.ts"
 import * as JsonString from "../util/JsonString.ts"
+import * as Mutex from "../util/Mutex.ts"
 import * as Registry from "./Registry.ts"
 import * as TempRepo from "./TempRepo.ts"
 
@@ -347,9 +349,7 @@ describe("evaluate --after", () => {
         |} else {
         |  if (!prompt.includes("Refine ambiguous") || !prompt.includes("file.ts") || !prompt.includes("adherence")) process.exit(1)
         |  fs.appendFileSync("calls", "refine")
-        |  const file = "traits/example.md"
-        |  fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace("Avoid bad.", "Avoid the literal bad.\\nrevision: Clarify literal matches."))
-        |  console.log("This reply is not dispute evidence.")
+        |  console.log(JSON.stringify([{ name: "example", assertion: "Avoid the literal bad.", reason: "Clarify literal matches." }]))
         |}
         `)
         const config = yield* JsonString.stringifyUnknownEffect({
@@ -430,7 +430,8 @@ describe("evaluate --after", () => {
         assert.strictEqual(calls, both ? "fix refine" : "refine")
         const source = yield* fs.readFileString(path.join(root, "file.ts"))
         assert.strictEqual(source, both ? "after fix" : "bad")
-        assert.notInclude(Array.join(messages, "\n"), "This reply is not dispute evidence.")
+        const journal = yield* fs.readFileString(path.join(root, "traits.journal"))
+        assert.include(journal, "Clarify literal matches.")
       }
     }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, CryptoDigest.layerWebCrypto, DefaultSegmenter.layer]))
   )
@@ -447,22 +448,22 @@ describe("evaluate --after", () => {
           }
         }
       })
-      const fs = yield* FileSystem.FileSystem
-      const path = yield* Path.Path
       const original = "---\nname: example\npurpose: Example\nsubject: Files.\nassertion: Avoid bad.\n---\n"
-      for (const replacement of ["Source files.", "Files.\nrevision: Change scope.\npath: other.ts"]) {
+      for (const reply of [
+        '[{"name":"example","subject":"Source files."}]',
+        '[{"name":"example","reason":"Change scope.","path":"other.ts"}]',
+        '[{"name":"example","reason":"Change assertion.","assertion":"Different."}]'
+      ]) {
         const root = yield* TempRepo.make({ "traits/example.md": original })
         const error = yield* Refinement.run(findings, false).pipe(
           Effect.provideService(Agent.Agent, {
             run: ({ permission, prompt }) => {
-              assert.strictEqual(permission, "edit")
+              assert.strictEqual(permission, "read")
               assert.include(prompt, '"reason":"applicability"')
-              return fs
-                .writeFileString(path.join(root, "traits/example.md"), String.replace(original, "Files.", replacement))
-                .pipe(Effect.orDie, Effect.as(""))
+              return Effect.succeed(reply)
             }
           }),
-          Effect.provide(TempRepo.layer(root)),
+          Effect.provide(TraitsJournal.layerFromFs.pipe(Layer.provideMerge([Mutex.layer(root), TempRepo.layer(root)]))),
           Effect.flip
         )
         assert.strictEqual(error._tag, "AgentError")

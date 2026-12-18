@@ -58,17 +58,18 @@ mode.
   remaining violations, unfinished checks and inconclusive findings in the
   outcomes table after verification. Add `--verbose` to see the initial report
   and full inconclusive details.
-- `traits evaluate --fix-inconclusives` runs a separate editing agent once when
+- `traits evaluate --fix-inconclusives` runs a separate read-only agent once when
   there are uncertain findings, even if there are no violations. It receives
   examples grouped by trait. For uncertain applicability it can clarify the
   subject. For uncertain adherence it can clarify the assertion. Each changed
-  trait needs a new revision reason. Traits checks those fields and reruns
+  trait needs a reason. Traits validates each proposal, records the change in
+  `traits.journal` and reruns
   evaluation with the remaining budget. A clearer trait can reveal a violation.
 
 Combine both flags to fix source files first, then refine traits using the
 verified results. Each pass skips its agent when there is nothing to address.
 The two flags replace `--after fix`. Keep `--after confirm` separate for
-read-only review. The editing agent works directly in the workspace. Review its
+read-only review. The violation repair agent works directly in the workspace. Review its
 changes even if validation fails. Traits does not roll back edits.
 
 The violation review agent receives the report grouped by file. Each entry in a
@@ -81,8 +82,10 @@ that disappears during an incomplete check counts as unverified.
 
 ## How Traits reads agent output
 
-Violation review captures agent stdout for dispute extraction. Refinement uses
-the edited trait definitions and ignores the agent’s reply. The CLI lists
+Violation review captures agent stdout for dispute extraction. For refinement the
+agent returns a JSON array on stdout. Each proposal includes `name`, `reason`
+and the revised `subject` or `assertion` or both. An empty array leaves
+everything unchanged. The CLI lists
 accepted disputes alongside remaining findings, preserving the original trait
 and source range. For example:
 

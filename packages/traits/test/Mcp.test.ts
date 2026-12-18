@@ -11,13 +11,15 @@ import {
   Path,
   pipe,
   Record,
-  Schema as S
+  Schema as S,
+  String
 } from "effect"
 import { McpProtocol, McpSchema, McpTest } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
 
 import * as Budget from "../Budget/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
+import * as GitRun from "../Git/GitRun.ts"
 import * as BudgetInit from "../Mcp/Elicitations/BudgetInit.ts"
 import * as Mcp from "../Mcp/index.ts"
 import { withBudget } from "../Mcp/withBudget.ts"
@@ -26,12 +28,28 @@ import * as Report from "../Report/index.ts"
 import { defaultThreshold as threshold } from "../schema/Threshold.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as Trait from "../Trait/index.ts"
+import * as TraitsJournal from "../TraitsJournal/index.ts"
 import * as TraitsState from "../TraitsState/index.ts"
 import * as Hash from "../util/Digest.ts"
 import * as JsonString from "../util/JsonString.ts"
 import * as Mutex from "../util/Mutex.ts"
 import * as Registry from "./Registry.ts"
 import * as TempRepo from "./TempRepo.ts"
+
+const commit = Effect.fnUntraced(function* (root: string) {
+  yield* GitRun.run(["-C", root, "add", "--", "."])
+  yield* GitRun.run([
+    "-C",
+    root,
+    "-c",
+    "user.name=Test",
+    "-c",
+    "user.email=test@example.org",
+    "commit",
+    "-qm",
+    "Snapshot"
+  ])
+})
 
 const setup = Effect.fnUntraced(function* (
   http: ReturnType<typeof Registry.layer> = Registry.layerLatest(PackageJson.version)
@@ -48,14 +66,14 @@ const setup = Effect.fnUntraced(function* (
       DefaultSegmenter.layer,
       http,
       ConfigProvider.layer(ConfigProvider.fromUnknown({ OPENAI_API_KEY: "key" })),
-      TraitsState.layerFromFs.pipe(Layer.provide(Mutex.layer(root)))
+      Layer.merge(TraitsState.layerFromFs, TraitsJournal.layerFromFs).pipe(Layer.provideMerge(Mutex.layer(root)))
     ).pipe(Layer.provideMerge(Layer.succeed(GitRoot, { root, main: undefined })))
   )
   const client = yield* McpTest.makeClient(Mcp.layer, {
     protocols: [McpProtocol.v2025_11_25]
   }).pipe(Effect.provide(services))
 
-  return { fs, path, root, services, client }
+  return { fs, path, root, services, client, journal: Context.get(services, TraitsJournal.TraitsJournal) }
 })
 
 const budgetClient = (elicit: McpSchema.McpReverseClient["elicit"]) => {
@@ -76,6 +94,221 @@ const budgetClient = (elicit: McpSchema.McpReverseClient["elicit"]) => {
 }
 
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (it) => {
+  it.effect("keeps retained paths and places new traits beside the first input across directories", () =>
+    Effect.gen(function* () {
+      const { fs, path, root, client } = yield* setup()
+      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
+      yield* TempRepo.write(root, "src/check.trait.md", "---\nname: check\npurpose: Check.\n---\n")
+      const result = yield* client.callTool({
+        name: "evolve",
+        arguments: {
+          reason: "Combine shared requirements.",
+          before: ["check", "example"],
+          after: [
+            { name: "example", purpose: "Combined." },
+            { name: "detail", purpose: "Specific." }
+          ]
+        }
+      })
+      assert.deepEqual(result.structuredContent, {
+        before: ["src/check.trait.md", "traits/example.md"],
+        after: ["traits/example.md", "src/detail.trait.md"]
+      })
+      const retained = yield* fs.readFileString(path.join(root, "traits/example.md"))
+      assert.notInclude(retained, "revision:")
+      assert.notInclude(retained, "assertion:")
+      const detail = yield* fs.readFileString(path.join(root, "src/detail.trait.md"))
+      assert.notInclude(detail, "parents:")
+      assert.notInclude(detail, "example")
+    })
+  )
+
+  it.effect("splits and recombines named traits, preserving the retained path and Markdown body", () =>
+    Effect.gen(function* () {
+      const { fs, path, root, client, journal: store } = yield* setup()
+      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
+      yield* commit(root)
+      const journal = path.join(root, TraitsJournal.filename)
+      const split = yield* client.callTool({
+        name: "evolve",
+        arguments: {
+          reason: "Separate the checks.",
+          before: ["example"],
+          after: [
+            { name: "example", purpose: "First." },
+            { name: "second", purpose: "Second.", body: "## Examples\n\nExample." }
+          ]
+        }
+      })
+      assert.deepEqual(split.structuredContent, {
+        before: ["traits/example.md"],
+        after: ["traits/example.md", "traits/second.md"]
+      })
+      const second = yield* fs.readFileString(path.join(root, "traits/second.md"))
+      assert.notInclude(second, "parents:")
+      assert.include(second, "## Examples\n\nExample.")
+      const initial = yield* fs.readFileString(journal)
+      const combined = yield* client.callTool({
+        name: "evolve",
+        arguments: {
+          reason: "Recombine the checks.",
+          before: ["second", "example"],
+          after: [{ name: "combined", purpose: "Both.", assertion: "Check both." }]
+        }
+      })
+      assert.deepEqual(combined.structuredContent, {
+        before: ["traits/second.md", "traits/example.md"],
+        after: ["traits/combined.md"]
+      })
+      const files = yield* fs.readDirectory(path.join(root, "traits"))
+      assert.deepEqual(files, ["combined.md"])
+      const text = yield* fs.readFileString(path.join(root, "traits/combined.md"))
+      assert.notInclude(text, "parents:")
+      const history = yield* fs.readFileString(journal)
+      assert.isTrue(String.startsWith(history, initial))
+      assert.notInclude(history, "traits/example.md")
+      assert.notInclude(history, "traits/combined.md")
+      const { versions, evolutions } = yield* store.read
+      const entries = Array.fromIterable(evolutions.values())
+      assert.deepEqual(
+        Array.map(entries, (entry) => entry.reason),
+        ["Separate the checks.", "Recombine the checks."]
+      )
+      assert.strictEqual(versions.size, 4)
+      assert.strictEqual(versions.get(entries[0]!.after[1]!.digest)?.body, "## Examples\n\nExample.")
+      assert.deepEqual(entries[1]?.before, Array.reverse(entries[0]!.after))
+      yield* commit(root)
+      const decoded = yield* store.read
+      assert.deepEqual(TraitsJournal.parents(decoded, entries[1]!.after[0]!), entries[0]!.after)
+      assert.deepEqual(TraitsJournal.children(decoded, entries[0]!.before[0]!), entries[0]!.after)
+      const removed = yield* client.callTool({
+        name: "evolve",
+        arguments: { before: ["combined"], after: [], reason: "Remove obsolete check." }
+      })
+      assert.deepEqual(removed.structuredContent, { before: ["traits/combined.md"], after: [] })
+      const updated = yield* store.read
+      const deletion = Array.fromIterable(updated.evolutions.values())[2]!
+      assert.deepEqual(deletion.before, entries[1]!.after)
+      const head = yield* GitRun.run(["-C", root, "rev-parse", "HEAD"])
+      assert.strictEqual(deletion.gitHead, String.trim(head))
+      assert.notStrictEqual(deletion.gitHead, entries[1]?.gitHead)
+    })
+  )
+
+  it.effect("preserves each intermediate definition and reason through a squash merge", () =>
+    Effect.gen(function* () {
+      const { root, client, journal } = yield* setup()
+      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
+      yield* commit(root)
+      const git = (...args: Array<string>) => GitRun.run(["-C", root, ...args])
+      yield* git("switch", "-c", "revisions")
+      for (const purpose of ["Second.", "Third.", "Fourth."]) {
+        const result = yield* client.callTool({
+          name: "evolve",
+          arguments: { before: ["example"], after: [{ name: "example", purpose }], reason: purpose }
+        })
+        assert.isNotTrue(result.isError)
+        yield* commit(root)
+      }
+      yield* git("switch", "-")
+      yield* git("merge", "--squash", "revisions")
+      yield* commit(root)
+      yield* git("branch", "-D", "revisions")
+      const lineage = yield* journal.read
+      const { versions, evolutions } = lineage
+      const entries = Array.fromIterable(evolutions.values())
+      assert.lengthOf(entries, 3)
+      assert.strictEqual(versions.size, 4)
+      assert.deepEqual(entries[2]?.before, entries[1]?.after)
+      assert.deepEqual(entries[1]?.before, entries[0]?.after)
+      assert.strictEqual(versions.get(entries[2]!.before[0]!.digest)?.purpose, "Third.")
+      assert.deepEqual(TraitsJournal.parents(lineage, entries[2]!.after[0]!), entries[2]!.before)
+      assert.deepEqual(TraitsJournal.children(lineage, entries[0]!.before[0]!), entries[0]!.after)
+      assert.deepEqual(
+        Array.map(entries, ({ reason }) => reason),
+        ["Second.", "Third.", "Fourth."]
+      )
+    })
+  )
+
+  it.effect("rejects ambiguous edits and rolls back ignored replacements without losing originals", () =>
+    Effect.gen(function* () {
+      const { fs, path, root, client } = yield* setup()
+      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"},"exclude":["traits/hidden.md"]}')
+      const file = path.join(root, "traits/example.md")
+      const original = yield* fs.readFileString(file)
+      for (const [before, names] of [
+        [[], []],
+        [["missing"], ["new"]],
+        [["example", "example"], []],
+        [[], ["example"]],
+        [["example"], ["new", "new"]],
+        [["example"], ["new", "hidden"]]
+      ] as const) {
+        const result = yield* client.callTool({
+          name: "evolve",
+          arguments: {
+            reason: "Replace.",
+            before,
+            after: Array.map(names, (name) => ({ name, purpose: "Replacement." }))
+          }
+        })
+        assert.isTrue(result.isError)
+        const restored = yield* fs.readFileString(file)
+        assert.strictEqual(restored, original)
+        const files = yield* fs.readDirectory(path.dirname(file))
+        assert.deepEqual(files, ["example.md"])
+      }
+    })
+  )
+
+  it.effect("restores trait files when journal publication fails", () =>
+    Effect.gen(function* () {
+      const { fs, path, root, client } = yield* setup()
+      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
+      yield* TempRepo.write(root, "traits.journal", "broken")
+      const file = path.join(root, "traits/example.md")
+      const original = yield* fs.readFileString(file)
+      const result = yield* client.callTool({
+        name: "evolve",
+        arguments: { before: ["example"], after: [{ name: "new", purpose: "New." }], reason: "Rename." }
+      })
+      assert.isTrue(result.isError)
+      const restored = yield* fs.readFileString(file)
+      const history = yield* fs.readFileString(path.join(root, "traits.journal"))
+      const files = yield* fs.readDirectory(path.dirname(file))
+      assert.strictEqual(restored, original)
+      assert.strictEqual(history, "broken")
+      assert.deepEqual(files, ["example.md"])
+    })
+  )
+
+  it.effect("creates and removes a standalone trait with an empty input or output list", () =>
+    Effect.gen(function* () {
+      const { fs, path, root, client, journal: store } = yield* setup()
+      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
+      const created = yield* client.callTool({
+        name: "evolve",
+        arguments: { reason: "Create.", before: [], after: [{ name: "new", purpose: "Guidance." }] }
+      })
+      assert.deepEqual(created.structuredContent, { before: [], after: ["new.trait.md"] })
+      const removed = yield* client.callTool({
+        name: "evolve",
+        arguments: { reason: "Remove.", before: ["new"], after: [] }
+      })
+      assert.deepEqual(removed.structuredContent, { before: ["new.trait.md"], after: [] })
+      const exists = yield* fs.exists(path.join(root, "new.trait.md"))
+      assert.isFalse(exists)
+      const { versions, evolutions } = yield* store.read
+      const entries = Array.fromIterable(evolutions.values())
+      assert.strictEqual(versions.size, 1)
+      assert.deepEqual(entries[0]?.before, [])
+      assert.isUndefined(entries[0]?.gitHead)
+      assert.deepEqual(entries[1]?.before, entries[0]?.after)
+      assert.deepEqual(entries[1]?.after, [])
+    })
+  )
+
   it.effect("prompts once for concurrent checks and retries a declined top-off on the next call", () =>
     Effect.gen(function* () {
       let prompts = 0
@@ -153,7 +386,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         const { tools } = yield* client.listTools()
         assert.deepEqual(
           Array.map(tools, ({ name }) => name),
-          ["evaluate", "dispute"]
+          ["evaluate", "dispute", "evolve"]
         )
 
         const unconfigured = yield* client.callTool({ name: "evaluate", arguments: {} })

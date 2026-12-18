@@ -3,7 +3,6 @@ import { Schema as S, Struct } from "effect"
 import { isKebabCasePattern, isNonBlankPattern } from "../schema/checks.ts"
 import { GlobPatterns } from "../schema/GlobPatterns.ts"
 import { RegexPatterns } from "../schema/RegexPatterns.ts"
-import { RevisionReason } from "../schema/RevisionReason.ts"
 
 export type TraitName = typeof TraitName.Type
 export const TraitName = S.String.check(isKebabCasePattern).pipe(S.brand("traits/Trait/TraitName")).annotate({
@@ -14,15 +13,6 @@ export type TraitFrontmatter = typeof TraitFrontmatter.Type
 export const TraitFrontmatter = S.Struct({
   /** A descriptive kebab-case trait name starting with a letter, without a redundant trait- prefix. */
   name: TraitName,
-  /** The traits this one descends from, by name, as they stood when it did. */
-  parents: S.NonEmptyArray(TraitName)
-    .annotateKey({ description: "The traits this one descends from, by name, as they stood when it did." })
-    .pipe(S.optionalKey),
-  /** Why the trait was last revised, replaced with each revision; earlier reasons are kept in its history. Omitted until it is first revised. */
-  revision: RevisionReason.annotateKey({
-    description:
-      "Why the trait was last revised, replaced with each revision; earlier reasons are kept in its history. Omitted until it is first revised."
-  }).pipe(S.optionalKey),
   /** Glob patterns for the files the trait applies to, relative to the workspace root. */
   path: GlobPatterns.annotateKey({
     description: "Glob patterns for the files the trait applies to, relative to the workspace root."
@@ -55,8 +45,7 @@ export const TraitFrontmatter = S.Struct({
     })
     .pipe(S.optionalKey)
 }).annotate({
-  description:
-    "A static trait definition with optional subject, match, assertion, prelude, and supporting body, and the history it carries: its lineage and why it was last revised."
+  description: "A static trait definition with optional subject, match, assertion, prelude, and supporting body."
 })
 
 export type Trait = typeof Trait.Type

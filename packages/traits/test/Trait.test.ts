@@ -2,6 +2,7 @@ import { assert, describe, it, layer } from "@effect/vitest"
 import { Effect, Schema as S } from "effect"
 import { Digest as CryptoDigest } from "effect/crypto"
 
+import { GlobPattern } from "../schema/GlobPatterns.ts"
 import * as Trait from "../Trait/index.ts"
 import * as Digest from "../util/Digest.ts"
 
@@ -22,9 +23,9 @@ layer(CryptoDigest.layerWebCrypto)("Digest.digest", (it) => {
       const hash = yield* Digest.digest(Trait.Trait)({
         purpose: "keep  spaces",
         name: Trait.TraitName.make("example"),
-        parents: [Trait.TraitName.make("b"), Trait.TraitName.make("a")]
+        path: [GlobPattern.make("b"), GlobPattern.make("a")]
       })
-      assert.strictEqual(hash, "b594d58233692684315de43ba77591ca2949cb414c7d04dcae290ae9f271ca84")
+      assert.strictEqual(hash, "e49ef43695472d0df8d47d838e99494dc87c7546839004c9942e4521a5db92dc")
     })
   )
 })

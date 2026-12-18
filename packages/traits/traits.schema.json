@@ -63,7 +63,7 @@
               "type": "array",
               "allOf": [
                 {
-                  "description": "Arguments for gathering context and confirming violations without editing files. Omit to use only the shared arguments."
+                  "description": "Arguments for gathering context, confirming violations and proposing trait refinements without editing files. Omit to use only the shared arguments."
                 }
               ],
               "items": {
@@ -74,7 +74,7 @@
               "type": "array",
               "allOf": [
                 {
-                  "description": "Arguments for fixing violations and refining traits. Use [] if the shared arguments suffice. Omit to disable editing."
+                  "description": "Arguments for fixing violations. Use [] if the shared arguments suffice. Omit to disable editing."
                 }
               ],
               "items": {
@@ -84,7 +84,7 @@
           },
           "required": ["command"],
           "additionalProperties": true,
-          "description": "A non-interactive agent that accepts a task prompt and writes replies to standard output. Traits uses stdout for prelude findings and dispute extraction during violation review."
+          "description": "A non-interactive agent that accepts a task prompt and writes replies to standard output. Traits uses stdout for prelude findings, proposed refinements and dispute extraction during violation review."
         }
       ],
       "allOf": [
@@ -97,6 +97,7 @@
       "type": "array",
       "maxItems": 2,
       "minItems": 2,
+      "description": "The lower and upper cutoffs between which a score is inconclusive.",
       "allOf": [
         {
           "description": "Shared cutoffs for applicability and adherence. Scores from the lower cutoff up to but excluding the upper cutoff are inconclusive. Equal cutoffs disable uncertainty. Defaults to [0.45, 0.55]."

@@ -27,18 +27,17 @@ const CustomAgent = S.Struct({
   read: S.Array(S.String)
     .annotateKey({
       description:
-        "Arguments for gathering context and confirming violations without editing files. Omit to use only the shared arguments."
+        "Arguments for gathering context, confirming violations and proposing trait refinements without editing files. Omit to use only the shared arguments."
     })
     .pipe(S.withDecodingDefaultKey(Effect.succeed([]))),
   edit: S.Array(S.String)
     .annotateKey({
-      description:
-        "Arguments for fixing violations and refining traits. Use [] if the shared arguments suffice. Omit to disable editing."
+      description: "Arguments for fixing violations. Use [] if the shared arguments suffice. Omit to disable editing."
     })
     .pipe(S.optionalKey)
 }).annotate({
   description:
-    "A non-interactive agent that accepts a task prompt and writes replies to standard output. Traits uses stdout for prelude findings and dispute extraction during violation review."
+    "A non-interactive agent that accepts a task prompt and writes replies to standard output. Traits uses stdout for prelude findings, proposed refinements and dispute extraction during violation review."
 })
 
 export type AgentConfig = typeof AgentConfig.Type

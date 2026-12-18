@@ -6,6 +6,7 @@ import * as Budget from "../../Budget/index.ts"
 import * as GitRoot from "../../Git/GitRoot.ts"
 import * as Mcp from "../../Mcp/index.ts"
 import PackageJson from "../../package.json" with { type: "json" }
+import * as TraitsJournal from "../../TraitsJournal/index.ts"
 import * as TraitsState from "../../TraitsState/index.ts"
 import * as Mutex from "../../util/Mutex.ts"
 import * as EnvFile from "../EnvFile.ts"
@@ -31,8 +32,8 @@ export const mcp = Command.make("mcp", { dotenv }).pipe(
         Layer.unwrap,
         Layer.provide(EnvFile.layer({ dotenv })),
         Layer.provide(
-          TraitsState.layerFromFs.pipe(
-            Layer.provide(
+          Layer.merge(TraitsState.layerFromFs, TraitsJournal.layerFromFs).pipe(
+            Layer.provideMerge(
               GitRoot.GitRoot.pipe(
                 Effect.map(({ root }) => Mutex.layer(root)),
                 Layer.unwrap

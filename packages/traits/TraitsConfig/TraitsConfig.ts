@@ -1,4 +1,4 @@
-import { Context, Effect, FileSystem, Path, pipe, Schema as S } from "effect"
+import { Context, Effect, FileSystem, Layer, Path, pipe, Schema as S } from "effect"
 
 import { GitRoot } from "../Git/GitRoot.ts"
 import { GlobPattern } from "../schema/GlobPatterns.ts"
@@ -56,7 +56,7 @@ export const TraitsConfig = S.Struct({
   }).pipe(S.withDecodingDefaultKey(Effect.succeed(true)))
 }).annotate({ description: "Project configuration for Traits, stored in traits.json." })
 
-/** The configuration that preflight read and checked. */
+/** The project configuration for the current operation. */
 export class CurrentTraitsConfig extends Context.Service<CurrentTraitsConfig, TraitsConfig>()(
   "traits/TraitsConfig/TraitsConfig/CurrentTraitsConfig"
 ) {}
@@ -70,3 +70,5 @@ export const load = Effect.gen(function* () {
   const content = yield* fs.readFileString(path.join(root, filename))
   return yield* pipe(content, JsonString.decode(TraitsConfig))
 }).pipe(Effect.withSpan("TraitsConfig.load"))
+
+export const layer = Layer.effect(CurrentTraitsConfig, load)

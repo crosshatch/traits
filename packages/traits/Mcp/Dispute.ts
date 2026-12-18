@@ -109,7 +109,7 @@ export const layer = toolkit.toLayer(
             findings.expire(accepted)
           }).pipe(
             Effect.provide([Input.layerFromFs, Trait.layerFromFs]),
-            Effect.provideServiceEffect(TraitsConfig.CurrentTraitsConfig, TraitsConfig.load),
+            Effect.provide(TraitsConfig.layer),
             Effect.withSpan("Mcp.saveDisputes")
           )
         }

@@ -23,7 +23,7 @@ export const fixInconclusives = Flag.Boolean("fix-inconclusives").pipe(
 export const base = Flag.String("base").pipe(
   Flag.withMetavar("ref"),
   Flag.withDescription(
-    "The branch or commit the work will be merged into, such as main. Only what changed since it is checked, and the traits are checked for integrity against it: names it has held stay valid in lineages, and traits revised since it must say why. Everything is checked when omitted, and revisions are not."
+    "The branch or commit the work will be merged into, such as main. Check changes since this ref."
   ),
   optional
 )
