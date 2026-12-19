@@ -155,7 +155,7 @@ describe("evaluate --after", () => {
     }).pipe(Effect.scoped, Effect.provide(afterServices))
   )
 
-  it.effect("runs the selected permission once and exits based on the remaining findings", () =>
+  const runPermissionCases = () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
@@ -359,9 +359,10 @@ describe("evaluate --after", () => {
         DefaultSegmenter.layer
       ])
     )
-  )
 
-  it.effect("uses verified refinement results for the exit code and subsequent fix passes", () =>
+  it.effect("runs the selected permission once and exits based on the remaining findings", runPermissionCases, 30_000)
+
+  const runRefinementCases = () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
@@ -487,7 +488,8 @@ describe("evaluate --after", () => {
         assert.include(journal, "Clarify literal matches.")
       }
     }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, CryptoDigest.layerWebCrypto, DefaultSegmenter.layer]))
-  )
+
+  it.effect("uses verified refinement results for the exit code and subsequent fix passes", runRefinementCases, 30_000)
 
   it.effect("rejects unrelated trait edits and missing revision reasons before verification", () =>
     Effect.gen(function* () {

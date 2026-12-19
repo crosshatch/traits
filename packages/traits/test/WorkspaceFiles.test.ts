@@ -71,15 +71,17 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Workspac
     })
   )
 
-  it.effect("preserves tracked filenames with tabs and skips deleted files", () =>
+  it.effect("preserves whitespace in tracked filenames and skips deleted files", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      const root = yield* TempRepo.make({ "a\tb.ts": "", "deleted.trait.md": "" })
+      // Windows forbids tabs in filenames. Exercise Git's tab delimiter on systems that allow them.
+      const filename = path.sep === "\\" ? "a b.ts" : "a\tb.ts"
+      const root = yield* TempRepo.make({ [filename]: "", "deleted.trait.md": "" })
       yield* GitRun.run(["-C", root, "add", "--force", "."])
       yield* fs.remove(path.join(root, "deleted.trait.md"))
       const listed = yield* list(root)
-      assert.deepEqual(listed, { files: ["a\tb.ts"], traitFiles: [] })
+      assert.deepEqual(listed, { files: [filename], traitFiles: [] })
     })
   )
 

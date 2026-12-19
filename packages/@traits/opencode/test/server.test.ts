@@ -2,7 +2,7 @@ import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { Plugin } from "@opencode/plugin/effect"
 import { AbsolutePath, Location, OpenCode } from "@opencode/sdk/effect"
-import { Array, DateTime, Effect, FileSystem, Option, Path, pipe, Schedule, Schema as S, String } from "effect"
+import { Array, DateTime, Effect, FileSystem, Option, Path, pipe, Schema as S, String } from "effect"
 
 import { type Check, make, TraitViolation } from "../server.ts"
 
@@ -73,16 +73,13 @@ const run = Effect.fnUntraced(function* (check: Check, code: string) {
   const automation = yield* opencode.experimental.automation.create({
     name: "probe",
     sessionID: session.id,
-    trigger: { type: "at", at: now.pipe(DateTime.add({ milliseconds: 200 }), DateTime.formatIso) },
+    trigger: { type: "at", at: now.pipe(DateTime.add({ days: 1 }), DateTime.formatIso) },
     action: { type: "code", code }
   })
-  const info = yield* opencode.experimental.automation.get({ automationID: automation.id }).pipe(
-    Effect.repeat({
-      schedule: Schedule.spaced("100 millis"),
-      until: (info) => info.lastOutcome !== undefined
-    }),
-    Effect.timeout("20 seconds")
-  )
+  // Run explicitly so a slow host cannot miss a near-future trigger during setup.
+  const info = yield* opencode.experimental.automation
+    .run({ automationID: automation.id })
+    .pipe(Effect.timeout("20 seconds"))
   return { info, runs, results }
 })
 
@@ -137,7 +134,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("plugin in an embedded 
       const bad = yield* toJson(state?.bad ?? null)
       const good = yield* toJson(state?.good ?? null)
       assert.deepStrictEqual(checked, ["var a = 1\n", "const a = 1\n"], info.lastOutput)
-      assert.include(bad, "src/a.ts:")
+      assert.match(bad, /src(?:\/|\\\\)a\.ts:/u)
       assert.include(bad, "use const, not var")
       assert.notInclude(good, "Trait violations")
     }),

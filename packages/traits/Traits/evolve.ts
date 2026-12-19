@@ -84,7 +84,9 @@ export const evolve = Effect.fn("Traits.evolve")(
         const existing = sources.get(name)
         if (existing !== undefined && !selected.has(name))
           return yield* EvolutionError.make({ message: `Trait already exists: ${name}.` })
-        const file = existing?.file ?? path.join(directory, name + suffix)
+        // Workspace paths use Git separators even when the filesystem uses backslashes.
+        const file =
+          existing?.file ?? pipe(path.join(directory, name + suffix), String.split(path.sep), Array.join("/"))
         const target = path.join(root, file)
         const text = yield* pipe(
           {
