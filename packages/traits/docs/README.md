@@ -1,0 +1,145 @@
+# Traits
+
+**Reusable preferences for your AI agent.**
+
+[![npm](https://img.shields.io/npm/v/traits?style=flat-square&color=6D5BD0&label=traits)](https://www.npmjs.com/package/traits)
+[![license](https://img.shields.io/badge/license-Apache%202.0-6D5BD0?style=flat-square)](https://github.com/crosshatch/traits/blob/main/LICENSE)
+[![discord](https://img.shields.io/badge/discord-join-6D5BD0?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/CSXCRUKjh9)
+
+Traits turns feedback into preferences your agent can use across tasks and
+sessions. Each trait is a Markdown file in `traits/<name>.md`:
+
+```markdown
+---
+name: direct-callbacks
+subject: Callbacks passed to functions.
+assertion: >
+  Pass compatible functions directly instead of wrapping them in forwarding
+  arrows.
+purpose: Expose callback behavior without redundant wrappers.
+---
+```
+
+Your agent proposes traits, asks you to approve each one, and checks its work
+against them through MCP. The files live in your project, so you can edit,
+review, and share them with your team.
+
+When a check needs context from other files, add a
+[prelude](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/preludes.md)
+to the trait.
+
+After an evaluation, you can
+[review violations and dispute false positives](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/disputes.md)
+through the CLI or MCP.
+
+## GitHub Action
+
+Check a trusted branch from the Actions tab. Commit `traits.json` and your trait
+files, configure an `OPENROUTER_API_KEY` Actions secret, and save this workflow
+as `.github/workflows/traits.yml`. Replace `<commit-sha>` with the full SHA of a
+Traits revision containing the
+[action](https://github.com/crosshatch/traits/blob/main/action.yml). The action
+installs its own CLI. Your repository does not need a Node project.
+
+```yaml
+name: Traits
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: crosshatch/traits@<commit-sha>
+        with:
+          budget: "1"
+          openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
+```
+
+`budget` sets the decision budget for each run in USD. Cached decisions carry
+over between runs. Unused budget does not. In-flight requests can exceed the
+budget.
+
+The decision model comes from `traits.json`. For other providers, pass the
+[provider credentials](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/SETUP.md)
+via the step's `env`. Only run with secrets on trusted code, since a project can
+configure agent commands.
+
+Set `confirm: "true"` for read-only OpenCode review of violations via
+OpenRouter. The reviewer defaults to `openai/gpt-5.4-mini`. Set `agent-model` to
+an OpenRouter model ID to override it or enable OpenCode for preludes without
+confirmation. Agent costs are separate from the decision budget.
+
+### Reusing decisions
+
+The action starts from the repository's `traits.state` if present. It caches the
+resulting snapshot as `state.lock` outside the checkout, including completed
+decisions from runs with violations or incomplete checks. The next run restores
+the latest accessible snapshot before evaluation. The action restores the
+original workspace configuration and state on exit and never commits changes.
+
+Unchanged files and traits reuse their decisions, including violations. Changes
+to the file, trait definition or decision model invalidate affected decisions.
+Incomplete checks and traits with preludes run again. Changing the checked-in
+`traits.state` starts a new cache. The `state-restored` output reports a cache
+restore, even if individual decisions need refreshing.
+
+GitHub's
+[cache access rules](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#restrictions-for-accessing-a-cache)
+and eviction apply. A miss falls back to the checkout. Keep `cache-key` stable
+across commits (default `default`), or change it to start fresh. Set
+`cache: "false"` to disable remote storage, for example if file paths or dispute
+explanations should stay private.
+
+## Editing traits through MCP
+
+Use `evolve` to change several traits in one operation. Give the existing names
+in `before`, complete replacement definitions in `after`, and a `reason`.
+
+```json
+{
+  "before": ["direct-callbacks"],
+  "after": [
+    {
+      "name": "direct-callbacks",
+      "purpose": "Expose callback behavior without redundant wrappers.",
+      "subject": "Callbacks with compatible arguments.",
+      "assertion": "Pass the function directly when the wrapper only forwards its arguments."
+    }
+  ],
+  "reason": "Limit the rule to wrappers that preserve the argument list."
+}
+```
+
+An empty `before` creates traits. An empty `after` removes them. Retained names
+keep their paths. New names go beside the first input, or in a root-level
+`<name>.trait.md` file for creation. The response lists both sets of paths.
+
+Commit `traits.journal` with the changed Markdown. The journal stores each
+distinct trait definition once, including its Markdown body. Each evolution
+records the input and output names and content digests, a reason, a UTC
+timestamp and, when available, the Git commit checked out at the time.
+
+If you split a trait and recombine the pieces before committing, the journal
+keeps both decisions and the intermediate definitions. History remains readable
+after rebasing or squash merging, even if the original commits are gone. Direct
+Markdown edits do not create journal entries.
+
+Each JSON line has a `_tag` of `Version` or `Evolution`. When resolving a Git
+conflict, keep the complete records from both branches. Order is immaterial and
+duplicate records are safe. Traits verifies the digests and checks that each
+referenced definition is available. Review the journal before sharing it because
+it retains earlier wording, including deleted traits.
+
+## Telemetry
+
+Traits reports anonymous usage, and nothing of your project. Turn it off with
+`traits telemetry disable` or `DO_NOT_TRACK=1`. See
+[what is reported](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/telemetry.md).
+
+## License
+
+[Apache-2.0](https://github.com/crosshatch/traits/blob/main/LICENSE)

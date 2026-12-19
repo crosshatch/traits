@@ -1,0 +1,8 @@
+{
+  "$schema": "./packages/traits/traits.schema.json",
+  "models": {
+    "decision": "openrouter/~typesafe/jev-latest"
+  },
+  "agent": "claude",
+  "exclude": ["packages/traits/CHANGELOG.md"]
+}

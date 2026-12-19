@@ -1,0 +1,114 @@
+import { NodeServices } from "@effect/platform-node"
+import { assert, layer } from "@effect/vitest"
+import { ConfigProvider, Console, Effect, FileSystem, Layer, MutableRef, Path, pipe, Schema as S } from "effect"
+import { Command } from "effect/cli"
+import { Digest, SecureRandom } from "effect/crypto"
+import { HttpClient, HttpClientResponse } from "effect/http"
+import { UserDirectories } from "effect/persistence"
+
+import { status } from "../Cli/commands/telemetry/status.ts"
+import * as Telemetry from "../Telemetry/index.ts"
+import * as TraitsEnv from "../TraitsEnv.ts"
+
+class Rejected extends S.TaggedError<Rejected>()("Rejected", { message: S.String }) {}
+
+const services = Layer.mergeAll(
+  NodeServices.layer,
+  Digest.layerWebCrypto,
+  SecureRandom.layerWebCrypto,
+  UserDirectories.layer
+)
+type Requirements = Layer.Success<typeof services>
+
+layer(services)("Telemetry", (it) => {
+  it.effect("explains invalid settings without printing their contents", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const home = yield* fs.makeTempDirectoryScoped()
+      const telemetrySettingsPath = `${home}/telemetry.json`
+      yield* fs.writeFileString(telemetrySettingsPath, "private malformed settings")
+      const messages: Array<string> = []
+      yield* pipe(
+        [],
+        Command.runWith(status, { version: "test" }),
+        Effect.provideService(TraitsEnv.TraitsEnv, {
+          ci: false,
+          doNotTrack: false,
+          telemetryDebug: false,
+          homeDirectory: home,
+          homeSource: "temporary",
+          telemetrySettingsPath
+        }),
+        Effect.provideService(Console.Console, { ...console, log: (message: string) => messages.push(message) })
+      )
+      assert.deepEqual(messages, [
+        `Telemetry is off. Could not load ${telemetrySettingsPath}. The settings file is invalid.`
+      ])
+    })
+  )
+
+  it.effect("exports redacted traces under a saved identifier, and once turned off, only that it was", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const home = yield* fs.makeTempDirectoryScoped()
+      const bodies: Array<string> = []
+      const client = HttpClient.make((request) =>
+        Effect.sync(() => {
+          bodies.push(request.body._tag === "Uint8Array" ? new TextDecoder().decode(request.body.body) : "")
+          return HttpClientResponse.fromWeb(request, new Response())
+        })
+      )
+      const path = yield* Path.Path
+      const file = path.join(home, "traits", "telemetry.json")
+      const environment = Effect.provide(
+        TraitsEnv.layer.pipe(Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ XDG_CONFIG_HOME: home }))))
+      )
+      const use = (
+        variables: Record<string, string>,
+        during: Effect.Effect<void, never, Requirements | TraitsEnv.TraitsEnv> = Effect.void
+      ) =>
+        Rejected.make({ message: "private" }).pipe(
+          Effect.asVoid,
+          Effect.withSpan("Use", { attributes: { path: "private" } }),
+          Effect.ignore,
+          Effect.andThen(during),
+          Effect.provide(Telemetry.layer.pipe(Layer.provideMerge(TraitsEnv.layer))),
+          Effect.provideService(HttpClient.HttpClient, client),
+          Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ XDG_CONFIG_HOME: home, ...variables })))
+        )
+
+      yield* use({})
+      const settings = yield* Telemetry.TelemetrySettings.load.pipe(environment)
+      assert.isTrue(settings.enabled)
+      assert.lengthOf(bodies, 1)
+      assert.include(bodies[0], settings.id)
+      assert.include(bodies[0], `"name":"Use"`)
+      assert.include(bodies[0], "Rejected")
+      assert.notInclude(bodies[0], "private")
+
+      yield* use({ DO_NOT_TRACK: "1" })
+      yield* use({}, Effect.ignore(Telemetry.TelemetrySettings.update((settings) => ({ ...settings, enabled: false }))))
+      yield* use({})
+      assert.lengthOf(bodies, 1)
+
+      yield* Telemetry.TelemetrySettings.update((settings) => ({ ...settings, enabled: true })).pipe(environment)
+      yield* use(
+        {},
+        Telemetry.TelemetrySettings.update((settings) => ({ ...settings, enabled: false })).pipe(
+          Effect.andThen(Effect.map(Telemetry.TelemetryClient.OptedOut, MutableRef.set(true))),
+          Effect.ignore
+        )
+      )
+      assert.lengthOf(bodies, 2)
+      yield* use({})
+      assert.lengthOf(bodies, 2)
+
+      yield* fs.writeFileString(file, `{"id":"${settings.id}","enabled":false,"later":1}`)
+      yield* use({})
+      assert.lengthOf(bodies, 2)
+      yield* Telemetry.TelemetrySettings.update((settings) => ({ ...settings, enabled: false })).pipe(environment)
+      const kept = yield* fs.readFileString(file)
+      assert.include(kept, `"later": 1`)
+    })
+  )
+})

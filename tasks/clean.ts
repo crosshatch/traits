@@ -5,15 +5,21 @@ import { Command, Flag } from "effect/cli"
 const alwaysIgnore = ["**/.git", "**/.worktrees"]
 
 export const clean = Command.make("clean", {
-  ignore: Flag.String("ignore").pipe(Flag.atLeast(0))
+  ignore: Flag.String("ignore").pipe(Flag.atLeast(0)),
+  concurrency: Flag.Int("concurrency").pipe(
+    Flag.withDefault(8),
+    Flag.withDescription(
+      "Packages cleaned at once; the glob can match thousands of package.json files, and each removal walks a directory tree."
+    )
+  )
 }).pipe(
   Command.withHandler(
     Effect.fn("tasks.clean")(function* (params) {
-      const exclude = Array.appendAll(alwaysIgnore, params.ignore)
+      const patterns = Array.map(Array.appendAll(alwaysIgnore, params.ignore), (pattern) => `!${pattern}`)
 
       const path = yield* Path.Path
       const fs = yield* FileSystem.FileSystem
-      const packages = yield* fs.glob(["**/package.json", ...Array.map(exclude, (pattern) => `!${pattern}`)])
+      const packages = yield* fs.glob(["**/package.json", ...patterns])
 
       yield* Effect.forEach(
         packages,
@@ -24,10 +30,11 @@ export const clean = Command.make("clean", {
           yield* Effect.forEach(
             ["dist", "node_modules", "tsconfig.tsbuildinfo"],
             (entry) => fs.remove(path.join(dir, entry), { recursive: true, force: true }),
+            // Three fixed entries per package.
             { concurrency: "unbounded" }
           )
         }),
-        { concurrency: "unbounded" }
+        { concurrency: params.concurrency }
       )
     })
   )

@@ -16,9 +16,13 @@
     "react-dom": "catalog:"
   },
   "devDependencies": {
+    "@alchemy.run/axiom": "catalog:",
+    "@alchemy.run/cloudflare": "catalog:",
+    "@alchemy.run/github": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "alchemy": "catalog:",
     "vite-plus": "catalog:"
   }
 }

@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -21,38 +22,49 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vp check
-      - run: pnpm build
+      - run: pnpm exec effect-tsgo vp check
+      - if: ${{ !cancelled() }}
+        run: pnpm build
 
-  # Verify the newest Effect releases allowed by the published peer ranges.
-  latest-effect:
+  codegen:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     permissions:
       contents: read
+    env:
+      # The branch to push a regenerated schema to: the pull request's own, unless it comes from a fork, which gets no
+      # secrets. Empty otherwise, and then the job only checks.
+      PUSH_TO: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref || '' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The branch itself, not its merge with the base, so that a commit can be pushed onto it.
+          ref: ${{ env.PUSH_TO }}
+          # A push made with the workflow's own token would not start the checks again.
+          token: ${{ env.PUSH_TO && secrets.MADHATCHER_PAT || github.token }}
+      - run: |
+          git config user.name "madhatcher"
+          git config user.email "144481279+madhatcher@users.noreply.github.com"
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version-file: .node-version
           cache: pnpm
-      - run: pnpm update -r effect "@effect/*"
-      # Updating dependencies can replace patched binaries without running prepare.
-      - run: pnpm run prepare
-      - run: pnpm ls -r --depth 0 effect @effect/platform-node
-      - run: pnpm exec vp check --no-fmt
-      - run: pnpm test
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm tasks codegen
 
   test:
     strategy:
       fail-fast: false
       matrix:
         # GitHub-hosted macOS jobs often wait too long for a runner and get cancelled.
-        os: [ubuntu-latest, blacksmith-6vcpu-macos-latest, windows-latest]
+        os: >-
+          ${{ fromJSON(github.event.pull_request.draft
+            && '["ubuntu-latest"]'
+            || '["ubuntu-latest", "blacksmith-6vcpu-macos-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     permissions:
@@ -62,7 +74,10 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+      - name: Test decision reuse in the GitHub Action
+        if: runner.os == 'Linux'
+        run: bash .github/test-evaluate.sh

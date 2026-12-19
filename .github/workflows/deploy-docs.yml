@@ -1,11 +1,11 @@
 name: Deploy Docs
 
 on:
-  workflow_dispatch:
+  pull_request:
+    types: [closed, opened, ready_for_review, reopened, synchronize]
   push:
     branches: [main]
-  pull_request:
-    types: [opened, reopened, synchronize, ready_for_review, closed]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -21,24 +21,26 @@ jobs:
     if:
       ${{ github.event_name != 'pull_request' || (!github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository) }}
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
           cache: pnpm
+          node-version-file: .node-version
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - name: Deploy or destroy stage
         if: ${{ github.event_name == 'pull_request' || github.ref_name == 'main' }}
         env:
           ACTION: ${{ github.event_name == 'pull_request' && github.event.action == 'closed' && 'destroy' || 'deploy' }}
+          AXIOM_TOKEN: ${{ secrets.AXIOM_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
           PULL_REQUEST: ${{ github.event_name == 'pull_request' && github.event.number || '' }}
           STAGE: ${{ github.event_name == 'pull_request' && format('staging-{0}', github.event.number) || 'prod' }}
+        working-directory: traits.sh
         run: pnpm exec alchemy "$ACTION" --stage "$STAGE" --yes

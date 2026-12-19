@@ -1,8 +1,8 @@
 {
   "extends": "./tsconfig.base.json",
-  "include": ["*.ts", "oxlints/**/*.ts", "tasks/**/*.ts"],
+  "include": ["*.ts", "oxlints/**/*.ts", "tasks/**/*.ts", "traits.sh/alchemy.run.ts", "traits.sh/RelayWorker.ts"],
+  "references": [{ "path": "./packages/traits" }, { "path": "./packages/@traits/opencode" }],
   "compilerOptions": {
     "types": ["node"]
-  },
-  "references": [{ "path": "./traits" }]
+  }
 }
