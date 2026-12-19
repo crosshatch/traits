@@ -1,8 +1,17 @@
 name: Traits
 
 on:
-  pull_request:
-  merge_group:
+  workflow_dispatch:
+    inputs:
+      budget:
+        description: Decision budget in USD (in-flight requests may exceed it)
+        type: number
+        required: true
+        default: 1
+      confirm:
+        description: Review violations with OpenCode via OpenRouter (additional cost outside the decision budget)
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -11,20 +20,52 @@ concurrency:
 jobs:
   evaluate:
     name: traits evaluate
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: node packages/traits/Cli/main.ts evaluate --base "$BASE"
+      - name: Configure read-only OpenCode review
+        if: inputs.confirm
+        run: |
+          npm install --global @opencode/cli@2.6.4
+          # Override the local Claude preset and omit the project's Traits MCP server on this runner.
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from "node:fs"
+          const config = JSON.parse(readFileSync("traits.json", "utf8"))
+          config.agent = {
+            command: "opencode",
+            args: ["run", "--standalone", "--agent", "plan", "--model", "openrouter/openai/gpt-5.4-mini"],
+            timeout: "5 minutes"
+          }
+          writeFileSync("traits.json", JSON.stringify(config))
+          const permissions = [
+            { action: "*", resource: "*", effect: "deny" },
+            ...["read", "glob", "grep"].map(action => ({ action, resource: "*", effect: "allow" }))
+          ]
+          writeFileSync("opencode.json", JSON.stringify({ agents: { plan: { permissions } } }))
+          NODE
+      - name: Evaluate workspace
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          BUDGET: ${{ inputs.budget }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [[ -z "$OPENROUTER_API_KEY" ]]; then
+            echo "::error::Set the OPENROUTER_API_KEY Actions secret before running Traits."
+            exit 1
+          fi
+          args=(--budget "$BUDGET")
+          if [[ "$CONFIRM" == true ]]; then
+            args+=(--after confirm)
+          fi
+          node packages/traits/Cli/main.ts evaluate "${args[@]}"
