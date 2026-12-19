@@ -10,6 +10,7 @@ import { chunksByWeight } from "../util/chunksByWeight.ts"
 import * as JsonString from "../util/JsonString.ts"
 import { DecisionModelError } from "./DecisionModelError.ts"
 import { DecisionPolicy } from "./DecisionPolicy.ts"
+import { retryRateLimited } from "./retryRateLimited.ts"
 
 type Decisions = Readonly<Record<string, Exclude<Decision.Any, Decision.Locate>>>
 type Entry<D extends Decisions> = readonly [name: string, decision: D[string]]
@@ -48,6 +49,7 @@ export const streamBatches = <Input extends S.Constraint, D extends Decisions, E
             input: options.value
           })
         ),
+        retryRateLimited,
         Effect.map((response) => ({
           outcomes: response.outcomes,
           spend: DecisionSpend.fromResponse(response)

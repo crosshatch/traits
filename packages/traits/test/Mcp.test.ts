@@ -459,7 +459,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
                 param: null
               }
             },
-            { status: 429, headers: { "retry-after": "30" } }
+            { status: 429, headers: { "retry-after": "90" } }
           )
         )
       )
@@ -471,7 +471,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           files: [
             {
               path: "a.ts",
-              incomplete: [{ trait: "example", reason: { _tag: "RateLimitError", retryAfterSeconds: 30 } }]
+              incomplete: [{ trait: "example", reason: { _tag: "RateLimitError", retryAfterSeconds: 90 } }]
             }
           ],
           guidance: {}
@@ -480,7 +480,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const { report } = yield* pipe(result.structuredContent, S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult))
       assert.isDefined(report)
       const text = yield* Report.render(report)
-      assert.include(text, "Retry in 30 seconds.")
+      assert.include(text, "Retry in 90 seconds.")
     })
   )
 

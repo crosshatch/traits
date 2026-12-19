@@ -1,4 +1,4 @@
-import { Array, Context, Effect, FileSystem, Function, Layer, PathFilter, pipe, String } from "effect"
+import { Array, Context, Effect, FileSystem, Function, Layer, Path, PathFilter, pipe, String } from "effect"
 
 import * as GitFiles from "./Git/GitFiles.ts"
 import { GitRoot } from "./Git/GitRoot.ts"
@@ -41,11 +41,37 @@ export const list = Effect.gen(function* () {
   )
   const included = include === undefined ? Function.constTrue : covering(include)
   const excluded = covering(exclude)
-  const files = sorted(Array.filter(listed, (path) => included(path) && !excluded(path)))
+  const path = yield* Path.Path
+  const eligible = (file: string) => !/(?:^|\/)(?:\.git|\.worktrees)(?:\/|$)/u.test(file) && !excluded(file)
+  const files = sorted(Array.filter(listed, (file) => included(file) && eligible(file)))
   const traitFiles = sorted(
-    Array.filter([...listed, ...whitelisted], (path) => isTraitFilePath(path) && !excluded(path))
+    Array.filter([...listed, ...whitelisted], (path) => isTraitFilePath(path) && eligible(path))
   )
-  return { files, traitFiles }
+  // An included name can point outside the repository or into an excluded directory.
+  const candidates = new Set([...files, ...traitFiles])
+  const visible = new Set([...listed, ...whitelisted])
+  const selected = yield* Effect.filter(
+    [...candidates],
+    Effect.fnUntraced(function* (file) {
+      const absolute = path.join(root, file)
+      const target = yield* fs
+        .realPath(absolute)
+        .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined))
+      // Keep missing files visible so the resolver reports them as unreadable.
+      if (target === undefined) return true
+      if (target === absolute) return true
+      const relative = path.relative(root, target)
+      if (path.isAbsolute(relative) || relative === ".." || String.startsWith(relative, `..${path.sep}`)) return false
+      const canonical = pipe(relative, String.split(path.sep), Array.join("/"))
+      return eligible(canonical) && visible.has(canonical)
+    }),
+    { concurrency: 16 }
+  )
+  const allowed = new Set(selected)
+  return {
+    files: Array.filter(files, (file) => allowed.has(file)),
+    traitFiles: Array.filter(traitFiles, (file) => allowed.has(file))
+  }
 }).pipe(Effect.withSpan("WorkspaceFiles.list"))
 
 /** What list found, kept for the layers built together with this one, so that they read the same listing. */

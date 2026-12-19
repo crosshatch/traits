@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Effect, Layer, pipe, Runtime, Schema as S } from "effect"
+import { Duration, Effect, Layer, pipe, Runtime, Schema as S } from "effect"
 import { AiError, DecisionModel } from "effect/ai"
 import { CliError } from "effect/cli"
 
@@ -39,7 +39,7 @@ describe("dispute extraction", () => {
       const source = yield* report
       const numbered = Report.withFindingIds(source)
       for (const reason of [
-        AiError.RateLimitError.make({}),
+        AiError.RateLimitError.make({ retryAfter: Duration.hours(1) }),
         AiError.InvalidRequestError.make({}),
         AiError.ContentPolicyError.make({ description: "private input" }),
         AiError.InvalidResponseError.make({ description: "Malformed" }),

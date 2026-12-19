@@ -1,5 +1,59 @@
 # traits
 
+## 0.6.1
+
+### Patch Changes
+
+- [#175](https://github.com/crosshatch/traits/pull/175)
+  [`805ed0d`](https://github.com/crosshatch/traits/commit/805ed0dcfee59f57b7d17b15238435feccd8eb68) -
+  Start without reinstalling when pnpm 10 or later reports that the checkout's
+  dependencies are current, so root lifecycle scripts such as `preinstall` no
+  longer rerun at each launch. Fresh and outdated checkouts still install first.
+
+## 0.6.0
+
+### Minor Changes
+
+- [#167](https://github.com/crosshatch/traits/pull/167)
+  [`42579b8`](https://github.com/crosshatch/traits/commit/42579b8a6f6d9063154d7c0026cf61113babd4a6) -
+  Upgrade `effect` and `@effect/platform-node` to `^4.2.0` before updating
+  Traits. Restore `check_traits` exclusions and skip `.git`, `.worktrees`, and
+  `node_modules` even with Git filtering disabled. Check matched paths and
+  symlink targets before reading files or calling the decision model.
+
+### Patch Changes
+
+- [#169](https://github.com/crosshatch/traits/pull/169)
+  [`07e45b9`](https://github.com/crosshatch/traits/commit/07e45b9e2eb5daafbad03e7eb42737fdd37d2d91) -
+  Keep `derive_trait` usable when an MCP client cancels or fails its approval
+  form. The tool now returns `ApprovalRequired` instead of an internal error, so
+  the agent can ask in conversation and retry with `approved: true`.
+
+- [#170](https://github.com/crosshatch/traits/pull/170)
+  [`7b4adf4`](https://github.com/crosshatch/traits/commit/7b4adf4b15a9661a270e70955ee0cf0a3a2e9b95) -
+  Keep `check_traits` findings when part of a file is too large to assess. The
+  report lists the skipped sections under `unassessed` instead of failing the
+  whole check.
+
+- [#171](https://github.com/crosshatch/traits/pull/171)
+  [`f479cb1`](https://github.com/crosshatch/traits/commit/f479cb13f584f4fa17d25e8ac47b2fb1c5818fb7) -
+  Retry decision model requests that hit a provider's rate limit instead of
+  failing the whole check or derivation. Retries wait as long as the provider
+  asks, up to one minute each, and stop after five.
+
+## 0.5.17
+
+### Patch Changes
+
+- [#112](https://github.com/crosshatch/traits/pull/112)
+  [`4640f43`](https://github.com/crosshatch/traits/commit/4640f4300cd57412da39bc6f8396c9348de63b53) -
+  Allow multiple Traits MCP servers in one worktree, so concurrent agents no
+  longer fail with "A Traits MCP server already owns". Each server keeps a
+  private in-memory trait index, and trait writes are compare-and-swap commits
+  serialized by SQLite's write lock on the shared worktree database: a write
+  based on a trait another agent has since changed is rejected, and
+  `derive_trait` asks for fresh approval instead of overwriting it.
+
 ## 0.5.16
 
 ### Patch Changes

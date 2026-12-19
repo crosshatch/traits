@@ -3,6 +3,7 @@ import { assert, describe, it } from "@effect/vitest"
 import {
   Array,
   Console,
+  Duration,
   Effect,
   FileSystem,
   Layer,
@@ -528,7 +529,7 @@ describe("evaluate --after", () => {
       const root = yield* TempRepo.make({})
       const findings = yield* report
       for (const [reason, tag, exitCode] of [
-        [AiError.RateLimitError.make({}), "IncompleteEvaluation", 2],
+        [AiError.RateLimitError.make({ retryAfter: Duration.hours(1) }), "IncompleteEvaluation", 2],
         [AiError.ContentPolicyError.make({ description: "private input" }), "IncompleteEvaluation", 2],
         [AiError.QuotaExhaustedError.make({}), "DecisionModelError", 3]
       ] as const) {

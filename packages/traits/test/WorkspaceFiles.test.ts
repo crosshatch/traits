@@ -56,6 +56,21 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Workspac
     })
   )
 
+  it.effect("excludes aliases of skipped files, Git metadata, nested worktrees and external targets", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const root = yield* TempRepo.make({ "skip/private.ts": "", ".worktrees/other/a.ts": "", "safe.ts": "" })
+      const outside = yield* TempRepo.make({ "private.ts": "" })
+      yield* fs.symlink(path.join(root, "skip/private.ts"), path.join(root, "alias.ts"))
+      yield* fs.symlink(path.join(root, "skip/private.ts"), path.join(root, "alias.trait.md"))
+      yield* fs.symlink(path.join(root, ".git/config"), path.join(root, "metadata"))
+      yield* fs.symlink(path.join(outside, "private.ts"), path.join(root, "external.ts"))
+      const selected = yield* list(root, { gitignore: false, exclude: ["skip"], whitelist: ["alias.trait.md"] })
+      assert.deepEqual(selected, { files: ["safe.ts"], traitFiles: [] })
+    })
+  )
+
   it.effect("preserves tracked filenames with tabs and skips deleted files", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
