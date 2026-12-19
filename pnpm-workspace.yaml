@@ -5,6 +5,7 @@ packages:
 
 allowBuilds:
   "@parcel/watcher": false
+  esbuild: true
   workerd: true
 
 catalog:
@@ -12,47 +13,50 @@ catalog:
   "@alchemy.run/cloudflare": ^2.0.0-beta.88
   "@alchemy.run/github": ^2.0.0-beta.88
   "@changesets/changelog-github": ^2.0.1
-  "@changesets/cli": ^3.1.0
-  "@effect/ai-amazon-bedrock": 4.2.0
-  "@effect/ai-anthropic": 4.2.0
-  "@effect/ai-cloudflare": 4.2.0
-  "@effect/ai-openai": 4.2.0
-  "@effect/ai-openai-compat": 4.2.0
-  "@effect/ai-openrouter": 4.2.0
-  "@effect/atom-react": ^4.2.0
-  "@effect/platform-node": ^4.2.0
-  "@effect/tsgo": 0.76.0
-  "@effect/vitest": ^4.2.0
-  "@fontsource/libre-baskerville": ^5.3.0
-  "@opencode/plugin": ^2.4.5
-  "@opencode/schema": ^2.4.5
-  "@opencode/sdk": 2.4.5
-  "@types/node": ^26.6.11
-  "@types/react": ^19.3.3
+  "@changesets/cli": ^3.2.0
+  "@effect/ai-amazon-bedrock": 4.2.1
+  "@effect/ai-anthropic": 4.2.1
+  "@effect/ai-cloudflare": 4.2.1
+  "@effect/ai-openai": 4.2.1
+  "@effect/ai-openai-compat": 4.2.1
+  "@effect/ai-openrouter": 4.2.1
+  "@effect/atom-react": ^4.2.1
+  "@effect/platform-node": ^4.2.1
+  "@effect/sql-sqlite-node": ^4.2.1
+  "@effect/tsgo": 0.78.0
+  "@effect/vitest": ^4.2.1
+  "@fontsource/libre-baskerville": ^5.3.1
+  "@opencode/plugin": ^2.6.4
+  "@opencode/schema": ^2.6.4
+  "@opencode/sdk": 2.6.4
+  "@types/node": ^26.6.12
+  "@types/react": ^19.3.4
   "@types/react-dom": ^19.3.0
   alchemy: ^2.0.0-beta.88
-  effect: ^4.2.0
+  drizzle-kit: 1.0.0-rc.5-ab785fc
+  drizzle-orm: 1.0.0-rc.5-ab785fc
+  effect: ^4.2.1
   gpt-tokenizer: ^4.1.2
   oxc-parser: ^0.163.0
-  pkg-pr-new: ^0.0.95
+  pkg-pr-new: ^0.0.96
   react: ^19.3.1
   react-dom: ^19.3.1
-  typescript: ^7.0.2
-  vite: npm:@voidzero-dev/vite-plus-core@^1.5.0
-  vite-plus: ^1.9.0
-  vitest: ^5.1.0
+  typescript: ~7.0.2
+  vite: npm:@voidzero-dev/vite-plus-core@~8.4.2000
+  vite-plus: ~1.10.0
+  vitest: ^5.1.2
   yaml: ^2.9.1
 
 overrides:
-  "@effect/sql-d1": ^4.2.0
+  "@effect/sql-d1": ^4.2.1
   "@effect/platform-node": "catalog:"
-  "@effect/platform-node-shared": ^4.2.0
+  "@effect/platform-node-shared": ^4.2.1
   effect: "catalog:"
   vite@*: "catalog:"
   vitest@*: "catalog:"
 
 patchedDependencies:
-  "@opencode/sdk@2.4.5": patches/@opencode__sdk@2.4.5.patch
+  "@opencode/sdk@2.6.4": patches/@opencode__sdk@2.6.4.patch
 
 peerDependencyRules:
   allowAny:

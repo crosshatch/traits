@@ -37,6 +37,9 @@
     "@effect/ai-openai-compat": "catalog:",
     "@effect/ai-openrouter": "catalog:",
     "@effect/platform-node": "catalog:",
+    "@effect/sql-sqlite-node": "catalog:",
+    "drizzle-kit": "catalog:",
+    "drizzle-orm": "catalog:",
     "gpt-tokenizer": "catalog:",
     "oxc-parser": "catalog:",
     "yaml": "catalog:"

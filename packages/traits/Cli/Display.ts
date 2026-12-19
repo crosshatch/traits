@@ -3,7 +3,7 @@ import { styleText } from "node:util"
 import { Config, Console, Context, Effect, Option, String } from "effect"
 import { TerminalCapabilities } from "effect/cli"
 
-import * as TraitsVersion from "../TraitsVersion.ts"
+import * as UpdateNotice from "../UpdateNotice.ts"
 import * as TruthyConfig from "../util/TruthyConfig.ts"
 
 export interface Display {
@@ -64,7 +64,7 @@ export const diagnostic = Effect.fnUntraced(function* (text: string, endSection?
 })
 
 export const updateWarning = Effect.gen(function* () {
-  const notice = yield* TraitsVersion.UpdateNotice
+  const notice = yield* UpdateNotice.UpdateNotice
   if (Option.isSome(notice)) {
     const prefix = styleStderr("yellowBright", "Warning:")
     yield* diagnostic(`${prefix} ${notice.value}`, true)

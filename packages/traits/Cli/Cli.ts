@@ -2,7 +2,7 @@ import { Effect } from "effect"
 import { Command } from "effect/cli"
 
 import PackageJson from "../package.json" with { type: "json" }
-import * as TraitsVersion from "../TraitsVersion.ts"
+import * as UpdateNotice from "../UpdateNotice.ts"
 import { evaluate } from "./commands/evaluate/evaluate.ts"
 import { list } from "./commands/list.ts"
 import { mcp } from "./commands/mcp.ts"
@@ -14,5 +14,5 @@ export const run = Command.make("traits").pipe(
   Command.run({ version: PackageJson.version }),
   // Argument parsing can prompt, so warn before the command starts.
   (command) => Effect.andThen(Display.updateWarning, command),
-  Effect.provide(TraitsVersion.UpdateNotice.layer)
+  Effect.provide(UpdateNotice.layer)
 )
