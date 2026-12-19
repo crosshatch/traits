@@ -1,0 +1,68 @@
+name: Evaluate Traits
+description: Check a repository against its traits and reuse completed decisions across runs.
+inputs:
+  budget:
+    description: Decision budget in USD. In-flight requests may exceed it. Agent costs are separate.
+    required: true
+  openrouter-api-key:
+    description: OpenRouter credential for evaluation or optional OpenCode review.
+    required: false
+  confirm:
+    description: Ask OpenCode to review violations for false positives.
+    default: "false"
+  agent-model:
+    description: OpenRouter model ID for OpenCode. Setting this also enables the agent for preludes.
+    required: false
+  cache:
+    description: Restore and save completed decisions using GitHub Actions cache.
+    default: "true"
+  cache-key:
+    description: Stable namespace for decisions. Change it to start a fresh cache.
+    default: default
+outputs:
+  state-restored:
+    description: Whether a cached state.lock was restored.
+    value: ${{ steps.restore.outputs.cache-matched-key != '' }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v6
+      with:
+        node-version: "26"
+        package-manager-cache: false
+    - name: Install Traits from the action revision
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npx --yes pnpm@12.8.1 --filter traits install --ignore-scripts --frozen-lockfile
+    - name: Install OpenCode
+      if: inputs.confirm == 'true' || inputs.agent-model != ''
+      shell: bash
+      run: npm install --prefix "$RUNNER_TEMP/traits-agent" @opencode/cli@2.6.4
+    - name: Restore decisions
+      id: restore
+      if: inputs.cache == 'true'
+      uses: actions/cache/restore@v5
+      with:
+        path: ${{ runner.temp }}/traits/state.lock
+        key:
+          traits-v1-${{ inputs.cache-key }}-${{ hashFiles('traits.state') || 'empty' }}-${{ github.run_id }}-${{
+          github.run_attempt }}
+        restore-keys: traits-v1-${{ inputs.cache-key }}-${{ hashFiles('traits.state') || 'empty' }}-
+    - name: Evaluate workspace
+      id: evaluate
+      shell: bash
+      env:
+        BUDGET: ${{ inputs.budget }}
+        CONFIRM: ${{ inputs.confirm }}
+        AGENT_MODEL: ${{ inputs.agent-model }}
+        OPENROUTER_API_KEY: ${{ inputs.openrouter-api-key || env.OPENROUTER_API_KEY }}
+        CACHE: ${{ inputs.cache }}
+        RESTORED: ${{ steps.restore.outputs.cache-matched-key != '' }}
+      run: bash "$GITHUB_ACTION_PATH/.github/evaluate.sh"
+    # Violations and incomplete runs can still produce reusable decisions.
+    - name: Save decisions
+      if: ${{ !cancelled() && inputs.cache == 'true' && steps.evaluate.outputs.changed == 'true' }}
+      uses: actions/cache/save@v5
+      with:
+        path: ${{ runner.temp }}/traits/state.lock
+        key: ${{ steps.restore.outputs.cache-primary-key }}

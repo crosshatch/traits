@@ -32,6 +32,65 @@ After an evaluation, you can
 [review violations and dispute false positives](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/disputes.md)
 through the CLI or MCP.
 
+## GitHub Action
+
+Check a trusted branch from the Actions tab. Commit `traits.json` and your trait
+files, configure an `OPENROUTER_API_KEY` Actions secret, and save this workflow
+as `.github/workflows/traits.yml`. Replace `<commit-sha>` with the full SHA of a
+Traits revision containing the
+[action](https://github.com/crosshatch/traits/blob/main/action.yml). The action
+installs its own CLI. Your repository does not need a Node project.
+
+```yaml
+name: Traits
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: crosshatch/traits@<commit-sha>
+        with:
+          budget: "1"
+          openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
+```
+
+`budget` is the decision budget in USD. In-flight requests can exceed it. The
+decision model comes from `traits.json`. For other providers, pass the
+[provider credentials](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/SETUP.md)
+via the step's `env`. Only run with secrets on trusted code, since a project can
+configure agent commands.
+
+Set `confirm: "true"` for read-only OpenCode review of violations via
+OpenRouter. The reviewer defaults to `openai/gpt-5.4-mini`. Set `agent-model` to
+an OpenRouter model ID to override it or enable OpenCode for preludes without
+confirmation. Agent costs are separate from the decision budget.
+
+### Reusing decisions
+
+The action starts from the repository's `traits.state` if present. It caches the
+resulting snapshot as `state.lock` outside the checkout, including completed
+decisions from runs with violations or incomplete checks. The next run restores
+the latest accessible snapshot before evaluation. The action restores the
+original workspace configuration and state on exit and never commits changes.
+
+Unchanged files and traits reuse their decisions, including violations. Changes
+to the file, trait definition or decision model invalidate affected decisions.
+Incomplete checks and traits with preludes run again. Changing the checked-in
+`traits.state` starts a new cache. The `state-restored` output reports a cache
+restore, even if individual decisions need refreshing.
+
+GitHub's
+[cache access rules](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#restrictions-for-accessing-a-cache)
+and eviction apply. A miss falls back to the checkout. Keep `cache-key` stable
+across commits (default `default`), or change it to start fresh. Set
+`cache: "false"` to disable remote storage, for example if file paths or dispute
+explanations should stay private.
+
 ## Editing traits through MCP
 
 Use `evolve` to change several traits in one operation. Give the existing names
