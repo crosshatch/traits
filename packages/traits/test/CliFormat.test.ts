@@ -1,4 +1,7 @@
+import { stripVTControlCharacters } from "node:util"
+
 import { assert, describe, it } from "@effect/vitest"
+import { Array, String } from "effect"
 
 import * as DecisionSpend from "../Budget/DecisionSpend.ts"
 import * as Display from "../Cli/Display.ts"
@@ -27,21 +30,39 @@ describe("trait check progress", () => {
     { trait: "second", segment: { input } }
   ])
 
-  it("shows the completed count and a spinner for each active pair", () => {
+  it("keeps file headings stable and replaces completed violations inline", () => {
+    const failed = { trait: "alpha", segment: { input: { path: "a.ts", content: "x" } } }
+    const frame = Progress.checkFrame(1, 3, active, 0, 80, 24, [failed])
     assert.strictEqual(
-      Progress.checkFrame(1, 3, active, 0, 80, 24),
-      "1/3 trait checks\n⠋ first · src/a.ts:2:1-2:3\n⠋ second · src/a.ts"
+      stripVTControlCharacters(frame),
+      "1/3 trait checks\n\na.ts\n  ✗  alpha\n\nsrc/a.ts\n  ⠋  whole file  second\n  ⠋  2:1–2:3     first"
     )
-    assert.strictEqual(
-      Progress.checkFrame(1, 3, active, 1, 80, 2),
-      "1/3 trait checks · +1 more\n⠙ first · src/a.ts:2:1-2:3"
-    )
-    assert.strictEqual(Progress.checkFrame(3, 3, new Set(), 2, 80, 24), "3/3 trait checks")
+    assert.strictEqual(stripVTControlCharacters(Progress.checkFrame(3, 3, new Set(), 2, 80, 24)), "3/3 trait checks")
   })
 
-  it("keeps the counter visible and clips long labels in short, narrow terminals", () => {
-    assert.strictEqual(Progress.checkFrame(1, 3, active, 0, 16, 1), "1/3")
-    assert.strictEqual(Progress.checkFrame(1, 3, active, 0, 16, 2), "1/3\n⠋ firs…:1-2:3")
+  it("makes room for other files and the latest violation when a file fills the display", () => {
+    const busy = new Set([
+      ...Array.makeBy(12, (i) => ({ trait: `check-${i}`, segment: { input } })),
+      { trait: "another", segment: { input: { path: "b.ts", content: "x" } } }
+    ])
+    const recent = [{ trait: "failed", segment: { input } }]
+    const frame = stripVTControlCharacters(Progress.checkFrame(1, 14, busy, 0, 80, 13, recent))
+    assert.include(frame, "+6 running")
+    assert.include(frame, "b.ts\n  ⠋  another")
+    assert.include(frame, "✗  failed")
+    assert.lengthOf(String.split(frame, "\n"), 13)
+  })
+
+  it("keeps the counter visible and never leaves an orphaned file heading", () => {
+    assert.strictEqual(stripVTControlCharacters(Progress.checkFrame(1, 3, active, 0, 16, 1)), "1/3")
+    assert.strictEqual(
+      stripVTControlCharacters(Progress.checkFrame(1, 3, active, 0, 80, 3)),
+      "1/3 trait checks · +2 running"
+    )
+    assert.strictEqual(
+      stripVTControlCharacters(Progress.checkFrame(1, 3, active, 1, 16, 4)),
+      "1/3\n\nsrc/a.ts\n  ⠙  first"
+    )
   })
 })
 

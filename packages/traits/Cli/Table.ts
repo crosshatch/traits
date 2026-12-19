@@ -4,7 +4,7 @@ import { CliOutput } from "effect/cli"
 import * as Display from "./Display.ts"
 
 export interface Column<A> {
-  readonly header: string
+  readonly header?: string
   readonly cell: (row: A) => string
 }
 
@@ -16,7 +16,7 @@ export const render = <A>(
   details?: ((row: A) => ReadonlyArray<string> | undefined) | undefined
 ): string => {
   if (rows.length === 0 || columns.length === 0) return ""
-  const headers = Array.map(columns, (column) => column.header)
+  const headers = Array.map(columns, (column) => column.header ?? "")
   const widths = Array.map(headers, CliOutput.displayWidth)
   const body = Array.map(rows, (row) => {
     const cells = Array.map(columns, ({ cell }, index) => {
@@ -45,7 +45,7 @@ export const render = <A>(
       "  "
     )
   const lines: Array<string> = []
-  if (!stacked) {
+  if (!stacked && Array.some(columns, (column) => column.header !== undefined)) {
     lines.push(Display.style(display, "dim", Display.indent(display, line(headers))))
     if (display.columns !== undefined)
       lines.push(Display.style(display, "dim", Display.indent(display, String.repeat("─", total - 2))))
@@ -53,8 +53,8 @@ export const render = <A>(
   for (const row of body) {
     if (stacked && lines.length > 0) lines.push("")
     lines.push(Display.indent(display, line(Array.take(row.cells, inline))))
-    for (const cell of Array.drop(row.cells, inline)) lines.push(Display.indent(display, cell, true))
-    for (const detail of row.details ?? []) lines.push(Display.indent(display, detail, true))
+    for (const cell of Array.drop(row.cells, inline)) lines.push(`  ${Display.indent(display, cell)}`)
+    for (const detail of row.details ?? []) lines.push(`  ${Display.indent(display, detail)}`)
   }
   return Array.join(lines, "\n")
 }

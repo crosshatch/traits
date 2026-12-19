@@ -262,7 +262,19 @@ describe("decision batching", () => {
     Effect.gen(function* () {
       const active = new Set<Check>()
       const finished: Array<Array<string>> = []
-      const result = yield* Stream.make({ outcomes: { "0:beta": {}, "0:gamma": {} } }).pipe(
+      const violations: Array<string> = []
+      const result = yield* Stream.make({
+        outcomes: {
+          "0:beta": Result.succeed({
+            label: "violation" as const,
+            probabilities: { compliant: 0, violation: 1, "not-applicable": 0 }
+          }),
+          "0:gamma": Result.succeed({
+            label: "violation" as const,
+            probabilities: { compliant: 0.49, violation: 0.51, "not-applicable": 0 }
+          })
+        }
+      }).pipe(
         Stream.concat(Stream.fail("failed")),
         trackPack({
           segments: [{ input: { path: "a.ts", content: "alpha" } }],
@@ -276,14 +288,17 @@ describe("decision batching", () => {
           start: (checks) => {
             for (const check of checks) active.add(check)
           },
-          finish: (checks) => {
+          finish: (checks, failed) => {
+            violations.push(...Array.map(failed, (check) => check.trait))
             for (const check of checks) assert.isTrue(active.delete(check))
             finished.push(Array.map(checks, (check) => check.trait))
           }
         }),
+        Effect.provide(config),
         Effect.result
       )
       assert.isTrue(Result.isFailure(result))
+      assert.deepEqual(violations, ["beta"])
       assert.deepEqual(finished, [["beta", "gamma"], ["alpha"]])
       assert.strictEqual(active.size, 0)
     })

@@ -104,14 +104,25 @@ everything unchanged. The CLI lists accepted disputes alongside remaining
 findings, preserving the original trait and source range. For example:
 
 ```text
-  Status     Trait    Location
-  disputed   example  file.ts:2:5-3:1
-  violation  example  other.ts:4:1-4:8
+  file.ts
+    disputed   2:5–3:1    example
+    violation  12:1–14:8  prefer-constants
+
+  other.ts
+    violation  4:1–4:8  example
 ```
 
-In narrow terminals the location moves to its own line. Redirected output uses
-plain columns without color or separator lines. The agent’s explanation stays
-out of the terminal. Traits shows a spinner and elapsed time on stderr during
+Each file lists findings in source order, then by trait name for the same
+range. Narrow terminals move overflowing columns to indented lines. Redirected
+output keeps the file headings and indentation without color. The agent’s
+explanation stays out of the terminal.
+
+During evaluation, interactive stderr shows the completed check count and up
+to eight checks grouped by file. A spinner marks a running check. A ✗ marks
+a recent violation, which review may later dispute. The final report includes
+all remaining findings.
+
+Traits shows a spinner and elapsed time on stderr during
 review and refinement. The timer measures how long the agent has been running.
 CI, redirected stderr and `--verbose` use separate start and finish lines. Use
 `--verbose` to see the review and refinement agents’ stderr live. Otherwise a

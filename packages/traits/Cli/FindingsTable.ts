@@ -1,6 +1,7 @@
-import { Array } from "effect"
+import { Array, String } from "effect"
 
 import * as Display from "./Display.ts"
+import * as FileChecks from "./FileChecks.ts"
 import * as Table from "./Table.ts"
 
 const colors = {
@@ -11,22 +12,34 @@ const colors = {
 } as const
 
 export interface Row {
+  readonly row: FileChecks.Row
   readonly status: keyof typeof colors
-  readonly trait: string
-  readonly location: string
   readonly details?: ReadonlyArray<string>
 }
 
 export const render = (rows: ReadonlyArray<Row>, display: Display.Display): string =>
-  Table.render(
-    rows,
-    display,
-    [
-      { header: "Status", cell: (row) => Display.style(display, colors[row.status], row.status) },
-      { header: "Trait", cell: (row) => Display.style(display, "bold", row.trait) },
-      { header: "Location", cell: (row) => row.location }
-    ],
-    (row) => row.details
+  Array.join(
+    Array.map(FileChecks.byFile(rows), (file) => {
+      const columns: Array<Table.Column<Row>> = [
+        { cell: (row) => Display.style(display, colors[row.status], row.status) }
+      ]
+      if (Array.some(file.rows, ({ row }) => row.location !== undefined)) {
+        columns.push({ cell: ({ row }) => Display.style(display, "dim", FileChecks.range(row)) })
+      }
+      columns.push({ cell: ({ row }) => row.trait })
+      const heading = Display.indent(display, Display.style(display, "bold", file.path))
+      const body = Table.render(
+        file.rows,
+        {
+          ...display,
+          columns: display.columns === undefined ? undefined : display.columns - 2
+        },
+        columns,
+        (row) => row.details
+      )
+      return `${heading}\n${String.replace(body, /^(?=.)/gmu, "  ")}`
+    }),
+    "\n\n"
   )
 
 export const renderDefinitions = (rows: ReadonlyArray<Row>, display: Display.Display) => {

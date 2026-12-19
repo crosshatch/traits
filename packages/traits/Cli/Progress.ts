@@ -4,6 +4,7 @@ import { CliOutput } from "effect/cli"
 import { type Check, CheckProgress } from "../Evaluation/CheckProgress.ts"
 import * as Segment from "../Segmentation/Segment.ts"
 import * as Display from "./Display.ts"
+import * as FileChecks from "./FileChecks.ts"
 
 const frames = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 const clear = "\r\u001B[2K"
@@ -59,15 +60,6 @@ export const track = <A, E, R>(task: Effect.Effect<A, E, R>, name: string, inlin
     )
   })
 
-const label = ({ trait, segment }: Check) => {
-  const location = Segment.location(segment)
-  const suffix =
-    location === undefined
-      ? ""
-      : `:${location.start.line}:${location.start.column}-${location.end.line}:${location.end.column}`
-  return String.replace(`${trait} · ${segment.input.path}${suffix}`, /\p{Cc}/gu, " ")
-}
-
 const fit = (text: string, width: number) => {
   if (CliOutput.displayWidth(text) <= width) return text
   const chars = Array.fromIterable(text)
@@ -88,25 +80,75 @@ const fit = (text: string, width: number) => {
   return `${head}…${tail}`
 }
 
+const maxChecks = 8
+
+interface LiveRow {
+  readonly row: FileChecks.Row
+  readonly violation: boolean
+}
+
+/** Leave room for active checks even if earlier files have many violations. */
+const visibleChecks = (active: ReadonlySet<Check>, recent: ReadonlyArray<Check>, height: number) => {
+  const rows: Array<LiveRow> = []
+  const files = new Set<string>()
+  let running = 0
+  const add = ({ segment, trait }: Check, violation: boolean) => {
+    const path = segment.input.path
+    const cost = files.has(path) ? 1 : 3
+    if (height < cost || rows.length === maxChecks) return
+    files.add(path)
+    rows.push({ row: { path, location: Segment.location(segment), trait }, violation })
+    if (!violation) running++
+    height -= cost
+  }
+  // Reserve space for a live check and the latest violation, then give each file a turn.
+  const first = active.values().next().value
+  if (first !== undefined) add(first, false)
+  if (recent[0] !== undefined) add(recent[0], true)
+  const shown = new Set<Check>()
+  for (const check of active) {
+    if (height < 3 || rows.length === maxChecks) break
+    if (files.has(check.segment.input.path)) continue
+    add(check, false)
+    shown.add(check)
+  }
+  if (recent[1] !== undefined) add(recent[1], true)
+  for (const check of active) {
+    if (height < 1 || rows.length === maxChecks) break
+    if (check !== first && !shown.has(check)) add(check, false)
+  }
+  for (const check of Array.drop(recent, 2)) add(check, true)
+  return { files: FileChecks.byFile(rows), hidden: active.size - running }
+}
+
 export const checkFrame = (
   done: number,
   total: number,
   active: ReadonlySet<Check>,
   tick: number,
   columns: number,
-  rows: number
+  rows: number,
+  recent: ReadonlyArray<Check> = []
 ) => {
   const width = columns - 3
   const count = `${done}/${total}`
   if (width < count.length || rows < 1) return ""
-  const limit = Math.min(8, rows - 1)
-  const more = active.size > limit ? ` · +${active.size - limit} more` : ""
+  const { files, hidden } = visibleChecks(active, recent, width < 6 ? 0 : rows - 1)
+  const more = hidden > 0 ? ` · +${hidden} running` : ""
   const header = `${count} trait checks${more}`
-  const lines = [header.length <= width ? header : count]
-  const spinner = frames[tick % frames.length]
-  for (const check of active) {
-    if (lines.length > limit || width < 4) break
-    lines.push(`${spinner} ${fit(label(check), width - 2)}`)
+  const lines = [Display.styleStderr("magenta", header.length <= width ? header : count)]
+  const spinner = Display.styleStderr("magenta", frames[tick % frames.length]!)
+  for (const file of files) {
+    lines.push("", Display.styleStderr("bold", fit(file.path, width)))
+    const ranges = Array.map(file.rows, ({ row }) => FileChecks.range(row))
+    const size = Array.reduce(ranges, 0, (max, range) => Math.max(max, CliOutput.displayWidth(range)))
+    const showRanges = width >= size + 12 && Array.some(file.rows, ({ row }) => row.location !== undefined)
+    Array.forEach(file.rows, ({ row, violation }, index) => {
+      const icon = violation ? Display.styleStderr("red", "✗") : spinner
+      const range = showRanges ? `${Display.styleStderr("dim", String.padEnd(ranges[index]!, size))}  ` : ""
+      const trait = fit(row.trait, width - 5 - (showRanges ? size + 2 : 0))
+      lines.push(`  ${icon}  ${range}${trait}`)
+    })
   }
   return Array.join(lines, "\n")
 }
@@ -116,6 +158,7 @@ export const checks = <A, E, R>(task: Effect.Effect<A, E, R>) =>
     const display = yield* Display.stderr
     if (display.columns === undefined) return yield* task
     const active = new Set<Check>()
+    let recent: Array<Check> = []
     let total = 0
     let done = 0
     let tick = 0
@@ -130,10 +173,10 @@ export const checks = <A, E, R>(task: Effect.Effect<A, E, R>) =>
     })
     const draw = () => {
       if (total === 0) return
-      const frame = checkFrame(done, total, active, tick++, process.stderr.columns, process.stderr.rows)
+      const frame = checkFrame(done, total, active, tick++, process.stderr.columns, process.stderr.rows, recent)
       const resetLines = erase()
       height = frame === "" ? 0 : String.split(frame, "\n").length
-      process.stderr.write(resetLines + Display.indent(display, Display.styleStderr("magenta", frame)))
+      process.stderr.write(resetLines + Display.indent(display, frame))
     }
     return yield* Effect.gen(function* () {
       yield* Effect.sleep("100 millis").pipe(Effect.andThen(Effect.sync(draw)), Effect.forever, Effect.forkScoped)
@@ -148,7 +191,8 @@ export const checks = <A, E, R>(task: Effect.Effect<A, E, R>) =>
             for (const check of checks) active.add(check)
             if (first) draw()
           },
-          finish: (checks) => {
+          finish: (checks, violations) => {
+            if (violations.length > 0) recent = Array.take([...violations, ...recent], maxChecks)
             for (const check of checks) active.delete(check)
             done += checks.length
           },

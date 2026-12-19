@@ -1,4 +1,4 @@
-import { Console, Effect, Layer, Option, Ref, Result, Runtime, Schema as S } from "effect"
+import { Console, Effect, Layer, Ref, Result, Runtime, Schema as S } from "effect"
 import { CliError, Command } from "effect/cli"
 
 import { AgentSpawned } from "../../../Agent/Agent.ts"
@@ -12,7 +12,6 @@ import * as Report from "../../../Report/index.ts"
 import * as TraitsJournal from "../../../TraitsJournal/index.ts"
 import * as TraitsNodeServices from "../../../TraitsNodeServices.ts"
 import * as TraitsState from "../../../TraitsState/index.ts"
-import * as TraitsVersion from "../../../TraitsVersion.ts"
 import { formatCount } from "../../../util/formatCount.ts"
 import * as Mutex from "../../../util/Mutex.ts"
 import * as Display from "../../Display.ts"
@@ -24,12 +23,12 @@ import { IncompleteEvaluation } from "./IncompleteEvaluation.ts"
 import { printReport } from "./printReport.ts"
 
 /** The report has already been printed. This carries the exit code for a run that found violations. */
-class ViolationsFound extends S.TaggedError<ViolationsFound>()("ViolationsFound", {}) {
+export class ViolationsFound extends S.TaggedError<ViolationsFound>()("ViolationsFound", {}) {
   override readonly [CliError.userMessage] = "Some assertions are violated."
   override readonly [Runtime.errorExitCode] = 1
 }
 
-class LoopRequiresFix extends S.TaggedError<LoopRequiresFix>()("LoopRequiresFix", {}) {
+export class LoopRequiresFix extends S.TaggedError<LoopRequiresFix>()("LoopRequiresFix", {}) {
   override readonly [CliError.userMessage] = "--loop requires --fix-violations or --fix-inconclusives."
   override readonly [Runtime.errorExitCode] = 3
 }
@@ -63,11 +62,6 @@ export const evaluate = Command.make("evaluate", {
         }
         if (args.loop !== undefined && !args.fixViolations && !args.fixInconclusives) {
           return yield* LoopRequiresFix.make({})
-        }
-        const notice = yield* TraitsVersion.updateNotice
-        if (Option.isSome(notice)) {
-          const prefix = Display.styleStderr("yellowBright", "Warning:")
-          yield* Display.diagnostic(`${prefix} ${notice.value}\n`)
         }
         let before = yield* Evaluation.evaluateFromFs().pipe(Progress.checks)
         const initial = Report.fromEvaluation(before)
@@ -115,13 +109,13 @@ export const evaluate = Command.make("evaluate", {
             (args.fixInconclusives && remaining.inconclusive !== undefined)
           if (args.loop !== undefined && actionable && !Report.hasIncomplete(remaining)) {
             if (pass >= args.loop) {
-              yield* Display.diagnostic(`Fix pass limit reached (${pass}).`)
+              yield* Display.diagnostic(`Fix pass limit reached (${pass}).`, true)
             } else if (sameEvaluation(before, verified)) {
-              yield* Display.diagnostic("Stopping because the evaluation is unchanged.")
+              yield* Display.diagnostic("Stopping because the evaluation is unchanged.", true)
             } else {
               yield* Budget.CurrentBudget.use((budget) => budget.check)
               const limit = args.loop === Infinity ? "" : ` of ${args.loop}`
-              yield* Display.diagnostic(`Fix pass ${pass + 1}${limit}…`)
+              yield* Display.diagnostic(`Fix pass ${pass + 1}${limit}…`, true)
               before = verified
               report = remaining
               continue
@@ -129,7 +123,8 @@ export const evaluate = Command.make("evaluate", {
           }
           if (added > 0) {
             yield* Display.diagnostic(
-              `Refinement revealed ${formatCount(added, "new violation")}. Run traits evaluate --fix-violations to address ${added === 1 ? "it" : "them"}.`
+              `Refinement revealed ${formatCount(added, "new violation")}. Run traits evaluate --fix-violations to address ${added === 1 ? "it" : "them"}.`,
+              true
             )
           }
           if (Report.hasIncomplete(remaining)) return yield* new IncompleteEvaluation({})

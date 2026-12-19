@@ -1,8 +1,11 @@
-import { Array, Context, Effect, Record, Stream } from "effect"
+import { Array, Context, Effect, Record, Result, Stream } from "effect"
 
+import { violates } from "../Assessment/SegmentAssessment.ts"
 import type { Segment } from "../Segmentation/Segment.ts"
+import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import * as ComplianceDecision from "./Compliance/ComplianceDecision.ts"
 import type * as Compliance from "./Compliance/decideCompliance.ts"
+import { segmentResultFromOutcome } from "./Compliance/segmentResultFromOutcome.ts"
 
 export interface Check {
   readonly segment: Segment
@@ -14,7 +17,7 @@ export class CheckProgress extends Context.Reference<
   | {
       readonly planned: (total: number) => void
       readonly start: (checks: ReadonlyArray<Check>) => void
-      readonly finish: (checks: ReadonlyArray<Check>) => void
+      readonly finish: (checks: ReadonlyArray<Check>, violations: ReadonlyArray<Check>) => void
       readonly skip: (count: number) => void
     }
   | undefined
@@ -23,35 +26,41 @@ export class CheckProgress extends Context.Reference<
 /** Retire checks as each request returns, then clear any left by failure or interruption. */
 export const trackPack =
   (pack: Compliance.Question) =>
-  <A extends { readonly outcomes: Readonly<Record<string, unknown>> }, E, R>(batches: Stream.Stream<A, E, R>) =>
+  <A extends { readonly outcomes: Readonly<Record<string, ComplianceDecision.ComplianceOutcome>> }, E, R>(
+    batches: Stream.Stream<A, E, R>
+  ) =>
     Stream.unwrap(
       Effect.gen(function* () {
         const progress = yield* CheckProgress
         if (progress === undefined) return batches
 
+        const { threshold } = yield* CurrentTraitsConfig
+        const isViolation = violates(threshold)
         const pending = new Map<string, Check>()
         Array.forEach(pack.segments, (segment, id) => {
           for (const { trait } of pack.traits)
             pending.set(ComplianceDecision.key(id, trait.name), { segment, trait: trait.name })
         })
-        const finish = ({ outcomes }: A) =>
-          Effect.sync(() => {
-            const checks: Array<Check> = []
-            for (const name of Record.keys(outcomes)) {
-              const check = pending.get(name)
-              if (check === undefined) continue
-              pending.delete(name)
-              checks.push(check)
-            }
-            if (checks.length > 0) progress.finish(checks)
-          })
+        const finish = Effect.fnUntraced(function* ({ outcomes }: A) {
+          const checks: Array<Check> = []
+          const violations: Array<Check> = []
+          for (const [name, outcome] of Record.toEntries(outcomes)) {
+            const check = pending.get(name)
+            if (check === undefined) continue
+            const result = yield* segmentResultFromOutcome(check.segment, outcome)
+            if (Result.isSuccess(result) && isViolation(result.success)) violations.push(check)
+            checks.push(check)
+          }
+          for (const name of Record.keys(outcomes)) pending.delete(name)
+          if (checks.length > 0) progress.finish(checks, violations)
+        })
 
         progress.start(Array.fromIterable(pending.values()))
         return batches.pipe(
           Stream.tap(finish),
           Stream.ensuring(
             Effect.sync(() => {
-              if (pending.size > 0) progress.finish(Array.fromIterable(pending.values()))
+              if (pending.size > 0) progress.finish(Array.fromIterable(pending.values()), [])
             })
           )
         )

@@ -1,8 +1,9 @@
 import { styleText } from "node:util"
 
-import { Config, Console, Context, Effect, String } from "effect"
+import { Config, Console, Context, Effect, Option, String } from "effect"
 import { TerminalCapabilities } from "effect/cli"
 
+import * as TraitsVersion from "../TraitsVersion.ts"
 import * as TruthyConfig from "../util/TruthyConfig.ts"
 
 export interface Display {
@@ -48,6 +49,11 @@ export const stderr = Effect.gen(function* () {
   return ci || term === "dumb" ? plain : { columns: process.stderr.columns, color: false }
 }).pipe(Effect.orElseSucceed(() => plain))
 
+/** Separate foreground agent output from the next step, including when the agent streams stderr. */
+export const endSection = Effect.flatMap(stderr, (display) =>
+  display.columns === undefined ? Effect.void : Console.error("")
+)
+
 export const clearProgress = Context.Reference("traits/Cli/clearProgress", { defaultValue: () => Effect.void })
 
 export const diagnostic = Effect.fnUntraced(function* (text: string, endSection?: boolean) {
@@ -55,4 +61,12 @@ export const diagnostic = Effect.fnUntraced(function* (text: string, endSection?
   const clear = yield* clearProgress
   yield* clear
   yield* Console.error(format(display, text, endSection ?? false))
+})
+
+export const updateWarning = Effect.gen(function* () {
+  const notice = yield* TraitsVersion.UpdateNotice
+  if (Option.isSome(notice)) {
+    const prefix = styleStderr("yellowBright", "Warning:")
+    yield* diagnostic(`${prefix} ${notice.value}`, true)
+  }
 })

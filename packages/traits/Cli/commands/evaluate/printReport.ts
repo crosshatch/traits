@@ -1,16 +1,11 @@
-import { Array, Console, Effect, pipe, Record, Schema as S } from "effect"
+import { Array, Console, Effect, Record } from "effect"
 
 import type { Dispute } from "../../../Assessment/Dispute.ts"
 import * as IncompleteAssessmentReason from "../../../Assessment/IncompleteAssessmentReason.ts"
 import * as Report from "../../../Report/index.ts"
-import { type Location, LocationFromString } from "../../../schema/Location.ts"
 import { formatCount } from "../../../util/formatCount.ts"
 import * as Display from "../../Display.ts"
 import * as FindingsTable from "../../FindingsTable.ts"
-
-const at = Effect.fnUntraced(function* (path: string, location: Location | undefined) {
-  return location === undefined ? path : `${path}:${yield* pipe(location, S.encodeEffect(LocationFromString))}`
-})
 
 export const printReport = Effect.fnUntraced(function* (
   report: Report.Report | undefined,
@@ -21,25 +16,23 @@ export const printReport = Effect.fnUntraced(function* (
   const display = yield* Display.stdout
   const rows: Array<FindingsTable.Row> = []
   for (const { path, trait, location } of accepted ?? []) {
-    const where = yield* at(path, location)
-    rows.push({ status: "disputed", trait, location: where })
+    rows.push({ status: "disputed", row: { path, trait, location } })
   }
   for (const { path, violations, incomplete } of report?.files ?? []) {
     for (const { trait, location } of violations ?? []) {
-      const where = yield* at(path, location)
-      rows.push({ status: "violation", trait, location: where })
+      rows.push({ status: "violation", row: { path, trait, location } })
     }
     for (const { trait, reason } of incomplete ?? []) {
-      rows.push({ status: "incomplete", trait, location: path, details: [IncompleteAssessmentReason.render(reason)] })
+      rows.push({ status: "incomplete", row: { path, trait }, details: [IncompleteAssessmentReason.render(reason)] })
     }
   }
   let segments = 0
   for (const [trait, group] of Record.toEntries(report?.inconclusive ?? {})) {
     segments += group.segments.length
     for (const segment of group.segments) {
-      const where = yield* at(segment.path, segment.location)
+      const { path, location } = segment
       if (!verbose) {
-        rows.push({ status: "inconclusive", trait, location: where })
+        rows.push({ status: "inconclusive", row: { path, trait, location } })
         continue
       }
       const details: Array<string> = []
@@ -53,7 +46,7 @@ export const printReport = Effect.fnUntraced(function* (
       details.push(
         `review ${segment.reason === "applicability" ? "subject" : "assertion"}  ${Array.join(scores, ", ")}`
       )
-      rows.push({ status: "inconclusive", trait, location: where, details })
+      rows.push({ status: "inconclusive", row: { path, trait, location }, details })
     }
   }
   if (rows.length > 0) yield* Console.log(`${FindingsTable.render(rows, display)}\n`)

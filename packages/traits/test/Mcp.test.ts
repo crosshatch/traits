@@ -30,6 +30,7 @@ import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsJournal from "../TraitsJournal/index.ts"
 import * as TraitsState from "../TraitsState/index.ts"
+import * as TraitsVersion from "../TraitsVersion.ts"
 import * as Hash from "../util/Digest.ts"
 import * as JsonString from "../util/JsonString.ts"
 import * as Mutex from "../util/Mutex.ts"
@@ -64,6 +65,7 @@ const setup = Effect.fnUntraced(function* (
     Layer.mergeAll(
       Budget.layer(),
       DefaultSegmenter.layer,
+      Layer.succeed(TraitsVersion.UpdateNotice, Option.none()),
       http,
       ConfigProvider.layer(ConfigProvider.fromUnknown({ OPENAI_API_KEY: "key" })),
       Layer.merge(TraitsState.layerFromFs, TraitsJournal.layerFromFs).pipe(Layer.provideMerge(Mutex.layer(root)))
@@ -406,10 +408,19 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         assert.isNotTrue(evaluated.isError)
         const working = yield* Mcp.instructions.pipe(Effect.provide(services))
         assert.notInclude(working, "Traits cannot run")
-        const outdated = yield* Mcp.instructions.pipe(
-          Effect.provide(Registry.layerLatest("999.0.0")),
+        let lookups = 0
+        const registry = Registry.layer(() => {
+          lookups++
+          return Response.json({ version: "999.0.0" })
+        })
+        const [notice, outdated] = yield* Effect.all([TraitsVersion.UpdateNotice, Mcp.instructions], {
+          concurrency: 1
+        }).pipe(
+          Effect.provide(TraitsVersion.UpdateNotice.layer.pipe(Layer.provide(registry))),
           Effect.provide(services)
         )
+        assert.strictEqual(lookups, 1)
+        assert.include(outdated, Option.getOrThrow(notice))
         assert.notInclude(outdated, "Traits cannot run")
         assert.match(outdated, /^Warning: Traits update available \(.* → 999\.0\.0\)\./u)
         assert.deepEqual(evaluated.structuredContent, {

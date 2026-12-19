@@ -30,13 +30,15 @@ export const run = Effect.fn("Cli.evaluate.after")(function* (
   yield* Display.diagnostic(
     mode === "confirm"
       ? `Checking ${violationCount} for false positives…`
-      : `Running fix agent for ${violationCount} across ${formatCount(files, "file")}…`
+      : `Running fix agent for ${violationCount} across ${formatCount(files, "file")}…`,
+    true
   )
   const reply = yield* agent.run({
     permission: mode === "fix" ? "edit" : "read",
     prompt,
     verbose
   })
+  yield* Display.endSection
   const extraction = yield* Review.extractDisputes(numbered, reply).pipe(
     Effect.catchTag("AiError", (cause) => new IncompleteEvaluation({ cause })),
     Effect.result
@@ -51,7 +53,7 @@ export const run = Effect.fn("Cli.evaluate.after")(function* (
     return yield* extraction.failure
   }
   const disputes = Result.isSuccess(extraction) ? extraction.success : []
-  if (mode === "fix") yield* Display.diagnostic("Verifying fixes…")
+  if (mode === "fix") yield* Display.diagnostic("Verifying fixes…", true)
   const { evaluation, accepted } =
     mode === "fix"
       ? yield* Evaluation.verifyFixes(before, disputes).pipe(

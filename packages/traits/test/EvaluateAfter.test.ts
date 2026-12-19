@@ -236,7 +236,6 @@ describe("evaluate --after", () => {
             Effect.provide([
               Registry.layer(() =>
                 Response.json({
-                  version: "0.0.1",
                   answers:
                     evidence === "malformed"
                       ? []
@@ -277,7 +276,7 @@ describe("evaluate --after", () => {
         if (inconclusive) {
           assert.strictEqual(result, 0)
           const expectedOutput = [
-            "Status        Trait    Location\ninconclusive  example  file.ts\n",
+            "file.ts\n  inconclusive  example\n",
             "1 inconclusive finding.",
             "Definitions\n\nInconclusive  The model was unsure whether the trait applies\n              or whether the code satisfies it.\n"
           ]
@@ -302,7 +301,10 @@ describe("evaluate --after", () => {
         if (mode === "fix") {
           const edits = yield* fs.readFileString(path.join(root, "edits"))
           assert.strictEqual(edits, "x")
-          assert.lengthOf(Array.filter(output, String.includes("violation  example  file.ts")), expected === 1 ? 1 : 0)
+          assert.lengthOf(
+            Array.filter(output, String.includes("file.ts\n  violation  example")),
+            expected === 1 ? 1 : 0
+          )
           assert.isTrue(Array.some(messages, String.includes("Running fix agent for 1 violation across 1 file")))
           assert.isTrue(Array.some(messages, String.includes("Verifying fixes…")))
           assert.notInclude(output, "Verifying fixes…")
@@ -311,7 +313,7 @@ describe("evaluate --after", () => {
             const verboseResult = yield* run(...flags, "--verbose", "--loop")
             assert.include(Array.join(messages, "\n"), "evaluation is unchanged")
             assert.strictEqual(verboseResult, 1)
-            assert.lengthOf(Array.filter(output, String.includes("violation  example  file.ts")), 2)
+            assert.lengthOf(Array.filter(output, String.includes("file.ts\n  violation  example")), 2)
           }
         } else {
           const source = yield* fs.readFileString(path.join(root, "file.ts"))
@@ -331,7 +333,7 @@ describe("evaluate --after", () => {
         }
         const stored = yield* fs.readFileString(path.join(root, "traits.state"))
         const disputed = editedContent === "bad" && expected === 0
-        assert.strictEqual(Array.some(output, String.includes("disputed  example  file.ts")), disputed)
+        assert.strictEqual(Array.some(output, String.includes("file.ts\n  disputed  example")), disputed)
         assert.strictEqual(Array.some(output, String.includes("Definitions")), disputed)
         assert.strictEqual(Array.some(output, String.includes("It no longer counts as a violation.")), disputed)
         assert.strictEqual(String.includes(stored, "Encoded value"), disputed)
@@ -416,8 +418,7 @@ describe("evaluate --after", () => {
         ]).pipe(
           Effect.provide(
             Registry.layer(() => {
-              if (requests++ === 0) return Response.json({ version: "0.0.1" })
-              const score = scores[requests - 2]!
+              const score = scores[requests++]!
               return Response.json({
                 answers: [
                   {
@@ -447,7 +448,7 @@ describe("evaluate --after", () => {
         const transcript = Array.join(messages, "\n")
         assert.strictEqual(result, repeat || finalScore === 1 ? 0 : 1, transcript)
         assert.lengthOf(Array.filter(messages, String.includes(" + unknown agent costs")), 1)
-        assert.strictEqual(requests, scores.length + 1)
+        assert.strictEqual(requests, scores.length)
         const calls = yield* fs.readFileString(path.join(root, "calls"))
         const source = yield* fs.readFileString(path.join(root, "file.ts"))
         if (sourceOnly) {
