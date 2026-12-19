@@ -13,12 +13,12 @@ export const Segment = S.Struct({
 })
   .annotate({ description: "A nonempty part of an input file, or the whole file when no range is given." })
   .check(
-  S.makeFilter(
-    ({ input, offsets }) =>
-      offsets === undefined || (offsets.start < offsets.end && offsets.end <= input.content.length),
-    { message: "A segment range must be nonempty and within the input." }
+    S.makeFilter(
+      ({ input, offsets }) =>
+        offsets === undefined || (offsets.start < offsets.end && offsets.end <= input.content.length),
+      { message: "A segment range must be nonempty and within the input." }
+    )
   )
-)
 
 export const content = ({ input, offsets }: Segment) =>
   offsets === undefined ? input.content : String.slice(input.content, offsets.start, offsets.end)

@@ -4,14 +4,14 @@ import { Effect, Option, SemVer } from "effect"
 import * as TraitsVersion from "../TraitsVersion.ts"
 import * as Registry from "./Registry.ts"
 
-describe("TraitsVersion", () => {
+describe("version checks", () => {
   it.effect("offers a later release, and nothing when npm has none or cannot be asked", () =>
     Effect.gen(function* () {
       const available = (registry: ReturnType<typeof Registry.layer>) =>
         TraitsVersion.updateAvailable.pipe(Effect.map(Option.map(SemVer.format)), Effect.provide(registry))
       const later = yield* available(Registry.layerLatest("999.0.0"))
       assert.deepEqual(later, Option.some("999.0.0"))
-      const same = yield* available(Registry.layerLatest(SemVer.format(TraitsVersion.current)))
+      const same = yield* TraitsVersion.current.pipe(SemVer.format, Registry.layerLatest, available)
       assert.deepEqual(same, Option.none())
       const earlier = yield* available(Registry.layerLatest("0.0.1"))
       assert.deepEqual(earlier, Option.none())

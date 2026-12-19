@@ -50,7 +50,9 @@ const agentNames: Record<AgentPreset, string> = {
   opencode: "OpenCode"
 }
 
-export class AgentSpawned extends Context.Service<AgentSpawned, Ref.Ref<boolean>>()("traits/Agent/AgentSpawned") {}
+export class AgentSpawned extends Context.Service<AgentSpawned, Ref.Ref<boolean>>()(
+  "traits/Agent/Agent/AgentSpawned"
+) {}
 
 export const layer = Layer.effect(
   Agent,

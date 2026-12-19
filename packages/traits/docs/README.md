@@ -63,14 +63,14 @@ timestamp and, when available, the Git commit checked out at the time.
 
 If you split a trait and recombine the pieces before committing, the journal
 keeps both decisions and the intermediate definitions. History remains readable
-after rebasing or squash merging, even if the original commits are gone.
-Direct Markdown edits do not create journal entries.
+after rebasing or squash merging, even if the original commits are gone. Direct
+Markdown edits do not create journal entries.
 
-Each JSON line has a `_tag` of `Version` or `Evolution`. When resolving a Git conflict,
-keep the complete records from both branches. Order is immaterial and duplicate
-records are safe. Traits verifies the digests and checks that each referenced
-definition is available. Review the journal before sharing it because it
-retains earlier wording, including deleted traits.
+Each JSON line has a `_tag` of `Version` or `Evolution`. When resolving a Git
+conflict, keep the complete records from both branches. Order is immaterial and
+duplicate records are safe. Traits verifies the digests and checks that each
+referenced definition is available. Review the journal before sharing it because
+it retains earlier wording, including deleted traits.
 
 ## Telemetry
 

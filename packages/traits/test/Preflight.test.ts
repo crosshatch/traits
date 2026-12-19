@@ -50,8 +50,7 @@ layer(Layer.mergeAll(NodeServices.layer, Registry.layerLatest(PackageJson.versio
         assert.include(unauthenticated.message, "OPENAI_API_KEY")
 
         const checked = yield* Effect.service(TraitsConfig.CurrentTraitsConfig).pipe(
-          Effect.provide(Preflight.layer),
-          Effect.provide(setup),
+          Effect.provide(Preflight.layer.pipe(Layer.provide(setup))),
           environment({ OPENAI_API_KEY: "key" })
         )
         assert.deepEqual(checked.models.decision, { provider: "openai", model: "gpt" })

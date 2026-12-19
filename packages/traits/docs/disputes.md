@@ -112,22 +112,22 @@ findings, preserving the original trait and source range. For example:
     violation  4:1–4:8  example
 ```
 
-Each file lists findings in source order, then by trait name for the same
-range. Narrow terminals move overflowing columns to indented lines. Redirected
-output keeps the file headings and indentation without color. The agent’s
-explanation stays out of the terminal.
+Each file lists findings in source order, then by trait name for the same range.
+Narrow terminals move overflowing columns to indented lines. Redirected output
+keeps the file headings and indentation without color. The agent’s explanation
+stays out of the terminal.
 
-During evaluation, interactive stderr shows the completed check count and up
-to eight checks grouped by file. A spinner marks a running check. A ✗ marks
-a recent violation, which review may later dispute. The final report includes
-all remaining findings.
+During evaluation, interactive stderr shows the completed check count and up to
+eight checks grouped by file. A spinner marks a running check. A ✗ marks a
+recent violation, which review may later dispute. The final report includes all
+remaining findings.
 
-Traits shows a spinner and elapsed time on stderr during
-review and refinement. The timer measures how long the agent has been running.
-CI, redirected stderr and `--verbose` use separate start and finish lines. Use
-`--verbose` to see the review and refinement agents’ stderr live. Otherwise a
-nonzero exit shows the last 4,096 characters of diagnostics. Redirecting Traits’
-stdout saves the report without those messages.
+Traits shows a spinner and elapsed time on stderr during review and refinement.
+The timer measures how long the agent has been running. CI, redirected stderr
+and `--verbose` use separate start and finish lines. Use `--verbose` to see the
+review and refinement agents’ stderr live. Otherwise a nonzero exit shows the
+last 4,096 characters of diagnostics. Redirecting Traits’ stdout saves the
+report without those messages.
 
 The agent should start each dispute with its finding ID and a false-positive
 verdict, followed by concrete evidence on the same line (at most 2,000
