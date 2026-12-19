@@ -1,10 +1,12 @@
-import { Array, Effect, Function, Option, pipe, Record, Ref, Result, Schema as S, Stream } from "effect"
+import { Array, Effect, Function, Option, Predicate, Record, Ref, Result, Stream } from "effect"
 
-import type { Dispute } from "../Assessment/Dispute.ts"
+import type * as Assessment from "../Assessment/Assessment.ts"
 import { IncompleteAssessmentReason } from "../Assessment/IncompleteAssessmentReason.ts"
+import * as AssessmentStore from "../AssessmentStore.ts"
 import type { DecisionModelError } from "../Decision/DecisionModelError.ts"
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
 import type { Evaluation } from "../EvaluationResult/Evaluation.ts"
+import type { SegmentResult } from "../EvaluationResult/SegmentResult.ts"
 import * as TraitEvaluation from "../EvaluationResult/TraitEvaluation.ts"
 import * as Input from "../Input/index.ts"
 import * as GlobPatterns from "../schema/GlobPatterns.ts"
@@ -15,36 +17,23 @@ import * as Segment from "../Segmentation/Segment.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
 import * as Trait from "../Trait/index.ts"
-import { CurrentTraitsConfig, type DecisionModel, sameDecisionModel } from "../TraitsConfig/index.ts"
-import * as TraitsState from "../TraitsState/index.ts"
+import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import { chunksByWeight } from "../util/chunksByWeight.ts"
-import * as Digest from "../util/Digest.ts"
 import { CheckProgress } from "./CheckProgress.ts"
-import { makeOverrideLookup } from "./Disputes/makeOverrideLookup.ts"
 import { evaluatePack } from "./evaluatePack.ts"
 import * as PreparedTrait from "./PreparedTrait.ts"
 
 const { Assessed, Excluded, Incomplete } = TraitEvaluation.TraitEvaluation.cases
 
-interface Review {
-  readonly model: DecisionModel
-  readonly lookup: ReturnType<typeof makeOverrideLookup>
-  readonly accepted: Array<Dispute>
-}
-
-export const evaluate = Effect.fn("Evaluation.evaluate")(function* (previousReview?: Review) {
+export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
   const config = yield* CurrentTraitsConfig
   const traitResolver = yield* Trait.TraitResolver
   const inputResolver = yield* Input.InputResolver
-  const store = yield* TraitsState.TraitsStateStore
+  const store = yield* AssessmentStore.AssessmentStore
   const segmenter = yield* Segmenter
   const policy = yield* DecisionPolicy
   const counter = yield* TokenCounter
   const model = config.models.decision
-  const review =
-    previousReview !== undefined && sameDecisionModel(previousReview.model, model) ? previousReview : undefined
-  const state = yield* store.read
-  const cached = TraitsState.lookup(state, model, config.threshold)
   const traits = yield* traitResolver.traits
   const assessable: Array<{
     readonly resolved: Trait.ResolvedTrait
@@ -80,51 +69,62 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* (previousRevi
       return { count: 0, run: Effect.succeed(Result.failVoid) }
     }
     const input = yield* inputResolver.read(path)
-    const digest = yield* pipe(input.content, Digest.digest(S.String))
+    const file = yield* Input.pin(input)
     const pending: Array<{
-      readonly trait: Trait.ResolvedTrait["trait"]
-      readonly previous: ReturnType<Review["lookup"]>
+      readonly resolved: Trait.ResolvedTrait
+      readonly partial: Assessment.Assessment | undefined
     }> = []
+    const target = { model, file }
+    const cached = yield* store.lookup(target, config.threshold)
     for (const { resolved, matchesContent } of matched) {
       if (!matchesContent(input.content)) {
         evaluations[resolved.trait.name] = Excluded.make({ by: "content" })
         continue
       }
-      const override = review?.lookup(path, digest, resolved, config.threshold)
-      if (override?.complete === true) {
-        review?.accepted.push(...override.accepted)
-        evaluations[resolved.trait.name] = Assessed.make({ assessment: override.assessment })
-        continue
+      const saved = cached(resolved)
+      if (saved?.complete === true) {
+        evaluations[resolved.trait.name] = Assessed.make({ assessment: saved.assessment })
+      } else {
+        pending.push({ resolved, partial: saved?.assessment })
       }
-      const assessment = cached(path, digest, resolved)
-      if (assessment === undefined) pending.push({ trait: resolved.trait, previous: override })
-      else evaluations[resolved.trait.name] = Assessed.make({ assessment })
     }
     const segments = Array.isArrayNonEmpty(pending) ? yield* Stream.runCollect(segmenter.segment(input)) : []
-    const work = Array.map(pending, ({ trait, previous }) => {
-      const saved =
-        previous === undefined
-          ? undefined
-          : Array.map(segments, (segment) => {
-              const location = Segment.location(segment)
-              return Array.findFirst(previous.assessment.segments, (item) =>
-                PositionRange.equivalence(item.location, location)
-              )
-            })
-      const count = saved === undefined ? segments.length : Array.filter(saved, Option.isNone).length
-      return { trait, previous, saved, count }
+    const locations = Array.map(segments, Segment.location)
+    const work = Array.map(pending, ({ resolved, partial }) => {
+      const results: Array<SegmentResult | undefined> = Array.map(locations, (location) => {
+        if (partial === undefined) return undefined
+        const match = Array.findFirst(partial.segments, (item) => PositionRange.equivalence(item.location, location))
+        return Option.isSome(match) ? Result.succeed(match.value) : undefined
+      })
+      const count = Array.filter(results, Predicate.isUndefined).length
+      return { resolved, trait: resolved.trait, partial, results, count }
     })
+    // Only batch adjacent segments that need the same traits.
+    const indexed = Array.map(segments, (segment, index) => ({ segment, index }))
+    const groups = Array.isArrayNonEmpty(indexed)
+      ? Array.groupWith(indexed, (a, b) =>
+          Array.every(work, ({ results }) => (results[a.index] === undefined) === (results[b.index] === undefined))
+        )
+      : []
+    const packs = Array.flatMap(groups, (group) =>
+      chunksByWeight(group, {
+        maxItems: policy.maxPackSegments,
+        maxWeight: policy.maxPackTokens,
+        weight: ({ segment }) => counter.count(Segment.content(segment))
+      })
+    )
     const run = Effect.gen(function* () {
       if (Array.isArrayNonEmpty(segments)) {
-        const ready: Array<PreparedTrait.PreparedTrait> = []
-        for (const { trait, previous, saved, count } of work) {
+        const ready: Array<(typeof work)[number] & { readonly prepared: PreparedTrait.PreparedTrait }> = []
+        for (const item of work) {
+          const { trait, partial, count } = item
           if (trait.prelude !== undefined) {
             const prior = yield* Ref.get(rejection)
             if (Option.isSome(prior)) {
               progress?.skip(count)
               evaluations[trait.name] = Incomplete.make({
                 reason: IncompleteAssessmentReason.cases.ModelUnavailable.make({}),
-                ...(previous && { partial: previous.assessment })
+                ...(partial && { partial })
               })
               continue
             }
@@ -132,7 +132,6 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* (previousRevi
           const prepared = yield* Effect.result(PreparedTrait.make(trait, input))
           if (Result.isFailure(prepared)) {
             progress?.skip(count)
-            if (previous !== undefined) review?.accepted.push(...previous.accepted)
             const error = prepared.failure
             if (error._tag === "SchemaError") return yield* error
             const reason =
@@ -144,52 +143,48 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* (previousRevi
                         ? `Agent process failed (${error.cause.reason._tag}).`
                         : error.message
                   })
-            evaluations[trait.name] = Incomplete.make({ reason, ...(previous && { partial: previous.assessment }) })
-          } else if (previous !== undefined) {
-            // Retry unfinished segments without asking the model about a disputed finding.
-            const results = yield* Effect.forEach(
-              segments,
-              Effect.fnUntraced(function* (segment, index) {
-                const existing = saved?.[index]
-                if (existing !== undefined && Option.isSome(existing)) {
-                  const location = Segment.location(segment)
-                  const dispute = Array.findFirst(previous.accepted, (item) =>
-                    PositionRange.equivalence(item.location, location)
-                  )
-                  if (Option.isSome(dispute)) review?.accepted.push(dispute.value)
-                  return Result.succeed(existing.value)
-                }
-                const [lookup] = yield* evaluatePack({ segments: [segment], traits: [prepared.success] }, rejection)
-                return lookup(trait.name)
-              }),
-              { concurrency: 1 }
-            )
-            evaluations[trait.name] = TraitEvaluation.fromSegmentResults(results)
+            evaluations[trait.name] = Incomplete.make({ reason, ...(partial && { partial }) })
           } else {
-            ready.push(prepared.success)
+            ready.push({ ...item, prepared: prepared.success })
           }
         }
-        if (Array.isArrayNonEmpty(ready)) {
-          const results = yield* Effect.forEach(
-            chunksByWeight(segments, {
-              maxItems: policy.maxPackSegments,
-              maxWeight: policy.maxPackTokens,
-              weight: (segment) => counter.count(Segment.content(segment))
-            }),
-            (chunk) => evaluatePack({ segments: chunk, traits: ready }, rejection),
-            { concurrency: 1 }
+        for (const pack of packs) {
+          const start = pack[0].index
+          const asking = Array.filter(ready, ({ results }) => results[start] === undefined)
+          if (!Array.isArrayNonEmpty(asking)) continue
+          const lookups = yield* evaluatePack(
+            {
+              segments: Array.map(pack, ({ segment }) => segment),
+              traits: Array.map(asking, ({ prepared }) => prepared)
+            },
+            rejection
           )
-          const segmentResults = Array.flatten(results)
-          for (const { trait } of ready) {
-            evaluations[trait.name] = TraitEvaluation.fromSegmentResults(
-              Array.map(segmentResults, (lookup) => lookup(trait.name))
-            )
-          }
+          // Each request is saved as it returns, so an interrupted run asks only for what is still missing.
+          yield* store.record(
+            target,
+            Array.map(asking, ({ resolved, trait, results }) => {
+              const fresh = Array.flatMap(lookups, (lookup, offset) => {
+                const result = lookup(trait.name)
+                results[start + offset] = result
+                return Result.isSuccess(result) ? [result.success] : []
+              })
+              return {
+                resolved,
+                update: {
+                  segments: fresh,
+                  complete: Array.every(results, (result) => result !== undefined && Result.isSuccess(result))
+                }
+              }
+            })
+          )
+        }
+        for (const { trait, results } of ready) {
+          evaluations[trait.name] = TraitEvaluation.fromSegmentResults(Array.filter(results, Predicate.isNotUndefined))
         }
       }
       return Record.isEmptyRecord(evaluations)
         ? Result.failVoid
-        : Result.succeed([path, { digest, traits: evaluations }] as const)
+        : Result.succeed([path, { digest: file.digest, traits: evaluations }] as const)
     })
     return { count: Array.reduce(work, 0, (total, item) => total + item.count), run }
   })
@@ -208,23 +203,11 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* (previousRevi
     traits,
     files: Record.fromEntries(files)
   } satisfies Evaluation
-  yield* store.update((current) => TraitsState.fromEvaluation(evaluation, current))
   const rejected = yield* Ref.get(rejection)
   if (Option.isSome(rejected)) {
     return yield* rejected.value
   }
   return evaluation
-})
-
-export const verifyFixes = Effect.fn("Evaluation.verifyFixes")(function* (
-  before: Evaluation,
-  disputes: ReadonlyArray<Dispute>
-) {
-  const accepted: Array<Dispute> = []
-  const evaluation = yield* evaluate(
-    disputes.length === 0 ? undefined : { model: before.model, lookup: makeOverrideLookup(before, disputes), accepted }
-  )
-  return { evaluation, accepted }
 })
 
 /** Both resolvers share one workspace listing per pass. */

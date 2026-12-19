@@ -1,10 +1,13 @@
-import { Effect, Result } from "effect"
+import { Array, Effect, Equal, Result } from "effect"
 
 import { Agent } from "../../../Agent/Agent.ts"
+import type { PinnedDispute } from "../../../Assessment/Dispute.ts"
+import { AssessmentStore } from "../../../AssessmentStore.ts"
 import * as Evaluation from "../../../Evaluation/index.ts"
 import * as Comparison from "../../../Report/Comparison.ts"
 import * as Report from "../../../Report/index.ts"
 import * as Review from "../../../Review/index.ts"
+import { sameDecisionModel, type DecisionModel } from "../../../TraitsConfig/index.ts"
 import { formatCount } from "../../../util/formatCount.ts"
 import * as Display from "../../Display.ts"
 import * as Progress from "../../Progress.ts"
@@ -21,11 +24,12 @@ export const run = Effect.fn("Cli.evaluate.after")(function* (
   }: { readonly verbose?: boolean; readonly fixInconclusives?: boolean } = {}
 ) {
   const { violations, files } = Report.counts(report)
-  if (violations === 0) return { evaluation: before, report, deferredDisputes: undefined, definitions: undefined }
-  const numbered = Report.withFindingIds(report)
+  const { report: numbered, byId } = Report.withFindingIds(report, before)
+  const count = mode === "confirm" ? byId.size : violations
+  if (count === 0) return { evaluation: before, report, deferredDisputes: undefined, definitions: undefined }
   const agent = yield* Agent
   const prompt = yield* Review.toPrompt(numbered, mode)
-  const violationCount = formatCount(violations, "violation")
+  const violationCount = formatCount(count, "violation")
   if (mode === "fix") yield* Display.diagnostic(Display.styleStderr("bold", "Source fixes"))
   yield* Display.diagnostic(
     mode === "confirm"
@@ -39,7 +43,7 @@ export const run = Effect.fn("Cli.evaluate.after")(function* (
     verbose
   })
   yield* Display.endSection
-  const extraction = yield* Review.extractDisputes(numbered, reply).pipe(
+  const extraction = yield* Review.disputesFromReply(byId, reply).pipe(
     Effect.catchTag("AiError", (cause) => new IncompleteEvaluation({ cause })),
     Effect.result
   )
@@ -54,16 +58,17 @@ export const run = Effect.fn("Cli.evaluate.after")(function* (
   }
   const disputes = Result.isSuccess(extraction) ? extraction.success : []
   if (mode === "fix") yield* Display.diagnostic("Verifying fixes…", true)
-  const { evaluation, accepted } =
+  const current =
     mode === "fix"
-      ? yield* Evaluation.verifyFixes(before, disputes).pipe(
-          Evaluation.fromFs,
+      ? yield* Evaluation.evaluateFromFs().pipe(
           Progress.checks,
           Effect.tapError(() =>
             Result.isFailure(extraction) ? Display.diagnostic(extraction.failure.message) : Effect.void
           )
         )
-      : yield* Evaluation.applyDisputes(before, disputes)
+      : before
+  const accepted = yield* acceptDisputes(before.model, disputes, current)
+  const evaluation = Evaluation.withDisputes(current, accepted)
   const after = Report.fromEvaluation(evaluation)
   const comparison = Comparison.make(report, after, accepted)
   const defer = fixInconclusives && !verbose && after?.inconclusive !== undefined
@@ -79,4 +84,21 @@ export const run = Effect.fn("Cli.evaluate.after")(function* (
     yield* Display.log(Display.style(display, "green", "No violations remain."), true)
   }
   return { evaluation, report: after, definitions, deferredDisputes: defer ? accepted : undefined }
+})
+
+export const acceptDisputes = Effect.fn("Cli.evaluate.acceptDisputes")(function* (
+  model: DecisionModel,
+  disputes: ReadonlyArray<PinnedDispute>,
+  current: Evaluation.Evaluation
+) {
+  if (disputes.length === 0 || !sameDecisionModel(model, current.model)) return []
+  const eligible = Evaluation.disputable(current)
+  const candidates = Array.filter(disputes, ({ file, trait, dispute }) => {
+    const target = eligible(file.path, dispute.trait)
+    return target !== undefined && target.file.digest === file.digest && Equal.equals(target.trait, trait)
+  })
+  if (candidates.length === 0) return []
+  const store = yield* AssessmentStore
+  const saved = yield* store.dispute(model, current.threshold, candidates)
+  return Array.map(saved, ({ dispute }) => dispute)
 })

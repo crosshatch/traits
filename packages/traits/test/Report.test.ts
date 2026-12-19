@@ -12,7 +12,7 @@ import * as JsonString from "../util/JsonString.ts"
 
 const digest = String.repeat("a", 64)
 const example = {
-  digest,
+  file: { path: "traits/example.md", digest },
   trait: {
     name: "example",
     purpose: "Explain why.",
@@ -21,7 +21,10 @@ const example = {
     prelude: "Read first."
   }
 }
-const other = { digest, trait: { name: "other", purpose: "Other.", assertion: "Check that." } }
+const other = {
+  file: { path: "traits/other.md", digest },
+  trait: { name: "other", purpose: "Other.", assertion: "Check that." }
+}
 const excluded = { _tag: "Excluded", by: "content" } as const
 const location = { start: { line: 2, column: 5 }, end: { line: 3, column: 1 } }
 
@@ -143,7 +146,7 @@ describe("reporting", () => {
       assert.isTrue(S.is(Report.Report)(report))
       assert.isFalse(Report.hasIncomplete(report))
       assert.isFalse(Report.hasViolations(report))
-      assert.isEmpty(Finding.findings(Report.withFindingIds(report)))
+      assert.isEmpty(Finding.findings(Report.withFindingIds(report, run).report))
       const rendered = yield* Report.render(report)
       assert.include(rendered, "4 segments")
       assert.include(rendered, "first.ts:3:1-4:1")
@@ -275,7 +278,8 @@ describe("reporting", () => {
       const text = yield* Report.render(report)
       assert.include(text, "a.ts  incomplete  example — The evaluation budget was exhausted.")
       assert.include(text, "b.ts:2:5-3:1  violation  example")
-      const prompt = yield* Review.toPrompt(Report.withFindingIds(report), "fix")
+      const prompt = yield* Review.toPrompt(Report.withFindingIds(report, run).report, "fix")
+      assert.notInclude(prompt, '"id":')
       assert.include(prompt, '"_tag": "BudgetExhausted"')
       assert.notInclude(prompt, "The evaluation budget was exhausted.")
       assert.include(prompt, '"purpose": "Explain why."')

@@ -6,6 +6,7 @@ import {
   Context,
   Effect,
   FileSystem,
+  HashMap,
   Layer,
   Option,
   Path,
@@ -17,25 +18,24 @@ import {
 import { McpProtocol, McpSchema, McpTest } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
 
+import * as AssessmentStore from "../AssessmentStore.ts"
 import * as Budget from "../Budget/index.ts"
+import * as Database from "../Database/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as GitRun from "../Git/GitRun.ts"
 import * as BudgetInit from "../Mcp/Elicitations/BudgetInit.ts"
 import * as Mcp from "../Mcp/index.ts"
 import { withBudget } from "../Mcp/withBudget.ts"
 import PackageJson from "../package.json" with { type: "json" }
+import * as ProjectLock from "../ProjectLock/index.ts"
 import * as Report from "../Report/index.ts"
-import { defaultThreshold as threshold } from "../schema/Threshold.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
-import * as Trait from "../Trait/index.ts"
 import * as TraitsJournal from "../TraitsJournal/index.ts"
-import * as TraitsState from "../TraitsState/index.ts"
 import * as UpdateNotice from "../UpdateNotice.ts"
 import * as Hash from "../util/Digest.ts"
-import * as JsonString from "../util/JsonString.ts"
-import * as Mutex from "../util/Mutex.ts"
 import * as Registry from "./Registry.ts"
 import * as TempRepo from "./TempRepo.ts"
+import * as TestDatabase from "./TestDatabase.ts"
 
 const commit = Effect.fnUntraced(function* (root: string) {
   yield* GitRun.run(["-C", root, "add", "--", "."])
@@ -68,7 +68,10 @@ const setup = Effect.fnUntraced(function* (
       Layer.succeed(UpdateNotice.UpdateNotice, Option.none()),
       http,
       ConfigProvider.layer(ConfigProvider.fromUnknown({ OPENAI_API_KEY: "key" })),
-      Layer.merge(TraitsState.layerFromFs, TraitsJournal.layerFromFs).pipe(Layer.provideMerge(Mutex.layer(root)))
+      Layer.merge(AssessmentStore.layer, TraitsJournal.layerFromFs).pipe(
+        Layer.provideMerge(ProjectLock.layer),
+        Layer.provideMerge(Database.layer)
+      )
     ).pipe(Layer.provideMerge(Layer.succeed(GitRoot, { root, main: undefined })))
   )
   const client = yield* McpTest.makeClient(Mcp.layer, {
@@ -168,16 +171,16 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.notInclude(text, "parents:")
       const history = yield* fs.readFileString(journal)
       assert.isTrue(String.startsWith(history, initial))
-      assert.notInclude(history, "traits/example.md")
-      assert.notInclude(history, "traits/combined.md")
+      assert.include(history, "traits/example.md")
+      assert.include(history, "traits/combined.md")
       const { versions, evolutions } = yield* store.read
       const entries = Array.fromIterable(evolutions.values())
       assert.deepEqual(
         Array.map(entries, (entry) => entry.reason),
         ["Separate the checks.", "Recombine the checks."]
       )
-      assert.strictEqual(versions.size, 4)
-      assert.strictEqual(versions.get(entries[0]!.after[1]!.digest)?.body, "## Examples\n\nExample.")
+      assert.strictEqual(HashMap.size(versions), 4)
+      assert.strictEqual(HashMap.getUnsafe(versions, entries[0]!.after[1]!), second)
       assert.deepEqual(entries[1]?.before, Array.reverse(entries[0]!.after))
       yield* commit(root)
       const decoded = yield* store.read
@@ -220,10 +223,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const { versions, evolutions } = lineage
       const entries = Array.fromIterable(evolutions.values())
       assert.lengthOf(entries, 3)
-      assert.strictEqual(versions.size, 4)
+      assert.strictEqual(HashMap.size(versions), 4)
       assert.deepEqual(entries[2]?.before, entries[1]?.after)
       assert.deepEqual(entries[1]?.before, entries[0]?.after)
-      assert.strictEqual(versions.get(entries[2]!.before[0]!.digest)?.purpose, "Third.")
+      assert.include(HashMap.getUnsafe(versions, entries[2]!.before[0]!), "Third.")
       assert.deepEqual(TraitsJournal.parents(lineage, entries[2]!.after[0]!), entries[2]!.before)
       assert.deepEqual(TraitsJournal.children(lineage, entries[0]!.before[0]!), entries[0]!.after)
       assert.deepEqual(
@@ -303,7 +306,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.isFalse(exists)
       const { versions, evolutions } = yield* store.read
       const entries = Array.fromIterable(evolutions.values())
-      assert.strictEqual(versions.size, 1)
+      assert.strictEqual(HashMap.size(versions), 1)
       assert.deepEqual(entries[0]?.before, [])
       assert.isUndefined(entries[0]?.gitHead)
       assert.deepEqual(entries[1]?.before, entries[0]?.after)
@@ -482,29 +485,29 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   )
 
   const setupDisputes = Effect.gen(function* () {
-    const { fs, path, root, client } = yield* setup()
+    const { fs, path, root, client, services } = yield* setup()
     yield* fs.writeFileString(path.join(root, "traits.json"), `{"models":{"decision":"openai/gpt"}}`)
-    const trait = yield* S.decodeEffect(Trait.Trait)({
-      name: "example",
-      path: "**/*.ts",
-      purpose: "Explain why.",
-      assertion: "Check this."
-    })
-    const version = yield* pipe(trait, Hash.digest(Trait.Trait))
-    const digest = yield* pipe("export {}", Hash.digest(S.String))
-    const statePath = path.join(root, "traits.state")
+    const markdown = yield* fs.readFileString(path.join(root, "traits/example.md"))
+    const version = yield* pipe(markdown, Hash.fromJson(S.String))
+    const digest = yield* pipe("export {}", Hash.fromJson(S.String))
+    const database = Effect.provide(Context.pick(Database.Database)(services))
+    const saved = TestDatabase.assessments.pipe(
+      Effect.map((rows) => JSON.stringify(rows)),
+      database
+    )
     const evaluate = () => client.callTool({ name: "evaluate", arguments: {} })
     const cache = (files: Array<string>, applicability = 1, adherence = 0.1) =>
-      JsonString.stringifyUnknownEffect({
-        model: "openai/gpt",
-        threshold,
-        traits: { example: version },
-        files: Record.fromIterableWith(files, (file) => [
-          file,
-          { digest, traits: { example: { segments: [{ applicability, adherence }] } } }
-        ])
-      }).pipe(Effect.flatMap((state) => fs.writeFileString(statePath, state)))
-    return { fs, path, root, client, statePath, evaluate, cache }
+      TestDatabase.seed(
+        Array.map(files, (path) => ({
+          path,
+          traitPath: "traits/example.md",
+          model: "openai/gpt",
+          fileDigest: digest,
+          traitDigest: version,
+          assessment: { segments: [{ applicability, adherence }] }
+        }))
+      ).pipe(database)
+    return { fs, path, root, client, saved, evaluate, cache }
   })
 
   it.effect(
@@ -565,9 +568,33 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     })
   )
 
+  it.effect("rejects a finding after moving or reformatting its trait document", () =>
+    Effect.gen(function* () {
+      const { fs, path, root, client, evaluate, cache } = yield* setupDisputes
+      yield* cache(["a.ts"])
+      yield* evaluate()
+      const dispute = () =>
+        client.callTool({ name: "dispute", arguments: { disputes: [{ id: 1, reason: "Encoded fixture" }] } })
+      const file = path.join(root, "traits/example.md")
+      const moved = path.join(root, "traits/moved.md")
+      const content = yield* fs.readFileString(file)
+      const stale = { accepted: [], rejected: [1], rejectionReasons: { 1: "Changed" } }
+      yield* fs.rename(file, moved)
+      const renamed = yield* dispute()
+      assert.deepEqual(renamed.structuredContent, stale)
+      yield* fs.rename(moved, file)
+      yield* fs.writeFileString(file, `${content}\n`)
+      const reformatted = yield* dispute()
+      assert.deepEqual(reformatted.structuredContent, stale)
+      yield* fs.writeFileString(file, content)
+      const restored = yield* dispute()
+      assert.deepEqual(restored.structuredContent, { accepted: [1], rejected: [] })
+    })
+  )
+
   it.effect("limits disputes to current, unchanged findings and persists accepted evidence", () =>
     Effect.gen(function* () {
-      const { fs, path, root, client, statePath, evaluate, cache } = yield* setupDisputes
+      const { fs, path, root, client, saved: stored, evaluate, cache } = yield* setupDisputes
       yield* cache(["a.ts"])
       const dispute = (id: number) =>
         client.callTool({ name: "dispute", arguments: { disputes: [{ id, reason: "Encoded fixture" }] } })
@@ -600,9 +627,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         rejected: [3],
         rejectionReasons: { 3: "UnknownOrExpired" }
       })
-      const saved = yield* fs.readFileString(statePath)
-      assert.include(saved, "disputed: Encoded fixture")
-      assert.include(saved, "adherence: 0.1")
+      const saved = yield* stored
+      assert.include(saved, '"disputed":"Encoded fixture')
+      assert.include(saved, '"adherence":0.1')
       const clean = yield* evaluate()
       assert.deepEqual(clean.structuredContent, {})
     })
@@ -643,7 +670,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
 
   it.effect("saves valid disputes together and rejects stale, repeated and unknown IDs", () =>
     Effect.gen(function* () {
-      const { fs, path, root, client, statePath, evaluate, cache } = yield* setupDisputes
+      const { fs, path, root, client, saved: stored, evaluate, cache } = yield* setupDisputes
       const files = ["a.ts", "b.ts", "c.ts", "d.ts", "e.ts", "f.ts"]
       for (const file of files) yield* fs.writeFileString(path.join(root, file), "export {}")
       yield* cache(files)
@@ -684,7 +711,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           999: "UnknownOrExpired"
         }
       })
-      const updated = yield* fs.readFileString(statePath)
+      const updated = yield* stored
       assert.include(updated, "First evidence")
       assert.include(updated, "Other evidence")
       assert.notInclude(updated, "Stale evidence")

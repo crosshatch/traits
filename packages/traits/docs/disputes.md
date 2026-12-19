@@ -11,9 +11,8 @@ Traits uses one ordered pair of cutoffs for both decisions. The default in
 interval from 0 to 1. Equal cutoffs disable the inconclusive range. To preserve
 a previous `"threshold": 0.6` setting, use `"threshold": [0.6, 0.6]`.
 
-Each evaluation saves its threshold pair once at the root of `traits.state`.
-Changing the pair reuses cached scores and drops disputes for segments that no
-longer qualify as violations.
+Changing the pair reuses cached scores, and ignores disputes for segments that
+no longer qualify as violations.
 
 | Score                         | Applicability      | Adherence            |
 | ----------------------------- | ------------------ | -------------------- |
@@ -87,9 +86,10 @@ incomplete, the budget runs out, an error occurs or the pass limit is reached.
 Remaining violations still give exit code 1. Inconclusive findings alone still
 give 0.
 
-The violation review agent receives the report grouped by file. Each entry in a
-file’s `violations` array has an `id`, numbered from 1 across the entire review.
-Unfinished checks appear in that file’s `incomplete` array and have no IDs.
+The violation review agent receives the report grouped by file. Only violations
+from completed assessments without preludes receive an `id`, numbered from 1
+across the review. The agent can fix unnumbered violations but cannot dispute
+them. Confirmation skips the agent when there are no eligible findings.
 
 The fix summary matches findings by path, trait, and exact source range. A
 shifted range can appear as one fixed finding and one new finding. A finding
@@ -175,23 +175,19 @@ problem, as long as the file and trait still match the original finding.
 ## Saved disputes
 
 Only the disputed segment passes. Its original adherence score stays intact.
-Traits saves the explanation in `disputed` alongside the score in `traits.state`
-for cacheable assessments. Unfinished assessments and traits with preludes are
-not cached.
+Traits saves the explanation in `disputed` alongside the score in
+`traits.sqlite` for cacheable assessments. Only completed assessments without
+preludes can receive disputes.
 
-A dispute applies only while the file and trait digests match the original
-finding and the decision model stays the same. Traits stores the configured
-`provider/model` string in the top-level `model` field of `traits.state`.
-Changing either part invalidates the whole cache, including disputes. A change
-behind the same provider alias goes undetected.
+A dispute applies only while the checked file and the trait document both match
+their original paths and contents and the decision model stays the same. Traits
+stores the configured `provider/model` string with each saved decision. Changing
+either part stops every saved decision from applying, including disputes. A
+change behind the same provider alias goes undetected.
 
-Threshold changes reuse saved probabilities without calling the model. On
-reevaluation, Traits keeps a dispute only if the same segment would still
-violate the trait. Changing the budget or concurrency preserves saved scores and
-disputes. When upgrading from a single cutoff, back up and remove the old
-`traits.state` before evaluating. Those snapshots lack some adherence scores and
-fail validation. The next evaluation starts with an empty cache and no saved
-disputes.
+Threshold changes reuse saved probabilities without calling the model. Traits
+applies a dispute only while the same segment would still violate the trait.
+Changing the budget or concurrency preserves saved scores and disputes.
 
 Even an edit elsewhere in the same file invalidates the dispute. Changed files
 and traits are checked normally using the remaining budget.

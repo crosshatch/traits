@@ -78,6 +78,3 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
-      - name: Test decision reuse in the GitHub Action
-        if: runner.os == 'Linux'
-        run: bash .github/test-evaluate.sh

@@ -4,14 +4,14 @@ import { Digest } from "effect/crypto"
 import { ChildProcessSpawner } from "effect/process"
 
 import { GitRoot } from "../Git/GitRoot.ts"
+import * as ProjectLock from "../ProjectLock/index.ts"
 import * as Traits from "../Traits/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import { TraitsJournal } from "../TraitsJournal/index.ts"
-import { Mutex } from "../util/Mutex.ts"
 
 export const services = [
   TraitsJournal,
-  Mutex,
+  ProjectLock.ProjectLock,
   GitRoot,
   Digest.Digest,
   FileSystem.FileSystem,

@@ -1,21 +1,20 @@
-import { Array, Effect, FileSystem, Path, pipe, Record, Schema as S } from "effect"
+import { Array, Effect, FileSystem, Path, Record, Schema as S } from "effect"
 import { Tool, Toolkit } from "effect/ai"
 import { Digest } from "effect/crypto"
 import { ChildProcessSpawner } from "effect/process"
 
-import type { Dispute as FindingDispute } from "../Assessment/Dispute.ts"
 import { DisputeReason } from "../Assessment/DisputeReason.ts"
+import * as AssessmentStore from "../AssessmentStore.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as Input from "../Input/index.ts"
 import * as Report from "../Report/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
-import * as TraitsState from "../TraitsState/index.ts"
-import * as Hash from "../util/Digest.ts"
+import type * as Hash from "../util/Digest.ts"
 import { Findings } from "./Findings.ts"
 
 export const services = [
-  TraitsState.TraitsStateStore,
+  AssessmentStore.AssessmentStore,
   GitRoot,
   FileSystem.FileSystem,
   Path.Path,
@@ -58,8 +57,7 @@ export const layer = toolkit.toLayer(
             reasons.set(id, entries.length > 1 ? "Duplicate" : "UnknownOrExpired")
             return []
           }
-          const { finding, fileDigest, traitDigest } = versioned
-          return [{ id, dispute: Report.disputeFor(finding, entry.reason), fileDigest, traitDigest }]
+          return [{ id, ...Report.pinDispute(versioned, entry.reason) }]
         })
         const accepted: Array<Report.FindingId> = []
         if (items.length > 0) {
@@ -75,16 +73,13 @@ export const layer = toolkit.toLayer(
             const selected = yield* inputs.paths
             const resolved = yield* traits.traits
             const paths = new Set(selected)
-            const versions = new Map(Array.map(resolved, ({ trait, digest }) => [trait.name, digest] as const))
-            const digests = new Map<FindingDispute["path"], Hash.Digest | undefined>()
+            const versions = new Map(Array.map(resolved, ({ file }) => [file.path, file.digest] as const))
+            const digests = new Map<Input.FilePin["path"], Hash.Digest | undefined>()
             const candidates: typeof items = []
             for (const item of items) {
-              const {
-                dispute: { path, trait },
-                fileDigest,
-                traitDigest
-              } = item
-              if (!paths.has(path) || versions.get(trait) !== traitDigest) {
+              const { file, trait } = item
+              const { path } = file
+              if (!paths.has(path) || versions.get(trait.path) !== trait.digest) {
                 reasons.set(item.id, "Changed")
                 continue
               }
@@ -92,20 +87,17 @@ export const layer = toolkit.toLayer(
                 const input = yield* inputs
                   .read(path)
                   .pipe(Effect.catchTag("InputResolutionError", () => Effect.undefined))
-                const digest = input === undefined ? undefined : yield* pipe(input.content, Hash.digest(S.String))
+                const digest = input === undefined ? undefined : (yield* Input.pin(input)).digest
                 digests.set(path, digest)
               }
               const current = digests.get(path)
-              if (current === fileDigest) candidates.push(item)
+              if (current === file.digest) candidates.push(item)
               else reasons.set(item.id, current === undefined ? "Unreadable" : "Changed")
             }
             if (candidates.length === 0) return
-            const store = yield* TraitsState.TraitsStateStore
-            yield* store.update((state) => {
-              const result = TraitsState.applyDisputes(state, model, candidates, config.threshold)
-              for (const { id } of result.accepted) accepted.push(id)
-              return result.state
-            })
+            const store = yield* AssessmentStore.AssessmentStore
+            const saved = yield* store.dispute(model, config.threshold, candidates)
+            for (const { id } of saved) accepted.push(id)
             findings.expire(accepted)
           }).pipe(
             Effect.provide([Input.layerFromFs, Trait.layerFromFs]),

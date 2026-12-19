@@ -22,9 +22,11 @@ import { Digest as CryptoDigest } from "effect/crypto"
 import * as Agent from "../Agent/Agent.ts"
 import { DisputeReason, IncompleteAssessmentReason } from "../Assessment/index.ts"
 import * as Budget from "../Budget/index.ts"
+import * as Cli from "../Cli/Cli.ts"
 import * as After from "../Cli/commands/evaluate/After.ts"
 import { evaluate } from "../Cli/commands/evaluate/evaluate.ts"
 import { printReport } from "../Cli/commands/evaluate/printReport.ts"
+import { Evaluation } from "../EvaluationResult/Evaluation.ts"
 import * as Refinement from "../Refinement.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
@@ -32,24 +34,35 @@ import { defaultThreshold as threshold } from "../schema/Threshold.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsJournal from "../TraitsJournal/index.ts"
-import * as TraitsState from "../TraitsState/index.ts"
 import * as Digest from "../util/Digest.ts"
 import * as JsonString from "../util/JsonString.ts"
-import * as Mutex from "../util/Mutex.ts"
 import * as Registry from "./Registry.ts"
 import * as TempRepo from "./TempRepo.ts"
+import * as TestDatabase from "./TestDatabase.ts"
 
-const emptyEvaluation = { model: { provider: "openai", model: "example" } as const, threshold, traits: [], files: {} }
+const digest = String.repeat("a", 64)
+const assessed = {
+  digest,
+  traits: { example: { _tag: "Assessed", assessment: { segments: [{ applicability: 1, adherence: 0.1 }] } } }
+}
+const snapshot = S.decodeUnknownEffect(Evaluation)({
+  model: "openai/example",
+  threshold,
+  traits: [
+    {
+      file: { path: "traits/example.md", digest },
+      trait: { name: "example", purpose: "Explain why.", assertion: "Check this." }
+    }
+  ],
+  files: { "file.ts": assessed, "a.ts": assessed, "b.ts": assessed }
+})
 
 const afterServices = Layer.mergeAll(
   NodeServices.layer,
   CryptoDigest.layerWebCrypto,
   Budget.layer(),
   DefaultSegmenter.layer,
-  Layer.succeed(TraitsState.TraitsStateStore, {
-    read: Effect.undefined,
-    update: () => Effect.void
-  }),
+  TestDatabase.noStore,
   Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({ decide: () => Effect.die("Unexpected model call") }))
 )
 
@@ -99,6 +112,7 @@ describe("evaluate --after", () => {
     Effect.gen(function* () {
       const violation = { trait: "example", adherence: 0.1, threshold }
       const location = { start: { line: 2, column: 1 }, end: { line: 3, column: 1 } }
+      const before = yield* snapshot
       const { guidance } = yield* report
       const source = yield* pipe(
         {
@@ -111,7 +125,7 @@ describe("evaluate --after", () => {
         },
         S.decodeEffect(Report.Report)
       )
-      const numbered = Report.withFindingIds(source)
+      const { report: numbered } = Report.withFindingIds(source, before)
       const prompt = yield* Review.toPrompt(numbered, "fix")
       const encoded = yield* pipe(String.split(prompt, "\n\n")[1] ?? "", JsonString.decode(Report.Report))
       assert.deepEqual(encoded, numbered)
@@ -131,10 +145,54 @@ describe("evaluate --after", () => {
     })
   )
 
+  it.effect("numbers only completed, cacheable findings and skips confirmation when none qualify", () =>
+    Effect.gen(function* () {
+      const before = yield* snapshot
+      const source = yield* report
+      const dynamic = {
+        ...before,
+        traits: Array.map(before.traits, ({ file, trait }) => ({ file, trait: { ...trait, prelude: "Find callers." } }))
+      }
+      const root = yield* TempRepo.make({})
+      const skipped = yield* After.run("confirm", dynamic, source).pipe(Effect.provide(TempRepo.layer(root)))
+      assert.strictEqual(skipped.report, source)
+      const mixed = yield* S.decodeUnknownEffect(Evaluation)({
+        model: "openai/example",
+        threshold,
+        traits: before.traits,
+        files: {
+          "a.ts": {
+            digest,
+            traits: {
+              example: {
+                _tag: "Incomplete",
+                reason: { _tag: "BudgetExhausted" },
+                partial: assessed.traits.example.assessment
+              }
+            }
+          },
+          "b.ts": assessed
+        }
+      })
+      const findings = Report.fromEvaluation(mixed)
+      assert.isDefined(findings)
+      const { report: numbered } = Report.withFindingIds(findings, mixed)
+      assert.deepEqual(
+        Array.map(Report.findings(numbered), ({ violation }) => violation.id),
+        [undefined, 1]
+      )
+    }).pipe(
+      Effect.scoped,
+      Effect.provideService(Agent.Agent, { run: () => Effect.die("Unexpected review") }),
+      Effect.provide(afterServices)
+    )
+  )
+
   it.effect("sends the full report once to the edit command in the workspace", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const root = yield* TempRepo.make({ "file.ts": "before" })
+      const before = yield* snapshot
       const findings = yield* report
       const workspace = TempRepo.layer(root, {
         agent: {
@@ -143,11 +201,11 @@ describe("evaluate --after", () => {
           edit: []
         }
       })
-      const remaining = yield* After.run("fix", emptyEvaluation, findings).pipe(
+      const remaining = yield* After.run("fix", before, findings).pipe(
         Effect.provide(Agent.layer.pipe(Layer.provideMerge(workspace)))
       )
       const content = yield* fs.readFileString(`${root}/file.ts`)
-      const prompt = yield* Review.toPrompt(Report.withFindingIds(findings), "fix")
+      const prompt = yield* Review.toPrompt(Report.withFindingIds(findings, before).report, "fix")
       assert.isUndefined(remaining.report)
       assert.strictEqual(content, `before${prompt}`)
       const entries = yield* fs.readDirectory(root)
@@ -164,20 +222,20 @@ describe("evaluate --after", () => {
         S.decodeEffect(Trait.Trait)
       )
       const frontmatter = yield* JsonString.stringifyUnknownEffect(trait)
-      const version = yield* pipe(trait, Digest.digest(Trait.Trait))
-      const digest = yield* pipe("bad", Digest.digest(S.String))
-      const snapshot = (applicability: number, adherence = 0.1) =>
-        JsonString.stringifyUnknownEffect({
-          model: "openai/example",
-          threshold,
-          traits: { example: version },
-          files: {
-            "file.ts": { digest, traits: { example: { segments: [{ applicability, adherence }] } } }
-          }
-        })
-      const state = yield* snapshot(1)
-      const uncertainSubject = yield* snapshot(0.5)
-      const uncertainAssertion = yield* snapshot(1, 0.49)
+      const markdown = `---\n${frontmatter}\n---\n`
+      const version = yield* pipe(markdown, Digest.fromJson(S.String))
+      const digest = yield* pipe("bad", Digest.fromJson(S.String))
+      const snapshot = (applicability: number, adherence = 0.1) => ({
+        path: "file.ts",
+        traitPath: "traits/example.md",
+        model: "openai/example",
+        fileDigest: digest,
+        traitDigest: version,
+        assessment: { segments: [{ applicability, adherence }] }
+      })
+      const state = snapshot(1)
+      const uncertainSubject = snapshot(0.5)
+      const uncertainAssertion = snapshot(1, 0.49)
       // A clean edit stops matching, an unchanged file hits the cache, and a
       // changed match requires a fresh decision from the offline HTTP stub.
       const dispute = "Review complete.\n#1 is a false positive. Encoded value."
@@ -218,11 +276,14 @@ describe("evaluate --after", () => {
         })
         const root = yield* TempRepo.make({
           "traits.json": config,
-          "traits.state": inconclusive ? (mode === "fix" ? uncertainAssertion : uncertainSubject) : state,
           "file.ts": "bad",
           ".env": "OPENAI_API_KEY=test",
-          "traits/example.md": `---\n${frontmatter}\n---\n`
+          "traits/example.md": markdown
         })
+        const saved = TestDatabase.layerAt(root)
+        yield* TestDatabase.seed([
+          inconclusive ? (mode === "fix" ? uncertainAssertion : uncertainSubject) : state
+        ]).pipe(Effect.provide(saved))
         const chooseLine = evidence === dispute || evidence === conflicting
         const messages: Array<string> = []
         const output: Array<string> = []
@@ -234,6 +295,7 @@ describe("evaluate --after", () => {
             "--dotenv",
             path.join(root, ".env")
           ]).pipe(
+            Effect.provide(Cli.layer),
             Effect.provide([
               Registry.layer(() =>
                 Response.json({
@@ -332,7 +394,10 @@ describe("evaluate --after", () => {
         if (mode === "fix" && evidence === "malformed") {
           assert.isTrue(Array.some(messages, String.includes("Fixed: 0.")))
         }
-        const stored = yield* fs.readFileString(path.join(root, "traits.state"))
+        const stored = yield* TestDatabase.assessments.pipe(
+          Effect.map((value) => JSON.stringify(value)),
+          Effect.provide(saved)
+        )
         const disputed = editedContent === "bad" && expected === 0
         assert.strictEqual(Array.some(output, String.includes("file.ts\n  disputed  example")), disputed)
         assert.strictEqual(Array.some(output, String.includes("Definitions")), disputed)
@@ -345,7 +410,7 @@ describe("evaluate --after", () => {
           const next = yield* run()
           assert.notInclude(Array.join(Array.drop(messages, previousCount), "\n"), "unknown agent costs")
           assert.strictEqual(next, disputed ? 0 : 1)
-          assert.include(stored, "adherence: 0.1")
+          assert.include(stored, '"adherence":0.1')
         }
         if (disputed)
           assert.isTrue(Array.some(messages, String.includes("15 tokens · cost unavailable + unknown agent costs")))
@@ -418,7 +483,8 @@ describe("evaluate --after", () => {
           "--dotenv",
           path.join(root, ".env")
         ]).pipe(
-          Effect.provide(
+          Effect.provide([
+            Cli.layer,
             Registry.layer(() => {
               const score = scores[requests++]!
               return Response.json({
@@ -438,7 +504,7 @@ describe("evaluate --after", () => {
                 usage: { input_tokens: 12, output_tokens: 3 }
               })
             })
-          ),
+          ]),
           Effect.provideService(Console.Console, {
             ...console,
             log: (line: string) => messages.push(line),
@@ -518,7 +584,9 @@ describe("evaluate --after", () => {
               return Effect.succeed(reply)
             }
           }),
-          Effect.provide(TraitsJournal.layerFromFs.pipe(Layer.provideMerge([Mutex.layer(root), TempRepo.layer(root)]))),
+          Effect.provide(
+            TraitsJournal.layerFromFs.pipe(Layer.provideMerge([TestDatabase.lockAt(root), TempRepo.layer(root)]))
+          ),
           Effect.flip
         )
         assert.strictEqual(error._tag, "AgentError")
@@ -529,6 +597,7 @@ describe("evaluate --after", () => {
   it.effect("verifies fixes after a failed request but stops on provider setup errors", () =>
     Effect.gen(function* () {
       const root = yield* TempRepo.make({})
+      const before = yield* snapshot
       const findings = yield* report
       for (const [reason, tag, exitCode] of [
         [AiError.RateLimitError.make({ retryAfter: Duration.hours(1) }), "IncompleteEvaluation", 2],
@@ -539,7 +608,7 @@ describe("evaluate --after", () => {
         const model = yield* DecisionModel.make({
           decide: () => AiError.make({ module: "Test", method: "decide", reason })
         })
-        const failure = yield* After.run("fix", emptyEvaluation, findings).pipe(
+        const failure = yield* After.run("fix", before, findings).pipe(
           Effect.provide([TempRepo.layer(root), Budget.layer(1)]),
           Effect.provideService(DecisionModel.DecisionModel, model),
           Effect.provideService(Agent.Agent, { run: () => Effect.succeed("Evidence") }),
@@ -562,9 +631,10 @@ describe("evaluate --after", () => {
   it.effect("reports extraction failure when verification also fails", () =>
     Effect.gen(function* () {
       const root = yield* TempRepo.make({ "traits/broken.md": "invalid" })
+      const before = yield* snapshot
       const findings = yield* report
       const messages: Array<string> = []
-      const failure = yield* After.run("fix", emptyEvaluation, findings).pipe(
+      const failure = yield* After.run("fix", before, findings).pipe(
         Effect.provide(TempRepo.layer(root)),
         Effect.provideService(Agent.Agent, { run: () => Effect.succeed("Evidence") }),
         Effect.provideService(Console.Console, { ...console, error: (message: string) => messages.push(message) }),
@@ -578,12 +648,12 @@ describe("evaluate --after", () => {
   it.effect("skips incomplete-only runs and propagates agent failures", () => {
     const error = new Agent.AgentError({ message: "edit disabled" })
     return Effect.gen(function* () {
+      const before = yield* snapshot
       const findings = yield* report
       const unfinished = yield* S.decodeEffect(Report.Report)({ files: [incomplete], guidance: {} })
       const fs = yield* FileSystem.FileSystem
       const root = yield* TempRepo.make({})
-      const run = (input: Report.Report) =>
-        After.run("fix", emptyEvaluation, input).pipe(Effect.provide(TempRepo.layer(root)))
+      const run = (input: Report.Report) => After.run("fix", before, input).pipe(Effect.provide(TempRepo.layer(root)))
       const skipped = yield* run(unfinished)
       assert.strictEqual(skipped.report, unfinished)
       const failure = yield* Effect.flip(run(findings))

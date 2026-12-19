@@ -16,12 +16,15 @@ When you are the one following this page:
   and its conventions for where dependencies go.
 - Follow [A new project](#a-new-project), or
   [Coming from an earlier release](#coming-from-an-earlier-release) when the
-  project has a `traits.ts` or traits whose frontmatter has `requirement`.
+  project has a `traits.ts` or traits whose frontmatter has `requirement` or
+  `applicability`.
 - Ask the user for whatever you cannot determine, such as which model to use.
   Never ask for the value of a credential, print one, or commit one: say which
   variables are needed and where they go.
 - Keep what is already configured, and ask before you replace or delete
   anything.
+- Add `/traits.sqlite` and `/traits.sqlite-*` to the root `.gitignore` to keep
+  the local assessment data out of version control.
 - Finish by telling the user to restart the MCP server, since it reads its
   command and its credentials only when it starts. Once it is running, call
   `evaluate`: anything still wrong with the setup is reported there, with how to
@@ -132,6 +135,7 @@ first four steps are done.
 
    - `traits.ts`, and any dependency that only it imported, such as an
      `@effect/ai-*` provider package.
+   - A retired `traits.state` file or `state.lock` assessment snapshot.
    - `.agents/traits/traits.sqlite`, any `traits.sqlite-*` file beside it, and
      the lines of `.agents/traits/.gitignore` that name them.
    - A copy of the `traits` skill, such as `.agents/skills/traits` or
@@ -300,13 +304,9 @@ out, you can add funds to continue or decline to keep the results so far.
 
 - **The agent has no `evaluate` tool.** The harness did not start the server.
   Look at its list of MCP servers for an error, and run `npx traits mcp` in the
-  project yourself: it should wait for input without printing anything. A
-  harness set up for an earlier release runs `traits` without `mcp`, which no
-  longer starts the server: see
-  [Coming from an earlier release](#coming-from-an-earlier-release).
-- **The agent reports that Traits cannot run.** The message says what to fix:
-  `traits.json`, the credentials, the state file, or what an earlier release
-  left behind. A change to `.env` takes effect when the server is restarted.
+  project yourself. It should wait for input without printing anything.
+- **The agent reports that Traits cannot run.** Check the reported configuration
+  or credential error. Restart the server after changing `.env`.
 - **"No budget was approved for this session."** You declined the budget, or the
   harness cannot show the question. The server asks through MCP elicitation,
   which the harness has to support.

@@ -1,19 +1,15 @@
-import { Console, Effect, Layer, Ref, Result, Runtime, Schema as S } from "effect"
+import { Console, Effect, Ref, Result, Runtime, Schema as S } from "effect"
 import { CliError, Command } from "effect/cli"
 
 import { AgentSpawned } from "../../../Agent/Agent.ts"
 import * as DecisionSpend from "../../../Budget/DecisionSpend.ts"
 import * as Budget from "../../../Budget/index.ts"
 import * as Evaluation from "../../../Evaluation/index.ts"
-import * as GitRoot from "../../../Git/GitRoot.ts"
 import * as Refinement from "../../../Refinement.ts"
 import * as Comparison from "../../../Report/Comparison.ts"
 import * as Report from "../../../Report/index.ts"
-import * as TraitsJournal from "../../../TraitsJournal/index.ts"
 import * as TraitsNodeServices from "../../../TraitsNodeServices.ts"
-import * as TraitsState from "../../../TraitsState/index.ts"
 import { formatCount } from "../../../util/formatCount.ts"
-import * as Mutex from "../../../util/Mutex.ts"
 import * as Display from "../../Display.ts"
 import * as EnvFile from "../../EnvFile.ts"
 import { after, base, budget, dotenv, fixInconclusives, fixViolations, loop, verbose } from "../../Flags.ts"
@@ -147,18 +143,7 @@ export const evaluate = Command.make("evaluate", {
         ),
       (effect, { budget }) => Effect.provide(effect, Budget.layer(budget)),
       Effect.provide(TraitsNodeServices.layer),
-      (effect, { dotenv }) => Effect.provide(effect, EnvFile.layer({ dotenv })),
-      Effect.provide(
-        Layer.merge(TraitsState.layerFromFs, TraitsJournal.layerFromFs).pipe(
-          Layer.provideMerge(
-            GitRoot.GitRoot.pipe(
-              Effect.map(({ root }) => Mutex.layer(root)),
-              Layer.unwrap
-            )
-          ),
-          Layer.provideMerge(GitRoot.layer)
-        )
-      )
+      (effect, { dotenv }) => Effect.provide(effect, EnvFile.layer({ dotenv }))
     )
   )
 )

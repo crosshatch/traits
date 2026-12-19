@@ -1,13 +1,16 @@
 import { Array, Effect, pipe, Record, Schema as S, Struct } from "effect"
 
+import type { Dispute, PinnedDispute } from "../Assessment/Dispute.ts"
 import * as IncompleteAssessmentReason from "../Assessment/IncompleteAssessmentReason.ts"
+import { disputable, type Evaluation } from "../EvaluationResult/Evaluation.ts"
+import type { FilePin } from "../Input/FilePin.ts"
 import { PositionRangeFromString } from "../schema/PositionRange.ts"
 import { TraitGuidance, TraitName } from "../Trait/index.ts"
 import { formatCount } from "../util/formatCount.ts"
 import { FileFindings } from "./FileFindings.ts"
 import * as Finding from "./Finding.ts"
 import { Inconclusive } from "./Inconclusive.ts"
-import { FindingId } from "./Violation.ts"
+import { FindingId, type Violation } from "./Violation.ts"
 
 /** The findings of one run, for a person to read or an agent to fix. */
 export type Report = typeof Report.Type
@@ -25,19 +28,36 @@ export const Report = S.Struct({
     })
   )
 
-/** Number all violations for one review, independently of any MCP session IDs. */
-export const withFindingIds = (report: Report): Report => {
-  let nextId = 1
-  return Struct.evolve(report, {
-    files: Array.map((file) =>
-      file.violations === undefined
-        ? file
-        : {
-            ...file,
-            violations: Array.map(file.violations, (violation) => ({ ...violation, id: FindingId.make(nextId++) }))
-          }
-    )
+export interface PinnedFinding {
+  readonly file: FilePin
+  readonly trait: FilePin
+  readonly violation: Violation
+}
+
+export const pinDispute = ({ file, trait, violation }: PinnedFinding, reason: Dispute["reason"]): PinnedDispute => ({
+  file,
+  trait,
+  dispute: Finding.disputeFor({ path: file.path, violation }, reason)
+})
+
+export const withFindingIds = (report: Report, evaluation: Evaluation, nextId = 1) => {
+  const eligible = disputable(evaluation)
+  const byId = new Map<FindingId, PinnedFinding>()
+  const numbered = Struct.evolve(report, {
+    files: Array.map((file) => {
+      if (file.violations === undefined) return file
+      const violations = Array.map(file.violations, (violation) => {
+        const target = eligible(file.path, violation.trait)
+        if (target === undefined) return violation
+        const id = FindingId.make(nextId++)
+        const finding = { ...violation, id }
+        byId.set(id, { ...target, violation: finding })
+        return finding
+      })
+      return { ...file, violations }
+    })
   })
+  return { report: numbered, byId, nextId }
 }
 
 /** Whether any check could not finish, so the run cannot vouch for what it left out. */

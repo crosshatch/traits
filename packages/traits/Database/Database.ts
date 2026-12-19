@@ -1,0 +1,78 @@
+import { SqliteClient } from "@effect/sql-sqlite-node"
+import { pushSchema } from "drizzle-kit/payload/sqlite"
+import * as SqliteDrizzle from "drizzle-orm/effect-sqlite-node"
+import { Array, Context, Effect, FileSystem, Layer, Path, Schema as S } from "effect"
+import { Reactivity } from "effect/reactivity"
+
+import { GitRoot } from "../Git/GitRoot.ts"
+import { relations, T } from "../Tables/index.ts"
+import { copyAssessments } from "./copyAssessments.ts"
+import { DatabaseError, DatabaseErrorReason } from "./DatabaseError.ts"
+
+export class Database extends Context.Service<
+  Database,
+  SqliteDrizzle.EffectSQLiteNodeDatabase<typeof relations> & {
+    readonly $client: SqliteClient.SqliteClient
+  }
+>()("traits/Database/Database") {}
+
+export const filename = "traits.sqlite"
+
+export const attempt = <A, E, R>(operation: Effect.Effect<A, E, R>) =>
+  Effect.catchIf(operation, S.is(DatabaseErrorReason.cases.Query.fields.cause), (cause) =>
+    DatabaseError.make({ reason: DatabaseErrorReason.cases.Query.make({ cause }) })
+  )
+
+/** SQLite takes the write lock immediately. Keep model requests outside the transaction. */
+export const transaction = <A, E, R>(operation: Effect.Effect<A, E, R>) =>
+  Database.use((db) => operation.pipe(db.$client.withTransaction, attempt))
+
+export const layer = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const { root, main } = yield* GitRoot
+  const file = path.join(root, filename)
+  const stat = yield* fs.lstat(file).pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined))
+  if (stat !== undefined && stat.type !== "File")
+    return yield* DatabaseError.make({ reason: DatabaseErrorReason.cases.NotRegularFile.make({ path: file }) })
+  const client = yield* SqliteClient.make({ filename: file, disableWAL: true, busyTimeout: "5 seconds" }).pipe(
+    Effect.provideServiceEffect(Reactivity.Reactivity, Reactivity.make)
+  )
+  const db = yield* SqliteDrizzle.makeWithDefaults({ relations }).pipe(
+    Effect.provideService(SqliteClient.SqliteClient, client)
+  )
+  // Prevent CLI and MCP processes from applying the same schema changes concurrently.
+  yield* Effect.gen(function* () {
+    const services = yield* Effect.context()
+    const runPromise = Effect.runPromiseWith(services)
+    // Drizzle may rebuild a referenced table during migration.
+    yield* client.unsafe("PRAGMA defer_foreign_keys = ON")
+    yield* Effect.tryPromise({
+      try: (signal) =>
+        pushSchema(T, {
+          query: <Row>(query: string, params?: Array<unknown>) =>
+            client.unsafe(query, params).pipe(
+              Effect.map((rows) => Array.fromIterable(rows) as Array<Row>),
+              (effect) => runPromise(effect, { signal })
+            ),
+          run: (query) => client.unsafe(query).pipe(Effect.asVoid, (effect) => runPromise(effect, { signal })),
+          batch: (statements) =>
+            Effect.forEach(statements, (query) => client.unsafe(query), { discard: true, concurrency: 1 }).pipe(
+              (effect) => runPromise(effect, { signal })
+            )
+        }).then((migration) => migration.apply()),
+      catch: (cause) => DatabaseError.make({ reason: DatabaseErrorReason.cases.SchemaInitialization.make({ cause }) })
+    })
+  }).pipe(client.withTransaction)
+  const shared = main === undefined ? root : yield* fs.realPath(main).pipe(Effect.orElseSucceed(() => root))
+  if (stat === undefined && shared !== root) {
+    yield* copyAssessments(path.join(shared, filename)).pipe(Effect.provideService(SqliteClient.SqliteClient, client))
+  }
+  return db
+}).pipe(
+  Effect.catchTag(["PlatformError", "BadArgument"], (cause) =>
+    DatabaseError.make({ reason: DatabaseErrorReason.cases.FileSystem.make({ cause }) })
+  ),
+  attempt,
+  Layer.effect(Database)
+)

@@ -32,6 +32,21 @@ After an evaluation, you can
 [review violations and dispute false positives](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/disputes.md)
 through the CLI or MCP.
 
+## Local database
+
+Traits keeps a local database, `traits.sqlite`, at the root of each checkout. It
+holds finished assessments, disputes and the locks that coordinate processes. A
+linked worktree with no database of its own starts with a copy of the main
+working tree's decisions, so unchanged files are not asked about again. After
+that, each worktree keeps its own decisions.
+
+Traits identifies both the checked file and the trait document by workspace path
+and content digest. Moving a trait or changing only its Markdown formatting
+invalidates reuse.
+
+Add `/traits.sqlite` and `/traits.sqlite-*` to `.gitignore`. SQLite can create a
+temporary rollback journal during writes and removes it on commit.
+
 ## GitHub Action
 
 Check a trusted branch from the Actions tab. Commit `traits.json` and your trait
@@ -75,17 +90,19 @@ confirmation. Agent costs are separate from the decision budget.
 
 ### Reusing decisions
 
-The action starts from the repository's `traits.state` if present. It caches the
-resulting snapshot as `state.lock` outside the checkout, including completed
-decisions from runs with violations or incomplete checks. The next run restores
-the latest accessible snapshot before evaluation. The action restores the
-original workspace configuration and state on exit and never commits changes.
+After evaluation the action copies models, assessments and segments into a fresh
+`traits.sqlite` outside the checkout. Locks stay in the checkout. The action
+saves the file to GitHub Actions cache if it contains assessments and differs
+from the restored copy, even when checks report violations or finish incomplete.
+The next run restores the latest accessible copy before evaluation unless the
+checkout already has a database. The action restores the original workspace
+configuration on exit, removes the database it created and never commits
+changes.
 
 Unchanged files and traits reuse their decisions, including violations. Changes
 to the file, trait definition or decision model invalidate affected decisions.
-Incomplete checks and traits with preludes run again. Changing the checked-in
-`traits.state` starts a new cache. The `state-restored` output reports a cache
-restore, even if individual decisions need refreshing.
+Incomplete checks and traits with preludes run again. The `state-restored`
+output reports a cache restore, even if individual decisions need refreshing.
 
 GitHub's
 [cache access rules](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#restrictions-for-accessing-a-cache)
@@ -119,9 +136,9 @@ keep their paths. New names go beside the first input, or in a root-level
 `<name>.trait.md` file for creation. The response lists both sets of paths.
 
 Commit `traits.journal` with the changed Markdown. The journal stores each
-distinct trait definition once, including its Markdown body. Each evolution
-records the input and output names and content digests, a reason, a UTC
-timestamp and, when available, the Git commit checked out at the time.
+version of a trait file with its original Markdown. Each evolution records the
+input and output paths and content digests, a reason, a UTC timestamp and, when
+available, the Git commit checked out at the time.
 
 If you split a trait and recombine the pieces before committing, the journal
 keeps both decisions and the intermediate definitions. History remains readable

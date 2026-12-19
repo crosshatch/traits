@@ -22,7 +22,7 @@ inputs:
     default: default
 outputs:
   state-restored:
-    description: Whether a cached state.lock was restored.
+    description: Whether cached decisions were restored.
     value: ${{ steps.restore.outputs.cache-matched-key != '' }}
 runs:
   using: composite
@@ -44,11 +44,9 @@ runs:
       if: inputs.cache == 'true'
       uses: actions/cache/restore@v5
       with:
-        path: ${{ runner.temp }}/traits/state.lock
-        key:
-          traits-v1-${{ inputs.cache-key }}-${{ hashFiles('traits.state') || 'empty' }}-${{ github.run_id }}-${{
-          github.run_attempt }}
-        restore-keys: traits-v1-${{ inputs.cache-key }}-${{ hashFiles('traits.state') || 'empty' }}-
+        path: ${{ runner.temp }}/traits/cache/traits.sqlite
+        key: traits-${{ inputs.cache-key }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: traits-${{ inputs.cache-key }}-
     - name: Evaluate workspace
       id: evaluate
       shell: bash
@@ -59,11 +57,11 @@ runs:
         OPENROUTER_API_KEY: ${{ inputs.openrouter-api-key || env.OPENROUTER_API_KEY }}
         CACHE: ${{ inputs.cache }}
         RESTORED: ${{ steps.restore.outputs.cache-matched-key != '' }}
-      run: bash "$GITHUB_ACTION_PATH/.github/evaluate.sh"
+      run: node "$GITHUB_ACTION_PATH/packages/traits/GitHubAction/main.ts"
     # Violations and incomplete runs can still produce reusable decisions.
     - name: Save decisions
       if: ${{ !cancelled() && inputs.cache == 'true' && steps.evaluate.outputs.changed == 'true' }}
       uses: actions/cache/save@v5
       with:
-        path: ${{ runner.temp }}/traits/state.lock
+        path: ${{ runner.temp }}/traits/cache/traits.sqlite
         key: ${{ steps.restore.outputs.cache-primary-key }}

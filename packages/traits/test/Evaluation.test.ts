@@ -1,18 +1,22 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, describe, it, layer } from "@effect/vitest"
-import { Array, Effect, Exit, FileSystem, Layer, pipe, Record, Ref, Result, Schema as S, Stream, String } from "effect"
+import { Array, Effect, Exit, FileSystem, Layer, pipe, Record, Result, Schema as S, Stream, String } from "effect"
 import { AiError, DecisionModel } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
 
 import { Agent, AgentError } from "../Agent/Agent.ts"
 import * as Assessment from "../Assessment/index.ts"
 import * as Budget from "../Budget/index.ts"
+import * as After from "../Cli/commands/evaluate/After.ts"
+import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
 import { type Check, CheckProgress } from "../Evaluation/CheckProgress.ts"
 import { segmentResultFromOutcome } from "../Evaluation/Compliance/segmentResultFromOutcome.ts"
 import * as Evaluation from "../Evaluation/index.ts"
 import * as SegmentResult from "../EvaluationResult/SegmentResult.ts"
 import { Input, InputResolver } from "../Input/index.ts"
+import * as Report from "../Report/index.ts"
 import * as GlobPatterns from "../schema/GlobPatterns.ts"
+import * as PositionRange from "../schema/PositionRange.ts"
 import * as RegexPatterns from "../schema/RegexPatterns.ts"
 import { defaultThreshold as threshold, Threshold } from "../schema/Threshold.ts"
 import { WorkspacePath } from "../schema/WorkspacePath.ts"
@@ -20,12 +24,12 @@ import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import { Segment } from "../Segmentation/Segment.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
 import * as Trait from "../Trait/index.ts"
-import * as ResolvedTrait from "../Trait/ResolvedTrait.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
-import * as TraitsState from "../TraitsState/index.ts"
 import * as Digest from "../util/Digest.ts"
 import * as JsonString from "../util/JsonString.ts"
 import * as TempRepo from "./TempRepo.ts"
+import * as TestDatabase from "./TestDatabase.ts"
+import * as TestTrait from "./TestTrait.ts"
 
 const digest = String.repeat("a", 64)
 
@@ -214,11 +218,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         ],
         (fields) =>
           S.decodeEffect(Trait.Trait)({ ...fields, purpose: "Test", assertion: "Holds." }).pipe(
-            Effect.flatMap(ResolvedTrait.make)
+            Effect.flatMap(TestTrait.resolve)
           ),
         { concurrency: "unbounded" }
       )
-      const saved = yield* Ref.make(TraitsState.empty(config.models.decision, config.threshold))
+      const state = yield* TestDatabase.store
+      const saved = TestDatabase.assessments.pipe(Effect.provide(state))
       const prompts: Array<string> = []
       let generation = 0
       let requests = 0
@@ -265,10 +270,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
             paths: Effect.succeed([input.path]),
             read: () => Effect.succeed(input)
           }),
-          Effect.provideService(TraitsState.TraitsStateStore, {
-            read: Ref.get(saved),
-            update: (f) => Ref.update(saved, f)
-          })
+          Effect.provide(state)
         )
       const unfunded = yield* evaluate()
       assert.deepEqual<unknown>(
@@ -315,9 +317,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         )
         assert.lengthOf(prompts, round * 2)
         assert.strictEqual(requests, round * 2)
-        const snapshot = yield* Ref.get(saved)
-        assert.deepEqual(Record.keys(snapshot.files[input.path]!.traits), ["plain"])
-        assert.deepEqual(Record.keys(snapshot.traits), ["plain"])
+        const rows = yield* saved
+        assert.deepEqual(
+          Array.map(rows, ({ path, traitPath }) => [path, traitPath]),
+          [[input.path, "traits/plain.md"]]
+        )
       }
     })
   )
@@ -333,8 +337,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         content: "target"
       })
       const guidance = yield* decode({ name: "guidance", purpose: "Guidance only.", path: "**/*.md" })
-      const resolved = yield* ResolvedTrait.make(trait)
-      const advisory = yield* ResolvedTrait.make(guidance)
+      const resolved = yield* TestTrait.resolve(trait)
+      const advisory = yield* TestTrait.resolve(guidance)
       const inputs = yield* S.decodeEffect(S.Array(Input))([
         { path: "a.ts", content: "target" },
         { path: "b.ts", content: "other" },
@@ -344,7 +348,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         models: { decision: "openai/example" },
         concurrency: 1
       })
-      const saved = yield* Ref.make(TraitsState.empty(config.models.decision, config.threshold))
+      const state = yield* TestDatabase.store
+      const saved = TestDatabase.assessments.pipe(Effect.provide(state))
       const unavailable = AiError.make({ module: "Test", method: "decide", reason: AiError.UnknownError.make({}) })
       const violating = Effect.succeed({
         answers: {
@@ -373,10 +378,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
                 Effect.orDie
               )
           }),
-          Effect.provideService(TraitsState.TraitsStateStore, {
-            read: Ref.get(saved),
-            update: (f) => Ref.update(saved, f)
-          })
+          Effect.provide(state)
         )
       const first = yield* evaluate(1, unavailable)
       assert.deepEqual<unknown>(first.traits, [resolved, advisory])
@@ -385,8 +387,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       })
       assert.deepEqual<unknown>(first.files["b.ts"]?.traits, { example: Excluded.make({ by: "content" }) })
       assert.isUndefined(first.files["c.md"])
-      const recorded = yield* Ref.get(saved)
-      assert.deepEqual(recorded, TraitsState.empty(first.model, first.threshold))
+      const recorded = yield* saved
+      assert.isEmpty(recorded)
 
       const unfunded = yield* evaluate(
         1,
@@ -402,8 +404,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       assert.strictEqual(unfunded._tag, "DecisionModelError")
       assert.include(unfunded.message, "OPENAI_API_KEY")
       assert.include(unfunded.message, "openai said: Insufficient credits.")
-      const untouched = yield* Ref.get(saved)
-      assert.deepEqual(untouched, recorded)
+      const untouched = yield* saved
+      assert.isEmpty(untouched)
 
       const exhausted = yield* evaluate(undefined, violating)
       assert.deepEqual<unknown>(exhausted.files["a.ts"]?.traits, {
@@ -416,22 +418,20 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       assert.deepEqual<unknown>(assessed.files["a.ts"]?.traits, {
         example: Assessed.make({ assessment: violated })
       })
-      const kept = yield* Ref.get(saved)
-      assert.deepEqual<unknown>(kept.files["a.ts"]?.traits, { example: violated })
-
-      const target = yield* Digest.digest(S.String)("target")
+      const target = yield* Digest.fromJson(S.String)("target")
       const failed = { segments: [{ applicability: 1, adherence: 0.1 }] } as const
-      const state = yield* S.decodeEffect(TraitsState.TraitsState)({
+      const row = {
+        traitPath: "traits/example.md",
         model: "openai/example",
-        threshold,
-        traits: { example: resolved.digest },
-        files: {
-          "a.ts": { digest: target, traits: { example: failed } },
-          "c.md": { digest: target, traits: { example: failed } },
-          "unselected.ts": { digest: target, traits: { example: failed } }
-        }
-      })
-      yield* Ref.set(saved, state)
+        fileDigest: target,
+        traitDigest: resolved.file.digest,
+        assessment: failed
+      }
+      const kept = yield* saved
+      assert.deepEqual<unknown>(kept, [{ path: "a.ts", ...row }])
+
+      const snapshot = Array.map(["a.ts", "c.md", "unselected.ts"], (path) => ({ path, ...row }))
+      yield* TestDatabase.seed(snapshot).pipe(Effect.provide(state))
       const second = yield* evaluate(0, unavailable, { ...config, concurrency: 4 })
       const stored = yield* pipe(failed, S.decodeEffect(Assessment.Assessment))
       assert.deepEqual<unknown>(second.files["a.ts"]?.traits, {
@@ -439,38 +439,29 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       })
       assert.isUndefined(second.files["c.md"])
       assert.isUndefined(second.files["unselected.ts"])
-      const snapshot = yield* Ref.get(saved)
-      assert.deepEqual<unknown>(snapshot, {
-        model: assessed.model,
-        threshold,
-        traits: { example: resolved.digest },
-        files: { "a.ts": state.files["a.ts"] }
-      })
+      const unchanged = yield* saved
+      assert.deepEqual<unknown>(unchanged, snapshot)
 
       for (const decision of ["openai/other", "openrouter/example"] as const) {
         const settings = yield* S.decodeEffect(TraitsConfig.TraitsConfig)({ models: { decision } })
-        yield* Ref.set(saved, snapshot)
         const changed = yield* evaluate(0, unavailable, settings)
         assert.notDeepEqual(changed.model, assessed.model)
         assert.strictEqual(changed.files["a.ts"]?.traits.example?._tag, "Incomplete")
-        const cleared = yield* Ref.get(saved)
-        assert.deepEqual(cleared.files, {})
       }
-      yield* Ref.set(saved, snapshot)
       const revised = yield* pipe([0.7, 0.8] as const, S.decodeEffect(Threshold))
       const rescored = yield* evaluate(0, unavailable, {
         ...config,
         threshold: revised
       })
-      const refreshed = yield* Ref.get(saved)
-      assert.deepEqual(refreshed.threshold, revised)
+      const refreshed = yield* saved
+      assert.deepEqual<unknown>(refreshed, snapshot)
       assert.deepEqual(rescored.threshold, revised)
-      assert.deepEqual(refreshed.files, snapshot.files)
+      assert.deepEqual<unknown>(rescored.files["a.ts"]?.traits, { example: Assessed.make({ assessment: stored }) })
       assert.deepEqual(rescored.model, assessed.model)
     })
   )
 
-  it.effect("preserves newer files, traits, models and cutoffs saved during confirmation", () =>
+  it.effect("leaves what a newer file, trait or model saved during confirmation", () =>
     Effect.gen(function* () {
       const source = WorkspacePath.make("file.ts")
       const name = Trait.TraitName.make("example")
@@ -478,34 +469,32 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       const before = yield* S.decodeEffect(Evaluation.Evaluation)({
         model: "openai/example",
         threshold,
-        traits: [{ digest, trait: { name, purpose: "Example", assertion: "Check this." } }],
+        traits: [
+          { file: { path: "traits/example.md", digest }, trait: { name, purpose: "Example", assertion: "Check this." } }
+        ],
         files: { [source]: { digest, traits: { [name]: { _tag: "Assessed", assessment } } } }
       })
       const changed = String.repeat("b", 64)
-      for (const [fileDigest, traitDigest, model, savedThreshold = threshold] of [
+      const state = yield* TestDatabase.store
+      for (const [fileDigest, traitDigest, model] of [
         [changed, digest, "openai/example"],
         [digest, changed, "openai/example"],
-        [digest, digest, "openai/other"],
-        [digest, digest, "openai/example", [0.05, 0.1]]
+        [digest, digest, "openai/other"]
       ] as const) {
-        const current = yield* S.decodeEffect(TraitsState.TraitsState)({
-          model,
-          threshold: savedThreshold,
-          traits: { [name]: traitDigest },
-          files: { [source]: { digest: fileDigest, traits: { [name]: assessment } } }
-        })
-        const saved = yield* Ref.make(current)
-        yield* Evaluation.applyDisputes(before, [
-          { path: source, trait: name, reason: Assessment.DisputeReason.make("Old evidence") }
-        ]).pipe(
-          Effect.provideService(TraitsState.TraitsStateStore, {
-            read: Ref.get(saved),
-            update: (f) => Ref.update(saved, f)
-          })
-        )
-        const after = yield* Ref.get(saved)
-        assert.deepEqual(after, current)
-        assert.isUndefined(after.files[source]?.traits[name]?.segments[0].disputed)
+        const current = [{ path: source, traitPath: "traits/example.md", model, fileDigest, traitDigest, assessment }]
+        const after = yield* Effect.gen(function* () {
+          yield* TestDatabase.seed(current)
+          const report = Report.fromEvaluation(before)
+          assert.isDefined(report)
+          const { byId } = Report.withFindingIds(report, before)
+          const candidates = Array.map(Array.fromIterable(byId.values()), (item) =>
+            Report.pinDispute(item, Assessment.DisputeReason.make("Old evidence"))
+          )
+          const accepted = yield* After.acceptDisputes(before.model, candidates, before)
+          assert.isEmpty(accepted)
+          return yield* TestDatabase.assessments
+        }).pipe(Effect.provide(state))
+        assert.deepEqual<unknown>(after, current)
       }
     })
   )
@@ -522,10 +511,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         purpose: "Example",
         assertion: "Check this."
       })
-      const resolved = yield* ResolvedTrait.make(trait)
+      const resolved = yield* TestTrait.resolve(trait)
       const config = yield* S.decodeEffect(TraitsConfig.TraitsConfig)({ models: { decision: "openai/example" } })
-      const saved = yield* Ref.make(TraitsState.empty(config.models.decision, config.threshold))
-      let requests = 0
+      const state = yield* TestDatabase.store
+      const saved = TestDatabase.assessments.pipe(Effect.provide(state))
+      const questions: Array<number> = []
       const provide = (amount?: number, source = input, version = resolved) =>
         Effect.provide([
           Layer.succeed(Agent, { run: () => Effect.die("Unexpected agent call") }),
@@ -536,17 +526,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
             paths: Effect.succeed([input.path]),
             read: () => Effect.succeed(source)
           }),
-          Layer.succeed(TraitsState.TraitsStateStore, {
-            read: Ref.get(saved),
-            update: (f) => Ref.update(saved, f)
-          }),
+          Layer.succeedContext(state),
           Budget.layer(amount),
           Layer.effect(
             DecisionModel.DecisionModel,
             DecisionModel.make({
               decide: ({ decisions }) => {
-                requests++
-                assert.strictEqual(Record.size(decisions), 2)
+                questions.push(Record.size(decisions))
                 return Effect.succeed({
                   answers: Record.map(decisions, () => ({
                     _tag: "Classify" as const,
@@ -560,20 +546,54 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
           )
         ])
       const before = yield* Evaluation.evaluate().pipe(provide(1))
-      const original = yield* Ref.get(saved)
-      const file = original.files[input.path]!
-      const finding = file.traits[trait.name]!.segments[1]!
+      const assessment = saved.pipe(
+        Effect.flatMap(([row]) => S.decodeUnknownEffect(Assessment.Assessment)(row?.assessment))
+      )
+      const [file] = yield* saved
+      assert.isDefined(file)
+      const original = yield* assessment
+      const finding = original.segments[1]!
       const location = finding.location
       assert.isDefined(location)
       const disputes = [
         { path: input.path, trait: trait.name, location, reason: Assessment.DisputeReason.make("Encoded value") }
       ]
-      const verify = Evaluation.verifyFixes(before, disputes)
+      const candidates = (snapshot: Evaluation.Evaluation) => {
+        const report = Report.fromEvaluation(snapshot)
+        assert.isDefined(report)
+        const { byId } = Report.withFindingIds(report, snapshot)
+        return Array.flatMap(Array.fromIterable(byId.values()), (item) =>
+          PositionRange.equivalence(item.violation.location, location)
+            ? [Report.pinDispute(item, disputes[0]!.reason)]
+            : []
+        )
+      }
+      const review = Effect.fnUntraced(function* (snapshot: Evaluation.Evaluation, current: Evaluation.Evaluation) {
+        const accepted = yield* After.acceptDisputes(snapshot.model, candidates(snapshot), current)
+        return { evaluation: Evaluation.withDisputes(current, accepted), accepted }
+      })
+      const verify = Evaluation.evaluate().pipe(Effect.flatMap((current) => review(before, current)))
+      const newer = {
+        ...file,
+        assessment: { segments: Array.map(file.assessment.segments, (item) => ({ ...item, adherence: 1 })) }
+      }
+      yield* TestDatabase.seed([newer]).pipe(Effect.provide(state))
+      const superseding = yield* verify.pipe(provide(0))
+      assert.isEmpty(superseding.accepted)
+      const preserved = yield* saved
+      assert.deepEqual(preserved, [newer])
+      yield* TestDatabase.seed([file]).pipe(Effect.provide(state))
+      const moved = { ...resolved, file: { ...resolved.file, path: "moved.trait.md" } }
+      const stale = yield* review(before, { ...before, traits: [moved] }).pipe(provide(0))
+      assert.isEmpty(stale.accepted)
+      const unchanged = yield* saved
+      assert.deepEqual(unchanged, [file])
       const verified = yield* verify.pipe(provide(0))
       assert.deepEqual(verified.accepted, disputes)
       const cached = yield* Evaluation.evaluate().pipe(provide(0))
-      assert.strictEqual(requests, 1)
-      const updated = (yield* Ref.get(saved)).files[input.path]!.traits[trait.name]!
+      assert.deepEqual(verified.evaluation, cached)
+      assert.deepEqual(questions, [2])
+      const updated = yield* assessment
       assert.deepEqual<unknown>(updated.segments[1], { ...finding, disputed: "Encoded value" })
       const outcome = cached.files[input.path]?.traits[trait.name]
       assert.strictEqual(outcome?._tag, "Assessed")
@@ -585,7 +605,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         traits: [resolved],
         files: {
           [input.path]: {
-            digest: file.digest,
+            digest: file.fileDigest,
             traits: {
               example: {
                 _tag: "Incomplete",
@@ -596,31 +616,31 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
           }
         }
       })
-      const repeated = yield* Evaluation.applyDisputes(cached, disputes).pipe(provide(0))
+      const repeated = yield* review(cached, cached).pipe(provide(0))
       assert.isEmpty(repeated.accepted)
-      const superseded = yield* Evaluation.verifyFixes(partial, disputes).pipe(provide(0))
+      const superseded = yield* review(partial, cached).pipe(provide(0))
       assert.isEmpty(superseded.accepted)
       assert.deepEqual(superseded.evaluation.files, cached.files)
-      yield* Ref.set(saved, TraitsState.empty(before.model, before.threshold))
-      const confirmed = yield* Evaluation.applyDisputes(partial, disputes).pipe(provide(0))
-      const afterConfirmation = yield* Ref.get(saved)
-      assert.deepEqual(afterConfirmation, TraitsState.empty(before.model, before.threshold))
-      assert.strictEqual(requests, 1)
-      const retried = yield* Evaluation.verifyFixes(partial, disputes).pipe(provide(0))
-      assert.deepEqual(confirmed.accepted, disputes)
-      assert.deepEqual(retried.accepted, disputes)
-      assert.deepEqual(confirmed.evaluation.files, retried.evaluation.files)
-      assert.deepEqual<unknown>(
-        retried.evaluation.files[input.path]?.traits.example,
-        Incomplete.make({
-          reason: Reason.BudgetExhausted.make({}),
-          partial: { segments: [updated.segments[1]!] }
-        })
+      yield* TestDatabase.seed([]).pipe(Effect.provide(state))
+      const dynamic = yield* TestTrait.resolve({ ...trait, prelude: "Find callers." })
+      for (const snapshot of [partial, before, { ...before, traits: [dynamic] }]) {
+        const confirmed = yield* review(snapshot, snapshot).pipe(provide(0))
+        assert.isEmpty(confirmed.accepted)
+        assert.deepEqual(confirmed.evaluation, snapshot)
+      }
+      const afterConfirmation = yield* saved
+      assert.isEmpty(afterConfirmation)
+      assert.deepEqual(questions, [2])
+      yield* TestDatabase.seed([{ ...file, complete: false, assessment: { segments: [segment] } }]).pipe(
+        Effect.provide(state)
       )
+      const resumed = yield* Evaluation.evaluate().pipe(provide(1))
+      assert.deepEqual(questions, [2, 1])
+      assert.deepEqual(resumed.files, before.files)
       const changed = yield* verify.pipe(provide(0, { ...input, content: "ac" }))
       assert.isEmpty(changed.accepted)
       assert.strictEqual(changed.evaluation.files[input.path]?.traits[trait.name]?._tag, "Incomplete")
-      const revised = yield* ResolvedTrait.make({ ...trait, assertion: "Revised" })
+      const revised = yield* TestTrait.resolve({ ...trait, assertion: "Revised" })
       const refreshed = yield* verify.pipe(provide(0, input, revised))
       assert.isEmpty(refreshed.accepted)
       assert.strictEqual(refreshed.evaluation.files[input.path]?.traits[trait.name]?._tag, "Incomplete")
@@ -637,17 +657,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         assert.deepEqual(Record.keys(before.files), ["a.ts"])
         yield* fs.rename(`${root}/a.ts`, `${root}/b.ts`)
         yield* TempRepo.write(root, "traits/second.md", trait("second"))
-        const { evaluation: after, accepted } = yield* Evaluation.verifyFixes(before, []).pipe(Evaluation.fromFs)
-        assert.isEmpty(accepted)
+        const after = yield* Evaluation.evaluateFromFs()
         assert.deepEqual(Record.keys(after.files), ["b.ts"])
         assert.deepEqual(Record.keys(after.files["b.ts"]!.traits), ["first", "second"])
       }).pipe(
         Effect.provide(TempRepo.layer(root, { include: ["*.ts"] })),
         Effect.provideService(Agent, { run: () => Effect.die("Unexpected agent call") }),
-        Effect.provideService(TraitsState.TraitsStateStore, {
-          read: Effect.undefined,
-          update: () => Effect.void
-        }),
+        Effect.provide(TestDatabase.noStore),
         Effect.provide([
           Budget.layer(),
           DefaultSegmenter.layer,
@@ -666,7 +682,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         name: "open",
         purpose: "Example",
         assertion: "Check this."
-      }).pipe(Effect.flatMap(ResolvedTrait.make))
+      }).pipe(Effect.flatMap(TestTrait.resolve))
       const inputs = yield* S.decodeEffect(S.Array(Input))([
         { path: "a.ts", content: "target" },
         { path: "docs/.hidden.md", content: "other" }
@@ -686,14 +702,147 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
           paths: Effect.succeed(Array.map(inputs, ({ path }) => path)),
           read: (path) => Effect.fromOption(Array.findFirst(inputs, (input) => input.path === path)).pipe(Effect.orDie)
         }),
-        Effect.provideService(TraitsState.TraitsStateStore, {
-          read: Effect.undefined,
-          update: () => Effect.void
-        })
+        Effect.provide(TestDatabase.noStore)
       )
       const unassessed = { open: Incomplete.make({ reason: Reason.UnknownError.make({}) }) }
       assert.deepEqual<unknown>(files["a.ts"]?.traits, unassessed)
       assert.deepEqual<unknown>(files["docs/.hidden.md"]?.traits, unassessed)
+    })
+  )
+
+  it.effect("keeps what finished before a run was interrupted", () =>
+    Effect.gen(function* () {
+      const open = yield* S.decodeEffect(Trait.Trait)({
+        name: "open",
+        purpose: "Example",
+        assertion: "Check this."
+      }).pipe(Effect.flatMap(TestTrait.resolve))
+      const inputs = yield* S.decodeEffect(S.Array(Input))([
+        { path: "a.ts", content: "first" },
+        { path: "b.ts", content: "second" }
+      ])
+      const config = yield* S.decodeEffect(TraitsConfig.TraitsConfig)({
+        models: { decision: "openai/example" },
+        concurrency: 1
+      })
+      const state = yield* TestDatabase.store
+      let requests = 0
+      const exit = yield* Evaluation.evaluate().pipe(
+        Effect.provideService(Agent, { run: () => Effect.die("Unexpected agent call") }),
+        Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
+        Effect.provide([
+          Budget.layer(1),
+          DefaultSegmenter.layer,
+          Layer.effect(
+            DecisionModel.DecisionModel,
+            DecisionModel.make({
+              decide: ({ decisions }) =>
+                ++requests > 1
+                  ? Effect.interrupt
+                  : Effect.succeed({
+                      answers: Record.map(decisions, () => ({
+                        _tag: "Classify" as const,
+                        label: "compliant",
+                        probabilities: { compliant: 1, violation: 0, "not-applicable": 0 }
+                      })),
+                      usage: { inputTokens: 1, outputTokens: 0 }
+                    })
+            })
+          )
+        ]),
+        Effect.provideService(Trait.TraitResolver, { traits: Effect.succeed([open]) }),
+        Effect.provideService(InputResolver, {
+          paths: Effect.succeed(Array.map(inputs, ({ path }) => path)),
+          read: (path) => Effect.fromOption(Array.findFirst(inputs, (input) => input.path === path)).pipe(Effect.orDie)
+        }),
+        Effect.provide(state),
+        Effect.exit
+      )
+      assert.isTrue(Exit.hasInterrupts(exit))
+      const saved = yield* TestDatabase.assessments.pipe(Effect.provide(state))
+      assert.deepEqual(
+        Array.map(saved, ({ path, traitPath }) => [path, traitPath]),
+        [["a.ts", "traits/open.md"]]
+      )
+    })
+  )
+
+  it.effect("asks again only for the segments an interrupted run left unsaved", () =>
+    Effect.gen(function* () {
+      const input = yield* S.decodeEffect(Input)({ path: "a.ts", content: "abc" })
+      const segments = yield* S.decodeEffect(S.Array(Segment))([
+        { input, offsets: { start: 0, end: 1 } },
+        { input, offsets: { start: 1, end: 2 } },
+        { input, offsets: { start: 2, end: 3 } }
+      ])
+      const resolved = yield* S.decodeEffect(Trait.Trait)({
+        name: "example",
+        purpose: "Example",
+        assertion: "Check this."
+      }).pipe(Effect.flatMap(TestTrait.resolve))
+      const config = yield* S.decodeEffect(TraitsConfig.TraitsConfig)({ models: { decision: "openai/example" } })
+      const policy = yield* DecisionPolicy
+      const state = yield* TestDatabase.store
+      const saved = TestDatabase.assessments.pipe(Effect.provide(state))
+      let requests = 0
+      const evaluate = (answered: number) =>
+        Evaluation.evaluate().pipe(
+          Effect.provideService(Agent, { run: () => Effect.die("Unexpected agent call") }),
+          Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
+          Effect.provideService(DecisionPolicy, { ...policy, maxPackSegments: 1 }),
+          Effect.provideService(Segmenter, { segment: () => Stream.fromIterable(segments) }),
+          Effect.provide([
+            Budget.layer(1),
+            Layer.effect(
+              DecisionModel.DecisionModel,
+              DecisionModel.make({
+                decide: ({ decisions }) =>
+                  ++requests > answered
+                    ? Effect.interrupt
+                    : Effect.succeed({
+                        answers: Record.map(decisions, () => ({
+                          _tag: "Classify" as const,
+                          label: "compliant",
+                          probabilities: { compliant: 1, violation: 0, "not-applicable": 0 }
+                        })),
+                        usage: { inputTokens: 1, outputTokens: 0 }
+                      })
+              })
+            )
+          ]),
+          Effect.provideService(Trait.TraitResolver, { traits: Effect.succeed([resolved]) }),
+          Effect.provideService(InputResolver, {
+            paths: Effect.succeed([input.path]),
+            read: () => Effect.succeed(input)
+          }),
+          Effect.provide(state),
+          Effect.exit
+        )
+      const interrupted = yield* evaluate(2)
+      assert.isTrue(Exit.hasInterrupts(interrupted))
+      const partial = yield* saved
+      assert.deepEqual(
+        Array.map(partial, ({ complete, assessment }) => [complete, assessment.segments.length]),
+        [[false, 2]]
+      )
+
+      requests = 0
+      const resumed = yield* evaluate(1)
+      assert.strictEqual(requests, 1)
+      assert.isTrue(Exit.isSuccess(resumed))
+      const finished = yield* saved
+      assert.deepEqual(
+        Array.map(finished, ({ complete, assessment }) => [complete, assessment.segments.length]),
+        [[undefined, 3]]
+      )
+
+      requests = 0
+      const reused = yield* evaluate(0)
+      assert.strictEqual(requests, 0)
+      assert.strictEqual(
+        Exit.isSuccess(reused) ? reused.value.files[input.path]?.traits[resolved.trait.name]?._tag : undefined,
+        "Assessed"
+      )
     })
   )
 })

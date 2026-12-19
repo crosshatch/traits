@@ -3,10 +3,8 @@ import { CliError } from "effect/cli"
 import { Digest } from "effect/crypto"
 
 import { GitRoot } from "../Git/GitRoot.ts"
-import * as Frontmatter from "../util/Frontmatter.ts"
 import * as WorkspaceFiles from "../WorkspaceFiles.ts"
 import * as ResolvedTrait from "./ResolvedTrait.ts"
-import * as Trait from "./Trait.ts"
 
 export class TraitResolver extends Context.Service<
   TraitResolver,
@@ -27,8 +25,6 @@ export class TraitResolutionError extends S.TaggedError<TraitResolutionError>()(
   }
 }
 
-const parse = Frontmatter.parse(Trait.TraitFrontmatter)
-
 /** Resolves the traits written as Markdown files discovered in the repository or added by whitelist: the files directly inside a directory whose name ends in traits, and those named *.trait.md anywhere. */
 export const layerFromFs = Layer.effect(
   TraitResolver,
@@ -44,8 +40,7 @@ export const layerFromFs = Layer.effect(
         Effect.fn("TraitResolver.read")(
           function* (file) {
             const text = yield* fs.readFileString(path.join(root, file))
-            const { frontmatter, body } = yield* parse({ text, path: file })
-            return yield* ResolvedTrait.make(body === "" ? frontmatter : { ...frontmatter, body })
+            return yield* ResolvedTrait.make({ path: file, content: text })
           },
           (effect, file) =>
             effect.pipe(

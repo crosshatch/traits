@@ -1,6 +1,13 @@
 import { Effect, FileSystem, Function, Path, PlatformError } from "effect"
 
-import { Mutex } from "./Mutex.ts"
+export const prefix = ".traits-"
+
+/** A directory beside the target for the scope, so that what is staged in it can be renamed onto the target. */
+export const staging = Effect.fnUntraced(function* (target: string) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  return yield* fs.makeTempDirectoryScoped({ directory: path.dirname(target), prefix })
+})
 
 /** Create exclusively if absent, or atomically replace a regular file while preserving its mode. */
 export const write: {
@@ -28,8 +35,8 @@ export const write: {
       )
     )
 
-    const staging = yield* fs.makeTempDirectoryScoped({ directory: path.dirname(target) })
-    const staged = path.join(staging, "content")
+    const directory = yield* staging(target)
+    const staged = path.join(directory, "content")
     yield* fs.writeFileString(staged, content)
     if (stat === undefined) {
       return yield* fs.link(staged, target)
@@ -38,24 +45,3 @@ export const write: {
     yield* fs.rename(staged, target)
   }, Effect.scoped)
 )
-
-/**
- * Replace the file with what the function makes of its content, which is undefined when the file is absent. The file is
- * locked from the read to the write, so concurrent updates run one at a time and each sees the one before it.
- */
-export const update = (directory: string, filename: string) =>
-  Effect.fn("AtomicFile.update")(function* <E, R>(f: (content: string | undefined) => Effect.Effect<string, E, R>) {
-    const mutex = yield* Mutex
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const target = path.join(directory, filename)
-    const parent = yield* fs.realPath(path.dirname(target))
-    return yield* Effect.gen(function* () {
-      const current = yield* fs
-        .readFileString(target)
-        .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined))
-      const next = yield* f(current)
-      yield* write(next, target)
-      return next
-    }).pipe(mutex.withLock(path.join(parent, path.basename(target))))
-  })

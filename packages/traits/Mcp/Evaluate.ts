@@ -4,13 +4,13 @@ import { Digest } from "effect/crypto"
 import { HttpClient } from "effect/http"
 import { ChildProcessSpawner } from "effect/process"
 
+import * as AssessmentStore from "../AssessmentStore.ts"
 import { CurrentBudget } from "../Budget/index.ts"
 import * as Evaluation from "../Evaluation/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as Report from "../Report/index.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
 import * as TraitsNodeServices from "../TraitsNodeServices.ts"
-import * as TraitsState from "../TraitsState/index.ts"
 import { Findings } from "./Findings.ts"
 import { withBudget } from "./withBudget.ts"
 
@@ -24,7 +24,7 @@ export const EvaluateResult = S.Struct({
 
 /** The services the tool needs from the server, besides the client that calls it. */
 export const services = [
-  TraitsState.TraitsStateStore,
+  AssessmentStore.AssessmentStore,
   GitRoot,
   FileSystem.FileSystem,
   Path.Path,

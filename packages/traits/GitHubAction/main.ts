@@ -1,0 +1,125 @@
+import { NodeRuntime, NodeServices } from "@effect/platform-node"
+import { SqliteClient } from "@effect/sql-sqlite-node"
+import { Bytes, Config, Console, Effect, FileSystem, Option, Path, Schema as S } from "effect"
+import { ChildProcess, ChildProcessSpawner } from "effect/process"
+
+import * as Database from "../Database/index.ts"
+import { GitRoot } from "../Git/GitRoot.ts"
+import { T } from "../Tables/index.ts"
+import * as TraitsConfig from "../TraitsConfig/index.ts"
+import * as AtomicFile from "../util/AtomicFile.ts"
+import * as JsonString from "../util/JsonString.ts"
+
+const stat = (fs: FileSystem.FileSystem, file: string) =>
+  fs.lstat(file).pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined))
+
+const identical = Effect.fnUntraced(function* (source: string, target: string) {
+  const fs = yield* FileSystem.FileSystem
+  if ((yield* stat(fs, target))?.type !== "File") return false
+  const left = yield* fs.open(source)
+  const right = yield* fs.open(target)
+  while (true) {
+    const a = yield* left.readAlloc(64 * 1024)
+    const b = yield* right.readAlloc(64 * 1024)
+    if (Option.isNone(a)) return Option.isNone(b)
+    if (Option.isNone(b) || !Bytes.Equivalence(a.value, b.value)) return false
+  }
+}, Effect.scoped)
+
+const save = Effect.fnUntraced(function* (root: string, cache: string) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  if ((yield* stat(fs, Database.filename))?.type !== "File") return
+  const count = yield* Database.Database.use((db) =>
+    Database.copyAssessments(path.resolve(Database.filename)).pipe(
+      Effect.provideService(SqliteClient.SqliteClient, db.$client),
+      Effect.andThen(db.$count(T.assessments))
+    )
+  ).pipe(Effect.provide(Database.layer), Effect.provideService(GitRoot, { root, main: undefined }))
+  const snapshot = path.join(root, Database.filename)
+  if (count === 0 || (yield* identical(snapshot, cache))) return
+  yield* fs.makeDirectory(path.dirname(cache), { recursive: true })
+  yield* fs.rename(snapshot, cache)
+  const output = yield* Config.NonEmptyString("GITHUB_OUTPUT")
+  yield* fs.writeFileString(output, "changed=true\n", { flag: "a" })
+})
+
+const configureAgent = Effect.fnUntraced(function* (runner: string, model: string) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const current = yield* Config.String("PATH")
+  const delimiter = path.sep === "\\" ? ";" : ":"
+  const original = yield* fs.readFileString(TraitsConfig.filename)
+  const settings = yield* JsonString.decode(S.JsonObject)(original)
+  const agent = { command: "opencode", args: ["run", "--standalone", "--agent", "plan"], timeout: "5 minutes" }
+  const override = yield* JsonString.stringifyUnknownEffect({ ...settings, agent })
+  yield* Effect.addFinalizer(() => fs.writeFileString(TraitsConfig.filename, original).pipe(Effect.orDie))
+  yield* fs.writeFileString(TraitsConfig.filename, override)
+  return {
+    PATH: path.join(runner, "traits-agent", "node_modules", ".bin") + delimiter + current,
+    OPENCODE_DISABLE_PROJECT_CONFIG: "1",
+    OPENCODE_CONFIG_CONTENT: yield* JsonString.stringifyUnknownEffect({
+      model: `openrouter/${model === "" ? "openai/gpt-5.4-mini" : model}`,
+      permission: { "*": "deny", read: "allow", glob: "allow", grep: "allow" }
+    })
+  }
+})
+
+Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const runner = yield* Config.NonEmptyString("RUNNER_TEMP")
+  const budget = yield* Config.String("BUDGET")
+  const confirm = yield* Config.Boolean("CONFIRM")
+  const model = yield* Config.String("AGENT_MODEL").pipe(Config.withDefault(""))
+  const cache = yield* Config.Boolean("CACHE")
+  const restored = yield* Config.Boolean("RESTORED")
+  const file = yield* stat(fs, TraitsConfig.filename)
+  if (file?.type !== "File") {
+    process.exitCode = 1
+    return yield* Console.error(
+      file === undefined
+        ? `::error::Expected ${TraitsConfig.filename} at the repository root.`
+        : `::error::Expected a regular file at ${TraitsConfig.filename}`
+    )
+  }
+  const useAgent = confirm || model !== ""
+  const hasKey = yield* Config.String("OPENROUTER_API_KEY").pipe(
+    Config.withDefault(""),
+    Config.map((key) => key !== "")
+  )
+  if (useAgent && !hasKey) {
+    process.exitCode = 1
+    return yield* Console.error("::error::OpenCode requires an OpenRouter API key")
+  }
+  const cached = path.join(runner, "traits", "cache", Database.filename)
+  if ((yield* stat(fs, Database.filename)) === undefined) {
+    for (const suffix of ["", "-journal", "-shm", "-wal"]) {
+      const name = Database.filename + suffix
+      if ((yield* stat(fs, name)) === undefined) {
+        yield* Effect.addFinalizer(() => fs.remove(name, { force: true }).pipe(Effect.orDie))
+      }
+    }
+    if (cache && restored) yield* fs.copyFile(cached, Database.filename)
+  }
+  const env = useAgent ? yield* configureAgent(runner, model) : {}
+  const cli = yield* path.fromFileUrl(new URL("../Cli/main.ts", import.meta.url))
+  const args = [cli, "evaluate", "--budget", budget]
+  if (confirm) args.push("--after", "confirm")
+  const status = yield* spawner.exitCode(
+    ChildProcess.make(process.execPath, args, {
+      extendEnv: true,
+      env,
+      stdin: "inherit",
+      stdout: "inherit",
+      stderr: "inherit"
+    })
+  )
+  // Even a run that reports violations or stops early can produce reusable decisions.
+  if (cache) {
+    const root = yield* fs.makeTempDirectoryScoped({ directory: runner, prefix: AtomicFile.prefix })
+    yield* save(root, cached)
+  }
+  process.exitCode = status
+}).pipe(Effect.scoped, Effect.provide(NodeServices.layer), NodeRuntime.runMain)

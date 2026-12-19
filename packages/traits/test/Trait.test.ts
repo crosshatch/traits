@@ -17,10 +17,10 @@ describe("trait frontmatter", () => {
   })
 })
 
-layer(CryptoDigest.layerWebCrypto)("Digest.digest", (it) => {
+layer(CryptoDigest.layerWebCrypto)("Digest.fromJson", (it) => {
   it.effect("hashes key-sorted JSON with two-space indentation while preserving array order and text whitespace", () =>
     Effect.gen(function* () {
-      const hash = yield* Digest.digest(Trait.Trait)({
+      const hash = yield* Digest.fromJson(Trait.Trait)({
         purpose: "keep  spaces",
         name: Trait.TraitName.make("example"),
         path: [GlobPattern.make("b"), GlobPattern.make("a")]

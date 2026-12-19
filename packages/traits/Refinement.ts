@@ -70,10 +70,10 @@ export const run = Effect.fn("Refinement.run")(function* (report: Report.Report,
     previous.delete(name)
     const trait = { ...original.trait, ...edits }
     if (trait.subject === original.trait.subject && trait.assertion === original.trait.assertion) continue
-    changes.push({ name, reason, trait, digest: original.digest })
+    changes.push({ name, reason, trait, file: original.file })
   }
-  for (const { name, reason, trait, digest } of changes) {
-    yield* Traits.evolve({ before: [name], after: [trait], reason }, digest)
+  for (const { name, reason, trait, file } of changes) {
+    yield* Traits.evolve({ before: [name], after: [trait], reason }, file)
   }
   const revised = changes.length
   if (revised === 0) {

@@ -1,4 +1,4 @@
-import { Effect, Match, Result } from "effect"
+import { Effect, Result } from "effect"
 import { Command } from "effect/cli"
 
 import * as Telemetry from "../../../Telemetry/index.ts"
@@ -15,13 +15,8 @@ export const status = Command.make("status").pipe(
       }
       const settings = yield* Effect.result(Telemetry.TelemetrySettings.load)
       if (Result.isFailure(settings)) {
-        const reason = Match.value(settings.failure).pipe(
-          Match.tagsExhaustive({
-            SchemaError: () => "The settings file is invalid.",
-            MutexError: (error) => error.message,
-            PlatformError: (error) => error.message
-          })
-        )
+        const { failure } = settings
+        const reason = failure._tag === "SchemaError" ? "The settings file is invalid." : failure.message
         return yield* Display.log(`Telemetry is off. Could not load ${telemetrySettingsPath}. ${reason}`)
       }
       yield* Display.log(

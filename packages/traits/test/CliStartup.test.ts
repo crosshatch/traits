@@ -2,7 +2,7 @@ import { stripVTControlCharacters } from "node:util"
 
 import { NodeServices } from "@effect/platform-node"
 import { assert, describe, it } from "@effect/vitest"
-import { type Cause, Console, Effect, Queue, Stdio, String, Terminal } from "effect"
+import { type Cause, Console, Effect, Path, Queue, Stdio, String, Terminal } from "effect"
 import { TerminalCapabilities } from "effect/cli"
 import { Digest, SecureRandom } from "effect/crypto"
 
@@ -10,8 +10,11 @@ import * as Cli from "../Cli/Cli.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import { TraitsEnv } from "../TraitsEnv.ts"
 import * as Registry from "./Registry.ts"
+import * as TempRepo from "./TempRepo.ts"
 
 const start = Effect.fnUntraced(function* (args: ReadonlyArray<string>) {
+  const path = yield* Path.Path
+  const root = yield* TempRepo.make({})
   const lines: Array<string> = []
   const record = (text: string) => {
     lines.push(String.trim(stripVTControlCharacters(text)))
@@ -56,13 +59,15 @@ const start = Effect.fnUntraced(function* (args: ReadonlyArray<string>) {
       Digest.layerWebCrypto,
       SecureRandom.layerWebCrypto
     ]),
+    // Work in an empty repository, so that the checkout running the tests is left alone.
+    Effect.provideService(Path.Path, { ...path, resolve: (...parts) => path.resolve(root, ...parts) }),
     Effect.provide(NodeServices.layer),
     Effect.result
   )
   assert.strictEqual(lookups, 1)
   assert.match(lines[0]!, /^Warning: Traits update available .*999\.0\.0/u)
   return { lines, result }
-})
+}, Effect.provide(NodeServices.layer))
 
 describe("command startup", () => {
   it.effect("warns before the budget prompt", () =>

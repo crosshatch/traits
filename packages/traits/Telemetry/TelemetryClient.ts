@@ -2,6 +2,7 @@ import { Console, Context, Effect, FileSystem, Layer, MutableRef } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 
 import * as TraitsEnv from "../TraitsEnv.ts"
+import * as ContextUtil from "../util/ContextUtil.ts"
 import * as TelemetrySettings from "./TelemetrySettings.ts"
 
 /** Whether this process turned telemetry off, which it may still report, as the last thing it reports. */
@@ -26,9 +27,7 @@ export const layer = Layer.effect(
         )
       : yield* HttpClient.HttpClient
     const optedOut = yield* OptedOut
-    const context = yield* Effect.context<Effect.Services<typeof TelemetrySettings.read>>().pipe(
-      Effect.map(Context.pick(TraitsEnv.TraitsEnv, FileSystem.FileSystem))
-    )
+    const context = yield* ContextUtil.pick(TraitsEnv.TraitsEnv, FileSystem.FileSystem)
     return HttpClient.make((request) =>
       TelemetrySettings.read.pipe(
         Effect.provide(context),

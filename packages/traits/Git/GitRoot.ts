@@ -27,27 +27,24 @@ export class GitRootError extends S.TaggedError<GitRootError>()("GitRootError", 
 }
 
 /** The Git root containing the current working directory, so it works from any subdirectory. */
-export const layer = Layer.effect(
-  GitRoot,
-  Effect.gen(function* () {
-    const path = yield* Path.Path
-    const fs = yield* FileSystem.FileSystem
-    const start = path.resolve()
-    let root = yield* fs.realPath(start)
-    while (!(yield* fs.exists(path.join(root, ".git")))) {
-      const parent = path.dirname(root)
-      if (parent === root) {
-        return yield* GitRootError.make({ start })
-      }
-      root = parent
+export const layer = Effect.gen(function* () {
+  const path = yield* Path.Path
+  const fs = yield* FileSystem.FileSystem
+  const start = path.resolve()
+  let root = yield* fs.realPath(start)
+  while (!(yield* fs.exists(path.join(root, ".git")))) {
+    const parent = path.dirname(root)
+    if (parent === root) {
+      return yield* GitRootError.make({ start })
     }
-    const listed = yield* GitRun.run(["worktree", "list", "--porcelain"]).pipe(Effect.option)
-    const main = Option.map(listed, (stdout) => {
-      const [first, second] = pipe(stdout, String.split("\n"))
-      return first === undefined || second === "bare" || !pipe(first, String.startsWith("worktree "))
-        ? undefined
-        : pipe(first, String.slice("worktree ".length))
-    }).pipe(Option.getOrUndefined)
-    return { root, main }
-  })
-)
+    root = parent
+  }
+  const listed = yield* GitRun.run(["-C", root, "worktree", "list", "--porcelain"]).pipe(Effect.option)
+  const main = Option.map(listed, (stdout) => {
+    const [first, second] = pipe(stdout, String.split("\n"))
+    return first === undefined || second === "bare" || !pipe(first, String.startsWith("worktree "))
+      ? undefined
+      : pipe(first, String.slice("worktree ".length))
+  }).pipe(Option.getOrUndefined)
+  return { root, main }
+}).pipe(Layer.effect(GitRoot))

@@ -1,0 +1,115 @@
+import { fileURLToPath } from "node:url"
+
+import { NodeServices } from "@effect/platform-node"
+import { assert, layer } from "@effect/vitest"
+import { Array, Effect, FileSystem, Path, Stream, String } from "effect"
+import { ChildProcess, ChildProcessSpawner } from "effect/process"
+import { TestClock } from "effect/testing"
+
+import * as Database from "../Database/index.ts"
+import { T } from "../Tables/index.ts"
+import * as TempRepo from "./TempRepo.ts"
+import * as TestDatabase from "./TestDatabase.ts"
+import * as OfflineProvider from "./workers/OfflineProvider.ts"
+
+const action = fileURLToPath(new URL("../GitHubAction/main.ts", import.meta.url))
+const provider = new URL("workers/OfflineProviderPreload.ts", import.meta.url).href
+
+layer(NodeServices.layer)("the GitHub Action's evaluate script", (it) => {
+  it.effect(
+    "caches only assessments outside the checkout, and asks again only for what changed",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+        const runner = yield* fs.makeTempDirectoryScoped().pipe(Effect.flatMap(fs.realPath))
+        const output = path.join(runner, "output")
+        const cache = path.join(runner, "traits", "cache")
+        const config = '{"models":{"decision":"openai/example"},"include":["*.ts"]}'
+        const repo = yield* TempRepo.make({
+          "traits.json": config,
+          "traits/example.md": "---\nname: example\npurpose: Example\nassertion: Avoid bad.\n---\n",
+          "a.ts": "bad\n"
+        })
+        /** Runs the script, and gives how it exited, how many model requests it made and what it reported. */
+        const evaluate = Effect.fnUntraced(function* (restored: boolean, env: Record<string, string> = {}) {
+          const before = yield* fs.readDirectory(repo)
+          yield* fs.writeFileString(output, "")
+          const handle = yield* spawner.spawn(
+            ChildProcess.make(process.execPath, [action], {
+              cwd: repo,
+              extendEnv: true,
+              env: {
+                RUNNER_TEMP: runner,
+                GITHUB_OUTPUT: output,
+                NODE_OPTIONS: `--import=${provider}`,
+                CI: "true",
+                DO_NOT_TRACK: "1",
+                OPENAI_API_KEY: "test",
+                BUDGET: "1",
+                CONFIRM: "false",
+                AGENT_MODEL: "",
+                CACHE: "true",
+                RESTORED: `${restored}`,
+                ...env
+              }
+            })
+          )
+          const [exitCode, stderr] = yield* Effect.all(
+            [
+              handle.exitCode,
+              handle.stderr.pipe(Stream.decodeText, Stream.mkString),
+              handle.stdout.pipe(Stream.runDrain)
+            ],
+            { concurrency: "unbounded" }
+          )
+          const left = yield* fs.readDirectory(repo)
+          const databaseFiles = (files: ReadonlyArray<string>) =>
+            Array.filter(files, String.startsWith("traits.sqlite"))
+          assert.sameMembers(databaseFiles(left), databaseFiles(before))
+          const restoredConfig = yield* fs.readFileString(path.join(repo, "traits.json"))
+          assert.strictEqual(restoredConfig, config)
+          return {
+            exitCode,
+            requests: Array.filter(String.split(stderr, "\n"), String.includes(OfflineProvider.marker)).length,
+            reported: yield* fs.readFileString(output)
+          }
+        }, Effect.scoped)
+
+        const first = yield* evaluate(false)
+        assert.deepEqual<unknown>(first, { exitCode: 1, requests: 1, reported: "changed=true\n" })
+        const cached = yield* fs.readDirectory(cache)
+        assert.sameMembers(cached, ["traits.sqlite"])
+        const counts = yield* Effect.gen(function* () {
+          const db = yield* Database.Database
+          return [yield* db.$count(T.assessments), yield* db.$count(T.segments), yield* db.$count(T.locks)]
+        }).pipe(Effect.provide(TestDatabase.layerAt(cache)))
+        assert.deepEqual(counts, [1, 1, 0])
+
+        const unchanged = yield* evaluate(true)
+        assert.deepEqual<unknown>(unchanged, { exitCode: 1, requests: 0, reported: "" })
+
+        // A lock in the restored checkout must not survive the next cache save.
+        yield* Database.Database.use((db) =>
+          db.insert(T.locks).values({ key: "other", holder: "test", pid: process.pid })
+        ).pipe(Effect.provide(TestDatabase.layerAt(cache)))
+        yield* TempRepo.write(repo, "a.ts", "changed\n")
+        const changed = yield* evaluate(true)
+        assert.deepEqual<unknown>(changed, { exitCode: 1, requests: 1, reported: "changed=true\n" })
+        const locks = yield* Database.Database.use((db) => db.$count(T.locks)).pipe(
+          Effect.provide(TestDatabase.layerAt(cache))
+        )
+        assert.strictEqual(locks, 0)
+
+        // A checkout database takes precedence, even when a different cache was restored.
+        yield* TestDatabase.seed([]).pipe(Effect.provide(TestDatabase.layerAt(repo)))
+        const local = yield* evaluate(true, { AGENT_MODEL: "example/model", OPENROUTER_API_KEY: "test" })
+        assert.deepEqual<unknown>(local, { exitCode: 1, requests: 1, reported: "changed=true\n" })
+        yield* TempRepo.write(repo, "a.ts", "uncached\n")
+        const disabled = yield* evaluate(false, { CACHE: "false" })
+        assert.deepEqual<unknown>(disabled, { exitCode: 1, requests: 1, reported: "" })
+      }).pipe(TestClock.withLive),
+    120_000
+  )
+})

@@ -1,0 +1,80 @@
+import { NodeServices } from "@effect/platform-node"
+import { assert, layer } from "@effect/vitest"
+import { Array, Effect, FileSystem, Layer, Option, Path, pipe } from "effect"
+import { Digest as CryptoDigest } from "effect/crypto"
+import { TestClock } from "effect/testing"
+
+import * as Database from "../Database/index.ts"
+import * as ProjectLock from "../ProjectLock/index.ts"
+import { T } from "../Tables/index.ts"
+import * as TestDatabase from "./TestDatabase.ts"
+
+layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("ProjectLock", (it) => {
+  it.effect("serializes concurrent updates to a file, within a process and between processes", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const directory = yield* fs.makeTempDirectoryScoped()
+      const increment = pipe(
+        (content: string | undefined) =>
+          Effect.succeed(String(Number(content ?? "0") + 1)).pipe(Effect.delay("1 millis")),
+        ProjectLock.updateFile(directory, "count")
+      )
+      // Each layer has its own connection, as each process would, so the two contend only through the database.
+      yield* Effect.forEach(
+        [TestDatabase.lockAt(directory), TestDatabase.lockAt(directory)],
+        (process) =>
+          increment.pipe(
+            Effect.replicateEffect(10, { concurrency: "unbounded", discard: true }),
+            Effect.provide(process)
+          ),
+        { concurrency: "unbounded", discard: true }
+      ).pipe(
+        // Waiters wait in real time.
+        TestClock.withLive
+      )
+      const count = yield* fs.readFileString(path.join(directory, "count"))
+      assert.strictEqual(count, "20")
+    })
+  )
+
+  it.effect("takes the lock of a holder that died, and leaves the database free while holding it", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const directory = yield* fs.makeTempDirectoryScoped()
+      yield* Effect.gen(function* () {
+        const db = yield* Database.Database
+        // No process has this ID.
+        yield* db.insert(T.locks).values({ key: "work", holder: "dead", pid: 2 ** 31 - 2 })
+        const held = yield* db
+          .insert(T.models)
+          .values({ provider: "openai", model: "example" })
+          .pipe(Database.transaction, Effect.andThen(db.select().from(T.locks)), ProjectLock.withLock("work"))
+        assert.deepEqual(
+          Array.map(held, ({ key, pid }) => ({ key, pid })),
+          [{ key: "work", pid: process.pid }]
+        )
+        const left = yield* db.select().from(T.locks)
+        assert.deepEqual(left, [])
+      }).pipe(Effect.provide(TestDatabase.lockAt(directory)), TestClock.withLive)
+    })
+  )
+
+  it.effect("waits for a holder whose process is alive, however long it has held the lock", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const directory = yield* fs.makeTempDirectoryScoped()
+      yield* Effect.gen(function* () {
+        const db = yield* Database.Database
+        yield* db.insert(T.locks).values({ key: "work", holder: "other", pid: process.pid })
+        const waiting = yield* Effect.void.pipe(ProjectLock.withLock("work"), Effect.timeoutOption("200 millis"))
+        assert.isTrue(Option.isNone(waiting))
+        const held = yield* db.select().from(T.locks)
+        assert.deepEqual(held, [{ key: "work", holder: "other", pid: process.pid }])
+        yield* db.delete(T.locks)
+        const taken = yield* Effect.void.pipe(ProjectLock.withLock("work"), Effect.timeoutOption("2 seconds"))
+        assert.isTrue(Option.isSome(taken))
+      }).pipe(Effect.provide(TestDatabase.lockAt(directory)), TestClock.withLive)
+    })
+  )
+})
