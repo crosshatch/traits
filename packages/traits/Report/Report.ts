@@ -1,7 +1,7 @@
 import { Array, Effect, pipe, Record, Schema as S, Struct } from "effect"
 
 import * as IncompleteAssessmentReason from "../Assessment/IncompleteAssessmentReason.ts"
-import { LocationFromString } from "../schema/Location.ts"
+import { PositionRangeFromString } from "../schema/PositionRange.ts"
 import { TraitGuidance, TraitName } from "../Trait/index.ts"
 import { formatCount } from "../util/formatCount.ts"
 import { FileFindings } from "./FileFindings.ts"
@@ -81,7 +81,8 @@ export const render = Effect.fnUntraced(function* ({ files, inconclusive }: Repo
     if (group.subject !== undefined) lines.push(`  Subject: ${group.subject}`)
     if (group.assertion !== undefined) lines.push(`  Assertion: ${group.assertion}`)
     for (const { path, location, reason, applicability, adherence } of group.segments) {
-      const at = location === undefined ? path : `${path}:${yield* pipe(location, S.encodeEffect(LocationFromString))}`
+      const at =
+        location === undefined ? path : `${path}:${yield* pipe(location, S.encodeEffect(PositionRangeFromString))}`
       const scores = [`applicability ${applicability}`]
       if (adherence !== undefined) scores.push(`adherence ${adherence}`)
       lines.push(`  ${at}  review ${reason === "applicability" ? "subject" : "assertion"}  ${Array.join(scores, ", ")}`)

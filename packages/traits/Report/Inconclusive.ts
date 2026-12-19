@@ -1,7 +1,7 @@
 import { Schema as S } from "effect"
 
 import { validScores } from "../Assessment/SegmentAssessment.ts"
-import { Location } from "../schema/Location.ts"
+import { PositionRange } from "../schema/PositionRange.ts"
 import { Probability } from "../schema/Probability.ts"
 import { Threshold } from "../schema/Threshold.ts"
 import { WorkspacePath } from "../schema/WorkspacePath.ts"
@@ -9,7 +9,7 @@ import { WorkspacePath } from "../schema/WorkspacePath.ts"
 export type InconclusiveSegment = typeof InconclusiveSegment.Type
 export const InconclusiveSegment = S.Struct({
   path: WorkspacePath,
-  location: Location.pipe(S.optionalKey),
+  location: PositionRange.pipe(S.optionalKey),
   reason: S.Literals(["applicability", "adherence"]),
   applicability: Probability,
   adherence: Probability.pipe(S.optionalKey)

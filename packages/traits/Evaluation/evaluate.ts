@@ -8,7 +8,7 @@ import type { Evaluation } from "../EvaluationResult/Evaluation.ts"
 import * as TraitEvaluation from "../EvaluationResult/TraitEvaluation.ts"
 import * as Input from "../Input/index.ts"
 import * as GlobPatterns from "../schema/GlobPatterns.ts"
-import * as Location from "../schema/Location.ts"
+import * as PositionRange from "../schema/PositionRange.ts"
 import * as RegexPatterns from "../schema/RegexPatterns.ts"
 import type { WorkspacePath } from "../schema/WorkspacePath.ts"
 import * as Segment from "../Segmentation/Segment.ts"
@@ -108,7 +108,7 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* (previousRevi
           : Array.map(segments, (segment) => {
               const location = Segment.location(segment)
               return Array.findFirst(previous.assessment.segments, (item) =>
-                Location.equivalence(item.location, location)
+                PositionRange.equivalence(item.location, location)
               )
             })
       const count = saved === undefined ? segments.length : Array.filter(saved, Option.isNone).length
@@ -154,7 +154,7 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* (previousRevi
                 if (existing !== undefined && Option.isSome(existing)) {
                   const location = Segment.location(segment)
                   const dispute = Array.findFirst(previous.accepted, (item) =>
-                    Location.equivalence(item.location, location)
+                    PositionRange.equivalence(item.location, location)
                   )
                   if (Option.isSome(dispute)) review?.accepted.push(dispute.value)
                   return Result.succeed(existing.value)

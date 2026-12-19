@@ -7,7 +7,7 @@ import * as Progress from "./Cli/Progress.ts"
 import * as Evaluation from "./Evaluation/index.ts"
 import * as TraitEvaluation from "./EvaluationResult/TraitEvaluation.ts"
 import type * as Report from "./Report/index.ts"
-import * as Location from "./schema/Location.ts"
+import * as PositionRange from "./schema/PositionRange.ts"
 import { RevisionReason } from "./schema/RevisionReason.ts"
 import * as Trait from "./Trait/index.ts"
 import * as Traits from "./Traits/index.ts"
@@ -89,7 +89,7 @@ export const run = Effect.fn("Refinement.run")(function* (report: Report.Report,
     for (const { path, location } of group.segments) {
       const assessment = TraitEvaluation.assessment(evaluation.files[path]?.traits[name])
       const segment = Array.findFirst(assessment?.segments ?? [], (item) =>
-        Location.equivalence(location, item.location)
+        PositionRange.equivalence(location, item.location)
       )
       if (segment._tag === "None") {
         unverified++

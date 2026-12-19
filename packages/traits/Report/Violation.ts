@@ -1,6 +1,6 @@
 import { Schema as S } from "effect"
 
-import { Location } from "../schema/Location.ts"
+import { PositionRange } from "../schema/PositionRange.ts"
 import { Probability } from "../schema/Probability.ts"
 import { Threshold } from "../schema/Threshold.ts"
 import { TraitName } from "../Trait/index.ts"
@@ -16,7 +16,7 @@ export const Violation = S.Struct({
   id: FindingId.pipe(S.optionalKey),
   trait: TraitName,
   /** Omitted when the violation applies to the whole file. */
-  location: Location.pipe(S.optionalKey),
+  location: PositionRange.pipe(S.optionalKey),
   /** The model's probability that the assertion holds. The closer to the threshold, the less certain the finding. */
   adherence: Probability,
   threshold: Threshold

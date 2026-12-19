@@ -3,8 +3,8 @@ import { Schema as S, SchemaTransformation } from "effect"
 import { Position, PositionFromString } from "./Position.ts"
 
 /** A half-open range in the original source. */
-export type Location = typeof Location.Type
-export const Location = S.Struct({
+export type PositionRange = typeof PositionRange.Type
+export const PositionRange = S.Struct({
   start: Position,
   end: Position
 })
@@ -15,11 +15,11 @@ export const Location = S.Struct({
     })
   )
 
-const LocationParts = S.TemplateLiteralParser([PositionFromString, "-", PositionFromString])
+const PositionRangeParts = S.TemplateLiteralParser([PositionFromString, "-", PositionFromString])
 
-export const LocationFromString = LocationParts.pipe(
+export const PositionRangeFromString = PositionRangeParts.pipe(
   S.decodeTo(
-    S.toType(Location),
+    S.toType(PositionRange),
     SchemaTransformation.transform({
       decode: ([start, , end]) => ({ start, end }),
       encode: ({ start, end }) => [start, "-", end] as const
@@ -27,4 +27,4 @@ export const LocationFromString = LocationParts.pipe(
   )
 )
 
-export const equivalence = S.toEquivalence(S.UndefinedOr(Location))
+export const equivalence = S.toEquivalence(S.UndefinedOr(PositionRange))

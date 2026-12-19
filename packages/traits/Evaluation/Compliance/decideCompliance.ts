@@ -2,7 +2,7 @@ import { Array, Effect, Record, Schema as S } from "effect"
 
 import type { DecisionSpend } from "../../Budget/DecisionSpend.ts"
 import { collectBatches, streamBatches } from "../../Decision/decideBatched.ts"
-import { Location } from "../../schema/Location.ts"
+import { PositionRange } from "../../schema/PositionRange.ts"
 import { WorkspacePath } from "../../schema/WorkspacePath.ts"
 import * as Segment from "../../Segmentation/Segment.ts"
 import type { TraitName } from "../../Trait/index.ts"
@@ -26,7 +26,7 @@ const Source = S.Struct({
   id: S.Int,
   path: WorkspacePath,
   /** Omitted when the excerpt is the whole file. */
-  location: Location.pipe(S.optionalKey),
+  location: PositionRange.pipe(S.optionalKey),
   text: S.String
 })
 

@@ -1,7 +1,7 @@
 import { Array, Effect, pipe, Schema as S } from "effect"
 
 import type { Dispute } from "../Assessment/Dispute.ts"
-import * as Location from "../schema/Location.ts"
+import * as PositionRange from "../schema/PositionRange.ts"
 import type { WorkspacePath } from "../schema/WorkspacePath.ts"
 import type { Report } from "./Report.ts"
 import type { Violation } from "./Violation.ts"
@@ -16,7 +16,7 @@ const subject = (item: Finding | Dispute) => ("violation" in item ? item.violati
 export const equivalence = (a: Finding | Dispute, b: Finding | Dispute) => {
   const left = subject(a)
   const right = subject(b)
-  return a.path === b.path && left.trait === right.trait && Location.equivalence(left.location, right.location)
+  return a.path === b.path && left.trait === right.trait && PositionRange.equivalence(left.location, right.location)
 }
 
 /** The finding supplies the source coordinates. Only the explanation comes from the agent. */
@@ -37,6 +37,6 @@ export const render = Effect.fnUntraced(function* (item: Finding | Dispute) {
   const at =
     location === undefined
       ? item.path
-      : `${item.path}:${yield* pipe(location, S.encodeEffect(Location.LocationFromString))}`
+      : `${item.path}:${yield* pipe(location, S.encodeEffect(PositionRange.PositionRangeFromString))}`
   return `${at}  ${"violation" in item ? "violation" : "disputed"}  ${trait}`
 })

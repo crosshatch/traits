@@ -1,10 +1,10 @@
 import { Array, Number, Order, String } from "effect"
 
-import type { Location } from "../schema/Location.ts"
+import type { PositionRange } from "../schema/PositionRange.ts"
 
 export interface Row {
   readonly path: string
-  readonly location?: Location | undefined
+  readonly location?: PositionRange | undefined
   readonly trait: string
 }
 

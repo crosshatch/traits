@@ -1,6 +1,6 @@
 import { Array, Option, pipe, Schema as S } from "effect"
 
-import * as Location from "../schema/Location.ts"
+import * as PositionRange from "../schema/PositionRange.ts"
 import type { Threshold } from "../schema/Threshold.ts"
 import type { WorkspacePath } from "../schema/WorkspacePath.ts"
 import type { TraitName } from "../Trait/index.ts"
@@ -41,7 +41,7 @@ export const applyDisputes = (
   if (matches.length === 0) return { assessment, accepted }
   const segments = Array.map(assessment.segments, (segment) => {
     if (!pipe(segment, violates(threshold))) return segment
-    const dispute = Array.findFirst(matches, (item) => Location.equivalence(item.location, segment.location)).pipe(
+    const dispute = Array.findFirst(matches, (item) => PositionRange.equivalence(item.location, segment.location)).pipe(
       Option.getOrUndefined
     )
     if (dispute === undefined) return segment

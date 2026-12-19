@@ -1,10 +1,10 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Option, pipe, Schema as S } from "effect"
 
-import { Location, LocationFromString } from "../schema/Location.ts"
 import { Offset } from "../schema/Offset.ts"
 import { OffsetRange } from "../schema/OffsetRange.ts"
 import { PositionFromString } from "../schema/Position.ts"
+import { PositionRange, PositionRangeFromString } from "../schema/PositionRange.ts"
 import * as Segment from "../Segmentation/Segment.ts"
 
 describe("segment schema and accessors", () => {
@@ -24,7 +24,7 @@ describe("segment schema and accessors", () => {
   })
 
   it("requires ordered, nonempty ranges with positive coordinates", () => {
-    const valid = S.is(Location)
+    const valid = S.is(PositionRange)
     const start = { line: 2, column: 4 }
     assert.isTrue(valid({ start, end: { line: 3, column: 1 } }))
     assert.isFalse(valid({ start, end: start }))
@@ -39,11 +39,11 @@ describe("segment schema and accessors", () => {
       const encodedPosition = yield* pipe(start, S.encodeEffect(PositionFromString))
       assert.strictEqual(encodedPosition, "12:4")
 
-      const location = yield* pipe("12:4-13:1", S.decodeEffect(LocationFromString))
+      const location = yield* pipe("12:4-13:1", S.decodeEffect(PositionRangeFromString))
       assert.deepEqual<unknown>(location, { start, end: { line: 13, column: 1 } })
-      const encodedLocation = yield* pipe(location, S.encodeEffect(LocationFromString))
+      const encodedLocation = yield* pipe(location, S.encodeEffect(PositionRangeFromString))
       assert.strictEqual(encodedLocation, "12:4-13:1")
-      const decode = S.decodeUnknownOption(LocationFromString)
+      const decode = S.decodeUnknownOption(PositionRangeFromString)
       for (const invalid of ["12:4", "0:1-2:1", "1:1-2:0", "1:2.5-2:1", "1:2-1:2", "2:1-1:2"]) {
         assert.isTrue(Option.isNone(decode(invalid)))
       }

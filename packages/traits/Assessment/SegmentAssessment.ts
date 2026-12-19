@@ -1,6 +1,6 @@
 import { Schema as S } from "effect"
 
-import { LocationFromString } from "../schema/Location.ts"
+import { PositionRangeFromString } from "../schema/PositionRange.ts"
 import { Probability } from "../schema/Probability.ts"
 import { classify, type Threshold } from "../schema/Threshold.ts"
 import { DisputeReason } from "./DisputeReason.ts"
@@ -12,7 +12,7 @@ export const validScores = (applicability: Probability, adherence: Probability |
 export type SegmentAssessment = typeof SegmentAssessment.Type
 export const SegmentAssessment = S.Struct({
   /** Omitted when the segment covers the whole file. */
-  location: LocationFromString.pipe(S.optionalKey),
+  location: PositionRangeFromString.pipe(S.optionalKey),
   /** Probability that the trait's subject applies. */
   applicability: Probability,
   /** Conditional probability that the assertion holds. Omitted exactly when applicability is zero. */
