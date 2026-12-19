@@ -59,8 +59,11 @@ jobs:
           openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
 ```
 
-`budget` is the decision budget in USD. In-flight requests can exceed it. The
-decision model comes from `traits.json`. For other providers, pass the
+`budget` sets the decision budget for each run in USD. Cached decisions carry
+over between runs. Unused budget does not. In-flight requests can exceed the
+budget.
+
+The decision model comes from `traits.json`. For other providers, pass the
 [provider credentials](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/SETUP.md)
 via the step's `env`. Only run with secrets on trusted code, since a project can
 configure agent commands.
