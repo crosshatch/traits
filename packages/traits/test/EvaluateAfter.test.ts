@@ -20,7 +20,7 @@ import { CliError, Command, TerminalCapabilities } from "effect/cli"
 import { Digest as CryptoDigest } from "effect/crypto"
 
 import * as Agent from "../Agent/Agent.ts"
-import { DismissalReason, IncompleteAssessmentReason } from "../Assessment/index.ts"
+import { IncompleteAssessmentReason } from "../Assessment/index.ts"
 import * as Cli from "../Cli/Cli.ts"
 import * as After from "../Cli/commands/evaluate/After.ts"
 import { evaluate } from "../Cli/commands/evaluate/evaluate.ts"
@@ -30,6 +30,7 @@ import { Evaluation } from "../EvaluationResult/Evaluation.ts"
 import * as Refinement from "../Refinement.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
+import { Reason } from "../schema/Reason.ts"
 import { defaultThreshold as threshold } from "../schema/Threshold.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as Trait from "../Trait/index.ts"
@@ -160,7 +161,7 @@ describe("evaluate --after", () => {
   )
 
   it("requires nonblank dismissal reasons of at most 2000 characters", () => {
-    const valid = S.is(DismissalReason)
+    const valid = S.is(Reason)
     assert.isFalse(valid(" "))
     assert.isTrue(valid(String.repeat("x", 2000)))
     assert.isFalse(valid(String.repeat("x", 2001)))
@@ -188,7 +189,7 @@ describe("evaluate --after", () => {
       const before = yield* snapshot
       const item = Report.indexFindings(source, before).get(Report.FindingId.make(2))
       assert.isDefined(item)
-      const dismissal = Report.pinDismissal(item, DismissalReason.make("Encoded value"))
+      const dismissal = Report.pinDismissal(item, Reason.make("Encoded value"))
       assert.strictEqual(dismissal.file.path, "b.ts")
       assert.strictEqual(dismissal.trait.path, "traits/different-filename.md")
       assert.deepEqual<unknown>(dismissal.value, {

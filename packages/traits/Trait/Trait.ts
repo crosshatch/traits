@@ -3,6 +3,7 @@ import * as VariantSchema from "effect/schema/VariantSchema"
 
 import { isKebabCasePattern, isNonBlankPattern } from "../schema/checks.ts"
 import { GlobPatterns } from "../schema/GlobPatterns.ts"
+import { Reason } from "../schema/Reason.ts"
 import { RegexPatterns } from "../schema/RegexPatterns.ts"
 
 export type TraitName = typeof TraitName.Type
@@ -40,11 +41,9 @@ const Definition = V.Struct({
     })
     .pipe(S.optionalKey),
   /** What the trait aims to achieve or protect, and why that matters. */
-  purpose: S.String.check(isNonBlankPattern, S.isMaxLength(2_000))
-    .annotateKey({
-      description: "What the trait aims to achieve or protect, and why that matters."
-    })
-    .pipe(V.FieldExcept(["revision"])),
+  purpose: Reason.annotateKey({
+    description: "What the trait aims to achieve or protect, and why that matters."
+  }).pipe(V.FieldExcept(["revision"])),
   /** Instructions for an agent to gather context without editing files before the trait is checked. */
   prelude: S.String.check(isNonBlankPattern)
     .annotateKey({

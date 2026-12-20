@@ -3,11 +3,11 @@ import { Tool, Toolkit } from "effect/ai"
 import { Digest } from "effect/crypto"
 import { ChildProcessSpawner } from "effect/process"
 
-import { DismissalReason } from "../Assessment/DismissalReason.ts"
 import * as AssessmentStore from "../AssessmentStore.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as Input from "../Input/index.ts"
 import * as Report from "../Report/index.ts"
+import { Reason } from "../schema/Reason.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import type * as Hash from "../util/Digest.ts"
@@ -34,7 +34,7 @@ const RejectionReason = S.Literals([
 export const Dismiss = Tool.make("dismiss", {
   description:
     "Mark verified false positives from the latest evaluate report as passing. Only submit findings with dismissible set to true. Give each ID once with concrete evidence. Returns accepted and rejected IDs with rejection reasons keyed by ID. Resolve unreadable files before evaluating again. Never dismiss a fix or an uncertain finding.",
-  parameters: S.Struct({ dismissals: S.NonEmptyArray(S.Struct({ id: Report.FindingId, reason: DismissalReason })) }),
+  parameters: S.Struct({ dismissals: S.NonEmptyArray(S.Struct({ id: Report.FindingId, reason: Reason })) }),
   success: S.Struct({
     accepted: S.Array(Report.FindingId),
     rejected: S.Array(Report.FindingId),

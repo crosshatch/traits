@@ -4,6 +4,7 @@ import { Array, Context, Effect, FileSystem, HashMap, Layer, Path, pipe, Schema 
 import { Digest } from "effect/crypto"
 
 import * as Input from "../Input/index.ts"
+import { Reason } from "../schema/Reason.ts"
 import * as TraitsJournal from "../TraitsJournal/index.ts"
 import * as JsonString from "../util/JsonString.ts"
 import * as TempRepo from "./TempRepo.ts"
@@ -27,6 +28,14 @@ const document = (name: string, purpose = "Explain.") => ({
 })
 
 layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("TraitsJournal", (it) => {
+  it("requires nonblank evolution reasons of at most 2,000 characters", () => {
+    const valid = S.is(TraitsJournal.Evolution(Input.FilePin))
+    const entry = { before: [], after: [] }
+    assert.isTrue(valid({ ...entry, reason: String.repeat("x", 2_000) }))
+    assert.isFalse(valid({ ...entry, reason: String.repeat("x", 2_001) }))
+    assert.isFalse(valid({ ...entry, reason: "  " }))
+  })
+
   it.effect("reads fresh lineage and serializes concurrent appends", () =>
     Effect.gen(function* () {
       const { journal } = yield* setup()
@@ -37,7 +46,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("TraitsJournal"
         names,
         Effect.fnUntraced(function* (name) {
           const item = document(name)
-          yield* journal.append({ before: [], after: [item], reason: name })
+          yield* journal.append({ before: [], after: [item], reason: Reason.make(name) })
         }),
         { concurrency: "unbounded" }
       )
@@ -61,13 +70,13 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("TraitsJournal"
       const left = document("left")
       const right = document("right")
       const combined = document("combined")
-      yield* journal.append({ before: [original], after: [left], reason: "Left" })
+      yield* journal.append({ before: [original], after: [left], reason: Reason.make("Left") })
       const first = yield* read
       yield* write("")
-      yield* journal.append({ before: [original], after: [right], reason: "Right" })
+      yield* journal.append({ before: [original], after: [right], reason: Reason.make("Right") })
       const second = yield* read
       yield* write(`${second}${first}${second}`)
-      yield* journal.append({ before: [right, left], after: [combined], reason: "Merge" })
+      yield* journal.append({ before: [right, left], after: [combined], reason: Reason.make("Merge") })
       const forward = yield* journal.read
       const merged = yield* read
       const reversed = pipe(merged, String.trim, String.split("\n"), Array.reverse, Array.join("\n"))
@@ -105,7 +114,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("TraitsJournal"
       const b = yield* Input.pin(second)
       const expected = Array.sort([a.digest, b.digest], String.Order)
       for (const version of a.digest > b.digest ? [first, second] : [second, first]) {
-        yield* journal.append({ before: [original], after: [version], reason: version.content })
+        yield* journal.append({ before: [original], after: [version], reason: Reason.make(version.content) })
       }
       const lineage = yield* journal.read
       const pin = yield* Input.pin(original)
@@ -121,8 +130,8 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("TraitsJournal"
       const { journal, read } = yield* setup()
       const original = document("original")
       const renamed = document("renamed")
-      yield* journal.append({ before: [original], after: [renamed], reason: "Rename." })
-      yield* journal.append({ before: [renamed], after: [original], reason: "Restore." })
+      yield* journal.append({ before: [original], after: [renamed], reason: Reason.make("Rename.") })
+      yield* journal.append({ before: [renamed], after: [original], reason: Reason.make("Restore.") })
       const text = yield* read
       const lines = pipe(text, String.trim, String.split("\n"))
       const entries = yield* Effect.forEach(
@@ -153,7 +162,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("TraitsJournal"
     Effect.gen(function* () {
       const { journal, read, write } = yield* setup()
       const item = document("example")
-      yield* journal.append({ before: [], after: [item], reason: "Create." })
+      yield* journal.append({ before: [], after: [item], reason: Reason.make("Create.") })
       const text = yield* read
       const lineage = yield* journal.read
       const [id] = lineage.evolutions.keys()
@@ -201,7 +210,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("TraitsJournal"
       const { journal } = yield* setup()
       const original = document("example")
       const moved = { ...original, path: "moved.trait.md" }
-      yield* journal.append({ before: [original], after: [moved], reason: "Move." })
+      yield* journal.append({ before: [original], after: [moved], reason: Reason.make("Move.") })
       const lineage = yield* journal.read
       const before = yield* Input.pin(original)
       const after = yield* Input.pin(moved)

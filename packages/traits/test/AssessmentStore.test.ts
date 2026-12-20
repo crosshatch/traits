@@ -7,6 +7,7 @@ import { Digest as CryptoDigest } from "effect/crypto"
 import * as Assessment from "../Assessment/index.ts"
 import * as AssessmentStore from "../AssessmentStore.ts"
 import { Database } from "../Database/index.ts"
+import { Reason } from "../schema/Reason.ts"
 import { Threshold, defaultThreshold as threshold } from "../schema/Threshold.ts"
 import { WorkspacePath } from "../schema/WorkspacePath.ts"
 import { T } from "../Tables/index.ts"
@@ -33,7 +34,7 @@ const fixtures = Effect.gen(function* () {
   const fail = yield* S.decodeEffect(Assessment.Assessment)({
     segments: [{ scores: testScores(1, 0.9) }, { location: "1:2-2:3", scores: testScores(1, 0.4) }]
   })
-  const pinned = (location: Assessment.Dismissal["location"], reason = Assessment.DismissalReason.make("Encoded")) => ({
+  const pinned = (location: Assessment.Dismissal["location"], reason = Reason.make("Encoded")) => ({
     file: { path, digest },
     trait: example.file,
     value: { ...(location === undefined ? {} : { location }), reason }
@@ -203,7 +204,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
           { location: "1:1-1:4", scores: testScores(1, 0.1) }
         ]
       })
-      const reason = Assessment.DismissalReason.make("Only the longer range")
+      const reason = Reason.make("Only the longer range")
       yield* Effect.gen(function* () {
         const store = yield* AssessmentStore.AssessmentStore
         yield* store.record(target, [{ resolved: example, ...assessment, complete: true }])

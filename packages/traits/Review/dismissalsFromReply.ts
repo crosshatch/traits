@@ -1,9 +1,9 @@
 import { Array, Effect, Iterable, Record, Result, Schema as S, String } from "effect"
 
-import { DismissalReason } from "../Assessment/DismissalReason.ts"
 import type { Dismissal, PinnedAssessment } from "../Assessment/index.ts"
 import { decideBatched } from "../Decision/decideBatched.ts"
 import { type FindingId, type Violation, pinDismissal } from "../Report/index.ts"
+import { Reason } from "../schema/Reason.ts"
 import * as DismissalEvidenceDecision from "./DismissalEvidenceDecision.ts"
 import { DismissalExtractionError } from "./DismissalExtractionError.ts"
 
@@ -16,7 +16,7 @@ export const dismissalsFromReply = Effect.fn("Review.dismissalsFromReply")(funct
   const lines = Record.fromEntries(
     Array.map(String.split(reply, /\r?\n/u), (text, index) => [`line${index + 1}`, String.trim(text)] as const)
   )
-  const candidates = Record.filter(lines, S.is(DismissalReason))
+  const candidates = Record.filter(lines, S.is(Reason))
   if (Record.isEmptyRecord(candidates)) return yield* DismissalExtractionError.make({ reason: { _tag: "NoEvidence" } })
   const { outcomes } = yield* decideBatched({
     input: S.Record(S.String, S.String),

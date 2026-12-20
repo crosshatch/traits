@@ -2,14 +2,14 @@ import { Schema as S, Struct } from "effect"
 
 import { FilePin } from "../Input/FilePin.ts"
 import { GitCommitHash } from "../schema/GitCommitHash.ts"
-import { RevisionReason } from "../schema/RevisionReason.ts"
+import { Reason } from "../schema/Reason.ts"
 
 export type Evolution<T> = ReturnType<typeof Evolution<S.Schema<T>>>["Type"]
 export const Evolution = <T extends S.Top>(file: T) =>
   S.Struct({
     before: S.Array(file),
     after: S.Array(file),
-    reason: RevisionReason,
+    reason: Reason,
     gitHead: GitCommitHash.pipe(S.optionalKey)
   })
 

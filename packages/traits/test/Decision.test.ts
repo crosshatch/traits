@@ -9,6 +9,7 @@ import { collectBatches, decideBatched, streamBatches } from "../Decision/decide
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
 import { type Check, CheckProgress, trackPack } from "../Evaluation/CheckProgress.ts"
 import { decideCompliance } from "../Evaluation/Compliance/decideCompliance.ts"
+import { Reason } from "../schema/Reason.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
@@ -87,7 +88,7 @@ const layerModel = (requests: Array<Request>, maxQuestions = Infinity) =>
 const criteria = { compliant: null, violation: null, "not-applicable": null }
 
 const trait = (name: string) =>
-  Trait.Trait.make({ name: Trait.TraitName.make(name), assertion: "Holds.", purpose: "Testing." })
+  Trait.Trait.make({ name: Trait.TraitName.make(name), assertion: "Holds.", purpose: Reason.make("Testing.") })
 
 describe("decision spend", () => {
   it("distinguishes a free request from an unpriced request", () => {

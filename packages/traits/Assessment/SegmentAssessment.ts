@@ -3,8 +3,8 @@ import { Schema as S } from "effect"
 import { ComplianceProbabilities } from "../Evaluation/Compliance/ComplianceDecision.ts"
 import { PositionRangeFromString } from "../schema/PositionRange.ts"
 import { Probability } from "../schema/Probability.ts"
+import { Reason } from "../schema/Reason.ts"
 import { classify, type Threshold } from "../schema/Threshold.ts"
-import { DismissalReason } from "./DismissalReason.ts"
 
 export type SegmentScores = typeof SegmentScores.Type
 export const SegmentScores = S.Struct({
@@ -37,7 +37,7 @@ export const SegmentAssessment = S.Struct({
   /** Omitted when the segment covers the whole file. */
   location: PositionRangeFromString.pipe(S.optionalKey),
   /** The agent's explanation for accepting this segment despite its score. */
-  dismissed: DismissalReason.pipe(S.optionalKey)
+  dismissed: Reason.pipe(S.optionalKey)
 }).annotate({ description: "The model's probabilities for one segment, which may cover the whole file." })
 
 /** An uncertain subject takes precedence over the conditional assertion score. */

@@ -5,7 +5,7 @@ import * as GitRun from "../Git/GitRun.ts"
 import * as Input from "../Input/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
 import { GitCommitHash } from "../schema/GitCommitHash.ts"
-import { RevisionReason } from "../schema/RevisionReason.ts"
+import { Reason } from "../schema/Reason.ts"
 import * as Trait from "../Trait/index.ts"
 import { TraitsJournal } from "../TraitsJournal/index.ts"
 import * as AtomicFile from "../util/AtomicFile.ts"
@@ -16,7 +16,7 @@ export type Evolution = typeof Evolution.Type
 export const Evolution = S.Struct({
   before: S.Array(Trait.TraitName),
   after: S.Array(Trait.Trait),
-  reason: RevisionReason.annotateKey({
+  reason: Reason.annotateKey({
     description: "Why these traits are changing, including the intent of any split, merge or removal."
   })
 })

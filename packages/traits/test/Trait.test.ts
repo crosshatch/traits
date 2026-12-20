@@ -3,6 +3,7 @@ import { Effect, Schema as S } from "effect"
 import { Digest as CryptoDigest } from "effect/crypto"
 
 import { GlobPattern } from "../schema/GlobPatterns.ts"
+import { Reason } from "../schema/Reason.ts"
 import { RegexPattern } from "../schema/RegexPatterns.ts"
 import * as Trait from "../Trait/index.ts"
 import * as Digest from "../util/Digest.ts"
@@ -11,7 +12,7 @@ describe("trait variants", () => {
   it("projects only the trait fields each consumer needs", () => {
     const name = Trait.TraitName.make("example")
     const wording = { subject: "Callbacks", assertion: "Handle errors." }
-    const criteria = { ...wording, purpose: "Avoid silent failures." }
+    const criteria = { ...wording, purpose: Reason.make("Avoid silent failures.") }
     const frontmatter: Trait.TraitFrontmatter = {
       name,
       ...criteria,
@@ -41,7 +42,7 @@ layer(CryptoDigest.layerWebCrypto)("Digest.fromJson", (it) => {
   it.effect("hashes key-sorted JSON with two-space indentation while preserving array order and text whitespace", () =>
     Effect.gen(function* () {
       const hash = yield* Digest.fromJson(Trait.Trait)({
-        purpose: "keep  spaces",
+        purpose: Reason.make("keep  spaces"),
         name: Trait.TraitName.make("example"),
         path: [GlobPattern.make("b"), GlobPattern.make("a")]
       })

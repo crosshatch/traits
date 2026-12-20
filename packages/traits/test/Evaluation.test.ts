@@ -16,6 +16,7 @@ import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
 import * as GlobPatterns from "../schema/GlobPatterns.ts"
 import * as PositionRange from "../schema/PositionRange.ts"
+import { Reason } from "../schema/Reason.ts"
 import * as RegexPatterns from "../schema/RegexPatterns.ts"
 import { defaultThreshold as threshold, Threshold } from "../schema/Threshold.ts"
 import { WorkspacePath } from "../schema/WorkspacePath.ts"
@@ -35,7 +36,7 @@ import * as TestTrait from "./TestTrait.ts"
 const digest = String.repeat("a", 64)
 
 const { Assessed, Excluded, Incomplete } = Evaluation.TraitEvaluation.cases
-const Reason = Assessment.IncompleteAssessmentReason.cases
+const IncompleteReason = Assessment.IncompleteAssessmentReason.cases
 
 /** Validate the way the state and report are decoded, where an unknown key is an error. */
 const accepts = (schema: Parameters<typeof S.decodeUnknownExit>[0]) => {
@@ -199,7 +200,7 @@ describe("shared cutoff pair", () => {
       const dismissed = yield* score({ scores: testScores(1, 0.1), dismissed: "Fixture" })
       assert.deepEqual(Assessment.verdict(threshold, dismissed), {
         _tag: "Dismissed",
-        reason: Assessment.DismissalReason.make("Fixture")
+        reason: Reason.make("Fixture")
       })
       assert.isFalse(Assessment.violates(threshold)(dismissed))
       const unconditional = yield* score({ scores: testScores(1, 0.5) })
@@ -296,7 +297,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       const unfunded = yield* evaluate()
       assert.deepEqual<unknown>(
         unfunded.files[input.path]?.traits["traits/dynamic.md"],
-        Incomplete.make({ reason: Reason.AllowanceExhausted.make({}) })
+        Incomplete.make({ reason: IncompleteReason.AllowanceExhausted.make({}) })
       )
       assert.isEmpty(prompts)
       for (const round of [1, 2]) {
@@ -334,7 +335,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         assert.strictEqual(outcomes?.["traits/excluded.md"]?._tag, "Excluded")
         assert.deepEqual<unknown>(
           outcomes?.["traits/broken.md"],
-          Incomplete.make({ reason: Reason.PreludeFailed.make({ message: "Failed." }) })
+          Incomplete.make({ reason: IncompleteReason.PreludeFailed.make({ message: "Failed." }) })
         )
         assert.lengthOf(prompts, round * 2)
         assert.strictEqual(requests, round * 2)
@@ -408,7 +409,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       const first = yield* evaluate(1, unavailable)
       assert.deepEqual<unknown>(first.traits, [resolved, advisory])
       assert.deepEqual<unknown>(first.files["a.ts"]?.traits, {
-        "traits/example.md": Incomplete.make({ reason: Reason.UnknownError.make({}) })
+        "traits/example.md": Incomplete.make({ reason: IncompleteReason.UnknownError.make({}) })
       })
       assert.deepEqual<unknown>(first.files["b.ts"]?.traits, { "traits/example.md": Excluded.make({ by: "content" }) })
       assert.deepEqual<unknown>(first.files["c.md"], {
@@ -436,7 +437,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
 
       const exhausted = yield* evaluate(undefined, violating)
       assert.deepEqual<unknown>(exhausted.files["a.ts"]?.traits, {
-        "traits/example.md": Incomplete.make({ reason: Reason.AllowanceExhausted.make({}) })
+        "traits/example.md": Incomplete.make({ reason: IncompleteReason.AllowanceExhausted.make({}) })
       })
       const assessed = yield* evaluate(1, violating)
       const failed = {
@@ -528,7 +529,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
           assert.isDefined(report)
           const byId = Report.indexFindings(report, before)
           const candidates = Array.map(Array.fromIterable(byId.values()), (item) =>
-            Report.pinDismissal(item, Assessment.DismissalReason.make("Old evidence"))
+            Report.pinDismissal(item, Reason.make("Old evidence"))
           )
           const accepted = yield* Review.acceptDismissals(before.model, candidates, before)
           assert.isEmpty(accepted)
@@ -595,7 +596,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       const finding = original.segments[1]!
       const location = finding.location
       assert.isDefined(location)
-      const reason = Assessment.DismissalReason.make("Encoded value")
+      const reason = Reason.make("Encoded value")
       const candidates = Effect.fnUntraced(function* (snapshot: Evaluation.Evaluation) {
         const report = yield* Report.standalone(snapshot)
         assert.isDefined(report)
@@ -752,7 +753,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         }),
         Effect.provide(TestDatabase.noStore)
       )
-      const unassessed = { "traits/open.md": Incomplete.make({ reason: Reason.UnknownError.make({}) }) }
+      const unassessed = { "traits/open.md": Incomplete.make({ reason: IncompleteReason.UnknownError.make({}) }) }
       assert.deepEqual<unknown>(files["a.ts"]?.traits, unassessed)
       assert.deepEqual<unknown>(files["docs/.hidden.md"]?.traits, unassessed)
     })
@@ -964,11 +965,11 @@ describe("segment results", () => {
       assert.deepEqual<unknown>(Evaluation.fromSegmentResults([violated, inapplicable]), Assessed.make({ assessment }))
       assert.deepEqual<unknown>(
         Evaluation.fromSegmentResults([violated, SegmentResult.allowanceExhausted, unreadable]),
-        Incomplete.make({ reason: Reason.AllowanceExhausted.make({}), partial })
+        Incomplete.make({ reason: IncompleteReason.AllowanceExhausted.make({}), partial })
       )
       assert.deepEqual<unknown>(
         Evaluation.fromSegmentResults([]),
-        Incomplete.make({ reason: Reason.InvalidModelResponse.make({}) })
+        Incomplete.make({ reason: IncompleteReason.InvalidModelResponse.make({}) })
       )
     })
   )

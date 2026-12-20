@@ -1,12 +1,13 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Array, Effect, Exit, pipe, Schema as S, String } from "effect"
 
-import { DismissalReason, IncompleteAssessmentReason, SegmentAssessment } from "../Assessment/index.ts"
+import { IncompleteAssessmentReason, SegmentAssessment } from "../Assessment/index.ts"
 import { Evaluation } from "../EvaluationResult/Evaluation.ts"
 import * as Comparison from "../Report/Comparison.ts"
 import * as Finding from "../Report/Finding.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
+import { Reason } from "../schema/Reason.ts"
 import { defaultThreshold as threshold } from "../schema/Threshold.ts"
 import * as JsonString from "../util/JsonString.ts"
 import { testScores } from "./TestScores.ts"
@@ -154,7 +155,7 @@ describe("reporting", () => {
         Comparison.render(partial, "fix"),
         "Fixed: 0. Dismissed: 0. Remaining: 0. New: 0. Unverified: 1. Verification incomplete (1 unfinished check)."
       )
-      const evidence = DismissalReason.make("Encoded input")
+      const evidence = Reason.make("Encoded input")
       const after = yield* make({
         incomplete: [],
         guidance: {},
