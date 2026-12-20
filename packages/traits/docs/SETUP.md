@@ -335,7 +335,7 @@ the results so far.
 Declining pauses automatic prompts until you resume Traits or the MCP server
 restarts. Cached results remain available, and unfunded checks appear as
 incomplete. To resume, ask your agent to “resume Traits.” It calls
-`requestAllowance`, which reopens the form if funding is needed. You choose the
+`setAllowance`, which reopens the form if funding is needed. You choose the
 amount. If tokens are already available, the tool simply re-enables automatic
 prompts. You can also set a weekly limit directly with
 `npx traits allowance set --tokens 2m` (choose your own amount). The next

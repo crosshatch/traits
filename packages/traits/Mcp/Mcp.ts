@@ -8,7 +8,7 @@ import * as Evaluate from "./Evaluate.ts"
 import * as Evolve from "./Evolve.ts"
 import * as Findings from "./Findings.ts"
 import * as Inspect from "./Inspect.ts"
-import * as RequestAllowance from "./RequestAllowance.ts"
+import * as SetAllowance from "./SetAllowance.ts"
 
 type Services = Exclude<
   Tool.Requirements<
@@ -16,13 +16,13 @@ type Services = Exclude<
     | typeof Inspect.Inspect
     | typeof Dismiss.Dismiss
     | typeof Evolve.Evolve
-    | typeof RequestAllowance.RequestAllowance
+    | typeof SetAllowance.SetAllowance
   >,
   McpSchema.McpServerClient
 >
 
 export const layer = McpServer.toolkit(
-  Toolkit.merge(Evaluate.toolkit, Inspect.toolkit, Dismiss.toolkit, Evolve.toolkit, RequestAllowance.toolkit)
+  Toolkit.merge(Evaluate.toolkit, Inspect.toolkit, Dismiss.toolkit, Evolve.toolkit, SetAllowance.toolkit)
 ).pipe(
   Layer.provide(
     McpServer.middleware<{ readonly provides: Services }>()(
@@ -35,7 +35,7 @@ export const layer = McpServer.toolkit(
     ).layer
   ),
   Layer.provide(
-    Layer.mergeAll(Evaluate.layer, Inspect.layer, Dismiss.layer, Evolve.layer, RequestAllowance.layer).pipe(
+    Layer.mergeAll(Evaluate.layer, Inspect.layer, Dismiss.layer, Evolve.layer, SetAllowance.layer).pipe(
       Layer.provide([Findings.layer, AllowancePrompts.layer])
     )
   )

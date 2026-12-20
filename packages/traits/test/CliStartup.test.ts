@@ -97,6 +97,14 @@ describe("command startup", () => {
     })
   )
 
+  it.effect("confirms the weekly allowance with a formatted token count", () =>
+    Effect.gen(function* () {
+      const { lines, result } = yield* start(["allowance", "set", "--tokens=100m"], false)
+      assert.isTrue(Exit.isSuccess(result))
+      assert.deepEqual(Array.drop(lines, 1), ["Weekly allowance set to 100,000,000 tokens."])
+    })
+  )
+
   it("reads token counts with and without a suffix and rejects anything else", () => {
     const decode = S.decodeOption(AllowanceLimitFromString)
     const encode = S.encodeOption(AllowanceLimitFromString)

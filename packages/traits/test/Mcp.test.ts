@@ -524,7 +524,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         const { tools } = yield* client.listTools()
         assert.deepEqual(
           Array.map(tools, ({ name }) => name),
-          ["evaluate", "inspect", "dismiss", "evolve", "requestAllowance"]
+          ["evaluate", "inspect", "dismiss", "evolve", "setAllowance"]
         )
 
         const unconfigured = yield* client.callTool({ name: "evaluate", arguments: {} })
@@ -540,7 +540,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
 
         const allowance = Context.get(services, AllowanceStore.AllowanceStore)
         yield* allowance.set(undefined, Allowance.AllowanceLimit.make(1_000_000))
-        const resumed = yield* client.callTool({ name: "requestAllowance", arguments: {} })
+        const resumed = yield* client.callTool({ name: "setAllowance", arguments: {} })
         assert.deepEqual(resumed.structuredContent, { status: { _tag: "Available" } })
         const evaluated = yield* client.callTool({ name: "evaluate", arguments: {} })
         assert.isNotTrue(evaluated.isError)
