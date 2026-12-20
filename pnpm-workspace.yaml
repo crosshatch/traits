@@ -8,8 +8,8 @@ allowBuilds:
   workerd: true
 
 catalog:
-  "@alchemy.run/cloudflare": ^2.0.0-beta.85
-  "@alchemy.run/github": ^2.0.0-beta.85
+  "@alchemy.run/cloudflare": ^2.0.0-beta.88
+  "@alchemy.run/github": ^2.0.0-beta.88
   "@changesets/changelog-github": ^1.0.1
   "@changesets/cli": ^3.0.3
   "@effect/ai-openrouter": ^4.2.0
@@ -24,7 +24,7 @@ catalog:
   "@types/node": ^26.6.6
   "@types/react": ^19.3.0
   "@types/react-dom": ^19.3.0
-  alchemy: ^2.0.0-beta.85
+  alchemy: ^2.0.0-beta.88
   drizzle-kit: ^1.0.0-rc.5-ab785fc
   drizzle-orm: ^1.0.0-rc.5-ab785fc
   effect: ^4.2.0
