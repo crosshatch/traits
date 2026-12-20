@@ -75,12 +75,13 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
       readonly partial: Assessment.Assessment | undefined
     }> = []
     const target = { model, file }
-    const cached = yield* store.lookup(target, config.threshold)
-    for (const { resolved, matchesContent } of matched) {
-      if (!matchesContent(input.content)) {
-        evaluations[resolved.trait.name] = Excluded.make({ by: "content" })
-        continue
-      }
+    const applicable = Array.flatMap(matched, ({ resolved, matchesContent }) => {
+      if (matchesContent(input.content)) return [resolved]
+      evaluations[resolved.trait.name] = Excluded.make({ by: "content" })
+      return []
+    })
+    const cached = yield* store.lookup(target, config.threshold, applicable)
+    for (const resolved of applicable) {
       const saved = cached(resolved)
       if (saved?.complete === true) {
         evaluations[resolved.trait.name] = Assessed.make({ assessment: saved.assessment })
@@ -133,10 +134,15 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
           if (Result.isFailure(prepared)) {
             progress?.skip(count)
             const error = prepared.failure
-            if (error._tag === "SchemaError") return yield* error
+            if (
+              error._tag === "SchemaError" ||
+              error._tag === "DatabaseError" ||
+              (error._tag === "AllowanceError" && error.reason._tag !== "Exhausted")
+            )
+              return yield* error
             const reason =
-              error._tag === "BudgetExhausted"
-                ? IncompleteAssessmentReason.cases.BudgetExhausted.make({})
+              error._tag === "AllowanceError"
+                ? IncompleteAssessmentReason.cases.AllowanceExhausted.make({})
                 : IncompleteAssessmentReason.cases.PreludeFailed.make({
                     message:
                       error.cause?._tag === "PlatformError"

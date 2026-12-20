@@ -36,7 +36,7 @@ export const Dispute = Tool.make("dispute", {
   failure: S.ErrorInstance(),
   dependencies: [...services]
 })
-  .annotate(Tool.Title, "Dispute findings")
+  .annotate(Tool.Title, "Dispute Findings")
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, false)
 

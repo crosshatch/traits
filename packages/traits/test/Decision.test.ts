@@ -2,8 +2,9 @@ import { assert, describe, it } from "@effect/vitest"
 import { Array, Deferred, Effect, Layer, pipe, Record, Result, Schema as S, Stream, String } from "effect"
 import { AiError, Decision, DecisionModel } from "effect/ai"
 
-import * as DecisionSpend from "../Budget/DecisionSpend.ts"
-import * as Budget from "../Budget/index.ts"
+import * as DecisionSpend from "../Allowance/DecisionSpend.ts"
+import { AllowanceLimit } from "../Allowance/index.ts"
+import * as AllowanceStore from "../AllowanceStore/index.ts"
 import { collectBatches, decideBatched, streamBatches } from "../Decision/decideBatched.ts"
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
 import { type Check, CheckProgress, trackPack } from "../Evaluation/CheckProgress.ts"
@@ -12,6 +13,7 @@ import { TokenCounter } from "../Segmentation/TokenCounter.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import { chunksByWeight } from "../util/chunksByWeight.ts"
+import * as TempAllowance from "./TempAllowance.ts"
 
 const config = Layer.effect(
   TraitsConfig.CurrentTraitsConfig,
@@ -103,7 +105,7 @@ describe("decision batching", () => {
     assert.deepEqual(groups, [[3, 3], [3], [9], [1, 1], [1]])
   })
 
-  it.effect("skips empty batches and blocks unfunded requests until the budget is topped up", () =>
+  it.effect("skips empty batches and blocks unfunded requests until the allowance is topped up", () =>
     Effect.gen(function* () {
       const requests: Array<Request> = []
       const batch = {
@@ -116,13 +118,13 @@ describe("decision batching", () => {
       assert.deepEqual(empty, { outcomes: {}, spend: DecisionSpend.empty })
       const run = decideBatched(batch).pipe(Effect.provide(model))
       const failure = yield* Effect.flip(run)
-      assert.strictEqual(failure._tag, "BudgetExhausted")
+      assert.deepInclude(failure, { _tag: "AllowanceError", reason: { _tag: "Exhausted" } })
       assert.isEmpty(requests)
-      const budget = yield* Budget.CurrentBudget
-      yield* budget.add(1)
+      const allowance = yield* AllowanceStore.AllowanceStore
+      yield* allowance.set(undefined, AllowanceLimit.make(1))
       yield* run
       assert.lengthOf(requests, 1)
-    }).pipe(Effect.provide([Budget.layer(), config]))
+    }).pipe(Effect.provide([TempAllowance.layer(), config]))
   )
 
   it.effect("propagates a missing model without splitting the batch", () =>
@@ -152,18 +154,20 @@ describe("decision batching", () => {
       })
       assert.propertyVal(failure, "cause", cause)
       assert.strictEqual(calls, 1)
-    }).pipe(Effect.provide([Budget.layer(1), config]))
+      const spend = yield* AllowanceStore.AllowanceStore.use((allowance) => allowance.sessionSpend)
+      assert.deepEqual(spend, DecisionSpend.empty)
+    }).pipe(Effect.provide([TempAllowance.layer(1_000_000), config]))
   )
 
   it.effect("checks the latest spend before retrying a rejected batch", () =>
     Effect.gen(function* () {
-      const budget = yield* Budget.CurrentBudget
+      const allowance = yield* AllowanceStore.AllowanceStore
       let calls = 0
       const model = yield* DecisionModel.make({
         decide: Effect.fnUntraced(function* () {
           calls++
-          // A concurrent request consumes the remaining budget while this request is in flight.
-          yield* budget.charge({ ...DecisionSpend.empty, requests: 1, cost: 1 })
+          // A concurrent request consumes the remaining allowance while this request is in flight.
+          yield* allowance.record({ ...DecisionSpend.empty, requests: 1, inputTokens: 1_000_000 }).pipe(Effect.orDie)
           return yield* AiError.make({ module: "Test", method: "decide", reason: AiError.InvalidRequestError.make({}) })
         })
       })
@@ -173,9 +177,9 @@ describe("decision batching", () => {
         value: {},
         decisions: { a: question, b: question }
       }).pipe(Effect.provideService(DecisionModel.DecisionModel, model), Effect.flip)
-      assert.strictEqual(failure._tag, "BudgetExhausted")
+      assert.deepInclude(failure, { _tag: "AllowanceError", reason: { _tag: "Exhausted" } })
       assert.strictEqual(calls, 1)
-    }).pipe(Effect.provide([Budget.layer(1), config]))
+    }).pipe(Effect.provide([TempAllowance.layer(1_000_000), config]))
   )
 
   it.effect("asks each decision once, splitting by the question limit and halving rejected requests", () =>
@@ -213,8 +217,8 @@ describe("decision batching", () => {
       assert.strictEqual(spend.requests, 4)
       assert.strictEqual(spend.inputTokens, 40)
       assert.strictEqual(spend.outputTokens, 12)
-      const budget = yield* Budget.CurrentBudget
-      const total = yield* budget.spend
+      const allowance = yield* AllowanceStore.AllowanceStore
+      const total = yield* allowance.sessionSpend
       assert.deepEqual(total, spend)
       assert.deepEqual(
         Array.filter(names, (name) => {
@@ -223,7 +227,10 @@ describe("decision batching", () => {
         }),
         ["c"]
       )
-    }).pipe(Effect.provideService(TokenCounter, characterCounter), Effect.provide([Budget.layer(1), config]))
+    }).pipe(
+      Effect.provideService(TokenCounter, characterCounter),
+      Effect.provide([TempAllowance.layer(1_000_000), config])
+    )
   )
 
   it.effect("streams a faster batch before an earlier request completes", () =>
@@ -255,7 +262,7 @@ describe("decision batching", () => {
         Effect.provideService(DecisionPolicy, { ...policy, maxQuestions: 1 })
       )
       assert.deepEqual(batches, [["fast"], ["slow"]])
-    }).pipe(Effect.provide([Budget.layer(1), config]))
+    }).pipe(Effect.provide([TempAllowance.layer(1_000_000), config]))
   )
 
   it.effect("retires answered checks immediately and clears only outstanding checks on failure", () =>
@@ -339,6 +346,9 @@ describe("decision batching", () => {
         [[], ["beta"], [], []]
       )
       assert.deepEqual(Array.map(outcomes, Record.size), [3, 3, 3, 3])
-    }).pipe(Effect.provideService(TokenCounter, characterCounter), Effect.provide([Budget.layer(1), config]))
+    }).pipe(
+      Effect.provideService(TokenCounter, characterCounter),
+      Effect.provide([TempAllowance.layer(1_000_000), config])
+    )
   )
 })

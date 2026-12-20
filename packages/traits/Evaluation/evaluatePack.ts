@@ -39,8 +39,10 @@ export const evaluatePack = Effect.fn("Evaluation.evaluatePack")(function* (
         { concurrency: "unbounded" }
       )
     ),
+    Effect.catchReason("AllowanceError", "Exhausted", () =>
+      SegmentResult.allowanceExhausted.pipe(incomplete, Effect.succeed)
+    ),
     Effect.catchTags({
-      BudgetExhausted: () => SegmentResult.budgetExhausted.pipe(incomplete, Effect.succeed),
       AiError: ({ reason }) =>
         reason.pipe(IncompleteAssessmentReason.fromAiReason, Result.fail, incomplete, Effect.succeed),
       DecisionModelError: (error) =>

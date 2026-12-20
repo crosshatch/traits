@@ -6,7 +6,6 @@ import { Digest as CryptoDigest } from "effect/crypto"
 
 import { Agent, AgentError } from "../Agent/Agent.ts"
 import * as Assessment from "../Assessment/index.ts"
-import * as Budget from "../Budget/index.ts"
 import * as After from "../Cli/commands/evaluate/After.ts"
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
 import { type Check, CheckProgress } from "../Evaluation/CheckProgress.ts"
@@ -27,6 +26,7 @@ import * as Trait from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as Digest from "../util/Digest.ts"
 import * as JsonString from "../util/JsonString.ts"
+import * as TempAllowance from "./TempAllowance.ts"
 import * as TempRepo from "./TempRepo.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 import * as TestTrait from "./TestTrait.ts"
@@ -68,13 +68,13 @@ describe("evaluation results", () => {
     const assessment = { segments: [{ applicability: 1, adherence: 0.4 }] }
     assert.isTrue(valid({ _tag: "Excluded", by: "content" }))
     assert.isTrue(valid({ _tag: "Assessed", assessment }))
-    assert.isTrue(valid({ _tag: "Incomplete", reason: { _tag: "BudgetExhausted" } }))
+    assert.isTrue(valid({ _tag: "Incomplete", reason: { _tag: "AllowanceExhausted" } }))
     assert.isTrue(valid({ _tag: "Incomplete", reason: { _tag: "ModelTimeout" }, partial: assessment }))
     assert.isFalse(valid({}))
     assert.isFalse(valid({ by: "path" }))
     assert.isFalse(valid({ _tag: "Assessed", assessment: { segments: [] } }))
     assert.isFalse(valid({ _tag: "Assessed", ...assessment }))
-    assert.isFalse(valid({ _tag: "Incomplete", reason: "Budget exhausted." }))
+    assert.isFalse(valid({ _tag: "Incomplete", reason: "Allowance exhausted." }))
   })
 
   it("checks disputes against the evaluation threshold for complete and partial assessments", () => {
@@ -82,7 +82,7 @@ describe("evaluation results", () => {
     const assessment = { segments: [{ applicability: 1, adherence: 0.5, disputed: "Evidence" }] }
     for (const example of [
       { _tag: "Assessed", assessment },
-      { _tag: "Incomplete", reason: { _tag: "BudgetExhausted" }, partial: assessment }
+      { _tag: "Incomplete", reason: { _tag: "AllowanceExhausted" }, partial: assessment }
     ]) {
       const run = { model: "openai/example", traits: [], files: { "file.ts": { digest, traits: { example } } } }
       assert.isTrue(valid({ ...run, threshold: [0.6, 0.7] }))
@@ -241,7 +241,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
           }),
           Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
           Effect.provide([
-            Budget.layer(amount),
+            TempAllowance.layer(amount),
             Layer.effect(
               DecisionModel.DecisionModel,
               DecisionModel.make({
@@ -275,7 +275,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       const unfunded = yield* evaluate()
       assert.deepEqual<unknown>(
         unfunded.files[input.path]?.traits.dynamic,
-        Incomplete.make({ reason: Reason.BudgetExhausted.make({}) })
+        Incomplete.make({ reason: Reason.AllowanceExhausted.make({}) })
       )
       assert.isEmpty(prompts)
       for (const round of [1, 2]) {
@@ -284,7 +284,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         let total = 0
         let done = 0
         let skipped = 0
-        const { files } = yield* evaluate(1).pipe(
+        const { files } = yield* evaluate(1_000_000).pipe(
           Effect.provideService(CheckProgress, {
             planned: (count) => {
               total = count
@@ -361,12 +361,16 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         },
         usage: { inputTokens: 1, outputTokens: 0 }
       })
-      const evaluate = (budget: number | undefined, answer: typeof unavailable | typeof violating, settings = config) =>
+      const evaluate = (
+        allowance: number | undefined,
+        answer: typeof unavailable | typeof violating,
+        settings = config
+      ) =>
         Evaluation.evaluate().pipe(
           Effect.provideService(Agent, { run: () => Effect.die("Unexpected agent call") }),
           Effect.provideService(TraitsConfig.CurrentTraitsConfig, settings),
           Effect.provide([
-            Budget.layer(budget),
+            TempAllowance.layer(allowance),
             DefaultSegmenter.layer,
             Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({ decide: () => answer }))
           ]),
@@ -409,7 +413,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
 
       const exhausted = yield* evaluate(undefined, violating)
       assert.deepEqual<unknown>(exhausted.files["a.ts"]?.traits, {
-        example: Incomplete.make({ reason: Reason.BudgetExhausted.make({}) })
+        example: Incomplete.make({ reason: Reason.AllowanceExhausted.make({}) })
       })
       const assessed = yield* evaluate(1, violating)
       const violated = yield* S.decodeEffect(Assessment.Assessment)({
@@ -432,7 +436,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
 
       const snapshot = Array.map(["a.ts", "c.md", "unselected.ts"], (path) => ({ path, ...row }))
       yield* TestDatabase.seed(snapshot).pipe(Effect.provide(state))
-      const second = yield* evaluate(0, unavailable, { ...config, concurrency: 4 })
+      const second = yield* evaluate(undefined, unavailable, { ...config, concurrency: 4 })
       const stored = yield* pipe(failed, S.decodeEffect(Assessment.Assessment))
       assert.deepEqual<unknown>(second.files["a.ts"]?.traits, {
         example: Assessed.make({ assessment: stored })
@@ -444,12 +448,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
 
       for (const decision of ["openai/other", "openrouter/example"] as const) {
         const settings = yield* S.decodeEffect(TraitsConfig.TraitsConfig)({ models: { decision } })
-        const changed = yield* evaluate(0, unavailable, settings)
+        const changed = yield* evaluate(undefined, unavailable, settings)
         assert.notDeepEqual(changed.model, assessed.model)
         assert.strictEqual(changed.files["a.ts"]?.traits.example?._tag, "Incomplete")
       }
       const revised = yield* pipe([0.7, 0.8] as const, S.decodeEffect(Threshold))
-      const rescored = yield* evaluate(0, unavailable, {
+      const rescored = yield* evaluate(undefined, unavailable, {
         ...config,
         threshold: revised
       })
@@ -527,7 +531,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
             read: () => Effect.succeed(source)
           }),
           Layer.succeedContext(state),
-          Budget.layer(amount),
+          TempAllowance.layer(amount),
           Layer.effect(
             DecisionModel.DecisionModel,
             DecisionModel.make({
@@ -578,19 +582,19 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         assessment: { segments: Array.map(file.assessment.segments, (item) => ({ ...item, adherence: 1 })) }
       }
       yield* TestDatabase.seed([newer]).pipe(Effect.provide(state))
-      const superseding = yield* verify.pipe(provide(0))
+      const superseding = yield* verify.pipe(provide())
       assert.isEmpty(superseding.accepted)
       const preserved = yield* saved
       assert.deepEqual(preserved, [newer])
       yield* TestDatabase.seed([file]).pipe(Effect.provide(state))
       const moved = { ...resolved, file: { ...resolved.file, path: "moved.trait.md" } }
-      const stale = yield* review(before, { ...before, traits: [moved] }).pipe(provide(0))
+      const stale = yield* review(before, { ...before, traits: [moved] }).pipe(provide())
       assert.isEmpty(stale.accepted)
       const unchanged = yield* saved
       assert.deepEqual(unchanged, [file])
-      const verified = yield* verify.pipe(provide(0))
+      const verified = yield* verify.pipe(provide())
       assert.deepEqual(verified.accepted, disputes)
-      const cached = yield* Evaluation.evaluate().pipe(provide(0))
+      const cached = yield* Evaluation.evaluate().pipe(provide())
       assert.deepEqual(verified.evaluation, cached)
       assert.deepEqual(questions, [2])
       const updated = yield* assessment
@@ -609,22 +613,22 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
             traits: {
               example: {
                 _tag: "Incomplete",
-                reason: { _tag: "BudgetExhausted" },
+                reason: { _tag: "AllowanceExhausted" },
                 partial: { segments: [segment] }
               }
             }
           }
         }
       })
-      const repeated = yield* review(cached, cached).pipe(provide(0))
+      const repeated = yield* review(cached, cached).pipe(provide())
       assert.isEmpty(repeated.accepted)
-      const superseded = yield* review(partial, cached).pipe(provide(0))
+      const superseded = yield* review(partial, cached).pipe(provide())
       assert.isEmpty(superseded.accepted)
       assert.deepEqual(superseded.evaluation.files, cached.files)
       yield* TestDatabase.seed([]).pipe(Effect.provide(state))
       const dynamic = yield* TestTrait.resolve({ ...trait, prelude: "Find callers." })
       for (const snapshot of [partial, before, { ...before, traits: [dynamic] }]) {
-        const confirmed = yield* review(snapshot, snapshot).pipe(provide(0))
+        const confirmed = yield* review(snapshot, snapshot).pipe(provide())
         assert.isEmpty(confirmed.accepted)
         assert.deepEqual(confirmed.evaluation, snapshot)
       }
@@ -637,11 +641,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       const resumed = yield* Evaluation.evaluate().pipe(provide(1))
       assert.deepEqual(questions, [2, 1])
       assert.deepEqual(resumed.files, before.files)
-      const changed = yield* verify.pipe(provide(0, { ...input, content: "ac" }))
+      const changed = yield* verify.pipe(provide(undefined, { ...input, content: "ac" }))
       assert.isEmpty(changed.accepted)
       assert.strictEqual(changed.evaluation.files[input.path]?.traits[trait.name]?._tag, "Incomplete")
       const revised = yield* TestTrait.resolve({ ...trait, assertion: "Revised" })
-      const refreshed = yield* verify.pipe(provide(0, input, revised))
+      const refreshed = yield* verify.pipe(provide(undefined, input, revised))
       assert.isEmpty(refreshed.accepted)
       assert.strictEqual(refreshed.evaluation.files[input.path]?.traits[trait.name]?._tag, "Incomplete")
     })
@@ -665,7 +669,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         Effect.provideService(Agent, { run: () => Effect.die("Unexpected agent call") }),
         Effect.provide(TestDatabase.noStore),
         Effect.provide([
-          Budget.layer(),
+          TempAllowance.layer(),
           DefaultSegmenter.layer,
           Layer.effect(
             DecisionModel.DecisionModel,
@@ -693,7 +697,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         Effect.provideService(Agent, { run: () => Effect.die("Unexpected agent call") }),
         Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
         Effect.provide([
-          Budget.layer(1),
+          TempAllowance.layer(1_000_000),
           DefaultSegmenter.layer,
           Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({ decide: () => unavailable }))
         ]),
@@ -731,7 +735,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         Effect.provideService(Agent, { run: () => Effect.die("Unexpected agent call") }),
         Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
         Effect.provide([
-          Budget.layer(1),
+          TempAllowance.layer(1_000_000),
           DefaultSegmenter.layer,
           Layer.effect(
             DecisionModel.DecisionModel,
@@ -792,7 +796,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
           Effect.provideService(DecisionPolicy, { ...policy, maxPackSegments: 1 }),
           Effect.provideService(Segmenter, { segment: () => Stream.fromIterable(segments) }),
           Effect.provide([
-            Budget.layer(1),
+            TempAllowance.layer(1_000_000),
             Layer.effect(
               DecisionModel.DecisionModel,
               DecisionModel.make({
@@ -885,8 +889,8 @@ describe("segment results", () => {
       )
       assert.deepEqual<unknown>(Evaluation.fromSegmentResults([violated, inapplicable]), Assessed.make({ assessment }))
       assert.deepEqual<unknown>(
-        Evaluation.fromSegmentResults([violated, SegmentResult.budgetExhausted, unreadable]),
-        Incomplete.make({ reason: Reason.BudgetExhausted.make({}), partial })
+        Evaluation.fromSegmentResults([violated, SegmentResult.allowanceExhausted, unreadable]),
+        Incomplete.make({ reason: Reason.AllowanceExhausted.make({}), partial })
       )
       assert.deepEqual<unknown>(
         Evaluation.fromSegmentResults([]),

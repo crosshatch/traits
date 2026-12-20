@@ -1,6 +1,6 @@
 import { Array, Effect, Record, Schema as S } from "effect"
 
-import type { DecisionSpend } from "../../Budget/DecisionSpend.ts"
+import type { DecisionSpend } from "../../Allowance/DecisionSpend.ts"
 import { collectBatches, streamBatches } from "../../Decision/decideBatched.ts"
 import { PositionRange } from "../../schema/PositionRange.ts"
 import { WorkspacePath } from "../../schema/WorkspacePath.ts"

@@ -8,7 +8,7 @@ import * as Comparison from "../../../Report/Comparison.ts"
 import * as Report from "../../../Report/index.ts"
 import * as Review from "../../../Review/index.ts"
 import { sameDecisionModel, type DecisionModel } from "../../../TraitsConfig/index.ts"
-import { formatCount } from "../../../util/formatCount.ts"
+import * as Format from "../../../util/Format.ts"
 import * as Display from "../../Display.ts"
 import * as Progress from "../../Progress.ts"
 import { IncompleteEvaluation } from "./IncompleteEvaluation.ts"
@@ -29,12 +29,12 @@ export const run = Effect.fn("Cli.evaluate.after")(function* (
   if (count === 0) return { evaluation: before, report, deferredDisputes: undefined, definitions: undefined }
   const agent = yield* Agent
   const prompt = yield* Review.toPrompt(numbered, mode)
-  const violationCount = formatCount(count, "violation")
+  const violationCount = Format.pluralize(count, "violation")
   if (mode === "fix") yield* Display.diagnostic(Display.styleStderr("bold", "Source fixes"))
   yield* Display.diagnostic(
     mode === "confirm"
       ? `Checking ${violationCount} for false positives…`
-      : `Running fix agent for ${violationCount} across ${formatCount(files, "file")}…`,
+      : `Running fix agent for ${violationCount} across ${Format.pluralize(files, "file")}…`,
     true
   )
   const reply = yield* agent.run({

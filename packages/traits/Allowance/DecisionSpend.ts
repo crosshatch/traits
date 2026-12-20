@@ -1,5 +1,6 @@
 import type { DecisionModel } from "effect/ai"
 
+import * as Format from "../util/Format.ts"
 import * as Usd from "../util/Usd.ts"
 
 /** What the requests behind a set of decisions consumed. */
@@ -26,6 +27,39 @@ export const add = (a: DecisionSpend, b: DecisionSpend): DecisionSpend => ({
   unpricedRequests: a.unpricedRequests + b.unpricedRequests
 })
 
+const nanodollars = 1_000_000_000
+
+/** The spend columns of a usage row, or their sums over several rows. */
+export interface Usage {
+  /** Input tokens reported by the provider. */
+  readonly input: number
+  /** Output tokens reported by the provider. */
+  readonly output: number
+  /** Nanodollars. */
+  readonly cost: number
+  /** Number of requests for which the provider omitted the price. */
+  readonly unpriced: number
+}
+
+export const fromUsage = (usage: (Usage & { readonly requests: number }) | undefined): DecisionSpend =>
+  usage === undefined
+    ? empty
+    : {
+        requests: usage.requests,
+        inputTokens: usage.input,
+        outputTokens: usage.output,
+        cost: usage.cost / nanodollars,
+        unpricedRequests: usage.unpriced
+      }
+
+export const toUsage = ({ inputTokens, outputTokens, cost, unpricedRequests }: DecisionSpend) =>
+  ({
+    input: inputTokens,
+    output: outputTokens,
+    cost: Math.round(cost * nanodollars),
+    unpriced: unpricedRequests
+  }) satisfies Usage
+
 export const fromResponse = ({ usage, metadata }: DecisionModel.DecideSettledResponse<{}>): DecisionSpend => {
   const cost = metadata.openrouter?.cost
   return {
@@ -37,8 +71,6 @@ export const fromResponse = ({ usage, metadata }: DecisionModel.DecideSettledRes
   }
 }
 
-const tokens = new Intl.NumberFormat("en-US")
-
 export const render = (
   { inputTokens, outputTokens, cost, requests, unpricedRequests }: DecisionSpend,
   verbose = false
@@ -48,6 +80,6 @@ export const render = (
       ? "cost unavailable"
       : `${Usd.format(cost)}${unpricedRequests > 0 ? " (partial)" : ""}`
   const total = inputTokens + outputTokens
-  const breakdown = verbose ? ` (${tokens.format(inputTokens)} in · ${tokens.format(outputTokens)} out)` : ""
-  return `${tokens.format(total)} ${total === 1 ? "token" : "tokens"}${breakdown} · ${price}`
+  const breakdown = verbose ? ` (${Format.count(inputTokens)} in · ${Format.count(outputTokens)} out)` : ""
+  return `${Format.pluralize(total, "token")}${breakdown} · ${price}`
 }

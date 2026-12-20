@@ -53,7 +53,7 @@ mode.
   disputes without repeating compliance checks. Custom commands must enforce
   read-only access themselves.
 - `traits evaluate --fix-violations` allows edits and verifies them using the
-  remaining evaluation budget. The CLI shows counts before editing and lists
+  remaining evaluation allowance. The CLI shows counts before editing and lists
   remaining violations, unfinished checks and inconclusive findings in the
   outcomes table after verification. Add `--verbose` to see the initial report
   and full inconclusive details.
@@ -62,7 +62,7 @@ mode.
   examples grouped by trait. For uncertain applicability it can clarify the
   subject. For uncertain adherence it can clarify the assertion. Each changed
   trait needs a reason. Traits validates each proposal, records the change in
-  `traits.journal` and reruns evaluation with the remaining budget. A clearer
+  `traits.journal` and reruns evaluation with the remaining allowance. A clearer
   trait can reveal a violation.
 
 Combine both flags to fix source files first, then refine traits using the
@@ -80,11 +80,11 @@ number of passes including the first, for example
 `--loop`, the selected fixes run once.
 
 Each pass runs only the selected fixes, in the same order, using the previous
-verification results. All passes share one evaluation budget. The loop stops
+verification results. All passes share one evaluation allowance. The loop stops
 when no selected fix applies, the evaluation is unchanged, checks are
-incomplete, the budget runs out, an error occurs or the pass limit is reached.
-Remaining violations still give exit code 1. Inconclusive findings alone still
-give 0.
+incomplete, the allowance runs out, an error occurs or the pass limit is
+reached. Remaining violations still give exit code 1. Inconclusive findings
+alone still give 0.
 
 The violation review agent receives the report grouped by file. Only violations
 from completed assessments without preludes receive an `id`, numbered from 1
@@ -140,8 +140,8 @@ For each finding, the model selects a line that explicitly disputes it or
 selects none. Traits requires a probability above 50% for a selected line and
 rejects conflicting IDs and reused lines.
 
-Extraction shares the evaluation budget and may batch large reports. If the
-budget runs out before extraction or the response is invalid, Traits saves no
+Extraction shares the evaluation allowance and may batch large reports. If the
+allowance runs out before extraction or the response is invalid, Traits saves no
 new disputes and reports an incomplete run. A successful edit with empty stdout
 skips extraction.
 
@@ -187,7 +187,7 @@ change behind the same provider alias goes undetected.
 
 Threshold changes reuse saved probabilities without calling the model. Traits
 applies a dispute only while the same segment would still violate the trait.
-Changing the budget or concurrency preserves saved scores and disputes.
+Changing the allowance or concurrency preserves saved scores and disputes.
 
 Even an edit elsewhere in the same file invalidates the dispute. Changed files
-and traits are checked normally using the remaining budget.
+and traits are checked normally using the remaining allowance.

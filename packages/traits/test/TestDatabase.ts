@@ -4,17 +4,13 @@ import { Array, Effect, FileSystem, Layer, Schema as S } from "effect"
 import * as Assessment from "../Assessment/index.ts"
 import * as AssessmentStore from "../AssessmentStore.ts"
 import * as Database from "../Database/index.ts"
-import { GitRoot } from "../Git/GitRoot.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
 import { T } from "../Tables/index.ts"
 import * as SegmentRow from "../Tables/SegmentRow.ts"
 import { DecisionModelFromString } from "../TraitsConfig/ModelConfig.ts"
 
 export const layerAt = (directory: string) =>
-  Database.layer.pipe(
-    Layer.provide(Layer.succeed(GitRoot, { root: directory, main: undefined })),
-    Layer.provide(NodeServices.layer)
-  )
+  Layer.effect(Database.Database, Database.openAt(directory)).pipe(Layer.provide(NodeServices.layer))
 
 export const lockAt = (directory: string) => ProjectLock.layer.pipe(Layer.provideMerge(layerAt(directory)))
 

@@ -1,7 +1,7 @@
 import { Array } from "effect"
 
 import type { Dispute } from "../Assessment/Dispute.ts"
-import { formatCount } from "../util/formatCount.ts"
+import * as Format from "../util/Format.ts"
 import * as Finding from "./Finding.ts"
 import { counts, type Report } from "./Report.ts"
 
@@ -58,5 +58,5 @@ export const render = (result: Comparison, mode: "confirm" | "fix"): string => {
   const message = `Fixed: ${fixed}. Disputed: ${disputed}. Remaining: ${remaining}. New: ${result.new}. Unverified: ${unverified}.`
   return incomplete === 0
     ? message
-    : `${message} Verification incomplete (${formatCount(incomplete, "unfinished check")}).`
+    : `${message} Verification incomplete (${Format.pluralize(incomplete, "unfinished check")}).`
 }

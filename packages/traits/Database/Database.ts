@@ -8,6 +8,7 @@ import { GitRoot } from "../Git/GitRoot.ts"
 import { relations, T } from "../Tables/index.ts"
 import { copyAssessments } from "./copyAssessments.ts"
 import { DatabaseError, DatabaseErrorReason } from "./DatabaseError.ts"
+import * as Prune from "./Prune.ts"
 
 export class Database extends Context.Service<
   Database,
@@ -27,11 +28,10 @@ export const attempt = <A, E, R>(operation: Effect.Effect<A, E, R>) =>
 export const transaction = <A, E, R>(operation: Effect.Effect<A, E, R>) =>
   Database.use((db) => operation.pipe(db.$client.withTransaction, attempt))
 
-export const layer = Effect.gen(function* () {
+const open = Effect.fnUntraced(function* (directory: string) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const { root, main } = yield* GitRoot
-  const file = path.join(root, filename)
+  const file = path.join(directory, filename)
   const stat = yield* fs.lstat(file).pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined))
   if (stat !== undefined && stat.type !== "File")
     return yield* DatabaseError.make({ reason: DatabaseErrorReason.cases.NotRegularFile.make({ path: file }) })
@@ -63,16 +63,34 @@ export const layer = Effect.gen(function* () {
         }).then((migration) => migration.apply()),
       catch: (cause) => DatabaseError.make({ reason: DatabaseErrorReason.cases.SchemaInitialization.make({ cause }) })
     })
+    yield* Prune.run(db)
   }).pipe(client.withTransaction)
-  const shared = main === undefined ? root : yield* fs.realPath(main).pipe(Effect.orElseSucceed(() => root))
-  if (stat === undefined && shared !== root) {
-    yield* copyAssessments(path.join(shared, filename)).pipe(Effect.provideService(SqliteClient.SqliteClient, client))
+  return { db, created: stat === undefined }
+})
+
+const catchInitializationErrors = <A, E, R>(operation: Effect.Effect<A, E, R>) =>
+  Effect.catchIf(operation, S.is(DatabaseErrorReason.cases.FileSystem.fields.cause), (cause) =>
+    DatabaseError.make({ reason: DatabaseErrorReason.cases.FileSystem.make({ cause }) })
+  ).pipe(attempt)
+
+export const openAt = (directory: string) =>
+  open(directory).pipe(
+    Effect.map(({ db }) => db),
+    catchInitializationErrors
+  )
+
+export const layer = Effect.gen(function* () {
+  const { root, main } = yield* GitRoot
+  const { db, created } = yield* open(root)
+  if (created && main !== undefined && main !== root) {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const shared = yield* fs.realPath(main).pipe(Effect.orElseSucceed(() => root))
+    if (shared !== root) {
+      yield* copyAssessments(path.join(shared, filename)).pipe(
+        Effect.provideService(SqliteClient.SqliteClient, db.$client)
+      )
+    }
   }
   return db
-}).pipe(
-  Effect.catchTag(["PlatformError", "BadArgument"], (cause) =>
-    DatabaseError.make({ reason: DatabaseErrorReason.cases.FileSystem.make({ cause }) })
-  ),
-  attempt,
-  Layer.effect(Database)
-)
+}).pipe(catchInitializationErrors, Layer.effect(Database))

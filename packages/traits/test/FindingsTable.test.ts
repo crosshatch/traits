@@ -86,13 +86,13 @@ describe("findings table", () => {
     assert.strictEqual(Table.render([], display), "")
     const message = Table.render(
       [
-        { status: "incomplete", row: { trait: "example", path: "a.ts" }, details: ["Budget exhausted."] },
+        { status: "incomplete", row: { trait: "example", path: "a.ts" }, details: ["Allowance exhausted."] },
         { status: "inconclusive", row: { trait: "sample", path: "b.ts" } }
       ],
       display
     )
     assert.include(message, "\u001B[33mincomplete")
     assert.include(message, "\u001B[33minconclusive")
-    assert.include(message, "example\n      Budget exhausted.\n")
+    assert.include(message, "example\n      Allowance exhausted.\n")
   })
 })

@@ -3,13 +3,14 @@ import { Array, Duration, Effect, Layer, pipe, String, Runtime, Schema as S } fr
 import { AiError, DecisionModel } from "effect/ai"
 import { CliError } from "effect/cli"
 
-import * as Budget from "../Budget/index.ts"
+import * as Allowance from "../Allowance/index.ts"
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
 import { Evaluation } from "../EvaluationResult/Evaluation.ts"
 import * as Report from "../Report/index.ts"
 import { DisputeExtractionErrorReason } from "../Review/DisputeExtractionError.ts"
 import * as Review from "../Review/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
+import * as TempAllowance from "./TempAllowance.ts"
 
 const config = Layer.effect(
   TraitsConfig.CurrentTraitsConfig,
@@ -38,9 +39,9 @@ const findings = Effect.gen(function* () {
   return (count: number) =>
     Report.withFindingIds({ ...report, files: Array.take(report.files, count) }, evaluation).byId
 })
-const noExtraction = (amount = 1) =>
+const noExtraction = (amount?: number) =>
   Layer.merge(
-    Budget.layer(amount),
+    TempAllowance.layer(amount),
     Layer.effect(
       DecisionModel.DecisionModel,
       DecisionModel.make({
@@ -80,14 +81,14 @@ describe("dispute extraction", () => {
           assert.strictEqual(error.reason.description, reason.description)
         }
       }
-    }).pipe(Effect.provide([Budget.layer(1), config]))
+    }).pipe(Effect.provide([TempAllowance.layer(1_000_000), config]))
   )
 
   it.effect("skips extraction without eligible findings", () =>
     Effect.gen(function* () {
       const skipped = yield* Review.disputesFromReply(new Map(), "#1 is a false positive.")
       assert.isEmpty(skipped)
-    }).pipe(Effect.provide([noExtraction(), config]))
+    }).pipe(Effect.provide([noExtraction(1), config]))
   )
 
   it.effect("rejects oversized requests before calling the model", () =>
@@ -102,17 +103,18 @@ describe("dispute extraction", () => {
         _tag: "DisputeExtractionError",
         reason: DisputeExtractionErrorReason.cases.ReplyTooLarge.make({})
       })
-    }).pipe(Effect.provide([noExtraction(), config]))
+    }).pipe(Effect.provide([noExtraction(1), config]))
   )
 
-  it.effect("leaves findings unchanged when extraction has no budget", () =>
+  it.effect("leaves findings unchanged when extraction has no allowance", () =>
     Effect.gen(function* () {
       const source = (yield* findings)(1)
       const result = yield* Review.disputesFromReply(source, "#1 is a false positive. Encoded value.").pipe(Effect.flip)
-      assert.instanceOf(result, Budget.BudgetExhausted)
+      assert.instanceOf(result, Allowance.AllowanceError)
+      assert.strictEqual(result.reason._tag, "Exhausted")
       assert.strictEqual(Runtime.getErrorExitCode(result), 2)
-      assert.strictEqual(CliError.getUserMessage(result), "The evaluation budget was exhausted.")
-    }).pipe(Effect.provide([noExtraction(0), config]))
+      assert.strictEqual(CliError.getUserMessage(result), "The decision model allowance was exhausted.")
+    }).pipe(Effect.provide([noExtraction(), config]))
   )
 
   it.effect("distinguishes cross-references from conflicting dispute targets", () =>
@@ -132,7 +134,7 @@ describe("dispute extraction", () => {
       }
     }).pipe(
       Effect.provide([
-        Budget.layer(1),
+        TempAllowance.layer(1_000_000),
         config,
         Layer.effect(
           DecisionModel.DecisionModel,
@@ -181,6 +183,6 @@ describe("dispute extraction", () => {
       const uncertain = yield* review(0.5)
       assert.lengthOf(uncertain, 1)
       assert.strictEqual(uncertain[0]?.file.path, "file.ts")
-    }).pipe(Effect.provide([Budget.layer(1), config]))
+    }).pipe(Effect.provide([TempAllowance.layer(1_000_000), config]))
   )
 })

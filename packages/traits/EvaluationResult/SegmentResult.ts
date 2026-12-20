@@ -8,7 +8,9 @@ export type SegmentResult = Result.Result<SegmentAssessment, IncompleteAssessmen
 /** The model gave no answer that can be read. */
 export const invalid: SegmentResult = Result.fail(IncompleteAssessmentReason.cases.InvalidModelResponse.make({}))
 
-/** Nothing was asked, because the budget had run out. */
-export const budgetExhausted: SegmentResult = Result.fail(IncompleteAssessmentReason.cases.BudgetExhausted.make({}))
+/** Nothing was asked, because the allowance had run out. */
+export const allowanceExhausted: SegmentResult = Result.fail(
+  IncompleteAssessmentReason.cases.AllowanceExhausted.make({})
+)
 
 export const unavailable: SegmentResult = Result.fail(IncompleteAssessmentReason.cases.ModelUnavailable.make({}))

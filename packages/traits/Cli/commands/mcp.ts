@@ -2,7 +2,7 @@ import { Effect, Layer, Logger } from "effect"
 import { McpProtocol, McpServer } from "effect/ai"
 import { Command } from "effect/cli"
 
-import * as Budget from "../../Budget/index.ts"
+import * as AllowanceStore from "../../AllowanceStore/index.ts"
 import * as Mcp from "../../Mcp/index.ts"
 import PackageJson from "../../package.json" with { type: "json" }
 import * as EnvFile from "../EnvFile.ts"
@@ -21,7 +21,7 @@ export const mcp = Command.make("mcp", { dotenv }).pipe(
             name: "traits",
             version: PackageJson.version,
             protocols: [McpProtocol.v2025_11_25, McpProtocol.v2025_06_18],
-            registrations: Mcp.layer.pipe(Layer.provide(Budget.layer())),
+            registrations: Mcp.layer.pipe(Layer.provide(AllowanceStore.layer)),
             instructions
           })
         ),

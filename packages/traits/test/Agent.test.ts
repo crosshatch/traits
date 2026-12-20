@@ -8,6 +8,7 @@ import { CliError } from "effect/cli"
 import * as Agent from "../Agent/Agent.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
+import * as TraitsSession from "../TraitsSession.ts"
 
 const prompt = "Find 'callers'.\n$(echo literal)"
 const run = Effect.fnUntraced(
@@ -21,6 +22,7 @@ const run = Effect.fnUntraced(
     })
     return yield* Agent.Agent.use((service) => service.run({ permission: "read", prompt })).pipe(
       Effect.provide(Agent.layer),
+      Effect.provideService(TraitsSession.TraitsSession, { id: "parent-run", inherited: false }),
       Effect.provideService(GitRoot, { root, main: root }),
       Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
       Effect.result
@@ -31,6 +33,18 @@ const run = Effect.fnUntraced(
 )
 
 describe("agent process", () => {
+  it.effect("passes the current Traits session to the child process", () =>
+    Effect.gen(function* () {
+      const result = yield* run({
+        command: process.execPath,
+        args: ["-e", "console.log(process.env.TRAITS_SESSION_ID)"],
+        read: []
+      })
+      assert.strictEqual(result._tag, "Success")
+      if (result._tag === "Success") assert.strictEqual(result.success, "parent-run")
+    })
+  )
+
   it.effect("reads stdin in the project root and keeps diagnostics out of the reply", () =>
     Effect.gen(function* () {
       const messages: Array<string> = []

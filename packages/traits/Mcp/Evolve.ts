@@ -27,7 +27,7 @@ export const Evolve = Tool.make("evolve", {
   failure: S.ErrorInstance(),
   dependencies: [...services]
 })
-  .annotate(Tool.Title, "Evolve traits")
+  .annotate(Tool.Title, "Evolve Traits")
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, true)
 

@@ -4,15 +4,16 @@ import { Digest } from "effect/crypto"
 import { HttpClient } from "effect/http"
 import { ChildProcessSpawner } from "effect/process"
 
+import * as AllowanceStore from "../AllowanceStore/index.ts"
 import * as AssessmentStore from "../AssessmentStore.ts"
-import { CurrentBudget } from "../Budget/index.ts"
 import * as Evaluation from "../Evaluation/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as Report from "../Report/index.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
 import * as TraitsNodeServices from "../TraitsNodeServices.ts"
+import * as TraitsSession from "../TraitsSession.ts"
+import { AllowancePrompts } from "./AllowancePrompts.ts"
 import { Findings } from "./Findings.ts"
-import { withBudget } from "./withBudget.ts"
 
 export type EvaluateResult = typeof EvaluateResult.Type
 export const EvaluateResult = S.Struct({
@@ -31,14 +32,15 @@ export const services = [
   ChildProcessSpawner.ChildProcessSpawner,
   Digest.Digest,
   HttpClient.HttpClient,
-  CurrentBudget,
+  AllowanceStore.AllowanceStore,
+  TraitsSession.TraitsSession,
   Segmenter
 ] as const
 
 export const Evaluate = Tool.make("evaluate", {
   description: String.stripMargin(`
   | Call this tool whenever a project file or directory changes, or a command runs that may have changed one, including your own fixes. If unsure whether anything changed, call it.
-  | Checks files against traits, the project's conventions. Results are cached per file except for traits with preludes, which gather fresh evidence on each evaluation. It takes no arguments. The first check that needs a prelude or a model request asks the user for a session budget. When more work needs funding, the user is asked to top it off. If they decline a top-off, unfunded checks are reported as incomplete.
+  | Checks files against traits, the project's conventions. Results are cached per file except for traits with preludes, which gather fresh evidence on each evaluation. It takes no arguments. The first check that needs a prelude or a model request asks the user for a weekly token allowance shared across worktrees. When more work needs funding, the user is asked to top it off. If they decline either prompt, unfunded checks are incomplete and automatic prompts stop for this server session. Keep evaluating for cached results. Tell the user they can ask to resume Traits. Never call requestAllowance unless they explicitly ask.
   | Returns { report }, with report omitted when there are no violations, incomplete checks or inconclusive matches. It lists each file's violations and incomplete checks, plus guidance for each violated trait.
   | report.inconclusive groups uncertain scores by trait. Each group lists every inconclusive segment in evaluation order in its segments array. Check the source against the subject for reason "applicability" or the assertion for "adherence". If the wording is ambiguous, propose a trait revision with concrete examples. Never fix source or dispute based on these matches alone.
   | Adherence is the probability that the assertion holds given that the subject applies. Violations fall below the lower cutoff. Verify them before editing. Incomplete checks are informational: never edit on their basis. The next call retries incomplete checks. For RateLimitError, wait retryAfterSeconds when provided. If the provider rejected the input or schema, address the cause before retrying. If any remain when you report your work, tell the user which and why.
@@ -58,9 +60,14 @@ export const toolkit = Toolkit.make(Evaluate)
 export const layer = toolkit.toLayer(
   Effect.gen(function* () {
     const findings = yield* Findings
+    const prompts = yield* AllowancePrompts
     return {
       evaluate: Effect.fn("Mcp.evaluate")(function* () {
-        const evaluation = yield* Evaluation.evaluateFromFs().pipe(withBudget)
+        const client = yield* McpSchema.McpServerClient
+        const assertAvailable = prompts.ensureAvailable.pipe(Effect.provideService(McpSchema.McpServerClient, client))
+        const evaluation = yield* Evaluation.evaluateFromFs().pipe(
+          Effect.updateService(AllowanceStore.AllowanceStore, (allowance) => ({ ...allowance, assertAvailable }))
+        )
         const report = findings.publish(evaluation)
         return report === undefined ? {} : { report }
       }, Effect.provide(TraitsNodeServices.layer))

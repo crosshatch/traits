@@ -3,7 +3,7 @@ import { Array, Console, Effect, Record } from "effect"
 import type { Dispute } from "../../../Assessment/Dispute.ts"
 import * as IncompleteAssessmentReason from "../../../Assessment/IncompleteAssessmentReason.ts"
 import * as Report from "../../../Report/index.ts"
-import { formatCount } from "../../../util/formatCount.ts"
+import * as Format from "../../../util/Format.ts"
 import * as Display from "../../Display.ts"
 import * as FindingsTable from "../../FindingsTable.ts"
 
@@ -37,7 +37,7 @@ export const printReport = Effect.fnUntraced(function* (
       }
       const details: Array<string> = []
       if (segment === group.segments[0]) {
-        details.push(`${formatCount(group.segments.length, "segment")} in [${group.range[0]}, ${group.range[1]})`)
+        details.push(`${Format.pluralize(group.segments.length, "segment")} in [${group.range[0]}, ${group.range[1]})`)
         if (group.subject !== undefined) details.push(`Subject: ${group.subject}`)
         if (group.assertion !== undefined) details.push(`Assertion: ${group.assertion}`)
       }
@@ -53,10 +53,10 @@ export const printReport = Effect.fnUntraced(function* (
   const summaryLines: Array<string> = []
   if (summarize && report !== undefined && Report.hasViolations(report)) {
     const { violations, files } = Report.counts(report)
-    summaryLines.push(`${formatCount(violations, "violation")} across ${formatCount(files, "file")}`)
+    summaryLines.push(`${Format.pluralize(violations, "violation")} across ${Format.pluralize(files, "file")}`)
   }
   if (!verbose && segments > 0) {
-    summaryLines.push(`${formatCount(segments, "inconclusive finding")}.`)
+    summaryLines.push(`${Format.pluralize(segments, "inconclusive finding")}.`)
   }
   if (summaryLines.length > 0) yield* Display.log(Array.join(summaryLines, "\n"), summarize)
   return FindingsTable.renderDefinitions(rows, display)

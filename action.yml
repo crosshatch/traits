@@ -1,9 +1,10 @@
 name: Evaluate Traits
 description: Check a repository against its traits and reuse completed decisions across runs.
 inputs:
-  budget:
+  allowance:
     description:
-      Maximum decision spend per run, in USD. In-flight requests may exceed this amount. Agent costs are separate.
+      Decision model tokens per run, including input and output, such as 2m. In-flight requests may exceed the limit.
+      Agent costs are separate.
     required: true
   openrouter-api-key:
     description: OpenRouter credential for evaluation or optional OpenCode review.
@@ -51,7 +52,7 @@ runs:
       id: evaluate
       shell: bash
       env:
-        BUDGET: ${{ inputs.budget }}
+        ALLOWANCE: ${{ inputs.allowance }}
         CONFIRM: ${{ inputs.confirm }}
         AGENT_MODEL: ${{ inputs.agent-model }}
         OPENROUTER_API_KEY: ${{ inputs.openrouter-api-key || env.OPENROUTER_API_KEY }}

@@ -1,8 +1,10 @@
 import { Array, Effect, Record, type Schema as S, Stream } from "effect"
 import { type AiError, Decision, DecisionModel } from "effect/ai"
 
-import * as DecisionSpend from "../Budget/DecisionSpend.ts"
-import { type BudgetExhausted, CurrentBudget } from "../Budget/index.ts"
+import * as DecisionSpend from "../Allowance/DecisionSpend.ts"
+import type { AllowanceError } from "../Allowance/index.ts"
+import * as AllowanceStore from "../AllowanceStore/index.ts"
+import type { DatabaseError } from "../Database/index.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
 import { TelemetryConstants } from "../Telemetry/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
@@ -32,42 +34,14 @@ export const streamBatches = <Input extends S.Constraint, D extends Decisions, E
   options: DecideBatchedOptions<Input, D, E>
 ) =>
   Effect.gen(function* () {
-    const budget = yield* CurrentBudget
+    const allowance = yield* AllowanceStore.AllowanceStore
     const policy = yield* DecisionPolicy
     const counter = yield* TokenCounter
     const config = yield* CurrentTraitsConfig
     const model = yield* DecisionModel.DecisionModel
 
-    const ask = (
-      entries: ReadonlyArray<Entry<D>>
-    ): Stream.Stream<Batch<D>, BudgetExhausted | DecisionModelError | AiError.AiError, Input["EncodingServices"]> => {
-      if (!Array.isReadonlyArrayNonEmpty(entries)) return Stream.empty
-      // Recheck at dispatch, including when an invalid request is split and retried.
-      return budget.check.pipe(
-        Effect.andThen(() =>
-          model.decideSettled(Decision.make({ input: options.input, decisions: Record.fromEntries(entries) }), {
-            input: options.value
-          })
-        ),
-        retryRateLimited,
-        Effect.map((response) => ({
-          outcomes: response.outcomes,
-          spend: DecisionSpend.fromResponse(response)
-        })),
-        Effect.tap(({ spend }) => budget.charge(spend)),
-        Stream.fromEffect,
-        Stream.catchTag("AiError", (error) => {
-          const rejected = DecisionModelError.fromAiError(error, config.models.decision)
-          if (rejected !== undefined) return Stream.fail(rejected)
-          if (error.reason._tag !== "InvalidRequestError" || entries.length === 1) return Stream.fail(error)
-          const halves = Array.splitAt(entries, Math.ceil(entries.length / 2))
-          return Stream.fromIterable(halves).pipe(Stream.flatMap(ask, { concurrency: "unbounded" }))
-        })
-      )
-    }
-
-    // Avoid tokenizing unfunded work. An empty batch requires no budget.
-    if (!Record.isEmptyRecord(options.decisions)) yield* budget.check
+    // Avoid tokenizing unfunded work. An empty batch requires no allowance.
+    if (!Record.isEmptyRecord(options.decisions)) yield* allowance.assertAvailable
     const inputTokens = yield* JsonString.stringifyUnknownEffect(options.value).pipe(Effect.map(counter.count))
     const weighed = yield* Effect.forEach(
       Record.keys(options.decisions),
@@ -92,6 +66,37 @@ export const streamBatches = <Input extends S.Constraint, D extends Decisions, E
       }),
       Array.map((item) => item.entry)
     )
+
+    const ask = (
+      entries: ReadonlyArray<Entry<D>>
+    ): Stream.Stream<
+      Batch<D>,
+      AllowanceError | DatabaseError | DecisionModelError | AiError.AiError,
+      Input["EncodingServices"]
+    > => {
+      if (!Array.isReadonlyArrayNonEmpty(entries)) return Stream.empty
+      const decisions = Record.fromEntries(entries)
+      return Effect.gen(function* () {
+        yield* allowance.assertAvailable
+        const response = yield* model.decideSettled(Decision.make({ input: options.input, decisions }), {
+          input: options.value
+        })
+        const spend = DecisionSpend.fromResponse(response)
+        yield* allowance.record(spend)
+        return { outcomes: response.outcomes, spend }
+      }).pipe(
+        retryRateLimited,
+        Stream.fromEffect,
+        Stream.catchTag("AiError", (error) => {
+          const rejected = DecisionModelError.fromAiError(error, config.models.decision)
+          if (rejected !== undefined) return Stream.fail(rejected)
+          if (error.reason._tag !== "InvalidRequestError" || entries.length === 1) return Stream.fail(error)
+          const halves = Array.splitAt(entries, Math.ceil(entries.length / 2))
+          return Stream.fromIterable(halves).pipe(Stream.flatMap(ask, { concurrency: "unbounded" }))
+        })
+      )
+    }
+
     return Stream.fromIterable(groups).pipe(Stream.flatMap(ask, { concurrency: "unbounded" }))
   }).pipe(Stream.unwrap)
 

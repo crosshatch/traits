@@ -42,7 +42,8 @@ export class AssessmentStore extends Context.Service<
     /** Finds what the model has saved for a file at its current version, read under the threshold. */
     readonly lookup: (
       target: AssessmentTarget,
-      threshold: Threshold
+      threshold: Threshold,
+      traits: ReadonlyArray<ResolvedTrait>
     ) => Effect.Effect<(resolved: ResolvedTrait) => SavedAssessment | undefined, Database.DatabaseError>
     /** Saves newly assessed segments of a file, replacing whatever was saved at the same locations. */
     readonly record: (
@@ -105,10 +106,20 @@ export const layer = Effect.gen(function* () {
     })
 
   return AssessmentStore.of({
-    lookup: Effect.fn("AssessmentStore.lookup")(function* ({ model, file: { path, digest } }, threshold) {
+    lookup: Effect.fn("AssessmentStore.lookup")(function* ({ model, file: { path, digest } }, threshold, traits) {
+      const pins = Array.flatMap(traits, ({ file, trait }) =>
+        trait.prelude === undefined ? [[file.path, file.digest]] : []
+      )
+      if (pins.length === 0) return () => undefined
       const rows = yield* db.query.assessments
         .findMany({
-          where: { path, fileDigest: digest, by: model },
+          where: {
+            path,
+            fileDigest: digest,
+            by: model,
+            RAW: (row) => sql`(${row.traitPath}, ${row.traitDigest}) IN ${pins}`
+          },
+          columns: { traitPath: true, traitDigest: true, complete: true },
           with: { segments: { orderBy: { startLine: "asc", startColumn: "asc" } } }
         })
         .pipe(Database.attempt)
@@ -155,7 +166,7 @@ export const layer = Effect.gen(function* () {
             if (row === undefined) return
             for (const segment of segments) {
               const columns = SegmentRow.fromAssessment(segment)
-              yield* db
+              const [previous] = yield* db
                 .delete(T.segments)
                 .where(
                   and(
@@ -166,7 +177,15 @@ export const layer = Effect.gen(function* () {
                     sql`${T.segments.endColumn} IS ${columns.endColumn}`
                   )
                 )
-              yield* db.insert(T.segments).values({ assessment: row.id, ...columns })
+                .returning()
+              const saved = previous && SegmentRow.toAssessment(previous)
+              const disputed =
+                saved?.disputed !== undefined &&
+                saved.applicability === segment.applicability &&
+                saved.adherence === segment.adherence
+                  ? saved.disputed
+                  : columns.disputed
+              yield* db.insert(T.segments).values({ assessment: row.id, ...columns, disputed })
             }
           }),
           { discard: true, concurrency: 1 }

@@ -3,10 +3,20 @@ import { stripVTControlCharacters } from "node:util"
 import { assert, describe, it } from "@effect/vitest"
 import { Array, String } from "effect"
 
-import * as DecisionSpend from "../Budget/DecisionSpend.ts"
+import * as DecisionSpend from "../Allowance/DecisionSpend.ts"
 import * as Display from "../Cli/Display.ts"
 import * as Progress from "../Cli/Progress.ts"
 import { Offset } from "../schema/Offset.ts"
+import * as Format from "../util/Format.ts"
+
+describe("count formatting", () => {
+  it("groups digits with or without a noun and pluralizes counts other than one", () => {
+    assert.strictEqual(Format.count(500_000), "500,000")
+    assert.strictEqual(Format.pluralize(0, "token"), "0 tokens")
+    assert.strictEqual(Format.pluralize(1, "token"), "1 token")
+    assert.strictEqual(Format.pluralize(2_000, "file"), "2,000 files")
+  })
+})
 
 describe("agent progress", () => {
   it("advances the spinner and keeps long waits readable", () => {

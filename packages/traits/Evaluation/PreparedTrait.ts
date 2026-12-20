@@ -1,7 +1,7 @@
 import { Effect, String } from "effect"
 
 import { Agent } from "../Agent/Agent.ts"
-import { CurrentBudget } from "../Budget/index.ts"
+import * as AllowanceStore from "../AllowanceStore/index.ts"
 import type { Input } from "../Input/index.ts"
 import type { Trait } from "../Trait/index.ts"
 import * as JsonString from "../util/JsonString.ts"
@@ -16,8 +16,8 @@ export const make = Effect.fn("PreparedTrait.make")(function* (trait: Trait, inp
   if (trait.prelude === undefined) {
     return { trait }
   }
-  const budget = yield* CurrentBudget
-  yield* budget.check
+  const allowance = yield* AllowanceStore.AllowanceStore
+  yield* allowance.assertAvailable
   const agent = yield* Agent
   const path = yield* JsonString.stringifyUnknownEffect(input.path)
   const prompt = String.stripMargin(`

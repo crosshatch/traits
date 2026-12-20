@@ -21,7 +21,7 @@ failure message. Other traits can still run.
 
 Set `agent` in `traits.json` to an installed preset such as `"claude"` or
 `"codex"`, or configure a custom command. Agent usage is billed separately from
-the decision model budget.
+the decision model allowance.
 
 Traits runs the command from the project root with its read arguments. Use a
 trusted command and restrict its tools to read access. The command receives the

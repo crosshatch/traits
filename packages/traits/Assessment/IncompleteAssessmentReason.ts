@@ -1,12 +1,12 @@
 import { Duration, Match, Schema as S } from "effect"
 import type { AiError } from "effect/ai"
 
-import { formatCount } from "../util/formatCount.ts"
+import * as Format from "../util/Format.ts"
 
 /** Operational causes identified locally, without requesting an explanation from the model. */
 export type IncompleteAssessmentReason = typeof IncompleteAssessmentReason.Type
 export const IncompleteAssessmentReason = S.TaggedUnion({
-  BudgetExhausted: {},
+  AllowanceExhausted: {},
   ModelUnavailable: {},
   ModelTimeout: {},
   InvalidModelResponse: {},
@@ -43,13 +43,13 @@ export const render = (reason: IncompleteAssessmentReason): string =>
     Match.tag("ModelUnavailable", "UnknownError", () => "The decision model is unavailable."),
     Match.tag("InvalidModelResponse", "InvalidResponseError", () => "The decision model returned an invalid response."),
     Match.tagsExhaustive({
-      BudgetExhausted: () => "The evaluation budget was exhausted.",
+      AllowanceExhausted: () => "The decision model allowance was exhausted.",
       NetworkError: () => "The request to the decision model failed. Check the network connection and provider URL.",
       InternalProviderError: () => "The decision model's provider encountered an internal error. Try again later.",
       RateLimitError: ({ retryAfterSeconds }) =>
         retryAfterSeconds === undefined
           ? "The decision model's provider is limiting the rate of requests. Lower concurrency in traits.json if this persists."
-          : `The decision model's provider rate-limited the request. Retry in ${formatCount(retryAfterSeconds, "second")}.`,
+          : `The decision model's provider rate-limited the request. Retry in ${Format.pluralize(retryAfterSeconds, "second")}.`,
       ContentPolicyError: () => "The provider rejected the request under its content policy.",
       InvalidUserInputError: () => "The provider rejected the input. Check the file and trait before retrying.",
       UnsupportedSchemaError: () => "The decision model does not support the requested response schema.",

@@ -52,7 +52,7 @@ describe("reporting", () => {
         guidance: {}
       })
       const unfinished = yield* make({
-        files: [{ path: "file.ts", incomplete: [{ trait: "example", reason: { _tag: "BudgetExhausted" } }] }],
+        files: [{ path: "file.ts", incomplete: [{ trait: "example", reason: { _tag: "AllowanceExhausted" } }] }],
         guidance: {}
       })
       const fixed = { reported: 1, fixed: 1, disputed: 0, remaining: 0, new: 0, unverified: 0, incomplete: 0 }
@@ -239,9 +239,19 @@ describe("reporting", () => {
     })
   )
 
+  it.effect("does not treat model timeouts as unfunded checks", () =>
+    Effect.gen(function* () {
+      const report = yield* S.decodeEffect(Report.Report)({
+        files: [{ path: "a.ts", incomplete: [{ trait: "example", reason: { _tag: "ModelTimeout" } }] }],
+        guidance: {}
+      })
+      assert.isFalse(Report.hasUnfundedChecks(report))
+    })
+  )
+
   it.effect("explains incomplete checks to users and agents and keeps the findings made before they stopped", () =>
     Effect.gen(function* () {
-      const reason = IncompleteAssessmentReason.cases.BudgetExhausted.make({})
+      const reason = IncompleteAssessmentReason.cases.AllowanceExhausted.make({})
       const run = yield* pipe(
         {
           model: "openai/example",
@@ -266,6 +276,7 @@ describe("reporting", () => {
       const report = Report.fromEvaluation(run)
       assert.isDefined(report)
       assert.isTrue(Report.hasIncomplete(report))
+      assert.isTrue(Report.hasUnfundedChecks(report))
       assert.deepEqual<unknown>(report.files, [
         { path: "a.ts", incomplete: [{ trait: "example", reason }] },
         {
@@ -276,12 +287,12 @@ describe("reporting", () => {
       ])
       assert.hasAllKeys(report.guidance, ["example"])
       const text = yield* Report.render(report)
-      assert.include(text, "a.ts  incomplete  example — The evaluation budget was exhausted.")
+      assert.include(text, "a.ts  incomplete  example — The decision model allowance was exhausted.")
       assert.include(text, "b.ts:2:5-3:1  violation  example")
       const prompt = yield* Review.toPrompt(Report.withFindingIds(report, run).report, "fix")
       assert.notInclude(prompt, '"id":')
-      assert.include(prompt, '"_tag": "BudgetExhausted"')
-      assert.notInclude(prompt, "The evaluation budget was exhausted.")
+      assert.include(prompt, '"_tag": "AllowanceExhausted"')
+      assert.notInclude(prompt, "The decision model allowance was exhausted.")
       assert.include(prompt, '"purpose": "Explain why."')
     })
   )

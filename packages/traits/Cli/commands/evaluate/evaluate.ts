@@ -2,17 +2,18 @@ import { Console, Effect, Ref, Result, Runtime, Schema as S } from "effect"
 import { CliError, Command } from "effect/cli"
 
 import { AgentSpawned } from "../../../Agent/Agent.ts"
-import * as DecisionSpend from "../../../Budget/DecisionSpend.ts"
-import * as Budget from "../../../Budget/index.ts"
+import * as DecisionSpend from "../../../Allowance/DecisionSpend.ts"
+import * as AllowanceStore from "../../../AllowanceStore/index.ts"
 import * as Evaluation from "../../../Evaluation/index.ts"
 import * as Refinement from "../../../Refinement.ts"
 import * as Comparison from "../../../Report/Comparison.ts"
 import * as Report from "../../../Report/index.ts"
 import * as TraitsNodeServices from "../../../TraitsNodeServices.ts"
-import { formatCount } from "../../../util/formatCount.ts"
+import * as Format from "../../../util/Format.ts"
+import * as AllowanceSetup from "../../AllowanceSetup.ts"
 import * as Display from "../../Display.ts"
 import * as EnvFile from "../../EnvFile.ts"
-import { after, base, budget, dotenv, fixInconclusives, fixViolations, loop, verbose } from "../../Flags.ts"
+import { after, allowance, base, dotenv, fixInconclusives, fixViolations, loop, verbose } from "../../Flags.ts"
 import * as Progress from "../../Progress.ts"
 import * as After from "./After.ts"
 import { IncompleteEvaluation } from "./IncompleteEvaluation.ts"
@@ -33,8 +34,8 @@ const sameEvaluation = S.toEquivalence(Evaluation.Evaluation)
 
 export const evaluate = Command.make("evaluate", {
   after,
+  allowance,
   base,
-  budget,
   dotenv,
   fixInconclusives,
   fixViolations,
@@ -48,21 +49,14 @@ export const evaluate = Command.make("evaluate", {
   Command.withHandler(
     Effect.fn("Cli.Evaluate")(
       function* (args) {
-        if (args.after !== undefined && (args.fixViolations || args.fixInconclusives)) {
-          return yield* CliError.InvalidValue.make({
-            kind: "flag",
-            option: "after",
-            value: args.after,
-            expected: "confirm without fix flags"
-          })
-        }
-        if (args.loop !== undefined && !args.fixViolations && !args.fixInconclusives) {
-          return yield* LoopRequiresFix.make({})
-        }
-        let before = yield* Evaluation.evaluateFromFs().pipe(Progress.checks)
-        const initial = Report.fromEvaluation(before)
-        if (initial === undefined) return
-        let report: Report.Report = initial
+        let before: Evaluation.Evaluation
+        let report: Report.Report | undefined
+        do {
+          before = yield* Evaluation.evaluateFromFs().pipe(Progress.checks)
+          report = Report.fromEvaluation(before)
+          if (report === undefined) return
+        } while (Report.hasUnfundedChecks(report) && (yield* AllowanceSetup.raise))
+
         const fixSource = args.fixViolations && Report.hasViolations(report)
         const refine = args.fixInconclusives && report.inconclusive !== undefined
         const mode = args.fixViolations ? "fix" : args.after
@@ -109,7 +103,7 @@ export const evaluate = Command.make("evaluate", {
             } else if (sameEvaluation(before, verified)) {
               yield* Display.diagnostic("Stopping because the evaluation is unchanged.", true)
             } else {
-              yield* Budget.CurrentBudget.use((budget) => budget.check)
+              yield* AllowanceStore.AllowanceStore.use((allowance) => allowance.assertAvailable)
               const limit = args.loop === Infinity ? "" : ` of ${args.loop}`
               yield* Display.diagnostic(`Fix pass ${pass + 1}${limit}…`, true)
               before = verified
@@ -119,7 +113,7 @@ export const evaluate = Command.make("evaluate", {
           }
           if (added > 0) {
             yield* Display.diagnostic(
-              `Refinement revealed ${formatCount(added, "new violation")}. Run traits evaluate --fix-violations to address ${added === 1 ? "it" : "them"}.`,
+              `Refinement revealed ${Format.pluralize(added, "new violation")}. Run traits evaluate --fix-violations to address ${added === 1 ? "it" : "them"}.`,
               true
             )
           }
@@ -130,20 +124,40 @@ export const evaluate = Command.make("evaluate", {
       },
       Effect.scoped,
       (effect, { verbose }) =>
-        Effect.ensuring(
-          effect,
+        Effect.onExit(effect, () =>
           Effect.gen(function* () {
-            const budget = yield* Budget.CurrentBudget
-            const spend = yield* budget.spend
+            const allowance = yield* AllowanceStore.AllowanceStore
+            const spend = yield* allowance.sessionSpend
+            const status = yield* allowance.status
             const agentSpawned = yield* AgentSpawned
             const spawned = yield* Ref.get(agentSpawned)
-            const footer = DecisionSpend.render(spend, verbose) + (spawned ? " + unknown agent costs" : "")
+            const weekly =
+              status.limit === undefined
+                ? ""
+                : ` · ${Format.count(status.used)} of ${Format.pluralize(status.limit, "token")} used this week`
+            const footer = `${DecisionSpend.render(spend, verbose)}${spawned ? " + unknown agent costs" : ""}${weekly}`
             yield* Display.diagnostic(Display.styleStderr("dim", footer))
           })
         ),
-      (effect, { budget }) => Effect.provide(effect, Budget.layer(budget)),
       Effect.provide(TraitsNodeServices.layer),
-      (effect, { dotenv }) => Effect.provide(effect, EnvFile.layer({ dotenv }))
+      (effect, { dotenv }) => Effect.provide(effect, EnvFile.layer({ dotenv })),
+      (effect, args) =>
+        Effect.gen(function* () {
+          if (args.after !== undefined && (args.fixViolations || args.fixInconclusives)) {
+            return yield* CliError.InvalidValue.make({
+              kind: "flag",
+              option: "after",
+              value: args.after,
+              expected: "confirm without fix flags"
+            })
+          }
+          if (args.loop !== undefined && !args.fixViolations && !args.fixInconclusives) {
+            return yield* LoopRequiresFix.make({})
+          }
+          yield* AllowanceSetup.ensure(args.allowance)
+          return yield* effect
+        }),
+      Effect.provide(AllowanceStore.layer)
     )
   )
 )

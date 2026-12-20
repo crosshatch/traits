@@ -2,17 +2,23 @@ import { Effect, Layer, Semaphore } from "effect"
 import { type McpSchema, McpServer, type Tool, Toolkit } from "effect/ai"
 
 import * as ContextUtil from "../util/ContextUtil.ts"
+import * as AllowancePrompts from "./AllowancePrompts.ts"
 import * as Dispute from "./Dispute.ts"
 import * as Evaluate from "./Evaluate.ts"
 import * as Evolve from "./Evolve.ts"
 import * as Findings from "./Findings.ts"
+import * as RequestAllowance from "./RequestAllowance.ts"
 
 type Services = Exclude<
-  Tool.Requirements<typeof Evaluate.Evaluate | typeof Dispute.Dispute | typeof Evolve.Evolve>,
+  Tool.Requirements<
+    typeof Evaluate.Evaluate | typeof Dispute.Dispute | typeof Evolve.Evolve | typeof RequestAllowance.RequestAllowance
+  >,
   McpSchema.McpServerClient
 >
 
-export const layer = McpServer.toolkit(Toolkit.merge(Evaluate.toolkit, Dispute.toolkit, Evolve.toolkit)).pipe(
+export const layer = McpServer.toolkit(
+  Toolkit.merge(Evaluate.toolkit, Dispute.toolkit, Evolve.toolkit, RequestAllowance.toolkit)
+).pipe(
   Layer.provide(
     McpServer.middleware<{ readonly provides: Services }>()(
       Effect.gen(function* () {
@@ -23,5 +29,9 @@ export const layer = McpServer.toolkit(Toolkit.merge(Evaluate.toolkit, Dispute.t
       })
     ).layer
   ),
-  Layer.provide(Layer.mergeAll(Evaluate.layer, Dispute.layer, Evolve.layer).pipe(Layer.provide(Findings.layer)))
+  Layer.provide(
+    Layer.mergeAll(Evaluate.layer, Dispute.layer, Evolve.layer, RequestAllowance.layer).pipe(
+      Layer.provide([Findings.layer, AllowancePrompts.layer])
+    )
+  )
 )

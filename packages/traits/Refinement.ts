@@ -11,7 +11,7 @@ import * as PositionRange from "./schema/PositionRange.ts"
 import { RevisionReason } from "./schema/RevisionReason.ts"
 import * as Trait from "./Trait/index.ts"
 import * as Traits from "./Traits/index.ts"
-import { formatCount } from "./util/formatCount.ts"
+import * as Format from "./util/Format.ts"
 import * as JsonString from "./util/JsonString.ts"
 
 const Proposals = S.Array(
@@ -32,7 +32,7 @@ export const run = Effect.fn("Refinement.run")(function* (report: Report.Report,
   const evidence = yield* JsonString.stringifyUnknownEffect(groups)
   const count = Record.size(groups)
   yield* Display.diagnostic(Display.styleStderr("bold", "Trait refinement"))
-  yield* Display.diagnostic(`Refining ${formatCount(count, "trait")} with inconclusive findings…`, true)
+  yield* Display.diagnostic(`Refining ${Format.pluralize(count, "trait")} with inconclusive findings…`, true)
   const reply = yield* agent.run({
     permission: "read",
     verbose,
@@ -80,7 +80,7 @@ export const run = Effect.fn("Refinement.run")(function* (report: Report.Report,
     yield* Display.diagnostic("No traits revised.", true)
     return undefined
   }
-  yield* Display.diagnostic(`Verifying refinements (${formatCount(revised, "trait")} revised)…`, true)
+  yield* Display.diagnostic(`Verifying refinements (${Format.pluralize(revised, "trait")} revised)…`, true)
   const evaluation = yield* Evaluation.evaluateFromFs().pipe(Progress.checks)
   let resolved = 0
   let violations = 0

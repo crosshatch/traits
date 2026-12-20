@@ -51,38 +51,95 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
       const { target, other, changed, example, revised, dynamic, fail } = yield* fixtures
       yield* Effect.gen(function* () {
         const store = yield* AssessmentStore.AssessmentStore
-        assert.isUndefined((yield* store.lookup(target, threshold))(example))
+        assert.isUndefined((yield* store.lookup(target, threshold, [example]))(example))
         yield* store.record(target, [
           { resolved: example, update: { ...fail, complete: true } },
           { resolved: dynamic, update: { ...fail, complete: true } }
         ])
-        assert.deepEqual((yield* store.lookup(target, threshold))(example), { assessment: fail, complete: true })
-        assert.isUndefined((yield* store.lookup({ ...target, file: { path, digest: changed } }, threshold))(example))
-        assert.isUndefined((yield* store.lookup(target, threshold))(revised))
+        assert.deepEqual((yield* store.lookup(target, threshold, [example]))(example), {
+          assessment: fail,
+          complete: true
+        })
+        assert.isUndefined(
+          (yield* store.lookup({ ...target, file: { path, digest: changed } }, threshold, [example]))(example)
+        )
+        assert.isUndefined((yield* store.lookup(target, threshold, [revised]))(revised))
         const moved = { ...example, file: { ...example.file, path: "other/example.trait.md" } }
-        assert.isUndefined((yield* store.lookup(target, threshold))(moved))
-        assert.isUndefined((yield* store.lookup(target, threshold))(dynamic))
+        assert.isUndefined((yield* store.lookup(target, threshold, [moved]))(moved))
+        assert.isUndefined((yield* store.lookup(target, threshold, [dynamic]))(dynamic))
         assert.isUndefined(
           (yield* store.lookup(
             { ...target, file: { ...target.file, path: WorkspacePath.make("src/other.ts") } },
-            threshold
+            threshold,
+            [example]
           ))(example)
         )
-        assert.isUndefined((yield* store.lookup({ ...target, model: other }, threshold))(example))
+        assert.isUndefined((yield* store.lookup({ ...target, model: other }, threshold, [example]))(example))
         const rows = yield* TestDatabase.assessments
         assert.lengthOf(rows, 1)
 
         yield* store.record({ model: other, file: { path, digest: changed } }, [
           { resolved: revised, update: { ...fail, complete: true } }
         ])
-        assert.deepEqual((yield* store.lookup(target, threshold))(example), { assessment: fail, complete: true })
-        assert.deepEqual((yield* store.lookup({ model: other, file: { path, digest: changed } }, threshold))(revised), {
+        assert.deepEqual((yield* store.lookup(target, threshold, [example]))(example), {
           assessment: fail,
           complete: true
         })
+        assert.deepEqual(
+          (yield* store.lookup({ model: other, file: { path, digest: changed } }, threshold, [revised]))(revised),
+          {
+            assessment: fail,
+            complete: true
+          }
+        )
         const entries = yield* fs.readDirectory(root)
         assert.sameMembers(entries, ["traits.sqlite"])
       }).pipe(Effect.provide(TestDatabase.storeAt(root)))
+    })
+  )
+
+  it.effect("loads only the requested trait revisions for an unchanged file", () =>
+    Effect.gen(function* () {
+      const state = yield* TestDatabase.store
+      const { target, example, revised, fail } = yield* fixtures
+      yield* Effect.gen(function* () {
+        const store = yield* AssessmentStore.AssessmentStore
+        const update = { ...fail, complete: true }
+        yield* store.record(target, [
+          { resolved: example, update },
+          { resolved: revised, update }
+        ])
+        const moved = { ...example, file: { ...example.file, path: "other/example.trait.md" } }
+        const lookup = yield* store.lookup(target, threshold, [revised, moved])
+        assert.isUndefined(lookup(example))
+        assert.isUndefined(lookup(moved))
+        assert.deepEqual(lookup(revised), { assessment: fail, complete: true })
+      }).pipe(Effect.provide(state))
+    })
+  )
+
+  it.effect("keeps a dispute when a late evaluation reports the same scores", () =>
+    Effect.gen(function* () {
+      const state = yield* TestDatabase.store
+      const { pinned, target, example, fail } = yield* fixtures
+      yield* Effect.gen(function* () {
+        const store = yield* AssessmentStore.AssessmentStore
+        const segment = fail.segments[1]!
+        const entry = { resolved: example, update: { segments: [segment], complete: true } }
+        const dispute = pinned(segment.location)
+        yield* store.record(target, [entry])
+        yield* store.dispute(target.model, threshold, [dispute])
+        yield* store.record(target, [entry])
+        const saved = (yield* store.lookup(target, threshold, [example]))(example)
+        assert.strictEqual(saved?.assessment.segments[0]?.disputed, dispute.dispute.reason)
+
+        const changed = yield* S.decodeEffect(Assessment.Assessment)({
+          segments: [{ location: "1:2-2:3", applicability: 1, adherence: 0.3 }]
+        })
+        yield* store.record(target, [{ resolved: example, update: { ...changed, complete: true } }])
+        const updated = (yield* store.lookup(target, threshold, [example]))(example)
+        assert.deepEqual(updated?.assessment, changed)
+      }).pipe(Effect.provide(state))
     })
   )
 
@@ -95,12 +152,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         const assessment: Assessment.Assessment = { segments: [fail.segments[1]!] }
         const update = { ...assessment, complete: false }
         yield* store.record(target, [{ resolved: example, update }])
-        assert.deepEqual((yield* store.lookup(target, threshold))(example), { assessment, complete: false })
+        assert.deepEqual((yield* store.lookup(target, threshold, [example]))(example), { assessment, complete: false })
         const dispute = pinned(assessment.segments[0].location)
         const incomplete = yield* store.dispute(target.model, threshold, [dispute])
         assert.isEmpty(incomplete)
         yield* store.record(target, [{ resolved: example, update: { segments: [], complete: true } }])
-        assert.deepEqual((yield* store.lookup(target, threshold))(example), { assessment, complete: true })
+        assert.deepEqual((yield* store.lookup(target, threshold, [example]))(example), { assessment, complete: true })
       }).pipe(Effect.provide(state))
     })
   )
@@ -117,11 +174,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         yield* store.record(target, [{ resolved: example, update }])
         const located = eq(T.segments.startLine, 1)
         yield* db.update(T.segments).set({ startColumn: null }).where(located)
-        assert.isUndefined((yield* store.lookup(target, threshold))(example))
+        assert.isUndefined((yield* store.lookup(target, threshold, [example]))(example))
         yield* db.update(T.segments).set({ startColumn: 2, applicability: 2 }).where(located)
         yield* store.record(target, [{ resolved: other, update }])
 
-        const lookup = yield* store.lookup(target, threshold)
+        const lookup = yield* store.lookup(target, threshold, [example, other])
         assert.isUndefined(lookup(example))
         assert.deepEqual(lookup(other), { assessment: fail, complete: true })
 
@@ -130,7 +187,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         const disputes = yield* store.dispute(target.model, threshold, [pinned(location)])
         assert.isEmpty(disputes)
         yield* store.record(target, [{ resolved: example, update }])
-        assert.deepEqual((yield* store.lookup(target, threshold))(example), { assessment: fail, complete: true })
+        assert.deepEqual((yield* store.lookup(target, threshold, [example]))(example), {
+          assessment: fail,
+          complete: true
+        })
       }).pipe(Effect.provide(state))
     })
   )
@@ -152,7 +212,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         const dispute = pinned(assessment.segments[1]?.location, reason)
         const accepted = yield* store.dispute(target.model, threshold, [pinned(undefined, reason), dispute])
         assert.deepEqual(accepted, [dispute])
-        const lookup = yield* store.lookup(target, threshold)
+        const lookup = yield* store.lookup(target, threshold, [example])
         assert.sameDeepMembers(
           [...(lookup(example)?.assessment.segments ?? [])],
           [assessment.segments[0], { ...assessment.segments[1], disputed: reason }]
@@ -181,7 +241,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         assert.isEmpty(stale)
         const switched = yield* store.dispute(other, threshold, [dispute])
         assert.isEmpty(switched)
-        assert.deepEqual((yield* store.lookup(target, threshold))(example), { assessment: fail, complete: true })
+        assert.deepEqual((yield* store.lookup(target, threshold, [example]))(example), {
+          assessment: fail,
+          complete: true
+        })
 
         const accepted = yield* store.dispute(target.model, threshold, [
           { ...dispute, id: 1, file: { path, digest: changed } },
@@ -194,12 +257,15 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         )
         const repeated = yield* store.dispute(target.model, threshold, [dispute])
         assert.isEmpty(repeated)
-        assert.deepEqual<unknown>((yield* store.lookup(target, threshold))(example)?.assessment.segments, [
+        assert.deepEqual<unknown>((yield* store.lookup(target, threshold, [example]))(example)?.assessment.segments, [
           fail.segments[0],
           { ...fail.segments[1], disputed: "Encoded" }
         ])
         const lenient = yield* pipe([0.2, 0.3] as const, S.decodeEffect(Threshold))
-        assert.deepEqual((yield* store.lookup(target, lenient))(example), { assessment: fail, complete: true })
+        assert.deepEqual((yield* store.lookup(target, lenient, [example]))(example), {
+          assessment: fail,
+          complete: true
+        })
       }).pipe(Effect.provide(state))
     })
   )

@@ -3,14 +3,15 @@ name: Traits
 on:
   workflow_dispatch:
     inputs:
-      budget:
+      allowance:
         description:
-          Maximum decision spend per run, in USD. In-flight requests may exceed this amount. Agent costs are separate.
-        type: number
+          Decision model tokens per run, including input and output, such as 2m. In-flight requests may exceed the
+          limit. Agent costs are separate.
+        type: string
         required: true
-        default: 1
+        default: 2m
       confirm:
-        description: Review violations with OpenCode via OpenRouter (additional cost outside the decision budget)
+        description: Review violations with OpenCode via OpenRouter (additional cost outside the decision allowance)
         type: boolean
         default: false
 
@@ -31,6 +32,6 @@ jobs:
           persist-credentials: false
       - uses: ./
         with:
-          budget: ${{ inputs.budget }}
+          allowance: ${{ inputs.allowance }}
           confirm: ${{ inputs.confirm }}
           openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}

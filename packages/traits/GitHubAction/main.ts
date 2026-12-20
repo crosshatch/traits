@@ -4,7 +4,6 @@ import { Bytes, Config, Console, Effect, FileSystem, Option, Path, Schema as S }
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import * as Database from "../Database/index.ts"
-import { GitRoot } from "../Git/GitRoot.ts"
 import { T } from "../Tables/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as AtomicFile from "../util/AtomicFile.ts"
@@ -30,12 +29,13 @@ const save = Effect.fnUntraced(function* (root: string, cache: string) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   if ((yield* stat(fs, Database.filename))?.type !== "File") return
-  const count = yield* Database.Database.use((db) =>
-    Database.copyAssessments(path.resolve(Database.filename)).pipe(
-      Effect.provideService(SqliteClient.SqliteClient, db.$client),
-      Effect.andThen(db.$count(T.assessments))
+  const count = yield* Effect.gen(function* () {
+    const db = yield* Database.openAt(root)
+    yield* Database.copyAssessments(path.resolve(Database.filename)).pipe(
+      Effect.provideService(SqliteClient.SqliteClient, db.$client)
     )
-  ).pipe(Effect.provide(Database.layer), Effect.provideService(GitRoot, { root, main: undefined }))
+    return yield* db.$count(T.assessments)
+  }).pipe(Effect.scoped)
   const snapshot = path.join(root, Database.filename)
   if (count === 0 || (yield* identical(snapshot, cache))) return
   yield* fs.makeDirectory(path.dirname(cache), { recursive: true })
@@ -70,7 +70,7 @@ Effect.gen(function* () {
   const path = yield* Path.Path
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const runner = yield* Config.NonEmptyString("RUNNER_TEMP")
-  const budget = yield* Config.String("BUDGET")
+  const allowance = yield* Config.String("ALLOWANCE")
   const confirm = yield* Config.Boolean("CONFIRM")
   const model = yield* Config.String("AGENT_MODEL").pipe(Config.withDefault(""))
   const cache = yield* Config.Boolean("CACHE")
@@ -103,14 +103,15 @@ Effect.gen(function* () {
     }
     if (cache && restored) yield* fs.copyFile(cached, Database.filename)
   }
+  const directory = yield* fs.makeTempDirectoryScoped({ directory: runner, prefix: AtomicFile.prefix })
   const env = useAgent ? yield* configureAgent(runner, model) : {}
   const cli = yield* path.fromFileUrl(new URL("../Cli/main.ts", import.meta.url))
-  const args = [cli, "evaluate", "--budget", budget]
+  const args = [cli, "evaluate", "--allowance", allowance]
   if (confirm) args.push("--after", "confirm")
   const status = yield* spawner.exitCode(
     ChildProcess.make(process.execPath, args, {
       extendEnv: true,
-      env,
+      env: { ...env, TRAITS_ACTION_ALLOWANCE_DIR: directory },
       stdin: "inherit",
       stdout: "inherit",
       stderr: "inherit"

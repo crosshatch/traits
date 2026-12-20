@@ -21,7 +21,6 @@ import { Digest as CryptoDigest } from "effect/crypto"
 
 import * as Agent from "../Agent/Agent.ts"
 import { DisputeReason, IncompleteAssessmentReason } from "../Assessment/index.ts"
-import * as Budget from "../Budget/index.ts"
 import * as Cli from "../Cli/Cli.ts"
 import * as After from "../Cli/commands/evaluate/After.ts"
 import { evaluate } from "../Cli/commands/evaluate/evaluate.ts"
@@ -37,6 +36,7 @@ import * as TraitsJournal from "../TraitsJournal/index.ts"
 import * as Digest from "../util/Digest.ts"
 import * as JsonString from "../util/JsonString.ts"
 import * as Registry from "./Registry.ts"
+import * as TempAllowance from "./TempAllowance.ts"
 import * as TempRepo from "./TempRepo.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 
@@ -60,7 +60,7 @@ const snapshot = S.decodeUnknownEffect(Evaluation)({
 const afterServices = Layer.mergeAll(
   NodeServices.layer,
   CryptoDigest.layerWebCrypto,
-  Budget.layer(),
+  TempAllowance.layer(),
   DefaultSegmenter.layer,
   TestDatabase.noStore,
   Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({ decide: () => Effect.die("Unexpected model call") }))
@@ -68,7 +68,7 @@ const afterServices = Layer.mergeAll(
 
 const incomplete = {
   path: "other.ts",
-  incomplete: [{ trait: "example", reason: IncompleteAssessmentReason.cases.BudgetExhausted.make({}) }]
+  incomplete: [{ trait: "example", reason: IncompleteAssessmentReason.cases.AllowanceExhausted.make({}) }]
 } as const
 const report = pipe(
   {
@@ -166,7 +166,7 @@ describe("evaluate --after", () => {
             traits: {
               example: {
                 _tag: "Incomplete",
-                reason: { _tag: "BudgetExhausted" },
+                reason: { _tag: "AllowanceExhausted" },
                 partial: assessed.traits.example.assessment
               }
             }
@@ -290,8 +290,8 @@ describe("evaluate --after", () => {
         const run = (...flags: Array<string>) =>
           Command.runWith(evaluate, { version: "test" })([
             ...flags,
-            "--budget",
-            "1",
+            "--allowance",
+            "2m",
             "--dotenv",
             path.join(root, ".env")
           ]).pipe(
@@ -478,8 +478,8 @@ describe("evaluate --after", () => {
           ...(loop !== undefined ? [loop] : []),
           ...(both ? ["--fix-violations"] : []),
           ...(verbose ? ["--verbose"] : []),
-          "--budget",
-          "1",
+          "--allowance",
+          "2m",
           "--dotenv",
           path.join(root, ".env")
         ]).pipe(
@@ -609,7 +609,7 @@ describe("evaluate --after", () => {
           decide: () => AiError.make({ module: "Test", method: "decide", reason })
         })
         const failure = yield* After.run("fix", before, findings).pipe(
-          Effect.provide([TempRepo.layer(root), Budget.layer(1)]),
+          Effect.provide([TempRepo.layer(root), TempAllowance.layer(1_000_000)]),
           Effect.provideService(DecisionModel.DecisionModel, model),
           Effect.provideService(Agent.Agent, { run: () => Effect.succeed("Evidence") }),
           Effect.provideService(Console.Console, { ...console, error: (message: string) => messages.push(message) }),
@@ -641,7 +641,7 @@ describe("evaluate --after", () => {
         Effect.flip
       )
       assert.strictEqual(failure._tag, "TraitResolutionError")
-      assert.isTrue(Array.some(messages, String.includes("The evaluation budget was exhausted.")))
+      assert.isTrue(Array.some(messages, String.includes("The decision model allowance was exhausted.")))
     }).pipe(Effect.scoped, Effect.provide(afterServices))
   )
 

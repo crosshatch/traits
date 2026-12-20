@@ -298,17 +298,28 @@ added to the project for that harness works there too.
 ## Check that it works
 
 Ask your agent to evaluate the project's traits. It calls the server's
-`evaluate` tool. Cached checks need no budget. The first prelude or model
-request asks you to approve a session budget in US dollars. If the budget runs
-out, you can add funds to continue or decline to keep the results so far.
+`evaluate` tool. Cached checks need no allowance. If the checkout has no
+allowance yet, the first prelude or model request asks how many tokens the
+decision model may consume in any seven days. It is saved for later sessions. If
+the week's allowance runs out, you can raise it to continue or decline to keep
+the results so far.
+
+Declining pauses automatic prompts until you resume Traits or the MCP server
+restarts. Cached results remain available, and unfunded checks appear as
+incomplete. To resume, ask your agent to “resume Traits.” It calls
+`requestAllowance`, which reopens the form if funding is needed. You choose the
+amount. If tokens are already available, the tool simply re-enables automatic
+prompts. You can also set a weekly limit directly with
+`npx traits allowance set --tokens 2m` (choose your own amount). The next
+evaluation uses any available tokens, including tokens freed as older usage
+falls outside the seven-day window.
 
 - **The agent has no `evaluate` tool.** The harness did not start the server.
   Look at its list of MCP servers for an error, and run `npx traits mcp` in the
   project yourself. It should wait for input without printing anything.
 - **The agent reports that Traits cannot run.** Check the reported configuration
   or credential error. Restart the server after changing `.env`.
-- **"No budget was approved for this session."** You declined the budget, or the
-  harness cannot show the question. The server asks through MCP elicitation,
-  which the harness has to support.
+- **The allowance prompt failed.** Check that your harness supports MCP form
+  elicitation, or set the allowance using the CLI.
 - **The agent says a later release of Traits is out.** Update the package, then
   restart the server. Checks keep working in the meantime.

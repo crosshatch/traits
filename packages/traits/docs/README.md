@@ -32,13 +32,41 @@ After an evaluation, you can
 [review violations and dispute false positives](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/disputes.md)
 through the CLI or MCP.
 
+## Decision model allowance
+
+Each repository shares a rolling seven-day token allowance across its worktrees.
+Both input and output count. The first `traits evaluate` in an interactive
+terminal asks for it, and MCP asks when a check first needs funding. Traits
+saves the answer, so later runs do not ask again.
+
+```sh
+traits evaluate --allowance 2m   # set or change the weekly limit, then evaluate
+traits allowance status          # the limit and what the last seven days consumed
+traits allowance set --tokens 5m
+```
+
+Amounts accept `k`, `m` and `b` suffixes. Where Traits cannot ask, such as in
+CI, the first run needs `--allowance`. When the week's tokens are used up,
+unfunded checks are reported as incomplete. An interactive CLI run then offers
+to raise the weekly limit and retries, and an MCP session asks the same. The new
+limit is saved. As requests age past seven days, their tokens become available
+again.
+
+The allowance is a soft limit for decision requests. Agent usage is separate.
+Before each request, Traits checks completed usage across all worktrees.
+Requests already in flight can take the total over the limit. Traits records the
+provider's reported input and output tokens when a request succeeds. If a
+request is interrupted before usage is recorded, the provider may still bill it.
+The run summary shows the cost in dollars when the provider reports one.
+
 ## Local database
 
 Traits keeps a local database, `traits.sqlite`, at the root of each checkout. It
-holds finished assessments, disputes and the locks that coordinate processes. A
-linked worktree with no database of its own starts with a copy of the main
-working tree's decisions, so unchanged files are not asked about again. After
-that, each worktree keeps its own decisions.
+holds finished assessments, disputes and the locks that coordinate processes.
+The main working tree also stores the shared allowance and usage. A linked
+worktree with no database of its own starts with a copy of the main working
+tree's decisions, so unchanged files are not asked about again. After that, each
+worktree keeps its own decisions.
 
 Traits identifies both the checked file and the trait document by workspace path
 and content digest. Moving a trait or changing only its Markdown formatting
@@ -70,13 +98,13 @@ jobs:
           persist-credentials: false
       - uses: crosshatch/traits@<commit-sha>
         with:
-          budget: "1"
+          allowance: 2m
           openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
 ```
 
-`budget` sets the decision budget for each run in USD. Cached decisions carry
-over between runs. Unused budget does not. In-flight requests can exceed the
-budget.
+`allowance` sets the decision model tokens each run may consume, counting input
+and output. Cached decisions carry over between runs. Unused tokens do not.
+In-flight requests can exceed the allowance.
 
 The decision model comes from `traits.json`. For other providers, pass the
 [provider credentials](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/SETUP.md)
@@ -86,7 +114,7 @@ configure agent commands.
 Set `confirm: "true"` for read-only OpenCode review of violations via
 OpenRouter. The reviewer defaults to `openai/gpt-5.4-mini`. Set `agent-model` to
 an OpenRouter model ID to override it or enable OpenCode for preludes without
-confirmation. Agent costs are separate from the decision budget.
+confirmation. Agent costs are separate from the decision allowance.
 
 ### Reusing decisions
 

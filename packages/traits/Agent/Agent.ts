@@ -19,6 +19,7 @@ import * as Display from "../Cli/Display.ts"
 import * as Progress from "../Cli/Progress.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import { type AgentPermission, type AgentPreset, agentPresets, CurrentTraitsConfig } from "../TraitsConfig/index.ts"
+import * as TraitsSession from "../TraitsSession.ts"
 
 export class AgentError extends Data.TaggedError("AgentError")<{
   readonly message: string
@@ -60,6 +61,7 @@ export const layer = Layer.effect(
     const { root } = yield* GitRoot
     const { agent } = yield* CurrentTraitsConfig
     const config = typeof agent === "string" ? agentPresets[agent] : agent
+    const session = yield* TraitsSession.TraitsSession
     const spawned = yield* AgentSpawned
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
     return Agent.of({
@@ -76,6 +78,8 @@ export const layer = Layer.effect(
           Array.map(args, (arg) => (arg === "{prompt}" ? prompt : arg)),
           {
             cwd: root,
+            extendEnv: true,
+            env: { [TraitsSession.envKey]: session.id },
             stdout: "pipe",
             stderr: verbose === true ? "inherit" : "pipe",
             stdin: Array.contains(args, "{prompt}") ? "ignore" : Stream.make(new TextEncoder().encode(prompt)),

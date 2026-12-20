@@ -1,7 +1,7 @@
-import { Effect, flow, Option, Schema as S } from "effect"
-import { Flag, Prompt } from "effect/cli"
+import { flow, Option, Schema as S } from "effect"
+import { Flag } from "effect/cli"
 
-import { Budget } from "../Budget/index.ts"
+import { AllowanceLimitFromString } from "../Allowance/index.ts"
 
 const optional = flow(Flag.optional, Flag.map(Option.getOrUndefined))
 
@@ -39,21 +39,13 @@ export const base = Flag.String("base").pipe(
   optional
 )
 
-export const budget = Flag.Finite("budget").pipe(
-  Flag.withSchema(Budget),
-  Flag.withMetavar("dollars"),
+export const allowance = Flag.String("allowance").pipe(
+  Flag.withSchema(AllowanceLimitFromString),
+  Flag.withMetavar("tokens"),
   Flag.withDescription(
-    "The spend, in US dollars, after which the check asks the model nothing more. Requests already under way are finished, so it may cost somewhat more. What is not asked is left not assessed. Asked for when omitted in an interactive terminal, and required otherwise."
+    "Save a token limit shared across worktrees, such as 500k or 2m. Input and output tokens from the last seven days count. In-flight requests may exceed the limit. Required on the first run unless the terminal can prompt."
   ),
-  Flag.withFallbackPrompt(
-    Prompt.Number({
-      message: "Budget for this evaluation, in US dollars",
-      validate: flow(
-        S.decodeEffect(Budget),
-        Effect.mapError(({ message }) => message)
-      )
-    })
-  )
+  optional
 )
 
 export const dotenv = Flag.String("dotenv").pipe(
