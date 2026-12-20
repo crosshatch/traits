@@ -7,13 +7,15 @@ import {
   Effect,
   FileSystem,
   Layer,
+  Option,
   Path,
   pipe,
   Runtime,
   Schema as S,
   Sink,
   Stdio,
-  String
+  String,
+  Tracer
 } from "effect"
 import { AiError, DecisionModel } from "effect/ai"
 import { CliError, Command, TerminalCapabilities } from "effect/cli"
@@ -43,6 +45,20 @@ import * as TempRepo from "./TempRepo.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 import { testScores } from "./TestScores.ts"
 
+const captureSpans = () => {
+  const spans: Array<Tracer.NativeSpan> = []
+  const tracer = Tracer.make({
+    span(options) {
+      const span = new Tracer.NativeSpan(options)
+      spans.push(span)
+      return span
+    }
+  })
+  const attributes = (name: string) =>
+    Option.getOrUndefined(Array.findLast(spans, (span) => span.name === name))?.attributes
+  return { tracer, attributes, spans }
+}
+
 const digest = String.repeat("a", 64)
 const assessed = {
   digest,
@@ -53,17 +69,20 @@ const assessed = {
     }
   }
 }
-const snapshot = S.decodeUnknownEffect(Evaluation)({
-  model: "openai/example",
-  threshold,
-  traits: [
-    {
-      file: { path: "traits/different-filename.md", digest },
-      content: { name: "example", purpose: "Explain why.", assertion: "Check this." }
-    }
-  ],
-  files: { "file.ts": assessed, "a.ts": assessed, "b.ts": assessed }
-})
+const snapshot = pipe(
+  {
+    model: "openai/example",
+    threshold,
+    traits: [
+      {
+        file: { path: "traits/different-filename.md", digest },
+        content: { name: "example", purpose: "Explain why.", assertion: "Check this." }
+      }
+    ],
+    files: { "file.ts": assessed, "a.ts": assessed, "b.ts": assessed }
+  },
+  S.decodeUnknownEffect(Evaluation)
+)
 
 const afterServices = Layer.mergeAll(
   Layer.succeed(Verbose, false),
@@ -275,6 +294,36 @@ describe("evaluate --after", () => {
     }).pipe(Effect.scoped, Effect.provide(afterServices))
   )
 
+  it.effect("records invocation flags when validation rejects the command", () =>
+    Effect.gen(function* () {
+      const root = yield* TempRepo.make({})
+      const path = yield* Path.Path
+      const { tracer, attributes, spans } = captureSpans()
+      const error = yield* pipe(
+        ["--loop=2"],
+        Command.runWith(evaluate, { version: "test" }),
+        Effect.provideService(Tracer.Tracer, tracer),
+        Effect.provide(Cli.layer),
+        Effect.provideService(Path.Path, { ...path, resolve: (...parts) => path.resolve(root, ...parts) }),
+        Effect.flip
+      )
+      assert.strictEqual(error._tag, "LoopRequiresFix")
+      const invocation = attributes("Cli.Evaluate")
+      assert.strictEqual(invocation?.get("traits.loop"), "2")
+      assert.strictEqual(invocation?.get("traits.fix_violations"), false)
+      assert.isFalse(invocation?.has("traits.stop_reason"))
+      assert.isFalse(Array.some(spans, (span) => span.name === "Evaluation.evaluate"))
+    }).pipe(
+      Effect.scoped,
+      Effect.provide([
+        NodeServices.layer,
+        CryptoDigest.layerWebCrypto,
+        Registry.layerLatest("0.0.1"),
+        DefaultSegmenter.layer
+      ])
+    )
+  )
+
   const runPermissionCases = () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
@@ -349,14 +398,12 @@ describe("evaluate --after", () => {
         const chooseLine = evidence === dismissal || evidence === conflicting
         const messages: Array<string> = []
         const output: Array<string> = []
+        const { tracer, attributes } = captureSpans()
         const run = (...flags: Array<string>) =>
-          Command.runWith(evaluate, { version: "test" })([
-            ...flags,
-            "--allowance",
-            "2m",
-            "--dotenv",
-            path.join(root, ".env")
-          ]).pipe(
+          pipe(
+            [...flags, "--allowance", "2m", "--dotenv", path.join(root, ".env")],
+            Command.runWith(evaluate, { version: "test" }),
+            Effect.provideService(Tracer.Tracer, tracer),
             Effect.provide(Cli.layer),
             Effect.provide([
               Registry.layer(() =>
@@ -397,6 +444,26 @@ describe("evaluate --after", () => {
           )
         const flags = mode === "fix" ? ["--fix-violations"] : ["--after", "confirm"]
         const result = yield* run(...flags)
+        assert.strictEqual(attributes("Cli.Evaluate")?.get("traits.fix_violations"), mode === "fix")
+        if (!inconclusive) {
+          assert.strictEqual(attributes("Agent.run")?.get("traits.agent.name"), "custom")
+          assert.strictEqual(attributes("Agent.run")?.get("traits.agent.exit_code"), 0)
+        }
+        if (mode === "fix" && editedContent === "bad" && !inconclusive) {
+          assert.strictEqual(attributes("Evaluation.evaluate")?.get("traits.assessments.cached"), 1)
+          assert.strictEqual(attributes("Evaluation.evaluate")?.get("traits.assessments.completed"), 1)
+          assert.strictEqual(attributes("Cli.Evaluate.FixPass")?.get("traits.violations.before"), 1)
+        }
+        if (editedContent === "still bad") {
+          assert.strictEqual(attributes("Evaluation.evaluate")?.get("traits.assessments.incomplete"), 1)
+          assert.isFalse(attributes("Cli.Evaluate")?.has("traits.stop_reason"))
+        }
+        if (evidence === dismissal && editedContent === "bad") {
+          assert.strictEqual(attributes("Review.dismissalsFromReply")?.get("traits.dismissals.extracted"), 1)
+          assert.strictEqual(attributes("Review.acceptDismissals")?.get("traits.dismissals.accepted"), 1)
+          assert.strictEqual(attributes("Cli.Evaluate")?.get("traits.violations.after"), 0)
+        }
+        if (evidence === conflicting) assert.isFalse(attributes("Cli.Evaluate")?.has("traits.stop_reason"))
         assert.strictEqual(Array.some(messages, String.includes(" + unknown agent costs")), !inconclusive)
         if (inconclusive) {
           assert.strictEqual(result, 0)
@@ -436,6 +503,8 @@ describe("evaluate --after", () => {
           if (expected === 1) {
             output.length = 0
             const verboseResult = yield* run(...flags, "--verbose", "--loop")
+            assert.strictEqual(attributes("Cli.Evaluate")?.get("traits.stop_reason"), "unchanged")
+            assert.strictEqual(attributes("Cli.Evaluate.FixPass")?.get("traits.fix.pass"), 1)
             assert.include(Array.join(messages, "\n"), "evaluation is unchanged")
             assert.strictEqual(verboseResult, 1)
             assert.lengthOf(Array.filter(output, String.includes("file.ts\n  violation  example")), 2)
@@ -497,6 +566,71 @@ describe("evaluate --after", () => {
 
   it.effect("runs the selected permission once and exits based on the remaining findings", runPermissionCases, 30_000)
 
+  it.effect("reviews an unchanged excerpt again after a fix elsewhere in the file", () =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path
+      const script = String.stripMargin(`
+      |const fs = require("node:fs")
+      |fs.readFileSync(0, "utf8")
+      |const source = fs.readFileSync("file.ts", "utf8")
+      |fs.writeFileSync("file.ts", source.replace("bad()", "fixed()"))
+      |process.stdout.write("#1 False positive. Verified after edits. The decoder consumes this value.")
+      `)
+      const root = yield* TempRepo.make({
+        "file.ts": "consume(encoded)\nbad()\n",
+        "traits/example.md": "---\nname: example\npurpose: Example\nassertion: Avoid bad.\n---\n",
+        ".env": "OPENAI_API_KEY=test",
+        "traits.json": yield* JsonString.stringifyUnknownEffect({
+          models: { decision: "openai/example" },
+          include: ["file.ts"],
+          agent: { command: process.execPath, args: ["-e", script], edit: [] }
+        })
+      })
+      const answer = (name: string, choice: string, labels: Array<string>) => ({
+        type: "choice",
+        name,
+        choice,
+        confidence: 1,
+        probabilities: Array.map(labels, (value) => ({ value, probability: value === choice ? 1 : 0 }))
+      })
+      const verdicts = ["violation", "compliant", "not-applicable"]
+      const lines = ["line1", "none"]
+      const violation = answer("0:example", "violation", verdicts)
+      const dismissal = answer("finding1", "line1", lines)
+      const responses = [
+        [violation, answer("1:example", "violation", verdicts)],
+        [dismissal, answer("finding2", "none", lines)],
+        [violation, answer("1:example", "compliant", verdicts)],
+        [dismissal]
+      ]
+      let requests = 0
+      const { tracer, spans } = captureSpans()
+      yield* pipe(
+        ["--fix-violations", "--loop=2", "--allowance", "2m", "--dotenv", path.join(root, ".env")],
+        Command.runWith(evaluate, { version: "test" }),
+        Effect.provideService(Tracer.Tracer, tracer),
+        Effect.provide([
+          Cli.layer,
+          Registry.layer(() =>
+            Response.json({ answers: responses[requests++], usage: { input_tokens: 12, output_tokens: 3 } })
+          )
+        ]),
+        Effect.provideService(Console.Console, { ...console, log: () => {}, error: () => {} }),
+        Effect.provideService(Path.Path, { ...path, resolve: (...parts) => path.resolve(root, ...parts) })
+      )
+      assert.strictEqual(requests, responses.length)
+      const reviews = Array.filter(spans, (span) => span.name === "Review.acceptDismissals")
+      assert.deepEqual(
+        Array.map(reviews, (span) => span.attributes.get("traits.dismissals.accepted")),
+        [0, 1]
+      )
+      assert.deepEqual(
+        Array.map(reviews, (span) => span.attributes.get("traits.dismissals.rejected")),
+        [1, 0]
+      )
+    }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, CryptoDigest.layerWebCrypto, DefaultSegmenter.layer]))
+  )
+
   const runRefinementCases = () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
@@ -543,6 +677,7 @@ describe("evaluate --after", () => {
         if (repeat) scores.push(1)
         let requests = 0
         const messages: Array<string> = []
+        const { tracer, attributes, spans } = captureSpans()
         const result = yield* pipe(
           [
             ...(sourceOnly ? [] : ["--fix-inconclusives"]),
@@ -555,6 +690,7 @@ describe("evaluate --after", () => {
             path.join(root, ".env")
           ],
           Command.runWith(evaluate, { version: "test" }),
+          Effect.provideService(Tracer.Tracer, tracer),
           Effect.provide([
             Cli.layer,
             Registry.layer(() => {
@@ -585,6 +721,16 @@ describe("evaluate --after", () => {
           Effect.provideService(Path.Path, { ...path, resolve: (...parts) => path.resolve(root, ...parts) }),
           Effect.match({ onFailure: Runtime.getErrorExitCode, onSuccess: () => 0 })
         )
+        if (loop === "--loop=1") assert.strictEqual(attributes("Cli.Evaluate")?.get("traits.stop_reason"), "pass_limit")
+        if (longRun) {
+          const passes = Array.filter(spans, (span) => span.name === "Cli.Evaluate.FixPass")
+          assert.deepEqual(
+            Array.map(passes, (span) => span.attributes.get("traits.fix.pass")),
+            [1, 2, 3, 4, 5, 6]
+          )
+          assert.isFalse(attributes("Cli.Evaluate")?.has("traits.stop_reason"))
+          assert.strictEqual(attributes("Cli.Evaluate")?.get("traits.violations.after"), 0)
+        }
         const transcript = Array.join(messages, "\n")
         assert.strictEqual(result, repeat || finalScore === 1 ? 0 : 1, transcript)
         assert.lengthOf(Array.filter(messages, String.includes(" + unknown agent costs")), 1)
@@ -648,11 +794,11 @@ describe("evaluate --after", () => {
         S.decodeEffect(Report.Report)
       )
       const original = "---\nname: example\npurpose: Example\nsubject: Files.\nassertion: Avoid bad.\n---\n"
-      for (const reply of [
-        '[{"name":"example","subject":"Source files."}]',
-        '[{"name":"example","reason":"Change scope.","path":"other.ts"}]',
-        '[{"name":"example","reason":"Change assertion.","assertion":"Different."}]'
-      ]) {
+      for (const [reply, reason] of [
+        ['[{"name":"example","subject":"Source files."}]', "InvalidRefinements"],
+        ['[{"name":"example","reason":"Change scope.","path":"other.ts"}]', "InvalidRefinements"],
+        ['[{"name":"example","reason":"Change assertion.","assertion":"Different."}]', "UnexpectedRefinement"]
+      ] as const) {
         const root = yield* TempRepo.make({ "traits/example.md": original })
         const error = yield* Refinement.run(findings, false).pipe(
           Effect.provideService(Agent.Agent, {
@@ -668,6 +814,7 @@ describe("evaluate --after", () => {
           Effect.flip
         )
         assert.strictEqual(error._tag, "AgentError")
+        if (error._tag === "AgentError") assert.strictEqual(error.reason._tag, reason)
       }
     }).pipe(Effect.scoped, Effect.provide(afterServices))
   )
@@ -724,7 +871,9 @@ describe("evaluate --after", () => {
   )
 
   it.effect("skips incomplete-only runs and propagates agent failures", () => {
-    const error = new Agent.AgentError({ message: "edit disabled" })
+    const error = Agent.AgentError.make({
+      reason: Agent.AgentErrorReason.cases.NotConfigured.make({ permission: "edit" })
+    })
     return Effect.gen(function* () {
       const before = yield* snapshot
       const findings = yield* report

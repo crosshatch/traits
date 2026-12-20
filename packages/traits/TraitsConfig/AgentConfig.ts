@@ -1,9 +1,7 @@
 import { Duration, Effect, Schema as S } from "effect"
 
 import { isNonBlankPattern } from "../schema/checks.ts"
-
-export type AgentPreset = typeof AgentPreset.Type
-export const AgentPreset = S.Literals(["opencode", "claude", "codex", "grok", "copilot"])
+import { AgentPreset } from "./AgentPresets.ts"
 
 export type AgentPermission = typeof AgentPermission.Type
 export const AgentPermission = S.Literals(["read", "edit"])
@@ -42,36 +40,3 @@ const CustomAgent = S.Struct({
 
 export type AgentConfig = typeof AgentConfig.Type
 export const AgentConfig = S.Union([AgentPreset, CustomAgent])
-
-export const agentPresets: Record<AgentPreset, typeof CustomAgent.Type> = {
-  opencode: {
-    command: "opencode",
-    args: ["run"],
-    read: ["--agent", "plan"],
-    edit: ["--agent", "build"]
-  },
-  claude: {
-    command: "claude",
-    args: ["--print", "--disallowedTools", "mcp__*"],
-    read: ["--tools", "Read,Glob,Grep"],
-    edit: ["--tools", "Read,Glob,Grep,Edit,Write", "--permission-mode", "acceptEdits"]
-  },
-  codex: {
-    command: "codex",
-    args: ["exec"],
-    read: ["--sandbox", "read-only", "-"],
-    edit: ["--sandbox", "workspace-write", "-"]
-  },
-  grok: {
-    command: "grok",
-    args: ["--single", "--deny", "mcp__*"],
-    read: ["--tools", "Read,Glob,Grep"],
-    edit: ["--tools", "Read,Glob,Grep,Edit,Write", "--permission-mode", "acceptEdits"]
-  },
-  copilot: {
-    command: "copilot",
-    args: ["--no-ask-user", "--disable-builtin-mcps"],
-    read: ["--silent", "--deny-tool=write"],
-    edit: ["--allow-tool=write"]
-  }
-}

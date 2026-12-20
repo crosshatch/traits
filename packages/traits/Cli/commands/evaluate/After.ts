@@ -1,10 +1,11 @@
-import { Effect, Result } from "effect"
+import { Array, Effect, Result } from "effect"
 
 import { Agent } from "../../../Agent/Agent.ts"
 import * as Evaluation from "../../../Evaluation/index.ts"
 import * as Comparison from "../../../Report/Comparison.ts"
 import * as Report from "../../../Report/index.ts"
 import * as Review from "../../../Review/index.ts"
+import { TelemetryConstants } from "../../../Telemetry/index.ts"
 import * as Format from "../../../util/Format.ts"
 import * as Display from "../../Display.ts"
 import { Verbose } from "../../Flags.ts"
@@ -53,7 +54,7 @@ export const run = Effect.fn("Cli.evaluate.after")(function* (
   ) {
     return yield* extraction.failure
   }
-  const dismissals = Result.isSuccess(extraction) ? extraction.success : []
+  const proposals = Result.isSuccess(extraction) ? extraction.success : []
   if (mode === "fix") yield* Display.diagnostic("Verifying fixes…", true)
   const current =
     mode === "fix"
@@ -64,10 +65,18 @@ export const run = Effect.fn("Cli.evaluate.after")(function* (
           )
         )
       : before
-  const accepted = yield* Review.acceptDismissals(before.model, dismissals, current)
-  const evaluation = Evaluation.withDismissals(current, accepted)
+  const accepted = yield* Review.acceptDismissals(before.model, proposals, current)
+  const evaluation = Evaluation.withDismissals(
+    current,
+    Array.map(accepted, (item) => item.dismissal)
+  )
   const after = yield* Report.standalone(evaluation)
-  const comparison = Comparison.make(report, after)
+  const comparison = Comparison.make(report, after, new Set(Array.map(accepted, (item) => item.findingId)))
+  // Verification can complete even when extraction failed and the pass must abort.
+  yield* Effect.annotateCurrentSpan({
+    [TelemetryConstants.TraitsViolationsBefore]: comparison.reported,
+    [TelemetryConstants.TraitsViolationsAfter]: comparison.remaining + comparison.new
+  })
   const defer = fixInconclusives && !verbose && after !== undefined && Report.hasInconclusive(after)
   if (!defer && Result.isSuccess(extraction) && (mode === "fix" || comparison.dismissed > 0)) {
     yield* printReport(after)

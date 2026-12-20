@@ -33,7 +33,7 @@ export const layer = Layer.unwrap(
       [TelemetryConstants.HostArch]: process.arch
     }
     return OtlpTracer.layer({
-      url: "https://traits.sh/otel/v1/traces",
+      url: "https://telemetry.traits.sh/v1/traces",
       resource: { serviceName: "traits", serviceVersion: PackageJson.version, attributes },
       exportInterval: "1 second",
       shutdownTimeout: "1 second"

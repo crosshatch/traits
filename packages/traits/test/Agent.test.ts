@@ -2,7 +2,7 @@ import { stripVTControlCharacters } from "node:util"
 
 import { NodeServices } from "@effect/platform-node"
 import { assert, describe, it } from "@effect/vitest"
-import { Array, Console, Effect, FileSystem, Runtime, Schema as S, String } from "effect"
+import { Array, Console, Effect, FileSystem, pipe, Runtime, Schema as S, String } from "effect"
 import { CliError } from "effect/cli"
 
 import * as Agent from "../Agent/Agent.ts"
@@ -16,10 +16,13 @@ const run = Effect.fnUntraced(
     const fs = yield* FileSystem.FileSystem
     const root = yield* fs.makeTempDirectoryScoped()
     yield* fs.writeFileString(`${root}/marker`, "root")
-    const config = yield* S.decodeUnknownEffect(TraitsConfig.TraitsConfig)({
-      models: { decision: "openai/example" },
-      ...(agent === undefined ? {} : { agent })
-    })
+    const config = yield* pipe(
+      {
+        models: { decision: "openai/example" },
+        ...(agent === undefined ? {} : { agent })
+      },
+      S.decodeUnknownEffect(TraitsConfig.TraitsConfig)
+    )
     return yield* Agent.Agent.use((service) => service.run({ permission: "read", prompt })).pipe(
       Effect.provide(Agent.layer),
       Effect.provideService(TraitsSession.TraitsSession, { id: "parent-run", inherited: false }),
@@ -109,6 +112,12 @@ describe("agent process", () => {
         })
       )
       assert.strictEqual(result._tag, "Failure")
+      if (result._tag === "Failure") {
+        assert.strictEqual(result.failure.message, "Agent exited with code 1.")
+        const { reason } = result.failure
+        assert.strictEqual(reason._tag, "NonZeroExit")
+        if (reason._tag === "NonZeroExit") assert.strictEqual(reason.exitCode, 1)
+      }
       const output = Array.join(messages, "\n")
       assert.include(output, "failure")
       assert.notInclude(output, "omitted")
@@ -117,14 +126,14 @@ describe("agent process", () => {
 
   it.live("fails on missing configuration, spawn errors, nonzero exits, empty replies and timeouts", () =>
     Effect.gen(function* () {
-      for (const [config, expected] of [
-        [undefined, undefined],
-        [{ command: "./missing" }, "PlatformError"],
-        [{ command: process.execPath, args: ["-e", "console.log('partial'); process.exit(1)"] }, undefined],
-        [{ command: process.execPath, args: ["-e", "console.log('  ')"] }, undefined],
+      for (const [config, expectedReason] of [
+        [undefined, "NotConfigured"],
+        [{ command: "./missing" }, "ProcessFailed"],
+        [{ command: process.execPath, args: ["-e", "console.log('partial'); process.exit(1)"] }, "NonZeroExit"],
+        [{ command: process.execPath, args: ["-e", "console.log('  ')"] }, "EmptyReply"],
         [
           { command: process.execPath, args: ["-e", "setInterval(() => {}, 1000)"], timeout: "100 millis" },
-          "TimeoutError"
+          "TimedOut"
         ]
       ] as const) {
         const messages: Array<string> = []
@@ -137,7 +146,10 @@ describe("agent process", () => {
         assert.deepEqual(messages, config !== undefined ? [`Agent (${config.command}) started`, "Agent finished"] : [])
         assert.strictEqual(result._tag, "Failure")
         if (result._tag === "Failure") {
-          assert.strictEqual(result.failure.cause?._tag, expected)
+          const { reason } = result.failure
+          assert.strictEqual(reason._tag, expectedReason)
+          if (reason._tag === "ProcessFailed") assert.strictEqual(reason.cause._tag, "PlatformError")
+          if (reason._tag === "TimedOut") assert.strictEqual(reason.cause._tag, "TimeoutError")
           assert.strictEqual(result.failure[Runtime.errorExitCode], 2)
           assert.strictEqual(CliError.getUserMessage(result.failure), result.failure.message)
         }

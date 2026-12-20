@@ -6,6 +6,7 @@ import * as Evaluation from "../../../Evaluation/index.ts"
 import * as Refinement from "../../../Refinement.ts"
 import * as Comparison from "../../../Report/Comparison.ts"
 import * as Report from "../../../Report/index.ts"
+import { TelemetryConstants } from "../../../Telemetry/index.ts"
 import * as TraitsNodeServices from "../../../TraitsNodeServices.ts"
 import * as Format from "../../../util/Format.ts"
 import * as AllowanceSetup from "../../AllowanceSetup.ts"
@@ -49,11 +50,15 @@ export const evaluate = Command.make("evaluate", {
     Effect.fn("Cli.Evaluate")(
       function* (args) {
         let before: Evaluation.Evaluation
-        let report: Report.Report | undefined
+        let report: Report.Report
         do {
           before = yield* Evaluation.evaluateFromFs().pipe(Progress.checks)
-          report = yield* Report.standalone(before)
-          if (report === undefined) return
+          const initial = yield* Report.standalone(before)
+          const { violations } = Report.counts(initial)
+          yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsViolationsBefore, violations)
+          if (initial === undefined)
+            return yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsViolationsAfter, 0)
+          report = initial
         } while (Report.hasUnfundedChecks(report) && (yield* AllowanceSetup.raise))
 
         const fixSource = args.fixViolations && Report.hasViolations(report)
@@ -65,7 +70,8 @@ export const evaluate = Command.make("evaluate", {
           yield* printReport(report)
           yield* printSummary(report, summary)
         }
-        for (let pass = 1; ; pass++) {
+        const fixing = fixSource || refine
+        const runPass = Effect.fnUntraced(function* (before: Evaluation.Evaluation, report: Report.Report) {
           const result =
             mode === undefined ? { evaluation: before, report } : yield* After.run(mode, before, report, args)
           let verified = result.evaluation
@@ -95,14 +101,33 @@ export const evaluate = Command.make("evaluate", {
               added = Comparison.make(previous, remaining).new
             }
           }
+          const { violations } = Report.counts(remaining)
+          if (fixing) yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsViolationsAfter, violations)
+          return { verified, remaining, added, violations }
+        })
+        for (let pass = 1; ; pass++) {
+          const step = runPass(before, report)
+          const { verified, remaining, added, violations } = yield* fixing
+            ? step.pipe(
+                Effect.withSpan("Cli.Evaluate.FixPass", {
+                  attributes: {
+                    [TelemetryConstants.TraitsFixPass]: pass,
+                    [TelemetryConstants.TraitsViolationsBefore]: Report.counts(report).violations
+                  }
+                })
+              )
+            : step
+          yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsViolationsAfter, violations)
           if (remaining === undefined) return
           const actionable =
             (args.fixViolations && Report.hasViolations(remaining)) ||
             (args.fixInconclusives && Report.hasInconclusive(remaining))
           if (args.loop !== undefined && actionable && !Report.hasIncomplete(remaining)) {
             if (pass >= args.loop) {
+              yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsStopReason, "pass_limit")
               yield* Display.diagnostic(`Fix pass limit reached (${pass}).`, true)
             } else if (sameEvaluation(before, verified)) {
+              yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsStopReason, "unchanged")
               yield* Display.diagnostic("Stopping because the evaluation is unchanged.", true)
             } else {
               yield* AllowanceStore.AllowanceStore.use((allowance) => allowance.assertAvailable)
@@ -129,6 +154,13 @@ export const evaluate = Command.make("evaluate", {
       (effect, { dotenv }) => Effect.provide(effect, EnvFile.layer(dotenv)),
       (effect, args) =>
         Effect.gen(function* () {
+          yield* Effect.annotateCurrentSpan({
+            [TelemetryConstants.TraitsFixViolations]: args.fixViolations,
+            [TelemetryConstants.TraitsFixInconclusives]: args.fixInconclusives,
+            [TelemetryConstants.TraitsConfirm]: args.after === "confirm",
+            [TelemetryConstants.TraitsLoop]:
+              args.loop === Infinity ? "unlimited" : args.loop === undefined ? "off" : `${args.loop}`
+          })
           if (args.after !== undefined && (args.fixViolations || args.fixInconclusives)) {
             return yield* CliError.InvalidValue.make({
               kind: "flag",

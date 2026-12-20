@@ -1,6 +1,6 @@
 import { Array, Effect, pipe, Record, Schema as S, Struct } from "effect"
 
-import { Agent, AgentError } from "./Agent/Agent.ts"
+import { Agent, AgentError, AgentErrorReason } from "./Agent/Agent.ts"
 import * as SegmentAssessment from "./Assessment/SegmentAssessment.ts"
 import * as Display from "./Cli/Display.ts"
 import * as Progress from "./Cli/Progress.ts"
@@ -34,16 +34,12 @@ export const run = Effect.fn("Refinement.run")(function* (report: Report.Report,
   yield* Display.endSection
   const after = yield* readTraits
   if (!S.toEquivalence(Trait.TraitFiles)(before, after)) {
-    return yield* new AgentError({
-      message: "Trait definitions changed while preparing refinements. Review the edits."
-    })
+    return yield* AgentError.make({ reason: AgentErrorReason.cases.TraitDefinitionsChanged.make({}) })
   }
   const proposals = yield* pipe(
     reply,
     JsonString.decode(Proposals),
-    Effect.mapError(
-      () => new AgentError({ message: "Expected a JSON array of trait refinements with a reason for each change." })
-    )
+    Effect.mapError(() => AgentError.make({ reason: AgentErrorReason.cases.InvalidRefinements.make({}) }))
   )
   const previous = new Map(Array.map(before, (item) => [item.content.name, item] as const))
   const changes = []
@@ -56,9 +52,7 @@ export const run = Effect.fn("Refinement.run")(function* (report: Report.Report,
       (edits.subject !== undefined && !Array.some(group.segments, (item) => item.reason === "applicability")) ||
       (edits.assertion !== undefined && !Array.some(group.segments, (item) => item.reason === "adherence"))
     ) {
-      return yield* new AgentError({
-        message: `Unexpected refinement for ${name}. Only clarify uncertain wording once.`
-      })
+      return yield* AgentError.make({ reason: AgentErrorReason.cases.UnexpectedRefinement.make({ name }) })
     }
     previous.delete(name)
     const trait = { ...original.content, ...edits }

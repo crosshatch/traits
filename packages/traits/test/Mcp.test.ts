@@ -548,6 +548,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         assert.isNotTrue(evaluated.isError)
         const working = yield* Mcp.instructions.pipe(Effect.provide(services))
         assert.notInclude(working, "Traits cannot run")
+        assert.include(working, "user feedback or a review comment")
+        assert.include(working, "check existing traits for overlap")
+        assert.include(working, "Once the user authorizes the change, use evolve")
         let lookups = 0
         const registry = Registry.layer(() => {
           lookups++

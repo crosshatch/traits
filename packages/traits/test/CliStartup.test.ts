@@ -15,7 +15,8 @@ import {
   Schema as S,
   Stdio,
   String,
-  Terminal
+  Terminal,
+  Tracer
 } from "effect"
 import { CliError, TerminalCapabilities } from "effect/cli"
 import { Digest, SecureRandom } from "effect/crypto"
@@ -51,7 +52,16 @@ const start = Effect.fnUntraced(function* (args: ReadonlyArray<string>, canPromp
   // Close input so evaluate stops at its first prompt.
   const input = yield* Queue.unbounded<Terminal.UserInput, Cause.Done>()
   yield* Queue.end(input)
+  const spans: Array<Tracer.NativeSpan> = []
+  const tracer = Tracer.make({
+    span(options) {
+      const span = new Tracer.NativeSpan(options)
+      spans.push(span)
+      return span
+    }
+  })
   const result = yield* Cli.run.pipe(
+    Effect.provideService(Tracer.Tracer, tracer),
     Effect.provideService(Console.Console, { ...console, error: record, log: record }),
     Effect.provideService(Terminal.Terminal, terminal(input, record)),
     Effect.provideService(TerminalCapabilities.TerminalCapabilities, {
@@ -84,13 +94,25 @@ const start = Effect.fnUntraced(function* (args: ReadonlyArray<string>, canPromp
   )
   assert.strictEqual(lookups, 1)
   assert.match(lines[0]!, /^Warning: Traits update available .*999\.0\.0/u)
+  const invocation = Array.filter(spans, (span) => span.name === "Cli.run")
+  assert.lengthOf(invocation, 1)
+  assert.strictEqual(invocation[0]!.status._tag, "Ended")
   return { lines, result }
 }, Effect.provide(NodeServices.layer))
 
 describe("command startup", () => {
+  it.effect("exits with 1 when parsing fails before dispatch", () =>
+    Effect.gen(function* () {
+      const { result } = yield* start(["unknown-command"], false)
+      assert.isTrue(Exit.isFailure(result))
+      Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 1))
+    })
+  )
+
   it.effect("warns before the allowance prompt and exits without help on cancellation", () =>
     Effect.gen(function* () {
       const { lines, result } = yield* start(["evaluate"], true)
+      Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 130))
       assert.isTrue(Exit.hasInterrupts(result))
       assert.include(lines[1]!, "Weekly decision model allowance (tokens)")
       assert.strictEqual(String.trim(Array.join(Array.drop(lines, 2), "")), "")
@@ -100,6 +122,7 @@ describe("command startup", () => {
   it.effect("confirms the weekly allowance with a formatted token count", () =>
     Effect.gen(function* () {
       const { lines, result } = yield* start(["allowance", "set", "--tokens=100m"], false)
+      Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 0))
       assert.isTrue(Exit.isSuccess(result))
       assert.deepEqual(Array.drop(lines, 1), ["Weekly allowance set to 100,000,000 tokens."])
     })
@@ -179,6 +202,14 @@ describe("command startup", () => {
       assert.strictEqual(result._tag, "Failure")
       assert.isFalse(Exit.hasInterrupts(result))
       assert.include(Array.join(lines, "\n"), "No decision model allowance is set for this checkout.")
+    })
+  )
+
+  it.effect("exits with 3 when evaluation flags are invalid", () =>
+    Effect.gen(function* () {
+      const { result } = yield* start(["evaluate", "--loop=2"], false)
+      assert.isTrue(Exit.isFailure(result))
+      Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 3))
     })
   )
 

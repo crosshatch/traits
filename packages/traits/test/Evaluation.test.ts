@@ -4,7 +4,7 @@ import { Array, Effect, Exit, FileSystem, Layer, pipe, Record, Result, Schema as
 import { AiError, DecisionModel } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
 
-import { Agent, AgentError } from "../Agent/Agent.ts"
+import { Agent, AgentError, AgentErrorReason } from "../Agent/Agent.ts"
 import * as Assessment from "../Assessment/index.ts"
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
 import { type Check, CheckProgress } from "../Evaluation/CheckProgress.ts"
@@ -196,7 +196,10 @@ describe("shared cutoff pair", () => {
         const segment = yield* score({ scores: testScores(applicability, adherence) })
         assert.deepEqual<unknown>(Assessment.verdict(threshold, segment), result)
         assert.strictEqual(pipe(segment, Assessment.violates(threshold)), result._tag === "Violation")
-        assert.strictEqual(pipe(segment, Assessment.violates(custom.threshold)), applicability >= 0.5 && adherence < 0.5)
+        assert.strictEqual(
+          pipe(segment, Assessment.violates(custom.threshold)),
+          applicability >= 0.5 && adherence < 0.5
+        )
       }
       const dismissed = yield* score({ scores: testScores(1, 0.1), dismissed: "Fixture" })
       assert.deepEqual(Assessment.verdict(threshold, dismissed), Dismissed.make({ reason: Reason.make("Fixture") }))
@@ -254,7 +257,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
               assert.strictEqual(permission, "read")
               assert.include(prompt, "a.ts")
               prompts.push(prompt)
-              if (String.includes(prompt, "Fails.")) return new AgentError({ message: "Failed." })
+              if (String.includes(prompt, "Fails."))
+                return AgentError.make({ reason: AgentErrorReason.cases.EmptyReply.make({}) })
               assert.include(prompt, "Find callers.")
               return Effect.succeed(`Evidence ${++generation}`)
             }
@@ -333,7 +337,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         assert.strictEqual(outcomes?.["traits/excluded.md"]?._tag, "Excluded")
         assert.deepEqual<unknown>(
           outcomes?.["traits/broken.md"],
-          Incomplete.make({ reason: IncompleteReason.PreludeFailed.make({ message: "Failed." }) })
+          Incomplete.make({
+            reason: IncompleteReason.PreludeFailed.make({ message: "Agent returned an empty reply." })
+          })
         )
         assert.lengthOf(prompts, round * 2)
         assert.strictEqual(requests, round * 2)
@@ -526,9 +532,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
           const report = yield* Report.standalone(before)
           assert.isDefined(report)
           const byId = Report.indexFindings(report, before)
-          const candidates = Array.map(Array.fromIterable(byId.values()), (item) =>
-            Report.pinDismissal(item, Reason.make("Old evidence"))
-          )
+          const candidates = Array.map(Array.fromIterable(byId), ([findingId, item]) => ({
+            dismissal: Report.pinDismissal(item, Reason.make("Old evidence")),
+            findingId
+          }))
           const accepted = yield* Review.acceptDismissals(before.model, candidates, before)
           assert.isEmpty(accepted)
           return yield* TestDatabase.assessments
@@ -599,14 +606,23 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         const report = yield* Report.standalone(snapshot)
         assert.isDefined(report)
         const byId = Report.indexFindings(report, snapshot)
-        return Array.flatMap(Array.fromIterable(byId.values()), (item) =>
-          PositionRange.equivalence(item.value.location, location) ? [Report.pinDismissal(item, reason)] : []
+        return Array.flatMap(Array.fromIterable(byId), ([findingId, item]) =>
+          PositionRange.equivalence(item.value.location, location)
+            ? [{ dismissal: Report.pinDismissal(item, reason), findingId }]
+            : []
         )
       })
       const review = Effect.fnUntraced(function* (snapshot: Evaluation.Evaluation, current: Evaluation.Evaluation) {
         const pending = yield* candidates(snapshot)
         const accepted = yield* Review.acceptDismissals(snapshot.model, pending, current)
-        return { evaluation: Evaluation.withDismissals(current, accepted), accepted }
+        return {
+          evaluation: Evaluation.withDismissals(
+            current,
+            Array.map(accepted, (item) => item.dismissal)
+          ),
+          accepted,
+          pending
+        }
       })
       const verify = Evaluation.evaluate().pipe(Effect.flatMap((current) => review(before, current)))
       const newer = {
@@ -632,9 +648,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       const verified = yield* verify.pipe(provide())
       assert.deepEqual(verified.accepted, [
         {
-          file: { path: input.path, digest: Digest.Digest.make(file.fileDigest) },
-          trait: resolved.file,
-          value: { location, reason }
+          findingId: verified.pending[0]!.findingId,
+          dismissal: {
+            file: { path: input.path, digest: Digest.Digest.make(file.fileDigest) },
+            trait: resolved.file,
+            value: { location, reason }
+          }
         }
       ])
       const cached = yield* Evaluation.evaluate().pipe(provide())
@@ -816,18 +835,25 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
 
   it.effect("asks again only for the segments an interrupted run left unsaved", () =>
     Effect.gen(function* () {
-      const input = yield* S.decodeEffect(Input)({ path: "a.ts", content: "abc" })
-      const segments = yield* S.decodeEffect(S.Array(Segment))([
-        { input, offsets: { start: 0, end: 1 } },
-        { input, offsets: { start: 1, end: 2 } },
-        { input, offsets: { start: 2, end: 3 } }
-      ])
-      const resolved = yield* S.decodeEffect(Trait.Trait)({
-        name: "example",
-        purpose: "Example",
-        assertion: "Check this."
-      }).pipe(Effect.flatMap(TestTrait.resolve))
-      const config = yield* S.decodeEffect(TraitsConfig.TraitsConfig)({ models: { decision: "openai/example" } })
+      const input = yield* pipe({ path: "a.ts", content: "abc" }, S.decodeEffect(Input))
+      const segments = yield* pipe(
+        [
+          { input, offsets: { start: 0, end: 1 } },
+          { input, offsets: { start: 1, end: 2 } },
+          { input, offsets: { start: 2, end: 3 } }
+        ],
+        S.decodeEffect(S.Array(Segment))
+      )
+      const resolved = yield* pipe(
+        {
+          name: "example",
+          purpose: "Example",
+          assertion: "Check this."
+        },
+        S.decodeEffect(Trait.Trait),
+        Effect.flatMap(TestTrait.resolve)
+      )
+      const config = yield* pipe({ models: { decision: "openai/example" } }, S.decodeEffect(TraitsConfig.TraitsConfig))
       const policy = yield* DecisionPolicy
       const state = yield* TestDatabase.store
       const saved = TestDatabase.assessments.pipe(Effect.provide(state))

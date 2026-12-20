@@ -141,6 +141,12 @@ dismissal explanations should stay private.
 
 ## Editing traits through MCP
 
+The server asks agents to look for reusable conventions in review feedback.
+If a comment applies beyond the current edit, the agent should check existing
+traits and propose a new rule or a refinement with an example and exceptions.
+Once you approve the change, the agent uses `evolve` and evaluates the project.
+One-off fixes stay local.
+
 Use `evolve` to change several traits in one operation. Give the existing names
 in `before`, complete replacement definitions in `after`, and a `reason`.
 

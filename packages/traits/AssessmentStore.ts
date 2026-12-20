@@ -51,10 +51,10 @@ export class AssessmentStore extends Context.Service<
       updates: ReadonlyArray<TraitUpdate>
     ) => Effect.Effect<void, Database.DatabaseError>
     /** Marks dismissed segments in what is saved, and returns the dismissals that still applied. */
-    readonly dismiss: <A extends Assessment.PinnedAssessment<Dismissal>>(
+    readonly dismiss: <A extends { readonly dismissal: Assessment.PinnedAssessment<Dismissal> }>(
       model: DecisionModel,
       threshold: Threshold,
-      dismissals: ReadonlyArray<A>
+      candidates: ReadonlyArray<A>
     ) => Effect.Effect<Array<A>, Database.DatabaseError>
   }
 >()("traits/AssessmentStore") {}
@@ -198,7 +198,10 @@ export const layer = Effect.gen(function* () {
       }).pipe(Database.transaction)
     }, provideDatabase),
     dismiss: Effect.fn("AssessmentStore.dismiss")(
-      (model, threshold, dismissals) => Effect.filter(dismissals, applyDismissal(model, threshold), { concurrency: 1 }),
+      (model, threshold, candidates) => {
+        const apply = applyDismissal(model, threshold)
+        return Effect.filter(candidates, ({ dismissal }) => apply(dismissal), { concurrency: 1 })
+      },
       Database.transaction,
       provideDatabase
     )

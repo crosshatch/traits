@@ -32,5 +32,6 @@ export const run = Display.updateWarning.pipe(
       Command.run({ version: PackageJson.version })
     )
   ),
-  Effect.provide(UpdateNotice.layer)
+  Effect.provide(UpdateNotice.layer),
+  Effect.withSpan("Cli.run")
 )

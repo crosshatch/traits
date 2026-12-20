@@ -6,7 +6,9 @@ import { Digest, SecureRandom } from "effect/crypto"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import { UserDirectories } from "effect/persistence"
 
+import { AgentError, AgentErrorReason } from "../Agent/AgentError.ts"
 import { status } from "../Cli/commands/telemetry/status.ts"
+import { DismissalExtractionError, DismissalExtractionErrorReason } from "../Review/DismissalExtractionError.ts"
 import * as Telemetry from "../Telemetry/index.ts"
 import * as TraitsEnv from "../TraitsEnv.ts"
 
@@ -69,7 +71,15 @@ layer(services)("Telemetry", (it) => {
       ) =>
         Rejected.make({ message: "private" }).pipe(
           Effect.asVoid,
-          Effect.withSpan("Use", { attributes: { path: "private" } }),
+          Effect.withSpan("Use", {
+            attributes: {
+              path: "private",
+              "traits.unlisted": "private",
+              "traits.stop_reason": "pass_limit",
+              "decisions.cost": 0.25,
+              "traits.fix.pass": 2
+            }
+          }),
           Effect.ignore,
           Effect.andThen(during),
           Effect.provide(Telemetry.layer.pipe(Layer.provideMerge(TraitsEnv.layer))),
@@ -77,13 +87,30 @@ layer(services)("Telemetry", (it) => {
           Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ XDG_CONFIG_HOME: home, ...variables })))
         )
 
-      yield* use({})
+      const failures = Effect.gen(function* () {
+        yield* DismissalExtractionError.make({
+          reason: DismissalExtractionErrorReason.cases.ConflictingIds.make({})
+        }).pipe(Effect.withSpan("Extract"), Effect.ignore)
+        yield* AgentError.make({
+          reason: AgentErrorReason.cases.NonZeroExit.make({ exitCode: 1, diagnostics: "private diagnostics" })
+        }).pipe(Effect.withSpan("RunAgent"), Effect.ignore)
+      })
+      yield* use({}, failures)
       const settings = yield* Telemetry.TelemetrySettings.load.pipe(environment)
       assert.isTrue(settings.enabled)
       assert.lengthOf(bodies, 1)
       assert.include(bodies[0], settings.id)
       assert.include(bodies[0], `"name":"Use"`)
+      assert.include(bodies[0], "exception.type")
       assert.include(bodies[0], "Rejected")
+      assert.include(bodies[0], "DismissalExtractionError")
+      assert.include(bodies[0], "AgentError")
+      assert.notInclude(bodies[0], "traits.error.reason")
+      assert.notInclude(bodies[0], "exception.message")
+      assert.notInclude(bodies[0], "exception.stacktrace")
+      assert.include(bodies[0], "pass_limit")
+      assert.include(bodies[0], "traits.fix.pass")
+      assert.include(bodies[0], "decisions.cost")
       assert.notInclude(bodies[0], "private")
 
       yield* use({ DO_NOT_TRACK: "1" })

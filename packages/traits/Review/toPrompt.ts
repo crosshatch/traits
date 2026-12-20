@@ -7,7 +7,7 @@ export const toPrompt = (report: Report, mode: "confirm" | "fix") => {
   const instructions =
     mode === "confirm"
       ? "Review in read-only mode. Do not create, edit or delete files."
-      : "Edit the workspace directly in non-interactive mode. Fix only genuine violations. Preserve unrelated changes. Do not change traits, configuration or saved assessments. Dismissals apply only to unchanged files."
+      : "Edit the workspace directly in non-interactive mode. Fix only genuine violations. Preserve unrelated changes. Do not change traits, configuration or saved assessments. Leave findings in edited files for the next review."
   return pipe(
     forReview(report),
     JsonString.encode(ReviewInput),

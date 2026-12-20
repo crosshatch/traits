@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Array, Duration, Effect, Layer, pipe, String, Runtime, Schema as S } from "effect"
+import { Array, Duration, Effect, Layer, pipe, Predicate, String, Runtime, Schema as S } from "effect"
 import { AiError, DecisionModel } from "effect/ai"
 import { CliError } from "effect/cli"
 
@@ -29,17 +29,20 @@ const findings = Effect.gen(function* () {
       }
     }
   }
-  const evaluation = yield* S.decodeUnknownEffect(Evaluation)({
-    model: "openai/example",
-    threshold: [0.45, 0.55],
-    traits: [
-      {
-        file: { path: "traits/example.md", digest },
-        content: { name: "example", purpose: "Example", assertion: "Check." }
-      }
-    ],
-    files: { "file.ts": file, "another.ts": file }
-  })
+  const evaluation = yield* pipe(
+    {
+      model: "openai/example",
+      threshold: [0.45, 0.55],
+      traits: [
+        {
+          file: { path: "traits/example.md", digest },
+          content: { name: "example", purpose: "Example", assertion: "Check." }
+        }
+      ],
+      files: { "file.ts": file, "another.ts": file }
+    },
+    S.decodeUnknownEffect(Evaluation)
+  )
   const report = yield* Report.standalone(evaluation)
   assert.isDefined(report)
   return (count: number) =>
@@ -125,39 +128,50 @@ describe("dismissal extraction", () => {
     }).pipe(Effect.provide([noExtraction(), config]))
   )
 
-  it.effect("distinguishes cross-references from conflicting dismissal targets", () =>
+  it.effect("checks the target ID on the line selected by the model", () =>
     Effect.gen(function* () {
       const numbered = (yield* findings)(1)
-      const review = (line: string) => Review.dismissalsFromReply(numbered, line)
-      const reason = "#1 False positive. As with #2 and #3, this is a Result constant, not an Effect."
+      let label: "line1" | "none" = "line1"
+      const requests: Array<unknown> = []
+      const model = yield* DecisionModel.make({
+        decide: ({ state }) => {
+          requests.push(state)
+          const selected = label === "line1"
+          return Effect.succeed({
+            answers: {
+              finding1: {
+                _tag: "Classify" as const,
+                label,
+                probabilities: {
+                  line1: selected ? 1 : 0,
+                  none: selected ? 0 : 1,
+                  ...(Predicate.hasProperty(state, "line2") && { line2: 0 })
+                }
+              }
+            },
+            usage: { inputTokens: 10, outputTokens: 2 }
+          })
+        }
+      })
+      const review = (reply: string) =>
+        Review.dismissalsFromReply(numbered, reply).pipe(Effect.provideService(DecisionModel.DecisionModel, model))
+      const reason = "#1 False positive. As with #2 and #3, the instruction to leave open connections is intentional."
       const accepted = yield* review(reason)
-      assert.strictEqual(accepted[0]?.value.reason, reason)
-      for (const line of [
-        "#2 False positive. Same reason as #1.",
+      assert.strictEqual(accepted[0]?.dismissal.value.reason, reason)
+      const error = yield* Effect.flip(review("#2 False positive. Same reason as #1."))
+      assert.deepInclude(error, { reason: DismissalExtractionErrorReason.cases.ConflictingIds.make({}) })
+      label = "none"
+      for (const reply of [
+        "#1: This one stays open. The literal may be decoder input.",
+        `${reason}\n#1 Keep open.`,
         "#1 and #2 are false positives. Both are constants.",
         "#1 False positive. This is a constant. #2 is a false positive too."
       ]) {
-        const error = yield* Effect.flip(review(line))
-        assert.deepInclude(error, { reason: DismissalExtractionErrorReason.cases.ConflictingIds.make({}) })
+        const skipped = yield* review(reply)
+        assert.isEmpty(skipped)
       }
-    }).pipe(
-      Effect.provide([
-        TempAllowance.layer(1_000_000),
-        config,
-        Layer.effect(
-          DecisionModel.DecisionModel,
-          DecisionModel.make({
-            decide: () =>
-              Effect.succeed({
-                answers: {
-                  finding1: { _tag: "Classify" as const, label: "line1", probabilities: { line1: 1, none: 0 } }
-                },
-                usage: { inputTokens: 10, outputTokens: 2 }
-              })
-          })
-        )
-      ])
-    )
+      assert.deepInclude(requests, { line1: reason, line2: "#1 Keep open." })
+    }).pipe(Effect.provide([TempAllowance.layer(1_000_000), config]))
   )
 
   it.effect("rejects reused evidence and leaves uncertain findings alone", () =>
@@ -190,7 +204,7 @@ describe("dismissal extraction", () => {
       })
       const uncertain = yield* review(0.5)
       assert.lengthOf(uncertain, 1)
-      assert.strictEqual(uncertain[0]?.file.path, "file.ts")
+      assert.strictEqual(uncertain[0]?.dismissal.file.path, "file.ts")
     }).pipe(Effect.provide([TempAllowance.layer(1_000_000), config]))
   )
 })

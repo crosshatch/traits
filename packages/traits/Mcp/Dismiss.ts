@@ -68,7 +68,7 @@ export const layer = toolkit.toLayer(
             reasons.set(id, versioned)
             return []
           }
-          return [{ id, ...Report.pinDismissal(versioned, entry.reason) }]
+          return [{ id, dismissal: Report.pinDismissal(versioned, entry.reason) }]
         })
         const accepted: Array<Report.FindingId> = []
         if (items.length > 0) {
@@ -88,7 +88,7 @@ export const layer = toolkit.toLayer(
             const digests = new Map<Input.FilePin["path"], Hash.Digest | undefined>()
             const candidates: typeof items = []
             for (const item of items) {
-              const { file, trait } = item
+              const { file, trait } = item.dismissal
               const { path } = file
               if (!paths.has(path) || versions.get(trait.path) !== trait.digest) {
                 reasons.set(item.id, "Changed")
@@ -109,7 +109,7 @@ export const layer = toolkit.toLayer(
             const store = yield* AssessmentStore.AssessmentStore
             const saved = yield* store.dismiss(model, config.threshold, candidates)
             for (const { id } of saved) accepted.push(id)
-            findings.dismiss(new Map(Array.map(saved, ({ id, value }) => [id, value.reason] as const)))
+            findings.dismiss(new Map(Array.map(saved, ({ id, dismissal }) => [id, dismissal.value.reason] as const)))
           }).pipe(
             Effect.provide([Input.layerFromFs, Trait.layerFromFs]),
             Effect.provide(TraitsConfig.layer),

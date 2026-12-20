@@ -1,36 +1,15 @@
-import {
-  Array,
-  type Cause,
-  Context,
-  Data,
-  Duration,
-  Effect,
-  Layer,
-  type PlatformError,
-  Ref,
-  Runtime,
-  Stream,
-  String
-} from "effect"
-import { CliError } from "effect/cli"
+import { Array, Context, Effect, Layer, Predicate, Ref, Stream, String } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import * as Display from "../Cli/Display.ts"
 import * as Progress from "../Cli/Progress.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
-import { type AgentPermission, type AgentPreset, agentPresets, CurrentTraitsConfig } from "../TraitsConfig/index.ts"
+import { TelemetryConstants } from "../Telemetry/index.ts"
+import { type AgentPermission, agentPresets, CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
+import { AgentError, AgentErrorReason } from "./AgentError.ts"
 
-export class AgentError extends Data.TaggedError("AgentError")<{
-  readonly message: string
-  readonly diagnostics?: string | undefined
-  readonly cause?: PlatformError.PlatformError | Cause.TimeoutError
-}> {
-  override get [CliError.userMessage]() {
-    return this.message
-  }
-  override readonly [Runtime.errorExitCode] = 2
-}
+export { AgentError, AgentErrorReason } from "./AgentError.ts"
 
 export class Agent extends Context.Service<
   Agent,
@@ -43,14 +22,6 @@ export class Agent extends Context.Service<
   }
 >()("traits/Agent/Agent") {}
 
-const agentNames: Record<AgentPreset, string> = {
-  claude: "Claude Code",
-  codex: "Codex",
-  copilot: "GitHub Copilot",
-  grok: "Grok",
-  opencode: "OpenCode"
-}
-
 export class AgentSpawned extends Context.Service<AgentSpawned, Ref.Ref<boolean>>()(
   "traits/Agent/Agent/AgentSpawned"
 ) {}
@@ -60,18 +31,21 @@ export const layer = Layer.effect(
   Effect.gen(function* () {
     const { root } = yield* GitRoot
     const { agent } = yield* CurrentTraitsConfig
-    const config = typeof agent === "string" ? agentPresets[agent] : agent
+    const config = typeof agent === "string" ? { timeout: undefined, ...agentPresets[agent] } : agent
     const session = yield* TraitsSession.TraitsSession
     const spawned = yield* AgentSpawned
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
     return Agent.of({
-      run: ({ permission, prompt, verbose }) => {
+      run: Effect.fn("Agent.run")(function* ({ permission, prompt, verbose }) {
+        yield* Effect.annotateCurrentSpan(
+          TelemetryConstants.TraitsAgentName,
+          typeof agent === "string" ? agent : agent === undefined ? "unconfigured" : "custom"
+        )
         const extra = config?.[permission]
         if (config === undefined || extra === undefined) {
-          return new AgentError({
-            message: `No agent configured for ${permission}. Configure an agent with ${permission} access in traits.json.`
-          })
+          return yield* AgentError.make({ reason: AgentErrorReason.cases.NotConfigured.make({ permission }) })
         }
+        const displayName = Predicate.hasProperty(config, "displayName") ? config.displayName : config.command
         const args = [...config.args, ...extra]
         const command = ChildProcess.make(
           config.command,
@@ -87,7 +61,6 @@ export const layer = Layer.effect(
             forceKillAfter: "2 seconds"
           }
         )
-        const name = typeof agent === "string" ? agentNames[agent] : config.command
         const run = Effect.gen(function* () {
           const handle = yield* spawner.spawn(command)
           yield* Ref.set(spawned, true)
@@ -106,34 +79,38 @@ export const layer = Layer.effect(
             ],
             { concurrency: "unbounded" }
           )
+          yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsAgentExitCode, exitCode)
           if (exitCode !== 0) {
-            return yield* new AgentError({ message: `Agent exited with code ${exitCode}.`, diagnostics })
+            return yield* AgentError.make({
+              reason: AgentErrorReason.cases.NonZeroExit.make({ exitCode, diagnostics })
+            })
           }
           if (permission === "read" && reply.length === 0)
-            return yield* new AgentError({ message: "Agent returned an empty reply." })
+            return yield* AgentError.make({ reason: AgentErrorReason.cases.EmptyReply.make({}) })
           return reply
         }).pipe(
           Effect.scoped,
-          (task) => Progress.track(task, name, verbose === false),
-          Effect.tapErrorTag("AgentError", ({ diagnostics }) =>
-            diagnostics === undefined || diagnostics.length === 0 ? Effect.void : Display.diagnostic(diagnostics)
+          (task) => Progress.track(task, displayName, verbose === false),
+          Effect.tapErrorTag("AgentError", ({ reason }) =>
+            reason._tag === "NonZeroExit" && reason.diagnostics.length > 0
+              ? Display.diagnostic(reason.diagnostics)
+              : Effect.void
           ),
-          Effect.catchTag(
-            "PlatformError",
-            (cause) => new AgentError({ message: `Could not run agent ${config.command}. ${cause.message}`, cause })
+          Effect.catchTag("PlatformError", (cause) =>
+            AgentError.make({ reason: AgentErrorReason.cases.ProcessFailed.make({ command: config.command, cause }) })
           )
         )
         const { timeout } = config
-        if (timeout === undefined) return run
-        return run.pipe(
+        if (timeout === undefined) return yield* run
+        return yield* run.pipe(
           Effect.timeout(timeout),
-          Effect.catchTag(
-            "TimeoutError",
-            (cause) =>
-              new AgentError({ message: `Agent ${config.command} timed out after ${Duration.format(timeout)}.`, cause })
+          Effect.catchTag("TimeoutError", (cause) =>
+            AgentError.make({
+              reason: AgentErrorReason.cases.TimedOut.make({ command: config.command, timeout, cause })
+            })
           )
         )
-      }
+      })
     })
   })
 ).pipe(Layer.provideMerge(Layer.effect(AgentSpawned, Ref.make(false))))

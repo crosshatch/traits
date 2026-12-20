@@ -17,6 +17,7 @@ import type { WorkspacePath } from "../schema/WorkspacePath.ts"
 import * as Segment from "../Segmentation/Segment.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
+import { TelemetryConstants } from "../Telemetry/index.ts"
 import * as Trait from "../Trait/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import { chunksByWeight } from "../util/chunksByWeight.ts"
@@ -60,6 +61,10 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
   const excluded: FileEvaluation = {
     traits: Record.fromIterableWith(assessable, ({ resolved }) => [resolved.file.path, excludedByPath])
   }
+  // Count file/trait pairs, including pairs completed entirely from cache.
+  let cachedAssessments = 0
+  let pendingAssessments = 0
+  let completedFromPending = 0
   const progress = yield* CheckProgress
   const plan = Effect.fnUntraced(function* (path: WorkspacePath) {
     const evaluations: Record<WorkspacePath, TraitEvaluation.TraitEvaluation> = {}
@@ -90,6 +95,7 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
     for (const resolved of applicable) {
       const saved = cached(resolved)
       if (saved?.complete === true) {
+        cachedAssessments++
         evaluations[resolved.file.path] = Assessed.make({ assessment: saved.assessment })
       } else {
         pending.push({ resolved, partial: saved?.assessment })
@@ -122,6 +128,7 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
     )
     const run = Effect.gen(function* () {
       if (Array.isArrayNonEmpty(segments)) {
+        pendingAssessments += work.length
         const ready: Array<(typeof work)[number] & { readonly prepared: PreparedTrait.PreparedTrait }> = []
         for (const item of work) {
           const { resolved, partial, count } = item
@@ -151,8 +158,8 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
                 ? IncompleteAssessmentReason.cases.AllowanceExhausted.make({})
                 : IncompleteAssessmentReason.cases.PreludeFailed.make({
                     message:
-                      error.cause?._tag === "PlatformError"
-                        ? `Agent process failed (${error.cause.reason._tag}).`
+                      error.reason._tag === "ProcessFailed"
+                        ? `Agent process failed (${error.reason.cause.reason._tag}).`
                         : error.message
                   })
             evaluations[resolved.file.path] = Incomplete.make({ reason, ...(partial && { partial }) })
@@ -189,9 +196,9 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
           )
         }
         for (const { resolved, results } of ready) {
-          evaluations[resolved.file.path] = TraitEvaluation.fromSegmentResults(
-            Array.filter(results, Predicate.isNotUndefined)
-          )
+          const outcome = TraitEvaluation.fromSegmentResults(Array.filter(results, Predicate.isNotUndefined))
+          evaluations[resolved.file.path] = outcome
+          if (outcome._tag === "Assessed") completedFromPending++
         }
       }
       return [path, { digest: file.digest, traits: evaluations }] as const
@@ -212,6 +219,11 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
     traits,
     files: Record.fromEntries(files)
   } satisfies Evaluation
+  yield* Effect.annotateCurrentSpan({
+    [TelemetryConstants.TraitsAssessmentsCached]: cachedAssessments,
+    [TelemetryConstants.TraitsAssessmentsCompleted]: cachedAssessments + completedFromPending,
+    [TelemetryConstants.TraitsAssessmentsIncomplete]: pendingAssessments - completedFromPending
+  })
   const rejected = yield* Ref.get(rejection)
   if (Option.isSome(rejected)) {
     return yield* rejected.value

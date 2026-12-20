@@ -10,7 +10,7 @@ import { Effect, Redacted } from "effect"
  */
 export default class RelayWorker extends Cloudflare.Worker<RelayWorker>()(
   "RelayWorker",
-  { main: import.meta.url, routes: [{ pattern: "traits.sh/otel/*" }] },
+  { main: import.meta.url, domain: "telemetry.traits.sh" },
   Effect.gen(function* () {
     const traces = yield* Axiom.Dataset("Traces", {
       name: "traits-traces",

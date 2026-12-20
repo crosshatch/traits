@@ -134,7 +134,8 @@ completed assessments without preludes have `dismissible: true`. The agent can
 still fix other violations. Confirmation skips the agent when there are no
 eligible findings.
 
-The fix summary matches findings by path, trait, and exact source range. A
+The fix summary tracks accepted dismissals by original finding ID.
+Other findings match by path, trait, and exact source range. A
 shifted range can appear as one fixed finding and one new finding. A finding
 that disappears during an incomplete check counts as unverified.
 
@@ -178,10 +179,17 @@ characters). A reference to a related finding in the explanation does not change
 the target. Give each verdict its own line. For example,
 `#2 is a false positive because this literal is encoded test input.`
 
+A dismissal applies only to the file version the agent reviewed. Editing any
+part of a file invalidates proposals for that file, even if the excerpt stays
+the same. Traits re-evaluates the edited file. With `--loop`, the agent can
+review remaining violations against the new version on a subsequent pass.
+
 Traits sends the agent's stdout and the original findings to the decision model.
 For each finding, the model selects a line that explicitly dismisses it or
-selects none. Traits requires a probability above 50% for a selected line and
-rejects conflicting IDs and reused lines.
+selects none. The model considers retractions and distinguishes references to
+related findings from multiple verdicts on one line. Traits requires a
+probability above 50%, rejects reused lines, and checks that the first finding
+ID, if present, matches the target.
 
 Extraction shares the evaluation allowance and may batch large reports. If the
 allowance runs out before extraction or the response is invalid, Traits saves no
@@ -234,5 +242,6 @@ Threshold changes reuse saved probabilities without calling the model. Traits
 applies a dismissal only while the same segment would still violate the trait.
 Changing the allowance or concurrency preserves saved scores and dismissals.
 
-Even an edit elsewhere in the same file invalidates the dismissal. Changed files
-and traits are checked normally using the remaining allowance.
+Even an edit elsewhere in the same file invalidates a previously saved
+dismissal. Changed files and traits are checked normally using the remaining
+allowance.

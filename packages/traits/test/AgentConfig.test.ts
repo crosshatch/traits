@@ -7,13 +7,14 @@ describe("agent configuration", () => {
   it("defines read and edit arguments for every preset", () => {
     for (const name of TraitsConfig.AgentPreset.literals) {
       const preset = TraitsConfig.agentPresets[name]
+      assert.isNotEmpty(preset.displayName)
       assert.isTrue(S.is(TraitsConfig.AgentConfig)(preset))
       assert.isArray(preset.edit)
-      assert.notDeepEqual(preset.read, preset.edit)
+      assert.notDeepEqual<ReadonlyArray<string>>(preset.read, preset.edit)
       for (const flag of ["--format", "--output-format", "--json", "--verbose"]) {
         assert.notInclude(preset.args, flag)
         assert.notInclude(preset.read, flag)
-        assert.notInclude(preset.edit!, flag)
+        assert.notInclude(preset.edit, flag)
       }
     }
     assert.isFalse(S.is(TraitsConfig.AgentConfig)("unknown"))

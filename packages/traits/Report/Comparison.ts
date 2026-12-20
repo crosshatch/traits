@@ -4,6 +4,7 @@ import * as PositionRange from "../schema/PositionRange.ts"
 import * as Format from "../util/Format.ts"
 import type { Finding } from "./Finding.ts"
 import type { Report } from "./Report.ts"
+import type { FindingId } from "./Violation.ts"
 
 export interface Comparison {
   readonly reported: number
@@ -15,8 +16,8 @@ export interface Comparison {
   readonly incomplete: number
 }
 
-/** Match findings by path, trait and exact source range across two reports. */
-export const make = (before: Report, after: Report | undefined): Comparison => {
+/** Count dismissals accepted in this review by ID. Otherwise match by path, trait and exact range. */
+export const make = (before: Report, after: Report | undefined, acceptedIds?: ReadonlySet<FindingId>): Comparison => {
   const previous = Array.filter(before.findings, ({ verdict }) => verdict._tag === "Violation")
   const current = Array.filter(after?.findings ?? [], ({ verdict }) => verdict._tag === "Violation")
   const accepted = Array.filter(after?.findings ?? [], ({ verdict }) => verdict._tag === "Dismissed")
@@ -24,10 +25,15 @@ export const make = (before: Report, after: Report | undefined): Comparison => {
   let dismissed = 0
   let remaining = 0
   let unverified = 0
-  for (const { path, trait, location } of previous) {
+  for (const { path, trait, location, verdict } of previous) {
     const matches = (other: Finding) =>
       other.path === path && other.trait === trait && PositionRange.equivalence(other.location, location)
-    if (Array.some(accepted, matches)) dismissed++
+    if (
+      acceptedIds === undefined
+        ? Array.some(accepted, matches)
+        : verdict._tag === "Violation" && acceptedIds.has(verdict.id)
+    )
+      dismissed++
     else if (Array.some(current, matches)) remaining++
     else if (Array.some(incomplete, (check) => check.path === path && check.trait === trait)) unverified++
   }
