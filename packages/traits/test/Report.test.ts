@@ -220,7 +220,7 @@ describe("reporting", () => {
       )
       const report = yield* Report.standalone(run)
       assert.isDefined(report)
-      assert.deepEqual<unknown>(report.findings[3]?.verdict, { _tag: "Inconclusive", reason: "adherence" })
+      assert.deepEqual(report.findings[3]?.verdict, Report.Verdict.cases.Inconclusive.make({ reason: "adherence" }))
       assert.deepEqual(Report.forReview(report), { files: [], guidance: {} })
       assert.deepEqual<unknown>(Report.inconclusive(report), {
         example: {
@@ -334,7 +334,10 @@ describe("reporting", () => {
         [1, 2]
       )
       const summary = Report.forReview(report)
-      assert.deepEqual<unknown>(report.findings[0]?.verdict, { _tag: "Violation", id: 1, dismissible: false })
+      assert.deepEqual(
+        report.findings[0]?.verdict,
+        Report.Verdict.cases.Violation.make({ id: Report.FindingId.make(1), dismissible: false })
+      )
       const json = yield* pipe(summary, JsonString.encode(Report.ReviewInput))
       const serialized = yield* pipe(json, JsonString.decode(S.Unknown))
       assert.deepEqual<unknown>(serialized, {

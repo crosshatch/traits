@@ -4,7 +4,7 @@ import { Effect, FileSystem, Layer } from "effect"
 import { TestClock } from "effect/testing"
 
 import * as DecisionSpend from "../Allowance/DecisionSpend.ts"
-import { AllowanceLimit, AllowanceWindow } from "../Allowance/index.ts"
+import { AllowanceErrorReason, AllowanceLimit, AllowanceWindow } from "../Allowance/index.ts"
 import * as AllowanceStore from "../AllowanceStore/index.ts"
 import * as Database from "../Database/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
@@ -89,7 +89,7 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
       yield* allowance.set(undefined, AllowanceLimit.make(100))
       yield* allowance.record(used(150))
       const exhausted = yield* Effect.flip(allowance.assertAvailable)
-      assert.deepInclude(exhausted, { _tag: "AllowanceError", reason: { _tag: "Exhausted" } })
+      assert.deepInclude(exhausted, { _tag: "AllowanceError", reason: AllowanceErrorReason.cases.Exhausted.make({}) })
       const balance = yield* allowance.status
       assert.deepEqual([balance.used, balance.available], [150, 0])
       yield* allowance.set(AllowanceLimit.make(100), AllowanceLimit.make(200))
@@ -108,7 +108,7 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
       yield* TestClock.adjust(AllowanceWindow - 1)
       yield* Database.openAt(root).pipe(Effect.scoped)
       const within = yield* Effect.flip(allowance.assertAvailable)
-      assert.deepInclude(within, { _tag: "AllowanceError", reason: { _tag: "Exhausted" } })
+      assert.deepInclude(within, { _tag: "AllowanceError", reason: AllowanceErrorReason.cases.Exhausted.make({}) })
       yield* TestClock.adjust(1)
       const after = yield* allowance.status
       assert.deepEqual([after.used, after.available], [0, 100])

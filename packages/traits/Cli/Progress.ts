@@ -153,6 +153,24 @@ export const checkFrame = (
   return Array.join(lines, "\n")
 }
 
+const up = (rows: number) => (rows > 0 ? `\u001B[${rows}A` : "")
+
+/** The cursor starts and ends on the last row. Overwrite before clearing any stale suffix. */
+export const updateRows = (previous: ReadonlyArray<string>, next: ReadonlyArray<string>) => {
+  let first = 0
+  while (first < previous.length && previous[first] === next[first]) first++
+  const height = Math.max(previous.length, next.length)
+  if (first === height) return ""
+
+  const cursor = Math.max(0, previous.length - 1)
+  let output = up(cursor - first)
+  for (let i = first; i < height; i++) {
+    output += i === first && first <= cursor ? "\r" : "\r\n"
+    if (previous[i] !== next[i]) output += `${next[i] ?? ""}\u001B[K`
+  }
+  return output + up(height - Math.max(1, next.length))
+}
+
 export const checks = <A, E, R>(task: Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
     const display = yield* Display.stderr
@@ -162,21 +180,17 @@ export const checks = <A, E, R>(task: Effect.Effect<A, E, R>) =>
     let total = 0
     let done = 0
     let tick = 0
-    let height = 0
-    const erase = () => {
-      const reset = height === 0 ? "" : clear + String.repeat(`\u001B[1A${clear}`, height - 1)
-      height = 0
-      return reset
+    let previous: ReadonlyArray<string> = []
+    const render = (frame: string) => {
+      const next = frame === "" ? [] : String.split(Display.indent(display, frame), "\n")
+      const output = updateRows(previous, next)
+      if (output !== "") process.stderr.write(output)
+      previous = next
     }
-    const reset = Effect.sync(() => {
-      if (height > 0) process.stderr.write(erase())
-    })
+    const reset = Effect.sync(() => render(""))
     const draw = () => {
       if (total === 0) return
-      const frame = checkFrame(done, total, active, tick++, process.stderr.columns, process.stderr.rows, recent)
-      const resetLines = erase()
-      height = frame === "" ? 0 : String.split(frame, "\n").length
-      process.stderr.write(resetLines + Display.indent(display, frame))
+      render(checkFrame(done, total, active, tick++, process.stderr.columns, process.stderr.rows, recent))
     }
     return yield* Effect.gen(function* () {
       yield* Effect.sleep("100 millis").pipe(Effect.andThen(Effect.sync(draw)), Effect.forever, Effect.forkScoped)
@@ -187,9 +201,7 @@ export const checks = <A, E, R>(task: Effect.Effect<A, E, R>) =>
             total = count
           },
           start: (checks) => {
-            const first = active.size === 0
             for (const check of checks) active.add(check)
-            if (first) draw()
           },
           finish: (checks, violations) => {
             if (violations.length > 0) recent = Array.take([...violations, ...recent], maxChecks)
@@ -199,8 +211,7 @@ export const checks = <A, E, R>(task: Effect.Effect<A, E, R>) =>
           skip: (count) => {
             done += count
           }
-        }),
-        Effect.tap(() => Effect.sync(draw))
+        })
       )
     }).pipe(Effect.scoped, Effect.ensuring(reset))
   })

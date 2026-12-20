@@ -1,6 +1,7 @@
 packages:
   - packages/traits
   - packages/@traits/opencode
+  - telemetry.traits.ts
   - traits.sh
 
 allowBuilds:

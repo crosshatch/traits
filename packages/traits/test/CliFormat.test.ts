@@ -40,6 +40,23 @@ describe("trait check progress", () => {
     { trait: "second", segment: { input } }
   ])
 
+  it("overwrites only changed rows on spinner ticks", () => {
+    const before = ["1/3", "", "src/a.ts", "⠋ first", "✗ second"]
+    assert.strictEqual(Progress.updateRows(before, before), "")
+    assert.strictEqual(
+      Progress.updateRows(before, ["1/3", "", "src/a.ts", "⠙ first", "✗ second"]),
+      "\u001B[1A\r⠙ first\u001B[K\r\n"
+    )
+  })
+
+  it("appends rows, removes stale text and returns to the first row on reset", () => {
+    const rows = ["header", "file", "check"]
+    assert.strictEqual(Progress.updateRows([], ["header"]), "\rheader\u001B[K")
+    assert.strictEqual(Progress.updateRows(["header"], rows), "\r\nfile\u001B[K\r\ncheck\u001B[K")
+    assert.strictEqual(Progress.updateRows(rows, ["header", "x"]), "\u001B[1A\rx\u001B[K\r\n\u001B[K\u001B[1A")
+    assert.strictEqual(Progress.updateRows(["header", "x"], []), "\u001B[1A\r\u001B[K\r\n\u001B[K\u001B[1A")
+  })
+
   it("keeps file headings stable and replaces completed violations inline", () => {
     const failed = { trait: "alpha", segment: { input: { path: "a.ts", content: "x" } } }
     const frame = Progress.checkFrame(1, 3, active, 0, 80, 24, [failed])

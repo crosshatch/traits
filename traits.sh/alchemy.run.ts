@@ -1,16 +1,13 @@
-import * as Axiom from "@alchemy.run/axiom"
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as GitHub from "@alchemy.run/github"
 import * as Alchemy from "alchemy"
 import * as Output from "alchemy/Output"
 import { Effect, Layer, String } from "effect"
 
-import RelayWorker from "./RelayWorker.ts"
-
 export default Alchemy.Stack(
   "traits.sh",
   {
-    providers: Layer.mergeAll(Axiom.providers(), Cloudflare.providers(), GitHub.providers()),
+    providers: Layer.merge(Cloudflare.providers(), GitHub.providers()),
     state: Cloudflare.state()
   },
   Effect.gen(function* () {
@@ -37,9 +34,6 @@ export default Alchemy.Stack(
           )
         )
       })
-    }
-    if (stage === "prod") {
-      yield* RelayWorker
     }
     return { url: site.url.as<string>() }
   })

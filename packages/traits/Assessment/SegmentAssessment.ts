@@ -1,6 +1,7 @@
 import { Schema as S } from "effect"
 
 import { ComplianceProbabilities } from "../Evaluation/Compliance/ComplianceDecision.ts"
+import { Verdict } from "../Report/Verdict.ts"
 import { PositionRangeFromString } from "../schema/PositionRange.ts"
 import { Probability } from "../schema/Probability.ts"
 import { Reason } from "../schema/Reason.ts"
@@ -46,16 +47,16 @@ export const verdict = (
   { scores: { applicability, adherence }, dismissed }: SegmentAssessment
 ) => {
   const subject = classify(threshold, applicability)
-  if (subject === "below") return { _tag: "NotApplicable" } as const
-  if (subject === "inconclusive") return { _tag: "Inconclusive", reason: "applicability" } as const
-  if (adherence === undefined) return { _tag: "NotApplicable" } as const
+  if (subject === "below") return Verdict.cases.NotApplicable.make({})
+  if (subject === "inconclusive") return Verdict.cases.Inconclusive.make({ reason: "applicability" })
+  if (adherence === undefined) return Verdict.cases.NotApplicable.make({})
   const assertion = classify(threshold, adherence)
-  if (assertion === "inconclusive") return { _tag: "Inconclusive", reason: "adherence" } as const
+  if (assertion === "inconclusive") return Verdict.cases.Inconclusive.make({ reason: "adherence" })
   if (assertion === "below") {
-    if (dismissed !== undefined) return { _tag: "Dismissed", reason: dismissed } as const
+    if (dismissed !== undefined) return Verdict.cases.Dismissed.make({ reason: dismissed })
     return { _tag: "Violation" } as const
   }
-  return { _tag: "Compliant" } as const
+  return Verdict.cases.Compliant.make({})
 }
 
 export const violates =

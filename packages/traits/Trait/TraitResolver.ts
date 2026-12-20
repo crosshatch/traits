@@ -83,7 +83,7 @@ export const layerFromFs = Layer.effect(
           const conflict = duplicate(traits)
           return conflict === undefined
             ? Effect.succeed(traits)
-            : Effect.fail(TraitResolutionError.make({ path: conflict.path, cause: conflict.message }))
+            : TraitResolutionError.make({ path: conflict.path, cause: conflict.message })
         })
       )
     }

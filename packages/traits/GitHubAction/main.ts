@@ -1,6 +1,6 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { SqliteClient } from "@effect/sql-sqlite-node"
-import { Bytes, Config, Console, Effect, FileSystem, Option, Path, Schema as S } from "effect"
+import { Bytes, Config, Console, Effect, FileSystem, Option, Path, pipe, Schema as S } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import * as Database from "../Database/index.ts"
@@ -50,7 +50,7 @@ const configureAgent = Effect.fnUntraced(function* (runner: string, model: strin
   const current = yield* Config.String("PATH")
   const delimiter = path.sep === "\\" ? ";" : ":"
   const original = yield* fs.readFileString(TraitsConfig.filename)
-  const settings = yield* JsonString.decode(S.JsonObject)(original)
+  const settings = yield* pipe(original, JsonString.decode(S.JsonObject))
   const agent = { command: "opencode", args: ["run", "--standalone", "--agent", "plan"], timeout: "5 minutes" }
   const override = yield* JsonString.stringifyUnknownEffect({ ...settings, agent })
   yield* Effect.addFinalizer(() => fs.writeFileString(TraitsConfig.filename, original).pipe(Effect.orDie))

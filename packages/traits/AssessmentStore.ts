@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm"
-import { Array, Context, Effect, Layer, Option } from "effect"
+import { Array, Context, Effect, Layer, Option, pipe } from "effect"
 
 import * as Assessment from "./Assessment/Assessment.ts"
 import type { Dismissal } from "./Assessment/Dismissal.ts"
@@ -105,7 +105,7 @@ export const layer = Effect.gen(function* () {
       const row = saved?.segments[0]
       if (row === undefined) return false
       const segment = SegmentRow.toAssessment(row)
-      if (segment === undefined || !violates(threshold)(segment)) return false
+      if (segment === undefined || !pipe(segment, violates(threshold))) return false
       yield* db.update(T.segments).set({ dismissed: reason }).where(eq(T.segments.id, row.id))
       return true
     })

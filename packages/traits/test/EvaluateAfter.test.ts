@@ -543,16 +543,18 @@ describe("evaluate --after", () => {
         if (repeat) scores.push(1)
         let requests = 0
         const messages: Array<string> = []
-        const result = yield* Command.runWith(evaluate, { version: "test" })([
-          ...(sourceOnly ? [] : ["--fix-inconclusives"]),
-          ...(loop !== undefined ? [loop] : []),
-          ...(both ? ["--fix-violations"] : []),
-          ...(verbose ? ["--verbose"] : []),
-          "--allowance",
-          "2m",
-          "--dotenv",
-          path.join(root, ".env")
-        ]).pipe(
+        const result = yield* pipe(
+          [
+            ...(sourceOnly ? [] : ["--fix-inconclusives"]),
+            ...(loop !== undefined ? [loop] : []),
+            ...(both ? ["--fix-violations"] : []),
+            ...(verbose ? ["--verbose"] : []),
+            "--allowance",
+            "2m",
+            "--dotenv",
+            path.join(root, ".env")
+          ],
+          Command.runWith(evaluate, { version: "test" }),
           Effect.provide([
             Cli.layer,
             Registry.layer(() => {
@@ -629,19 +631,22 @@ describe("evaluate --after", () => {
 
   it.effect("rejects unrelated trait edits and missing revision reasons before verification", () =>
     Effect.gen(function* () {
-      const findings = yield* S.decodeEffect(Report.Report)({
-        incomplete: [],
-        guidance: {},
-        findings: [
-          {
-            path: "file.ts",
-            trait: "example",
-            threshold,
-            scores: testScores(0.5, 1),
-            verdict: { _tag: "Inconclusive", reason: "applicability" }
-          }
-        ]
-      })
+      const findings = yield* pipe(
+        {
+          incomplete: [],
+          guidance: {},
+          findings: [
+            {
+              path: "file.ts",
+              trait: "example",
+              threshold,
+              scores: testScores(0.5, 1),
+              verdict: { _tag: "Inconclusive", reason: "applicability" }
+            }
+          ]
+        },
+        S.decodeEffect(Report.Report)
+      )
       const original = "---\nname: example\npurpose: Example\nsubject: Files.\nassertion: Avoid bad.\n---\n"
       for (const reply of [
         '[{"name":"example","subject":"Source files."}]',

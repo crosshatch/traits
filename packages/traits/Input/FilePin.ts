@@ -1,4 +1,4 @@
-import { Effect, Schema as S } from "effect"
+import { Effect, pipe, Schema as S } from "effect"
 
 import { WorkspacePath } from "../schema/WorkspacePath.ts"
 import * as Digest from "../util/Digest.ts"
@@ -13,6 +13,6 @@ export const FilePin = S.Struct({
 })
 
 export const pin = Effect.fn("Input.pin")(function* ({ path, content }: Input) {
-  const digest = yield* Digest.fromJson(S.String)(content)
-  return yield* S.decodeEffect(FilePin)({ path, digest })
+  const digest = yield* pipe(content, Digest.fromJson(S.String))
+  return yield* pipe({ path, digest }, S.decodeEffect(FilePin))
 })

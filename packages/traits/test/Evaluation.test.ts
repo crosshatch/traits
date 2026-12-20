@@ -161,8 +161,8 @@ describe("evaluation results", () => {
       assert.deepEqual<unknown>(
         Array.map(assessment.segments, (segment) => Assessment.verdict(threshold, segment)),
         [
-          { _tag: "Inconclusive", reason: "applicability" },
-          { _tag: "Inconclusive", reason: "adherence" },
+          Report.Verdict.cases.Inconclusive.make({ reason: "applicability" }),
+          Report.Verdict.cases.Inconclusive.make({ reason: "adherence" }),
           { _tag: "Violation" }
         ]
       )
@@ -183,29 +183,27 @@ describe("shared cutoff pair", () => {
         assert.isFalse(valid({ models, threshold: invalid }))
       }
       const score = S.decodeEffect(Assessment.SegmentAssessment)
+      const { Compliant, Dismissed, Inconclusive, NotApplicable } = Report.Verdict.cases
       for (const [applicability, adherence, result] of [
-        [0.44, 0.5, { _tag: "NotApplicable" }],
-        [0.45, 0.1, { _tag: "Inconclusive", reason: "applicability" }],
-        [0.5, 0.5, { _tag: "Inconclusive", reason: "applicability" }],
+        [0.44, 0.5, NotApplicable.make({})],
+        [0.45, 0.1, Inconclusive.make({ reason: "applicability" })],
+        [0.5, 0.5, Inconclusive.make({ reason: "applicability" })],
         [0.55, 0.44, { _tag: "Violation" }],
-        [0.55, 0.45, { _tag: "Inconclusive", reason: "adherence" }],
-        [0.9, 0.5, { _tag: "Inconclusive", reason: "adherence" }],
-        [1, 0.55, { _tag: "Compliant" }]
+        [0.55, 0.45, Inconclusive.make({ reason: "adherence" })],
+        [0.9, 0.5, Inconclusive.make({ reason: "adherence" })],
+        [1, 0.55, Compliant.make({})]
       ] as const) {
         const segment = yield* score({ scores: testScores(applicability, adherence) })
-        assert.deepEqual(Assessment.verdict(threshold, segment), result)
-        assert.strictEqual(Assessment.violates(threshold)(segment), result._tag === "Violation")
-        assert.strictEqual(Assessment.violates(custom.threshold)(segment), applicability >= 0.5 && adherence < 0.5)
+        assert.deepEqual<unknown>(Assessment.verdict(threshold, segment), result)
+        assert.strictEqual(pipe(segment, Assessment.violates(threshold)), result._tag === "Violation")
+        assert.strictEqual(pipe(segment, Assessment.violates(custom.threshold)), applicability >= 0.5 && adherence < 0.5)
       }
       const dismissed = yield* score({ scores: testScores(1, 0.1), dismissed: "Fixture" })
-      assert.deepEqual(Assessment.verdict(threshold, dismissed), {
-        _tag: "Dismissed",
-        reason: Reason.make("Fixture")
-      })
-      assert.isFalse(Assessment.violates(threshold)(dismissed))
+      assert.deepEqual(Assessment.verdict(threshold, dismissed), Dismissed.make({ reason: Reason.make("Fixture") }))
+      assert.isFalse(pipe(dismissed, Assessment.violates(threshold)))
       const unconditional = yield* score({ scores: testScores(1, 0.5) })
-      assert.deepEqual(Assessment.verdict(threshold, unconditional), { _tag: "Inconclusive", reason: "adherence" })
-      assert.deepEqual(Assessment.verdict(custom.threshold, unconditional), { _tag: "Compliant" })
+      assert.deepEqual(Assessment.verdict(threshold, unconditional), Inconclusive.make({ reason: "adherence" }))
+      assert.deepEqual(Assessment.verdict(custom.threshold, unconditional), Compliant.make({}))
     })
   )
 })
@@ -913,14 +911,17 @@ describe("segment results", () => {
       const boundary = read(0.06, 0.54, 0.4)
       if (Result.isFailure(boundary)) return assert.fail("Expected valid probabilities")
       const cutoff = yield* S.decodeEffect(Threshold)([0.1, 0.5])
-      assert.deepEqual(Assessment.verdict(cutoff, boundary.success), { _tag: "Inconclusive", reason: "adherence" })
+      assert.deepEqual(
+        Assessment.verdict(cutoff, boundary.success),
+        Report.Verdict.cases.Inconclusive.make({ reason: "adherence" })
+      )
       const lower = read(0.05, 0.4, 0.55)
       assert.isTrue(Result.isSuccess(lower))
       if (Result.isSuccess(lower))
-        assert.deepEqual(Assessment.verdict(threshold, lower.success), {
-          _tag: "Inconclusive",
-          reason: "applicability"
-        })
+        assert.deepEqual(
+          Assessment.verdict(threshold, lower.success),
+          Report.Verdict.cases.Inconclusive.make({ reason: "applicability" })
+        )
       const below = read(0.025, 0.225, 0.75)
       assert.deepEqual<unknown>(
         below,

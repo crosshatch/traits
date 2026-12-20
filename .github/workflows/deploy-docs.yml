@@ -2,9 +2,11 @@ name: Deploy Docs
 
 on:
   pull_request:
+    paths-ignore: ["telemetry.traits.ts/**", ".github/workflows/deploy-telemetry.yml"]
     types: [closed, opened, ready_for_review, reopened, synchronize]
   push:
     branches: [main]
+    paths-ignore: ["telemetry.traits.ts/**", ".github/workflows/deploy-telemetry.yml"]
   workflow_dispatch:
 
 permissions:
@@ -36,7 +38,6 @@ jobs:
         if: ${{ github.event_name == 'pull_request' || github.ref_name == 'main' }}
         env:
           ACTION: ${{ github.event_name == 'pull_request' && github.event.action == 'closed' && 'destroy' || 'deploy' }}
-          AXIOM_TOKEN: ${{ secrets.AXIOM_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}

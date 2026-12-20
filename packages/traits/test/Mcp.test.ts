@@ -32,6 +32,8 @@ import * as Findings from "../Mcp/Findings.ts"
 import * as Mcp from "../Mcp/index.ts"
 import PackageJson from "../package.json" with { type: "json" }
 import * as ProjectLock from "../ProjectLock/index.ts"
+import * as Report from "../Report/index.ts"
+import { Reason } from "../schema/Reason.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as TraitsJournal from "../TraitsJournal/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
@@ -874,14 +876,16 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       yield* evaluate()
       const inspect = () =>
         client.callTool({ name: "inspect", arguments: { path: "a.ts" } }).pipe(
-          Effect.flatMap((result) => S.decodeUnknownEffect(Mcp.Inspect.InspectResult)(result.structuredContent)),
+          Effect.flatMap((result) => pipe(result.structuredContent, S.decodeUnknownEffect(Mcp.Inspect.InspectResult))),
           Effect.map((result) => result.snapshot?.report.findings[0]?.verdict)
         )
       const violation = yield* inspect()
-      assert.deepEqual<unknown>(violation, { _tag: "Violation", id: 3, dismissible: true })
+      const { Dismissed, Violation } = Report.Verdict.cases
+      const fixture = Reason.make("Encoded fixture")
+      assert.deepEqual(violation, Violation.make({ id: Report.FindingId.make(3), dismissible: true }))
       const accepted = yield* dismiss(3)
       const dismissed = yield* inspect()
-      assert.deepEqual<unknown>(dismissed, { _tag: "Dismissed", reason: "Encoded fixture" })
+      assert.deepEqual(dismissed, Dismissed.make({ reason: fixture }))
       assert.deepEqual(accepted.structuredContent, { accepted: [3], rejected: [] })
       const duplicate = yield* dismiss(3)
       assert.deepEqual(duplicate.structuredContent, {
@@ -895,14 +899,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const clean = yield* evaluate()
       assert.deepEqual(clean.structuredContent, {})
       const verbose = yield* client.callTool({ name: "evaluate", arguments: { verbose: true } })
-      const detail = yield* S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult)(verbose.structuredContent)
+      const detail = yield* pipe(verbose.structuredContent, S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult))
       assert.deepEqual<unknown>(detail.report?.findings, [
         {
           path: "a.ts",
           trait: "example",
           scores: testScores(1, 0.1),
           threshold: [0.45, 0.55],
-          verdict: { _tag: "Dismissed", reason: "Encoded fixture" }
+          verdict: Dismissed.make({ reason: fixture })
         }
       ])
       assert.isEmpty(detail.report!.files)
