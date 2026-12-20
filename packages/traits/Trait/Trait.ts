@@ -1,4 +1,5 @@
-import { Schema as S, Struct } from "effect"
+import { Schema as S } from "effect"
+import * as VariantSchema from "effect/schema/VariantSchema"
 
 import { isKebabCasePattern, isNonBlankPattern } from "../schema/checks.ts"
 import { GlobPatterns } from "../schema/GlobPatterns.ts"
@@ -9,19 +10,23 @@ export const TraitName = S.String.check(isKebabCasePattern).pipe(S.brand("traits
   description: "A descriptive kebab-case trait name starting with a letter, without a redundant trait- prefix."
 })
 
-export type TraitFrontmatter = typeof TraitFrontmatter.Type
-export const TraitFrontmatter = S.Struct({
+const V = VariantSchema.make({
+  variants: ["trait", "frontmatter", "guidance", "criteria", "revision"],
+  defaultVariant: "trait"
+})
+
+const Definition = V.Struct({
   /** A descriptive kebab-case trait name starting with a letter, without a redundant trait- prefix. */
-  name: TraitName,
+  name: TraitName.pipe(V.FieldOnly(["trait", "frontmatter", "revision"])),
   /** Glob patterns for the files the trait applies to, relative to the workspace root. */
   path: GlobPatterns.annotateKey({
     description: "Glob patterns for the files the trait applies to, relative to the workspace root."
-  }).pipe(S.optionalKey),
+  }).pipe(S.optionalKey, V.FieldOnly(["trait", "frontmatter"])),
   /** Regular expressions the text must match: a file's contents, or a tool call's parameters serialized as JSON. */
   content: RegexPatterns.annotateKey({
     description:
       "Regular expressions the text must match: a file's contents, or a tool call's parameters serialized as JSON."
-  }).pipe(S.optionalKey),
+  }).pipe(S.optionalKey, V.FieldOnly(["trait", "frontmatter"])),
   /** The kind of artifact, action, transaction, relationship, or situation to identify and assess. */
   subject: S.String.check(isNonBlankPattern, S.isMaxLength(500))
     .annotateKey({
@@ -35,26 +40,45 @@ export const TraitFrontmatter = S.Struct({
     })
     .pipe(S.optionalKey),
   /** What the trait aims to achieve or protect, and why that matters. */
-  purpose: S.String.check(isNonBlankPattern, S.isMaxLength(2_000)).annotateKey({
-    description: "What the trait aims to achieve or protect, and why that matters."
-  }),
+  purpose: S.String.check(isNonBlankPattern, S.isMaxLength(2_000))
+    .annotateKey({
+      description: "What the trait aims to achieve or protect, and why that matters."
+    })
+    .pipe(V.FieldExcept(["revision"])),
   /** Instructions for an agent to gather context without editing files before the trait is checked. */
   prelude: S.String.check(isNonBlankPattern)
     .annotateKey({
       description: "Instructions for an agent to gather context without editing files before the trait is checked."
     })
-    .pipe(S.optionalKey)
-}).annotate({
-  description: "A static trait definition with optional subject, match, assertion, prelude, and supporting body."
+    .pipe(S.optionalKey, V.FieldOnly(["trait", "frontmatter"])),
+  body: S.String.check(isNonBlankPattern, S.isMaxLength(1_000_000))
+    .annotate({
+      description: "Arbitrary context to include in the trait evaluation, such as good/bad example diffs."
+    })
+    .pipe(S.optionalKey, V.FieldOnly(["trait", "guidance"]))
 })
 
 export type Trait = typeof Trait.Type
-export const Trait = TraitFrontmatter.mapFields(
-  Struct.assign({
-    body: S.String.check(isNonBlankPattern, S.isMaxLength(1_000_000))
-      .annotate({
-        description: "Arbitrary context to include in the trait evaluation, such as good/bad example diffs."
-      })
-      .pipe(S.optionalKey)
-  })
-)
+export const Trait = V.extract(Definition, "trait").annotate({
+  description: "A complete trait definition combining its frontmatter and optional Markdown body."
+})
+
+export type TraitFrontmatter = typeof TraitFrontmatter.Type
+export const TraitFrontmatter = V.extract(Definition, "frontmatter").annotate({
+  description: "The trait's name and purpose, with optional file filters, subject, assertion, and prelude."
+})
+
+export type TraitGuidance = typeof TraitGuidance.Type
+export const TraitGuidance = V.extract(Definition, "guidance").annotate({
+  description: "The trait's requirements, purpose, and supporting context for reviewing findings."
+})
+
+export type TraitCriteria = typeof TraitCriteria.Type
+export const TraitCriteria = V.extract(Definition, "criteria").annotate({
+  description: "The criteria for determining whether a trait applies and its assertion holds."
+})
+
+export type TraitRevision = typeof TraitRevision.Type
+export const TraitRevision = V.extract(Definition, "revision").annotate({
+  description: "Proposed changes to a named trait's subject or assertion. Omitted fields remain unchanged."
+})

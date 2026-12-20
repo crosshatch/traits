@@ -4,9 +4,9 @@ import { Effect, FileSystem, Layer, Path } from "effect"
 
 import * as Database from "../Database/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
-import { Probability } from "../schema/Probability.ts"
 import { T } from "../Tables/index.ts"
 import * as TestDatabase from "./TestDatabase.ts"
+import { testScores } from "./TestScores.ts"
 
 layer(NodeServices.layer)("Database", (it) => {
   it.effect("refuses a traits.sqlite that is a symbolic link, leaving its target alone", () =>
@@ -57,13 +57,34 @@ layer(NodeServices.layer)("Database", (it) => {
     })
   )
 
+  it.effect("initializes an empty store without rewriting an existing schema on reopen", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const directory = yield* fs.makeTempDirectoryScoped()
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const db = yield* Database.openAt(directory)
+          yield* db.$client.unsafe("DROP TABLE segments")
+        })
+      )
+      const reopened = yield* Database.openAt(directory)
+      const tables = yield* reopened.$client.unsafe("SELECT name FROM sqlite_schema WHERE name = 'segments'")
+      assert.isEmpty(tables)
+    })
+  )
+
   it.effect("keeps segments only while their assessment and its model exist", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const directory = yield* fs.makeTempDirectoryScoped()
       yield* Effect.gen(function* () {
         const db = yield* Database.Database
-        const segment = (assessment: number) => ({ assessment, applicability: Probability.make(1) })
+        const segment = (assessment: number) => ({
+          assessment,
+          compliantProbability: 1,
+          violationProbability: 0,
+          notApplicableProbability: 0
+        })
         const orphan = yield* db
           .insert(T.segments)
           .values(segment(1))
@@ -130,7 +151,7 @@ layer(NodeServices.layer)("Database", (it) => {
         model: "openai/m",
         fileDigest: "f",
         traitDigest: "t",
-        assessment: { segments: [{ applicability: 1, adherence: 0.1 }] }
+        assessment: { segments: [{ scores: testScores(1, 0.1) }] }
       }
       const linked = <A, E>(rows: Effect.Effect<A, E, Database.Database>) =>
         rows.pipe(Effect.provide(Database.layer), Effect.provideService(GitRoot, { root: worktree, main }))

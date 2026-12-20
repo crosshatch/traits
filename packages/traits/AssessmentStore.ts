@@ -2,14 +2,14 @@ import { and, eq, sql } from "drizzle-orm"
 import { Array, Context, Effect, Layer, Option } from "effect"
 
 import * as Assessment from "./Assessment/Assessment.ts"
-import type { PinnedDismissal } from "./Assessment/Dismissal.ts"
+import type { Dismissal } from "./Assessment/Dismissal.ts"
 import { type SegmentAssessment, violates } from "./Assessment/SegmentAssessment.ts"
 import * as Database from "./Database/index.ts"
-import type { FilePin } from "./Input/index.ts"
+import type { FilePin, ResolvedFile } from "./Input/index.ts"
 import type { Threshold } from "./schema/Threshold.ts"
 import { T } from "./Tables/index.ts"
 import * as SegmentRow from "./Tables/SegmentRow.ts"
-import type { ResolvedTrait } from "./Trait/index.ts"
+import type { Trait } from "./Trait/index.ts"
 import type { DecisionModel } from "./TraitsConfig/ModelConfig.ts"
 
 interface AssessmentTarget {
@@ -24,12 +24,12 @@ interface SavedAssessment {
 }
 
 export interface TraitUpdate {
-  readonly resolved: ResolvedTrait
-  readonly update: {
-    /** A final write can mark the assessment complete without adding segments. */
-    readonly segments: ReadonlyArray<SegmentAssessment>
-    readonly complete: boolean
-  }
+  /** The trait definition used for this assessment and the pin identifying its source version. */
+  readonly resolved: ResolvedFile<Trait>
+  /** New results replace saved segments at the same locations. A final write may leave this empty. */
+  readonly segments: ReadonlyArray<SegmentAssessment>
+  /** True marks the assessment complete. False preserves any existing completion flag. */
+  readonly complete: boolean
 }
 
 /**
@@ -43,15 +43,15 @@ export class AssessmentStore extends Context.Service<
     readonly lookup: (
       target: AssessmentTarget,
       threshold: Threshold,
-      traits: ReadonlyArray<ResolvedTrait>
-    ) => Effect.Effect<(resolved: ResolvedTrait) => SavedAssessment | undefined, Database.DatabaseError>
+      traits: ReadonlyArray<ResolvedFile<Trait>>
+    ) => Effect.Effect<(resolved: ResolvedFile<Trait>) => SavedAssessment | undefined, Database.DatabaseError>
     /** Saves newly assessed segments of a file, replacing whatever was saved at the same locations. */
     readonly record: (
       target: AssessmentTarget,
       updates: ReadonlyArray<TraitUpdate>
     ) => Effect.Effect<void, Database.DatabaseError>
     /** Marks dismissed segments in what is saved, and returns the dismissals that still applied. */
-    readonly dismiss: <A extends PinnedDismissal>(
+    readonly dismiss: <A extends Assessment.PinnedAssessment<Dismissal>>(
       model: DecisionModel,
       threshold: Threshold,
       dismissals: ReadonlyArray<A>
@@ -79,7 +79,7 @@ export const layer = Effect.gen(function* () {
   }
 
   const applyDismissal = (model: DecisionModel, threshold: Threshold) =>
-    Effect.fnUntraced(function* ({ file, trait, dismissal: { location, reason } }: PinnedDismissal) {
+    Effect.fnUntraced(function* ({ file, trait, value: { location, reason } }: Assessment.PinnedAssessment<Dismissal>) {
       const saved = yield* db.query.assessments.findFirst({
         where: {
           path: file.path,
@@ -112,8 +112,8 @@ export const layer = Effect.gen(function* () {
 
   return AssessmentStore.of({
     lookup: Effect.fn("AssessmentStore.lookup")(function* ({ model, file: { path, digest } }, threshold, traits) {
-      const pins = Array.flatMap(traits, ({ file, trait }) =>
-        trait.prelude === undefined ? [[file.path, file.digest]] : []
+      const pins = Array.flatMap(traits, ({ file, content }) =>
+        content.prelude === undefined ? [[file.path, file.digest]] : []
       )
       if (pins.length === 0) return () => undefined
       const rows = yield* db.query.assessments
@@ -128,8 +128,8 @@ export const layer = Effect.gen(function* () {
           with: { segments: { orderBy: { startLine: "asc", startColumn: "asc" } } }
         })
         .pipe(Database.attempt)
-      return ({ trait, file }: ResolvedTrait) => {
-        if (trait.prelude !== undefined) return undefined
+      return ({ content, file }: ResolvedFile<Trait>) => {
+        if (content.prelude !== undefined) return undefined
         const row = Array.findFirst(rows, (row) => row.traitPath === file.path && row.traitDigest === file.digest)
         if (Option.isNone(row)) return undefined
         const segments = readSegments(row.value.segments, threshold)
@@ -149,10 +149,10 @@ export const layer = Effect.gen(function* () {
         yield* Effect.forEach(
           Array.filter(
             updates,
-            ({ resolved, update }) =>
-              resolved.trait.prelude === undefined && (update.complete || update.segments.length > 0)
+            ({ resolved, segments, complete }) =>
+              resolved.content.prelude === undefined && (complete || segments.length > 0)
           ),
-          Effect.fnUntraced(function* ({ resolved, update: { segments, complete } }) {
+          Effect.fnUntraced(function* ({ resolved, segments, complete }) {
             const [row] = yield* db
               .insert(T.assessments)
               .values({ ...saved, traitPath: resolved.file.path, traitDigest: resolved.file.digest, complete })
@@ -186,8 +186,8 @@ export const layer = Effect.gen(function* () {
               const saved = previous && SegmentRow.toAssessment(previous)
               const dismissed =
                 saved?.dismissed !== undefined &&
-                saved.applicability === segment.applicability &&
-                saved.adherence === segment.adherence
+                saved.scores.applicability === segment.scores.applicability &&
+                saved.scores.adherence === segment.scores.adherence
                   ? saved.dismissed
                   : columns.dismissed
               yield* db.insert(T.segments).values({ assessment: row.id, ...columns, dismissed })

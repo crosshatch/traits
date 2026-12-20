@@ -15,11 +15,11 @@ export const segments = sqliteTable(
     startColumn: integer(),
     endLine: integer(),
     endColumn: integer(),
-    applicability: real().notNull(),
-    /** Null exactly when applicability is zero. */
-    adherence: real(),
-    /** The agent's reason for dismissal. Keep the original column name to preserve saved decisions. */
-    dismissed: text("disputed")
+    compliantProbability: real().notNull(),
+    violationProbability: real().notNull(),
+    notApplicableProbability: real().notNull(),
+    /** The agent's reason for dismissal. */
+    dismissed: text()
   },
   (table) => [
     index("segments_by_location").on(

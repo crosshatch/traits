@@ -6,6 +6,7 @@ import * as AssessmentStore from "../AssessmentStore.ts"
 import type { DecisionModelError } from "../Decision/DecisionModelError.ts"
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
 import type { Evaluation } from "../EvaluationResult/Evaluation.ts"
+import type { FileEvaluation } from "../EvaluationResult/FileEvaluation.ts"
 import type { SegmentResult } from "../EvaluationResult/SegmentResult.ts"
 import * as TraitEvaluation from "../EvaluationResult/TraitEvaluation.ts"
 import * as Input from "../Input/index.ts"
@@ -36,12 +37,12 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
   const model = config.models.decision
   const traits = yield* traitResolver.traits
   const assessable: Array<{
-    readonly resolved: Trait.ResolvedTrait
+    readonly resolved: Input.ResolvedFile<Trait.Trait>
     readonly matchesPath: (path: string) => boolean
     readonly matchesContent: (content: string) => boolean
   }> = []
   for (const resolved of traits) {
-    const { assertion, path, content } = resolved.trait
+    const { assertion, path, content } = resolved.content
     // A trait without an assertion only offers guidance, so there is nothing to assess.
     if (assertion !== undefined) {
       assessable.push({
@@ -53,38 +54,43 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
   }
 
   const rejection = yield* Ref.make(Option.none<DecisionModelError>())
-  const paths = yield* inputResolver.paths
+  const paths = assessable.length === 0 ? [] : yield* inputResolver.paths
+  // Unread files all share the same path exclusions.
+  const excludedByPath = Excluded.make({ by: "path" })
+  const excluded: FileEvaluation = {
+    traits: Record.fromIterableWith(assessable, ({ resolved }) => [resolved.file.path, excludedByPath])
+  }
   const progress = yield* CheckProgress
   const plan = Effect.fnUntraced(function* (path: WorkspacePath) {
-    const evaluations: Record<string, TraitEvaluation.TraitEvaluation> = {}
+    const evaluations: Record<WorkspacePath, TraitEvaluation.TraitEvaluation> = {}
     const matched: typeof assessable = []
     for (const candidate of assessable) {
       if (candidate.matchesPath(path)) {
         matched.push(candidate)
       } else {
-        evaluations[candidate.resolved.trait.name] = Excluded.make({ by: "path" })
+        evaluations[candidate.resolved.file.path] = excludedByPath
       }
     }
     if (!Array.isArrayNonEmpty(matched)) {
-      return { count: 0, run: Effect.succeed(Result.failVoid) }
+      return { count: 0, run: Effect.succeed([path, excluded] as const) }
     }
     const input = yield* inputResolver.read(path)
     const file = yield* Input.pin(input)
     const pending: Array<{
-      readonly resolved: Trait.ResolvedTrait
+      readonly resolved: Input.ResolvedFile<Trait.Trait>
       readonly partial: Assessment.Assessment | undefined
     }> = []
     const target = { model, file }
     const applicable = Array.flatMap(matched, ({ resolved, matchesContent }) => {
       if (matchesContent(input.content)) return [resolved]
-      evaluations[resolved.trait.name] = Excluded.make({ by: "content" })
+      evaluations[resolved.file.path] = Excluded.make({ by: "content" })
       return []
     })
     const cached = yield* store.lookup(target, config.threshold, applicable)
     for (const resolved of applicable) {
       const saved = cached(resolved)
       if (saved?.complete === true) {
-        evaluations[resolved.trait.name] = Assessed.make({ assessment: saved.assessment })
+        evaluations[resolved.file.path] = Assessed.make({ assessment: saved.assessment })
       } else {
         pending.push({ resolved, partial: saved?.assessment })
       }
@@ -98,7 +104,7 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
         return Option.isSome(match) ? Result.succeed(match.value) : undefined
       })
       const count = Array.filter(results, Predicate.isUndefined).length
-      return { resolved, trait: resolved.trait, partial, results, count }
+      return { resolved, partial, results, count }
     })
     // Only batch adjacent segments that need the same traits.
     const indexed = Array.map(segments, (segment, index) => ({ segment, index }))
@@ -118,19 +124,19 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
       if (Array.isArrayNonEmpty(segments)) {
         const ready: Array<(typeof work)[number] & { readonly prepared: PreparedTrait.PreparedTrait }> = []
         for (const item of work) {
-          const { trait, partial, count } = item
-          if (trait.prelude !== undefined) {
+          const { resolved, partial, count } = item
+          if (resolved.content.prelude !== undefined) {
             const prior = yield* Ref.get(rejection)
             if (Option.isSome(prior)) {
               progress?.skip(count)
-              evaluations[trait.name] = Incomplete.make({
+              evaluations[resolved.file.path] = Incomplete.make({
                 reason: IncompleteAssessmentReason.cases.ModelUnavailable.make({}),
                 ...(partial && { partial })
               })
               continue
             }
           }
-          const prepared = yield* Effect.result(PreparedTrait.make(trait, input))
+          const prepared = yield* Effect.result(PreparedTrait.make(resolved.content, input))
           if (Result.isFailure(prepared)) {
             progress?.skip(count)
             const error = prepared.failure
@@ -149,7 +155,7 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
                         ? `Agent process failed (${error.cause.reason._tag}).`
                         : error.message
                   })
-            evaluations[trait.name] = Incomplete.make({ reason, ...(partial && { partial }) })
+            evaluations[resolved.file.path] = Incomplete.make({ reason, ...(partial && { partial }) })
           } else {
             ready.push({ ...item, prepared: prepared.success })
           }
@@ -168,29 +174,27 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
           // Each request is saved as it returns, so an interrupted run asks only for what is still missing.
           yield* store.record(
             target,
-            Array.map(asking, ({ resolved, trait, results }) => {
+            Array.map(asking, ({ resolved, results }) => {
               const fresh = Array.flatMap(lookups, (lookup, offset) => {
-                const result = lookup(trait.name)
+                const result = lookup(resolved.content.name)
                 results[start + offset] = result
                 return Result.isSuccess(result) ? [result.success] : []
               })
               return {
                 resolved,
-                update: {
-                  segments: fresh,
-                  complete: Array.every(results, (result) => result !== undefined && Result.isSuccess(result))
-                }
+                segments: fresh,
+                complete: Array.every(results, (result) => result !== undefined && Result.isSuccess(result))
               }
             })
           )
         }
-        for (const { trait, results } of ready) {
-          evaluations[trait.name] = TraitEvaluation.fromSegmentResults(Array.filter(results, Predicate.isNotUndefined))
+        for (const { resolved, results } of ready) {
+          evaluations[resolved.file.path] = TraitEvaluation.fromSegmentResults(
+            Array.filter(results, Predicate.isNotUndefined)
+          )
         }
       }
-      return Record.isEmptyRecord(evaluations)
-        ? Result.failVoid
-        : Result.succeed([path, { digest: file.digest, traits: evaluations }] as const)
+      return [path, { digest: file.digest, traits: evaluations }] as const
     })
     return { count: Array.reduce(work, 0, (total, item) => total + item.count), run }
   })
@@ -198,11 +202,10 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
   // Only an interactive pass needs the full denominator before dispatching the first pack.
   const plans = progress === undefined ? undefined : yield* Effect.forEach(paths, plan, options)
   if (plans !== undefined) progress?.planned(Array.reduce(plans, 0, (total, item) => total + item.count))
-  const results =
+  const files =
     plans === undefined
       ? yield* Effect.forEach(paths, (path) => plan(path).pipe(Effect.flatMap(({ run }) => run)), options)
       : yield* Effect.forEach(plans, ({ run }) => run, options)
-  const files = Array.getSuccesses(results)
   const evaluation = {
     model,
     threshold: config.threshold,

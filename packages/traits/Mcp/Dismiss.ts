@@ -56,7 +56,7 @@ export const layer = toolkit.toLayer(
       dismiss: Effect.fn("Mcp.dismiss")(function* ({ dismissals }) {
         const reasons = new Map<Report.FindingId, typeof RejectionReason.Type>()
         const groups = Map.groupBy(dismissals, ({ id }) => id)
-        const publishedModel = findings.model()
+        const publishedModel = findings.snapshot()?.evaluationContext.model
         const items = Array.flatMap(Array.fromIterable(groups), ([id, entries]) => {
           const versioned = findings.resolve(id)
           const [entry] = entries
@@ -109,7 +109,7 @@ export const layer = toolkit.toLayer(
             const store = yield* AssessmentStore.AssessmentStore
             const saved = yield* store.dismiss(model, config.threshold, candidates)
             for (const { id } of saved) accepted.push(id)
-            findings.expire(accepted)
+            findings.dismiss(new Map(Array.map(saved, ({ id, value }) => [id, value.reason] as const)))
           }).pipe(
             Effect.provide([Input.layerFromFs, Trait.layerFromFs]),
             Effect.provide(TraitsConfig.layer),

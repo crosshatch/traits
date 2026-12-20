@@ -1,4 +1,4 @@
-import { Array, Record, Schema as S } from "effect"
+import { Array, Record, Schema as S, type Types } from "effect"
 
 import { IncompleteAssessmentReason } from "../Assessment/IncompleteAssessmentReason.ts"
 import { WorkspacePath } from "../schema/WorkspacePath.ts"
@@ -36,14 +36,7 @@ export const ReviewInput = S.Struct({
 })
 
 export const forReview = (report: Report): typeof ReviewInput.Type => {
-  const files = new Map<
-    WorkspacePath,
-    {
-      readonly path: WorkspacePath
-      readonly incomplete?: Array.NonEmptyArray<IncompleteCheck>
-      readonly violations?: Array.NonEmptyArray<Violation>
-    }
-  >()
+  const files = new Map<WorkspacePath, { readonly [K in keyof FileFindings]: Types.Mutable<FileFindings[K]> }>()
   const guidance: Record<TraitName, TraitGuidance> = {}
   for (const { path, ...check } of report.incomplete) {
     const file = files.get(path)
@@ -56,7 +49,7 @@ export const forReview = (report: Report): typeof ReviewInput.Type => {
     else files.set(path, { ...file, path, violations: [violation] })
     if (Record.has(guidance, violation.trait)) continue
     const trait = report.guidance[violation.trait]
-    if (trait !== undefined) guidance[violation.trait] = TraitGuidance.make(trait)
+    if (trait !== undefined) guidance[violation.trait] = trait
   }
   return { files: Array.fromIterable(files.values()), guidance }
 }

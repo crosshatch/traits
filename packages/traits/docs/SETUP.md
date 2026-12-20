@@ -17,7 +17,8 @@ When you are the one following this page:
 - Follow [A new project](#a-new-project), or
   [Coming from an earlier release](#coming-from-an-earlier-release) when the
   project has a `traits.ts` or traits whose frontmatter has `requirement` or
-  `applicability`.
+  `applicability`. For an existing `traits.json` project, check whether you need
+  to [reset the assessment store](#reset-the-assessment-store).
 - Ask the user for whatever you cannot determine, such as which model to use.
   Never ask for the value of a credential, print one, or commit one: say which
   variables are needed and where they go.
@@ -75,6 +76,10 @@ When you are the one following this page:
 4. Add the server to the harness, as shown for each one below, and restart it.
 
 ## Coming from an earlier release
+
+If the project already uses `traits.json` and the current trait format, skip the
+configuration changes below. Follow
+[Reset the assessment store](#reset-the-assessment-store).
 
 Earlier releases were configured by a `traits.ts` module, kept traits with
 `requirement` and `applicability` in their frontmatter, and were started with
@@ -142,7 +147,30 @@ first four steps are done.
      `.claude/skills/traits`. It tells an agent to call `derive_trait` and
      `check_traits`, which no longer exist.
 
-6. Restart the server.
+6. Check whether you need to
+   [reset the assessment store](#reset-the-assessment-store), then restart the
+   server.
+
+### Reset the assessment store
+
+Traits now saves the three original model probabilities for each segment. If the
+`segments` table in a checkout's root `traits.sqlite` stores `applicability` and
+`adherence` instead, reset that store before evaluating. A missing database or
+one with `compliantProbability`, `violationProbability` and
+`notApplicableProbability` needs no reset.
+
+1. Stop Traits CLI and MCP processes in all worktrees. Record the shared
+   allowance before resetting the main checkout. A reset clears local
+   assessments and dismissals, and in the main checkout it also clears the
+   allowance and usage history. Reassessment can incur model costs.
+2. With the user's approval, move the affected `traits.sqlite` and its SQLite
+   sidecars (if present) to a backup directory outside the repository. Check the
+   main checkout first, then each linked worktree. Keep `traits.journal`, the
+   trait files and `traits.json` in place.
+3. If the GitHub Action restores decisions from the old format, change its
+   `cache-key` input to a fresh value such as `probabilities`.
+4. Restart Traits in the main checkout first. It creates a fresh database. Set
+   the shared allowance again if prompted, then resume linked worktrees.
 
 ## The command
 

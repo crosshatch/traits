@@ -38,12 +38,13 @@ export const evolve = Effect.fn("Traits.evolve")(
     const { root } = yield* GitRoot
     const { traitFiles } = yield* WorkspaceFiles.list
     const sources = new Map<Trait.TraitName, Input.Input>()
+    const parse = Frontmatter.parse(Trait.TraitFrontmatter)
     for (const file of traitFiles) {
-      const text = yield* fs.readFileString(path.join(root, file))
-      const { frontmatter: trait } = yield* pipe({ path: file, text }, Frontmatter.parse(Trait.TraitFrontmatter))
+      const source = { path: file, content: yield* fs.readFileString(path.join(root, file)) }
+      const { frontmatter: trait } = yield* parse(source)
       if (sources.has(trait.name))
         return yield* EvolutionError.make({ message: `Ambiguous trait name: ${trait.name}.` })
-      sources.set(trait.name, { path: file, content: text })
+      sources.set(trait.name, source)
     }
 
     const originals = yield* Effect.forEach(

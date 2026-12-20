@@ -1,6 +1,7 @@
 export * as Dismiss from "./Dismiss.ts"
 export * as Evaluate from "./Evaluate.ts"
 export * as Evolve from "./Evolve.ts"
+export * as Inspect from "./Inspect.ts"
 export * from "./instructions.ts"
 export * from "./Mcp.ts"
 export * as RequestAllowance from "./RequestAllowance.ts"

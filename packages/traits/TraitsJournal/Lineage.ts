@@ -3,15 +3,18 @@ import { Array, Effect, Equal, HashMap, HashSet, Option, Order, pipe, Schema as 
 import { FilePin, pin } from "../Input/FilePin.ts"
 import * as Digest from "../util/Digest.ts"
 import * as JsonString from "../util/JsonString.ts"
-import { AdjacencyIndex } from "./AdjacencyIndex.ts"
-import { Evolution } from "./Evolution.ts"
+import { RecordedEvolution } from "./Evolution.ts"
 import { JournalIntegrityError, JournalIntegrityErrorReason } from "./JournalIntegrityError.ts"
 import { TraitsJournalEntry } from "./TraitsJournalEntry.ts"
+
+// Share each evolution's pin arrays across its inputs and outputs, avoiding a cross product for many-to-many edits.
+export type AdjacencyIndex = typeof AdjacencyIndex.Type
+export const AdjacencyIndex = S.HashMap(FilePin, FilePin.pipe(S.Array, S.Array))
 
 export type Lineage = typeof Lineage.Type
 export const Lineage = S.Struct({
   versions: S.HashMap(FilePin, S.String),
-  evolutions: S.ReadonlyMap(Digest.Digest, Evolution),
+  evolutions: S.ReadonlyMap(Digest.Digest, RecordedEvolution),
   parents: AdjacencyIndex,
   children: AdjacencyIndex
 })
@@ -19,7 +22,7 @@ export const Lineage = S.Struct({
 /** Verify both kinds of records before resolving pins. Branches can contribute the same records in different orders. */
 export const fromString = Effect.fn("Lineage.fromString")(function* (text: string) {
   let versions = HashMap.empty<FilePin, string>()
-  const evolutions = new Map<Digest.Digest, Evolution>()
+  const evolutions = new Map<Digest.Digest, RecordedEvolution>()
   let parents: AdjacencyIndex = HashMap.empty()
   let children: AdjacencyIndex = HashMap.empty()
   if (text === "") return { versions, evolutions, parents, children }
@@ -40,7 +43,7 @@ export const fromString = Effect.fn("Lineage.fromString")(function* (text: strin
         })
       versions = HashMap.set(versions, file, content)
     } else {
-      const id = yield* pipe(entry.evolution, Digest.fromJson(Evolution))
+      const id = yield* pipe(entry.evolution, Digest.fromJson(RecordedEvolution))
       if (id !== entry.id)
         return yield* JournalIntegrityError.make({
           reason: JournalIntegrityErrorReason.cases.EvolutionDigestMismatch.make({ expected: entry.id, actual: id })

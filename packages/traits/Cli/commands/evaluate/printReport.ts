@@ -13,15 +13,12 @@ export const printReport = Effect.fnUntraced(function* (report: Report.Report | 
   const verbose = yield* Verbose
   const display = yield* Display.stdout
   const rows: Array<FindingsTable.Row<FindingStatus.FindingStatus>> = []
-  for (const { path, trait, location, verdict, applicability, adherence, threshold } of report.findings) {
+  for (const { path, trait, location, verdict, scores, threshold } of report.findings) {
     if (verdict._tag === "Inconclusive") continue
     if (!verbose && verdict._tag !== "Dismissed" && verdict._tag !== "Violation") continue
     const details: Array<string> = []
     if (verbose) {
-      const scores = [`applicability ${applicability}`]
-      if (adherence !== undefined) scores.push(`adherence ${adherence}`)
-      scores.push(`threshold [${threshold[0]}, ${threshold[1]})`)
-      details.push(Array.join(scores, ", "))
+      details.push(`${Report.renderScores(scores)}, threshold [${threshold[0]}, ${threshold[1]})`)
       if (verdict._tag === "Dismissed") details.push(`Reason: ${verdict.reason}`)
     }
     rows.push({ status: verdict._tag, row: { path, trait, location }, details })
@@ -42,10 +39,8 @@ export const printReport = Effect.fnUntraced(function* (report: Report.Report | 
         if (group.subject !== undefined) details.push(`Subject: ${group.subject}`)
         if (group.assertion !== undefined) details.push(`Assertion: ${group.assertion}`)
       }
-      const scores = [`applicability ${segment.applicability}`]
-      if (segment.adherence !== undefined) scores.push(`adherence ${segment.adherence}`)
       details.push(
-        `review ${segment.reason === "applicability" ? "subject" : "assertion"}  ${Array.join(scores, ", ")}`
+        `review ${segment.reason === "applicability" ? "subject" : "assertion"}  ${Report.renderScores(segment.scores)}`
       )
       rows.push({ status: "Inconclusive", row: { path, trait, location }, details })
     }

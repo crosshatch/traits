@@ -41,6 +41,7 @@ import * as Registry from "./Registry.ts"
 import * as TempAllowance from "./TempAllowance.ts"
 import * as TempRepo from "./TempRepo.ts"
 import * as TestDatabase from "./TestDatabase.ts"
+import { testScores } from "./TestScores.ts"
 
 const commit = Effect.fnUntraced(function* (root: string) {
   yield* GitRun.run(["-C", root, "add", "--", "."])
@@ -523,7 +524,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         const { tools } = yield* client.listTools()
         assert.deepEqual(
           Array.map(tools, ({ name }) => name),
-          ["evaluate", "dismiss", "evolve", "requestAllowance"]
+          ["evaluate", "inspect", "dismiss", "evolve", "requestAllowance"]
         )
 
         const unconfigured = yield* client.callTool({ name: "evaluate", arguments: {} })
@@ -635,13 +636,18 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         traits: [
           {
             file: { path: "traits/example.md", digest },
-            trait: { name: "example", purpose: "Example", assertion: "Check.", prelude: "Read first." }
+            content: { name: "example", purpose: "Example", assertion: "Check.", prelude: "Read first." }
           }
         ],
         files: {
           "a.ts": {
             digest,
-            traits: { example: { _tag: "Assessed", assessment: { segments: [{ applicability: 1, adherence: 0.1 }] } } }
+            traits: {
+              "traits/example.md": {
+                _tag: "Assessed",
+                assessment: { segments: [{ scores: testScores(1, 0.1) }] }
+              }
+            }
           }
         }
       })
@@ -677,11 +683,85 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           model: "openai/gpt",
           fileDigest: digest,
           traitDigest: version,
-          assessment: { segments: [{ applicability, adherence }] }
+          assessment: { segments: [{ scores: testScores(applicability, adherence) }] }
         }))
       ).pipe(database)
-    return { fs, path, root, client, saved, evaluate, cache }
+    return { fs, path, root, client, saved, evaluate, cache, database, digest, version }
   })
+
+  it.effect("inspects a passing snapshot by path, trait and half-open range without new work", () =>
+    Effect.gen(function* () {
+      const { fs, path, root, client, database, digest, version } = yield* setupDismissals
+      const inspect = Effect.fnUntraced(function* (args: Record<string, unknown>) {
+        const result = yield* client.callTool({ name: "inspect", arguments: args })
+        assert.isFalse(result.isError === true)
+        return (yield* S.decodeUnknownEffect(Mcp.Inspect.InspectResult)(result.structuredContent)).snapshot
+      })
+      const empty = yield* inspect({})
+      assert.isUndefined(empty)
+      yield* TempRepo.write(root, "excluded.md", "skip")
+      yield* TempRepo.write(
+        root,
+        "traits/filtered.md",
+        "---\nname: filtered\npath: '**/*.ts'\ncontent: 'no-match'\nassertion: Check.\npurpose: Explain.\n---\n"
+      )
+      const probabilities = { compliant: 0.9, violation: 0.1, "not-applicable": 0 }
+      yield* TestDatabase.seed([
+        {
+          path: "a.ts",
+          traitPath: "traits/example.md",
+          model: "openai/gpt",
+          fileDigest: digest,
+          traitDigest: version,
+          assessment: {
+            segments: [
+              { location: "1:1-1:4", scores: { applicability: 1, adherence: 0.9, probabilities } },
+              { location: "1:4-1:9", scores: testScores(0) }
+            ]
+          }
+        }
+      ]).pipe(database)
+      const verbose = yield* client.callTool({ name: "evaluate", arguments: { verbose: true } })
+      const detail = yield* S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult)(verbose.structuredContent)
+      assert.deepEqual<unknown>(detail.report?.guidance, {
+        example: { assertion: "Check this.", purpose: "Explain why." },
+        filtered: { assertion: "Check.", purpose: "Explain." }
+      })
+      yield* fs.writeFileString(path.join(root, "traits.json"), "invalid")
+      yield* fs.writeFileString(path.join(root, "a.ts"), "different")
+      const snapshot = yield* inspect({ path: "a.ts" })
+      assert.isDefined(snapshot)
+      assert.deepEqual<unknown>(snapshot.files, [{ path: "a.ts", digest }])
+      assert.deepEqual<unknown>(snapshot.excluded, [{ path: "a.ts", trait: "filtered", by: "content" }])
+      assert.deepEqual(
+        Array.map(snapshot.report.findings, (item) => item.verdict._tag),
+        ["Compliant", "NotApplicable"]
+      )
+      assert.deepEqual<unknown>(snapshot.report.findings[0]?.scores.probabilities, probabilities)
+      assert.deepEqual<unknown>(snapshot.report.findings[1]?.scores.probabilities, {
+        compliant: 0,
+        violation: 0,
+        "not-applicable": 1
+      })
+      const selected = yield* inspect({
+        path: "a.ts",
+        trait: "example",
+        location: { start: { line: 1, column: 4 }, end: { line: 1, column: 6 } }
+      })
+      assert.deepEqual(selected?.report.findings, [snapshot.report.findings[1]!])
+      assert.deepEqual(selected?.excluded, [])
+      assert.deepEqual(selected?.files, snapshot.files)
+      assert.lengthOf(selected!.evaluationContext.traits, 1)
+      assert.strictEqual(selected?.evaluationContext.traits[0]?.file.digest, version)
+      const skipped = yield* inspect({ path: "excluded.md", trait: "example" })
+      assert.deepEqual<unknown>(skipped?.excluded, [{ path: "excluded.md", trait: "example", by: "path" }])
+      assert.isEmpty(skipped!.files)
+      assert.isEmpty(skipped!.report.findings)
+      assert.isEmpty(skipped!.report.incomplete)
+      const repeated = yield* inspect({ path: "a.ts" })
+      assert.deepEqual(repeated, snapshot)
+    })
+  )
 
   it.effect(
     "reinterprets cached subject scores without model calls and rejects dismissals after the cutoff changes",
@@ -695,7 +775,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           example: {
             assertion: "Check this.",
             range: [0.45, 0.55],
-            segments: [{ path: "a.ts", reason: "applicability", applicability: 0.5, adherence: 0.1 }]
+            segments: [{ path: "a.ts", reason: "applicability", scores: testScores(0.5, 0.1) }]
           }
         })
         const config = path.join(root, "traits.json")
@@ -728,7 +808,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         example: {
           assertion: "Check this.",
           range: [0.45, 0.55],
-          segments: [{ path: "a.ts", reason: "adherence", applicability: 0.8, adherence: 0.49 }]
+          segments: [{ path: "a.ts", reason: "adherence", scores: testScores(0.8, 0.49) }]
         }
       })
       yield* fs.writeFileString(
@@ -792,7 +872,16 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual(changed.structuredContent, { accepted: [], rejected: [2], rejectionReasons: { 2: "Changed" } })
       yield* fs.writeFileString(path.join(root, "a.ts"), "export {}")
       yield* evaluate()
+      const inspect = () =>
+        client.callTool({ name: "inspect", arguments: { path: "a.ts" } }).pipe(
+          Effect.flatMap((result) => S.decodeUnknownEffect(Mcp.Inspect.InspectResult)(result.structuredContent)),
+          Effect.map((result) => result.snapshot?.report.findings[0]?.verdict)
+        )
+      const violation = yield* inspect()
+      assert.deepEqual<unknown>(violation, { _tag: "Violation", id: 3, dismissible: true })
       const accepted = yield* dismiss(3)
+      const dismissed = yield* inspect()
+      assert.deepEqual<unknown>(dismissed, { _tag: "Dismissed", reason: "Encoded fixture" })
       assert.deepEqual(accepted.structuredContent, { accepted: [3], rejected: [] })
       const duplicate = yield* dismiss(3)
       assert.deepEqual(duplicate.structuredContent, {
@@ -811,8 +900,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         {
           path: "a.ts",
           trait: "example",
-          applicability: 1,
-          adherence: 0.1,
+          scores: testScores(1, 0.1),
           threshold: [0.45, 0.55],
           verdict: { _tag: "Dismissed", reason: "Encoded fixture" }
         }

@@ -1,17 +1,17 @@
 import { Array, Effect, Iterable, Record, Result, Schema as S, String } from "effect"
 
-import type { PinnedDismissal } from "../Assessment/Dismissal.ts"
 import { DismissalReason } from "../Assessment/DismissalReason.ts"
+import type { Dismissal, PinnedAssessment } from "../Assessment/index.ts"
 import { decideBatched } from "../Decision/decideBatched.ts"
-import { type FindingId, type PinnedFinding, pinDismissal } from "../Report/index.ts"
+import { type FindingId, type Violation, pinDismissal } from "../Report/index.ts"
 import * as DismissalEvidenceDecision from "./DismissalEvidenceDecision.ts"
 import { DismissalExtractionError } from "./DismissalExtractionError.ts"
 
 export const dismissalsFromReply = Effect.fn("Review.dismissalsFromReply")(function* (
-  findings: ReadonlyMap<FindingId, PinnedFinding>,
+  findings: ReadonlyMap<FindingId, PinnedAssessment<Violation>>,
   reply: string
 ) {
-  const dismissals: Array<PinnedDismissal> = []
+  const dismissals: Array<PinnedAssessment<Dismissal>> = []
   if (reply.length === 0 || findings.size === 0) return dismissals
   const lines = Record.fromEntries(
     Array.map(String.split(reply, /\r?\n/u), (text, index) => [`line${index + 1}`, String.trim(text)] as const)

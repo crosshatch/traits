@@ -1,4 +1,4 @@
-import { Schema as S } from "effect"
+import { Schema as S, Struct } from "effect"
 
 import { PositionRange } from "../schema/PositionRange.ts"
 import { Probability } from "../schema/Probability.ts"
@@ -9,16 +9,21 @@ import { TraitName } from "../Trait/index.ts"
 export type FindingId = typeof FindingId.Type
 export const FindingId = S.Int.check(S.isGreaterThan(0)).pipe(S.brand("traits/Report/FindingId"))
 
-/** One place where a trait's assertion does not hold. */
-export type Violation = typeof Violation.Type
-export const Violation = S.Struct({
+export const ViolationMetadata = S.Struct({
   id: FindingId,
   /** Only completed assessments without preludes support dismissal. */
-  dismissible: S.Boolean,
-  trait: TraitName,
-  /** Omitted when the violation applies to the whole file. */
-  location: PositionRange.pipe(S.optionalKey),
-  /** The model's probability that the assertion holds. The closer to the threshold, the less certain the finding. */
-  adherence: Probability,
-  threshold: Threshold
+  dismissible: S.Boolean
 })
+
+/** One place where a trait's assertion does not hold. */
+export type Violation = typeof Violation.Type
+export const Violation = ViolationMetadata.mapFields(
+  Struct.assign({
+    trait: TraitName,
+    /** Omitted when the violation applies to the whole file. */
+    location: PositionRange.pipe(S.optionalKey),
+    /** The model's probability that the assertion holds. The closer to the threshold, the less certain the finding. */
+    adherence: Probability,
+    threshold: Threshold
+  })
+)

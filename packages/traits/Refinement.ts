@@ -1,4 +1,4 @@
-import { Array, Effect, pipe, Record, Schema as S } from "effect"
+import { Array, Effect, pipe, Record, Schema as S, Struct } from "effect"
 
 import { Agent, AgentError } from "./Agent/Agent.ts"
 import * as SegmentAssessment from "./Assessment/SegmentAssessment.ts"
@@ -14,14 +14,7 @@ import * as Traits from "./Traits/index.ts"
 import * as Format from "./util/Format.ts"
 import * as JsonString from "./util/JsonString.ts"
 
-const Proposals = S.Array(
-  S.Struct({
-    name: Trait.TraitName,
-    subject: Trait.Trait.fields.subject,
-    assertion: Trait.Trait.fields.assertion,
-    reason: RevisionReason
-  })
-)
+const Proposals = S.Array(Trait.TraitRevision.mapFields(Struct.assign({ reason: RevisionReason })))
 
 export const run = Effect.fn("Refinement.run")(function* (report: Report.Report, verbose: boolean) {
   const groups = Report.inconclusive(report)
@@ -40,7 +33,7 @@ export const run = Effect.fn("Refinement.run")(function* (report: Report.Report,
   })
   yield* Display.endSection
   const after = yield* readTraits
-  if (!S.toEquivalence(S.Array(Trait.ResolvedTrait))(before, after)) {
+  if (!S.toEquivalence(Trait.TraitFiles)(before, after)) {
     return yield* new AgentError({
       message: "Trait definitions changed while preparing refinements. Review the edits."
     })
@@ -52,7 +45,7 @@ export const run = Effect.fn("Refinement.run")(function* (report: Report.Report,
       () => new AgentError({ message: "Expected a JSON array of trait refinements with a reason for each change." })
     )
   )
-  const previous = new Map(Array.map(before, (item) => [item.trait.name, item] as const))
+  const previous = new Map(Array.map(before, (item) => [item.content.name, item] as const))
   const changes = []
   for (const { name, reason, ...edits } of proposals) {
     const original = previous.get(name)
@@ -68,8 +61,8 @@ export const run = Effect.fn("Refinement.run")(function* (report: Report.Report,
       })
     }
     previous.delete(name)
-    const trait = { ...original.trait, ...edits }
-    if (trait.subject === original.trait.subject && trait.assertion === original.trait.assertion) continue
+    const trait = { ...original.content, ...edits }
+    if (trait.subject === original.content.subject && trait.assertion === original.content.assertion) continue
     changes.push({ name, reason, trait, file: original.file })
   }
   for (const { name, reason, trait, file } of changes) {
@@ -82,12 +75,18 @@ export const run = Effect.fn("Refinement.run")(function* (report: Report.Report,
   }
   yield* Display.diagnostic(`Verifying refinements (${Format.pluralize(revised, "trait")} revised)…`, true)
   const evaluation = yield* Evaluation.evaluateFromFs().pipe(Progress.checks)
+  const paths = new Map(Array.map(evaluation.traits, ({ file, content }) => [content.name, file.path] as const))
   let resolved = 0
   let violations = 0
   let unverified = 0
   for (const [name, group] of Record.toEntries(groups)) {
+    const traitPath = paths.get(name)
+    if (traitPath === undefined) {
+      unverified += group.segments.length
+      continue
+    }
     for (const { path, location } of group.segments) {
-      const assessment = TraitEvaluation.assessment(evaluation.files[path]?.traits[name])
+      const assessment = TraitEvaluation.assessment(evaluation.files[path]?.traits[traitPath])
       const segment = Array.findFirst(assessment?.segments ?? [], (item) =>
         PositionRange.equivalence(location, item.location)
       )
@@ -96,9 +95,9 @@ export const run = Effect.fn("Refinement.run")(function* (report: Report.Report,
         continue
       }
       const outcome = SegmentAssessment.verdict(evaluation.threshold, segment.value)
-      if (outcome === "applicability" || outcome === "adherence") continue
+      if (outcome._tag === "Inconclusive") continue
       resolved++
-      if (outcome === "violation") violations++
+      if (outcome._tag === "Violation") violations++
     }
   }
   yield* Display.diagnostic(

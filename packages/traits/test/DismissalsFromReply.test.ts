@@ -11,6 +11,7 @@ import { DismissalExtractionErrorReason } from "../Review/DismissalExtractionErr
 import * as Review from "../Review/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as TempAllowance from "./TempAllowance.ts"
+import { testScores } from "./TestScores.ts"
 
 const config = Layer.effect(
   TraitsConfig.CurrentTraitsConfig,
@@ -21,7 +22,12 @@ const findings = Effect.gen(function* () {
   const digest = String.repeat("a", 64)
   const file = {
     digest,
-    traits: { example: { _tag: "Assessed", assessment: { segments: [{ applicability: 1, adherence: 0.1 }] } } }
+    traits: {
+      "traits/example.md": {
+        _tag: "Assessed",
+        assessment: { segments: [{ scores: testScores(1, 0.1) }] }
+      }
+    }
   }
   const evaluation = yield* S.decodeUnknownEffect(Evaluation)({
     model: "openai/example",
@@ -29,7 +35,7 @@ const findings = Effect.gen(function* () {
     traits: [
       {
         file: { path: "traits/example.md", digest },
-        trait: { name: "example", purpose: "Example", assertion: "Check." }
+        content: { name: "example", purpose: "Example", assertion: "Check." }
       }
     ],
     files: { "file.ts": file, "another.ts": file }
@@ -125,7 +131,7 @@ describe("dismissal extraction", () => {
       const review = (line: string) => Review.dismissalsFromReply(numbered, line)
       const reason = "#1 False positive. As with #2 and #3, this is a Result constant, not an Effect."
       const accepted = yield* review(reason)
-      assert.strictEqual(accepted[0]?.dismissal.reason, reason)
+      assert.strictEqual(accepted[0]?.value.reason, reason)
       for (const line of [
         "#2 False positive. Same reason as #1.",
         "#1 and #2 are false positives. Both are constants.",

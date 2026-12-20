@@ -41,28 +41,29 @@ const open = Effect.fnUntraced(function* (directory: string) {
   const db = yield* SqliteDrizzle.makeWithDefaults({ relations }).pipe(
     Effect.provideService(SqliteClient.SqliteClient, client)
   )
-  // Prevent CLI and MCP processes from applying the same schema changes concurrently.
+  // Check under the write lock so concurrent CLI and MCP launches initialize an empty store only once.
   yield* Effect.gen(function* () {
-    const services = yield* Effect.context()
-    const runPromise = Effect.runPromiseWith(services)
-    // Drizzle may rebuild a referenced table during migration.
-    yield* client.unsafe("PRAGMA defer_foreign_keys = ON")
-    yield* Effect.tryPromise({
-      try: (signal) =>
-        pushSchema(T, {
-          query: <Row>(query: string, params?: Array<unknown>) =>
-            client.unsafe(query, params).pipe(
-              Effect.map((rows) => Array.fromIterable(rows) as Array<Row>),
-              (effect) => runPromise(effect, { signal })
-            ),
-          run: (query) => client.unsafe(query).pipe(Effect.asVoid, (effect) => runPromise(effect, { signal })),
-          batch: (statements) =>
-            Effect.forEach(statements, (query) => client.unsafe(query), { discard: true, concurrency: 1 }).pipe(
-              (effect) => runPromise(effect, { signal })
-            )
-        }).then((migration) => migration.apply()),
-      catch: (cause) => DatabaseError.make({ reason: DatabaseErrorReason.cases.SchemaInitialization.make({ cause }) })
-    })
+    const tables = yield* client.unsafe("SELECT 1 FROM sqlite_schema WHERE type = 'table' LIMIT 1")
+    if (tables.length === 0) {
+      const services = yield* Effect.context()
+      const runPromise = Effect.runPromiseWith(services)
+      yield* Effect.tryPromise({
+        try: (signal) =>
+          pushSchema(T, {
+            query: <Row>(query: string, params?: Array<unknown>) =>
+              client.unsafe(query, params).pipe(
+                Effect.map((rows) => Array.fromIterable(rows) as Array<Row>),
+                (effect) => runPromise(effect, { signal })
+              ),
+            run: (query) => client.unsafe(query).pipe(Effect.asVoid, (effect) => runPromise(effect, { signal })),
+            batch: (statements) =>
+              Effect.forEach(statements, (query) => client.unsafe(query), { discard: true, concurrency: 1 }).pipe(
+                (effect) => runPromise(effect, { signal })
+              )
+          }).then((schema) => schema.apply()),
+        catch: (cause) => DatabaseError.make({ reason: DatabaseErrorReason.cases.SchemaInitialization.make({ cause }) })
+      })
+    }
     yield* Prune.run(db)
   }).pipe(client.withTransaction)
   return { db, created: stat === undefined }

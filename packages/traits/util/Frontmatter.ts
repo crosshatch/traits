@@ -2,6 +2,8 @@ import { Cause, Effect, pipe, Schema as S, String } from "effect"
 import { CliError } from "effect/cli"
 import * as Yaml from "yaml"
 
+import type { Input } from "../Input/Input.ts"
+
 const Position = S.Int.check(S.isGreaterThan(0)).pipe(S.optional)
 
 export class MissingFrontmatterError extends S.TaggedError<MissingFrontmatterError>()("MissingFrontmatterError", {
@@ -47,27 +49,17 @@ export class InvalidYamlError extends S.TaggedError<InvalidYamlError>()("Invalid
 const OPENING = /^---(?:\r?\n|$)/u
 const FRONTMATTER = /^---\r?\n(?<yaml>(?:[^\n]*\n)*?)---(?:\r?\n|$)/u
 
-export interface ParseInput {
-  readonly text: string
-  readonly path: string
-}
-
-export interface ParseResult<T> {
-  readonly frontmatter: T
-  readonly body: string
-}
-
 export const parse = <T extends S.Top>(schema: T) => {
   const decode = S.decodeUnknownEffect(S.toCodecJson(schema), { onExcessProperty: "error" })
-  return Effect.fn("Frontmatter.parse")(function* (input: ParseInput) {
-    const match = FRONTMATTER.exec(input.text)
+  return Effect.fn("Frontmatter.parse")(function* (input: Input) {
+    const match = FRONTMATTER.exec(input.content)
     if (match === null) {
-      return yield* OPENING.test(input.text)
+      return yield* OPENING.test(input.content)
         ? UnterminatedFrontmatterError.make({ path: input.path })
         : MissingFrontmatterError.make({ path: input.path })
     }
     const yaml = match.groups?.yaml ?? ""
-    const body = pipe(input.text, String.slice(match[0].length), String.trim)
+    const body = pipe(input.content, String.slice(match[0].length), String.trim)
     const frontmatter = yield* Effect.try({
       try: (): unknown => Yaml.parse(yaml),
       catch: (cause) => {
@@ -80,7 +72,7 @@ export const parse = <T extends S.Top>(schema: T) => {
         })
       }
     }).pipe(Effect.flatMap(decode))
-    return { frontmatter, body } satisfies ParseResult<T["Type"]>
+    return { frontmatter, body }
   })
 }
 

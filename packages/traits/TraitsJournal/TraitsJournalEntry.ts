@@ -1,11 +1,13 @@
 import { Schema as S } from "effect"
 
-import { FilePin } from "../Input/FilePin.ts"
+import { ResolvedFile } from "../Input/ResolvedFile.ts"
 import * as Digest from "../util/Digest.ts"
-import { Evolution } from "./Evolution.ts"
+import { RecordedEvolution } from "./Evolution.ts"
+
+const Version = ResolvedFile(S.String) satisfies S.Schema<ResolvedFile<string>>
 
 export type TraitsJournalEntry = typeof TraitsJournalEntry.Type
 export const TraitsJournalEntry = S.TaggedUnion({
-  Version: { file: FilePin, content: S.String },
-  Evolution: { id: Digest.Digest, evolution: Evolution }
+  Version: Version.fields,
+  Evolution: { id: Digest.Digest, evolution: RecordedEvolution }
 })

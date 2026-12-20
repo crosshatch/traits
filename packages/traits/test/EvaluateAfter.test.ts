@@ -40,19 +40,25 @@ import * as Registry from "./Registry.ts"
 import * as TempAllowance from "./TempAllowance.ts"
 import * as TempRepo from "./TempRepo.ts"
 import * as TestDatabase from "./TestDatabase.ts"
+import { testScores } from "./TestScores.ts"
 
 const digest = String.repeat("a", 64)
 const assessed = {
   digest,
-  traits: { example: { _tag: "Assessed", assessment: { segments: [{ applicability: 1, adherence: 0.1 }] } } }
+  traits: {
+    "traits/different-filename.md": {
+      _tag: "Assessed",
+      assessment: { segments: [{ scores: testScores(1, 0.1) }] }
+    }
+  }
 }
 const snapshot = S.decodeUnknownEffect(Evaluation)({
   model: "openai/example",
   threshold,
   traits: [
     {
-      file: { path: "traits/example.md", digest },
-      trait: { name: "example", purpose: "Explain why.", assertion: "Check this." }
+      file: { path: "traits/different-filename.md", digest },
+      content: { name: "example", purpose: "Explain why.", assertion: "Check this." }
     }
   ],
   files: { "file.ts": assessed, "a.ts": assessed, "b.ts": assessed }
@@ -80,8 +86,7 @@ const report = pipe(
       {
         path: "file.ts",
         trait: "example",
-        applicability: 1,
-        adherence: 0.1,
+        scores: testScores(1, 0.1),
         threshold,
         verdict: { _tag: "Violation", id: 1, dismissible: true }
       }
@@ -102,20 +107,24 @@ describe("evaluate --after", () => {
           {
             path: "file.ts",
             trait: "example",
-            applicability: 1,
-            adherence: 0.1,
+            scores: testScores(1, 0.1),
             threshold,
             verdict: { _tag: "Dismissed", reason: "Already encoded." }
           },
           {
             path: "file.ts",
             trait: "another",
-            applicability: 1,
-            adherence: 0.9,
+            scores: testScores(1, 0.9),
             threshold,
             verdict: { _tag: "Compliant" }
           },
-          { path: "file.ts", trait: "other", applicability: 0, threshold, verdict: { _tag: "NotApplicable" } }
+          {
+            path: "file.ts",
+            trait: "other",
+            scores: testScores(0),
+            threshold,
+            verdict: { _tag: "NotApplicable" }
+          }
         ]
       })
       const findings = yield* report
@@ -159,7 +168,7 @@ describe("evaluate --after", () => {
 
   it.effect("binds dismissals to original findings", () =>
     Effect.gen(function* () {
-      const violation = { trait: "example", applicability: 1, adherence: 0.1, threshold }
+      const violation = { trait: "example", scores: testScores(1, 0.1), threshold }
       const location = { start: { line: 2, column: 1 }, end: { line: 3, column: 1 } }
       const { guidance } = yield* report
       const source = yield* pipe(
@@ -179,9 +188,10 @@ describe("evaluate --after", () => {
       const before = yield* snapshot
       const item = Report.indexFindings(source, before).get(Report.FindingId.make(2))
       assert.isDefined(item)
-      assert.deepEqual<unknown>(Report.pinDismissal(item, DismissalReason.make("Encoded value")).dismissal, {
-        path: "b.ts",
-        trait: "example",
+      const dismissal = Report.pinDismissal(item, DismissalReason.make("Encoded value"))
+      assert.strictEqual(dismissal.file.path, "b.ts")
+      assert.strictEqual(dismissal.trait.path, "traits/different-filename.md")
+      assert.deepEqual<unknown>(dismissal.value, {
         location,
         reason: "Encoded value"
       })
@@ -193,7 +203,10 @@ describe("evaluate --after", () => {
       const before = yield* snapshot
       const dynamic = {
         ...before,
-        traits: Array.map(before.traits, ({ file, trait }) => ({ file, trait: { ...trait, prelude: "Find callers." } }))
+        traits: Array.map(before.traits, ({ file, content }) => ({
+          file,
+          content: { ...content, prelude: "Find callers." }
+        }))
       }
       const source = yield* Report.standalone(dynamic)
       assert.isDefined(source)
@@ -209,10 +222,10 @@ describe("evaluate --after", () => {
           "a.ts": {
             digest,
             traits: {
-              example: {
+              "traits/different-filename.md": {
                 _tag: "Incomplete",
                 reason: { _tag: "AllowanceExhausted" },
-                partial: assessed.traits.example.assessment
+                partial: assessed.traits["traits/different-filename.md"].assessment
               }
             }
           },
@@ -279,7 +292,7 @@ describe("evaluate --after", () => {
         model: "openai/example",
         fileDigest: digest,
         traitDigest: version,
-        assessment: { segments: [{ applicability, adherence }] }
+        assessment: { segments: [{ scores: testScores(applicability, adherence) }] }
       })
       const state = snapshot(1)
       const uncertainSubject = snapshot(0.5)
@@ -623,8 +636,7 @@ describe("evaluate --after", () => {
             path: "file.ts",
             trait: "example",
             threshold,
-            applicability: 0.5,
-            adherence: 1,
+            scores: testScores(0.5, 1),
             verdict: { _tag: "Inconclusive", reason: "applicability" }
           }
         ]

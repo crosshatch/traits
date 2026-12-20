@@ -20,17 +20,16 @@ import * as ProjectLock from "../ProjectLock/index.ts"
 import * as ContextUtil from "../util/ContextUtil.ts"
 import * as Digest from "../util/Digest.ts"
 import * as JsonString from "../util/JsonString.ts"
-import { Evolution } from "./Evolution.ts"
+import { type Evolution, RecordedEvolution } from "./Evolution.ts"
 import type { JournalIntegrityError } from "./JournalIntegrityError.ts"
 import * as Lineage from "./Lineage.ts"
-import type { ResolvedEvolution } from "./ResolvedEvolution.ts"
 import { TraitsJournalEntry } from "./TraitsJournalEntry.ts"
 
 export const filename = "traits.journal"
 
 const appendEvolution = Effect.fn("TraitsJournal.appendEvolution")(function* (
   current: string,
-  resolvedEvolution: ResolvedEvolution
+  change: Evolution<Input.Input>
 ) {
   const lineage = yield* Lineage.fromString(current)
   const records: Array<string> = []
@@ -46,11 +45,11 @@ const appendEvolution = Effect.fn("TraitsJournal.appendEvolution")(function* (
     records.push(record)
     return file
   })
-  const before = yield* Effect.forEach(resolvedEvolution.before, recordVersion, { concurrency: 1 })
-  const after = yield* Effect.forEach(resolvedEvolution.after, recordVersion, { concurrency: 1 })
+  const before = yield* Effect.forEach(change.before, recordVersion, { concurrency: 1 })
+  const after = yield* Effect.forEach(change.after, recordVersion, { concurrency: 1 })
   const timestamp = yield* DateTime.now
-  const evolution = { ...resolvedEvolution, before, after, timestamp }
-  const id = yield* pipe(evolution, Digest.fromJson(Evolution))
+  const evolution = { ...change, before, after, timestamp }
+  const id = yield* pipe(evolution, Digest.fromJson(RecordedEvolution))
   if (lineage.evolutions.has(id)) return current
   const record = yield* pipe(
     TraitsJournalEntry.cases.Evolution.make({ id, evolution }),
@@ -66,9 +65,7 @@ export class TraitsJournal extends Context.Service<
   TraitsJournal,
   {
     readonly read: Effect.Effect<Lineage.Lineage, TraitReadError>
-    readonly append: (
-      resolvedEvolution: ResolvedEvolution
-    ) => Effect.Effect<void, TraitReadError | Database.DatabaseError>
+    readonly append: (change: Evolution<Input.Input>) => Effect.Effect<void, TraitReadError | Database.DatabaseError>
   }
 >()("traits/TraitsJournal/TraitsJournal") {}
 
@@ -88,9 +85,9 @@ export const layerFromFs = Effect.gen(function* () {
     Effect.provide(context),
     Effect.withSpan("TraitsJournal.read")
   )
-  const append = Effect.fn("TraitsJournal.append")(function* (resolvedEvolution: ResolvedEvolution) {
+  const append = Effect.fn("TraitsJournal.append")(function* (change: Evolution<Input.Input>) {
     yield* pipe(
-      (current: string | undefined) => appendEvolution(current ?? "", resolvedEvolution),
+      (current: string | undefined) => appendEvolution(current ?? "", change),
       ProjectLock.updateFile(root, filename)
     )
   }, Effect.provide(context))

@@ -1,25 +1,31 @@
-import { Array, Effect, pipe, Record, Schema as S } from "effect"
+import { Array, Effect, pipe, Record, Schema as S, Struct } from "effect"
 
-import type { Dismissal, PinnedDismissal } from "../Assessment/Dismissal.ts"
 import * as IncompleteAssessmentReason from "../Assessment/IncompleteAssessmentReason.ts"
+import type { Dismissal, PinnedAssessment } from "../Assessment/index.ts"
+import type { SegmentScores } from "../Assessment/SegmentAssessment.ts"
 import { dismissible, type Evaluation } from "../EvaluationResult/Evaluation.ts"
-import type { FilePin } from "../Input/FilePin.ts"
 import { PositionRangeFromString } from "../schema/PositionRange.ts"
 import { WorkspacePath } from "../schema/WorkspacePath.ts"
-import { Trait, TraitGuidance, TraitName } from "../Trait/index.ts"
+import { TraitGuidance, TraitName } from "../Trait/index.ts"
 import * as Format from "../util/Format.ts"
 import { IncompleteCheck } from "./FileFindings.ts"
 import * as Finding from "./Finding.ts"
 import { inconclusive } from "./Inconclusive.ts"
 import type { FindingId, Violation } from "./Violation.ts"
 
+export type ReportResults = typeof ReportResults.Type
+export const ReportResults = S.Struct({
+  findings: S.Array(Finding.Finding),
+  incomplete: S.Array(S.Struct({ path: WorkspacePath, ...IncompleteCheck.fields }))
+})
+
 /** Each assessed segment appears once. Unfinished checks may also have partial findings. */
 export type Report = typeof Report.Type
-export const Report = S.Struct({
-  findings: S.Array(Finding.Finding),
-  incomplete: S.Array(S.Struct({ path: WorkspacePath, ...IncompleteCheck.fields })),
-  guidance: S.Record(TraitName, S.Struct({ ...TraitGuidance.fields, subject: Trait.fields.subject }))
-}).check(
+export const Report = ReportResults.mapFields(
+  Struct.assign({
+    guidance: S.Record(TraitName, TraitGuidance)
+  })
+).check(
   S.makeFilter(({ findings, incomplete }) => findings.length > 0 || incomplete.length > 0, {
     message: "A report needs at least one finding or unfinished check."
   })
@@ -31,30 +37,24 @@ export const hasInconclusive = (report: Report) =>
 export const needsAttention = (report: Report | undefined): boolean =>
   report !== undefined && (hasIncomplete(report) || hasViolations(report) || hasInconclusive(report))
 
-export interface PinnedFinding {
-  readonly file: FilePin
-  readonly trait: FilePin
-  readonly violation: Violation
-}
-
 /** The finding supplies the source coordinates. Only the explanation comes from the agent. */
 export const pinDismissal = (
-  { file, trait, violation: { trait: name, location } }: PinnedFinding,
+  { file, trait, value: { location } }: PinnedAssessment<Violation>,
   reason: Dismissal["reason"]
-): PinnedDismissal => ({
+): PinnedAssessment<Dismissal> => ({
   file,
   trait,
-  dismissal: { path: file.path, trait: name, ...(location !== undefined && { location }), reason }
+  value: { ...(location !== undefined && { location }), reason }
 })
 
 /** Skip ineligible IDs unless the caller needs to distinguish them from expired IDs. */
 export const indexFindings = <const A = never>(report: Report | undefined, evaluation: Evaluation, ineligible?: A) => {
-  const byId = new Map<FindingId, PinnedFinding | A>()
+  const byId = new Map<FindingId, PinnedAssessment<Violation> | A>()
   if (report === undefined) return byId
-  const eligible = dismissible(evaluation)
+  const eligible = dismissible(evaluation, ({ content }) => content.name)
   for (const { path, violation } of Finding.violations(report)) {
     const target = violation.dismissible ? eligible(path, violation.trait) : undefined
-    if (target !== undefined) byId.set(violation.id, { ...target, violation })
+    if (target !== undefined) byId.set(violation.id, { ...target, value: violation })
     else if (ineligible !== undefined) byId.set(violation.id, ineligible)
   }
   return byId
@@ -80,16 +80,18 @@ export const counts = (report: Report | undefined) => {
   return { violations, files: paths.size, incomplete: report?.incomplete.length ?? 0 }
 }
 
+export const renderScores = ({ applicability, adherence }: SegmentScores) =>
+  adherence === undefined ? `applicability ${applicability}` : `applicability ${applicability}, adherence ${adherence}`
+
 /** Format findings and unfinished checks separately so an incomplete run cannot look clean. */
 export const render = Effect.fnUntraced(function* (report: Report) {
-  const lines = yield* Effect.forEach(
-    Finding.dismissals(report),
-    (dismissal) => Finding.render(dismissal.path, dismissal),
-    { concurrency: 1 }
-  )
-  for (const { path, violation } of Finding.violations(report)) {
-    const line = yield* Finding.render(path, violation)
-    lines.push(line)
+  const lines: Array<string> = []
+  for (const tag of ["Dismissed", "Violation"] as const) {
+    for (const finding of report.findings) {
+      if (finding.verdict._tag !== tag) continue
+      const line = yield* Finding.render(finding, tag === "Dismissed" ? "dismissed" : "violation")
+      lines.push(line)
+    }
   }
   for (const { path, trait, reason } of report.incomplete) {
     lines.push(`${path}  incomplete  ${trait} — ${IncompleteAssessmentReason.render(reason)}`)
@@ -100,12 +102,10 @@ export const render = Effect.fnUntraced(function* (report: Report) {
     )
     if (group.subject !== undefined) lines.push(`  Subject: ${group.subject}`)
     if (group.assertion !== undefined) lines.push(`  Assertion: ${group.assertion}`)
-    for (const { path, location, reason, applicability, adherence } of group.segments) {
+    for (const { path, location, reason, scores } of group.segments) {
       const at =
         location === undefined ? path : `${path}:${yield* pipe(location, S.encodeEffect(PositionRangeFromString))}`
-      const scores = [`applicability ${applicability}`]
-      if (adherence !== undefined) scores.push(`adherence ${adherence}`)
-      lines.push(`  ${at}  review ${reason === "applicability" ? "subject" : "assertion"}  ${Array.join(scores, ", ")}`)
+      lines.push(`  ${at}  review ${reason === "applicability" ? "subject" : "assertion"}  ${renderScores(scores)}`)
     }
   }
   return Array.join(lines, "\n")

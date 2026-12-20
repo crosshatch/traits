@@ -21,6 +21,31 @@ Each entry gives the path, trait, optional source range, scores, threshold and
 verdict. A `Dismissed` verdict includes the reason. Only a `Violation` verdict
 has an ID and a `dismissible` flag. Both modes publish a new set of IDs.
 
+Verbose MCP responses also include guidance for passing traits. To read the
+latest successful evaluation without issuing new IDs or spending allowance, call
+MCP `inspect`. For example, to check a particular trait on one file, use
+
+```json
+{ "path": "src/example.ts", "trait": "avoid-mutation" }
+```
+
+Both filters are optional. An optional `location` filter accepts a range such as
+`{ "start": { "line": 2, "column": 1 }, "end": { "line": 4, "column": 1 } }`. It
+selects overlapping segments and whole-file findings. Coordinates are one-based,
+columns count UTF-16 code units, and the end is exclusive.
+
+The response is `{}` before the first successful evaluation in this session.
+After that, `snapshot` contains the model, threshold, file pins, trait
+definitions and pins, findings, incomplete checks and filter exclusions. It
+reflects accepted dismissals. It does not reread files or check for edits. Call
+`evaluate` again after changes. Files skipped by every path filter have no
+digest because they were never read.
+
+`scores.probabilities` preserves the model's `compliant`, `violation` and
+`not-applicable` probabilities. Traits derives applicability and adherence from
+those values for both new and cached decisions. The classifier does not generate
+a written explanation. A dismissal reason comes from the reviewer.
+
 ## Reviewing inconclusive scores
 
 Traits uses one ordered pair of cutoffs for both decisions. The default in
@@ -50,9 +75,9 @@ scores.
 MCP's `report.inconclusive` groups uncertain scores by trait. Each group
 includes the range, trait wording and every inconclusive segment in evaluation
 order. The length of the `segments` array gives the total count. Each segment
-identifies the file. A missing location means the whole file. Every segment
-includes an applicability score. Traits omits adherence only when applicability
-is zero.
+identifies the file. A missing location means the whole file. Each segment and
+each verbose finding includes `scores.applicability`. Traits omits
+`scores.adherence` only when applicability is zero.
 
 For `applicability`, inspect the source and consider whether the subject needs a
 clearer scope. For `adherence`, look for ambiguity in the assertion. Propose any

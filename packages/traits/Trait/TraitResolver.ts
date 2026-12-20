@@ -3,13 +3,42 @@ import { CliError } from "effect/cli"
 import { Digest } from "effect/crypto"
 
 import { GitRoot } from "../Git/GitRoot.ts"
+import * as Input from "../Input/index.ts"
+import * as Frontmatter from "../util/Frontmatter.ts"
 import * as WorkspaceFiles from "../WorkspaceFiles.ts"
-import * as ResolvedTrait from "./ResolvedTrait.ts"
+import { Trait, TraitFrontmatter, type TraitName } from "./Trait.ts"
+
+const parse = Frontmatter.parse(TraitFrontmatter)
+
+export const resolve = Input.resolve(
+  Effect.fn("Trait.parse")(function* (input: Input.Input) {
+    const { frontmatter, body } = yield* parse(input)
+    return yield* Trait.makeEffect(body === "" ? frontmatter : { ...frontmatter, body })
+  })
+)
+
+const duplicate = (traits: ReadonlyArray<Input.ResolvedFile<Trait>>) => {
+  const paths = new Map<TraitName, string>()
+  for (const {
+    file,
+    content: { name }
+  } of traits) {
+    const previous = paths.get(name)
+    if (previous !== undefined)
+      return { path: file.path, message: `Ambiguous trait name "${name}" in ${previous} and ${file.path}.` }
+    paths.set(name, file.path)
+  }
+  return undefined
+}
+
+export const TraitFiles = Trait.pipe(Input.ResolvedFile, S.Array).check(
+  S.makeFilter((traits) => duplicate(traits)?.message ?? true)
+)
 
 export class TraitResolver extends Context.Service<
   TraitResolver,
   {
-    readonly traits: Effect.Effect<ReadonlyArray<ResolvedTrait.ResolvedTrait>, TraitResolutionError>
+    readonly traits: Effect.Effect<typeof TraitFiles.Type, TraitResolutionError>
   }
 >()("traits/Trait/TraitResolver") {}
 
@@ -40,7 +69,7 @@ export const layerFromFs = Layer.effect(
         Effect.fn("TraitResolver.read")(
           function* (file) {
             const text = yield* fs.readFileString(path.join(root, file))
-            return yield* ResolvedTrait.make({ path: file, content: text })
+            return yield* resolve({ path: file, content: text })
           },
           (effect, file) =>
             effect.pipe(
@@ -49,6 +78,13 @@ export const layerFromFs = Layer.effect(
             )
         ),
         { concurrency: 16 }
+      ).pipe(
+        Effect.flatMap((traits) => {
+          const conflict = duplicate(traits)
+          return conflict === undefined
+            ? Effect.succeed(traits)
+            : Effect.fail(TraitResolutionError.make({ path: conflict.path, cause: conflict.message }))
+        })
       )
     }
   })

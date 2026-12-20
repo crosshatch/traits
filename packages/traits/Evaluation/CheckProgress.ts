@@ -47,7 +47,7 @@ export const trackPack =
           for (const [name, outcome] of Record.toEntries(outcomes)) {
             const check = pending.get(name)
             if (check === undefined) continue
-            const result = yield* segmentResultFromOutcome(check.segment, outcome)
+            const result = segmentResultFromOutcome(check.segment, outcome)
             if (Result.isSuccess(result) && isViolation(result.success)) violations.push(check)
             checks.push(check)
           }

@@ -1,8 +1,9 @@
-import { Array, Effect, Option, Record, Ref, Result } from "effect"
+import { Array, Effect, Option, Ref, Result } from "effect"
 
 import * as IncompleteAssessmentReason from "../Assessment/IncompleteAssessmentReason.ts"
 import type { DecisionModelError } from "../Decision/DecisionModelError.ts"
 import * as SegmentResult from "../EvaluationResult/SegmentResult.ts"
+import type { TraitName } from "../Trait/Trait.ts"
 import { CheckProgress } from "./CheckProgress.ts"
 import * as Compliance from "./Compliance/decideCompliance.ts"
 import { segmentResultFromOutcome } from "./Compliance/segmentResultFromOutcome.ts"
@@ -20,24 +21,11 @@ export const evaluatePack = Effect.fn("Evaluation.evaluatePack")(function* (
     return incomplete(SegmentResult.unavailable)
   }
   return yield* Compliance.decideCompliance(pack).pipe(
-    Effect.flatMap((decision) =>
-      Effect.forEach(
-        pack.segments,
-        Effect.fnUntraced(function* (segment, index) {
-          const outcomes = decision.outcomes[index]
-          const entries = yield* Effect.forEach(
-            pack.traits,
-            ({ trait }) =>
-              segmentResultFromOutcome(segment, outcomes?.[trait.name]).pipe(
-                Effect.map((result) => [trait.name, result] as const)
-              ),
-            { concurrency: "unbounded" }
-          )
-          const byTrait: Record<string, SegmentResult.SegmentResult> = Record.fromEntries(entries)
-          return (name: string) => byTrait[name] ?? SegmentResult.invalid
-        }),
-        { concurrency: "unbounded" }
-      )
+    Effect.map((decision) =>
+      Array.map(pack.segments, (segment, index) => {
+        const outcomes = decision.outcomes[index]
+        return (name: TraitName) => segmentResultFromOutcome(segment, outcomes?.[name])
+      })
     ),
     Effect.catchReason("AllowanceError", "Exhausted", () =>
       SegmentResult.allowanceExhausted.pipe(incomplete, Effect.succeed)

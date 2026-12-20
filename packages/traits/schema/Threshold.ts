@@ -14,8 +14,8 @@ export const Threshold = S.Tuple([Probability, Probability])
 export const defaultThreshold = Threshold.make([Probability.make(0.45), Probability.make(0.55)])
 export const equivalent = S.toEquivalence(Threshold)
 
-// Avoid crossing a cutoff due to subtraction rounding (e.g. 1 - 0.55).
-const below = (score: number, cutoff: number) => cutoff - score > Number.EPSILON * cutoff
+// Allow for rounding in both the sum and division, e.g. 0.06 / (0.06 + 0.54) at 0.1.
+const below = (score: number, cutoff: number) => cutoff - score > 2 * Number.EPSILON * cutoff
 
 /** Both decisions use the same half-open interval. Equal cutoffs disable it. */
 export const classify = ([lower, upper]: Threshold, score: Probability) =>

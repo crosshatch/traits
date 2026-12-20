@@ -1,10 +1,10 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { Array, Effect, Layer } from "effect"
+import { CliError } from "effect/cli"
 import { Digest as CryptoDigest } from "effect/crypto"
 
 import * as Trait from "../Trait/index.ts"
-import * as ResolvedTrait from "../Trait/ResolvedTrait.ts"
 import * as TempRepo from "./TempRepo.ts"
 
 const collect = (root: string) =>
@@ -30,17 +30,28 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitRes
       })
       const resolved = yield* collect(root)
       assert.deepEqual(
-        Array.map(resolved, ({ trait }) => trait.name),
+        Array.map(resolved, ({ content }) => content.name),
         Array.map(["b", "d", "c", "a"], (name) => Trait.TraitName.make(name))
       )
       const b = resolved.at(0)
       const a = resolved.at(-1)
-      assert.strictEqual(a?.trait.body, "Body text.")
+      assert.strictEqual(a?.content.body, "Body text.")
       assert.strictEqual(a?.file.path, "traits/a.md")
-      const reformatted = yield* ResolvedTrait.make({ path: "traits/a.md", content: trait("a", "Body text.") })
-      assert.deepEqual(a?.trait, reformatted.trait)
+      const reformatted = yield* Trait.resolve({ path: "traits/a.md", content: trait("a", "Body text.") })
+      assert.deepEqual(a?.content, reformatted.content)
       assert.notStrictEqual(a?.file.digest, reformatted.file.digest)
-      assert.isFalse(b && "body" in b.trait)
+      assert.isFalse(b && "body" in b.content)
+    })
+  )
+
+  it.effect("rejects duplicate names and identifies both files", () =>
+    Effect.gen(function* () {
+      const root = yield* TempRepo.make({ "traits/a.md": trait("same"), "traits/b.md": trait("same") })
+      const error = yield* Effect.flip(collect(root))
+      if (error._tag !== "TraitResolutionError") return assert.fail(error.message)
+      assert.strictEqual(error.path, "traits/b.md")
+      assert.include(error[CliError.userMessage], "same")
+      assert.include(error[CliError.userMessage], "traits/a.md")
     })
   )
 

@@ -1,6 +1,6 @@
 import { Schema as S } from "effect"
 
-import { SegmentAssessment } from "../Assessment/SegmentAssessment.ts"
+import { scoresFromProbabilities, SegmentAssessment } from "../Assessment/SegmentAssessment.ts"
 import type { segments } from "./segments.ts"
 
 const isSegment = S.is(SegmentAssessment)
@@ -10,17 +10,21 @@ export const toAssessment = ({
   startColumn,
   endLine,
   endColumn,
-  applicability,
-  adherence,
+  compliantProbability,
+  violationProbability,
+  notApplicableProbability,
   dismissed
 }: segments["$inferSelect"]): SegmentAssessment | undefined => {
   const wholeFile = startLine === null && startColumn === null && endLine === null && endColumn === null
   const segment = {
-    applicability,
+    scores: scoresFromProbabilities({
+      compliant: compliantProbability,
+      violation: violationProbability,
+      "not-applicable": notApplicableProbability
+    }),
     ...(!wholeFile && {
       location: { start: { line: startLine, column: startColumn }, end: { line: endLine, column: endColumn } }
     }),
-    ...(adherence !== null && { adherence }),
     ...(dismissed !== null && { dismissed })
   }
   return isSegment(segment) ? segment : undefined
@@ -28,15 +32,15 @@ export const toAssessment = ({
 
 export const fromAssessment = ({
   location,
-  applicability,
-  adherence,
+  scores: { probabilities },
   dismissed
 }: SegmentAssessment): Omit<segments["$inferInsert"], "id" | "assessment"> => ({
   startLine: location?.start.line ?? null,
   startColumn: location?.start.column ?? null,
   endLine: location?.end.line ?? null,
   endColumn: location?.end.column ?? null,
-  applicability,
-  adherence: adherence ?? null,
+  compliantProbability: probabilities.compliant,
+  violationProbability: probabilities.violation,
+  notApplicableProbability: probabilities["not-applicable"],
   dismissed: dismissed ?? null
 })

@@ -1,4 +1,4 @@
-import { Effect, Match, Record } from "effect"
+import { Effect, Record } from "effect"
 
 import { verdict } from "../Assessment/SegmentAssessment.ts"
 import type { Evaluation } from "../EvaluationResult/Evaluation.ts"
@@ -7,7 +7,7 @@ import { TraitGuidance, type TraitName } from "../Trait/index.ts"
 import type { Finding } from "./Finding.ts"
 import { FindingIdGenerator, layer as findingIds } from "./FindingIdGenerator.ts"
 import type { Report } from "./Report.ts"
-import type { Verdict } from "./Verdict.ts"
+import { Verdict } from "./Verdict.ts"
 
 /** Collect every assessed segment, including passes and saved dismissals. */
 export const fromEvaluation = Effect.fnUntraced(function* ({
@@ -20,47 +20,39 @@ export const fromEvaluation = Effect.fnUntraced(function* ({
   const incomplete: Array<Report["incomplete"][number]> = []
   const guidance: Record<TraitName, Report["guidance"][TraitName]> = {}
   for (const [path, file] of Record.toEntries(results)) {
-    for (const { trait } of traits) {
-      const outcome = Record.has(file.traits, trait.name) ? file.traits[trait.name] : undefined
+    if (file.digest === undefined) continue
+    for (const { file: source, content } of traits) {
+      const { name } = content
+      const outcome = Record.has(file.traits, source.path) ? file.traits[source.path] : undefined
       if (outcome === undefined || outcome._tag === "Excluded") {
         continue
       }
       if (outcome._tag === "Incomplete") {
-        incomplete.push({ path, trait: trait.name, reason: outcome.reason })
+        incomplete.push({ path, trait: name, reason: outcome.reason })
       }
       const assessment = TraitEvaluation.assessment(outcome)
       if (assessment === undefined) {
         continue
       }
       for (const segment of assessment.segments) {
-        const { location, applicability, adherence } = segment
-        const result = Match.value(verdict(threshold, segment)).pipe(
-          Match.withReturnType<Verdict>(),
-          Match.whenOr("applicability", "adherence", (reason) => ({ _tag: "Inconclusive", reason })),
-          Match.when("dismissed", () => ({ _tag: "Dismissed", reason: segment.dismissed! })),
-          Match.when("compliant", () => ({ _tag: "Compliant" })),
-          Match.when("not-applicable", () => ({ _tag: "NotApplicable" })),
-          Match.when("violation", () => ({
-            _tag: "Violation",
-            id: nextId(),
-            dismissible: TraitEvaluation.isDismissible(outcome, trait)
-          })),
-          Match.exhaustive
-        )
+        const { location, scores } = segment
+        const result = verdict(threshold, segment)
         findings.push({
           path,
-          trait: trait.name,
+          trait: name,
           threshold,
-          applicability,
+          scores,
           ...(location !== undefined && { location }),
-          ...(adherence !== undefined && { adherence }),
-          verdict: result
+          verdict:
+            result._tag === "Violation"
+              ? Verdict.cases.Violation.make({
+                  id: nextId(),
+                  dismissible: TraitEvaluation.isDismissible(outcome, content)
+                })
+              : result
         })
-        if ((result._tag === "Violation" || result._tag === "Inconclusive") && !Record.has(guidance, trait.name)) {
-          guidance[trait.name] = {
-            ...TraitGuidance.make(trait),
-            ...(trait.subject !== undefined && { subject: trait.subject })
-          }
+        if ((result._tag === "Violation" || result._tag === "Inconclusive") && !Record.has(guidance, name)) {
+          guidance[name] = TraitGuidance.make(content)
         }
       }
     }
