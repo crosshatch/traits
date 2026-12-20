@@ -1,0 +1,38 @@
+import { Array, Record, String } from "effect"
+
+import * as Display from "../../Display.ts"
+import * as Table from "../../Table.ts"
+
+export type FindingStatus = keyof typeof statuses
+const statuses = {
+  Violation: { label: "violation", color: "red", definition: "The model found that the code violates the trait." },
+  Compliant: { label: "compliant", color: "green", definition: "The model found that the code satisfies the trait." },
+  NotApplicable: { label: "not-applicable", color: "dim", definition: "The trait does not apply to this code." },
+  Incomplete: { label: "incomplete", color: "yellow", definition: "Traits could not finish the check." },
+  Inconclusive: {
+    label: "inconclusive",
+    color: "yellow",
+    definition: "The model was unsure whether the trait applies or holds."
+  },
+  Dismissed: {
+    label: "dismissed",
+    color: "cyan",
+    definition: "The reviewer marked the violation as a false positive."
+  }
+} as const
+
+export const render = (status: FindingStatus, display: Display.Display) => {
+  const { label, color } = statuses[status]
+  return Display.style(display, color, label)
+}
+
+export const renderDefinitions = (shown: ReadonlyArray<FindingStatus>, display: Display.Display) => {
+  if (shown.length === 0) return ""
+  const unique = new Set(shown)
+  const entries = Array.filter(Record.toEntries(statuses), ([status]) => unique.has(status))
+  const body = Table.render(entries, display, [
+    { cell: ([, { label }]) => String.capitalize(String.replace(label, "-", " ")) },
+    { cell: ([, { definition }]) => definition }
+  ])
+  return Display.style(display, "dim", `${Display.indent(display, "Definitions")}\n\n${body}`)
+}

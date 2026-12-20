@@ -6,12 +6,13 @@ import * as Format from "../../../util/Format.ts"
 import * as Display from "../../Display.ts"
 import * as FindingsTable from "../../FindingsTable.ts"
 import { Verbose } from "../../Flags.ts"
+import * as FindingStatus from "./FindingStatus.ts"
 
 export const printReport = Effect.fnUntraced(function* (report: Report.Report | undefined) {
   if (report === undefined) return
   const verbose = yield* Verbose
   const display = yield* Display.stdout
-  const rows: Array<FindingsTable.Row> = []
+  const rows: Array<FindingsTable.Row<FindingStatus.FindingStatus>> = []
   for (const { path, trait, location, verdict, applicability, adherence, threshold } of report.findings) {
     if (verdict._tag === "Inconclusive") continue
     if (!verbose && verdict._tag !== "Dismissed" && verdict._tag !== "Violation") continue
@@ -50,7 +51,10 @@ export const printReport = Effect.fnUntraced(function* (report: Report.Report | 
     }
   }
   if (rows.length === 0) return
-  yield* Console.log(`${FindingsTable.render(rows, display)}\n`)
-  const definitions = FindingsTable.renderDefinitions(rows, display)
+  yield* Console.log(`${FindingsTable.render(rows, display, FindingStatus.render)}\n`)
+  const definitions = FindingStatus.renderDefinitions(
+    Array.map(rows, ({ status }) => status),
+    display
+  )
   if (definitions !== "") yield* Console.log(`${definitions}\n`)
 })
