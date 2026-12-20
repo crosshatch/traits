@@ -1,4 +1,4 @@
-import { Array, ConfigProvider, Effect, FileSystem, Layer, Option, Path, Schema as S } from "effect"
+import { Array, ConfigProvider, Effect, FileSystem, Layer, Path, Schema as S } from "effect"
 import { CliError } from "effect/cli"
 
 import { GitRoot } from "../Git/GitRoot.ts"
@@ -15,24 +15,20 @@ export class EnvFileNotFoundError extends S.TaggedError<EnvFileNotFoundError>()(
   }
 }
 
-export const layer = (options: { readonly dotenv?: string | undefined }) =>
+export const layer = (dotenv?: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const { root, main } = yield* GitRoot
-    const dotenv = options.dotenv ?? ".env"
-    const candidates = path.isAbsolute(dotenv)
-      ? [dotenv]
-      : Array.dedupe([
-          path.resolve(dotenv),
-          path.join(root, dotenv),
-          ...(main === undefined ? [] : [path.join(main, dotenv)])
-        ])
-    const resolved = yield* Effect.findFirst(candidates, fs.exists).pipe(Effect.map(Option.getOrUndefined))
-    if (resolved === undefined) {
-      return options.dotenv === undefined
-        ? Layer.empty
-        : yield* EnvFileNotFoundError.make({ dotenv, searched: candidates })
+    const file = dotenv ?? ".env"
+    const candidates = Array.dedupe([path.resolve(file), path.resolve(root, file), path.resolve(main ?? root, file)])
+
+    for (const candidate of candidates) {
+      if (yield* fs.exists(candidate)) {
+        return ConfigProvider.layerAdd(ConfigProvider.fromDotEnv({ path: candidate }))
+      }
     }
-    return ConfigProvider.layerAdd(ConfigProvider.fromDotEnv({ path: resolved }))
+
+    if (dotenv === undefined) return Layer.empty
+    return yield* EnvFileNotFoundError.make({ dotenv, searched: candidates })
   }).pipe(Layer.unwrap)

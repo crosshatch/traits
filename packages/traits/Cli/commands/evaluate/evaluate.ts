@@ -140,7 +140,7 @@ export const evaluate = Command.make("evaluate", {
           })
         ),
       Effect.provide(TraitsNodeServices.layer),
-      (effect, { dotenv }) => Effect.provide(effect, EnvFile.layer({ dotenv })),
+      (effect, { dotenv }) => Effect.provide(effect, EnvFile.layer(dotenv)),
       (effect, args) =>
         Effect.gen(function* () {
           if (args.after !== undefined && (args.fixViolations || args.fixInconclusives)) {

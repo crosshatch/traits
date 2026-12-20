@@ -26,7 +26,7 @@ export const mcp = Command.make("mcp", { dotenv }).pipe(
           })
         ),
         Layer.unwrap,
-        Layer.provide(EnvFile.layer({ dotenv })),
+        Layer.provide(EnvFile.layer(dotenv)),
         Layer.launch,
         Effect.provideService(Logger.LogToStderr, true)
       )
