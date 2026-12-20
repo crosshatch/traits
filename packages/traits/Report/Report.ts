@@ -1,32 +1,35 @@
-import { Array, Effect, pipe, Record, Schema as S, Struct } from "effect"
+import { Array, Effect, pipe, Record, Schema as S } from "effect"
 
-import type { Dispute, PinnedDispute } from "../Assessment/Dispute.ts"
+import type { Dismissal, PinnedDismissal } from "../Assessment/Dismissal.ts"
 import * as IncompleteAssessmentReason from "../Assessment/IncompleteAssessmentReason.ts"
-import { disputable, type Evaluation } from "../EvaluationResult/Evaluation.ts"
+import { dismissible, type Evaluation } from "../EvaluationResult/Evaluation.ts"
 import type { FilePin } from "../Input/FilePin.ts"
 import { PositionRangeFromString } from "../schema/PositionRange.ts"
-import { TraitGuidance, TraitName } from "../Trait/index.ts"
+import { WorkspacePath } from "../schema/WorkspacePath.ts"
+import { Trait, TraitGuidance, TraitName } from "../Trait/index.ts"
 import * as Format from "../util/Format.ts"
-import { FileFindings } from "./FileFindings.ts"
+import { IncompleteCheck } from "./FileFindings.ts"
 import * as Finding from "./Finding.ts"
-import { Inconclusive } from "./Inconclusive.ts"
-import { FindingId, type Violation } from "./Violation.ts"
+import { inconclusive } from "./Inconclusive.ts"
+import type { FindingId, Violation } from "./Violation.ts"
 
-/** The findings of one run, for a person to read or an agent to fix. */
+/** Each assessed segment appears once. Unfinished checks may also have partial findings. */
 export type Report = typeof Report.Type
 export const Report = S.Struct({
-  files: S.Array(FileFindings),
-  /** Uncertain subject or assertion scores grouped by trait, for review only. */
-  inconclusive: S.Record(TraitName, Inconclusive).check(S.isMinProperties(1)).pipe(S.optionalKey),
-  /** Guidance for each violated trait, keyed by trait name. */
-  guidance: S.Record(TraitName, TraitGuidance)
-})
-  .annotate({ description: "The findings of one run, for a person to read or an agent to fix." })
-  .check(
-    S.makeFilter(({ files, inconclusive }) => files.length > 0 || inconclusive !== undefined, {
-      message: "A report needs findings or inconclusive matches."
-    })
-  )
+  findings: S.Array(Finding.Finding),
+  incomplete: S.Array(S.Struct({ path: WorkspacePath, ...IncompleteCheck.fields })),
+  guidance: S.Record(TraitName, S.Struct({ ...TraitGuidance.fields, subject: Trait.fields.subject }))
+}).check(
+  S.makeFilter(({ findings, incomplete }) => findings.length > 0 || incomplete.length > 0, {
+    message: "A report needs at least one finding or unfinished check."
+  })
+)
+
+export const hasInconclusive = (report: Report) =>
+  Array.some(report.findings, ({ verdict }) => verdict._tag === "Inconclusive")
+
+export const needsAttention = (report: Report | undefined): boolean =>
+  report !== undefined && (hasIncomplete(report) || hasViolations(report) || hasInconclusive(report))
 
 export interface PinnedFinding {
   readonly file: FilePin
@@ -34,72 +37,64 @@ export interface PinnedFinding {
   readonly violation: Violation
 }
 
-export const pinDispute = ({ file, trait, violation }: PinnedFinding, reason: Dispute["reason"]): PinnedDispute => ({
+/** The finding supplies the source coordinates. Only the explanation comes from the agent. */
+export const pinDismissal = (
+  { file, trait, violation: { trait: name, location } }: PinnedFinding,
+  reason: Dismissal["reason"]
+): PinnedDismissal => ({
   file,
   trait,
-  dispute: Finding.disputeFor({ path: file.path, violation }, reason)
+  dismissal: { path: file.path, trait: name, ...(location !== undefined && { location }), reason }
 })
 
-export const withFindingIds = (report: Report, evaluation: Evaluation, nextId = 1) => {
-  const eligible = disputable(evaluation)
-  const byId = new Map<FindingId, PinnedFinding>()
-  const numbered = Struct.evolve(report, {
-    files: Array.map((file) => {
-      if (file.violations === undefined) return file
-      const violations = Array.map(file.violations, (violation) => {
-        const target = eligible(file.path, violation.trait)
-        if (target === undefined) return violation
-        const id = FindingId.make(nextId++)
-        const finding = { ...violation, id }
-        byId.set(id, { ...target, violation: finding })
-        return finding
-      })
-      return { ...file, violations }
-    })
-  })
-  return { report: numbered, byId, nextId }
+/** Skip ineligible IDs unless the caller needs to distinguish them from expired IDs. */
+export const indexFindings = <const A = never>(report: Report | undefined, evaluation: Evaluation, ineligible?: A) => {
+  const byId = new Map<FindingId, PinnedFinding | A>()
+  if (report === undefined) return byId
+  const eligible = dismissible(evaluation)
+  for (const { path, violation } of Finding.violations(report)) {
+    const target = violation.dismissible ? eligible(path, violation.trait) : undefined
+    if (target !== undefined) byId.set(violation.id, { ...target, violation })
+    else if (ineligible !== undefined) byId.set(violation.id, ineligible)
+  }
+  return byId
 }
 
 /** Whether any check could not finish, so the run cannot vouch for what it left out. */
-export const hasIncomplete = ({ files }: Report): boolean =>
-  Array.some(files, ({ incomplete }) => incomplete !== undefined)
+export const hasIncomplete = (report: Report): boolean => report.incomplete.length > 0
 
-export const hasUnfundedChecks = ({ files }: Report): boolean =>
-  Array.some(files, ({ incomplete }) =>
-    Array.some(incomplete ?? [], ({ reason }) => reason._tag === "AllowanceExhausted")
-  )
+export const hasUnfundedChecks = (report: Report): boolean =>
+  Array.some(report.incomplete, ({ reason }) => reason._tag === "AllowanceExhausted")
 
-export const hasViolations = ({ files }: Report): boolean =>
-  Array.some(files, ({ violations }) => violations !== undefined)
+export const hasViolations = (report: Report): boolean =>
+  Array.some(report.findings, ({ verdict }) => verdict._tag === "Violation")
 
-/** Count violations, files with violations, and unfinished checks separately. */
 export const counts = (report: Report | undefined) => {
+  const paths = new Set<WorkspacePath>()
   let violations = 0
-  let files = 0
-  let incomplete = 0
-  for (const file of report?.files ?? []) {
-    if (file.violations !== undefined) {
-      files++
-      violations += file.violations.length
-    }
-    incomplete += file.incomplete?.length ?? 0
+  for (const { path, verdict } of report?.findings ?? []) {
+    if (verdict._tag !== "Violation") continue
+    violations++
+    paths.add(path)
   }
-  return { violations, files, incomplete }
+  return { violations, files: paths.size, incomplete: report?.incomplete.length ?? 0 }
 }
 
 /** Format findings and unfinished checks separately so an incomplete run cannot look clean. */
-export const render = Effect.fnUntraced(function* ({ files, inconclusive }: Report) {
-  const lines: Array<string> = []
-  for (const { path, violations, incomplete } of files) {
-    for (const violation of violations ?? []) {
-      const line = yield* Finding.render({ path, violation })
-      lines.push(line)
-    }
-    for (const { trait, reason } of incomplete ?? []) {
-      lines.push(`${path}  incomplete  ${trait} — ${IncompleteAssessmentReason.render(reason)}`)
-    }
+export const render = Effect.fnUntraced(function* (report: Report) {
+  const lines = yield* Effect.forEach(
+    Finding.dismissals(report),
+    (dismissal) => Finding.render(dismissal.path, dismissal),
+    { concurrency: 1 }
+  )
+  for (const { path, violation } of Finding.violations(report)) {
+    const line = yield* Finding.render(path, violation)
+    lines.push(line)
   }
-  for (const [trait, group] of Record.toEntries(inconclusive ?? {})) {
+  for (const { path, trait, reason } of report.incomplete) {
+    lines.push(`${path}  incomplete  ${trait} — ${IncompleteAssessmentReason.render(reason)}`)
+  }
+  for (const [trait, group] of Record.toEntries(inconclusive(report) ?? {})) {
     lines.push(
       `${trait}  inconclusive  ${Format.pluralize(group.segments.length, "segment")} in [${group.range[0]}, ${group.range[1]})`
     )

@@ -12,7 +12,7 @@ export const toAssessment = ({
   endColumn,
   applicability,
   adherence,
-  disputed
+  dismissed
 }: segments["$inferSelect"]): SegmentAssessment | undefined => {
   const wholeFile = startLine === null && startColumn === null && endLine === null && endColumn === null
   const segment = {
@@ -21,7 +21,7 @@ export const toAssessment = ({
       location: { start: { line: startLine, column: startColumn }, end: { line: endLine, column: endColumn } }
     }),
     ...(adherence !== null && { adherence }),
-    ...(disputed !== null && { disputed })
+    ...(dismissed !== null && { dismissed })
   }
   return isSegment(segment) ? segment : undefined
 }
@@ -30,7 +30,7 @@ export const fromAssessment = ({
   location,
   applicability,
   adherence,
-  disputed
+  dismissed
 }: SegmentAssessment): Omit<segments["$inferInsert"], "id" | "assessment"> => ({
   startLine: location?.start.line ?? null,
   startColumn: location?.start.column ?? null,
@@ -38,5 +38,5 @@ export const fromAssessment = ({
   endColumn: location?.end.column ?? null,
   applicability,
   adherence: adherence ?? null,
-  disputed: disputed ?? null
+  dismissed: dismissed ?? null
 })

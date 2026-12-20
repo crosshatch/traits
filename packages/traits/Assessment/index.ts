@@ -1,5 +1,5 @@
 export * from "./Assessment.ts"
-export type * from "./Dispute.ts"
-export * from "./DisputeReason.ts"
+export type * from "./Dismissal.ts"
+export * from "./DismissalReason.ts"
 export { IncompleteAssessmentReason } from "./IncompleteAssessmentReason.ts"
 export * from "./SegmentAssessment.ts"

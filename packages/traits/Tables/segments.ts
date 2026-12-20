@@ -18,8 +18,8 @@ export const segments = sqliteTable(
     applicability: real().notNull(),
     /** Null exactly when applicability is zero. */
     adherence: real(),
-    /** The agent's explanation for accepting this segment despite its score. */
-    disputed: text()
+    /** The agent's reason for dismissal. Keep the original column name to preserve saved decisions. */
+    dismissed: text("disputed")
   },
   (table) => [
     index("segments_by_location").on(

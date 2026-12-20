@@ -1,5 +1,5 @@
 import { flow, Option, Schema as S } from "effect"
-import { Flag } from "effect/cli"
+import { Flag, GlobalFlag } from "effect/cli"
 
 import { AllowanceLimitFromString } from "../Allowance/index.ts"
 
@@ -12,7 +12,7 @@ export const after = Flag.Literals("after", ["confirm"]).pipe(
 
 export const fixViolations = Flag.Boolean("fix-violations").pipe(
   Flag.withDefault(false),
-  Flag.withDescription("Fix source violations, dispute false positives and verify the edits.")
+  Flag.withDescription("Fix source violations, dismiss false positives and verify the edits.")
 )
 
 export const fixInconclusives = Flag.Boolean("fix-inconclusives").pipe(
@@ -56,7 +56,9 @@ export const dotenv = Flag.String("dotenv").pipe(
   optional
 )
 
-export const verbose = Flag.Boolean("verbose").pipe(
-  Flag.withDefault(false),
-  Flag.withDescription("Show detailed output.")
-)
+export const Verbose = GlobalFlag.Setting("verbose")({
+  flag: Flag.Boolean("verbose").pipe(
+    Flag.withDefault(false),
+    Flag.withDescription("Show every assessed segment, its scores and any dismissal reason.")
+  )
+})

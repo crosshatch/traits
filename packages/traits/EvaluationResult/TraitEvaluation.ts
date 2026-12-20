@@ -2,6 +2,7 @@ import { Array, Schema as S } from "effect"
 
 import { Assessment } from "../Assessment/Assessment.ts"
 import { IncompleteAssessmentReason } from "../Assessment/IncompleteAssessmentReason.ts"
+import type { Trait } from "../Trait/index.ts"
 import type { SegmentResult } from "./SegmentResult.ts"
 
 /** The outcome of evaluating one trait against one file. */
@@ -14,6 +15,9 @@ export const TraitEvaluation = S.TaggedUnion({
   /** The assessment could not finish. Segments assessed before it stopped keep their findings. */
   Incomplete: { reason: IncompleteAssessmentReason, partial: Assessment.pipe(S.optionalKey) }
 })
+
+export const isDismissible = (outcome: TraitEvaluation | undefined, trait: Trait) =>
+  outcome?._tag === "Assessed" && trait.prelude === undefined
 
 export const assessment = (outcome: TraitEvaluation | undefined) =>
   outcome?._tag === "Assessed" ? outcome.assessment : outcome?._tag === "Incomplete" ? outcome.partial : undefined

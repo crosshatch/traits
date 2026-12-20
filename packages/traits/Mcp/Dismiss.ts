@@ -3,7 +3,7 @@ import { Tool, Toolkit } from "effect/ai"
 import { Digest } from "effect/crypto"
 import { ChildProcessSpawner } from "effect/process"
 
-import { DisputeReason } from "../Assessment/DisputeReason.ts"
+import { DismissalReason } from "../Assessment/DismissalReason.ts"
 import * as AssessmentStore from "../AssessmentStore.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as Input from "../Input/index.ts"
@@ -22,33 +22,40 @@ export const services = [
   ChildProcessSpawner.ChildProcessSpawner
 ] as const
 
-const Rejection = S.Literals(["UnknownOrExpired", "Duplicate", "Changed", "Unreadable", "NoLongerApplicable"])
+const RejectionReason = S.Literals([
+  "UnknownOrExpired",
+  "Duplicate",
+  "NotDismissible",
+  "Changed",
+  "Unreadable",
+  "NoLongerApplicable"
+])
 
-export const Dispute = Tool.make("dispute", {
+export const Dismiss = Tool.make("dismiss", {
   description:
-    "Mark verified false positives from the latest evaluate report as passing. Give each ID once with concrete evidence. Returns accepted and rejected IDs with rejection reasons keyed by ID. Resolve unreadable files before evaluating again. Never dispute a fix or an uncertain finding.",
-  parameters: S.Struct({ disputes: S.NonEmptyArray(S.Struct({ id: Report.FindingId, reason: DisputeReason })) }),
+    "Mark verified false positives from the latest evaluate report as passing. Only submit findings with dismissible set to true. Give each ID once with concrete evidence. Returns accepted and rejected IDs with rejection reasons keyed by ID. Resolve unreadable files before evaluating again. Never dismiss a fix or an uncertain finding.",
+  parameters: S.Struct({ dismissals: S.NonEmptyArray(S.Struct({ id: Report.FindingId, reason: DismissalReason })) }),
   success: S.Struct({
     accepted: S.Array(Report.FindingId),
     rejected: S.Array(Report.FindingId),
-    rejectionReasons: S.Record(S.String, Rejection).pipe(S.optionalKey)
+    rejectionReasons: S.Record(S.String, RejectionReason).pipe(S.optionalKey)
   }),
   failure: S.ErrorInstance(),
   dependencies: [...services]
 })
-  .annotate(Tool.Title, "Dispute Findings")
+  .annotate(Tool.Title, "Dismiss Findings")
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, false)
 
-export const toolkit = Toolkit.make(Dispute)
+export const toolkit = Toolkit.make(Dismiss)
 
 export const layer = toolkit.toLayer(
   Effect.gen(function* () {
     const findings = yield* Findings
     return {
-      dispute: Effect.fn("Mcp.dispute")(function* ({ disputes }) {
-        const reasons = new Map<Report.FindingId, typeof Rejection.Type>()
-        const groups = Map.groupBy(disputes, ({ id }) => id)
+      dismiss: Effect.fn("Mcp.dismiss")(function* ({ dismissals }) {
+        const reasons = new Map<Report.FindingId, typeof RejectionReason.Type>()
+        const groups = Map.groupBy(dismissals, ({ id }) => id)
         const publishedModel = findings.model()
         const items = Array.flatMap(Array.fromIterable(groups), ([id, entries]) => {
           const versioned = findings.resolve(id)
@@ -57,7 +64,11 @@ export const layer = toolkit.toLayer(
             reasons.set(id, entries.length > 1 ? "Duplicate" : "UnknownOrExpired")
             return []
           }
-          return [{ id, ...Report.pinDispute(versioned, entry.reason) }]
+          if (versioned === "NotDismissible") {
+            reasons.set(id, versioned)
+            return []
+          }
+          return [{ id, ...Report.pinDismissal(versioned, entry.reason) }]
         })
         const accepted: Array<Report.FindingId> = []
         if (items.length > 0) {
@@ -96,13 +107,13 @@ export const layer = toolkit.toLayer(
             }
             if (candidates.length === 0) return
             const store = yield* AssessmentStore.AssessmentStore
-            const saved = yield* store.dispute(model, config.threshold, candidates)
+            const saved = yield* store.dismiss(model, config.threshold, candidates)
             for (const { id } of saved) accepted.push(id)
             findings.expire(accepted)
           }).pipe(
             Effect.provide([Input.layerFromFs, Trait.layerFromFs]),
             Effect.provide(TraitsConfig.layer),
-            Effect.withSpan("Mcp.saveDisputes")
+            Effect.withSpan("Mcp.saveDismissals")
           )
         }
         const saved = new Set(accepted)

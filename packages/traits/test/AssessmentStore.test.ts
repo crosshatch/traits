@@ -35,10 +35,10 @@ const fixtures = Effect.gen(function* () {
       { location: "1:2-2:3", applicability: 1, adherence: 0.4 }
     ]
   })
-  const pinned = (location: Assessment.Dispute["location"], reason = Assessment.DisputeReason.make("Encoded")) => ({
+  const pinned = (location: Assessment.Dismissal["location"], reason = Assessment.DismissalReason.make("Encoded")) => ({
     file: { path, digest },
     trait: example.file,
-    dispute: { path, trait: example.trait.name, ...(location === undefined ? {} : { location }), reason }
+    dismissal: { path, trait: example.trait.name, ...(location === undefined ? {} : { location }), reason }
   })
   return { pinned, target: { model, file: { path, digest } }, other, changed, example, revised, dynamic, fail }
 })
@@ -118,7 +118,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
     })
   )
 
-  it.effect("keeps a dispute when a late evaluation reports the same scores", () =>
+  it.effect("keeps a dismissal when a late evaluation reports the same scores", () =>
     Effect.gen(function* () {
       const state = yield* TestDatabase.store
       const { pinned, target, example, fail } = yield* fixtures
@@ -126,12 +126,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         const store = yield* AssessmentStore.AssessmentStore
         const segment = fail.segments[1]!
         const entry = { resolved: example, update: { segments: [segment], complete: true } }
-        const dispute = pinned(segment.location)
+        const dismissal = pinned(segment.location)
         yield* store.record(target, [entry])
-        yield* store.dispute(target.model, threshold, [dispute])
+        yield* store.dismiss(target.model, threshold, [dismissal])
         yield* store.record(target, [entry])
         const saved = (yield* store.lookup(target, threshold, [example]))(example)
-        assert.strictEqual(saved?.assessment.segments[0]?.disputed, dispute.dispute.reason)
+        assert.strictEqual(saved?.assessment.segments[0]?.dismissed, dismissal.dismissal.reason)
 
         const changed = yield* S.decodeEffect(Assessment.Assessment)({
           segments: [{ location: "1:2-2:3", applicability: 1, adherence: 0.3 }]
@@ -153,8 +153,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         const update = { ...assessment, complete: false }
         yield* store.record(target, [{ resolved: example, update }])
         assert.deepEqual((yield* store.lookup(target, threshold, [example]))(example), { assessment, complete: false })
-        const dispute = pinned(assessment.segments[0].location)
-        const incomplete = yield* store.dispute(target.model, threshold, [dispute])
+        const dismissal = pinned(assessment.segments[0].location)
+        const incomplete = yield* store.dismiss(target.model, threshold, [dismissal])
         assert.isEmpty(incomplete)
         yield* store.record(target, [{ resolved: example, update: { segments: [], complete: true } }])
         assert.deepEqual((yield* store.lookup(target, threshold, [example]))(example), { assessment, complete: true })
@@ -184,8 +184,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
 
         const location = fail.segments[1]?.location
         assert.isDefined(location)
-        const disputes = yield* store.dispute(target.model, threshold, [pinned(location)])
-        assert.isEmpty(disputes)
+        const dismissals = yield* store.dismiss(target.model, threshold, [pinned(location)])
+        assert.isEmpty(dismissals)
         yield* store.record(target, [{ resolved: example, update }])
         assert.deepEqual((yield* store.lookup(target, threshold, [example]))(example), {
           assessment: fail,
@@ -195,7 +195,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
     })
   )
 
-  it.effect("disputes only the exact range when two violations start together", () =>
+  it.effect("dismisses only the exact range when two violations start together", () =>
     Effect.gen(function* () {
       const state = yield* TestDatabase.store
       const { pinned, target, example } = yield* fixtures
@@ -205,23 +205,52 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
           { location: "1:1-1:4", applicability: 1, adherence: 0.1 }
         ]
       })
-      const reason = Assessment.DisputeReason.make("Only the longer range")
+      const reason = Assessment.DismissalReason.make("Only the longer range")
       yield* Effect.gen(function* () {
         const store = yield* AssessmentStore.AssessmentStore
         yield* store.record(target, [{ resolved: example, update: { ...assessment, complete: true } }])
-        const dispute = pinned(assessment.segments[1]?.location, reason)
-        const accepted = yield* store.dispute(target.model, threshold, [pinned(undefined, reason), dispute])
-        assert.deepEqual(accepted, [dispute])
+        const dismissal = pinned(assessment.segments[1]?.location, reason)
+        const accepted = yield* store.dismiss(target.model, threshold, [pinned(undefined, reason), dismissal])
+        assert.deepEqual(accepted, [dismissal])
         const lookup = yield* store.lookup(target, threshold, [example])
         assert.sameDeepMembers(
           [...(lookup(example)?.assessment.segments ?? [])],
-          [assessment.segments[0], { ...assessment.segments[1], disputed: reason }]
+          [assessment.segments[0], { ...assessment.segments[1], dismissed: reason }]
         )
       }).pipe(Effect.provide(state))
     })
   )
 
-  it.effect("saves a dispute against the versions it was reported for, and reads it only while it applies", () =>
+  it.effect(
+    "ignores a dismissal while the subject or assertion is uncertain and restores it when the threshold changes back",
+    () =>
+      Effect.gen(function* () {
+        const state = yield* TestDatabase.store
+        const { target, example, pinned } = yield* fixtures
+        const assessment = yield* S.decodeEffect(Assessment.Assessment)({
+          segments: [{ location: "2:1-4:5", applicability: 0.6, adherence: 0.1 }]
+        })
+        yield* Effect.gen(function* () {
+          const store = yield* AssessmentStore.AssessmentStore
+          yield* store.record(target, [{ resolved: example, update: { ...assessment, complete: true } }])
+          yield* store.dismiss(target.model, threshold, [pinned(assessment.segments[0].location)])
+          for (const range of [
+            [0.1, 0.5],
+            [0.5, 0.7]
+          ] as const) {
+            const uncertain = yield* S.decodeEffect(Threshold)(range)
+            assert.deepEqual((yield* store.lookup(target, uncertain, [example]))(example), {
+              assessment,
+              complete: true
+            })
+          }
+          const restored = (yield* store.lookup(target, threshold, [example]))(example)
+          assert.strictEqual(restored?.assessment.segments[0].dismissed, "Encoded")
+        }).pipe(Effect.provide(state))
+      })
+  )
+
+  it.effect("saves a dismissal against the versions it was reported for, and reads it only while it applies", () =>
     Effect.gen(function* () {
       const state = yield* TestDatabase.store
       const { pinned, target, other, changed, example, fail } = yield* fixtures
@@ -229,37 +258,37 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         const store = yield* AssessmentStore.AssessmentStore
         const location = fail.segments[1]?.location
         assert.isDefined(location)
-        const dispute = pinned(location)
-        const missing = yield* store.dispute(target.model, threshold, [dispute])
+        const dismissal = pinned(location)
+        const missing = yield* store.dismiss(target.model, threshold, [dismissal])
         assert.isEmpty(missing)
         yield* store.record(target, [{ resolved: example, update: { ...fail, complete: true } }])
-        const stale = yield* store.dispute(target.model, threshold, [
-          { ...dispute, file: { path, digest: changed } },
-          { ...dispute, trait: { ...dispute.trait, digest: changed } },
-          { ...dispute, trait: { ...dispute.trait, path: "moved.trait.md" } }
+        const stale = yield* store.dismiss(target.model, threshold, [
+          { ...dismissal, file: { path, digest: changed } },
+          { ...dismissal, trait: { ...dismissal.trait, digest: changed } },
+          { ...dismissal, trait: { ...dismissal.trait, path: "moved.trait.md" } }
         ])
         assert.isEmpty(stale)
-        const switched = yield* store.dispute(other, threshold, [dispute])
+        const switched = yield* store.dismiss(other, threshold, [dismissal])
         assert.isEmpty(switched)
         assert.deepEqual((yield* store.lookup(target, threshold, [example]))(example), {
           assessment: fail,
           complete: true
         })
 
-        const accepted = yield* store.dispute(target.model, threshold, [
-          { ...dispute, id: 1, file: { path, digest: changed } },
-          { ...dispute, id: 2 },
-          { ...dispute, id: 3 }
+        const accepted = yield* store.dismiss(target.model, threshold, [
+          { ...dismissal, id: 1, file: { path, digest: changed } },
+          { ...dismissal, id: 2 },
+          { ...dismissal, id: 3 }
         ])
         assert.deepEqual(
           Array.map(accepted, ({ id }) => id),
           [2]
         )
-        const repeated = yield* store.dispute(target.model, threshold, [dispute])
+        const repeated = yield* store.dismiss(target.model, threshold, [dismissal])
         assert.isEmpty(repeated)
         assert.deepEqual<unknown>((yield* store.lookup(target, threshold, [example]))(example)?.assessment.segments, [
           fail.segments[0],
-          { ...fail.segments[1], disputed: "Encoded" }
+          { ...fail.segments[1], dismissed: "Encoded" }
         ])
         const lenient = yield* pipe([0.2, 0.3] as const, S.decodeEffect(Threshold))
         assert.deepEqual((yield* store.lookup(target, lenient, [example]))(example), {

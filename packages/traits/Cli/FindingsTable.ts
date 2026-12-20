@@ -1,19 +1,30 @@
-import { Array, String } from "effect"
+import { Array, Record, String } from "effect"
 
 import * as Display from "./Display.ts"
 import * as FileChecks from "./FileChecks.ts"
 import * as Table from "./Table.ts"
 
-const colors = {
-  violation: "red",
-  disputed: "cyan",
-  incomplete: "yellow",
-  inconclusive: "yellow"
+export type Statuses = typeof Statuses
+export const Statuses = {
+  Violation: { label: "violation", color: "red", definition: "The model found that the code violates the trait." },
+  Compliant: { label: "compliant", color: "green", definition: "The model found that the code satisfies the trait." },
+  NotApplicable: { label: "not-applicable", color: "dim", definition: "The trait does not apply to this code." },
+  Incomplete: { label: "incomplete", color: "yellow", definition: "Traits could not finish the check." },
+  Inconclusive: {
+    label: "inconclusive",
+    color: "yellow",
+    definition: "The model was unsure whether the trait applies or holds."
+  },
+  Dismissed: {
+    label: "dismissed",
+    color: "cyan",
+    definition: "The reviewer marked the violation as a false positive."
+  }
 } as const
 
 export interface Row {
   readonly row: FileChecks.Row
-  readonly status: keyof typeof colors
+  readonly status: keyof Statuses
   readonly details?: ReadonlyArray<string>
 }
 
@@ -21,7 +32,12 @@ export const render = (rows: ReadonlyArray<Row>, display: Display.Display): stri
   Array.join(
     Array.map(FileChecks.byFile(rows), (file) => {
       const columns: Array<Table.Column<Row>> = [
-        { cell: (row) => Display.style(display, colors[row.status], row.status) }
+        {
+          cell: (row) => {
+            const { label, color } = Statuses[row.status]
+            return Display.style(display, color, label)
+          }
+        }
       ]
       if (Array.some(file.rows, ({ row }) => row.location !== undefined)) {
         columns.push({ cell: ({ row }) => Display.style(display, "dim", FileChecks.range(row)) })
@@ -43,19 +59,12 @@ export const render = (rows: ReadonlyArray<Row>, display: Display.Display): stri
   )
 
 export const renderDefinitions = (rows: ReadonlyArray<Row>, display: Display.Display) => {
-  const lines: Array<string> = []
-  if (Array.some(rows, (row) => row.status === "inconclusive")) {
-    lines.push(
-      "Inconclusive  The model was unsure whether the trait applies",
-      "              or whether the code satisfies it."
-    )
-  }
-  if (Array.some(rows, (row) => row.status === "disputed")) {
-    lines.push(
-      "Disputed      The reviewing agent flagged a false positive.",
-      "              It no longer counts as a violation."
-    )
-  }
-  if (lines.length === 0) return ""
-  return Display.style(display, "dim", Display.indent(display, `Definitions\n\n${Array.join(lines, "\n")}`))
+  if (rows.length === 0) return ""
+  const shown = new Set(Array.map(rows, (row) => row.status))
+  const entries = Array.filter(Record.toEntries(Statuses), ([status]) => shown.has(status))
+  const body = Table.render(entries, display, [
+    { cell: ([, { label }]) => String.capitalize(String.replace(label, "-", " ")) },
+    { cell: ([, { definition }]) => definition }
+  ])
+  return Display.style(display, "dim", `${Display.indent(display, "Definitions")}\n\n${body}`)
 }

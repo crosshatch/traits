@@ -1,4 +1,4 @@
-export * as Dispute from "./Dispute.ts"
+export * as Dismiss from "./Dismiss.ts"
 export * as Evaluate from "./Evaluate.ts"
 export * as Evolve from "./Evolve.ts"
 export * from "./instructions.ts"

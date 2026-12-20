@@ -3,7 +3,7 @@ import { Schema as S } from "effect"
 import { PositionRangeFromString } from "../schema/PositionRange.ts"
 import { Probability } from "../schema/Probability.ts"
 import { classify, type Threshold } from "../schema/Threshold.ts"
-import { DisputeReason } from "./DisputeReason.ts"
+import { DismissalReason } from "./DismissalReason.ts"
 
 export const validScores = (applicability: Probability, adherence: Probability | undefined) =>
   (applicability === 0) === (adherence === undefined)
@@ -18,7 +18,7 @@ export const SegmentAssessment = S.Struct({
   /** Conditional probability that the assertion holds. Omitted exactly when applicability is zero. */
   adherence: Probability.pipe(S.optionalKey),
   /** The agent's explanation for accepting this segment despite its score. */
-  disputed: DisputeReason.pipe(S.optionalKey)
+  dismissed: DismissalReason.pipe(S.optionalKey)
 })
   .annotate({ description: "The model's probabilities for one segment, which may cover the whole file." })
   .check(
@@ -28,14 +28,14 @@ export const SegmentAssessment = S.Struct({
   )
 
 /** An uncertain subject takes precedence over the conditional assertion score. */
-export const verdict = (threshold: Threshold, { applicability, adherence, disputed }: SegmentAssessment) => {
+export const verdict = (threshold: Threshold, { applicability, adherence, dismissed }: SegmentAssessment) => {
   const subject = classify(threshold, applicability)
   if (subject === "below") return "not-applicable"
   if (subject === "inconclusive") return "applicability"
   if (adherence === undefined) return "not-applicable"
   const assertion = classify(threshold, adherence)
   if (assertion === "inconclusive") return "adherence"
-  if (assertion === "below") return disputed === undefined ? "violation" : "disputed"
+  if (assertion === "below") return dismissed === undefined ? "violation" : "dismissed"
   return "compliant"
 }
 

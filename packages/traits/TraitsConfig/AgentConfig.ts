@@ -37,7 +37,7 @@ const CustomAgent = S.Struct({
     .pipe(S.optionalKey)
 }).annotate({
   description:
-    "A non-interactive agent that accepts a task prompt and writes replies to standard output. Traits uses stdout for prelude findings, proposed refinements and dispute extraction during violation review."
+    "A non-interactive agent that accepts a task prompt and writes replies to standard output. Traits uses stdout for prelude findings, proposed refinements and dismissal extraction during violation review."
 })
 
 export type AgentConfig = typeof AgentConfig.Type

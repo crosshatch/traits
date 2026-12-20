@@ -2,7 +2,7 @@ import { and, eq, sql } from "drizzle-orm"
 import { Array, Context, Effect, Layer, Option } from "effect"
 
 import * as Assessment from "./Assessment/Assessment.ts"
-import type { PinnedDispute } from "./Assessment/Dispute.ts"
+import type { PinnedDismissal } from "./Assessment/Dismissal.ts"
 import { type SegmentAssessment, violates } from "./Assessment/SegmentAssessment.ts"
 import * as Database from "./Database/index.ts"
 import type { FilePin } from "./Input/index.ts"
@@ -50,11 +50,11 @@ export class AssessmentStore extends Context.Service<
       target: AssessmentTarget,
       updates: ReadonlyArray<TraitUpdate>
     ) => Effect.Effect<void, Database.DatabaseError>
-    /** Marks disputed segments in what is saved, and returns the disputes that still applied. */
-    readonly dispute: <A extends PinnedDispute>(
+    /** Marks dismissed segments in what is saved, and returns the dismissals that still applied. */
+    readonly dismiss: <A extends PinnedDismissal>(
       model: DecisionModel,
       threshold: Threshold,
-      disputes: ReadonlyArray<A>
+      dismissals: ReadonlyArray<A>
     ) => Effect.Effect<Array<A>, Database.DatabaseError>
   }
 >()("traits/AssessmentStore") {}
@@ -63,18 +63,23 @@ export const layer = Effect.gen(function* () {
   const db = yield* Database.Database
   const provideDatabase = Effect.provideService(Database.Database, db)
   // One unreadable segment invalidates the whole assessment, including its completion flag.
-  const readSegments = (rows: ReadonlyArray<T.segments["$inferSelect"]>) => {
+  const readSegments = (rows: ReadonlyArray<T.segments["$inferSelect"]>, threshold: Threshold) => {
     const segments: Array<SegmentAssessment> = []
     for (const row of rows) {
       const segment = SegmentRow.toAssessment(row)
       if (segment === undefined) return undefined
-      segments.push(segment)
+      if (Assessment.isDismissalValid(threshold, segment)) {
+        segments.push(segment)
+      } else {
+        const { dismissed: _, ...score } = segment
+        segments.push(score)
+      }
     }
     return Array.isArrayNonEmpty(segments) ? segments : undefined
   }
 
-  const applyDispute = (model: DecisionModel, threshold: Threshold) =>
-    Effect.fnUntraced(function* ({ file, trait, dispute: { location, reason } }: PinnedDispute) {
+  const applyDismissal = (model: DecisionModel, threshold: Threshold) =>
+    Effect.fnUntraced(function* ({ file, trait, dismissal: { location, reason } }: PinnedDismissal) {
       const saved = yield* db.query.assessments.findFirst({
         where: {
           path: file.path,
@@ -101,7 +106,7 @@ export const layer = Effect.gen(function* () {
       if (row === undefined) return false
       const segment = SegmentRow.toAssessment(row)
       if (segment === undefined || !violates(threshold)(segment)) return false
-      yield* db.update(T.segments).set({ disputed: reason }).where(eq(T.segments.id, row.id))
+      yield* db.update(T.segments).set({ dismissed: reason }).where(eq(T.segments.id, row.id))
       return true
     })
 
@@ -127,9 +132,9 @@ export const layer = Effect.gen(function* () {
         if (trait.prelude !== undefined) return undefined
         const row = Array.findFirst(rows, (row) => row.traitPath === file.path && row.traitDigest === file.digest)
         if (Option.isNone(row)) return undefined
-        const segments = readSegments(row.value.segments)
+        const segments = readSegments(row.value.segments, threshold)
         if (segments === undefined) return undefined
-        return { complete: row.value.complete, assessment: Assessment.reinterpret({ segments }, threshold) }
+        return { complete: row.value.complete, assessment: { segments } }
       }
     }),
     record: Effect.fn("AssessmentStore.record")(function* ({ model, file: { path, digest } }, updates) {
@@ -179,21 +184,21 @@ export const layer = Effect.gen(function* () {
                 )
                 .returning()
               const saved = previous && SegmentRow.toAssessment(previous)
-              const disputed =
-                saved?.disputed !== undefined &&
+              const dismissed =
+                saved?.dismissed !== undefined &&
                 saved.applicability === segment.applicability &&
                 saved.adherence === segment.adherence
-                  ? saved.disputed
-                  : columns.disputed
-              yield* db.insert(T.segments).values({ assessment: row.id, ...columns, disputed })
+                  ? saved.dismissed
+                  : columns.dismissed
+              yield* db.insert(T.segments).values({ assessment: row.id, ...columns, dismissed })
             }
           }),
           { discard: true, concurrency: 1 }
         )
       }).pipe(Database.transaction)
     }, provideDatabase),
-    dispute: Effect.fn("AssessmentStore.dispute")(
-      (model, threshold, disputes) => Effect.filter(disputes, applyDispute(model, threshold), { concurrency: 1 }),
+    dismiss: Effect.fn("AssessmentStore.dismiss")(
+      (model, threshold, dismissals) => Effect.filter(dismissals, applyDismissal(model, threshold), { concurrency: 1 }),
       Database.transaction,
       provideDatabase
     )

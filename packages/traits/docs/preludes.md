@@ -42,4 +42,4 @@ stdout only to the decision model.
 ```
 
 Preludes use only `read`. Omit `edit` to disable
-[post-evaluation fixes](disputes.md).
+[post-evaluation fixes](dismissals.md).

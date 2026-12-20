@@ -1,10 +1,12 @@
-import { Schema as S } from "effect"
+import { type Array, Record, Schema as S } from "effect"
 
 import { validScores } from "../Assessment/SegmentAssessment.ts"
 import { PositionRange } from "../schema/PositionRange.ts"
 import { Probability } from "../schema/Probability.ts"
 import { Threshold } from "../schema/Threshold.ts"
 import { WorkspacePath } from "../schema/WorkspacePath.ts"
+import type { TraitName } from "../Trait/index.ts"
+import type { Report } from "./Report.ts"
 
 export type InconclusiveSegment = typeof InconclusiveSegment.Type
 export const InconclusiveSegment = S.Struct({
@@ -31,3 +33,25 @@ export const Inconclusive = S.Struct({
   range: Threshold,
   segments: S.NonEmptyArray(InconclusiveSegment)
 })
+
+/** Group uncertain scores by trait for refinement and presentation. */
+export const inconclusive = (report: Report) => {
+  const groups = new Map<TraitName, Inconclusive & { readonly segments: Array.NonEmptyArray<InconclusiveSegment> }>()
+  for (const finding of report.findings) {
+    if (finding.verdict._tag !== "Inconclusive") continue
+    const { trait, threshold, verdict, ...scores } = finding
+    const entry = { ...scores, reason: verdict.reason }
+    const group = groups.get(trait)
+    if (group !== undefined) group.segments.push(entry)
+    else {
+      const { subject, assertion } = report.guidance[trait] ?? {}
+      groups.set(trait, {
+        range: threshold,
+        segments: [entry],
+        ...(subject !== undefined && { subject }),
+        ...(assertion !== undefined && { assertion })
+      })
+    }
+  }
+  return groups.size === 0 ? undefined : Record.fromEntries(groups)
+}

@@ -29,7 +29,7 @@ When a check needs context from other files, add a
 to the trait.
 
 After an evaluation, you can
-[review violations and dispute false positives](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/disputes.md)
+[review violations and dismiss false positives](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/dismissals.md)
 through the CLI or MCP.
 
 ## Decision model allowance
@@ -62,7 +62,7 @@ The run summary shows the cost in dollars when the provider reports one.
 ## Local database
 
 Traits keeps a local database, `traits.sqlite`, at the root of each checkout. It
-holds finished assessments, disputes and the locks that coordinate processes.
+holds finished assessments, dismissals and the locks that coordinate processes.
 The main working tree also stores the shared allowance and usage. A linked
 worktree with no database of its own starts with a copy of the main working
 tree's decisions, so unchanged files are not asked about again. After that, each
@@ -136,8 +136,8 @@ GitHub's
 [cache access rules](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#restrictions-for-accessing-a-cache)
 and eviction apply. A miss falls back to the checkout. Keep `cache-key` stable
 across commits (default `default`), or change it to start fresh. Set
-`cache: "false"` to disable remote storage, for example if file paths or dispute
-explanations should stay private.
+`cache: "false"` to disable remote storage, for example if file paths or
+dismissal explanations should stay private.
 
 ## Editing traits through MCP
 

@@ -1,8 +1,25 @@
-# Reviewing violations and disputing false positives
+# Reviewing violations and dismissing false positives
 
-A dispute records why a finding is a false positive. You can ask an agent to
-review findings through the CLI or submit verified disputes directly through
-[MCP](#recording-disputes-through-mcp).
+A dismissal records why a finding is a false positive. You can ask an agent to
+review findings through the CLI or submit verified dismissals directly through
+[MCP](#recording-dismissals-through-mcp).
+
+## Inspecting assessments
+
+`traits evaluate` shows violations, dismissals, inconclusive findings and
+unfinished checks. A dismissal remains visible on later runs while it applies.
+It counts as a pass and does not trigger another review.
+
+Use `traits evaluate --verbose` to see every assessed segment, including
+compliant segments and those where the subject does not apply. The output
+includes the original scores, the current cutoffs and each dismissal reason.
+Files excluded by a filter have no segment scores.
+
+The MCP `evaluate` tool keeps its default response compact. Pass
+`{ "verbose": true }` to include `report.findings` even when the run passes.
+Each entry gives the path, trait, optional source range, scores, threshold and
+verdict. A `Dismissed` verdict includes the reason. Only a `Violation` verdict
+has an ID and a `dismissible` flag. Both modes publish a new set of IDs.
 
 ## Reviewing inconclusive scores
 
@@ -11,7 +28,7 @@ Traits uses one ordered pair of cutoffs for both decisions. The default in
 interval from 0 to 1. Equal cutoffs disable the inconclusive range. To preserve
 a previous `"threshold": 0.6` setting, use `"threshold": [0.6, 0.6]`.
 
-Changing the pair reuses cached scores, and ignores disputes for segments that
+Changing the pair reuses cached scores, and ignores dismissals for segments that
 no longer qualify as violations.
 
 | Score                         | Applicability      | Adherence            |
@@ -40,7 +57,7 @@ is zero.
 For `applicability`, inspect the source and consider whether the subject needs a
 clearer scope. For `adherence`, look for ambiguity in the assertion. Propose any
 revision with a concrete example. Inconclusive scores never trigger source
-edits, receive dispute IDs or change the exit code. Incomplete checks still need
+edits, receive finding IDs or change the exit code. Incomplete checks still need
 a retry.
 
 ## Reviewing findings with the CLI
@@ -50,7 +67,7 @@ review, [configure an agent](preludes.md#configuring-the-agent) and choose a
 mode.
 
 - `traits evaluate --after confirm` uses the agent's read arguments and applies
-  disputes without repeating compliance checks. Custom commands must enforce
+  dismissals without repeating compliance checks. Custom commands must enforce
   read-only access themselves.
 - `traits evaluate --fix-violations` allows edits and verifies them using the
   remaining evaluation allowance. The CLI shows counts before editing and lists
@@ -86,10 +103,11 @@ incomplete, the allowance runs out, an error occurs or the pass limit is
 reached. Remaining violations still give exit code 1. Inconclusive findings
 alone still give 0.
 
-The violation review agent receives the report grouped by file. Only violations
-from completed assessments without preludes receive an `id`, numbered from 1
-across the review. The agent can fix unnumbered violations but cannot dispute
-them. Confirmation skips the agent when there are no eligible findings.
+The violation review agent receives the report grouped by file. Every violation
+receives an `id`, numbered from 1 across the review. Only violations from
+completed assessments without preludes have `dismissible: true`. The agent can
+still fix other violations. Confirmation skips the agent when there are no
+eligible findings.
 
 The fix summary matches findings by path, trait, and exact source range. A
 shifted range can appear as one fixed finding and one new finding. A finding
@@ -97,15 +115,15 @@ that disappears during an incomplete check counts as unverified.
 
 ## How Traits reads agent output
 
-Violation review captures agent stdout for dispute extraction. For refinement
+Violation review captures agent stdout for dismissal extraction. For refinement
 the agent returns a JSON array on stdout. Each proposal includes `name`,
 `reason` and the revised `subject` or `assertion` or both. An empty array leaves
-everything unchanged. The CLI lists accepted disputes alongside remaining
+everything unchanged. The CLI lists accepted dismissals alongside remaining
 findings, preserving the original trait and source range. For example:
 
 ```text
   file.ts
-    disputed   2:5–3:1    example
+    dismissed  2:5–3:1    example
     violation  12:1–14:8  prefer-constants
 
   other.ts
@@ -119,7 +137,7 @@ stays out of the terminal.
 
 During evaluation, interactive stderr shows the completed check count and up to
 eight checks grouped by file. A spinner marks a running check. A ✗ marks a
-recent violation, which review may later dispute. The final report includes all
+recent violation, which review may later dismiss. The final report includes all
 remaining findings.
 
 Traits shows a spinner and elapsed time on stderr during review and refinement.
@@ -129,30 +147,31 @@ review and refinement agents’ stderr live. Otherwise a nonzero exit shows the
 last 4,096 characters of diagnostics. Redirecting Traits’ stdout saves the
 report without those messages.
 
-The agent should start each dispute with its finding ID and a false-positive
+The agent should start each dismissal with its finding ID and a false-positive
 verdict, followed by concrete evidence on the same line (at most 2,000
 characters). A reference to a related finding in the explanation does not change
 the target. Give each verdict its own line. For example,
 `#2 is a false positive because this literal is encoded test input.`
 
 Traits sends the agent's stdout and the original findings to the decision model.
-For each finding, the model selects a line that explicitly disputes it or
+For each finding, the model selects a line that explicitly dismisses it or
 selects none. Traits requires a probability above 50% for a selected line and
 rejects conflicting IDs and reused lines.
 
 Extraction shares the evaluation allowance and may batch large reports. If the
 allowance runs out before extraction or the response is invalid, Traits saves no
-new disputes and reports an incomplete run. A successful edit with empty stdout
-skips extraction.
+new dismissals and reports an incomplete run. A successful edit with empty
+stdout skips extraction.
 
-## Recording disputes through MCP
+## Recording dismissals through MCP
 
-Call `dispute` once with the verified false positives from the latest `evaluate`
-response. Give each finding its own evidence. This makes no model call.
+Call `dismiss` once with the verified false positives marked `dismissible: true`
+in the latest `evaluate` response. Give each finding its own evidence. This
+makes no model call.
 
 ```json
 {
-  "disputes": [
+  "dismissals": [
     { "id": 2, "reason": "This literal is encoded test input." },
     {
       "id": 5,
@@ -167,27 +186,28 @@ The response lists `accepted` and `rejected` IDs. When any ID is rejected,
 `Changed`, `Unreadable`, or `NoLongerApplicable`. Check file access for
 `Unreadable`. Other valid entries in the batch still apply.
 
-Only cacheable violations receive IDs. Each ID expires when its dispute is
-accepted or the next evaluation succeeds. A failed evaluation leaves the
-previous IDs available. You can retry a rejected ID after correcting the
-problem, as long as the file and trait still match the original finding.
+Every violation receives a unique ID within the MCP session. Submitting an ID
+with `dismissible: false` returns `NotDismissible`. Each ID expires when its
+dismissal is accepted or the next evaluation succeeds. A failed evaluation
+leaves the previous IDs available. You can retry a rejected ID after correcting
+the problem, as long as the file and trait still match the original finding.
 
-## Saved disputes
+## Saved dismissals
 
-Only the disputed segment passes. Its original adherence score stays intact.
-Traits saves the explanation in `disputed` alongside the score in
-`traits.sqlite` for cacheable assessments. Only completed assessments without
-preludes can receive disputes.
+Only the dismissed segment passes. Its original adherence score stays intact.
+Traits saves the explanation alongside the score in `traits.sqlite` for
+cacheable assessments. Only completed assessments without preludes can receive
+dismissals.
 
-A dispute applies only while the checked file and the trait document both match
-their original paths and contents and the decision model stays the same. Traits
-stores the configured `provider/model` string with each saved decision. Changing
-either part stops every saved decision from applying, including disputes. A
-change behind the same provider alias goes undetected.
+A dismissal applies only while the checked file and the trait document both
+match their original paths and contents and the decision model stays the same.
+Traits stores the configured `provider/model` string with each saved decision.
+Changing either part stops every saved decision from applying, including
+dismissals. A change behind the same provider alias goes undetected.
 
 Threshold changes reuse saved probabilities without calling the model. Traits
-applies a dispute only while the same segment would still violate the trait.
-Changing the allowance or concurrency preserves saved scores and disputes.
+applies a dismissal only while the same segment would still violate the trait.
+Changing the allowance or concurrency preserves saved scores and dismissals.
 
-Even an edit elsewhere in the same file invalidates the dispute. Changed files
+Even an edit elsewhere in the same file invalidates the dismissal. Changed files
 and traits are checked normally using the remaining allowance.

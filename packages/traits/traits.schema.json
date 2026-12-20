@@ -84,7 +84,7 @@
           },
           "required": ["command"],
           "additionalProperties": true,
-          "description": "A non-interactive agent that accepts a task prompt and writes replies to standard output. Traits uses stdout for prelude findings, proposed refinements and dispute extraction during violation review."
+          "description": "A non-interactive agent that accepts a task prompt and writes replies to standard output. Traits uses stdout for prelude findings, proposed refinements and dismissal extraction during violation review."
         }
       ],
       "allOf": [

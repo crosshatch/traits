@@ -20,11 +20,12 @@ import { CliError, Command, TerminalCapabilities } from "effect/cli"
 import { Digest as CryptoDigest } from "effect/crypto"
 
 import * as Agent from "../Agent/Agent.ts"
-import { DisputeReason, IncompleteAssessmentReason } from "../Assessment/index.ts"
+import { DismissalReason, IncompleteAssessmentReason } from "../Assessment/index.ts"
 import * as Cli from "../Cli/Cli.ts"
 import * as After from "../Cli/commands/evaluate/After.ts"
 import { evaluate } from "../Cli/commands/evaluate/evaluate.ts"
 import { printReport } from "../Cli/commands/evaluate/printReport.ts"
+import { Verbose } from "../Cli/Flags.ts"
 import { Evaluation } from "../EvaluationResult/Evaluation.ts"
 import * as Refinement from "../Refinement.ts"
 import * as Report from "../Report/index.ts"
@@ -58,6 +59,7 @@ const snapshot = S.decodeUnknownEffect(Evaluation)({
 })
 
 const afterServices = Layer.mergeAll(
+  Layer.succeed(Verbose, false),
   NodeServices.layer,
   CryptoDigest.layerWebCrypto,
   TempAllowance.layer(),
@@ -68,31 +70,78 @@ const afterServices = Layer.mergeAll(
 
 const incomplete = {
   path: "other.ts",
-  incomplete: [{ trait: "example", reason: IncompleteAssessmentReason.cases.AllowanceExhausted.make({}) }]
+  trait: "example",
+  reason: IncompleteAssessmentReason.cases.AllowanceExhausted.make({})
 } as const
 const report = pipe(
   {
-    files: [incomplete, { path: "file.ts", violations: [{ trait: "example", adherence: 0.1, threshold }] }],
+    incomplete: [incomplete],
+    findings: [
+      {
+        path: "file.ts",
+        trait: "example",
+        applicability: 1,
+        adherence: 0.1,
+        threshold,
+        verdict: { _tag: "Violation", id: 1, dismissible: true }
+      }
+    ],
     guidance: { example: { purpose: "Explain why.", assertion: "Check this." } }
   },
   S.decodeEffect(Report.Report)
 )
 
 describe("evaluate --after", () => {
-  it.effect("returns definitions separately so a later report can clear them", () =>
+  it.effect("prints relevant definitions directly below each table", () =>
     Effect.gen(function* () {
       const output: Array<string> = []
-      const accepted = [
-        { path: "file.ts", trait: Trait.TraitName.make("example"), reason: DisputeReason.make("Already encoded.") }
-      ]
+      const saved = yield* S.decodeEffect(Report.Report)({
+        incomplete: [],
+        guidance: {},
+        findings: [
+          {
+            path: "file.ts",
+            trait: "example",
+            applicability: 1,
+            adherence: 0.1,
+            threshold,
+            verdict: { _tag: "Dismissed", reason: "Already encoded." }
+          },
+          {
+            path: "file.ts",
+            trait: "another",
+            applicability: 1,
+            adherence: 0.9,
+            threshold,
+            verdict: { _tag: "Compliant" }
+          },
+          { path: "file.ts", trait: "other", applicability: 0, threshold, verdict: { _tag: "NotApplicable" } }
+        ]
+      })
       const findings = yield* report
       const capture = Effect.provideService(Console.Console, { ...console, log: (line: string) => output.push(line) })
-      const disputed = yield* printReport(undefined, false, accepted).pipe(capture)
-      const violations = yield* printReport(findings, false).pipe(capture)
-      assert.include(disputed, "Disputed")
-      assert.strictEqual(violations, "")
-      assert.isFalse(Array.some(output, String.includes("Definitions")))
+      yield* printReport(saved).pipe(capture)
+      assert.include(output[0]!, "dismissed")
+      assert.notInclude(output[0]!, "Already encoded.")
+      assert.notInclude(output[0]!, "compliant")
+      assert.notInclude(output[0]!, "not-applicable")
+      assert.include(output[1]!, "Definitions\n\nDismissed")
+      yield* printReport(saved).pipe(capture, Effect.provideService(Verbose, true))
+      assert.include(output[2]!, "Already encoded.")
+      assert.include(output[2]!, "adherence 0.1")
+      assert.include(output[2]!, "compliant")
+      assert.include(output[2]!, "not-applicable")
+      assert.include(output[3]!, "Compliant")
+      assert.include(output[3]!, "Not applicable")
+      assert.include(output[3]!, "Dismissed")
+      yield* printReport(findings).pipe(capture)
+      assert.include(output[4]!, "violation")
+      yield* printReport(undefined).pipe(capture)
+      assert.include(output[5]!, "Incomplete")
+      assert.include(output[5]!, "Violation")
+      assert.lengthOf(output, 6)
     }).pipe(
+      Effect.provideService(Verbose, false),
       Effect.provideService(TerminalCapabilities.TerminalCapabilities, {
         canColor: false,
         canPrompt: false,
@@ -101,42 +150,36 @@ describe("evaluate --after", () => {
     )
   )
 
-  it("requires nonblank dispute reasons of at most 2000 characters", () => {
-    const valid = S.is(DisputeReason)
+  it("requires nonblank dismissal reasons of at most 2000 characters", () => {
+    const valid = S.is(DismissalReason)
     assert.isFalse(valid(" "))
     assert.isTrue(valid(String.repeat("x", 2000)))
     assert.isFalse(valid(String.repeat("x", 2001)))
   })
 
-  it.effect("binds disputes to original findings", () =>
+  it.effect("binds dismissals to original findings", () =>
     Effect.gen(function* () {
-      const violation = { trait: "example", adherence: 0.1, threshold }
+      const violation = { trait: "example", applicability: 1, adherence: 0.1, threshold }
       const location = { start: { line: 2, column: 1 }, end: { line: 3, column: 1 } }
-      const before = yield* snapshot
       const { guidance } = yield* report
       const source = yield* pipe(
         {
-          files: [
-            incomplete,
-            { path: "a.ts", violations: [violation] },
-            { path: "b.ts", violations: [{ ...violation, location }] }
+          incomplete: [incomplete],
+          findings: [
+            { path: "a.ts", ...violation, verdict: { _tag: "Violation", id: 1, dismissible: true } },
+            { path: "b.ts", ...violation, location, verdict: { _tag: "Violation", id: 2, dismissible: true } }
           ],
           guidance
         },
         S.decodeEffect(Report.Report)
       )
-      const { report: numbered } = Report.withFindingIds(source, before)
-      const prompt = yield* Review.toPrompt(numbered, "fix")
-      const encoded = yield* pipe(String.split(prompt, "\n\n")[1] ?? "", JsonString.decode(Report.Report))
-      assert.deepEqual(encoded, numbered)
-      assert.deepEqual<unknown>(encoded.files, [
-        incomplete,
-        { path: "a.ts", violations: [{ ...violation, id: 1 }] },
-        { path: "b.ts", violations: [{ ...violation, location, id: 2 }] }
-      ])
-      assert.isUndefined(source.files[1]?.violations?.[0].id)
-      const item = Report.findings(encoded)[1]!
-      assert.deepEqual<unknown>(Report.disputeFor(item, DisputeReason.make("Encoded value")), {
+      const prompt = yield* Review.toPrompt(source, "fix")
+      const encoded = yield* pipe(String.split(prompt, "\n\n")[1] ?? "", JsonString.decode(Report.ReviewInput))
+      assert.deepEqual(encoded, Report.forReview(source))
+      const before = yield* snapshot
+      const item = Report.indexFindings(source, before).get(Report.FindingId.make(2))
+      assert.isDefined(item)
+      assert.deepEqual<unknown>(Report.pinDismissal(item, DismissalReason.make("Encoded value")).dismissal, {
         path: "b.ts",
         trait: "example",
         location,
@@ -145,14 +188,16 @@ describe("evaluate --after", () => {
     })
   )
 
-  it.effect("numbers only completed, cacheable findings and skips confirmation when none qualify", () =>
+  it.effect("numbers all violations and skips confirmation when none qualify", () =>
     Effect.gen(function* () {
       const before = yield* snapshot
-      const source = yield* report
       const dynamic = {
         ...before,
         traits: Array.map(before.traits, ({ file, trait }) => ({ file, trait: { ...trait, prelude: "Find callers." } }))
       }
+      const source = yield* Report.standalone(dynamic)
+      assert.isDefined(source)
+      assert.isTrue(Array.every(Report.violations(source), ({ violation }) => !violation.dismissible))
       const root = yield* TempRepo.make({})
       const skipped = yield* After.run("confirm", dynamic, source).pipe(Effect.provide(TempRepo.layer(root)))
       assert.strictEqual(skipped.report, source)
@@ -174,13 +219,16 @@ describe("evaluate --after", () => {
           "b.ts": assessed
         }
       })
-      const findings = Report.fromEvaluation(mixed)
+      const findings = yield* Report.standalone(mixed)
       assert.isDefined(findings)
-      const { report: numbered } = Report.withFindingIds(findings, mixed)
       assert.deepEqual(
-        Array.map(Report.findings(numbered), ({ violation }) => violation.id),
-        [undefined, 1]
+        Array.map(Report.violations(findings), ({ violation }) => [violation.id, violation.dismissible]),
+        [
+          [1, false],
+          [2, true]
+        ]
       )
+      assert.deepEqual(Array.fromIterable(Report.indexFindings(findings, mixed).keys()), [2])
     }).pipe(
       Effect.scoped,
       Effect.provideService(Agent.Agent, { run: () => Effect.die("Unexpected review") }),
@@ -205,7 +253,7 @@ describe("evaluate --after", () => {
         Effect.provide(Agent.layer.pipe(Layer.provideMerge(workspace)))
       )
       const content = yield* fs.readFileString(`${root}/file.ts`)
-      const prompt = yield* Review.toPrompt(Report.withFindingIds(findings, before).report, "fix")
+      const prompt = yield* Review.toPrompt(findings, "fix")
       assert.isUndefined(remaining.report)
       assert.strictEqual(content, `before${prompt}`)
       const entries = yield* fs.readDirectory(root)
@@ -238,7 +286,7 @@ describe("evaluate --after", () => {
       const uncertainAssertion = snapshot(1, 0.49)
       // A clean edit stops matching, an unchanged file hits the cache, and a
       // changed match requires a fresh decision from the offline HTTP stub.
-      const dispute = "Review complete.\n#1 is a false positive. Encoded value."
+      const dismissal = "Review complete.\n#1 is a false positive. Encoded value."
       const conflicting = "Review complete.\n#2 is a false positive. Encoded value."
       for (const [mode, editedContent, expected, evidence = "", inconclusive = false] of [
         ["fix", "bad", 0, "", true],
@@ -247,9 +295,9 @@ describe("evaluate --after", () => {
         ["fix", "bad", 1],
         ["fix", "still bad", 2],
         ["fix", "bad", 2, "malformed"],
-        ["fix", "still bad", 2, dispute],
-        ["fix", "bad", 0, dispute],
-        ["confirm", "bad", 0, dispute],
+        ["fix", "still bad", 2, dismissal],
+        ["fix", "bad", 0, dismissal],
+        ["confirm", "bad", 0, dismissal],
         ["confirm", "bad", 1, "Genuine violation."],
         ["confirm", "bad", 2, "malformed"],
         ["confirm", "bad", 2, conflicting],
@@ -284,7 +332,7 @@ describe("evaluate --after", () => {
         yield* TestDatabase.seed([
           inconclusive ? (mode === "fix" ? uncertainAssertion : uncertainSubject) : state
         ]).pipe(Effect.provide(saved))
-        const chooseLine = evidence === dispute || evidence === conflicting
+        const chooseLine = evidence === dismissal || evidence === conflicting
         const messages: Array<string> = []
         const output: Array<string> = []
         const run = (...flags: Array<string>) =>
@@ -340,8 +388,8 @@ describe("evaluate --after", () => {
           assert.strictEqual(result, 0)
           const expectedOutput = [
             "file.ts\n  inconclusive  example\n",
-            "1 inconclusive finding.",
-            "Definitions\n\nInconclusive  The model was unsure whether the trait applies\n              or whether the code satisfies it.\n"
+            "Definitions\n\nInconclusive  The model was unsure whether the trait applies or holds.\n",
+            "1 inconclusive finding."
           ]
           assert.deepEqual(output, expectedOutput)
           output.length = 0
@@ -388,7 +436,7 @@ describe("evaluate --after", () => {
         assert.notInclude(Array.join(output, "\n"), "Encoded value")
         assert.strictEqual(result, expected)
         if (evidence === conflicting) {
-          assert.lengthOf(Array.filter(messages, String.includes("Conflicting finding IDs in dispute evidence.")), 1)
+          assert.lengthOf(Array.filter(messages, String.includes("Conflicting finding IDs in dismissal evidence.")), 1)
           assert.isFalse(Array.some(messages, String.includes("Some checks could not be completed.")))
         }
         if (mode === "fix" && evidence === "malformed") {
@@ -398,21 +446,29 @@ describe("evaluate --after", () => {
           Effect.map((value) => JSON.stringify(value)),
           Effect.provide(saved)
         )
-        const disputed = editedContent === "bad" && expected === 0
-        assert.strictEqual(Array.some(output, String.includes("file.ts\n  disputed  example")), disputed)
-        assert.strictEqual(Array.some(output, String.includes("Definitions")), disputed)
-        assert.strictEqual(Array.some(output, String.includes("It no longer counts as a violation.")), disputed)
-        assert.strictEqual(String.includes(stored, "Encoded value"), disputed)
-        const summary = mode === "fix" ? "Fixed: 0. Disputed: 1." : "Reported: 1 · Disputed: 1 · Remaining: 0"
-        assert.strictEqual(Array.some(messages, String.includes(summary)), disputed)
+        const dismissed = editedContent === "bad" && expected === 0
+        assert.strictEqual(Array.some(output, String.includes("file.ts\n  dismissed  example")), dismissed)
+        assert.strictEqual(Array.some(output, String.includes("Definitions\n\nDismissed")), dismissed)
+        assert.strictEqual(
+          Array.some(output, String.includes("The reviewer marked the violation as a false positive.")),
+          dismissed
+        )
+        assert.strictEqual(String.includes(stored, "Encoded value"), dismissed)
+        const summary = mode === "fix" ? "Fixed: 0. Dismissed: 1." : "Reported: 1 · Dismissed: 1 · Remaining: 0"
+        assert.strictEqual(Array.some(messages, String.includes(summary)), dismissed)
         if (mode === "confirm") {
           const previousCount = messages.length
+          const previousOutput = output.length
           const next = yield* run()
           assert.notInclude(Array.join(Array.drop(messages, previousCount), "\n"), "unknown agent costs")
-          assert.strictEqual(next, disputed ? 0 : 1)
+          assert.strictEqual(next, dismissed ? 0 : 1)
+          assert.strictEqual(
+            Array.some(Array.drop(output, previousOutput), String.includes("file.ts\n  dismissed  example")),
+            dismissed
+          )
           assert.include(stored, '"adherence":0.1')
         }
-        if (disputed)
+        if (dismissed)
           assert.isTrue(Array.some(messages, String.includes("15 tokens · cost unavailable + unknown agent costs")))
       }
     }).pipe(
@@ -560,14 +616,18 @@ describe("evaluate --after", () => {
   it.effect("rejects unrelated trait edits and missing revision reasons before verification", () =>
     Effect.gen(function* () {
       const findings = yield* S.decodeEffect(Report.Report)({
-        files: [],
+        incomplete: [],
         guidance: {},
-        inconclusive: {
-          example: {
-            range: threshold,
-            segments: [{ path: "file.ts", reason: "applicability", applicability: 0.5, adherence: 1 }]
+        findings: [
+          {
+            path: "file.ts",
+            trait: "example",
+            threshold,
+            applicability: 0.5,
+            adherence: 1,
+            verdict: { _tag: "Inconclusive", reason: "applicability" }
           }
-        }
+        ]
       })
       const original = "---\nname: example\npurpose: Example\nsubject: Files.\nassertion: Avoid bad.\n---\n"
       for (const reply of [
@@ -650,7 +710,7 @@ describe("evaluate --after", () => {
     return Effect.gen(function* () {
       const before = yield* snapshot
       const findings = yield* report
-      const unfinished = yield* S.decodeEffect(Report.Report)({ files: [incomplete], guidance: {} })
+      const unfinished = yield* S.decodeEffect(Report.Report)({ findings: [], incomplete: [incomplete], guidance: {} })
       const fs = yield* FileSystem.FileSystem
       const root = yield* TempRepo.make({})
       const run = (input: Report.Report) => After.run("fix", before, input).pipe(Effect.provide(TempRepo.layer(root)))

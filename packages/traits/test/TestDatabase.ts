@@ -27,7 +27,7 @@ export const store = Effect.gen(function* () {
 export const noStore = Layer.succeed(AssessmentStore.AssessmentStore, {
   lookup: () => Effect.succeed(() => undefined),
   record: () => Effect.void,
-  dispute: () => Effect.succeed([])
+  dismiss: () => Effect.succeed([])
 })
 
 /** A saved assessment with its segments, written the way the assessment schema encodes them. */

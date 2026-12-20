@@ -21,15 +21,17 @@ import { Digest as CryptoDigest } from "effect/crypto"
 
 import * as Allowance from "../Allowance/index.ts"
 import * as AllowanceStore from "../AllowanceStore/index.ts"
+import * as IncompleteAssessmentReason from "../Assessment/IncompleteAssessmentReason.ts"
 import * as AssessmentStore from "../AssessmentStore.ts"
 import * as Database from "../Database/index.ts"
+import { Evaluation } from "../EvaluationResult/Evaluation.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as GitRun from "../Git/GitRun.ts"
 import * as AllowancePrompts from "../Mcp/AllowancePrompts.ts"
+import * as Findings from "../Mcp/Findings.ts"
 import * as Mcp from "../Mcp/index.ts"
 import PackageJson from "../package.json" with { type: "json" }
 import * as ProjectLock from "../ProjectLock/index.ts"
-import * as Report from "../Report/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as TraitsJournal from "../TraitsJournal/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
@@ -521,7 +523,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         const { tools } = yield* client.listTools()
         assert.deepEqual(
           Array.map(tools, ({ name }) => name),
-          ["evaluate", "dispute", "evolve", "requestAllowance"]
+          ["evaluate", "dismiss", "evolve", "requestAllowance"]
         )
 
         const unconfigured = yield* client.callTool({ name: "evaluate", arguments: {} })
@@ -617,12 +619,45 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       })
       const { report } = yield* pipe(result.structuredContent, S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult))
       assert.isDefined(report)
-      const text = yield* Report.render(report)
-      assert.include(text, "Retry in 90 seconds.")
+      const reason = report.files[0]?.incomplete?.[0].reason
+      assert.isDefined(reason)
+      assert.include(IncompleteAssessmentReason.render(reason), "Retry in 90 seconds.")
     })
   )
 
-  const setupDisputes = Effect.gen(function* () {
+  it.effect("distinguishes ineligible findings from expired IDs across evaluations", () =>
+    Effect.gen(function* () {
+      const findings = yield* Findings.Findings
+      const digest = String.repeat("a", 64)
+      const evaluation = yield* S.decodeEffect(Evaluation)({
+        model: "openai/example",
+        threshold: [0.45, 0.55],
+        traits: [
+          {
+            file: { path: "traits/example.md", digest },
+            trait: { name: "example", purpose: "Example", assertion: "Check.", prelude: "Read first." }
+          }
+        ],
+        files: {
+          "a.ts": {
+            digest,
+            traits: { example: { _tag: "Assessed", assessment: { segments: [{ applicability: 1, adherence: 0.1 }] } } }
+          }
+        }
+      })
+      const first = (yield* findings.publish(evaluation))?.findings[0]?.verdict
+      assert(first?._tag === "Violation")
+      assert.isFalse(first.dismissible)
+      assert.strictEqual(findings.resolve(first.id), "NotDismissible")
+      const second = (yield* findings.publish(evaluation))?.findings[0]?.verdict
+      assert(second?._tag === "Violation")
+      assert.strictEqual(second.id, first.id + 1)
+      assert.isUndefined(findings.resolve(first.id))
+      assert.strictEqual(findings.resolve(second.id), "NotDismissible")
+    }).pipe(Effect.provide(Findings.layer))
+  )
+
+  const setupDismissals = Effect.gen(function* () {
     const { fs, path, root, client, services } = yield* setup()
     yield* fs.writeFileString(path.join(root, "traits.json"), `{"models":{"decision":"openai/gpt"}}`)
     const markdown = yield* fs.readFileString(path.join(root, "traits/example.md"))
@@ -649,10 +684,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   })
 
   it.effect(
-    "reinterprets cached subject scores without model calls and rejects disputes after the cutoff changes",
+    "reinterprets cached subject scores without model calls and rejects dismissals after the cutoff changes",
     () =>
       Effect.gen(function* () {
-        const { fs, path, root, client, evaluate, cache } = yield* setupDisputes
+        const { fs, path, root, client, evaluate, cache } = yield* setupDismissals
         yield* cache(["a.ts"], 0.5)
         const first = yield* evaluate()
         const decoded = yield* pipe(first.structuredContent, S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult))
@@ -671,8 +706,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         assert.strictEqual(changed.report?.files[0]?.violations?.[0].id, 1)
         yield* fs.writeFileString(config, original)
         const rejected = yield* client.callTool({
-          name: "dispute",
-          arguments: { disputes: [{ id: 1, reason: "Stale" }] }
+          name: "dismiss",
+          arguments: { dismissals: [{ id: 1, reason: "Stale" }] }
         })
         assert.deepEqual(rejected.structuredContent, {
           accepted: [],
@@ -682,9 +717,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       })
   )
 
-  it.effect("reports uncertain adherence without a dispute ID and reinterprets it from cache", () =>
+  it.effect("reports uncertain adherence without a finding ID and reinterprets it from cache", () =>
     Effect.gen(function* () {
-      const { fs, path, root, evaluate, cache } = yield* setupDisputes
+      const { fs, path, root, evaluate, cache } = yield* setupDismissals
       yield* cache(["a.ts"], 0.8, 0.49)
       const first = yield* evaluate()
       const decoded = yield* pipe(first.structuredContent, S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult))
@@ -708,39 +743,39 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
 
   it.effect("rejects a finding after moving or reformatting its trait document", () =>
     Effect.gen(function* () {
-      const { fs, path, root, client, evaluate, cache } = yield* setupDisputes
+      const { fs, path, root, client, evaluate, cache } = yield* setupDismissals
       yield* cache(["a.ts"])
       yield* evaluate()
-      const dispute = () =>
-        client.callTool({ name: "dispute", arguments: { disputes: [{ id: 1, reason: "Encoded fixture" }] } })
+      const dismiss = () =>
+        client.callTool({ name: "dismiss", arguments: { dismissals: [{ id: 1, reason: "Encoded fixture" }] } })
       const file = path.join(root, "traits/example.md")
       const moved = path.join(root, "traits/moved.md")
       const content = yield* fs.readFileString(file)
       const stale = { accepted: [], rejected: [1], rejectionReasons: { 1: "Changed" } }
       yield* fs.rename(file, moved)
-      const renamed = yield* dispute()
+      const renamed = yield* dismiss()
       assert.deepEqual(renamed.structuredContent, stale)
       yield* fs.rename(moved, file)
       yield* fs.writeFileString(file, `${content}\n`)
-      const reformatted = yield* dispute()
+      const reformatted = yield* dismiss()
       assert.deepEqual(reformatted.structuredContent, stale)
       yield* fs.writeFileString(file, content)
-      const restored = yield* dispute()
+      const restored = yield* dismiss()
       assert.deepEqual(restored.structuredContent, { accepted: [1], rejected: [] })
     })
   )
 
-  it.effect("limits disputes to current, unchanged findings and persists accepted evidence", () =>
+  it.effect("limits dismissals to current, unchanged findings and persists accepted evidence", () =>
     Effect.gen(function* () {
-      const { fs, path, root, client, saved: stored, evaluate, cache } = yield* setupDisputes
+      const { fs, path, root, client, saved: stored, evaluate, cache } = yield* setupDismissals
       yield* cache(["a.ts"])
-      const dispute = (id: number) =>
-        client.callTool({ name: "dispute", arguments: { disputes: [{ id, reason: "Encoded fixture" }] } })
+      const dismiss = (id: number) =>
+        client.callTool({ name: "dismiss", arguments: { dismissals: [{ id, reason: "Encoded fixture" }] } })
       const first = yield* evaluate()
       const response = yield* pipe(first.structuredContent, S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult))
       assert.strictEqual(response.report?.files[0]?.violations?.[0].id, 1)
       yield* evaluate()
-      const expired = yield* dispute(1)
+      const expired = yield* dismiss(1)
       assert.deepEqual(expired.structuredContent, {
         accepted: [],
         rejected: [1],
@@ -749,33 +784,46 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const config = path.join(root, "traits.json")
       const original = yield* fs.readFileString(config)
       yield* fs.writeFileString(config, `{"models":{"decision":"openai/other"}}`)
-      const switched = yield* dispute(2)
+      const switched = yield* dismiss(2)
       assert.deepEqual(switched.structuredContent, { accepted: [], rejected: [2], rejectionReasons: { 2: "Changed" } })
       yield* fs.writeFileString(config, original)
       yield* fs.writeFileString(path.join(root, "a.ts"), "changed")
-      const changed = yield* dispute(2)
+      const changed = yield* dismiss(2)
       assert.deepEqual(changed.structuredContent, { accepted: [], rejected: [2], rejectionReasons: { 2: "Changed" } })
       yield* fs.writeFileString(path.join(root, "a.ts"), "export {}")
       yield* evaluate()
-      const accepted = yield* dispute(3)
+      const accepted = yield* dismiss(3)
       assert.deepEqual(accepted.structuredContent, { accepted: [3], rejected: [] })
-      const duplicate = yield* dispute(3)
+      const duplicate = yield* dismiss(3)
       assert.deepEqual(duplicate.structuredContent, {
         accepted: [],
         rejected: [3],
         rejectionReasons: { 3: "UnknownOrExpired" }
       })
       const saved = yield* stored
-      assert.include(saved, '"disputed":"Encoded fixture')
+      assert.include(saved, '"dismissed":"Encoded fixture')
       assert.include(saved, '"adherence":0.1')
       const clean = yield* evaluate()
       assert.deepEqual(clean.structuredContent, {})
+      const verbose = yield* client.callTool({ name: "evaluate", arguments: { verbose: true } })
+      const detail = yield* S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult)(verbose.structuredContent)
+      assert.deepEqual<unknown>(detail.report?.findings, [
+        {
+          path: "a.ts",
+          trait: "example",
+          applicability: 1,
+          adherence: 0.1,
+          threshold: [0.45, 0.55],
+          verdict: { _tag: "Dismissed", reason: "Encoded fixture" }
+        }
+      ])
+      assert.isEmpty(detail.report!.files)
     })
   )
 
   it.effect("keeps IDs after a failed evaluation and accepts a retry only once", () =>
     Effect.gen(function* () {
-      const { fs, path, root, client, evaluate, cache } = yield* setupDisputes
+      const { fs, path, root, client, evaluate, cache } = yield* setupDismissals
       yield* cache(["a.ts"])
       yield* evaluate()
       const config = path.join(root, "traits.json")
@@ -786,14 +834,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       yield* fs.writeFileString(config, original)
 
       const entry = { id: 1, reason: "Encoded fixture" }
-      const duplicate = yield* client.callTool({ name: "dispute", arguments: { disputes: [entry, entry] } })
+      const duplicate = yield* client.callTool({ name: "dismiss", arguments: { dismissals: [entry, entry] } })
       assert.deepEqual(duplicate.structuredContent, {
         accepted: [],
         rejected: [1],
         rejectionReasons: { 1: "Duplicate" }
       })
       const responses = yield* Effect.all(
-        Array.makeBy(2, () => client.callTool({ name: "dispute", arguments: { disputes: [entry] } })),
+        Array.makeBy(2, () => client.callTool({ name: "dismiss", arguments: { dismissals: [entry] } })),
         { concurrency: "unbounded" }
       )
       assert.sameDeepMembers(
@@ -806,9 +854,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     })
   )
 
-  it.effect("saves valid disputes together and rejects stale, repeated and unknown IDs", () =>
+  it.effect("saves valid dismissals together and rejects stale, repeated and unknown IDs", () =>
     Effect.gen(function* () {
-      const { fs, path, root, client, saved: stored, evaluate, cache } = yield* setupDisputes
+      const { fs, path, root, client, saved: stored, evaluate, cache } = yield* setupDismissals
       const files = ["a.ts", "b.ts", "c.ts", "d.ts", "e.ts", "f.ts"]
       for (const file of files) yield* fs.writeFileString(path.join(root, file), "export {}")
       yield* cache(files)
@@ -824,9 +872,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       yield* fs.symlink("missing-target", path.join(root, "f.ts"))
       yield* cache(files.slice(0, 4))
       const mixed = yield* client.callTool({
-        name: "dispute",
+        name: "dismiss",
         arguments: {
-          disputes: [
+          dismissals: [
             { id: ids["a.ts"], reason: "First evidence" },
             { id: ids["b.ts"], reason: "Stale evidence" },
             { id: ids["c.ts"], reason: "Other evidence" },

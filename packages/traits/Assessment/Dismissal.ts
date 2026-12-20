@@ -2,17 +2,17 @@ import type { FilePin } from "../Input/FilePin.ts"
 import type { PositionRange } from "../schema/PositionRange.ts"
 import type { WorkspacePath } from "../schema/WorkspacePath.ts"
 import type { TraitName } from "../Trait/index.ts"
-import type { DisputeReason } from "./DisputeReason.ts"
+import type { DismissalReason } from "./DismissalReason.ts"
 
-export interface Dispute {
+export interface Dismissal {
   readonly path: WorkspacePath
   readonly trait: TraitName
   readonly location?: PositionRange
-  readonly reason: typeof DisputeReason.Type
+  readonly reason: typeof DismissalReason.Type
 }
 
-export interface PinnedDispute {
+export interface PinnedDismissal {
   readonly file: FilePin
   readonly trait: FilePin
-  readonly dispute: Dispute
+  readonly dismissal: Dismissal
 }

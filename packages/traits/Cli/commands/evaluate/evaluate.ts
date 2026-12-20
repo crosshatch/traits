@@ -1,8 +1,6 @@
-import { Console, Effect, Ref, Result, Runtime, Schema as S } from "effect"
+import { Effect, Result, Runtime, Schema as S } from "effect"
 import { CliError, Command } from "effect/cli"
 
-import { AgentSpawned } from "../../../Agent/Agent.ts"
-import * as DecisionSpend from "../../../Allowance/DecisionSpend.ts"
 import * as AllowanceStore from "../../../AllowanceStore/index.ts"
 import * as Evaluation from "../../../Evaluation/index.ts"
 import * as Refinement from "../../../Refinement.ts"
@@ -13,11 +11,13 @@ import * as Format from "../../../util/Format.ts"
 import * as AllowanceSetup from "../../AllowanceSetup.ts"
 import * as Display from "../../Display.ts"
 import * as EnvFile from "../../EnvFile.ts"
-import { after, allowance, base, dotenv, fixInconclusives, fixViolations, loop, verbose } from "../../Flags.ts"
+import { after, allowance, base, dotenv, fixInconclusives, fixViolations, loop, Verbose } from "../../Flags.ts"
 import * as Progress from "../../Progress.ts"
 import * as After from "./After.ts"
 import { IncompleteEvaluation } from "./IncompleteEvaluation.ts"
 import { printReport } from "./printReport.ts"
+import { printSpend } from "./printSpend.ts"
+import { printSummary } from "./printSummary.ts"
 
 /** The report has already been printed. This carries the exit code for a run that found violations. */
 export class ViolationsFound extends S.TaggedError<ViolationsFound>()("ViolationsFound", {}) {
@@ -39,8 +39,7 @@ export const evaluate = Command.make("evaluate", {
   dotenv,
   fixInconclusives,
   fixViolations,
-  loop,
-  verbose
+  loop
 }).pipe(
   Command.withShortDescription("Check files against traits and report violations."),
   Command.withDescription(
@@ -53,40 +52,43 @@ export const evaluate = Command.make("evaluate", {
         let report: Report.Report | undefined
         do {
           before = yield* Evaluation.evaluateFromFs().pipe(Progress.checks)
-          report = Report.fromEvaluation(before)
+          report = yield* Report.standalone(before)
           if (report === undefined) return
         } while (Report.hasUnfundedChecks(report) && (yield* AllowanceSetup.raise))
 
         const fixSource = args.fixViolations && Report.hasViolations(report)
-        const refine = args.fixInconclusives && report.inconclusive !== undefined
+        const refine = args.fixInconclusives && Report.hasInconclusive(report)
         const mode = args.fixViolations ? "fix" : args.after
-        // Only the last report gets a glossary, even when a later step fails.
-        let definitions = ""
-        yield* Effect.addFinalizer(() => (definitions === "" ? Effect.void : Console.log(`${definitions}\n`)))
-        if (args.verbose || (!fixSource && !refine)) definitions = yield* printReport(report, args.verbose)
+        const verbose = yield* Verbose
+        const summary = verbose ? "violations" : "all"
+        if (verbose || (!fixSource && !refine)) {
+          yield* printReport(report)
+          yield* printSummary(report, summary)
+        }
         for (let pass = 1; ; pass++) {
           const result =
-            mode === undefined
-              ? { evaluation: before, report, deferredDisputes: undefined, definitions: undefined }
-              : yield* After.run(mode, before, report, args)
-          definitions = result.definitions ?? definitions
+            mode === undefined ? { evaluation: before, report } : yield* After.run(mode, before, report, args)
           let verified = result.evaluation
           let remaining: Report.Report | undefined = result.report
           let added = 0
-          if (args.fixInconclusives && remaining?.inconclusive !== undefined) {
-            const previous = remaining
-            const refinement = yield* Effect.result(Refinement.run(previous, args.verbose))
+          if (args.fixInconclusives && remaining !== undefined && Report.hasInconclusive(remaining)) {
+            const previous: Report.Report = remaining
+            const refinement = yield* Effect.result(Refinement.run(previous, verbose))
             if (Result.isFailure(refinement)) {
-              if (!args.verbose) definitions = yield* printReport(previous, false, result.deferredDisputes)
+              if (!verbose) {
+                yield* printReport(previous)
+                yield* printSummary(previous, "inconclusive")
+              }
               return yield* refinement.failure
             }
             const revised = refinement.success
             if (revised !== undefined) {
               verified = revised
-              remaining = Report.fromEvaluation(revised)
+              remaining = yield* Report.standalone(revised)
             }
-            definitions = yield* printReport(remaining, args.verbose, result.deferredDisputes, true)
-            if (remaining === undefined) {
+            yield* printReport(remaining)
+            yield* printSummary(remaining, summary)
+            if (!Report.needsAttention(remaining)) {
               const display = yield* Display.stdout
               yield* Display.log(Display.style(display, "green", "No findings remain."), true)
             } else {
@@ -96,7 +98,7 @@ export const evaluate = Command.make("evaluate", {
           if (remaining === undefined) return
           const actionable =
             (args.fixViolations && Report.hasViolations(remaining)) ||
-            (args.fixInconclusives && remaining.inconclusive !== undefined)
+            (args.fixInconclusives && Report.hasInconclusive(remaining))
           if (args.loop !== undefined && actionable && !Report.hasIncomplete(remaining)) {
             if (pass >= args.loop) {
               yield* Display.diagnostic(`Fix pass limit reached (${pass}).`, true)
@@ -122,23 +124,7 @@ export const evaluate = Command.make("evaluate", {
           return
         }
       },
-      Effect.scoped,
-      (effect, { verbose }) =>
-        Effect.onExit(effect, () =>
-          Effect.gen(function* () {
-            const allowance = yield* AllowanceStore.AllowanceStore
-            const spend = yield* allowance.sessionSpend
-            const status = yield* allowance.status
-            const agentSpawned = yield* AgentSpawned
-            const spawned = yield* Ref.get(agentSpawned)
-            const weekly =
-              status.limit === undefined
-                ? ""
-                : ` · ${Format.count(status.used)} of ${Format.pluralize(status.limit, "token")} used this week`
-            const footer = `${DecisionSpend.render(spend, verbose)}${spawned ? " + unknown agent costs" : ""}${weekly}`
-            yield* Display.diagnostic(Display.styleStderr("dim", footer))
-          })
-        ),
+      Effect.onExit(() => printSpend),
       Effect.provide(TraitsNodeServices.layer),
       (effect, { dotenv }) => Effect.provide(effect, EnvFile.layer(dotenv)),
       (effect, args) =>
@@ -159,5 +145,6 @@ export const evaluate = Command.make("evaluate", {
         }),
       Effect.provide(AllowanceStore.layer)
     )
-  )
+  ),
+  Command.withGlobalFlags([Verbose])
 )
