@@ -6,11 +6,10 @@ import { FilePin } from "../Input/FilePin.ts"
 import { type Report, ReportResults } from "../Report/Report.ts"
 import * as PositionRange from "../schema/PositionRange.ts"
 import { WorkspacePath } from "../schema/WorkspacePath.ts"
-import { TraitName } from "../Trait/index.ts"
 
 const Exclusion = S.Struct({
   path: WorkspacePath,
-  trait: TraitName,
+  trait: WorkspacePath,
   by: TraitEvaluation.cases.Excluded.fields.by
 })
 
@@ -27,9 +26,9 @@ export const fromEvaluation = (evaluation: Evaluation, report: Report | undefine
   const excluded: Array<typeof Exclusion.Type> = []
   for (const [path, file] of Record.toEntries(evaluation.files)) {
     if (file.digest !== undefined) files.push({ path, digest: file.digest })
-    for (const { file: source, content } of evaluation.traits) {
+    for (const { file: source } of evaluation.traits) {
       const outcome = file.traits[source.path]
-      if (outcome?._tag === "Excluded") excluded.push({ path, trait: content.name, by: outcome.by })
+      if (outcome?._tag === "Excluded") excluded.push({ path, trait: source.path, by: outcome.by })
     }
   }
   return {
@@ -43,7 +42,7 @@ export const fromEvaluation = (evaluation: Evaluation, report: Report | undefine
 export type SnapshotFilter = typeof SnapshotFilter.Type
 export const SnapshotFilter = S.Struct({
   path: WorkspacePath.pipe(S.optionalKey),
-  trait: TraitName.pipe(S.optionalKey),
+  trait: WorkspacePath.pipe(S.optionalKey),
   location: PositionRange.PositionRange.pipe(S.optionalKey)
 })
 
@@ -60,7 +59,7 @@ export const filter = (snapshot: Snapshot, { path, trait, location }: SnapshotFi
         ? evaluationContext
         : {
             ...evaluationContext,
-            traits: Array.filter(evaluationContext.traits, ({ content }) => content.name === trait)
+            traits: Array.filter(evaluationContext.traits, ({ file }) => file.path === trait)
           },
     files: path === undefined ? files : Array.filter(files, (file) => file.path === path),
     report: {

@@ -3,7 +3,7 @@ import { Array, Effect, Option, Ref, Result } from "effect"
 import * as IncompleteAssessmentReason from "../Assessment/IncompleteAssessmentReason.ts"
 import type { DecisionModelError } from "../Decision/DecisionModelError.ts"
 import * as SegmentResult from "../EvaluationResult/SegmentResult.ts"
-import type { TraitName } from "../Trait/Trait.ts"
+import type { WorkspacePath } from "../schema/WorkspacePath.ts"
 import { CheckProgress } from "./CheckProgress.ts"
 import * as Compliance from "./Compliance/decideCompliance.ts"
 import { segmentResultFromOutcome } from "./Compliance/segmentResultFromOutcome.ts"
@@ -25,12 +25,12 @@ export const evaluatePack = Effect.fn("Evaluation.evaluatePack")(function* (
       Effect.forEach(
         pack.segments,
         Effect.fnUntraced(function* (segment, index) {
-          const results = new Map<TraitName, SegmentResult.SegmentResult>()
-          for (const { trait } of pack.traits) {
-            const result = yield* segmentResultFromOutcome(segment, outcomes[index]?.[trait.name])
-            results.set(trait.name, result)
+          const results = new Map<WorkspacePath, SegmentResult.SegmentResult>()
+          for (const { resolved } of pack.traits) {
+            const result = yield* segmentResultFromOutcome(segment, outcomes[index]?.[resolved.file.path])
+            results.set(resolved.file.path, result)
           }
-          return (name: TraitName) => results.get(name) ?? SegmentResult.invalid
+          return (path: WorkspacePath) => results.get(path) ?? SegmentResult.invalid
         }),
         { concurrency: 1 }
       )

@@ -7,6 +7,7 @@ import * as ProjectLock from "../ProjectLock/index.ts"
 import { GitCommitHash } from "../schema/GitCommitHash.ts"
 import { Reason } from "../schema/Reason.ts"
 import { isTraitFilePath } from "../schema/TraitFilePath.ts"
+import { WorkspacePath } from "../schema/WorkspacePath.ts"
 import * as Trait from "../Trait/index.ts"
 import { TraitsJournal } from "../TraitsJournal/index.ts"
 import * as AtomicFile from "../util/AtomicFile.ts"
@@ -16,7 +17,7 @@ import { directories, isDestination } from "./TraitDirectory.ts"
 
 export type Evolution = typeof Evolution.Type
 export const Evolution = S.Struct({
-  before: S.Array(Trait.TraitName),
+  before: S.Array(WorkspacePath),
   after: S.Array(Trait.TraitReplacement),
   reason: Reason.annotateKey({
     description: "Why these traits are changing, including the intent of any split, merge or removal."
@@ -27,7 +28,7 @@ export class EvolutionError extends S.TaggedError<EvolutionError>()("EvolutionEr
   message: S.String
 }) {}
 
-/** Replace a set of named definitions together. Stage beside each target so links never cross devices. */
+/** Replace a set of trait files together. Stage beside each target so links never cross devices. */
 export const evolve = Effect.fn("Traits.evolve")(
   function* (input: Evolution, expected?: Input.FilePin) {
     const { before, after, reason } = yield* pipe(input, S.decodeEffect(Evolution, { onExcessProperty: "error" }))
@@ -39,22 +40,13 @@ export const evolve = Effect.fn("Traits.evolve")(
     const path = yield* Path.Path
     const { root } = yield* GitRoot
     const { traitFiles } = yield* WorkspaceFiles.list
-    const sources = new Map<Trait.TraitName, Input.Input>()
+    const discovered = new Set(traitFiles)
     const parse = Frontmatter.parse(Trait.TraitFrontmatter)
-    for (const file of traitFiles) {
-      const source = { path: file, content: yield* fs.readFileString(path.join(root, file)) }
-      const { frontmatter: trait } = yield* parse(source)
-      if (sources.has(trait.name))
-        return yield* EvolutionError.make({ message: `Ambiguous trait name: ${trait.name}.` })
-      sources.set(trait.name, source)
-    }
-
     const originals = yield* Effect.forEach(
       before,
-      Effect.fnUntraced(function* (name) {
-        const source = sources.get(name)
-        if (source === undefined) return yield* EvolutionError.make({ message: `Unknown trait: ${name}.` })
-        const target = path.join(root, source.path)
+      Effect.fnUntraced(function* (file) {
+        if (!discovered.has(file)) return yield* EvolutionError.make({ message: `Unknown trait: ${file}.` })
+        const target = path.join(root, file)
         const resolved = yield* fs.realPath(target)
         const stat = yield* fs.lstat(target)
         if (
@@ -62,30 +54,33 @@ export const evolve = Effect.fn("Traits.evolve")(
           String.startsWith(path.relative(root, target), `..${path.sep}`) ||
           stat.type !== "File"
         ) {
-          return yield* EvolutionError.make({ message: `Expected a regular workspace file: ${source.path}.` })
+          return yield* EvolutionError.make({ message: `Expected a regular workspace file: ${file}.` })
         }
+        const content = yield* fs.readFileString(target)
+        const source = { path: file, content }
         if (expected !== undefined) {
           const current = yield* Input.pin(source)
           if (!Equal.equals(expected, current))
-            return yield* EvolutionError.make({ message: `Trait changed before refinement: ${name}.` })
+            return yield* EvolutionError.make({ message: `Trait changed before refinement: ${file}.` })
         }
-        return source
+        const { frontmatter } = yield* parse(source)
+        return { source, name: frontmatter.name }
       }),
       { concurrency: 1 }
     )
-    const first = originals[0]?.path
+    const first = originals[0]?.source.path
+    const retained = Map.groupBy(originals, ({ name }) => name)
     const choices = directories(traitFiles)
-    const names = new Set<Trait.TraitName>()
+    const destinations = new Set<WorkspacePath>()
     const replacements = yield* Effect.forEach(
       after,
       Effect.fnUntraced(function* ({ body, directory: destination, ...trait }) {
         const { name } = trait
-        if (names.has(name)) return yield* EvolutionError.make({ message: `Duplicate replacement: ${name}.` })
-        names.add(name)
-        const existing = sources.get(name)
-        if (existing !== undefined && !selected.has(name))
-          return yield* EvolutionError.make({ message: `Trait already exists: ${name}.` })
-        let file: string
+        const matches = retained.get(name)
+        if (destination === undefined && matches !== undefined && matches.length > 1)
+          return yield* EvolutionError.make({ message: `Specify a directory for ambiguous replacement: ${name}.` })
+        const existing = matches?.length === 1 ? matches[0]?.source : undefined
+        let file: WorkspacePath
         if (destination === undefined) {
           if (first === undefined)
             return yield* EvolutionError.make({ message: `Specify a directory for new trait ${name}.` })
@@ -113,6 +108,10 @@ export const evolve = Effect.fn("Traits.evolve")(
           const base = `${destination}/${name}`
           file = isTraitFilePath(`${base}.md`) ? `${base}.md` : `${base}.trait.md`
         }
+        if (destinations.has(file)) return yield* EvolutionError.make({ message: `Duplicate replacement: ${file}.` })
+        if (discovered.has(file) && !selected.has(file))
+          return yield* EvolutionError.make({ message: `Trait already exists: ${file}.` })
+        destinations.add(file)
         const target = path.join(root, file)
         const text = yield* pipe(
           {
@@ -134,7 +133,9 @@ export const evolve = Effect.fn("Traits.evolve")(
     )
 
     // Keep originals until every replacement is installed and visible to the resolver.
-    for (const { path: file, content: text } of originals) {
+    for (const {
+      source: { path: file, content: text }
+    } of originals) {
       const target = path.join(root, file)
       const staging = yield* AtomicFile.staging(target)
       const backup = path.join(staging, "original")
@@ -163,11 +164,11 @@ export const evolve = Effect.fn("Traits.evolve")(
     const gitHead = head === "" ? undefined : yield* pipe(head, S.decodeEffect(GitCommitHash))
     yield* journal.append({
       ...(gitHead === undefined ? {} : { gitHead }),
-      before: originals,
+      before: Array.map(originals, ({ source }) => source),
       after: Array.map(replacements, ({ file, content }) => ({ path: file, content })),
       reason
     })
-    return { before: Array.map(originals, ({ path }) => path), after: Array.map(replacements, ({ file }) => file) }
+    return { before, after: Array.map(replacements, ({ file }) => file) }
   },
   Effect.scoped,
   Effect.uninterruptible,

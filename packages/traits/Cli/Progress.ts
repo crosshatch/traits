@@ -149,7 +149,7 @@ export const checkFrame = (
     Array.forEach(file.rows, ({ row, violation }, index) => {
       const icon = violation ? Display.styleStderr("red", "✗") : spinner
       const range = showRanges ? `${Display.styleStderr("dim", String.padEnd(ranges[index]!, size))}  ` : ""
-      const trait = fit(row.trait, width - 5 - (showRanges ? size + 2 : 0))
+      const trait = fit(FileChecks.displayPath(row.trait), width - 5 - (showRanges ? size + 2 : 0))
       lines.push(`  ${icon}  ${range}${trait}`)
     })
   }

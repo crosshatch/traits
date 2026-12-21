@@ -8,6 +8,7 @@ import { collectBatches, decideBatched, streamBatches } from "../Decision/decide
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
 import { type Check, CheckProgress, trackPack } from "../Evaluation/CheckProgress.ts"
 import { decideCompliance } from "../Evaluation/Compliance/decideCompliance.ts"
+import { Digest as FileDigest } from "../schema/Digest.ts"
 import { Reason } from "../schema/Reason.ts"
 import { TokenCount } from "../schema/TokenCount.ts"
 import { Usd } from "../schema/Usd.ts"
@@ -84,8 +85,16 @@ const layerModel = (requests: Array<Request>, maxQuestions = Infinity) =>
 
 const criteria = { compliant: null, violation: null, "not-applicable": null }
 
-const trait = (name: string) =>
-  Trait.Trait.make({ name: Trait.TraitName.make(name), assertion: "Holds.", purpose: Reason.make("Testing.") })
+const trait = (path: string) => ({
+  resolved: {
+    file: { path, digest: FileDigest.make(String.repeat("a", 64)) },
+    content: Trait.Trait.make({
+      name: Trait.TraitName.make("same"),
+      assertion: "Holds.",
+      purpose: Reason.make("Testing.")
+    })
+  }
+})
 
 describe("decision spend", () => {
   it("defaults omitted spend fields to zero", () => {
@@ -377,7 +386,7 @@ describe("decision batching", () => {
         Stream.concat(Stream.fail("failed")),
         trackPack({
           segments: [{ input: { path: "a.ts", content: "alpha" } }],
-          traits: [{ trait: trait("alpha") }, { trait: trait("beta") }, { trait: trait("gamma") }]
+          traits: [trait("a.md"), trait("b.md"), trait("c.md")]
         }),
         Stream.tap(() => Effect.sync(() => assert.strictEqual(active.size, 1))),
         Stream.runDrain,
@@ -397,8 +406,8 @@ describe("decision batching", () => {
         Effect.result
       )
       assert.isTrue(Result.isFailure(result))
-      assert.deepEqual(violations, ["beta"])
-      assert.deepEqual(finished, [["beta", "gamma"], ["alpha"]])
+      assert.deepEqual(violations, ["b.md"])
+      assert.deepEqual(finished, [["b.md", "c.md"], ["a.md"]])
       assert.strictEqual(active.size, 0)
     })
   )
@@ -413,9 +422,9 @@ describe("decision batching", () => {
       const { outcomes, spend } = yield* decideCompliance({
         segments,
         traits: [
-          { trait: trait(`${prefix}alpha`) },
-          { trait: trait(`${prefix}beta`), enrichment: "Evidence." },
-          { trait: trait("gamma") }
+          trait(`${prefix}alpha.md`),
+          { ...trait(`${prefix}beta.md`), enrichment: "Evidence." },
+          trait("gamma.md")
         ]
       }).pipe(Effect.provide(layerModel(requests)), Effect.provideService(DecisionPolicy, policy))
 
@@ -436,7 +445,7 @@ describe("decision batching", () => {
             )
           )
         ),
-        [[], [`${prefix}beta`], [], []]
+        [[], [`${prefix}beta.md`], [], []]
       )
       assert.deepEqual(Array.map(outcomes, Record.size), [3, 3, 3, 3])
     }).pipe(

@@ -19,7 +19,7 @@ const render = (items: ReadonlyArray<Table.Row<string>>, display: Display.Displa
   Table.render(items, display, (status, output) => Display.style(output, "cyan", status))
 
 describe("findings table", () => {
-  it("groups statuses by file and sorts numeric source ranges before trait names", () => {
+  it("groups statuses by file and sorts numeric source ranges before trait paths", () => {
     const output = render(
       [
         {
@@ -39,6 +39,24 @@ describe("findings table", () => {
       "",
       "other.ts",
       "  violation  example"
+    ])
+  })
+
+  it("keeps full trait paths on narrow displays and strips control characters", () => {
+    const output = render(
+      [
+        { status: "violation", row: { path: "a.ts", trait: "traits/local/example.md" } },
+        { status: "violation", row: { path: "a.ts", trait: "traits/another\nteam/example.md" } }
+      ],
+      { columns: 20, color: false }
+    )
+    assert.deepEqual(String.split(output, "\n"), [
+      "  a.ts",
+      "    violation",
+      "      traits/another team/example.md",
+      "",
+      "    violation",
+      "      traits/local/example.md"
     ])
   })
 

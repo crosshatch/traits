@@ -21,7 +21,7 @@ export const render = <Status>(
       if (Array.some(file.rows, ({ row }) => row.location !== undefined)) {
         columns.push({ cell: ({ row }) => Display.style(display, "dim", FileChecks.range(row)) })
       }
-      columns.push({ cell: ({ row }) => row.trait })
+      columns.push({ cell: ({ row }) => FileChecks.displayPath(row.trait) })
       const heading = Display.indent(display, Display.style(display, "bold", file.path))
       const body = Table.render(
         file.rows,

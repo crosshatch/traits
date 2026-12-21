@@ -6,6 +6,7 @@ import { GlobPatterns } from "../schema/GlobPatterns.ts"
 import { Reason } from "../schema/Reason.ts"
 import { RegexPatterns } from "../schema/RegexPatterns.ts"
 import { WorkspaceDirectory } from "../schema/WorkspaceDirectory.ts"
+import { WorkspacePath } from "../schema/WorkspacePath.ts"
 
 export type TraitName = typeof TraitName.Type
 export const TraitName = S.String.check(isKebabCasePattern).pipe(S.brand("traits/Trait/TraitName")).annotate({
@@ -24,7 +25,7 @@ const Directory = WorkspaceDirectory.annotateKey({
 
 const Definition = V.Struct({
   /** A descriptive kebab-case trait name starting with a letter, without a redundant trait- prefix. */
-  name: TraitName.pipe(V.FieldOnly(["trait", "draft", "replacement", "frontmatter", "revision"])),
+  name: TraitName.pipe(V.FieldOnly(["trait", "draft", "replacement", "frontmatter"])),
   /** Restrict this metatrait to trait definitions. */
   meta: S.Literal(true)
     .annotateKey({
@@ -67,6 +68,7 @@ const Definition = V.Struct({
       description: "Arbitrary context to include in the trait evaluation, such as good/bad example diffs."
     })
     .pipe(S.optionalKey, V.FieldOnly(["trait", "draft", "replacement", "guidance"])),
+  trait: V.Field({ revision: WorkspacePath }),
   reason: Reason.pipe(V.FieldOnly(["revision"])),
   directory: V.Field({ draft: Directory, replacement: Directory.pipe(S.optionalKey) })
 })
@@ -104,5 +106,5 @@ export const TraitCriteria = V.extract(Definition, "criteria").annotate({
 export type TraitRevision = typeof TraitRevision.Type
 export const TraitRevision = V.extract(Definition, "revision").annotate({
   description:
-    "Proposed changes to a named trait's subject or assertion and the reason for them. Omitted fields remain unchanged."
+    "Proposed changes to a trait file's subject or assertion and the reason for them. Omitted fields remain unchanged."
 })

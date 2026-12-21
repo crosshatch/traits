@@ -4,7 +4,6 @@ import { SegmentScores } from "../Assessment/SegmentAssessment.ts"
 import * as PositionRange from "../schema/PositionRange.ts"
 import { Threshold } from "../schema/Threshold.ts"
 import { WorkspacePath } from "../schema/WorkspacePath.ts"
-import { TraitName } from "../Trait/index.ts"
 import type { Report } from "./Report.ts"
 import { Verdict } from "./Verdict.ts"
 
@@ -13,7 +12,7 @@ export type Finding = typeof Finding.Type
 export const Finding = S.Struct({
   scores: SegmentScores,
   path: WorkspacePath,
-  trait: TraitName,
+  trait: WorkspacePath,
   location: PositionRange.PositionRange.pipe(S.optionalKey),
   threshold: Threshold,
   verdict: Verdict

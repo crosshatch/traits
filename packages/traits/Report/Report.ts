@@ -6,7 +6,7 @@ import type { SegmentScores } from "../Assessment/SegmentAssessment.ts"
 import { dismissible, type Evaluation } from "../EvaluationResult/Evaluation.ts"
 import { PositionRangeFromString } from "../schema/PositionRange.ts"
 import { WorkspacePath } from "../schema/WorkspacePath.ts"
-import { TraitGuidance, TraitName } from "../Trait/index.ts"
+import { TraitGuidance } from "../Trait/index.ts"
 import * as Format from "../util/Format.ts"
 import { IncompleteCheck } from "./FileFindings.ts"
 import * as Finding from "./Finding.ts"
@@ -23,7 +23,7 @@ export const ReportResults = S.Struct({
 export type Report = typeof Report.Type
 export const Report = ReportResults.mapFields(
   Struct.assign({
-    guidance: S.Record(TraitName, TraitGuidance)
+    guidance: S.Record(WorkspacePath, TraitGuidance)
   })
 ).check(
   S.makeFilter(({ findings, incomplete }) => findings.length > 0 || incomplete.length > 0, {
@@ -51,7 +51,7 @@ export const pinDismissal = (
 export const indexFindings = <const A = never>(report: Report | undefined, evaluation: Evaluation, ineligible?: A) => {
   const byId = new Map<FindingId, PinnedAssessment<Violation> | A>()
   if (report === undefined) return byId
-  const eligible = dismissible(evaluation, ({ content }) => content.name)
+  const eligible = dismissible(evaluation)
   for (const { path, violation } of Finding.violations(report)) {
     const target = violation.dismissible ? eligible(path, violation.trait) : undefined
     if (target !== undefined) byId.set(violation.id, { ...target, value: violation })

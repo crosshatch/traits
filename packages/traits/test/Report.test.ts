@@ -68,6 +68,29 @@ describe("reporting", () => {
     assert.isTrue(Exit.isFailure(decodeGroup({ ...group, range: threshold, assertion: "" })))
   })
 
+  it.effect("keeps guidance and dismissal targets separate for same-named traits", () =>
+    Effect.gen(function* () {
+      const traits = [other, { ...example, content: { ...other.content, purpose: "Another rule." } }]
+      const assessed = { _tag: "Assessed", assessment: { segments: [{ scores: testScores(1, 0.1) }] } } as const
+      const run = yield* S.decodeEffect(Evaluation)({
+        model: "openai/example",
+        threshold,
+        traits,
+        files: { "file.ts": { digest, traits: { "traits/example.md": assessed, "traits/other.md": assessed } } }
+      })
+      const report = yield* Report.standalone(run)
+      assert.isDefined(report)
+      const review = Report.forReview(report)
+      assert.strictEqual(review.guidance["traits/other.md"]?.purpose, "Other.")
+      assert.strictEqual(review.guidance["traits/example.md"]?.purpose, "Another rule.")
+      const indexed = Report.indexFindings(report, run)
+      assert.deepEqual(
+        Array.map(Array.fromIterable(indexed.values()), ({ trait }) => trait.path),
+        ["traits/other.md", "traits/example.md"]
+      )
+    })
+  )
+
   it.effect("keeps every verdict while limiting review to open violations", () =>
     Effect.gen(function* () {
       const run = yield* S.decodeEffect(Evaluation)({
@@ -105,14 +128,14 @@ describe("reporting", () => {
       )
       assert.deepEqual(Report.counts(report), { violations: 1, files: 1, incomplete: 0 })
       assert.deepEqual<unknown>(Report.inconclusive(report), {
-        example: {
+        "traits/example.md": {
           range: threshold,
           assertion: "Check this.",
           segments: [{ path: "file.ts", scores: testScores(1, 0.5), reason: "adherence" }]
         }
       })
       const review = Report.forReview(report)
-      assert.deepEqual<unknown>(review.guidance, { other: { purpose: "Other.", assertion: "Check that." } })
+      assert.deepEqual<unknown>(review.guidance, { "traits/other.md": { purpose: "Other.", assertion: "Check that." } })
       assert.lengthOf(review.files, 1)
       assert.deepEqual(
         Array.map(review.files[0]?.violations ?? [], ({ id }) => id),
@@ -223,7 +246,7 @@ describe("reporting", () => {
       assert.deepEqual(report.findings[3]?.verdict, Report.Verdict.cases.Inconclusive.make({ reason: "adherence" }))
       assert.deepEqual(Report.forReview(report), { files: [], guidance: {} })
       assert.deepEqual<unknown>(Report.inconclusive(report), {
-        example: {
+        "traits/example.md": {
           subject: "Callbacks",
           assertion: "Check this.",
           range: [0.45, 0.55],
@@ -345,17 +368,25 @@ describe("reporting", () => {
           {
             path: "example.ts",
             violations: [
-              { id: 1, dismissible: false, trait: "example", adherence: 0.2, threshold },
-              { id: 2, dismissible: false, trait: "example", location, adherence: 0.44, threshold }
+              { id: 1, dismissible: false, trait: "traits/example.md", adherence: 0.2, threshold },
+              { id: 2, dismissible: false, trait: "traits/example.md", location, adherence: 0.44, threshold }
             ]
           }
         ],
         guidance: {
-          example: { subject: "Callbacks", purpose: "Explain why.", assertion: "Check this.", body: "Details." }
+          "traits/example.md": {
+            subject: "Callbacks",
+            purpose: "Explain why.",
+            assertion: "Check this.",
+            body: "Details."
+          }
         }
       })
       const text = yield* Report.render(report)
-      assert.strictEqual(text, "example.ts  violation  example\nexample.ts:2:5-3:1  violation  example")
+      assert.strictEqual(
+        text,
+        "example.ts  violation  traits/example.md\nexample.ts:2:5-3:1  violation  traits/example.md"
+      )
     })
   )
 
@@ -363,7 +394,7 @@ describe("reporting", () => {
     Effect.gen(function* () {
       const report = yield* S.decodeEffect(Report.Report)({
         findings: [],
-        incomplete: [{ path: "a.ts", trait: "example", reason: { _tag: "ModelTimeout" } }],
+        incomplete: [{ path: "a.ts", trait: "traits/example.md", reason: { _tag: "ModelTimeout" } }],
         guidance: {}
       })
       assert.isFalse(Report.hasUnfundedChecks(report))
@@ -402,17 +433,17 @@ describe("reporting", () => {
       assert.isTrue(Report.hasIncomplete(report))
       assert.isTrue(Report.hasUnfundedChecks(report))
       assert.deepEqual<unknown>(Report.forReview(report).files, [
-        { path: "a.ts", incomplete: [{ trait: "example", reason }] },
+        { path: "a.ts", incomplete: [{ trait: "traits/example.md", reason }] },
         {
           path: "b.ts",
-          violations: [{ id: 1, dismissible: false, trait: "example", location, adherence: 0.1, threshold }],
-          incomplete: [{ trait: "example", reason }]
+          violations: [{ id: 1, dismissible: false, trait: "traits/example.md", location, adherence: 0.1, threshold }],
+          incomplete: [{ trait: "traits/example.md", reason }]
         }
       ])
-      assert.hasAllKeys(report.guidance, ["example"])
+      assert.hasAllKeys(report.guidance, ["traits/example.md"])
       const text = yield* Report.render(report)
-      assert.include(text, "a.ts  incomplete  example — The decision model allowance was exhausted.")
-      assert.include(text, "b.ts:2:5-3:1  violation  example")
+      assert.include(text, "a.ts  incomplete  traits/example.md — The decision model allowance was exhausted.")
+      assert.include(text, "b.ts:2:5-3:1  violation  traits/example.md")
       const prompt = yield* Review.toPrompt(report, "fix")
       assert.include(prompt, '"id": 1')
       assert.include(prompt, '"dismissible": false')

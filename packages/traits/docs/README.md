@@ -278,12 +278,13 @@ up on the next tool call or list request.
 Clients decide when to invoke MCP tools, so automatic coverage depends on the
 client following the server instructions.
 
-Use `evolve` to change several traits in one operation. Give the existing names
-in `before`, complete replacement definitions in `after`, and a `reason`.
+Use `evolve` to change several traits in one operation. Give the existing
+workspace-relative trait file paths in `before`, complete replacement
+definitions in `after`, and a `reason`.
 
 ```json
 {
-  "before": ["direct-callbacks"],
+  "before": ["traits/direct-callbacks.md"],
   "after": [
     {
       "name": "direct-callbacks",
@@ -297,7 +298,9 @@ in `before`, complete replacement definitions in `after`, and a `reason`.
 ```
 
 An empty `before` creates traits. An empty `after` removes them. The response
-lists both sets of paths.
+lists both sets of paths. Traits in separate files can share a name. If multiple
+inputs share a name you want to keep, specify a `directory` for each replacement
+with that name. Each output must have a distinct path.
 
 Choose a directory by inspecting related traits and the repository’s ownership
 and package conventions. Markdown is discovered anywhere under the top-level
@@ -307,12 +310,12 @@ and package conventions. Markdown is discovered anywhere under the top-level
 The agent proposes a destination before approval. When `before` is empty, each
 `after` entry must include `directory`. Use a discovered directory, a dedicated
 collection such as `traits/style`, or `"."` to explicitly create
-`<name>.trait.md` at the repository root. Only `evolve` creates directories.
-The `path` filter selects evaluation targets independently of placement.
+`<name>.trait.md` at the repository root. Only `evolve` creates directories. The
+`path` filter selects evaluation targets independently of placement.
 
 Omit `directory` to keep existing names in place and put renamed or split
-outputs beside the first input. To move a trait, include its existing name in
-`before` and its complete definition with the destination in `after`.
+outputs beside the first input. To move a trait, include its existing file path
+in `before` and its complete definition with the destination in `after`.
 
 Commit `traits.journal` with the changed Markdown. The journal stores each
 version of a trait file with its original Markdown. Each evolution records the

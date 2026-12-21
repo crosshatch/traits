@@ -27,7 +27,6 @@ export const Evaluation = EvaluationContext.mapFields(
 ).check(
   S.makeFilter(({ threshold, files, traits }) => {
     const paths = new Set(Array.map(traits, ({ file }) => file.path))
-    if (paths.size !== traits.length) return "Each trait file must have a unique path."
     for (const file of Record.values(files)) {
       for (const [path, outcome] of Record.toEntries(file.traits)) {
         if (!paths.has(path)) return `Unknown trait path: ${path}.`
@@ -41,11 +40,11 @@ export const Evaluation = EvaluationContext.mapFields(
 )
 
 /** Only completed assessments with stable evidence can be dismissed. */
-export const dismissible = <K>(evaluation: Evaluation, key: (trait: Evaluation["traits"][number]) => K) => {
-  const versions = new Map(Array.map(evaluation.traits, (resolved) => [key(resolved), resolved] as const))
-  return (path: WorkspacePath, id: K) => {
+export const dismissible = (evaluation: Evaluation) => {
+  const versions = new Map(Array.map(evaluation.traits, (resolved) => [resolved.file.path, resolved] as const))
+  return (path: WorkspacePath, traitPath: WorkspacePath) => {
     const source = evaluation.files[path]
-    const resolved = versions.get(id)
+    const resolved = versions.get(traitPath)
     if (
       source?.digest === undefined ||
       resolved === undefined ||

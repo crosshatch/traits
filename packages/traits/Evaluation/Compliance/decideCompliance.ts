@@ -5,7 +5,6 @@ import { collectBatches, streamBatches } from "../../Decision/decideBatched.ts"
 import { PositionRange } from "../../schema/PositionRange.ts"
 import { WorkspacePath } from "../../schema/WorkspacePath.ts"
 import * as Segment from "../../Segmentation/Segment.ts"
-import type { TraitName } from "../../Trait/index.ts"
 import { trackPack } from "../CheckProgress.ts"
 import type { PreparedTrait } from "../PreparedTrait.ts"
 import * as ComplianceDecision from "./ComplianceDecision.ts"
@@ -17,7 +16,7 @@ export interface Question {
 
 export interface Answer {
   readonly outcomes: Array.NonEmptyReadonlyArray<
-    Readonly<Record<TraitName, ComplianceDecision.ComplianceOutcome | undefined>>
+    Readonly<Record<WorkspacePath, ComplianceDecision.ComplianceOutcome | undefined>>
   >
   readonly spend: DecisionSpend
 }
@@ -56,7 +55,10 @@ export const decideCompliance = Effect.fn("Evaluation.decideCompliance")(functio
   return {
     outcomes: Array.map(sources, ({ id }) =>
       Record.fromEntries(
-        Array.map(pack.traits, ({ trait }, index) => [trait.name, outcomes[ComplianceDecision.key(id, index)]] as const)
+        Array.map(
+          pack.traits,
+          ({ resolved }, index) => [resolved.file.path, outcomes[ComplianceDecision.key(id, index)]] as const
+        )
       )
     ),
     spend

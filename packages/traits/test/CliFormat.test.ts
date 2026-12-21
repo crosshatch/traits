@@ -9,7 +9,7 @@ import * as Progress from "../Cli/Progress.ts"
 import { Offset } from "../schema/Offset.ts"
 import { TokenCount } from "../schema/TokenCount.ts"
 import { Usd } from "../schema/Usd.ts"
-import { TraitName } from "../Trait/index.ts"
+import { WorkspacePath } from "../schema/WorkspacePath.ts"
 import * as Format from "../util/Format.ts"
 
 describe("count formatting", () => {
@@ -39,8 +39,8 @@ describe("agent progress", () => {
 describe("trait check progress", () => {
   const input = { path: "src/a.ts", content: "ab\ncd" }
   const active = new Set([
-    { trait: TraitName.make("first"), segment: { input, offsets: { start: Offset.make(3), end: Offset.make(5) } } },
-    { trait: TraitName.make("second"), segment: { input } }
+    { trait: WorkspacePath.make("first"), segment: { input, offsets: { start: Offset.make(3), end: Offset.make(5) } } },
+    { trait: WorkspacePath.make("second"), segment: { input } }
   ])
 
   it("overwrites only changed rows on spinner ticks", () => {
@@ -61,7 +61,7 @@ describe("trait check progress", () => {
   })
 
   it("keeps file headings stable and replaces completed violations inline", () => {
-    const failed = { trait: TraitName.make("alpha"), segment: { input: { path: "a.ts", content: "x" } } }
+    const failed = { trait: WorkspacePath.make("alpha"), segment: { input: { path: "a.ts", content: "x" } } }
     const frame = Progress.checkFrame(1, 3, active, 0, 80, 24, [failed])
     assert.strictEqual(
       stripVTControlCharacters(frame),
@@ -72,10 +72,10 @@ describe("trait check progress", () => {
 
   it("makes room for other files and the latest violation when a file fills the display", () => {
     const busy = new Set([
-      ...Array.makeBy(12, (i) => ({ trait: TraitName.make(`check-${i}`), segment: { input } })),
-      { trait: TraitName.make("another"), segment: { input: { path: "b.ts", content: "x" } } }
+      ...Array.makeBy(12, (i) => ({ trait: WorkspacePath.make(`check-${i}`), segment: { input } })),
+      { trait: WorkspacePath.make("another"), segment: { input: { path: "b.ts", content: "x" } } }
     ])
-    const recent = [{ trait: TraitName.make("failed"), segment: { input } }]
+    const recent = [{ trait: WorkspacePath.make("failed"), segment: { input } }]
     const frame = stripVTControlCharacters(Progress.checkFrame(1, 14, busy, 0, 80, 13, recent))
     assert.include(frame, "+6 running")
     assert.include(frame, "b.ts\n  ⠋  another")

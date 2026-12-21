@@ -9,7 +9,7 @@ import type { Proposal } from "./dismissalsFromReply.ts"
 export const acceptDismissals = Effect.fn("Review.acceptDismissals")(
   function* (model: DecisionModel, proposals: ReadonlyArray<Proposal>, current: Evaluation.Evaluation) {
     if (proposals.length === 0 || !sameDecisionModel(model, current.model)) return []
-    const eligible = Evaluation.dismissible(current, ({ file }) => file.path)
+    const eligible = Evaluation.dismissible(current)
     const candidates = Array.filter(proposals, ({ dismissal: { file, trait } }) => {
       const target = eligible(file.path, trait.path)
       return target !== undefined && target.file.digest === file.digest && Equal.equals(target.trait, trait)

@@ -648,13 +648,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual(created.structuredContent, { before: [], after: ["traits/specific.md"] })
       const evaluated = yield* client.callTool({ name: "evaluate", arguments: {} })
       assert.isFalse(evaluated.isError === true)
-      const inspected = yield* client.callTool({ name: "inspect", arguments: { trait: "specific" } })
+      const inspected = yield* client.callTool({ name: "inspect", arguments: { trait: "traits/specific.md" } })
       const { snapshot } = yield* pipe(inspected.structuredContent, S.decodeUnknownEffect(Mcp.Inspect.InspectResult))
       assert.isDefined(snapshot)
       assert.isTrue(snapshot.evaluationContext.traits[0]?.content.meta)
       assert.deepEqual<unknown>(snapshot.excluded, [
-        { path: "notes.md", trait: "specific", by: "path" },
-        { path: "traits/specific.md", trait: "specific", by: "content" }
+        { path: "notes.md", trait: "traits/specific.md", by: "path" },
+        { path: "traits/specific.md", trait: "traits/specific.md", by: "content" }
       ])
       assert.deepEqual(
         Array.map(snapshot.report.incomplete, ({ path }) => path),
@@ -672,7 +672,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         name: "evolve",
         arguments: {
           reason: "Combine shared requirements.",
-          before: ["check", "example"],
+          before: ["src/check.trait.md", "traits/example.md"],
           after: [
             { name: "example", purpose: "Combined." },
             { name: "detail", purpose: "Specific." }
@@ -692,6 +692,40 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     })
   )
 
+  it.effect("edits only the selected file when two definitions share a name", () =>
+    Effect.gen(function* () {
+      const { fs, path, root, client } = yield* setup()
+      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
+      const original = path.join(root, "traits/example.md")
+      const text = yield* fs.readFileString(original)
+      const created = yield* client.callTool({
+        name: "evolve",
+        arguments: {
+          before: [],
+          after: [{ name: "example", directory: "traits/local", purpose: "Local." }],
+          reason: "Add local guidance."
+        }
+      })
+      const local = "traits/local/example.md"
+      assert.deepEqual(created.structuredContent, { before: [], after: [local] })
+      const replacement = { name: "example", purpose: "Revised." }
+      const ambiguous = yield* client.callTool({
+        name: "evolve",
+        arguments: { before: ["traits/example.md", local], after: [replacement], reason: "Merge." }
+      })
+      assert.isTrue(ambiguous.isError)
+      const edited = yield* client.callTool({
+        name: "evolve",
+        arguments: { before: [local], after: [replacement], reason: "Revise local guidance." }
+      })
+      assert.deepEqual(edited.structuredContent, { before: [local], after: [local] })
+      const updated = yield* fs.readFileString(path.join(root, local))
+      assert.include(updated, "Revised.")
+      const unchanged = yield* fs.readFileString(original)
+      assert.strictEqual(unchanged, text)
+    })
+  )
+
   it.effect("splits and recombines named traits, preserving the retained path and Markdown body", () =>
     Effect.gen(function* () {
       const { fs, path, root, client, journal: store } = yield* setup()
@@ -702,7 +736,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         name: "evolve",
         arguments: {
           reason: "Separate the checks.",
-          before: ["example"],
+          before: ["traits/example.md"],
           after: [
             { name: "example", purpose: "First." },
             { name: "second", purpose: "Second.", body: "## Examples\n\nExample." }
@@ -721,7 +755,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         name: "evolve",
         arguments: {
           reason: "Recombine the checks.",
-          before: ["second", "example"],
+          before: ["traits/second.md", "traits/example.md"],
           after: [{ name: "combined", purpose: "Both.", assertion: "Check both." }]
         }
       })
@@ -752,7 +786,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual(TraitsJournal.children(decoded, entries[0]!.before[0]!), entries[0]!.after)
       const removed = yield* client.callTool({
         name: "evolve",
-        arguments: { before: ["combined"], after: [], reason: "Remove obsolete check." }
+        arguments: { before: ["traits/combined.md"], after: [], reason: "Remove obsolete check." }
       })
       assert.deepEqual(removed.structuredContent, { before: ["traits/combined.md"], after: [] })
       const updated = yield* store.read
@@ -774,7 +808,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       for (const purpose of ["Second.", "Third.", "Fourth."]) {
         const result = yield* client.callTool({
           name: "evolve",
-          arguments: { before: ["example"], after: [{ name: "example", purpose }], reason: purpose }
+          arguments: { before: ["traits/example.md"], after: [{ name: "example", purpose }], reason: purpose }
         })
         assert.isNotTrue(result.isError)
         yield* commit(root)
@@ -809,10 +843,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       for (const [before, names] of [
         [[], []],
         [["missing"], ["new"]],
-        [["example", "example"], []],
+        [["traits/example.md", "traits/example.md"], []],
         [[], ["example"]],
-        [["example"], ["new", "new"]],
-        [["example"], ["new", "hidden"]]
+        [["traits/example.md"], ["new", "new"]],
+        [["traits/example.md"], ["new", "hidden"]]
       ] as const) {
         const result = yield* client.callTool({
           name: "evolve",
@@ -840,7 +874,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const original = yield* fs.readFileString(file)
       const result = yield* client.callTool({
         name: "evolve",
-        arguments: { before: ["example"], after: [{ name: "new", purpose: "New." }], reason: "Rename." }
+        arguments: { before: ["traits/example.md"], after: [{ name: "new", purpose: "New." }], reason: "Rename." }
       })
       assert.isTrue(result.isError)
       const restored = yield* fs.readFileString(file)
@@ -981,7 +1015,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         client.callTool({
           name: "evolve",
           arguments: {
-            before: ["global"],
+            before: ["traits/global.md"],
             reason: "Move.",
             after: [{ name: "global", purpose: "Shared.", directory }]
           }
@@ -1015,7 +1049,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual(created.structuredContent, { before: [], after: ["new.trait.md"] })
       const removed = yield* client.callTool({
         name: "evolve",
-        arguments: { reason: "Remove.", before: ["new"], after: [] }
+        arguments: { reason: "Remove.", before: ["new.trait.md"], after: [] }
       })
       assert.deepEqual(removed.structuredContent, { before: ["new.trait.md"], after: [] })
       const exists = yield* fs.exists(path.join(root, "new.trait.md"))
@@ -1529,7 +1563,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
             files: [
               {
                 path: "a.ts",
-                incomplete: [{ trait: "example", reason: { _tag: "InvalidResponseError" } }]
+                incomplete: [{ trait: "traits/example.md", reason: { _tag: "InvalidResponseError" } }]
               }
             ],
             guidance: {}
@@ -1583,7 +1617,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           files: [
             {
               path: "a.ts",
-              incomplete: [{ trait: "example", reason: { _tag: "RateLimitError", retryAfterSeconds: 90 } }]
+              incomplete: [{ trait: "traits/example.md", reason: { _tag: "RateLimitError", retryAfterSeconds: 90 } }]
             }
           ],
           guidance: {}
@@ -1678,7 +1712,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       yield* TempRepo.write(
         root,
         "traits/filtered.md",
-        "---\nname: filtered\npath: '**/*.ts'\ncontent: 'no-match'\nassertion: Check.\npurpose: Explain.\n---\n"
+        "---\nname: example\npath: '**/*.ts'\ncontent: 'no-match'\nassertion: Check.\npurpose: Explain.\n---\n"
       )
       const probabilities = { compliant: 0.9, violation: 0.1, "not-applicable": 0 }
       yield* TestDatabase.seed([
@@ -1699,15 +1733,15 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const verbose = yield* client.callTool({ name: "evaluate", arguments: { verbose: true } })
       const detail = yield* pipe(verbose.structuredContent, S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult))
       assert.deepEqual<unknown>(detail.report?.guidance, {
-        example: { assertion: "Check this.", purpose: "Explain why." },
-        filtered: { assertion: "Check.", purpose: "Explain." }
+        "traits/example.md": { assertion: "Check this.", purpose: "Explain why." },
+        "traits/filtered.md": { assertion: "Check.", purpose: "Explain." }
       })
       yield* fs.writeFileString(path.join(root, "traits.json"), "invalid")
       yield* fs.writeFileString(path.join(root, "a.ts"), "different")
       const snapshot = yield* inspect({ path: "a.ts" })
       assert.isDefined(snapshot)
       assert.deepEqual<unknown>(snapshot.files, [{ path: "a.ts", digest }])
-      assert.deepEqual<unknown>(snapshot.excluded, [{ path: "a.ts", trait: "filtered", by: "content" }])
+      assert.deepEqual<unknown>(snapshot.excluded, [{ path: "a.ts", trait: "traits/filtered.md", by: "content" }])
       assert.deepEqual(
         Array.map(snapshot.report.findings, (item) => item.verdict._tag),
         ["Compliant", "NotApplicable"]
@@ -1720,7 +1754,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       })
       const selected = yield* inspect({
         path: "a.ts",
-        trait: "example",
+        trait: "traits/example.md",
         location: { start: { line: 1, column: 4 }, end: { line: 1, column: 6 } }
       })
       assert.deepEqual(selected?.report.findings, [snapshot.report.findings[1]!])
@@ -1728,8 +1762,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual(selected?.files, snapshot.files)
       assert.lengthOf(selected!.evaluationContext.traits, 1)
       assert.strictEqual(selected?.evaluationContext.traits[0]?.file.digest, version)
-      const skipped = yield* inspect({ path: "excluded.md", trait: "example" })
-      assert.deepEqual<unknown>(skipped?.excluded, [{ path: "excluded.md", trait: "example", by: "path" }])
+      const skipped = yield* inspect({ path: "excluded.md", trait: "traits/example.md" })
+      assert.deepEqual<unknown>(skipped?.excluded, [{ path: "excluded.md", trait: "traits/example.md", by: "path" }])
       assert.isEmpty(skipped!.files)
       assert.isEmpty(skipped!.report.findings)
       assert.isEmpty(skipped!.report.incomplete)
@@ -1747,7 +1781,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         const first = yield* evaluate()
         const decoded = yield* pipe(first.structuredContent, S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult))
         assert.deepEqual<unknown>(decoded.report?.inconclusive, {
-          example: {
+          "traits/example.md": {
             assertion: "Check this.",
             range: [0.45, 0.55],
             segments: [{ path: "a.ts", reason: "applicability", scores: testScores(0.5, 0.1) }]
@@ -1779,7 +1813,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const decoded = yield* pipe(first.structuredContent, S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult))
       assert.deepEqual<unknown>(decoded.report?.files, [])
       assert.deepEqual<unknown>(decoded.report?.inconclusive, {
-        example: {
+        "traits/example.md": {
           assertion: "Check this.",
           range: [0.45, 0.55],
           segments: [{ path: "a.ts", reason: "adherence", scores: testScores(0.8, 0.49) }]
@@ -1873,7 +1907,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual<unknown>(detail.report?.findings, [
         {
           path: "a.ts",
-          trait: "example",
+          trait: "traits/example.md",
           scores: testScores(1, 0.1),
           threshold: [0.45, 0.55],
           verdict: Dismissed.make({ reason: fixture })

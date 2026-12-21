@@ -98,7 +98,7 @@ const afterServices = Layer.mergeAll(
 
 const incomplete = {
   path: "other.ts",
-  trait: "example",
+  trait: "traits/different-filename.md",
   reason: IncompleteAssessmentReason.cases.AllowanceExhausted.make({})
 } as const
 const report = pipe(
@@ -107,13 +107,13 @@ const report = pipe(
     findings: [
       {
         path: "file.ts",
-        trait: "example",
+        trait: "traits/different-filename.md",
         scores: testScores(1, 0.1),
         threshold,
         verdict: { _tag: "Violation", id: 1, dismissible: true }
       }
     ],
-    guidance: { example: { purpose: "Explain why.", assertion: "Check this." } }
+    guidance: { "traits/different-filename.md": { purpose: "Explain why.", assertion: "Check this." } }
   },
   S.decodeEffect(Report.Report)
 )
@@ -129,7 +129,7 @@ describe("evaluate --after", () => {
           findings: [
             {
               path: "file.ts",
-              trait: "example",
+              trait: "traits/different-filename.md",
               scores: testScores(1, 0.1),
               threshold,
               verdict: { _tag: "Dismissed", reason: "Already encoded." }
@@ -193,7 +193,7 @@ describe("evaluate --after", () => {
 
   it.effect("binds dismissals to original findings", () =>
     Effect.gen(function* () {
-      const violation = { trait: "example", scores: testScores(1, 0.1), threshold }
+      const violation = { trait: "traits/different-filename.md", scores: testScores(1, 0.1), threshold }
       const location = { start: { line: 2, column: 1 }, end: { line: 3, column: 1 } }
       const { guidance } = yield* report
       const source = yield* pipe(
@@ -479,7 +479,7 @@ describe("evaluate --after", () => {
         if (inconclusive) {
           assert.strictEqual(result, 0)
           const expectedOutput = [
-            "file.ts\n  inconclusive  example\n",
+            "file.ts\n  inconclusive  traits/example.md\n",
             "Definitions\n\nInconclusive  The model was unsure whether the trait applies or holds.\n",
             "1 inconclusive finding."
           ]
@@ -491,7 +491,7 @@ describe("evaluate --after", () => {
           output.length = 0
           const verboseResult = yield* run(...flags, "--verbose")
           assert.strictEqual(verboseResult, 0)
-          assert.include(Array.join(output, "\n"), "inconclusive  example")
+          assert.include(Array.join(output, "\n"), "inconclusive  traits/example.md")
           assert.lengthOf(Array.filter(output, String.includes("Definitions")), 1)
           assert.include(Array.join(output, "\n"), "Subject:")
           assert.include(Array.join(output, "\n"), "Assertion:")
@@ -505,7 +505,7 @@ describe("evaluate --after", () => {
           const edits = yield* fs.readFileString(path.join(root, "edits"))
           assert.strictEqual(edits, "x")
           assert.lengthOf(
-            Array.filter(output, String.includes("file.ts\n  violation  example")),
+            Array.filter(output, String.includes("file.ts\n  violation  traits/example.md")),
             expected === 1 ? 1 : 0
           )
           assert.isTrue(Array.some(messages, String.includes("Running fix agent for 1 violation across 1 file")))
@@ -518,7 +518,7 @@ describe("evaluate --after", () => {
             assert.strictEqual(attributes("Cli.Evaluate.FixPass")?.get("traits.fix.pass"), 1)
             assert.include(Array.join(messages, "\n"), "evaluation is unchanged")
             assert.strictEqual(verboseResult, 1)
-            assert.lengthOf(Array.filter(output, String.includes("file.ts\n  violation  example")), 2)
+            assert.lengthOf(Array.filter(output, String.includes("file.ts\n  violation  traits/example.md")), 2)
           }
         } else {
           const source = yield* fs.readFileString(path.join(root, "file.ts"))
@@ -541,7 +541,7 @@ describe("evaluate --after", () => {
           Effect.provide(saved)
         )
         const dismissed = editedContent === "bad" && expected === 0
-        assert.strictEqual(Array.some(output, String.includes("file.ts\n  dismissed  example")), dismissed)
+        assert.strictEqual(Array.some(output, String.includes("file.ts\n  dismissed  traits/example.md")), dismissed)
         assert.strictEqual(Array.some(output, String.includes("Definitions\n\nDismissed")), dismissed)
         assert.strictEqual(
           Array.some(output, String.includes("The reviewer marked the violation as a false positive.")),
@@ -557,7 +557,7 @@ describe("evaluate --after", () => {
           assert.notInclude(Array.join(Array.drop(messages, previousCount), "\n"), "unknown agent costs")
           assert.strictEqual(next, dismissed ? 0 : 1)
           assert.strictEqual(
-            Array.some(Array.drop(output, previousOutput), String.includes("file.ts\n  dismissed  example")),
+            Array.some(Array.drop(output, previousOutput), String.includes("file.ts\n  dismissed  traits/example.md")),
             dismissed
           )
           assert.include(stored, '"adherence":0.1')
@@ -667,7 +667,7 @@ describe("evaluate --after", () => {
         |} else {
         |  if (!prompt.includes("Refine ambiguous") || !prompt.includes("file.ts") || !prompt.includes("adherence")) process.exit(1)
         |  fs.appendFileSync("calls", "refine ")
-        |  console.log(JSON.stringify([{ name: "example", assertion: "Avoid the literal bad.", reason: "Clarify literal matches." }]))
+        |  console.log(JSON.stringify([{ trait: "traits/example.md", assertion: "Avoid the literal bad.", reason: "Clarify literal matches." }]))
         |}
         `)
         const config = yield* JsonString.stringifyUnknownEffect({
@@ -763,9 +763,9 @@ describe("evaluate --after", () => {
           assert.include(transcript, "Source fixes")
           assert.match(transcript, /Source fixes.*Fixed:.*Trait refinement/su)
         }
-        assert.lengthOf(Array.filter(messages, String.includes("inconclusive  example")), verbose ? 1 : 0)
+        assert.lengthOf(Array.filter(messages, String.includes("inconclusive  traits/example.md")), verbose ? 1 : 0)
         assert.lengthOf(
-          Array.filter(messages, String.includes("violation  example")),
+          Array.filter(messages, String.includes("violation  traits/example.md")),
           (verbose ? 1 : 0) + (finalScore === 0 ? 1 : 0)
         )
         if (loop === "--loop=1") assert.include(transcript, "Fix pass limit reached (1)")
@@ -803,7 +803,7 @@ describe("evaluate --after", () => {
           findings: [
             {
               path: "file.ts",
-              trait: "example",
+              trait: "traits/example.md",
               threshold,
               scores: testScores(0.5, 1),
               verdict: { _tag: "Inconclusive", reason: "applicability" }
@@ -814,9 +814,12 @@ describe("evaluate --after", () => {
       )
       const original = "---\nname: example\npurpose: Example\nsubject: Files.\nassertion: Avoid bad.\n---\n"
       for (const [reply, reason] of [
-        ['[{"name":"example","subject":"Source files."}]', "InvalidRefinements"],
-        ['[{"name":"example","reason":"Change scope.","path":"other.ts"}]', "InvalidRefinements"],
-        ['[{"name":"example","reason":"Change assertion.","assertion":"Different."}]', "UnexpectedRefinement"]
+        ['[{"trait":"traits/example.md","subject":"Source files."}]', "InvalidRefinements"],
+        ['[{"trait":"traits/example.md","reason":"Change scope.","path":"other.ts"}]', "InvalidRefinements"],
+        [
+          '[{"trait":"traits/example.md","reason":"Change assertion.","assertion":"Different."}]',
+          "UnexpectedRefinement"
+        ]
       ] as const) {
         const root = yield* TempRepo.make({ "traits/example.md": original })
         const error = yield* Refinement.run(findings, false).pipe(

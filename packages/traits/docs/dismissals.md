@@ -26,8 +26,12 @@ latest successful evaluation without issuing new IDs or spending allowance, call
 MCP `inspect`. For example, to check a particular trait on one file, use
 
 ```json
-{ "path": "src/example.ts", "trait": "avoid-mutation" }
+{ "path": "src/example.ts", "trait": "traits/avoid-mutation.md" }
 ```
+
+The `trait` field identifies the trait file by workspace-relative path. The same
+path keys `report.guidance` and `report.inconclusive`. The CLI uses this path in
+progress updates and findings.
 
 Both filters are optional. An optional `location` filter accepts a range such as
 `{ "start": { "line": 2, "column": 1 }, "end": { "line": 4, "column": 1 } }`. It
@@ -142,21 +146,22 @@ during an incomplete check counts as unverified.
 ## How Traits reads agent output
 
 Violation review captures agent stdout for dismissal extraction. For refinement
-the agent returns a JSON array on stdout. Each proposal includes `name`,
-`reason` and the revised `subject` or `assertion` or both. An empty array leaves
-everything unchanged. The CLI lists accepted dismissals alongside remaining
-findings, preserving the original trait and source range. For example:
+the agent returns a JSON array on stdout. Each proposal includes `trait` (the
+trait file path), `reason` and the revised `subject` or `assertion` or both. An
+empty array leaves everything unchanged. The CLI lists accepted dismissals
+alongside remaining findings, preserving the original trait and source range.
+For example:
 
 ```text
   file.ts
-    dismissed  2:5–3:1    example
-    violation  12:1–14:8  prefer-constants
+    dismissed  2:5–3:1    traits/example.md
+    violation  12:1–14:8  traits/prefer-constants.md
 
   other.ts
-    violation  4:1–4:8  example
+    violation  4:1–4:8  traits/example.md
 ```
 
-Each file lists findings in source order, then by trait name for the same range.
+Each file lists findings in source order, then by trait path for the same range.
 Narrow terminals move overflowing columns to indented lines. Redirected output
 keeps the file headings and indentation without color. The agent’s explanation
 stays out of the terminal.

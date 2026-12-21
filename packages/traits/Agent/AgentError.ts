@@ -1,7 +1,7 @@
 import { Cause, Duration, PlatformError, Runtime, Schema as S } from "effect"
 import { CliError } from "effect/cli"
 
-import { TraitName } from "../Trait/Trait.ts"
+import { WorkspacePath } from "../schema/WorkspacePath.ts"
 import { AgentPermission } from "../TraitsConfig/AgentConfig.ts"
 
 export type AgentErrorReason = typeof AgentErrorReason.Type
@@ -13,7 +13,7 @@ export const AgentErrorReason = S.TaggedUnion({
   TimedOut: { command: S.String, timeout: S.Duration, cause: S.instanceOf(Cause.TimeoutError) },
   TraitDefinitionsChanged: {},
   InvalidRefinements: {},
-  UnexpectedRefinement: { name: TraitName }
+  UnexpectedRefinement: { trait: WorkspacePath }
 })
 
 export class AgentError extends S.TaggedError<AgentError>()("AgentError", { reason: AgentErrorReason }) {
@@ -29,7 +29,7 @@ export class AgentError extends S.TaggedError<AgentError>()("AgentError", { reas
       TimedOut: ({ command, timeout }) => `Agent ${command} timed out after ${Duration.format(timeout)}.`,
       TraitDefinitionsChanged: () => "Trait definitions changed while preparing refinements. Review the edits.",
       InvalidRefinements: () => "Expected a JSON array of trait refinements with a reason for each change.",
-      UnexpectedRefinement: ({ name }) => `Unexpected refinement for ${name}. Only clarify uncertain wording once.`
+      UnexpectedRefinement: ({ trait }) => `Unexpected refinement for ${trait}. Only clarify uncertain wording once.`
     })
   }
 

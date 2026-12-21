@@ -1,8 +1,8 @@
 import { Array, Context, Effect, Record, Result, Stream } from "effect"
 
 import { violates } from "../Assessment/SegmentAssessment.ts"
+import type { WorkspacePath } from "../schema/WorkspacePath.ts"
 import type { Segment } from "../Segmentation/Segment.ts"
-import type { TraitName } from "../Trait/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import * as ComplianceDecision from "./Compliance/ComplianceDecision.ts"
 import type * as Compliance from "./Compliance/decideCompliance.ts"
@@ -10,7 +10,7 @@ import { segmentResultFromOutcome } from "./Compliance/segmentResultFromOutcome.
 
 export interface Check {
   readonly segment: Segment
-  readonly trait: TraitName
+  readonly trait: WorkspacePath
 }
 
 /** One observer per evaluation pass. A check can settle without a request (e.g. a failed prelude). */
@@ -39,8 +39,8 @@ export const trackPack =
         const isViolation = violates(threshold)
         const pending = new Map<string, Check>()
         Array.forEach(pack.segments, (segment, id) => {
-          Array.forEach(pack.traits, ({ trait }, index) => {
-            pending.set(ComplianceDecision.key(id, index), { segment, trait: trait.name })
+          Array.forEach(pack.traits, ({ resolved }, index) => {
+            pending.set(ComplianceDecision.key(id, index), { segment, trait: resolved.file.path })
           })
         })
         const finish = Effect.fnUntraced(function* ({ outcomes }: A) {

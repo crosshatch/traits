@@ -3,7 +3,7 @@ import { Schema as S, Struct } from "effect"
 import { PositionRange } from "../schema/PositionRange.ts"
 import { Probability } from "../schema/Probability.ts"
 import { Threshold } from "../schema/Threshold.ts"
-import { TraitName } from "../Trait/index.ts"
+import { WorkspacePath } from "../schema/WorkspacePath.ts"
 
 /** Identifies a violation within a report or an MCP session. */
 export type FindingId = typeof FindingId.Type
@@ -19,7 +19,7 @@ export const ViolationMetadata = S.Struct({
 export type Violation = typeof Violation.Type
 export const Violation = ViolationMetadata.mapFields(
   Struct.assign({
-    trait: TraitName,
+    trait: WorkspacePath,
     /** Omitted when the violation applies to the whole file. */
     location: PositionRange.pipe(S.optionalKey),
     /** The model's probability that the assertion holds. The closer to the threshold, the less certain the finding. */

@@ -29,14 +29,14 @@ describe("trait variants", () => {
     assert.deepEqual(Trait.TraitReplacement.make(trait), trait)
     assert.deepEqual(Trait.TraitReplacement.make(draft), draft)
     const reason = Reason.make("Clarify which callbacks apply.")
-    const proposal = { ...draft, reason }
+    const proposal = { ...draft, trait: "traits/example.md", reason }
     assert.isFalse(S.is(Trait.TraitRevision)(draft))
     assert.deepEqual(Trait.TraitDraft.make(proposal), draft)
     assert.deepEqual(Trait.Trait.make(proposal), trait)
     assert.deepEqual(Trait.TraitFrontmatter.make(proposal), frontmatter)
     assert.deepEqual(Trait.TraitGuidance.make(proposal), { ...criteria, body })
     assert.deepEqual(Trait.TraitCriteria.make(proposal), criteria)
-    assert.deepEqual(Trait.TraitRevision.make(proposal), { name, ...wording, reason })
+    assert.deepEqual(Trait.TraitRevision.make(proposal), { trait: proposal.trait, ...wording, reason })
   })
 
   it("accepts only true or an omitted meta field", () => {

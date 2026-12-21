@@ -1,7 +1,6 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { Array, Effect, Layer } from "effect"
-import { CliError } from "effect/cli"
 import { Digest as CryptoDigest } from "effect/crypto"
 
 import * as Trait from "../Trait/index.ts"
@@ -48,14 +47,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitRes
     })
   )
 
-  it.effect("rejects duplicate names and identifies both files", () =>
+  it.effect("resolves both paths when names coincide", () =>
     Effect.gen(function* () {
       const root = yield* TempRepo.make({ "traits/a.md": trait("same"), "traits/b.md": trait("same") })
-      const error = yield* Effect.flip(collect(root))
-      if (error._tag !== "TraitResolutionError") return assert.fail(error.message)
-      assert.strictEqual(error.path, "traits/b.md")
-      assert.include(error[CliError.userMessage], "same")
-      assert.include(error[CliError.userMessage], "traits/a.md")
+      const resolved = yield* collect(root)
+      assert.deepEqual(
+        Array.map(resolved, ({ file }) => file.path),
+        ["traits/a.md", "traits/b.md"]
+      )
     })
   )
 

@@ -1,12 +1,15 @@
 import { Array, Number, Order, String } from "effect"
 
 import type { PositionRange } from "../schema/PositionRange.ts"
+import type { WorkspacePath } from "../schema/WorkspacePath.ts"
 
 export interface Row {
-  readonly path: string
+  readonly path: WorkspacePath
   readonly location?: PositionRange | undefined
-  readonly trait: string
+  readonly trait: WorkspacePath
 }
+
+export const displayPath = (path: WorkspacePath) => String.replace(path, /\p{Cc}/gu, " ")
 
 const order = Order.make<Row>(
   (a, b) =>
@@ -21,7 +24,7 @@ const order = Order.make<Row>(
 export const byFile = <A extends { readonly row: Row }>(rows: Iterable<A>) => {
   const files = Map.groupBy(rows, ({ row }) => row.path)
   return Array.map(Array.sort(files.keys(), String.Order), (path) => ({
-    path: String.replace(path, /\p{Cc}/gu, " "),
+    path: displayPath(path),
     rows: Array.sort(
       files.get(path)!,
       Order.mapInput(order, (item: A) => item.row)

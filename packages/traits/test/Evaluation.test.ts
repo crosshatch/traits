@@ -77,12 +77,12 @@ describe("evaluation results", () => {
     assert.isTrue(valid({ digest, traits: mixed }))
   })
 
-  it("rejects snapshots with ambiguous trait names", () => {
+  it("accepts snapshots with repeated names at distinct paths", () => {
     const source = (path: string) => ({ file: { path, digest }, content: { name: "same", purpose: "Example" } })
     const valid = accepts(Evaluation.Evaluation)
     const run = { model: "openai/example", threshold, files: {} }
     assert.isTrue(valid({ ...run, traits: [source("traits/a.md")] }))
-    assert.isFalse(valid({ ...run, traits: [source("traits/a.md"), source("traits/b.md")] }))
+    assert.isTrue(valid({ ...run, traits: [source("traits/a.md"), source("traits/b.md")] }))
   })
 
   it("rejects unknown and duplicate trait paths even when the names are distinct", () => {

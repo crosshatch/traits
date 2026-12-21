@@ -1,4 +1,4 @@
-import { Cause, Context, Effect, FileSystem, Layer, Path, Schema as S } from "effect"
+import { Array, Cause, Context, Effect, FileSystem, Layer, Path, Schema as S } from "effect"
 import { CliError } from "effect/cli"
 import { Digest } from "effect/crypto"
 
@@ -6,7 +6,7 @@ import { GitRoot } from "../Git/GitRoot.ts"
 import * as Input from "../Input/index.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
 import * as WorkspaceFiles from "../WorkspaceFiles.ts"
-import { Trait, TraitFrontmatter, type TraitName } from "./Trait.ts"
+import { Trait, TraitFrontmatter } from "./Trait.ts"
 
 const parse = Frontmatter.parse(TraitFrontmatter)
 
@@ -17,22 +17,12 @@ export const resolve = Input.resolve(
   })
 )
 
-const duplicate = (traits: ReadonlyArray<Input.ResolvedFile<Trait>>) => {
-  const paths = new Map<TraitName, string>()
-  for (const {
-    file,
-    content: { name }
-  } of traits) {
-    const previous = paths.get(name)
-    if (previous !== undefined)
-      return { path: file.path, message: `Ambiguous trait name "${name}" in ${previous} and ${file.path}.` }
-    paths.set(name, file.path)
-  }
-  return undefined
-}
-
 export const TraitFiles = Trait.pipe(Input.ResolvedFile, S.Array).check(
-  S.makeFilter((traits) => duplicate(traits)?.message ?? true)
+  S.makeFilter(
+    (traits) =>
+      new Set(Array.map(traits, ({ file }) => file.path)).size === traits.length ||
+      "Each trait file must have a unique path."
+  )
 )
 
 export class TraitResolver extends Context.Service<
@@ -78,13 +68,6 @@ export const layerFromFs = Layer.effect(
             )
         ),
         { concurrency: 16 }
-      ).pipe(
-        Effect.flatMap((traits) => {
-          const conflict = duplicate(traits)
-          return conflict === undefined
-            ? Effect.succeed(traits)
-            : TraitResolutionError.make({ path: conflict.path, cause: conflict.message })
-        })
       )
     }
   })

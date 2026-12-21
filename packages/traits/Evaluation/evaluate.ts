@@ -151,7 +151,7 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
               continue
             }
           }
-          const prepared = yield* Effect.result(PreparedTrait.make(resolved.content, input))
+          const prepared = yield* Effect.result(PreparedTrait.make(resolved, input))
           if (Result.isFailure(prepared)) {
             progress?.skip(count)
             const error = prepared.failure
@@ -191,7 +191,7 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
             target,
             Array.map(asking, ({ item: { resolved, results } }) => {
               const fresh = Array.flatMap(lookups, (lookup, offset) => {
-                const result = lookup(resolved.content.name)
+                const result = lookup(resolved.file.path)
                 results[start + offset] = result
                 return Result.isSuccess(result) ? [result.success] : []
               })
