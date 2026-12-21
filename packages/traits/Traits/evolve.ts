@@ -156,21 +156,20 @@ export const evolve = Effect.fn("Traits.evolve")(
       if (!visible.has(file))
         return yield* EvolutionError.make({ message: `Replacement is ignored or excluded: ${file}.` })
     }
-    const journal = yield* TraitsJournal
     const head = yield* GitRun.run(["-C", root, "rev-parse", "--revs-only", "HEAD"]).pipe(
       Effect.map(String.trim),
       Effect.orElseSucceed(() => "")
     )
     const gitHead = head === "" ? undefined : yield* pipe(head, S.decodeEffect(GitCommitHash))
-    yield* journal.append({
+    const change = {
       ...(gitHead === undefined ? {} : { gitHead }),
       before: Array.map(originals, ({ source }) => source),
       after: Array.map(replacements, ({ file, content }) => ({ path: file, content })),
       reason
-    })
-    return { before, after: Array.map(replacements, ({ file }) => file) }
+    }
+    const journal = yield* TraitsJournal
+    return journal.append(change).pipe(Effect.as({ before, after: Array.map(replacements, ({ file }) => file) }))
   },
-  Effect.scoped,
-  Effect.uninterruptible,
+  (prepare) => Effect.uninterruptibleMask((restore) => restore(prepare).pipe(Effect.flatten, Effect.scoped)),
   ProjectLock.withLock("Traits.evolve")
 )
