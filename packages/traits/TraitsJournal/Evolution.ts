@@ -1,6 +1,6 @@
 import { Schema as S, Struct } from "effect"
 
-import { FilePin } from "../Input/FilePin.ts"
+import { FilePin } from "../schema/FilePin.ts"
 import { GitCommitHash } from "../schema/GitCommitHash.ts"
 import { Reason } from "../schema/Reason.ts"
 

@@ -2,8 +2,8 @@ import { Array, Record, Schema as S } from "effect"
 
 import { type Evaluation, EvaluationContext } from "../EvaluationResult/Evaluation.ts"
 import { TraitEvaluation } from "../EvaluationResult/TraitEvaluation.ts"
-import { FilePin } from "../Input/FilePin.ts"
 import { type Report, ReportResults } from "../Report/Report.ts"
+import { FilePin } from "../schema/FilePin.ts"
 import * as PositionRange from "../schema/PositionRange.ts"
 import { WorkspacePath } from "../schema/WorkspacePath.ts"
 

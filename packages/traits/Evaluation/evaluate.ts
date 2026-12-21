@@ -40,7 +40,7 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
   const traitPaths = new Set(Array.map(traits, ({ file }) => file.path))
   const assessable: Array<{
     readonly resolved: Input.ResolvedFile<Trait.Trait>
-    readonly matchesPath: (path: string) => boolean
+    readonly matchesPath: (path: WorkspacePath) => boolean
     readonly matchesContent: (content: string) => boolean
   }> = []
   for (const resolved of traits) {

@@ -1,7 +1,7 @@
 import { Schema as S } from "effect"
 
-import type { FilePin } from "../Input/FilePin.ts"
 import type { Violation } from "../Report/Violation.ts"
+import type { FilePin } from "../schema/FilePin.ts"
 import type { Threshold } from "../schema/Threshold.ts"
 import type { Dismissal } from "./Dismissal.ts"
 import { SegmentAssessment, verdict } from "./SegmentAssessment.ts"

@@ -4,16 +4,17 @@ import * as GitFiles from "./Git/GitFiles.ts"
 import { GitRoot } from "./Git/GitRoot.ts"
 import * as GlobPatterns from "./schema/GlobPatterns.ts"
 import { isTraitFilePath } from "./schema/TraitFilePath.ts"
+import type { WorkspacePath } from "./schema/WorkspacePath.ts"
 import { CurrentTraitsConfig } from "./TraitsConfig/index.ts"
 
-const sorted = (paths: Iterable<string>) => Array.sort(new Set(paths), String.Order)
+const sorted = (paths: Iterable<WorkspacePath>) => Array.sort(new Set(paths), String.Order)
 
 const covering = (patterns: ReadonlyArray<GlobPatterns.GlobPattern>) => {
   if (!Array.isReadonlyArrayNonEmpty(patterns)) {
     return Function.constFalse
   }
   const matches = GlobPatterns.matcher(patterns)
-  return (path: string) => {
+  return (path: WorkspacePath) => {
     const names = pipe(path, String.split("/"))
     return Array.some(names, (_, index) => matches(pipe(names, Array.take(index + 1), Array.join("/"))))
   }
@@ -42,7 +43,7 @@ export const list = Effect.gen(function* () {
   const included = include === undefined ? Function.constTrue : covering(include)
   const excluded = covering(exclude)
   const path = yield* Path.Path
-  const eligible = (file: string) => !/(?:^|\/)(?:\.git|\.worktrees)(?:\/|$)/u.test(file) && !excluded(file)
+  const eligible = (file: WorkspacePath) => !/(?:^|\/)(?:\.git|\.worktrees)(?:\/|$)/u.test(file) && !excluded(file)
   const files = sorted(Array.filter(listed, (file) => included(file) && eligible(file)))
   const traitFiles = sorted(
     Array.filter([...listed, ...whitelisted], (path) => isTraitFilePath(path) && eligible(path))

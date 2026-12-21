@@ -1,8 +1,8 @@
 import { Effect, pipe, Schema as S } from "effect"
 
-import * as Digest from "../schema/Digest.ts"
-import { WorkspacePath } from "../schema/WorkspacePath.ts"
+import * as Digest from "./Digest.ts"
 import type { Input } from "./Input.ts"
+import { WorkspacePath } from "./WorkspacePath.ts"
 
 export type FilePin = typeof FilePin.Type
 export const FilePin = S.Struct({

@@ -39,75 +39,76 @@ const invalidSpend = (method: "fromResponse" | "add") => (issue: SchemaIssue.Iss
   })
 
 /** Emit each funded request as it completes, including the halves of a rejected request. */
-export const streamBatches = <Input extends S.Constraint, D extends Decisions, E = never>(
-  options: DecideBatchedOptions<Input, D, E>
-) =>
-  Effect.gen(function* () {
-    const allowance = yield* AllowanceStore.AllowanceStore
-    const policy = yield* DecisionPolicy
-    const counter = yield* TokenCounter
-    const config = yield* CurrentTraitsConfig
-    const model = yield* DecisionModel.DecisionModel
+export const streamBatches = Effect.fn("Decision.streamBatches")(function* <
+  Input extends S.Constraint,
+  D extends Decisions,
+  E = never
+>(options: DecideBatchedOptions<Input, D, E>) {
+  const allowance = yield* AllowanceStore.AllowanceStore
+  const policy = yield* DecisionPolicy
+  const counter = yield* TokenCounter
+  const config = yield* CurrentTraitsConfig
+  const model = yield* DecisionModel.DecisionModel
 
-    // Avoid tokenizing unfunded work. An empty batch requires no allowance.
-    if (!Record.isEmptyRecord(options.decisions)) yield* allowance.assertAvailable
-    const inputTokens = yield* JsonString.stringifyUnknownEffect(options.value).pipe(Effect.map(counter.count))
-    const weighed = yield* Effect.forEach(
-      Record.keys(options.decisions),
-      <K extends string>(name: K) => {
-        const entry: Entry<D> = [name, options.decisions[name]]
-        return JsonString.stringifyUnknownEffect(Record.fromEntries([entry])).pipe(
-          Effect.map((json) => ({ entry, weight: counter.count(json) }))
-        )
-      },
-      { concurrency: "unbounded" }
-    )
-    const remaining = policy.maxRequestTokens - inputTokens
-    // Compliance may send an oversized singleton. Callers requiring a strict limit fail before any requests.
-    if (options.onOversized !== undefined && Array.some(weighed, ({ weight }) => weight > remaining)) {
-      return yield* Effect.fail(options.onOversized())
-    }
-    const groups = Array.map(
-      chunksByWeight(weighed, {
-        maxItems: policy.maxQuestions,
-        maxWeight: Math.max(1, remaining),
-        weight: (item) => item.weight
-      }),
-      Array.map((item) => item.entry)
-    )
-
-    const ask = (
-      entries: ReadonlyArray<Entry<D>>
-    ): Stream.Stream<
-      Batch<D>,
-      AllowanceError | DatabaseError | DecisionModelError | AiError.AiError,
-      Input["EncodingServices"]
-    > => {
-      if (!Array.isReadonlyArrayNonEmpty(entries)) return Stream.empty
-      const decisions = Record.fromEntries(entries)
-      return Effect.gen(function* () {
-        yield* allowance.assertAvailable
-        const response = yield* model.decideSettled(Decision.make({ input: options.input, decisions }), {
-          input: options.value
-        })
-        const spend = yield* DecisionSpend.fromResponse(response).pipe(Effect.mapError(invalidSpend("fromResponse")))
-        yield* allowance.record(spend)
-        return { outcomes: response.outcomes, spend }
-      }).pipe(
-        retryRateLimited,
-        Stream.fromEffect,
-        Stream.catchTag("AiError", (error) => {
-          const rejected = DecisionModelError.fromAiError(error, config.models.decision)
-          if (rejected !== undefined) return Stream.fail(rejected)
-          if (error.reason._tag !== "InvalidRequestError" || entries.length === 1) return Stream.fail(error)
-          const halves = Array.splitAt(entries, Math.ceil(entries.length / 2))
-          return Stream.fromIterable(halves).pipe(Stream.flatMap(ask, { concurrency: "unbounded" }))
-        })
+  // Avoid tokenizing unfunded work. An empty batch requires no allowance.
+  if (!Record.isEmptyRecord(options.decisions)) yield* allowance.assertAvailable
+  const inputTokens = yield* JsonString.stringifyUnknownEffect(options.value).pipe(Effect.map(counter.count))
+  const weighed = yield* Effect.forEach(
+    Record.keys(options.decisions),
+    <K extends string>(name: K) => {
+      const entry: Entry<D> = [name, options.decisions[name]]
+      return JsonString.stringifyUnknownEffect(Record.fromEntries([entry])).pipe(
+        Effect.map((json) => ({ entry, weight: counter.count(json) }))
       )
-    }
+    },
+    { concurrency: "unbounded" }
+  )
+  const remaining = policy.maxRequestTokens - inputTokens
+  // Compliance may send an oversized singleton. Callers requiring a strict limit fail before any requests.
+  if (options.onOversized !== undefined && Array.some(weighed, ({ weight }) => weight > remaining)) {
+    return yield* Effect.fail(options.onOversized())
+  }
+  const groups = Array.map(
+    chunksByWeight(weighed, {
+      maxItems: policy.maxQuestions,
+      maxWeight: Math.max(1, remaining),
+      weight: (item) => item.weight
+    }),
+    Array.map((item) => item.entry)
+  )
 
-    return Stream.fromIterable(groups).pipe(Stream.flatMap(ask, { concurrency: "unbounded" }))
-  }).pipe(Stream.unwrap)
+  const ask = (
+    entries: ReadonlyArray<Entry<D>>
+  ): Stream.Stream<
+    Batch<D>,
+    AllowanceError | DatabaseError | DecisionModelError | AiError.AiError,
+    Input["EncodingServices"]
+  > => {
+    if (!Array.isReadonlyArrayNonEmpty(entries)) return Stream.empty
+    const decisions = Record.fromEntries(entries)
+    return Effect.gen(function* () {
+      yield* allowance.assertAvailable
+      const response = yield* model.decideSettled(Decision.make({ input: options.input, decisions }), {
+        input: options.value
+      })
+      const spend = yield* DecisionSpend.fromResponse(response).pipe(Effect.mapError(invalidSpend("fromResponse")))
+      yield* allowance.record(spend)
+      return { outcomes: response.outcomes, spend }
+    }).pipe(
+      retryRateLimited,
+      Stream.fromEffect,
+      Stream.catchTag("AiError", (error) => {
+        const rejected = DecisionModelError.fromAiError(error, config.models.decision)
+        if (rejected !== undefined) return Stream.fail(rejected)
+        if (error.reason._tag !== "InvalidRequestError" || entries.length === 1) return Stream.fail(error)
+        const halves = Array.splitAt(entries, Math.ceil(entries.length / 2))
+        return Stream.fromIterable(halves).pipe(Stream.flatMap(ask, { concurrency: "unbounded" }))
+      })
+    )
+  }
+
+  return Stream.fromIterable(groups).pipe(Stream.flatMap(ask, { concurrency: "unbounded" }))
+}, Stream.unwrap)
 
 export const collectBatches = Effect.fn("Decision.decideBatched")(function* <D extends Decisions, E, R>(
   batches: Stream.Stream<Batch<D>, E, R>

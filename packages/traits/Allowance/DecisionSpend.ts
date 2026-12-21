@@ -1,11 +1,13 @@
 import { Effect, Schema as S } from "effect"
 import type { DecisionModel } from "effect/ai"
 
+import { NonNegativeInt } from "../schema/NonNegativeInt.ts"
+import * as TokensIO from "../schema/TokensIO.ts"
 import * as Usd from "../schema/Usd.ts"
 import * as Format from "../util/Format.ts"
-import * as TokensIO from "./TokensIO.ts"
+import { fromProvider } from "./TokensIO.ts"
 
-const requests = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.withConstructorDefault(Effect.succeed(0)))
+const requests = NonNegativeInt.pipe(S.withConstructorDefault(Effect.succeed(0)))
 
 /** What the requests behind a set of decisions consumed. */
 export type DecisionSpend = typeof DecisionSpend.Type
@@ -32,7 +34,7 @@ export const add = Effect.fnUntraced(function* (a: DecisionSpend, b: DecisionSpe
 
 export const fromResponse = Effect.fnUntraced(function* ({ usage, metadata }: DecisionModel.DecideSettledResponse<{}>) {
   const cost = yield* Usd.reportedCost(metadata.openrouter?.cost)
-  const tokens = yield* TokensIO.fromProvider(usage)
+  const tokens = yield* fromProvider(usage)
   return yield* DecisionSpend.makeEffect({
     requests: 1,
     tokens,

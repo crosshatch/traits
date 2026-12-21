@@ -1,4 +1,4 @@
-export * from "./FilePin.ts"
-export * from "./Input.ts"
+export * from "../schema/FilePin.ts"
+export * from "../schema/Input.ts"
 export * from "./InputResolver.ts"
-export * from "./ResolvedFile.ts"
+export * from "../schema/ResolvedFile.ts"

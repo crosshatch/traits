@@ -1,6 +1,7 @@
 import { Duration, Match, Option, pipe, Schema as S } from "effect"
 import type { AiError } from "effect/ai"
 
+import { NonNegativeInt } from "../schema/NonNegativeInt.ts"
 import * as Format from "../util/Format.ts"
 
 /** Operational causes identified locally, without requesting an explanation from the model. */
@@ -11,7 +12,7 @@ export const IncompleteAssessmentReason = S.TaggedUnion({
   ModelTimeout: {},
   InvalidModelResponse: {},
   PreludeFailed: { message: S.String },
-  RateLimitError: { retryAfterSeconds: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.optionalKey) },
+  RateLimitError: { retryAfterSeconds: NonNegativeInt.pipe(S.optionalKey) },
   NetworkError: {},
   InternalProviderError: {},
   InvalidRequestError: {},

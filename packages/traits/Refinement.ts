@@ -14,6 +14,7 @@ import * as Format from "./util/Format.ts"
 import * as JsonString from "./util/JsonString.ts"
 
 const Proposals = S.Array(Trait.TraitRevision)
+const sameTraits = S.toEquivalence(Trait.TraitFiles)
 
 export const run = Effect.fn("Refinement.run")(function* (report: Report.Report, verbose: boolean) {
   const groups = Report.inconclusive(report)
@@ -32,7 +33,7 @@ export const run = Effect.fn("Refinement.run")(function* (report: Report.Report,
   })
   yield* Display.endSection
   const after = yield* readTraits
-  if (!S.toEquivalence(Trait.TraitFiles)(before, after)) {
+  if (!sameTraits(before, after)) {
     return yield* AgentError.make({ reason: AgentErrorReason.cases.TraitDefinitionsChanged.make({}) })
   }
   const proposals = yield* pipe(

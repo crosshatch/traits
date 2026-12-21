@@ -1,7 +1,7 @@
 import { Schema as S } from "effect"
 
-import { FilePin } from "../Input/FilePin.ts"
 import { Digest } from "../schema/Digest.ts"
+import { FilePin } from "../schema/FilePin.ts"
 import { WorkspacePath } from "../schema/WorkspacePath.ts"
 
 export type JournalIntegrityErrorReason = typeof JournalIntegrityErrorReason.Type
