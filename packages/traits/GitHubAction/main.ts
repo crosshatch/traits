@@ -71,6 +71,7 @@ Effect.gen(function* () {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const runner = yield* Config.NonEmptyString("RUNNER_TEMP")
   const allowance = yield* Config.String("ALLOWANCE")
+  const unpriced = yield* Config.String("UNPRICED").pipe(Config.withDefault("block"))
   const confirm = yield* Config.Boolean("CONFIRM")
   const model = yield* Config.String("AGENT_MODEL").pipe(Config.withDefault(""))
   const cache = yield* Config.Boolean("CACHE")
@@ -106,7 +107,7 @@ Effect.gen(function* () {
   const directory = yield* fs.makeTempDirectoryScoped({ directory: runner, prefix: AtomicFile.prefix })
   const env = useAgent ? yield* configureAgent(runner, model) : {}
   const cli = yield* path.fromFileUrl(new URL("../Cli/main.ts", import.meta.url))
-  const args = [cli, "evaluate", "--allowance", allowance]
+  const args = [cli, "evaluate", "--allowance", allowance, "--unpriced", unpriced]
   if (confirm) args.push("--after", "confirm")
   const status = yield* spawner.exitCode(
     ChildProcess.make(process.execPath, args, {

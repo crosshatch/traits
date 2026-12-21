@@ -1,7 +1,7 @@
 import { Record, Schema as S } from "effect"
 
+import { Digest } from "../schema/Digest.ts"
 import { WorkspacePath } from "../schema/WorkspacePath.ts"
-import { Digest } from "../util/Digest.ts"
 import { TraitEvaluation } from "./TraitEvaluation.ts"
 
 export type FileEvaluation = typeof FileEvaluation.Type

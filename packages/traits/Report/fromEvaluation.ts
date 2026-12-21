@@ -42,7 +42,7 @@ export const fromEvaluation = Effect.fnUntraced(function* ({
           trait: name,
           threshold,
           scores,
-          ...(location !== undefined && { location }),
+          ...(location && { location }),
           verdict:
             result._tag === "Violation"
               ? Verdict.cases.Violation.make({

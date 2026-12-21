@@ -1,7 +1,7 @@
 import { Schema as S } from "effect"
 
 import { ResolvedFile } from "../Input/ResolvedFile.ts"
-import * as Digest from "../util/Digest.ts"
+import * as Digest from "../schema/Digest.ts"
 import { RecordedEvolution } from "./Evolution.ts"
 
 const Version = ResolvedFile(S.String) satisfies S.Schema<ResolvedFile<string>>

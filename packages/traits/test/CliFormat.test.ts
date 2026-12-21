@@ -7,6 +7,9 @@ import * as DecisionSpend from "../Allowance/DecisionSpend.ts"
 import * as Display from "../Cli/Display.ts"
 import * as Progress from "../Cli/Progress.ts"
 import { Offset } from "../schema/Offset.ts"
+import { TokenCount } from "../schema/TokenCount.ts"
+import { Usd } from "../schema/Usd.ts"
+import { TraitName } from "../Trait/index.ts"
 import * as Format from "../util/Format.ts"
 
 describe("count formatting", () => {
@@ -36,8 +39,8 @@ describe("agent progress", () => {
 describe("trait check progress", () => {
   const input = { path: "src/a.ts", content: "ab\ncd" }
   const active = new Set([
-    { trait: "first", segment: { input, offsets: { start: Offset.make(3), end: Offset.make(5) } } },
-    { trait: "second", segment: { input } }
+    { trait: TraitName.make("first"), segment: { input, offsets: { start: Offset.make(3), end: Offset.make(5) } } },
+    { trait: TraitName.make("second"), segment: { input } }
   ])
 
   it("overwrites only changed rows on spinner ticks", () => {
@@ -58,7 +61,7 @@ describe("trait check progress", () => {
   })
 
   it("keeps file headings stable and replaces completed violations inline", () => {
-    const failed = { trait: "alpha", segment: { input: { path: "a.ts", content: "x" } } }
+    const failed = { trait: TraitName.make("alpha"), segment: { input: { path: "a.ts", content: "x" } } }
     const frame = Progress.checkFrame(1, 3, active, 0, 80, 24, [failed])
     assert.strictEqual(
       stripVTControlCharacters(frame),
@@ -69,10 +72,10 @@ describe("trait check progress", () => {
 
   it("makes room for other files and the latest violation when a file fills the display", () => {
     const busy = new Set([
-      ...Array.makeBy(12, (i) => ({ trait: `check-${i}`, segment: { input } })),
-      { trait: "another", segment: { input: { path: "b.ts", content: "x" } } }
+      ...Array.makeBy(12, (i) => ({ trait: TraitName.make(`check-${i}`), segment: { input } })),
+      { trait: TraitName.make("another"), segment: { input: { path: "b.ts", content: "x" } } }
     ])
-    const recent = [{ trait: "failed", segment: { input } }]
+    const recent = [{ trait: TraitName.make("failed"), segment: { input } }]
     const frame = stripVTControlCharacters(Progress.checkFrame(1, 14, busy, 0, 80, 13, recent))
     assert.include(frame, "+6 running")
     assert.include(frame, "b.ts\n  ⠋  another")
@@ -104,18 +107,20 @@ describe("terminal margins", () => {
 })
 
 describe(DecisionSpend.render, () => {
-  const spend = { requests: 2, inputTokens: 179620, outputTokens: 26354, cost: 0.003772, unpricedRequests: 0 }
+  const spend = {
+    requests: 2,
+    tokens: { input: TokenCount.make(179620), output: TokenCount.make(26354) },
+    cost: Usd.make(0.003772),
+    unpricedRequests: 0
+  }
 
   it("shows the token breakdown only in verbose mode", () => {
-    assert.strictEqual(DecisionSpend.render(spend), "205,974 tokens · $0.003772")
-    assert.strictEqual(DecisionSpend.render(spend, true), "205,974 tokens (179,620 in · 26,354 out) · $0.003772")
+    assert.strictEqual(DecisionSpend.render(spend), "$0.003772")
+    assert.strictEqual(DecisionSpend.render(spend, true), "$0.003772 · 179,620 tokens in · 26,354 out")
   })
 
   it("distinguishes reported USD costs from missing prices", () => {
-    assert.strictEqual(DecisionSpend.render({ ...spend, unpricedRequests: 1 }), "205,974 tokens · $0.003772 (partial)")
-    assert.strictEqual(
-      DecisionSpend.render({ ...spend, cost: 0, unpricedRequests: 2 }),
-      "205,974 tokens · cost unavailable"
-    )
+    assert.strictEqual(DecisionSpend.render({ ...spend, unpricedRequests: 1 }), "$0.003772 (partial)")
+    assert.strictEqual(DecisionSpend.render({ ...spend, cost: Usd.make(0), unpricedRequests: 2 }), "cost unavailable")
   })
 })

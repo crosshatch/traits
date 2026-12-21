@@ -2,6 +2,7 @@ import { Array, Context, Effect, Record, Result, Stream } from "effect"
 
 import { violates } from "../Assessment/SegmentAssessment.ts"
 import type { Segment } from "../Segmentation/Segment.ts"
+import type { TraitName } from "../Trait/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import * as ComplianceDecision from "./Compliance/ComplianceDecision.ts"
 import type * as Compliance from "./Compliance/decideCompliance.ts"
@@ -9,7 +10,7 @@ import { segmentResultFromOutcome } from "./Compliance/segmentResultFromOutcome.
 
 export interface Check {
   readonly segment: Segment
-  readonly trait: string
+  readonly trait: TraitName
 }
 
 /** One observer per evaluation pass. A check can settle without a request (e.g. a failed prelude). */
@@ -38,8 +39,9 @@ export const trackPack =
         const isViolation = violates(threshold)
         const pending = new Map<string, Check>()
         Array.forEach(pack.segments, (segment, id) => {
-          for (const { trait } of pack.traits)
-            pending.set(ComplianceDecision.key(id, trait.name), { segment, trait: trait.name })
+          Array.forEach(pack.traits, ({ trait }, index) => {
+            pending.set(ComplianceDecision.key(id, index), { segment, trait: trait.name })
+          })
         })
         const finish = Effect.fnUntraced(function* ({ outcomes }: A) {
           const checks: Array<Check> = []
@@ -47,7 +49,7 @@ export const trackPack =
           for (const [name, outcome] of Record.toEntries(outcomes)) {
             const check = pending.get(name)
             if (check === undefined) continue
-            const result = segmentResultFromOutcome(check.segment, outcome)
+            const result = yield* segmentResultFromOutcome(check.segment, outcome)
             if (Result.isSuccess(result) && isViolation(result.success)) violations.push(check)
             checks.push(check)
           }

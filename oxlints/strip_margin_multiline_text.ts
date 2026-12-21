@@ -1,4 +1,4 @@
-import { Array, pipe, String } from "effect"
+import { Array, Match, pipe, String } from "effect"
 import { defineRule, type ESTree } from "vite-plus/lint/plugins"
 
 const isStripMarginCall = (node: ESTree.Node): node is ESTree.CallExpression =>
@@ -48,16 +48,13 @@ export const stripMarginMultilineText = defineRule({
         return
       }
       const parent = node.parent
-      const anchor =
-        parent.type === "VariableDeclarator" && parent.init === node
-          ? parent.parent
-          : (parent.type === "Property" || parent.type === "PropertyDefinition") && parent.value === node
-            ? parent
-            : parent.type === "ReturnStatement"
-              ? parent
-              : parent.type === "ArrowFunctionExpression" && parent.body === node
-                ? node
-                : undefined
+      const anchor = Match.value(parent).pipe(
+        Match.discriminator("type")("VariableDeclarator", (p) => (p.init === node ? p.parent : undefined)),
+        Match.discriminator("type")("Property", "PropertyDefinition", (p) => (p.value === node ? p : undefined)),
+        Match.discriminator("type")("ReturnStatement", (p) => p),
+        Match.discriminator("type")("ArrowFunctionExpression", (p) => (p.body === node ? node : undefined)),
+        Match.orElse(() => undefined)
+      )
       if (anchor === undefined) {
         context.report({ node, messageId: "extract" })
         return

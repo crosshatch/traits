@@ -1,8 +1,8 @@
 import { Schema as S } from "effect"
 
 import { FilePin } from "../Input/FilePin.ts"
+import { Digest } from "../schema/Digest.ts"
 import { WorkspacePath } from "../schema/WorkspacePath.ts"
-import { Digest } from "../util/Digest.ts"
 
 export type JournalIntegrityErrorReason = typeof JournalIntegrityErrorReason.Type
 export const JournalIntegrityErrorReason = S.TaggedUnion({

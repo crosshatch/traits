@@ -30,17 +30,14 @@ export const toAssessment = ({
   return isSegment(segment) ? segment : undefined
 }
 
-export const fromAssessment = ({
-  location,
-  scores: { probabilities },
-  dismissed
-}: SegmentAssessment): Omit<segments["$inferInsert"], "id" | "assessment"> => ({
-  startLine: location?.start.line ?? null,
-  startColumn: location?.start.column ?? null,
-  endLine: location?.end.line ?? null,
-  endColumn: location?.end.column ?? null,
-  compliantProbability: probabilities.compliant,
-  violationProbability: probabilities.violation,
-  notApplicableProbability: probabilities["not-applicable"],
-  dismissed: dismissed ?? null
-})
+export const fromAssessment = ({ location, scores: { probabilities }, dismissed }: SegmentAssessment) =>
+  ({
+    startLine: location?.start.line ?? null,
+    startColumn: location?.start.column ?? null,
+    endLine: location?.end.line ?? null,
+    endColumn: location?.end.column ?? null,
+    compliantProbability: probabilities.compliant,
+    violationProbability: probabilities.violation,
+    notApplicableProbability: probabilities["not-applicable"],
+    dismissed: dismissed ?? null
+  }) satisfies Omit<segments["$inferInsert"], "id" | "assessment">

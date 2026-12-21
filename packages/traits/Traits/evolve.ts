@@ -6,16 +6,18 @@ import * as Input from "../Input/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
 import { GitCommitHash } from "../schema/GitCommitHash.ts"
 import { Reason } from "../schema/Reason.ts"
+import { isTraitFilePath } from "../schema/TraitFilePath.ts"
 import * as Trait from "../Trait/index.ts"
 import { TraitsJournal } from "../TraitsJournal/index.ts"
 import * as AtomicFile from "../util/AtomicFile.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
 import * as WorkspaceFiles from "../WorkspaceFiles.ts"
+import { directories, isDestination } from "./TraitDirectory.ts"
 
 export type Evolution = typeof Evolution.Type
 export const Evolution = S.Struct({
   before: S.Array(Trait.TraitName),
-  after: S.Array(Trait.Trait),
+  after: S.Array(Trait.TraitReplacement),
   reason: Reason.annotateKey({
     description: "Why these traits are changing, including the intent of any split, merge or removal."
   })
@@ -72,21 +74,45 @@ export const evolve = Effect.fn("Traits.evolve")(
       { concurrency: 1 }
     )
     const first = originals[0]?.path
-    const directory = first === undefined ? "." : path.dirname(first)
-    const suffix = first === undefined || String.endsWith(first, ".trait.md") ? ".trait.md" : ".md"
+    const choices = directories(traitFiles)
     const names = new Set<Trait.TraitName>()
     const replacements = yield* Effect.forEach(
       after,
-      Effect.fnUntraced(function* ({ body, ...trait }) {
+      Effect.fnUntraced(function* ({ body, directory: destination, ...trait }) {
         const { name } = trait
         if (names.has(name)) return yield* EvolutionError.make({ message: `Duplicate replacement: ${name}.` })
         names.add(name)
         const existing = sources.get(name)
         if (existing !== undefined && !selected.has(name))
           return yield* EvolutionError.make({ message: `Trait already exists: ${name}.` })
-        // Workspace paths use Git separators even when the filesystem uses backslashes.
-        const file =
-          existing?.path ?? pipe(path.join(directory, name + suffix), String.split(path.sep), Array.join("/"))
+        let file: string
+        if (destination === undefined) {
+          if (first === undefined)
+            return yield* EvolutionError.make({ message: `Specify a directory for new trait ${name}.` })
+          const suffix = String.endsWith(first, ".trait.md") ? ".trait.md" : ".md"
+          file = existing?.path ?? String.replace(first, /[^/]+$/u, name + suffix)
+        } else if (destination === ".") {
+          file = `${name}.trait.md`
+        } else {
+          if (!isDestination(destination, choices))
+            return yield* EvolutionError.make({ message: `Invalid trait directory: ${destination}.` })
+          let folder = root
+          for (const component of String.split(destination, "/")) {
+            folder = path.join(folder, component)
+            const current = folder
+            if (!(yield* fs.exists(current))) {
+              if (!String.startsWith(destination, "traits/") && current !== path.join(root, destination))
+                return yield* EvolutionError.make({ message: `Missing parent for trait directory: ${destination}.` })
+              yield* Effect.acquireRelease(fs.makeDirectory(current), (_, exit) =>
+                Exit.isFailure(exit) ? fs.remove(current).pipe(Effect.ignore) : Effect.void
+              )
+            }
+            if ((yield* fs.realPath(current)) !== current)
+              return yield* EvolutionError.make({ message: `Expected a regular trait directory: ${destination}.` })
+          }
+          const base = `${destination}/${name}`
+          file = isTraitFilePath(`${base}.md`) ? `${base}.md` : `${base}.trait.md`
+        }
         const target = path.join(root, file)
         const text = yield* pipe(
           {
@@ -99,7 +125,7 @@ export const evolve = Effect.fn("Traits.evolve")(
         const staged = path.join(staging, "replacement")
         yield* fs.writeFileString(staged, text)
         if (existing !== undefined) {
-          const stat = yield* fs.stat(target)
+          const stat = yield* fs.stat(path.join(root, existing.path))
           yield* fs.chmod(staged, stat.mode)
         }
         return { file, target, staged, content: text }
@@ -123,7 +149,8 @@ export const evolve = Effect.fn("Traits.evolve")(
         Exit.isFailure(exit) ? fs.remove(target).pipe(Effect.orDie) : Effect.void
       )
     }
-    const visible = new Set((yield* WorkspaceFiles.list).traitFiles)
+    const updated = yield* WorkspaceFiles.list
+    const visible = new Set(updated.traitFiles)
     for (const { file } of replacements) {
       if (!visible.has(file))
         return yield* EvolutionError.make({ message: `Replacement is ignored or excluded: ${file}.` })

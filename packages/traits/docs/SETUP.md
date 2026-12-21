@@ -14,11 +14,9 @@ When you are the one following this page:
 
 - Work at the root of the Git repository, with the project's own package manager
   and its conventions for where dependencies go.
-- Follow [A new project](#a-new-project), or
-  [Coming from an earlier release](#coming-from-an-earlier-release) when the
-  project has a `traits.ts` or traits whose frontmatter has `requirement` or
-  `applicability`. For an existing `traits.json` project, check whether you need
-  to [reset the assessment store](#reset-the-assessment-store).
+- Follow [A new project](#a-new-project) for a first installation. For any
+  existing installation, including projects with `traits.json`, follow
+  [Coming from an earlier release](#coming-from-an-earlier-release).
 - Ask the user for whatever you cannot determine, such as which model to use.
   Never ask for the value of a credential, print one, or commit one: say which
   variables are needed and where they go.
@@ -54,9 +52,10 @@ When you are the one following this page:
    ```
 
    The schema that `$schema` names describes every other setting, all of them
-   optional. If your traits use [preludes](preludes.md), set `agent` in
-   `traits.json` to an installed preset such as `"claude"` or `"codex"`, or
-   configure a custom command.
+   optional. For automatic trait proposals or [preludes](preludes.md), set
+   `agent` in `traits.json` to an installed preset such as `"claude"` or
+   `"codex"`, or configure a custom command. The agent needs read access. Agent
+   usage is billed separately from the decision model allowance.
 
 3. Give Traits the credentials of that provider.
 
@@ -77,9 +76,16 @@ When you are the one following this page:
 
 ## Coming from an earlier release
 
-If the project already uses `traits.json` and the current trait format, skip the
-configuration changes below. Follow
-[Reset the assessment store](#reset-the-assessment-store).
+Check scripts and hooks for `traits precommit`. Integrity checks now run as part
+of `traits evaluate`, which may also incur charges. Confirm that cost with the
+user before adding evaluation to a hook.
+
+If the project already uses `traits.json`, validate it against the installed
+`traits.schema.json`. Preserve a numeric `threshold` by using it for both
+cutoffs, for example `0.6` becomes `[0.6, 0.6]`. Leave an omitted threshold
+unset. If the traits already use `assertion`, continue with
+[Check the local databases](#check-the-local-databases). Otherwise start at step
+4 below.
 
 Earlier releases were configured by a `traits.ts` module, kept traits with
 `requirement` and `applicability` in their frontmatter, and were started with
@@ -147,17 +153,89 @@ first four steps are done.
      `.claude/skills/traits`. It tells an agent to call `derive_trait` and
      `check_traits`, which no longer exist.
 
-6. Check whether you need to
-   [reset the assessment store](#reset-the-assessment-store), then restart the
+6. [Check the local databases](#check-the-local-databases), then restart the
    server.
 
-### Reset the assessment store
+### Check the local databases
 
-Traits now saves the three original model probabilities for each segment. If the
-`segments` table in a checkout's root `traits.sqlite` stores `applicability` and
-`adherence` instead, reset that store before evaluating. A missing database or
-one with `compliantProbability`, `violationProbability` and
-`notApplicableProbability` needs no reset.
+Traits initializes an empty database. The setup agent handles changes to
+existing schemas before starting the new version.
+
+Stop Traits CLI and MCP processes in all worktrees. Check the main checkout
+first, then each linked worktree. Skip missing or empty `traits.sqlite` files.
+Inspect each existing database with `sqlite3 -readonly traits.sqlite '.schema'`.
+
+- If `segments` stores `applicability` and `adherence`, follow
+  [Reset the assessment store](#reset-the-assessment-store) below. A fresh store
+  includes the current allowance schema.
+- If `segments` has `compliantProbability`, `violationProbability` and
+  `notApplicableProbability`, keep the store. Check
+  `PRAGMA table_info(allowances);`. The current table has `id`, nullable integer
+  `nanodollars`, a non-null `paused` flag, `unpriced` and `updated`. If it
+  already matches, skip the allowance table migration.
+
+Check `PRAGMA table_info(usage);` independently. If `acknowledged` is missing,
+save a verified SQLite backup outside the repository and run the following. All
+existing missing prices remain unacknowledged.
+
+```sql
+BEGIN IMMEDIATE;
+ALTER TABLE usage ADD COLUMN acknowledged INTEGER NOT NULL DEFAULT 0;
+PRAGMA integrity_check;
+```
+
+Verify the usage totals against the backup and check that integrity returned
+`ok`. Run `COMMIT;` on success or `ROLLBACK;` on a mismatch.
+
+For a USD table missing only the policy column, save a verified SQLite `.backup`
+outside the repository. Run the following in one connection.
+
+```sql
+BEGIN IMMEDIATE;
+ALTER TABLE allowances ADD COLUMN unpriced TEXT NOT NULL DEFAULT 'block';
+PRAGMA integrity_check;
+```
+
+Verify that the limit, pause state and usage match the backup, the policy is
+`block` and the integrity check returned `ok`. Run `COMMIT;` on success or
+`ROLLBACK;` on a mismatch. Restart all clients.
+
+For a token-based table, first save a verified SQLite `.backup` outside the
+repository. Record the allowance row, pause state and usage totals. Preserve the
+existing `usage.cost` nanodollars and `usage.unpriced` counts. Never convert a
+token count into dollars using a guessed price.
+
+1. Preserve null (unset), `-1` (unlimited) and `0` (blocked). If an older build
+   stored unlimited as zero, keep it blocked unless the user explicitly confirms
+   unlimited. For a positive token limit ask for a new USD limit. Leave the
+   limit unset if the user has not chosen one. Check CI inputs and scripts for
+   old token amounts, including bare integers, before running them.
+2. In one SQLite connection start `BEGIN IMMEDIATE;`. For a nullable `tokens`
+   column and a `paused` flag, run the following. If the flag is named
+   `declined`, rename it to `paused` first.
+
+   ```sql
+   UPDATE allowances SET tokens = NULL WHERE tokens > 0;
+   ALTER TABLE allowances RENAME COLUMN tokens TO nanodollars;
+   ALTER TABLE allowances ADD COLUMN unpriced TEXT NOT NULL DEFAULT 'block';
+   PRAGMA integrity_check;
+   ```
+
+   For an older non-null `tokens` column, create a replacement table with the
+   current schema inside the transaction. Copy the ID and timestamp, carrying
+   over only the sentinel values above. Preserve any refusal from
+   `allowance_declines` as `paused = 1`, including a refusal before first
+   funding. Keep usage, assessments and dismissals intact. If the schema is
+   unfamiliar, stop and ask the user.
+
+3. If the user selected a USD amount, write the exact integer number of
+   nanodollars (one dollar is 1,000,000,000) without changing the pause flag.
+   Check the allowance row and usage totals against the backup and confirm
+   `PRAGMA integrity_check;` returns `ok`. Commit only after verification. Roll
+   back on mismatch. Restart all clients with the updated version and confirm
+   the result with `npx traits allowance status`.
+
+### Reset the assessment store
 
 1. Stop Traits CLI and MCP processes in all worktrees. Record the shared
    allowance before resetting the main checkout. A reset clears local
@@ -327,27 +405,41 @@ added to the project for that harness works there too.
 
 Ask your agent to evaluate the project's traits. It calls the server's
 `evaluate` tool. Cached checks need no allowance. If the checkout has no
-allowance yet, the first prelude or model request asks how many tokens the
-decision model may consume in any seven days. It is saved for later sessions. If
-the week's allowance runs out, you can raise it to continue or decline to keep
-the results so far.
+allowance yet, the first prelude or model request asks how much the decision
+model may spend in USD in any seven days. It is saved for later sessions. If the
+week's allowance runs out, you can raise it to continue or decline to keep the
+results so far.
 
-Declining pauses automatic prompts until you resume Traits or the MCP server
-restarts. Cached results remain available, and unfunded checks appear as
-incomplete. To resume, ask your agent to “resume Traits.” It calls
-`setAllowance`, which reopens the form if funding is needed. You choose the
-amount. If tokens are already available, the tool simply re-enables automatic
-prompts. You can also set a weekly limit directly with
-`npx traits allowance set --tokens 2m` (choose your own amount). The next
-evaluation uses any available tokens, including tokens freed as older usage
-falls outside the seven-day window.
+Declining either form hides `evaluate` and `reflect` across worktrees and server
+restarts. Traits remembers the choice in the main checkout's `traits.sqlite`.
+Usage and the existing weekly limit are preserved. Cancelling the form without
+making a choice pauses prompting only in that server session.
 
-- **The agent has no `evaluate` tool.** The harness did not start the server.
-  Look at its list of MCP servers for an error, and run `npx traits mcp` in the
-  project yourself. It should wait for input without printing anything.
+Ask your agent to “resume Traits.” The `setAllowance` tool remains available. It
+asks for a limit if funding is needed. If funds have become available, it
+resumes evaluation and reflection without raising the limit. You can also run
+`npx traits allowance set --usd 2.50` with your preferred limit. Run
+`npx traits allowance status` to check the `paused` flag.
+
+- **The agent has no `evaluate` tool.** If `setAllowance` is listed, ask to
+  resume Traits. Refresh the tool list or reconnect if your client still shows
+  the old list. If no Traits tools appear, check the harness's server logs.
 - **The agent reports that Traits cannot run.** Check the reported configuration
   or credential error. Restart the server after changing `.env`.
-- **The allowance prompt failed.** Check that your harness supports MCP form
-  elicitation, or set the allowance using the CLI.
+- **The weekly cost is incomplete.** Check `spend.unpricedRequests` in
+  `npx traits allowance status`. A provider omitted a price. The default policy
+  blocks further requests under a finite limit until missing prices expire or
+  are acknowledged. If the user explicitly accepts that charges may exceed the
+  limit, use `npx traits allowance clear-unpriced` for current requests only or
+  `npx traits allowance set --unpriced warn` for future requests too. Prompt via
+  `setAllowance` with `configureUnpriced: true`. Restore blocking with
+  `--unpriced block`. Never infer consent from an ordinary request to resume
+  Traits.
+- **Forms fail or disappear.** Set `"elicitation": "client"` in `traits.json` to
+  have the agent ask about allowances and trait adoption directly. The default
+  `"auto"` delegates only when forms are unsupported. An explicit decline or
+  cancellation ends the request. For a delegated allowance prompt, the agent
+  submits your answer with the one-use request ID to `setAllowance`. If another
+  worktree changes the limit, ask to resume Traits for a fresh prompt.
 - **The agent says a later release of Traits is out.** Update the package, then
   restart the server. Checks keep working in the meantime.

@@ -1,7 +1,7 @@
 import { Effect, pipe, Schema as S } from "effect"
 import { Digest as CryptoDigest } from "effect/crypto"
 
-import * as JsonString from "./JsonString.ts"
+import * as JsonString from "../util/JsonString.ts"
 
 export type Digest = typeof Digest.Type
 export const Digest = S.String.check(
@@ -9,7 +9,7 @@ export const Digest = S.String.check(
     message: "Expected a SHA-256 digest as 64 lowercase hexadecimal characters."
   })
 )
-  .pipe(S.brand("traits/util/Digest"))
+  .pipe(S.brand("traits/schema/Digest"))
   .annotate({
     description: "The SHA-256 digest of a value's canonical JSON, as 64 lowercase hexadecimal characters."
   })

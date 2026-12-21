@@ -6,7 +6,6 @@ import { Array, Effect, FileSystem, Path, Stream, String } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { TestClock } from "effect/testing"
 
-import { AllowanceLimit } from "../Allowance/index.ts"
 import * as Database from "../Database/index.ts"
 import { T } from "../Tables/index.ts"
 import * as TempRepo from "./TempRepo.ts"
@@ -48,7 +47,7 @@ layer(NodeServices.layer)("the GitHub Action's evaluate script", (it) => {
                 CI: "true",
                 DO_NOT_TRACK: "1",
                 OPENAI_API_KEY: "test",
-                ALLOWANCE: "2m",
+                ALLOWANCE: "2",
                 CONFIRM: "false",
                 AGENT_MODEL: "",
                 CACHE: "true",
@@ -112,7 +111,7 @@ layer(NodeServices.layer)("the GitHub Action's evaluate script", (it) => {
         // A checkout database takes precedence, even when a different cache was restored.
         yield* TestDatabase.seed([]).pipe(Effect.provide(TestDatabase.layerAt(repo)))
         yield* Database.Database.use((db) =>
-          db.insert(T.allowances).values({ id: 1, tokens: AllowanceLimit.make(7), updated: 0 })
+          db.insert(T.allowances).values({ id: 1, nanodollars: 7_000_000_000, updated: 0 })
         ).pipe(Effect.provide(TestDatabase.layerAt(repo)))
         const local = yield* evaluate(true, { AGENT_MODEL: "example/model", OPENROUTER_API_KEY: "test" })
         assert.deepEqual<unknown>(local, { exitCode: 1, requests: 1, reported: "changed=true\n" })
@@ -122,10 +121,10 @@ layer(NodeServices.layer)("the GitHub Action's evaluate script", (it) => {
         const localState = yield* Database.Database.use((db) =>
           Effect.gen(function* () {
             const [saved] = yield* db.select().from(T.allowances)
-            return [saved?.tokens, yield* db.$count(T.usage)]
+            return [saved?.nanodollars, yield* db.$count(T.usage)]
           })
         ).pipe(Effect.provide(TestDatabase.layerAt(repo)))
-        assert.deepEqual(localState, [7, 0])
+        assert.deepEqual(localState, [7_000_000_000, 0])
       }).pipe(TestClock.withLive),
     120_000
   )

@@ -7,11 +7,13 @@ import { Digest as CryptoDigest } from "effect/crypto"
 import * as Trait from "../Trait/index.ts"
 import * as TempRepo from "./TempRepo.ts"
 
-const collect = (root: string) =>
-  Effect.gen(function* () {
+const collect = Effect.fn("TraitResolverTest.collect")(
+  function* (_root: string) {
     const resolver = yield* Trait.TraitResolver
     return yield* resolver.traits
-  }).pipe(Effect.provide(Trait.layerFromFs.pipe(Layer.provide(TempRepo.layer(root)))))
+  },
+  (effect, root) => Effect.provide(effect, Trait.layerFromFs.pipe(Layer.provide(TempRepo.layer(root))))
+)
 
 const trait = (name: string, body = "") => `---\nname: ${name}\npurpose: Example\n---\n${body}`
 
@@ -24,17 +26,19 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitRes
         ".agents/traits/b.md": trait("b"),
         "packages/core/team-traits/c.md": trait("c"),
         "packages/core/src/d.trait.md": trait("d"),
-        "traits/nested/skipped.md": "Not a trait.",
+        "traits/std/nested/e.md": trait("e"),
+        "traits/project/f.md": trait("f"),
+        "packages/traits/docs/skipped.md": "Not a trait.",
         "docs/skipped.md": "Not a trait.",
         "node_modules/dep/traits/skipped.md": "Not a trait."
       })
       const resolved = yield* collect(root)
       assert.deepEqual(
         Array.map(resolved, ({ content }) => content.name),
-        Array.map(["b", "d", "c", "a"], (name) => Trait.TraitName.make(name))
+        Array.map(["b", "d", "c", "a", "f", "e"], (name) => Trait.TraitName.make(name))
       )
       const b = resolved.at(0)
-      const a = resolved.at(-1)
+      const a = resolved.at(3)
       assert.strictEqual(a?.content.body, "Body text.")
       assert.strictEqual(a?.file.path, "traits/a.md")
       const reformatted = yield* Trait.resolve({ path: "traits/a.md", content: trait("a", "Body text.") })

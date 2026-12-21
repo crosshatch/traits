@@ -74,6 +74,10 @@ layer(services)("Telemetry", (it) => {
           Effect.withSpan("Use", {
             attributes: {
               path: "private",
+              "traits.reflect.insight": "private",
+              "traits.reflect.label": "derive",
+              "traits.reflect.derive_probability": 0.64,
+              "traits.reflect.decision": "skip",
               "traits.unlisted": "private",
               "traits.stop_reason": "pass_limit",
               "decisions.cost": 0.25,
@@ -111,6 +115,9 @@ layer(services)("Telemetry", (it) => {
       assert.include(bodies[0], "pass_limit")
       assert.include(bodies[0], "traits.fix.pass")
       assert.include(bodies[0], "decisions.cost")
+      assert.include(bodies[0], "traits.reflect.label")
+      assert.include(bodies[0], "traits.reflect.derive_probability")
+      assert.include(bodies[0], "traits.reflect.decision")
       assert.notInclude(bodies[0], "private")
 
       yield* use({ DO_NOT_TRACK: "1" })

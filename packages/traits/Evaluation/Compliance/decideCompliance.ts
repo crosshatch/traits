@@ -37,7 +37,7 @@ export const decideCompliance = Effect.fn("Evaluation.decideCompliance")(functio
     return {
       id,
       path: segment.input.path,
-      ...(location !== undefined && { location }),
+      ...(location && { location }),
       text: Segment.content(segment)
     }
   })
@@ -48,20 +48,17 @@ export const decideCompliance = Effect.fn("Evaluation.decideCompliance")(functio
       Array.flatMap(sources, ({ id }) =>
         Array.map(
           pack.traits,
-          (prepared) =>
-            [ComplianceDecision.key(id, prepared.trait.name), ComplianceDecision.make(prepared, id)] as const
+          (prepared, index) => [ComplianceDecision.key(id, index), ComplianceDecision.make(prepared, id)] as const
         )
       )
     )
   }).pipe(trackPack(pack), collectBatches)
-  const answer: Answer = {
+  return {
     outcomes: Array.map(sources, ({ id }) =>
-      Record.fromIterableWith(pack.traits, ({ trait }) => [
-        trait.name,
-        outcomes[ComplianceDecision.key(id, trait.name)]
-      ])
+      Record.fromEntries(
+        Array.map(pack.traits, ({ trait }, index) => [trait.name, outcomes[ComplianceDecision.key(id, index)]] as const)
+      )
     ),
     spend
-  }
-  return answer
+  } satisfies Answer
 })

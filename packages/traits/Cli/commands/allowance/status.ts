@@ -9,6 +9,7 @@ export const status = Command.make(
   {},
   Effect.fnUntraced(function* () {
     const allowance = yield* AllowanceStore.AllowanceStore
-    yield* allowance.status.pipe(Effect.flatMap(JsonString.stringifyUnknownEffect), Effect.flatMap(Console.log))
+    const status = yield* allowance.status
+    yield* JsonString.stringifyUnknownEffect({ currency: "USD", ...status }).pipe(Effect.flatMap(Console.log))
   })
-).pipe(Command.withShortDescription("Print the weekly limit and what the last seven days consumed, as JSON."))
+).pipe(Command.withShortDescription("Print the weekly USD limit and what the last seven days consumed, as JSON."))

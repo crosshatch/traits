@@ -7,13 +7,13 @@ import { Digest as CryptoDigest } from "effect/crypto"
 import * as Assessment from "../Assessment/index.ts"
 import * as AssessmentStore from "../AssessmentStore.ts"
 import { Database } from "../Database/index.ts"
+import * as Digest from "../schema/Digest.ts"
 import { Reason } from "../schema/Reason.ts"
 import { Threshold, defaultThreshold as threshold } from "../schema/Threshold.ts"
 import { WorkspacePath } from "../schema/WorkspacePath.ts"
 import { T } from "../Tables/index.ts"
 import * as Trait from "../Trait/index.ts"
 import { DecisionModelFromString } from "../TraitsConfig/ModelConfig.ts"
-import * as Digest from "../util/Digest.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 import { testScores } from "./TestScores.ts"
 import * as TestTrait from "./TestTrait.ts"
@@ -55,12 +55,21 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         const store = yield* AssessmentStore.AssessmentStore
         const empty = yield* store.lookup(target, threshold, [example])
         assert.isUndefined(empty(example))
+        const [document, excerpt] = fail.segments
+        assert.isDefined(excerpt)
+        yield* store.record(target, [{ resolved: example, segments: [excerpt], complete: true }])
+        const missing = yield* store.lookup(target, threshold, [example], [undefined])
+        assert.isUndefined(missing(example))
         yield* store.record(target, [
-          { resolved: example, ...fail, complete: true },
+          { resolved: example, segments: [document], complete: true },
           { resolved: dynamic, ...fail, complete: true }
         ])
         const saved = yield* store.lookup(target, threshold, [example])
         assert.deepEqual(saved(example), { assessment: fail, complete: true })
+        const whole = yield* store.lookup(target, threshold, [example], [undefined])
+        assert.deepEqual(whole(example), { assessment: { segments: [document] }, complete: true })
+        const ranged = yield* store.lookup(target, threshold, [example], [excerpt.location])
+        assert.deepEqual(ranged(example), { assessment: { segments: [excerpt] }, complete: true })
         const changedFile = yield* store.lookup({ ...target, file: { path, digest: changed } }, threshold, [example])
         assert.isUndefined(changedFile(example))
         const revisedTrait = yield* store.lookup(target, threshold, [revised])

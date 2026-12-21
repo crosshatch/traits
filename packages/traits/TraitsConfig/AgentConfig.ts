@@ -18,19 +18,22 @@ const CustomAgent = S.Struct({
         "Shared arguments followed by the arguments for the requested permission. The prompt goes to standard input unless a standalone {prompt} argument takes its place."
     })
     .pipe(S.withDecodingDefaultKey(Effect.succeed([]))),
-  /** Maximum duration of one agent invocation, e.g. "10 minutes". Omit for no timeout. */
+  /** Maximum duration of one agent invocation, e.g. "10 minutes". No timeout applies when omitted. */
   timeout: S.DurationFromString.check(S.makeFilter(Duration.isPositive, { message: "Expected a positive duration." }))
-    .annotateKey({ description: 'Maximum duration of one agent invocation, e.g. "10 minutes". Omit for no timeout.' })
+    .annotateKey({
+      description: 'Maximum duration of one agent invocation, e.g. "10 minutes". No timeout applies when omitted.'
+    })
     .pipe(S.optionalKey),
   read: S.Array(S.String)
     .annotateKey({
       description:
-        "Arguments for gathering context, confirming violations and proposing trait refinements without editing files. Omit to use only the shared arguments."
+        "Arguments for gathering context, confirming violations and proposing trait refinements without editing files. Only shared arguments apply when omitted."
     })
     .pipe(S.withDecodingDefaultKey(Effect.succeed([]))),
   edit: S.Array(S.String)
     .annotateKey({
-      description: "Arguments for fixing violations. Use [] if the shared arguments suffice. Omit to disable editing."
+      description:
+        "Arguments for fixing violations. An empty array uses only shared arguments. Omission disables editing."
     })
     .pipe(S.optionalKey)
 }).annotate({

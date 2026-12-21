@@ -44,7 +44,7 @@ export const pinDismissal = (
 ): PinnedAssessment<Dismissal> => ({
   file,
   trait,
-  value: { ...(location !== undefined && { location }), reason }
+  value: { ...(location && { location }), reason }
 })
 
 /** Skip ineligible IDs unless the caller needs to distinguish them from expired IDs. */

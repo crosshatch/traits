@@ -1,12 +1,14 @@
-import { integer, sqliteTable } from "drizzle-orm/sqlite-core"
+import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
-import type { AllowanceLimit } from "../Allowance/index.ts"
+import { UnpricedPolicy } from "../Allowance/index.ts"
 
 /** The one row holds the allowance of this checkout. */
 export type allowances = typeof allowances
 export const allowances = sqliteTable("allowances", {
   id: integer().primaryKey(),
-  /** The tokens the decision model may consume in any seven days. */
-  tokens: integer().$type<AllowanceLimit>().notNull(),
+  /** Null means unset. Zero blocks spending and -1 removes the limit. */
+  nanodollars: integer(),
+  unpriced: text({ enum: UnpricedPolicy.literals }).notNull().default("block"),
+  paused: integer({ mode: "boolean" }).notNull().default(false),
   updated: integer().notNull()
 })

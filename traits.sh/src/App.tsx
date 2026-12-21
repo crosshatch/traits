@@ -274,16 +274,14 @@ export const App = () => {
                 <div className="instrument-copy">
                   <span className="instrument-number">01 / Remember</span>
                   <h3>
-                    <code>traits.derive</code>
+                    <code>traits.reflect</code>
                   </h3>
                   <p>
-                    Compare a proposed trait with the collection. A distinct trait can be saved, a covered one reuses
-                    what you have, and a clearer version can replace the trait it clarifies. Conflicts go back to you to
-                    resolve.
+                    Screen feedback for reusable conventions. When the decision model is confident, a read-only agent
+                    drafts a trait for you to review.
                   </p>
                   <p className="small-note">
-                    Nothing is saved without your approval: each proposal appears in a form to save or skip, with room
-                    to ask for changes.
+                    You decide whether to adopt each proposal. Only approved traits are passed to the evolve tool.
                   </p>
                 </div>
                 <img

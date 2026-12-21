@@ -1,8 +1,8 @@
 import { Effect, Schema as S } from "effect"
 import { Tool, Toolkit } from "effect/ai"
 
-import { Findings } from "./Findings.ts"
-import * as Snapshot from "./Snapshot.ts"
+import { Findings } from "../Review/Findings.ts"
+import * as Snapshot from "../Review/Snapshot.ts"
 
 export const InspectResult = S.Struct({
   snapshot: Snapshot.Snapshot.pipe(S.optionalKey)

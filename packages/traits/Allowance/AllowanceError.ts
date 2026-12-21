@@ -4,7 +4,9 @@ import { CliError } from "effect/cli"
 
 export const AllowanceErrorReason = S.TaggedUnion({
   NotSet: {},
+  MissingSetting: {},
   Exhausted: {},
+  Unpriced: {},
   TooLarge: {},
   PromptFailed: { cause: McpSchema.ElicitationDeclined }
 })
@@ -18,9 +20,12 @@ export class AllowanceError extends S.TaggedError<AllowanceError>()("AllowanceEr
 
   override get message() {
     return AllowanceErrorReason.match(this.reason, {
+      MissingSetting: () => "Specify --usd, --unpriced, or both.",
       NotSet: () =>
-        "No decision model allowance is set for this checkout. Pass --allowance with a weekly token count, such as --allowance 2m.",
+        "No decision model allowance is set for this checkout. Pass --allowance with a weekly USD amount, such as --allowance 2.50.",
       Exhausted: () => "The decision model allowance was exhausted.",
+      Unpriced: () =>
+        "The provider omitted a request cost in the last seven days. Further requests are blocked because the USD balance is unknown. Check traits allowance status. Use traits allowance clear-unpriced to acknowledge current missing prices once, or --unpriced warn for future requests too. In MCP use setAllowance with configureUnpriced: true. Actual charges may then exceed the limit.",
       TooLarge: () => "The allowance is too large.",
       PromptFailed: () =>
         "The MCP client could not display or complete the allowance prompt. Check that it supports form elicitation."

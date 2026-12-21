@@ -29,7 +29,7 @@ export const violations = (report: Report | undefined) =>
               id: verdict.id,
               dismissible: verdict.dismissible,
               trait,
-              ...(location !== undefined && { location }),
+              ...(location && { location }),
               adherence,
               threshold
             }

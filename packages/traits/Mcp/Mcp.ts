@@ -1,42 +1,84 @@
 import { Effect, Layer, Semaphore } from "effect"
 import { type McpSchema, McpServer, type Tool, Toolkit } from "effect/ai"
 
+import { AllowanceStore } from "../AllowanceStore/index.ts"
+import * as Findings from "../Review/Findings.ts"
+import { TraitsSession } from "../TraitsSession.ts"
 import * as ContextUtil from "../util/ContextUtil.ts"
 import * as AllowancePrompts from "./AllowancePrompts.ts"
 import * as Dismiss from "./Dismiss.ts"
 import * as Evaluate from "./Evaluate.ts"
 import * as Evolve from "./Evolve.ts"
-import * as Findings from "./Findings.ts"
 import * as Inspect from "./Inspect.ts"
+import * as ProposeTrait from "./ProposeTrait.ts"
+import * as Reflect from "./Reflect.ts"
 import * as SetAllowance from "./SetAllowance.ts"
+import { toolVisibility } from "./toolVisibility.ts"
+
+const toolkit = Toolkit.merge(
+  Evaluate.toolkit,
+  Inspect.toolkit,
+  Dismiss.toolkit,
+  Evolve.toolkit,
+  Reflect.toolkit,
+  ProposeTrait.toolkit,
+  SetAllowance.toolkit
+)
 
 type Services = Exclude<
-  Tool.Requirements<
-    | typeof Evaluate.Evaluate
-    | typeof Inspect.Inspect
-    | typeof Dismiss.Dismiss
-    | typeof Evolve.Evolve
-    | typeof SetAllowance.SetAllowance
-  >,
+  Tool.Requirements<(typeof toolkit.tools)[keyof typeof toolkit.tools]>,
   McpSchema.McpServerClient
 >
 
-export const layer = McpServer.toolkit(
-  Toolkit.merge(Evaluate.toolkit, Inspect.toolkit, Dismiss.toolkit, Evolve.toolkit, SetAllowance.toolkit)
-).pipe(
-  Layer.provide(
-    McpServer.middleware<{ readonly provides: Services }>()(
-      Effect.gen(function* () {
-        // Finding IDs refer to the latest evaluation, so a dismissal never runs beside one.
-        const lock = yield* Semaphore.make(1)
-        const context = yield* ContextUtil.pick(...Evaluate.services, ...Dismiss.services, ...Evolve.services)
-        return (effect) => lock.withPermit(Effect.provide(effect, context))
-      })
-    ).layer
-  ),
-  Layer.provide(
-    Layer.mergeAll(Evaluate.layer, Inspect.layer, Dismiss.layer, Evolve.layer, SetAllowance.layer).pipe(
-      Layer.provide([Findings.layer, AllowancePrompts.layer])
+const requests = McpServer.middleware<{ readonly provides: Services }>()(
+  Effect.gen(function* () {
+    // Finding IDs refer to the latest evaluation, so a dismissal never runs beside one.
+    const lock = yield* Semaphore.make(1)
+    const context = yield* ContextUtil.pick(
+      ...Evaluate.dependencies,
+      ...Dismiss.dependencies,
+      ...Evolve.dependencies,
+      ...Reflect.dependencies
     )
-  )
+    return (effect, { method }) => {
+      const run = Effect.provide(effect, context)
+      return method === "tools/call" ? lock.withPermit(run) : run
+    }
+  })
+)
+
+export const layer = toolkit.pipe(
+  McpServer.toolkit,
+  Layer.provide(
+    Layer.unwrap(
+      Effect.gen(function* () {
+        const { availability } = yield* AllowancePrompts.AllowancePrompts
+        const { changes } = yield* AllowanceStore
+        const { inherited } = yield* TraitsSession
+        return toolVisibility(
+          toolkit,
+          availability,
+          {
+            evaluate: (state) => state !== "paused",
+            proposeTrait: () => !inherited,
+            reflect: (state) => !inherited && state === "active"
+          },
+          changes
+        )
+      })
+    )
+  ),
+  Layer.provide(requests.layer),
+  Layer.provide(
+    Layer.mergeAll(
+      Evaluate.layer,
+      Inspect.layer,
+      Dismiss.layer,
+      Evolve.layer,
+      Reflect.layer,
+      ProposeTrait.layer,
+      SetAllowance.layer
+    ).pipe(Layer.provide(Findings.layer))
+  ),
+  Layer.provide(AllowancePrompts.layer)
 )

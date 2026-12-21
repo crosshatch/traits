@@ -1,5 +1,5 @@
-import { Array, Effect, Record, type Schema as S, Stream } from "effect"
-import { type AiError, Decision, DecisionModel } from "effect/ai"
+import { Array, Effect, pipe, Record, type Schema as S, SchemaIssue, Stream } from "effect"
+import { AiError, Decision, DecisionModel } from "effect/ai"
 
 import * as DecisionSpend from "../Allowance/DecisionSpend.ts"
 import type { AllowanceError } from "../Allowance/index.ts"
@@ -28,6 +28,15 @@ interface Batch<D extends Decisions> {
   readonly outcomes: Readonly<Record<string, Decision.Outcome<D[string]>>>
   readonly spend: DecisionSpend.DecisionSpend
 }
+
+const invalidSpend = (method: "fromResponse" | "add") => (issue: SchemaIssue.Issue) =>
+  AiError.make({
+    module: "DecisionSpend",
+    method,
+    reason: AiError.InvalidResponseError.make({
+      description: pipe(issue, SchemaIssue.makeFormatterDefault())
+    })
+  })
 
 /** Emit each funded request as it completes, including the halves of a rejected request. */
 export const streamBatches = <Input extends S.Constraint, D extends Decisions, E = never>(
@@ -81,7 +90,7 @@ export const streamBatches = <Input extends S.Constraint, D extends Decisions, E
         const response = yield* model.decideSettled(Decision.make({ input: options.input, decisions }), {
           input: options.value
         })
-        const spend = DecisionSpend.fromResponse(response)
+        const spend = yield* DecisionSpend.fromResponse(response).pipe(Effect.mapError(invalidSpend("fromResponse")))
         yield* allowance.record(spend)
         return { outcomes: response.outcomes, spend }
       }).pipe(
@@ -106,12 +115,16 @@ export const collectBatches = Effect.fn("Decision.decideBatched")(function* <D e
   const answered = yield* Stream.runCollect(batches)
   const entries = Array.flatMap(answered, (part) => Record.toEntries(part.outcomes))
   const outcomes = Record.fromEntries(entries) as Decision.Outcomes<D>
-  const spend = Array.reduce(answered, DecisionSpend.empty, (total, part) => DecisionSpend.add(total, part.spend))
+  const spend = yield* Effect.reduce(
+    answered,
+    () => DecisionSpend.DecisionSpend.make({}),
+    (total, part) => DecisionSpend.add(total, part.spend)
+  ).pipe(Effect.mapError(invalidSpend("add")))
   yield* Effect.annotateCurrentSpan({
     [TelemetryConstants.DecisionsCount]: Record.size(outcomes),
     [TelemetryConstants.DecisionsRequests]: spend.requests,
-    [TelemetryConstants.DecisionsInputTokens]: spend.inputTokens,
-    [TelemetryConstants.DecisionsOutputTokens]: spend.outputTokens,
+    [TelemetryConstants.DecisionsInputTokens]: spend.tokens.input,
+    [TelemetryConstants.DecisionsOutputTokens]: spend.tokens.output,
     [TelemetryConstants.DecisionsUnpricedRequests]: spend.unpricedRequests,
     [TelemetryConstants.DecisionsCost]: spend.cost
   })

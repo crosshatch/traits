@@ -2,10 +2,11 @@ import { Record, Schema as S } from "effect"
 import { Decision } from "effect/ai"
 
 import { Probability } from "../../schema/Probability.ts"
-import { TraitCriteria, type TraitName } from "../../Trait/Trait.ts"
+import { TraitCriteria } from "../../Trait/Trait.ts"
 import type { PreparedTrait } from "../PreparedTrait.ts"
 
-export const key = (id: number, name: TraitName) => `${id}:${name}` as const
+/** Pack-local indices keep provider question IDs short regardless of trait name length. */
+export const key = (source: number, trait: number) => `s${source}_t${trait}` as const
 
 const criteria = {
   compliant: "The subject is present in the target excerpt and it meets the assertion.",

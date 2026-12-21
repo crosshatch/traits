@@ -9,6 +9,7 @@ import { Evaluation } from "../EvaluationResult/Evaluation.ts"
 import * as Report from "../Report/index.ts"
 import { DismissalExtractionErrorReason } from "../Review/DismissalExtractionError.ts"
 import * as Review from "../Review/index.ts"
+import { Usd, type UsdLimit } from "../schema/Usd.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as TempAllowance from "./TempAllowance.ts"
 import { testScores } from "./TestScores.ts"
@@ -48,7 +49,7 @@ const findings = Effect.gen(function* () {
   return (count: number) =>
     Report.indexFindings({ ...report, findings: Array.take(report.findings, count) }, evaluation)
 })
-const noExtraction = (amount?: number) =>
+const noExtraction = (amount?: UsdLimit) =>
   Layer.merge(
     TempAllowance.layer(amount),
     Layer.effect(
@@ -90,14 +91,14 @@ describe("dismissal extraction", () => {
           assert.strictEqual(error.reason.description, reason.description)
         }
       }
-    }).pipe(Effect.provide([TempAllowance.layer(1_000_000), config]))
+    }).pipe(Effect.provide([TempAllowance.layer(Usd.make(10)), config]))
   )
 
   it.effect("skips extraction without eligible findings", () =>
     Effect.gen(function* () {
       const skipped = yield* Review.dismissalsFromReply(new Map(), "#1 is a false positive.")
       assert.isEmpty(skipped)
-    }).pipe(Effect.provide([noExtraction(1), config]))
+    }).pipe(Effect.provide([noExtraction(Usd.make(1)), config]))
   )
 
   it.effect("rejects oversized requests before calling the model", () =>
@@ -112,7 +113,7 @@ describe("dismissal extraction", () => {
         _tag: "DismissalExtractionError",
         reason: DismissalExtractionErrorReason.cases.ReplyTooLarge.make({})
       })
-    }).pipe(Effect.provide([noExtraction(1), config]))
+    }).pipe(Effect.provide([noExtraction(Usd.make(1)), config]))
   )
 
   it.effect("leaves findings unchanged when extraction has no allowance", () =>
@@ -149,6 +150,7 @@ describe("dismissal extraction", () => {
                 }
               }
             },
+            metadata: { openrouter: { cost: 1 } },
             usage: { inputTokens: 10, outputTokens: 2 }
           })
         }
@@ -171,7 +173,7 @@ describe("dismissal extraction", () => {
         assert.isEmpty(skipped)
       }
       assert.deepInclude(requests, { line1: reason, line2: "#1 Keep open." })
-    }).pipe(Effect.provide([TempAllowance.layer(1_000_000), config]))
+    }).pipe(Effect.provide([TempAllowance.layer(Usd.make(10)), config]))
   )
 
   it.effect("rejects reused evidence and leaves uncertain findings alone", () =>
@@ -191,6 +193,7 @@ describe("dismissal extraction", () => {
                 decide: () =>
                   Effect.succeed({
                     answers: { finding1: answer(1), finding2: answer(probability) },
+                    metadata: { openrouter: { cost: 1 } },
                     usage: { inputTokens: 10, outputTokens: 2 }
                   })
               })
@@ -205,6 +208,6 @@ describe("dismissal extraction", () => {
       const uncertain = yield* review(0.5)
       assert.lengthOf(uncertain, 1)
       assert.strictEqual(uncertain[0]?.dismissal.file.path, "file.ts")
-    }).pipe(Effect.provide([TempAllowance.layer(1_000_000), config]))
+    }).pipe(Effect.provide([TempAllowance.layer(Usd.make(10)), config]))
   )
 })

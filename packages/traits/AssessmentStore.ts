@@ -6,6 +6,7 @@ import type { Dismissal } from "./Assessment/Dismissal.ts"
 import { type SegmentAssessment, violates } from "./Assessment/SegmentAssessment.ts"
 import * as Database from "./Database/index.ts"
 import type { FilePin, ResolvedFile } from "./Input/index.ts"
+import * as PositionRange from "./schema/PositionRange.ts"
 import type { Threshold } from "./schema/Threshold.ts"
 import { T } from "./Tables/index.ts"
 import * as SegmentRow from "./Tables/SegmentRow.ts"
@@ -43,7 +44,8 @@ export class AssessmentStore extends Context.Service<
     readonly lookup: (
       target: AssessmentTarget,
       threshold: Threshold,
-      traits: ReadonlyArray<ResolvedFile<Trait>>
+      traits: ReadonlyArray<ResolvedFile<Trait>>,
+      locations?: ReadonlyArray<PositionRange.PositionRange | undefined>
     ) => Effect.Effect<(resolved: ResolvedFile<Trait>) => SavedAssessment | undefined, Database.DatabaseError>
     /** Saves newly assessed segments of a file, replacing whatever was saved at the same locations. */
     readonly record: (
@@ -111,7 +113,12 @@ export const layer = Effect.gen(function* () {
     })
 
   return AssessmentStore.of({
-    lookup: Effect.fn("AssessmentStore.lookup")(function* ({ model, file: { path, digest } }, threshold, traits) {
+    lookup: Effect.fn("AssessmentStore.lookup")(function* (
+      { model, file: { path, digest } },
+      threshold,
+      traits,
+      locations
+    ) {
       const pins = Array.flatMap(traits, ({ file, content }) =>
         content.prelude === undefined ? [[file.path, file.digest]] : []
       )
@@ -132,9 +139,14 @@ export const layer = Effect.gen(function* () {
         if (content.prelude !== undefined) return undefined
         const row = Array.findFirst(rows, (row) => row.traitPath === file.path && row.traitDigest === file.digest)
         if (Option.isNone(row)) return undefined
-        const segments = readSegments(row.value.segments, threshold)
-        if (segments === undefined) return undefined
-        return { complete: row.value.complete, assessment: { segments } }
+        const saved = readSegments(row.value.segments, threshold)
+        if (saved === undefined) return undefined
+        if (locations === undefined) return { complete: row.value.complete, assessment: { segments: saved } }
+        const segments = Array.filter(saved, (segment) =>
+          Array.some(locations, (location) => PositionRange.equivalence(location, segment.location))
+        )
+        if (!Array.isArrayNonEmpty(segments)) return undefined
+        return { complete: row.value.complete && segments.length === locations.length, assessment: { segments } }
       }
     }),
     record: Effect.fn("AssessmentStore.record")(function* ({ model, file: { path, digest } }, updates) {

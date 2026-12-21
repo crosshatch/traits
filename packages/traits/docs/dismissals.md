@@ -134,10 +134,10 @@ completed assessments without preludes have `dismissible: true`. The agent can
 still fix other violations. Confirmation skips the agent when there are no
 eligible findings.
 
-The fix summary tracks accepted dismissals by original finding ID.
-Other findings match by path, trait, and exact source range. A
-shifted range can appear as one fixed finding and one new finding. A finding
-that disappears during an incomplete check counts as unverified.
+The fix summary tracks accepted dismissals by original finding ID. Other
+findings match by path, trait, and exact source range. A shifted range can
+appear as one fixed finding and one new finding. A finding that disappears
+during an incomplete check counts as unverified.
 
 ## How Traits reads agent output
 
@@ -214,16 +214,25 @@ makes no model call.
 }
 ```
 
-The response lists `accepted` and `rejected` IDs. When any ID is rejected,
-`rejectionReasons` maps it to a reason such as `Duplicate`, `UnknownOrExpired`,
-`Changed`, `Unreadable`, or `NoLongerApplicable`. Check file access for
-`Unreadable`. Other valid entries in the batch still apply.
+The response lists accepted IDs and pairs each rejected ID with its reason.
+Valid entries still apply when others are rejected.
 
-Every violation receives a unique ID within the MCP session. Submitting an ID
-with `dismissible: false` returns `NotDismissible`. Each ID expires when its
-dismissal is accepted or the next evaluation succeeds. A failed evaluation
-leaves the previous IDs available. You can retry a rejected ID after correcting
-the problem, as long as the file and trait still match the original finding.
+```json
+{ "accepted": [5], "rejected": [{ "id": 2, "reason": "Stale" }] }
+```
+
+- `Stale` means the ID is unknown, expired or no longer matches a current
+  violation. Evaluate again and review the latest findings.
+- `Duplicate` means the same ID appeared more than once. Submit it once.
+- `NotDismissible` means the finding cannot be dismissed. Skip it.
+- `Unreadable` means the file could not be read. Resolve file access before
+  evaluating again.
+
+Every violation receives a unique ID within the MCP session. Each ID expires
+when its dismissal is accepted or the next evaluation succeeds. A failed
+evaluation leaves the previous IDs available. You can retry a rejected ID after
+correcting the problem, as long as the file and trait still match the original
+finding.
 
 ## Saved dismissals
 

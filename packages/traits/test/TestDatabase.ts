@@ -1,5 +1,5 @@
 import { NodeServices } from "@effect/platform-node"
-import { Array, Effect, FileSystem, Layer, Schema as S } from "effect"
+import { Array, Effect, FileSystem, Layer, pipe, Schema as S } from "effect"
 
 import * as Assessment from "../Assessment/index.ts"
 import * as AssessmentStore from "../AssessmentStore.ts"
@@ -50,14 +50,15 @@ export const assessments = Database.Database.use((db) =>
       Effect.flatMap(
         Effect.forEach(
           Effect.fnUntraced(function* ({ segments, complete, by, ...row }) {
-            const model: string = yield* S.encodeEffect(DecisionModelFromString)(by)
+            const model: string = yield* pipe(by, S.encodeEffect(DecisionModelFromString))
             return {
               ...row,
               model,
               ...(!complete && { complete }),
               assessment: {
-                segments: yield* S.encodeUnknownEffect(S.Array(Assessment.SegmentAssessment))(
-                  Array.map(segments, SegmentRow.toAssessment)
+                segments: yield* pipe(
+                  Array.map(segments, SegmentRow.toAssessment),
+                  S.encodeUnknownEffect(S.Array(Assessment.SegmentAssessment))
                 )
               }
             } satisfies Saved
@@ -70,26 +71,24 @@ export const assessments = Database.Database.use((db) =>
 )
 
 /** Replaces every saved assessment. */
-export const seed = (rows: ReadonlyArray<Saved>) =>
-  Database.Database.use((db) =>
-    Effect.gen(function* () {
-      yield* db.delete(T.models)
-      for (const { assessment, model, ...row } of rows) {
-        const segments = yield* S.decodeEffect(S.Array(Assessment.SegmentAssessment))(assessment.segments)
-        const by = yield* S.decodeUnknownEffect(DecisionModelFromString)(model)
-        const [of] = yield* db
-          .insert(T.models)
-          .values(by)
-          .onConflictDoUpdate({ target: [T.models.provider, T.models.model], set: by })
-          .returning()
-        if (of === undefined) continue
-        const [saved] = yield* db
-          .insert(T.assessments)
-          .values({ complete: true, ...row, model: of.id })
-          .returning()
-        if (saved === undefined || segments.length === 0) continue
-        const rows = Array.map(segments, SegmentRow.fromAssessment)
-        yield* db.insert(T.segments).values(Array.map(rows, (row) => ({ assessment: saved.id, ...row })))
-      }
-    }).pipe(Effect.orDie)
-  )
+export const seed = Effect.fn("TestDatabase.seed")(function* (rows: ReadonlyArray<Saved>) {
+  const db = yield* Database.Database
+  yield* db.delete(T.models)
+  for (const { assessment, model, ...row } of rows) {
+    const segments = yield* pipe(assessment.segments, S.decodeEffect(S.Array(Assessment.SegmentAssessment)))
+    const by = yield* pipe(model, S.decodeUnknownEffect(DecisionModelFromString))
+    const [of] = yield* db
+      .insert(T.models)
+      .values(by)
+      .onConflictDoUpdate({ target: [T.models.provider, T.models.model], set: by })
+      .returning()
+    if (of === undefined) continue
+    const [saved] = yield* db
+      .insert(T.assessments)
+      .values({ complete: true, ...row, model: of.id })
+      .returning()
+    if (saved === undefined || segments.length === 0) continue
+    const rows = Array.map(segments, SegmentRow.fromAssessment)
+    yield* db.insert(T.segments).values(Array.map(rows, (row) => ({ assessment: saved.id, ...row })))
+  }
+}, Effect.orDie)

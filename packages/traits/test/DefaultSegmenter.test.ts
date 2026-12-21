@@ -65,6 +65,27 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
     })
   )
 
+  it.effect("keeps a trait together up to the budget and falls back to Markdown boundaries above it", () =>
+    Effect.gen(function* () {
+      const content = "---\nname: example\n---\nRule.\n\n```diff\n-old\n+new\n```"
+      for (const path of ["traits/std/rule.md", "pkg/team.traits/rule.md", "src/a.ts.trait.md"]) {
+        const input = { path, content }
+        const parts = (maxTokens: number) =>
+          collect(input).pipe(
+            Effect.provideService(TokenCounter, characterCounter),
+            Effect.provideService(SegmentationPolicy, { maxTokens, overlapTokens: 0 })
+          )
+        const whole = yield* parts(content.length)
+        assert.deepEqual(whole, [{ input }])
+        const split = yield* parts(content.length - 1)
+        assertRanges(split, input, [
+          [1, 5],
+          [6, 9]
+        ])
+      }
+    })
+  )
+
   it.effect("omits locations and offsets for whole files", () =>
     Effect.gen(function* () {
       for (const input of [

@@ -10,6 +10,7 @@ export const DatabaseErrorReason = S.TaggedUnion({
   NotRegularFile: { path: S.String },
   FileSystem: { cause: S.Union([S.instanceOf(PlatformError.PlatformError), S.instanceOf(PlatformError.BadArgument)]) },
   SchemaInitialization: { cause: S.Unknown },
+  InvalidData: { cause: S.instanceOf(S.SchemaError) },
   Query: { cause: S.Union([SqlError, EffectDrizzleQueryError]) }
 })
 

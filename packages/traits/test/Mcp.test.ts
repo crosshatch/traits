@@ -11,14 +11,18 @@ import {
   Option,
   Path,
   pipe,
+  Queue,
   Record,
   Runtime,
   Schema as S,
   String
 } from "effect"
-import { McpProtocol, McpSchema, McpTest } from "effect/ai"
+import { McpProtocol, McpSchema, McpServer, McpTest, Tool, Toolkit } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
+import { TestClock } from "effect/testing"
 
+import { Agent } from "../Agent/Agent.ts"
+import { DecisionSpend } from "../Allowance/DecisionSpend.ts"
 import * as Allowance from "../Allowance/index.ts"
 import * as AllowanceStore from "../AllowanceStore/index.ts"
 import * as IncompleteAssessmentReason from "../Assessment/IncompleteAssessmentReason.ts"
@@ -28,17 +32,25 @@ import { Evaluation } from "../EvaluationResult/Evaluation.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as GitRun from "../Git/GitRun.ts"
 import * as AllowancePrompts from "../Mcp/AllowancePrompts.ts"
-import * as Findings from "../Mcp/Findings.ts"
+import * as Elicitation from "../Mcp/Elicitation.ts"
+import * as TraitAdoption from "../Mcp/Elicitations/TraitAdoption.ts"
 import * as Mcp from "../Mcp/index.ts"
+import { toolVisibility } from "../Mcp/toolVisibility.ts"
 import PackageJson from "../package.json" with { type: "json" }
 import * as ProjectLock from "../ProjectLock/index.ts"
 import * as Report from "../Report/index.ts"
+import * as Findings from "../Review/Findings.ts"
+import * as Hash from "../schema/Digest.ts"
 import { Reason } from "../schema/Reason.ts"
+import { TokenCount } from "../schema/TokenCount.ts"
+import { Usd, Unlimited } from "../schema/Usd.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
+import { TraitDraft } from "../Trait/index.ts"
+import { derive, InvalidProposalError } from "../Traits/index.ts"
 import * as TraitsJournal from "../TraitsJournal/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 import * as UpdateNotice from "../UpdateNotice.ts"
-import * as Hash from "../util/Digest.ts"
+import * as JsonString from "../util/JsonString.ts"
 import * as Registry from "./Registry.ts"
 import * as TempAllowance from "./TempAllowance.ts"
 import * as TempRepo from "./TempRepo.ts"
@@ -91,11 +103,11 @@ const setup = Effect.fnUntraced(function* (
 
 const promptSession = AllowancePrompts.AllowancePrompts.pipe(Effect.provide(AllowancePrompts.layer))
 
-const allowanceClient = (elicit: McpSchema.McpReverseClient["elicit"]) => {
+const formClient = (elicit: McpSchema.McpReverseClient["elicit"], clientId = 1) => {
   const clientInfo = McpSchema.Implementation.make({ name: "test", version: "1" })
   const capabilities = McpSchema.ClientCapabilities.make({ elicitation: { form: {} } })
   return Layer.succeed(McpSchema.McpServerClient, {
-    clientId: 1,
+    clientId,
     protocolVersion: "2025-11-25",
     clientCapabilities: capabilities,
     clientInfo,
@@ -109,6 +121,541 @@ const allowanceClient = (elicit: McpSchema.McpReverseClient["elicit"]) => {
 }
 
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (it) => {
+  it("limits each tool to its declared failure types", () => {
+    const funding = Allowance.AllowanceError.make({ reason: Allowance.AllowanceErrorReason.cases.Exhausted.make({}) })
+    for (const tool of [Mcp.Reflect.Reflect, Mcp.Evaluate.Evaluate, Mcp.SetAllowance.SetAllowance]) {
+      const accepts = S.is(tool.failureSchema)
+      assert.isTrue(accepts(funding))
+      assert.isFalse(accepts(new Error("unexpected")))
+    }
+    for (const tool of [Mcp.Dismiss.Dismiss, Mcp.Evolve.Evolve, Mcp.Inspect.Inspect]) {
+      const accepts = S.is(tool.failureSchema)
+      assert.isFalse(accepts(funding))
+      assert.isFalse(accepts(new Error("unexpected")))
+    }
+  })
+
+  it.effect("reports missing configuration as a reflection tool error", () =>
+    Effect.gen(function* () {
+      const { client, services, root, path } = yield* setup()
+      const allowance = Context.get(services, AllowanceStore.AllowanceStore)
+      yield* allowance.set(undefined, Usd.make(100))
+      const result = yield* client.callTool({ name: "reflect", arguments: { insight: "Use JSDoc for public types." } })
+      assert.isTrue(result.isError)
+      const [message] = result.content
+      assert.include(message?.type === "text" ? message.text : "", path.join(root, "traits.json"))
+    })
+  )
+
+  it.effect("refreshes an idle registry when another worktree funds or pauses the shared allowance", () =>
+    Effect.gen(function* () {
+      const { root, client, fs } = yield* setup()
+      const linked = yield* fs.makeTempDirectoryScoped()
+      const writer = yield* Layer.build(
+        AllowanceStore.layer.pipe(
+          Layer.provide(TraitsSession.layer),
+          Layer.provide(TestDatabase.layerAt(linked)),
+          Layer.provide(Layer.succeed(GitRoot, { root: linked, main: root }))
+        )
+      )
+      const allowance = Context.get(writer, AllowanceStore.AllowanceStore)
+      const names = client.listTools().pipe(Effect.map(({ tools }) => Array.map(tools, ({ name }) => name)))
+      const initial = yield* names
+      assert.notInclude(initial, "reflect")
+      yield* Queue.clear(client.notifications)
+      const limit = Usd.make(100)
+      yield* allowance.set(undefined, limit)
+      const funded = yield* Queue.take(client.notifications)
+      assert.strictEqual(funded.method, "notifications/tools/list_changed")
+      const active = yield* names
+      assert.include(active, "reflect")
+      yield* allowance.pause(limit)
+      const paused = yield* Queue.take(client.notifications)
+      assert.strictEqual(paused.method, "notifications/tools/list_changed")
+      const hidden = yield* names
+      assert.notInclude(hidden, "evaluate")
+      assert.notInclude(hidden, "reflect")
+    }).pipe(TestClock.withLive)
+  )
+
+  it.effect("only announces changes to the visible tool set", () =>
+    Effect.gen(function* () {
+      let remaining = 2
+      const toolkit = Toolkit.make(Tool.make("consume", { success: S.Int }), Tool.make("status", { success: S.Int }))
+      const state = Effect.sync(() => remaining)
+      const server = McpServer.toolkit(toolkit).pipe(
+        Layer.provide(toolVisibility(toolkit, state, { consume: (count) => count > 0 })),
+        Layer.provide(
+          toolkit.toLayer({
+            consume: () => Effect.sync(() => --remaining),
+            status: () => state
+          })
+        )
+      )
+      const client = yield* McpTest.makeClient(server, { protocols: [McpProtocol.v2025_11_25] })
+      const names = client.listTools().pipe(Effect.map(({ tools }) => Array.map(tools, ({ name }) => name)))
+      const consume = client.callTool({ name: "consume", arguments: {} })
+      const initial = yield* names
+      assert.deepEqual(initial, ["consume", "status"])
+      yield* Queue.clear(client.notifications)
+      yield* consume
+      const unchanged = yield* Queue.clear(client.notifications)
+      assert.isEmpty(unchanged)
+      yield* consume
+      const changed = yield* Queue.clear(client.notifications)
+      assert.deepEqual(
+        Array.map(changed, ({ method }) => method),
+        ["notifications/tools/list_changed"]
+      )
+      const visible = yield* names
+      assert.deepEqual(visible, ["status"])
+      const stale = yield* Effect.flip(consume)
+      assert.include(stale.message, "not found")
+      assert.strictEqual(remaining, 0)
+    })
+  )
+
+  it.effect("hides paid tools when allowance reads fail and reports the error on explicit resume", () =>
+    Effect.gen(function* () {
+      const { client, services, root } = yield* setup()
+      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
+      const db = Context.get(services, Database.Database)
+      yield* db.$client.unsafe("ALTER TABLE allowances RENAME TO unavailable")
+      const { tools } = yield* client.listTools()
+      assert.deepEqual(
+        Array.map(tools, ({ name }) => name),
+        ["inspect", "dismiss", "evolve", "proposeTrait", "setAllowance"]
+      )
+      const result = yield* client.callTool({ name: "setAllowance", arguments: {} })
+      assert.isTrue(result.isError)
+      const [message] = result.content
+      assert.include(message?.type === "text" ? message.text : "", "no such table: allowances")
+    })
+  )
+
+  it.effect("hides paid tools after a decline, blocks stale calls and advertises them again on resume", () =>
+    Effect.gen(function* () {
+      const { client, services, root } = yield* setup()
+      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
+      const allowance = Context.get(services, AllowanceStore.AllowanceStore)
+      yield* allowance.pause(undefined)
+      const names = client.listTools().pipe(Effect.map(({ tools }) => Array.map(tools, ({ name }) => name)))
+      const paused = yield* names
+      assert.deepEqual(paused, ["inspect", "dismiss", "evolve", "proposeTrait", "setAllowance"])
+      const stale = yield* Effect.flip(client.callTool({ name: "evaluate", arguments: {} }))
+      assert.include(stale.message, "not found")
+      yield* Queue.takeAll(client.notifications)
+      yield* allowance.set(undefined, Usd.make(100))
+      const resumed = yield* client.callTool({ name: "setAllowance", arguments: {} })
+      assert.isNotTrue(resumed.isError)
+      const change = yield* Queue.take(client.notifications)
+      assert.strictEqual(change.method, "notifications/tools/list_changed")
+      const active = yield* names
+      assert.include(active, "evaluate")
+      assert.include(active, "reflect")
+      assert.notInclude(active, "derive")
+    })
+  )
+
+  it.effect("resumes a paused checkout with available funds without increasing the limit", () =>
+    Effect.gen(function* () {
+      const allowance = yield* AllowanceStore.AllowanceStore
+      yield* allowance.pause(Usd.make(100))
+      const session = yield* promptSession
+      const client = formClient(() => Effect.die("Unexpected prompt"))
+      const paused = yield* session.availability
+      assert.strictEqual(paused, "paused")
+      const resumed = yield* session.resume.pipe(Effect.provide(client))
+      assert.strictEqual(resumed._tag, "Available")
+      const balance = yield* allowance.status
+      assert.isFalse(balance.paused)
+      assert.strictEqual(balance.limit, 100)
+    }).pipe(Effect.provide(TempAllowance.layer(Usd.make(100))))
+  )
+
+  it.effect("binds delegated allowance answers to the requesting client and the displayed limit", () =>
+    Effect.gen(function* () {
+      const session = yield* promptSession
+      const allowance = yield* AllowanceStore.AllowanceStore
+      const request = yield* session.resume
+      if (request._tag !== "InputRequired") return yield* Effect.die("Expected a delegated question")
+      const repeated = yield* session.resume
+      assert.deepEqual(repeated, request)
+      const answer = { requestId: request.requestId, value: Unlimited } as const
+      const other = formClient(() => Effect.die("Unexpected prompt"), 2)
+      const foreign = yield* session.submit(answer).pipe(Effect.provide(other), Effect.flip)
+      assert.strictEqual(foreign._tag, "AllowanceChangedError")
+      const pending = yield* session.pending
+      assert.deepEqual(pending, request)
+      yield* allowance.set(undefined, Usd.make(100))
+      const stale = yield* Effect.flip(session.submit(answer))
+      assert.strictEqual(stale._tag, "AllowanceChangedError")
+      const unchanged = yield* allowance.status
+      assert.strictEqual(unchanged.limit, 100)
+      const consumed = yield* session.pending
+      assert.isUndefined(consumed)
+    }).pipe(
+      Effect.provide([
+        TempAllowance.layer(),
+        TempRepo.layer("/", { elicitation: "client" }),
+        formClient(() => Effect.die("Unexpected native prompt"))
+      ])
+    )
+  )
+
+  it.effect("applies delegated cancellation, decline and explicit resumption through setAllowance", () =>
+    Effect.gen(function* () {
+      const { root, client, services } = yield* setup()
+      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"},"elicitation":"client"}')
+      const allowance = Context.get(services, AllowanceStore.AllowanceStore)
+      const answer = Effect.fnUntraced(function* (value: "cancel" | "decline" | -1) {
+        const question = yield* client.callTool({ name: "setAllowance", arguments: {} })
+        const { status } = yield* pipe(
+          question.structuredContent,
+          S.decodeUnknownEffect(Mcp.SetAllowance.SetAllowance.successSchema)
+        )
+        if (status._tag !== "InputRequired") return yield* Effect.die("Expected a delegated question")
+        const result = yield* client.callTool({
+          name: "setAllowance",
+          arguments: { answer: { requestId: status.requestId, value } }
+        })
+        return result.structuredContent
+      })
+      const cancelled = yield* answer("cancel")
+      assert.deepEqual(cancelled, { status: AllowancePrompts.AllowanceOutcome.cases.Cancelled.make({}) })
+      const afterCancel = yield* allowance.status
+      assert.isFalse(afterCancel.paused)
+      const declined = yield* answer("decline")
+      assert.deepEqual(declined, { status: AllowancePrompts.AllowanceOutcome.cases.Declined.make({}) })
+      const afterDecline = yield* allowance.status
+      assert.isTrue(afterDecline.paused)
+      const resumed = yield* answer(-1)
+      assert.deepEqual(resumed, { status: AllowancePrompts.AllowanceOutcome.cases.Available.make({}) })
+      const afterResume = yield* allowance.status
+      assert.strictEqual(afterResume.limit, -1)
+    })
+  )
+
+  it.effect("cancellation pauses this session without persisting a refusal", () =>
+    Effect.gen(function* () {
+      const client = formClient(() => Effect.succeed(McpSchema.ElicitDeclineResult.make({ action: "cancel" })))
+      const session = yield* promptSession
+      const result = yield* session.resume.pipe(Effect.provide(client))
+      assert.strictEqual(result._tag, "Cancelled")
+      const paused = yield* session.availability
+      assert.strictEqual(paused, "paused")
+      const silent = formClient(() => Effect.die("Unexpected automatic prompt after cancellation"))
+      const blocked = yield* session.ensureAvailable.pipe(Effect.provide(silent), Effect.flip)
+      assert.strictEqual(blocked.reason._tag, "Exhausted")
+      const next = yield* promptSession
+      const fresh = yield* next.availability
+      assert.strictEqual(fresh, "prompt")
+    }).pipe(Effect.provide(TempAllowance.layer()))
+  )
+
+  it.effect("hides reflection in funded child agents even for cached tool calls", () =>
+    Effect.gen(function* () {
+      const { services } = yield* setup()
+      yield* Context.get(services, AllowanceStore.AllowanceStore).set(undefined, Usd.make(100))
+      const client = yield* McpTest.makeClient(Mcp.layer, { protocols: [McpProtocol.v2025_11_25] }).pipe(
+        Effect.provide(Context.add(services, TraitsSession.TraitsSession, { id: "parent", inherited: true }))
+      )
+      const { tools } = yield* client.listTools()
+      const names = Array.map(tools, ({ name }) => name)
+      assert.include(names, "evaluate")
+      assert.notInclude(names, "reflect")
+      assert.notInclude(names, "proposeTrait")
+      const error = yield* Effect.flip(client.callTool({ name: "reflect", arguments: { insight: "Use Match." } }))
+      assert.include(error.message, "not found")
+    })
+  )
+
+  it.effect("delegates forms with nested fields before sending a native prompt", () =>
+    Effect.gen(function* () {
+      const result = yield* Elicitation.make({
+        message: "Choose a project.",
+        schema: S.Struct({ project: S.Struct({ name: S.String }) }),
+        instructions: "Ask for the project name."
+      }).pipe(Effect.provide(formClient(() => Effect.die("Unexpected native prompt"))))
+      if (result.action !== "client") return assert.fail("Expected client delegation")
+      assert.include(result.instructions, "Choose a project.")
+      assert.include(result.instructions, "Ask for the project name.")
+    })
+  )
+
+  it.effect("returns the exact evolution only when the user checks Adopt and accepts", () =>
+    Effect.gen(function* () {
+      const candidate = {
+        name: "document-types",
+        directory: "traits",
+        path: ["**/*.ts", "**/*.tsx"],
+        content: "type ",
+        subject: "Public types",
+        assertion: "Document exported types.",
+        purpose: "Explain types on hover.",
+        prelude: "List exports.",
+        body: "Exclude generated types."
+      }
+      const trait = yield* pipe(candidate, S.decodeUnknownEffect(TraitDraft))
+      const propose = (elicit: McpSchema.McpReverseClient["elicit"]) =>
+        TraitAdoption.propose(trait).pipe(Effect.provide(formClient(elicit)))
+      const review = yield* propose(() => Effect.die("Unexpected native prompt")).pipe(
+        Effect.provide(TempRepo.layer("/", { elicitation: "client" }))
+      )
+      assert.strictEqual(review.status, "review")
+      assert.include(review.instructions, "native interactive question")
+      assert.include(review.instructions, candidate.assertion)
+      assert.include(review.instructions, "explicit approval")
+      const malformed = yield* propose(() =>
+        Effect.succeed(McpSchema.ElicitAcceptResult.make({ action: "accept", content: {} }))
+      )
+      assert.strictEqual(malformed.status, "failed")
+      assert.notProperty(malformed, "evolution")
+      const approved = yield* propose((request) => {
+        for (const value of Array.flatMap(Record.values(candidate), (value) => Array.ensure(value)))
+          assert.include(request.message, value)
+        if (!("requestedSchema" in request)) return Effect.die("Expected form elicitation")
+        assert.deepEqual(request.requestedSchema.required, ["adopt"])
+        assert.strictEqual(request.requestedSchema.properties.adopt?.default, false)
+        return Effect.succeed(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { adopt: true } }))
+      })
+      assert.strictEqual(approved.status, "approved")
+      assert.include(approved.instructions, "Call evolve")
+      assert.deepEqual<unknown>(approved.evolution, { before: [], after: [candidate], reason: candidate.purpose })
+      for (const reply of [
+        McpSchema.ElicitDeclineResult.make({ action: "decline" }),
+        McpSchema.ElicitDeclineResult.make({ action: "cancel" }),
+        McpSchema.ElicitAcceptResult.make({ action: "accept", content: { adopt: false } })
+      ]) {
+        const result = yield* propose(() => Effect.succeed(reply))
+        assert.strictEqual(result.status, "dismissed")
+        assert.notProperty(result, "evolution")
+      }
+      const failed = yield* propose(
+        () =>
+          new McpSchema.McpReverseOperationError({
+            operation: "elicitation/create",
+            cause: new Error("Connection lost")
+          })
+      )
+      assert.strictEqual(failed.status, "failed")
+      assert.notProperty(failed, "evolution")
+    })
+  )
+
+  it.effect("rejects malformed candidates before asking for approval", () =>
+    Effect.gen(function* () {
+      for (const reply of [
+        "not JSON",
+        "{}",
+        '{"name":"a","purpose":"Test"}',
+        '{"name":"a","purpose":"Test","directory":"traits","unexpected":true}',
+        '{"name":"a","purpose":"Test","directory":"unknown"}',
+        '{"name":"a","purpose":"Test","directory":".git/project.traits"}',
+        '{"name":"a","purpose":"Test","directory":"../outside.traits"}'
+      ]) {
+        const error = yield* derive("Use Match.", []).pipe(
+          Effect.provideService(Agent, {
+            run: ({ permission }) => {
+              assert.strictEqual(permission, "read")
+              return Effect.succeed(reply)
+            }
+          }),
+          Effect.flip
+        )
+        assert.instanceOf(error, InvalidProposalError)
+        assert.instanceOf(error.cause, S.SchemaError)
+        assert.isTrue(S.is(Mcp.Reflect.Reflect.failureSchema)(error))
+      }
+    })
+  )
+
+  it.effect("presents only the reviewed draft without rescreening or rerunning the agent", () =>
+    Effect.gen(function* () {
+      let requests = 0
+      const { client, root, services, journal, fs, path } = yield* setup(
+        Registry.layer(() => {
+          requests++
+          const probability = [0.65, 0.649, 0.1][requests - 1]!
+          return Response.json({
+            model: "gpt",
+            answers: [
+              {
+                name: "convention",
+                type: "choice",
+                choice: probability > 0.5 ? "derive" : "skip",
+                confidence: Math.max(probability, 1 - probability),
+                probabilities: [
+                  { value: "derive", probability },
+                  { value: "skip", probability: 1 - probability }
+                ]
+              }
+            ],
+            usage: {
+              input_tokens: 30,
+              input_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 },
+              output_tokens: 2,
+              output_tokens_details: { reasoning_tokens: 0 },
+              total_tokens: 32
+            }
+          })
+        })
+      )
+      const candidate = {
+        name: "document-types",
+        directory: "traits",
+        purpose: "Help readers.",
+        assertion: "Document type aliases."
+      }
+      yield* TempRepo.write(
+        root,
+        "traits.json",
+        '{"models":{"decision":"openai/gpt"},"agent":{"command":"node","read":["draft.cjs"]}}'
+      )
+      const encoded = yield* JsonString.stringifyUnknownEffect(candidate)
+      const draft = String.stripMargin(`
+      | const fs = require("node:fs")
+      | fs.writeFileSync("prompt", fs.readFileSync(0), { flag: "wx" })
+      | console.log(JSON.stringify(${encoded}))
+      `)
+      yield* TempRepo.write(root, "draft.cjs", draft)
+      const instructions = yield* Mcp.instructions.pipe(Effect.provide(services))
+      assert.include(instructions, "Call reflect once")
+      assert.include(instructions, "Skip replies that only accept or decline a pending trait proposal")
+      const reflect = (insight: string) => client.callTool({ name: "reflect", arguments: { insight } })
+      const feedback = "The user asked for JSDoc on type aliases so hover shows domain documentation."
+      const unfunded = yield* Effect.flip(reflect(feedback))
+      assert.include(unfunded.message, "not found")
+      assert.strictEqual(requests, 0)
+      const allowance = Context.get(services, AllowanceStore.AllowanceStore)
+      yield* allowance.set(undefined, Unlimited)
+      const proposal = yield* reflect(feedback)
+      const result = yield* pipe(proposal.structuredContent, S.decodeUnknownEffect(Mcp.Reflect.Reflect.successSchema))
+      assert.deepEqual<unknown>(result.draft, candidate)
+      assert.notProperty(result, "evolution")
+      assert.notProperty(result, "status")
+      assert.include(result.instructions ?? "", "original conversation")
+      assert.include(result.instructions ?? "", "proposeTrait")
+      const reviewed = { ...result.draft, assertion: "Document public type aliases." }
+      const response = yield* client.callTool({ name: "proposeTrait", arguments: reviewed })
+      const review = yield* pipe(
+        response.structuredContent,
+        S.decodeUnknownEffect(Mcp.ProposeTrait.ProposeTrait.successSchema)
+      )
+      assert.strictEqual(review.status, "review")
+      assert.include(review.instructions, reviewed.assertion)
+      assert.notInclude(review.instructions, candidate.assertion)
+      assert.include(review.instructions, "explicit approval")
+      assert.include(review.instructions, "Save in: traits/")
+      assert.deepEqual<unknown>(review.evolution, {
+        before: [],
+        after: [reviewed],
+        reason: candidate.purpose
+      })
+      assert.strictEqual(requests, 1)
+
+      const prompt = yield* fs.readFileString(path.join(root, "prompt"))
+      assert.include(prompt, feedback)
+      assert.include(prompt, 'Available directories: ["traits"]')
+      assert.include(prompt, "minimal, self-contained")
+      assert.include(prompt, "explicit limits")
+      assert.include(prompt, "repository conventions")
+      assert.notInclude(prompt, "traits/project")
+      assert.notInclude(prompt, "traits/std")
+      assert.include(prompt, "one fenced diff per comparison")
+      assert.include(prompt, '"assertion"')
+      const uncertain = yield* reflect("Maybe change this?")
+      assert.deepEqual(uncertain.structuredContent, {})
+      const routine = yield* reflect("The user asked for the status of a pull request.")
+      assert.deepEqual(routine.structuredContent, {})
+      yield* allowance.set(Unlimited, Usd.make(1))
+      const exhausted = yield* Effect.flip(reflect(feedback))
+      assert.include(exhausted.message, "not found")
+      assert.strictEqual(requests, 3)
+      const balance = yield* allowance.status
+      assert.strictEqual(balance.spend.unpricedRequests, 3)
+      const history = yield* journal.read
+      assert.strictEqual(history.evolutions.size, 0)
+    })
+  )
+
+  it.effect("distinguishes an unanswered reflection from a decision to skip", () =>
+    Effect.gen(function* () {
+      const { client, root, services } = yield* setup(
+        Registry.layer(() =>
+          Response.json({
+            model: "gpt",
+            answers: [],
+            usage: {
+              input_tokens: 20,
+              input_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 },
+              output_tokens: 0,
+              output_tokens_details: { reasoning_tokens: 0 },
+              total_tokens: 20
+            }
+          })
+        )
+      )
+      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
+      const allowance = Context.get(services, AllowanceStore.AllowanceStore)
+      yield* allowance.set(undefined, Usd.make(100))
+      const result = yield* client.callTool({
+        name: "reflect",
+        arguments: { insight: "Use JSDoc for type documentation." }
+      })
+      assert.deepEqual(result.structuredContent, { skipped: "unanswered" })
+      const balance = yield* allowance.status
+      assert.strictEqual(balance.spend.unpricedRequests, 1)
+      yield* allowance.configure(balance, "warn")
+      const warned = yield* client.callTool({
+        name: "reflect",
+        arguments: { insight: "Use JSDoc for type documentation." }
+      })
+      assert.deepEqual(warned.structuredContent, { skipped: "unanswered", warning: Allowance.unpricedWarning })
+    })
+  )
+
+  it.effect("evolves a metatrait and evaluates it only against selected trait definitions", () =>
+    Effect.gen(function* () {
+      const { root, client } = yield* setup()
+      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"},"include":["**/*.md"]}')
+      yield* TempRepo.write(root, "notes.md", "Check this.")
+      yield* TempRepo.write(root, "guide.trait.md", "---\nname: guide\npurpose: Check this.\n---\n")
+      const created = yield* client.callTool({
+        name: "evolve",
+        arguments: {
+          before: [],
+          after: [
+            {
+              name: "specific",
+              directory: "traits",
+              meta: true,
+              content: "Check this[.]",
+              assertion: "Give a specific example.",
+              purpose: "Make guidance actionable."
+            }
+          ],
+          reason: "Check examples in trait definitions."
+        }
+      })
+      assert.deepEqual(created.structuredContent, { before: [], after: ["traits/specific.md"] })
+      const evaluated = yield* client.callTool({ name: "evaluate", arguments: {} })
+      assert.isFalse(evaluated.isError === true)
+      const inspected = yield* client.callTool({ name: "inspect", arguments: { trait: "specific" } })
+      const { snapshot } = yield* pipe(inspected.structuredContent, S.decodeUnknownEffect(Mcp.Inspect.InspectResult))
+      assert.isDefined(snapshot)
+      assert.isTrue(snapshot.evaluationContext.traits[0]?.content.meta)
+      assert.deepEqual<unknown>(snapshot.excluded, [
+        { path: "notes.md", trait: "specific", by: "path" },
+        { path: "traits/specific.md", trait: "specific", by: "content" }
+      ])
+      assert.deepEqual(
+        Array.map(snapshot.report.incomplete, ({ path }) => path),
+        ["guide.trait.md", "traits/example.md"]
+      )
+    })
+  )
+
   it.effect("keeps retained paths and places new traits beside the first input across directories", () =>
     Effect.gen(function* () {
       const { fs, path, root, client } = yield* setup()
@@ -298,13 +845,165 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     })
   )
 
-  it.effect("creates and removes a standalone trait with an empty input or output list", () =>
+  it.effect("keeps the agent's selected collection through adoption and save without changing the path filter", () =>
+    Effect.gen(function* () {
+      const { fs, path, root, client } = yield* setup()
+      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
+      yield* TempRepo.write(root, "style.traits/layout.md", "---\nname: layout\npurpose: Clarity.\n---\n")
+      const candidate = { name: "spacing", path: "**/*.ts", purpose: "Readability.", directory: "style.traits" }
+      const reply = yield* JsonString.stringifyUnknownEffect(candidate)
+      const draft = yield* derive("Use spaces.", ["traits/example.md", "style.traits/layout.md"]).pipe(
+        Effect.provideService(Agent, { run: () => Effect.succeed(reply) })
+      )
+      const proposal = yield* TraitAdoption.propose(draft).pipe(
+        Effect.provide(
+          formClient(({ message }) => {
+            assert.include(message, "Save in: style.traits/")
+            return Effect.succeed(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { adopt: true } }))
+          })
+        )
+      )
+      assert.isDefined(proposal.evolution)
+      const saved = yield* client.callTool({ name: "evolve", arguments: proposal.evolution })
+      assert.deepEqual(saved.structuredContent, { before: [], after: ["style.traits/spacing.md"] })
+      const text = yield* fs.readFileString(path.join(root, "style.traits/spacing.md"))
+      assert.include(text, "**/*.ts")
+      assert.notInclude(text, "directory:")
+    })
+  )
+
+  it.effect("proposes a project collection without creating it until adoption", () =>
+    Effect.gen(function* () {
+      const { fs, path, root, client } = yield* setup()
+      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
+      yield* TempRepo.write(root, "traits/std/style.md", "---\nname: style\npurpose: Style.\n---\n")
+      const folder = path.join(root, "traits/project")
+      const candidate = { name: "accounting", purpose: "Preserve charges.", directory: "traits/project" }
+      const reply = yield* JsonString.stringifyUnknownEffect(candidate)
+      const draft = yield* derive("Preserve charges.", ["traits/std/style.md"]).pipe(
+        Effect.provideService(Agent, { run: () => Effect.succeed(reply) })
+      )
+      const proposal = yield* TraitAdoption.propose(draft).pipe(
+        Effect.provide(
+          formClient(({ message }) => {
+            assert.include(message, "traits/project/ (create if needed)")
+            return Effect.succeed(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { adopt: true } }))
+          })
+        )
+      )
+      const before = yield* fs.exists(folder)
+      assert.isFalse(before)
+      assert.isDefined(proposal.evolution)
+      const saved = yield* client.callTool({ name: "evolve", arguments: proposal.evolution })
+      assert.deepEqual(saved.structuredContent, { before: [], after: ["traits/project/accounting.md"] })
+      const next = yield* client.callTool({
+        name: "evolve",
+        arguments: {
+          before: [],
+          after: [
+            { name: "billing", purpose: "Billing.", directory: "traits/project" },
+            { name: "general", purpose: "Portable.", directory: "traits/std" }
+          ],
+          reason: "Add rules."
+        }
+      })
+      assert.deepEqual(next.structuredContent, {
+        before: [],
+        after: ["traits/project/billing.md", "traits/std/general.md"]
+      })
+    })
+  )
+
+  it.effect("rejects symlink parents and rolls back new excluded collections", () =>
+    Effect.gen(function* () {
+      const { fs, path, root, client } = yield* setup()
+      yield* TempRepo.write(
+        root,
+        "traits.json",
+        '{"models":{"decision":"openai/gpt"},"exclude":["ignored.traits","traits/ignored"]}'
+      )
+      const outside = yield* fs.makeTempDirectoryScoped()
+      yield* fs.symlink(outside, path.join(root, "linked"))
+      for (const directory of [
+        "linked/project.traits",
+        "ignored.traits",
+        ".git/project.traits",
+        "traits/ignored/nested"
+      ]) {
+        const result = yield* client.callTool({
+          name: "evolve",
+          arguments: {
+            before: [],
+            after: [{ name: "new", purpose: "New.", directory }],
+            reason: "Create."
+          }
+        })
+        assert.isTrue(result.isError)
+        const exists = yield* fs.exists(path.join(root, directory))
+        assert.isFalse(exists)
+      }
+      const parentExists = yield* fs.exists(path.join(root, "traits/ignored"))
+      assert.isFalse(parentExists)
+    })
+  )
+
+  it.effect("honors explicit placement independently of path filters and journals moves", () =>
+    Effect.gen(function* () {
+      const { fs, path, root, client, journal } = yield* setup()
+      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
+      yield* TempRepo.write(root, "pkg/local.traits/style.md", "---\nname: style\npurpose: Style.\n---\n")
+      yield* TempRepo.write(root, "pkg/sub/team.traits/example.md", "---\nname: deep\npurpose: Team.\n---\n")
+      const saved = yield* client.callTool({
+        name: "evolve",
+        arguments: {
+          before: [],
+          reason: "Create.",
+          after: [
+            { name: "global", purpose: "Shared.", directory: "traits" },
+            { name: "local", path: "pkg/sub/**/*.ts", purpose: "Local.", directory: "pkg/local.traits" },
+            { name: "nested", path: "pkg/sub/**/*.ts", purpose: "Nested.", directory: "pkg/sub/team.traits" },
+            { name: "short", meta: true, purpose: "Brief.", directory: "traits" }
+          ]
+        }
+      })
+      assert.deepEqual(saved.structuredContent, {
+        before: [],
+        after: ["traits/global.md", "pkg/local.traits/local.md", "pkg/sub/team.traits/nested.md", "traits/short.md"]
+      })
+      const move = (directory: string) =>
+        client.callTool({
+          name: "evolve",
+          arguments: {
+            before: ["global"],
+            reason: "Move.",
+            after: [{ name: "global", purpose: "Shared.", directory }]
+          }
+        })
+      const rejected = yield* move("pkg")
+      assert.isTrue(rejected.isError)
+      const moved = yield* move("pkg/local.traits")
+      assert.deepEqual(moved.structuredContent, { before: ["traits/global.md"], after: ["pkg/local.traits/global.md"] })
+      const exists = yield* fs.exists(path.join(root, "traits/global.md"))
+      assert.isFalse(exists)
+      const { evolutions } = yield* journal.read
+      const entries = Array.fromIterable(evolutions.values())
+      assert.strictEqual(entries[1]?.before[0]?.path, "traits/global.md")
+      assert.strictEqual(entries[1]?.after[0]?.path, "pkg/local.traits/global.md")
+    })
+  )
+
+  it.effect("requires an explicit destination even with one collection and accepts the root", () =>
     Effect.gen(function* () {
       const { fs, path, root, client, journal: store } = yield* setup()
       yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
-      const created = yield* client.callTool({
+      const missing = yield* client.callTool({
         name: "evolve",
         arguments: { reason: "Create.", before: [], after: [{ name: "new", purpose: "Guidance." }] }
+      })
+      assert.isTrue(missing.isError)
+      const created = yield* client.callTool({
+        name: "evolve",
+        arguments: { reason: "Create.", before: [], after: [{ name: "new", purpose: "Guidance.", directory: "." }] }
       })
       assert.deepEqual(created.structuredContent, { before: [], after: ["new.trait.md"] })
       const removed = yield* client.callTool({
@@ -326,28 +1025,58 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
 
   it.effect("leaves funding prompts to the parent of an inherited session", () =>
     Effect.gen(function* () {
-      const { ensureAvailable, request } = yield* promptSession.pipe(
+      const { ensureAvailable, resume } = yield* promptSession.pipe(
         Effect.provideService(TraitsSession.TraitsSession, { id: "parent-run", inherited: true })
       )
-      const client = allowanceClient(() => Effect.die("Unexpected funding prompt"))
+      const client = formClient(() => Effect.die("Unexpected funding prompt"))
       const error = yield* ensureAvailable.pipe(Effect.provide(client), Effect.flip)
       assert.instanceOf(error, Allowance.AllowanceError)
       assert.strictEqual(error.reason._tag, "Exhausted")
-      const status = yield* request.pipe(Effect.provide(client))
+      const status = yield* resume.pipe(Effect.provide(client))
       assert.strictEqual(status._tag, "Inherited")
     }).pipe(Effect.provide(TempAllowance.layer()))
   )
 
-  it.effect("prompts once for concurrent checks and respects a declined top-off until the server restarts", () =>
+  it.effect("allows funded inherited checks but leaves resumption to the parent", () =>
+    Effect.gen(function* () {
+      const session = yield* promptSession.pipe(
+        Effect.provideService(TraitsSession.TraitsSession, { id: "parent-run", inherited: true })
+      )
+      const client = formClient(() => Effect.die("Unexpected funding prompt"))
+      yield* session.ensureAvailable.pipe(Effect.provide(client))
+      const result = yield* session.resume.pipe(Effect.provide(client))
+      assert.strictEqual(result._tag, "Inherited")
+    }).pipe(Effect.provide(TempAllowance.layer(Usd.make(100))))
+  )
+
+  it.effect("serializes explicit resumption and automatic funding checks", () =>
     Effect.gen(function* () {
       let prompts = 0
-      const client = allowanceClient(() =>
+      const client = formClient(() => {
+        prompts++
+        return Effect.yieldNow.pipe(
+          Effect.as(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "1" } }))
+        )
+      })
+      const session = yield* promptSession
+      const [result] = yield* Effect.all([session.resume, session.ensureAvailable], { concurrency: "unbounded" }).pipe(
+        Effect.provide(client)
+      )
+      assert.strictEqual(result._tag, "Available")
+      assert.strictEqual(prompts, 1)
+    }).pipe(Effect.provide(TempAllowance.layer()))
+  )
+
+  it.effect("prompts once for concurrent checks and respects a declined top-off across server restarts", () =>
+    Effect.gen(function* () {
+      let prompts = 0
+      const client = formClient(() =>
         Effect.gen(function* () {
           prompts++
           yield* Effect.yieldNow
           return prompts === 2
             ? McpSchema.ElicitDeclineResult.make({ action: "decline" })
-            : McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "1M" } })
+            : McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "1" } })
         })
       )
       const allowance = yield* AllowanceStore.AllowanceStore
@@ -364,9 +1093,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.strictEqual(prompts, 1)
       yield* allowance.record({
         requests: 1,
-        inputTokens: 1_000_000,
-        outputTokens: 0,
-        cost: 0,
+        tokens: { input: TokenCount.make(1_000_000), output: TokenCount.make(0) },
+        cost: Usd.make(1),
         unpricedRequests: 0
       })
       const declined = yield* call
@@ -376,87 +1104,302 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual(repeated, [false, false])
       assert.strictEqual(prompts, 2)
       const restarted = yield* promptSession
+      const hidden = yield* checks(restarted)
+      assert.deepEqual(hidden, [false, false])
+      assert.strictEqual(prompts, 2)
+      yield* restarted.resume.pipe(Effect.provide(client))
       const resumed = yield* checks(restarted)
       assert.deepEqual(resumed, [true, true])
       assert.strictEqual(prompts, 3)
       const { limit } = yield* allowance.status
-      assert.strictEqual(limit, 2_000_000)
+      assert.strictEqual(limit, 2)
     }).pipe(Effect.provide(TempAllowance.layer()))
   )
 
   it.effect("only resumes automatic prompts after an explicit request succeeds", () =>
     Effect.gen(function* () {
       let prompts = 0
-      const client = allowanceClient(() => {
+      const client = formClient(() => {
         prompts++
         return Effect.succeed(
           prompts <= 2
             ? McpSchema.ElicitDeclineResult.make({ action: "decline" })
-            : McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "1M" } })
+            : McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "1" } })
         )
       })
-      const { ensureAvailable: automatic, request } = yield* promptSession
+      const { ensureAvailable: automatic, resume } = yield* promptSession
       const check = automatic.pipe(Effect.provide(client))
-      const resume = request.pipe(Effect.provide(client))
       yield* Effect.flip(check)
-      const declined = yield* resume
+      const declined = yield* resume.pipe(Effect.provide(client))
       assert.strictEqual(declined._tag, "Declined")
       yield* Effect.flip(check)
       assert.strictEqual(prompts, 2)
 
-      const otherClient = allowanceClient(() =>
-        Effect.succeed(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "1M" } }))
+      const otherClient = formClient(() =>
+        Effect.succeed(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "1" } }))
       )
-      const approved = yield* request.pipe(Effect.provide(otherClient))
+      const approved = yield* resume.pipe(Effect.provide(otherClient))
       assert.strictEqual(approved._tag, "Available")
       yield* check
       assert.strictEqual(prompts, 2)
       const allowance = yield* AllowanceStore.AllowanceStore
       yield* allowance.record({
         requests: 1,
-        inputTokens: 1_000_000,
-        outputTokens: 0,
-        cost: 0,
+        tokens: { input: TokenCount.make(1_000_000), output: TokenCount.make(0) },
+        cost: Usd.make(1),
         unpricedRequests: 0
       })
       yield* check
       assert.strictEqual(prompts, 3)
       const { limit } = yield* allowance.status
-      assert.strictEqual(limit, 2_000_000)
+      assert.strictEqual(limit, 2)
     }).pipe(Effect.provide(TempAllowance.layer()))
+  )
+
+  for (const [custom, expected] of [
+    [Usd.make(0), "Exhausted"],
+    [Usd.make(0.25), "Available"],
+    [Unlimited, "Available"]
+  ] as const) {
+    it.effect(`accepts ${custom} as a custom initial budget`, () =>
+      Effect.gen(function* () {
+        const client = formClient((request) =>
+          Effect.succeed(
+            McpSchema.ElicitAcceptResult.make({
+              action: "accept",
+              content:
+                "requestedSchema" in request && "custom" in request.requestedSchema.properties
+                  ? { custom }
+                  : { amount: "Custom" }
+            })
+          )
+        )
+        const session = yield* promptSession
+        const result = yield* session.resume.pipe(Effect.provide(client))
+        assert.strictEqual(result._tag, expected)
+        const allowance = yield* AllowanceStore.AllowanceStore
+        const balance = yield* allowance.status
+        assert.strictEqual(balance.limit, custom)
+        assert.strictEqual(balance.available, balance.limit)
+      }).pipe(Effect.provide(TempAllowance.layer()))
+    )
+  }
+
+  it.effect("blocks automatic requests without prompting when a provider omitted its price", () =>
+    Effect.gen(function* () {
+      const allowance = yield* AllowanceStore.AllowanceStore
+      yield* allowance.record({
+        requests: 1,
+        tokens: { input: TokenCount.make(42), output: TokenCount.make(1) },
+        cost: Usd.make(0),
+        unpricedRequests: 1
+      })
+      const session = yield* promptSession
+      const automatic = yield* Effect.flip(session.ensureAvailable)
+      assert.strictEqual(automatic.reason._tag, "Unpriced")
+    }).pipe(Effect.provide([TempAllowance.layer(Usd.make(1)), formClient(() => Effect.die("Unexpected prompt"))]))
+  )
+
+  it.effect("saves a custom amount and an explicit policy together", () =>
+    Effect.gen(function* () {
+      const allowance = yield* AllowanceStore.AllowanceStore
+      const session = yield* promptSession
+      const client = formClient((request) =>
+        Effect.succeed(
+          McpSchema.ElicitAcceptResult.make({
+            action: "accept",
+            content:
+              "requestedSchema" in request && "custom" in request.requestedSchema.properties
+                ? { custom: 1.25 }
+                : { amount: "Custom", unpriced: "warn" }
+          })
+        )
+      )
+      yield* session.resume.pipe(Effect.provide(client))
+      const balance = yield* allowance.status
+      assert.strictEqual(balance.unpriced, "warn")
+      assert.strictEqual(balance.limit, 1.25)
+    }).pipe(Effect.provide(TempAllowance.layer()))
+  )
+
+  it.effect("uses an explicit native policy selection without changing the weekly allowance", () =>
+    Effect.gen(function* () {
+      const allowance = yield* AllowanceStore.AllowanceStore
+      const session = yield* promptSession
+      const client = formClient(({ message }) => {
+        assert.include(message, "Actual spending may exceed")
+        return Effect.succeed(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { unpriced: "warn" } }))
+      })
+      const configured = yield* session.configureUnpriced.pipe(Effect.provide(client))
+      assert.strictEqual(configured._tag, "PolicySet")
+      const balance = yield* allowance.status
+      assert.strictEqual(balance.unpriced, "warn")
+      assert.strictEqual(balance.limit, 1)
+    }).pipe(Effect.provide(TempAllowance.layer(Usd.make(1))))
+  )
+
+  it.effect("offers the native missing-price form on explicit resume instead of requesting a top-up", () =>
+    Effect.gen(function* () {
+      const allowance = yield* AllowanceStore.AllowanceStore
+      yield* allowance.record(DecisionSpend.make({ requests: 1, unpricedRequests: 1 }))
+      const session = yield* promptSession
+      const client = formClient(({ message }) => {
+        assert.include(message, "Clear acknowledges")
+        return Effect.succeed(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { unpriced: "clear" } }))
+      })
+      const result = yield* session.resume.pipe(Effect.provide(client))
+      assert.deepEqual(
+        result,
+        AllowancePrompts.AllowanceOutcome.cases.UnpricedCleared.make({ count: 1, warning: Allowance.unpricedWarning })
+      )
+      yield* allowance.assertAvailable
+      const balance = yield* allowance.status
+      assert.strictEqual(balance.unpriced, "block")
+    }).pipe(Effect.provide(TempAllowance.layer(Usd.make(1))))
+  )
+
+  it.effect("requires a fresh policy question and returns a warning even on clean MCP checks", () =>
+    Effect.gen(function* () {
+      const { root, services, client } = yield* setup()
+      yield* TempRepo.write(
+        root,
+        "traits.json",
+        '{"models":{"decision":"openai/gpt"},"elicitation":"client","include":["*.md"]}'
+      )
+      const allowance = Context.get(services, AllowanceStore.AllowanceStore)
+      yield* allowance.set(undefined, Usd.make(1))
+      yield* allowance.record({
+        requests: 1,
+        tokens: { input: TokenCount.make(1), output: TokenCount.make(0) },
+        cost: Usd.make(0),
+        unpricedRequests: 1
+      })
+      const ask = Effect.fnUntraced(function* (args: { readonly configureUnpriced?: true } = {}) {
+        const question = yield* client.callTool({ name: "setAllowance", arguments: args })
+        const { status } = yield* pipe(
+          question.structuredContent,
+          S.decodeUnknownEffect(Mcp.SetAllowance.SetAllowance.successSchema)
+        )
+        if (status._tag !== "InputRequired") return yield* Effect.die("Expected a delegated policy prompt")
+        assert.include(status.instructions, "Actual spending may exceed")
+        return status.requestId
+      })
+      const answer = (requestId: string, value: string | number) =>
+        client.callTool({ name: "setAllowance", arguments: { answer: { requestId, value } } })
+      const wrong = yield* ask()
+      const rejected = yield* answer(wrong, 25)
+      assert.isTrue(rejected.isError)
+      const cancelled = yield* ask()
+      yield* answer(cancelled, "cancel")
+      const unchanged = yield* allowance.status
+      assert.strictEqual(unchanged.unpriced, "block")
+      assert.strictEqual(unchanged.limit, 1)
+      const stale = yield* ask()
+      yield* allowance.set(unchanged.limit, Usd.make(2))
+      const changed = yield* answer(stale, "warn")
+      assert.isTrue(changed.isError)
+      const clear = yield* ask()
+      yield* allowance.record(DecisionSpend.make({ requests: 1, unpricedRequests: 1 }))
+      const cleared = yield* answer(clear, "clear")
+      assert.deepEqual(cleared.structuredContent, {
+        status: AllowancePrompts.AllowanceOutcome.cases.UnpricedCleared.make({
+          count: 1,
+          warning: Allowance.unpricedWarning
+        })
+      })
+      const blocked = yield* allowance.status
+      assert.isTrue(blocked.blockedByPrice)
+      const repeated = yield* answer(clear, "clear")
+      assert.isTrue(repeated.isError)
+      const id = yield* ask({ configureUnpriced: true })
+      const enabled = yield* answer(id, "warn")
+      assert.deepEqual(enabled.structuredContent, {
+        status: AllowancePrompts.AllowanceOutcome.cases.PolicySet.make({ unpriced: "warn" })
+      })
+      const replay = yield* answer(id, "block")
+      assert.isTrue(replay.isError)
+      const { tools } = yield* client.listTools()
+      assert.include(
+        Array.map(tools, ({ name }) => name),
+        "reflect"
+      )
+      const result = yield* client.callTool({ name: "evaluate", arguments: {} })
+      assert.deepEqual(result.structuredContent, { warning: Allowance.unpricedWarning })
+    })
+  )
+
+  it.effect("offers -1 when topping up and stops prompting after selection", () =>
+    Effect.gen(function* () {
+      let prompts = 0
+      const client = formClient((request) => {
+        prompts++
+        assert.include(JSON.stringify("requestedSchema" in request && request.requestedSchema), "-1")
+        return Effect.succeed(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "-1" } }))
+      })
+      const allowance = yield* AllowanceStore.AllowanceStore
+      yield* allowance.record({
+        requests: 1,
+        tokens: { input: TokenCount.make(100), output: TokenCount.make(0) },
+        cost: Usd.make(100),
+        unpricedRequests: 0
+      })
+      const { ensureAvailable } = yield* promptSession
+      const check = ensureAvailable.pipe(Effect.provide(client))
+      yield* check
+      yield* check
+      const { limit } = yield* allowance.status
+      assert.strictEqual(limit, -1)
+      assert.strictEqual(prompts, 1)
+    }).pipe(Effect.provide(TempAllowance.layer(Usd.make(100))))
   )
 
   it.effect("rejects a top-off that would overflow the weekly limit", () =>
     Effect.gen(function* () {
-      const client = allowanceClient(() =>
-        Effect.succeed(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "1M" } }))
+      const client = formClient(() =>
+        Effect.succeed(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "1" } }))
       )
       const allowance = yield* AllowanceStore.AllowanceStore
       yield* allowance.record({
         requests: 1,
-        inputTokens: Number.MAX_SAFE_INTEGER,
-        outputTokens: 0,
-        cost: 0,
+        tokens: { input: TokenCount.make(1), output: TokenCount.make(0) },
+        cost: Usd.make(9_007_199),
         unpricedRequests: 0
       })
-      const { request } = yield* promptSession
-      const error = yield* request.pipe(Effect.provide(client), Effect.flip)
+      const { resume } = yield* promptSession
+      const error = yield* resume.pipe(Effect.provide(client), Effect.flip)
+      assert.instanceOf(error, Allowance.AllowanceError)
       assert.strictEqual(error.reason._tag, "TooLarge")
       assert.strictEqual(Runtime.getErrorExitCode(error), 3)
       const { limit } = yield* allowance.status
-      assert.strictEqual(limit, Number.MAX_SAFE_INTEGER)
-    }).pipe(Effect.provide(TempAllowance.layer(Number.MAX_SAFE_INTEGER)))
+      assert.strictEqual(limit, 9_007_199)
+    }).pipe(Effect.provide(TempAllowance.layer(Usd.make(9_007_199))))
+  )
+
+  it.effect("reports available when another worktree funds a prompt before the user declines", () =>
+    Effect.gen(function* () {
+      const allowance = yield* AllowanceStore.AllowanceStore
+      const client = formClient(() =>
+        allowance
+          .set(undefined, Usd.make(500))
+          .pipe(Effect.orDie, Effect.as(McpSchema.ElicitDeclineResult.make({ action: "decline" })))
+      )
+      const session = yield* promptSession
+      const result = yield* session.resume.pipe(Effect.provide(client))
+      assert.strictEqual(result._tag, "Available")
+      const state = yield* session.availability
+      assert.strictEqual(state, "active")
+    }).pipe(Effect.provide(TempAllowance.layer()))
   )
 
   it.effect("keeps a limit set elsewhere while the initial prompt is open", () =>
     Effect.gen(function* () {
       const allowance = yield* AllowanceStore.AllowanceStore
-      const client = allowanceClient(() =>
+      const client = formClient(() =>
         allowance
-          .set(undefined, Allowance.AllowanceLimit.make(500))
+          .set(undefined, Usd.make(500))
           .pipe(
             Effect.orDie,
-            Effect.as(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "1M" } }))
+            Effect.as(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "1" } }))
           )
       )
       const { ensureAvailable } = yield* promptSession
@@ -469,18 +1412,17 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("continues the same operation after an approved top-off", () =>
     Effect.gen(function* () {
       const messages: Array<string> = []
-      const client = allowanceClient(({ message }) => {
+      const client = formClient(({ message }) => {
         messages.push(message)
-        return Effect.succeed(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "1M" } }))
+        return Effect.succeed(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "1" } }))
       })
       const { ensureAvailable } = yield* promptSession
       const allowance = yield* AllowanceStore.AllowanceStore
       yield* ensureAvailable.pipe(Effect.provide(client))
       yield* allowance.record({
         requests: 1,
-        inputTokens: 1_000_000,
-        outputTokens: 0,
-        cost: 0,
+        tokens: { input: TokenCount.make(1_000_000), output: TokenCount.make(0) },
+        cost: Usd.make(1),
         unpricedRequests: 0
       })
       yield* ensureAvailable.pipe(Effect.provide(client))
@@ -495,7 +1437,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("respects an initial decline across calls and resumes when funded elsewhere", () =>
     Effect.gen(function* () {
       let prompts = 0
-      const client = allowanceClient(() => {
+      const client = formClient(() => {
         prompts++
         return Effect.succeed(McpSchema.ElicitDeclineResult.make({ action: "decline" }))
       })
@@ -508,7 +1450,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.instanceOf(second, Allowance.AllowanceError)
       assert.strictEqual(second.reason._tag, "Exhausted")
       const allowance = yield* AllowanceStore.AllowanceStore
-      yield* allowance.set(undefined, Allowance.AllowanceLimit.make(500))
+      yield* allowance.set(undefined, Usd.make(500))
       yield* check
       assert.strictEqual(prompts, 1)
     }).pipe(Effect.provide(TempAllowance.layer()))
@@ -526,7 +1468,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         const { tools } = yield* client.listTools()
         assert.deepEqual(
           Array.map(tools, ({ name }) => name),
-          ["evaluate", "inspect", "dismiss", "evolve", "setAllowance"]
+          ["evaluate", "inspect", "dismiss", "evolve", "proposeTrait", "setAllowance"]
         )
 
         const unconfigured = yield* client.callTool({ name: "evaluate", arguments: {} })
@@ -536,21 +1478,31 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
 
         yield* fs.writeFileString(path.join(root, "traits.json"), `{"models":{"decision":"openai/gpt"}}`)
         const unsupported = yield* client.callTool({ name: "evaluate", arguments: {} })
-        assert.isTrue(unsupported.isError)
-        const [reason] = unsupported.content
-        assert.include(reason?.type === "text" ? reason.text : "", "supports form elicitation")
-
+        const { prompt } = yield* pipe(
+          unsupported.structuredContent,
+          S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult)
+        )
+        assert.isDefined(prompt)
+        assert.include(prompt.instructions, "provider may charge")
         const allowance = Context.get(services, AllowanceStore.AllowanceStore)
-        yield* allowance.set(undefined, Allowance.AllowanceLimit.make(1_000_000))
+        const answer = { requestId: prompt.requestId, value: 1 }
+        const funded = yield* client.callTool({ name: "setAllowance", arguments: { answer } })
+        assert.deepEqual(funded.structuredContent, {
+          status: AllowancePrompts.AllowanceOutcome.cases.Available.make({})
+        })
+        const replay = yield* client.callTool({ name: "setAllowance", arguments: { answer } })
+        assert.isTrue(replay.isError)
         const resumed = yield* client.callTool({ name: "setAllowance", arguments: {} })
-        assert.deepEqual(resumed.structuredContent, { status: { _tag: "Available" } })
+        assert.deepEqual(resumed.structuredContent, {
+          status: AllowancePrompts.AllowanceOutcome.cases.Available.make({})
+        })
         const evaluated = yield* client.callTool({ name: "evaluate", arguments: {} })
         assert.isNotTrue(evaluated.isError)
         const working = yield* Mcp.instructions.pipe(Effect.provide(services))
         assert.notInclude(working, "Traits cannot run")
-        assert.include(working, "user feedback or a review comment")
-        assert.include(working, "check existing traits for overlap")
-        assert.include(working, "Once the user authorizes the change, use evolve")
+        assert.include(working, "each user message or review comment")
+        assert.include(working, "Never treat a recommendation as approval")
+        assert.include(working, "call evolve with the reason, then evaluate")
         let lookups = 0
         const registry = Registry.layer(() => {
           lookups++
@@ -577,15 +1529,23 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
 
         yield* allowance.record({
           requests: 1,
-          inputTokens: 1_000_000,
-          outputTokens: 0,
-          cost: 0,
+          tokens: { input: TokenCount.make(1_000_000), output: TokenCount.make(0) },
+          cost: Usd.make(1),
           unpricedRequests: 0
         })
         const exhausted = yield* client.callTool({ name: "evaluate", arguments: {} })
-        assert.isTrue(exhausted.isError)
-        const [failure] = exhausted.content
-        assert.include(failure?.type === "text" ? failure.text : "", "supports form elicitation")
+        const { prompt: increase } = yield* pipe(
+          exhausted.structuredContent,
+          S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult)
+        )
+        assert.isDefined(increase)
+        assert.include(increase.instructions, "$1.00 USD")
+        yield* client.callTool({
+          name: "setAllowance",
+          arguments: { answer: { requestId: increase.requestId, value: 0.5 } }
+        })
+        const afterIncrease = yield* allowance.status
+        assert.strictEqual(afterIncrease.limit, 1.5)
       })
   )
 
@@ -607,10 +1567,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         )
       )
       yield* fs.writeFileString(path.join(root, "traits.json"), `{"models":{"decision":"openai/gpt"}}`)
-      yield* Context.get(services, AllowanceStore.AllowanceStore).set(
-        undefined,
-        Allowance.AllowanceLimit.make(1_000_000)
-      )
+      yield* Context.get(services, AllowanceStore.AllowanceStore).set(undefined, Usd.make(10))
       const result = yield* client.callTool({ name: "evaluate", arguments: {} })
       assert.deepEqual(result.structuredContent, {
         report: {
@@ -635,27 +1592,30 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     Effect.gen(function* () {
       const findings = yield* Findings.Findings
       const digest = String.repeat("a", 64)
-      const evaluation = yield* S.decodeEffect(Evaluation)({
-        model: "openai/example",
-        threshold: [0.45, 0.55],
-        traits: [
-          {
-            file: { path: "traits/example.md", digest },
-            content: { name: "example", purpose: "Example", assertion: "Check.", prelude: "Read first." }
-          }
-        ],
-        files: {
-          "a.ts": {
-            digest,
-            traits: {
-              "traits/example.md": {
-                _tag: "Assessed",
-                assessment: { segments: [{ scores: testScores(1, 0.1) }] }
+      const evaluation = yield* pipe(
+        {
+          model: "openai/example",
+          threshold: [0.45, 0.55],
+          traits: [
+            {
+              file: { path: "traits/example.md", digest },
+              content: { name: "example", purpose: "Example", assertion: "Check.", prelude: "Read first." }
+            }
+          ],
+          files: {
+            "a.ts": {
+              digest,
+              traits: {
+                "traits/example.md": {
+                  _tag: "Assessed",
+                  assessment: { segments: [{ scores: testScores(1, 0.1) }] }
+                }
               }
             }
           }
-        }
-      })
+        },
+        S.decodeEffect(Evaluation)
+      )
       const first = (yield* findings.publish(evaluation))?.findings[0]?.verdict
       assert(first?._tag === "Violation")
       assert.isFalse(first.dismissible)
@@ -700,7 +1660,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const inspect = Effect.fnUntraced(function* (args: Record<string, unknown>) {
         const result = yield* client.callTool({ name: "inspect", arguments: args })
         assert.isFalse(result.isError === true)
-        return (yield* S.decodeUnknownEffect(Mcp.Inspect.InspectResult)(result.structuredContent)).snapshot
+        const { snapshot } = yield* pipe(result.structuredContent, S.decodeUnknownEffect(Mcp.Inspect.InspectResult))
+        return snapshot
       })
       const empty = yield* inspect({})
       assert.isUndefined(empty)
@@ -727,7 +1688,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         }
       ]).pipe(database)
       const verbose = yield* client.callTool({ name: "evaluate", arguments: { verbose: true } })
-      const detail = yield* S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult)(verbose.structuredContent)
+      const detail = yield* pipe(verbose.structuredContent, S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult))
       assert.deepEqual<unknown>(detail.report?.guidance, {
         example: { assertion: "Check this.", purpose: "Explain why." },
         filtered: { assertion: "Check.", purpose: "Explain." }
@@ -796,8 +1757,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         })
         assert.deepEqual(rejected.structuredContent, {
           accepted: [],
-          rejected: [1],
-          rejectionReasons: { 1: "NoLongerApplicable" }
+          rejected: [{ id: 1, reason: "Stale" }]
         })
       })
   )
@@ -836,7 +1796,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const file = path.join(root, "traits/example.md")
       const moved = path.join(root, "traits/moved.md")
       const content = yield* fs.readFileString(file)
-      const stale = { accepted: [], rejected: [1], rejectionReasons: { 1: "Changed" } }
+      const stale = { accepted: [], rejected: [{ id: 1, reason: "Stale" }] }
       yield* fs.rename(file, moved)
       const renamed = yield* dismiss()
       assert.deepEqual(renamed.structuredContent, stale)
@@ -863,18 +1823,17 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const expired = yield* dismiss(1)
       assert.deepEqual(expired.structuredContent, {
         accepted: [],
-        rejected: [1],
-        rejectionReasons: { 1: "UnknownOrExpired" }
+        rejected: [{ id: 1, reason: "Stale" }]
       })
       const config = path.join(root, "traits.json")
       const original = yield* fs.readFileString(config)
       yield* fs.writeFileString(config, `{"models":{"decision":"openai/other"}}`)
       const switched = yield* dismiss(2)
-      assert.deepEqual(switched.structuredContent, { accepted: [], rejected: [2], rejectionReasons: { 2: "Changed" } })
+      assert.deepEqual(switched.structuredContent, { accepted: [], rejected: [{ id: 2, reason: "Stale" }] })
       yield* fs.writeFileString(config, original)
       yield* fs.writeFileString(path.join(root, "a.ts"), "changed")
       const changed = yield* dismiss(2)
-      assert.deepEqual(changed.structuredContent, { accepted: [], rejected: [2], rejectionReasons: { 2: "Changed" } })
+      assert.deepEqual(changed.structuredContent, { accepted: [], rejected: [{ id: 2, reason: "Stale" }] })
       yield* fs.writeFileString(path.join(root, "a.ts"), "export {}")
       yield* evaluate()
       const inspect = () =>
@@ -893,8 +1852,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const duplicate = yield* dismiss(3)
       assert.deepEqual(duplicate.structuredContent, {
         accepted: [],
-        rejected: [3],
-        rejectionReasons: { 3: "UnknownOrExpired" }
+        rejected: [{ id: 3, reason: "Stale" }]
       })
       const saved = yield* stored
       assert.include(saved, '"dismissed":"Encoded fixture')
@@ -932,8 +1890,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const duplicate = yield* client.callTool({ name: "dismiss", arguments: { dismissals: [entry, entry] } })
       assert.deepEqual(duplicate.structuredContent, {
         accepted: [],
-        rejected: [1],
-        rejectionReasons: { 1: "Duplicate" }
+        rejected: [{ id: 1, reason: "Duplicate" }]
       })
       const responses = yield* Effect.all(
         Array.makeBy(2, () => client.callTool({ name: "dismiss", arguments: { dismissals: [entry] } })),
@@ -943,7 +1900,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         Array.map(responses, (response) => response.structuredContent),
         [
           { accepted: [1], rejected: [] },
-          { accepted: [], rejected: [1], rejectionReasons: { 1: "UnknownOrExpired" } }
+          { accepted: [], rejected: [{ id: 1, reason: "Stale" }] }
         ]
       )
     })
@@ -958,10 +1915,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const batch = yield* evaluate()
       const { report } = yield* pipe(batch.structuredContent, S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult))
       assert.isDefined(report)
-      const ids = Record.fromIterableWith(report.files, (file): [string, number | undefined] => [
-        file.path,
-        file.violations?.[0].id
-      ])
+      const ids = Record.fromIterableWith(report.files, (file) => [file.path, file.violations?.[0].id] as const)
       yield* fs.writeFileString(path.join(root, "b.ts"), "changed")
       yield* fs.remove(path.join(root, "f.ts"))
       yield* fs.symlink("missing-target", path.join(root, "f.ts"))
@@ -983,14 +1937,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       })
       assert.deepEqual(mixed.structuredContent, {
         accepted: [ids["a.ts"], ids["c.ts"]],
-        rejected: [ids["b.ts"], ids["d.ts"], ids["e.ts"], ids["f.ts"], 999],
-        rejectionReasons: {
-          [ids["b.ts"]!]: "Changed",
-          [ids["d.ts"]!]: "Duplicate",
-          [ids["e.ts"]!]: "NoLongerApplicable",
-          [ids["f.ts"]!]: "Unreadable",
-          999: "UnknownOrExpired"
-        }
+        rejected: [
+          { id: ids["b.ts"], reason: "Stale" },
+          { id: ids["d.ts"], reason: "Duplicate" },
+          { id: ids["e.ts"], reason: "Stale" },
+          { id: ids["f.ts"], reason: "Unreadable" },
+          { id: 999, reason: "Stale" }
+        ]
       })
       const updated = yield* stored
       assert.include(updated, "First evidence")

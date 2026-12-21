@@ -1,24 +1,13 @@
-import {
-  Array,
-  Context,
-  DateTime,
-  Effect,
-  FileSystem,
-  HashMap,
-  Layer,
-  Path,
-  pipe,
-  type PlatformError,
-  type Schema as S
-} from "effect"
+import { Array, Context, DateTime, Effect, FileSystem, HashMap, Layer, Path, pipe } from "effect"
 import { Digest as CryptoDigest } from "effect/crypto"
 
 import type * as Database from "../Database/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as Input from "../Input/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
+import * as Digest from "../schema/Digest.ts"
+import type { FileAccessError } from "../schema/FileAccessError.ts"
 import * as ContextUtil from "../util/ContextUtil.ts"
-import * as Digest from "../util/Digest.ts"
 import * as JsonString from "../util/JsonString.ts"
 import { type Evolution, RecordedEvolution } from "./Evolution.ts"
 import type { JournalIntegrityError } from "./JournalIntegrityError.ts"
@@ -59,13 +48,13 @@ const appendEvolution = Effect.fn("TraitsJournal.appendEvolution")(function* (
   return `${current}${Array.join(records, "\n")}\n`
 })
 
-export type TraitReadError = PlatformError.PlatformError | S.SchemaError | JournalIntegrityError
-
 export class TraitsJournal extends Context.Service<
   TraitsJournal,
   {
-    readonly read: Effect.Effect<Lineage.Lineage, TraitReadError>
-    readonly append: (change: Evolution<Input.Input>) => Effect.Effect<void, TraitReadError | Database.DatabaseError>
+    readonly read: Effect.Effect<Lineage.Lineage, FileAccessError | JournalIntegrityError>
+    readonly append: (
+      change: Evolution<Input.Input>
+    ) => Effect.Effect<void, FileAccessError | JournalIntegrityError | Database.DatabaseError>
   }
 >()("traits/TraitsJournal/TraitsJournal") {}
 

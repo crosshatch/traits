@@ -12,6 +12,8 @@ export const usage = sqliteTable(
     /** Nanodollars, counting only what the provider reported. */
     cost: integer().notNull(),
     unpriced: integer().notNull(),
+    /** Acknowledging a missing price leaves the original usage and cost intact. */
+    acknowledged: integer({ mode: "boolean" }).notNull().default(false),
     created: integer().notNull()
   },
   (table) => [index("usage_created").on(table.created)]

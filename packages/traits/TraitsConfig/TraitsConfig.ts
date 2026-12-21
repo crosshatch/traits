@@ -15,11 +15,16 @@ export const TraitsConfig = S.Struct({
   }).pipe(S.optionalKey),
   /** The models Traits asks, one for each role a model plays. */
   models: ModelConfig.annotateKey({ description: "The models Traits asks, one for each role a model plays." }),
-  /** The agent for preludes, confirmation and fixes. Choose opencode, claude, codex, grok, copilot, or a custom command. */
+  /** The agent preset or custom command for preludes, confirmation, trait drafting and fixes. */
   agent: AgentConfig.annotateKey({
-    description:
-      "The agent for preludes, confirmation and fixes. Choose opencode, claude, codex, grok, copilot, or a custom command."
+    description: "The agent preset or custom command for preludes, confirmation, trait drafting and fixes."
   }).pipe(S.optionalKey),
+  elicitation: S.Literals(["auto", "client"])
+    .annotateKey({
+      description:
+        "How explicit answers are collected. Auto uses native MCP forms when supported. Client always delegates to the calling agent."
+    })
+    .pipe(S.withDecodingDefaultKey(Effect.succeed("auto" as const))),
   threshold: Threshold.annotateKey({
     description:
       "Shared cutoffs for applicability and adherence. Scores from the lower cutoff up to but excluding the upper cutoff are inconclusive. Equal cutoffs disable uncertainty. Defaults to [0.45, 0.55]."
@@ -35,11 +40,11 @@ export const TraitsConfig = S.Struct({
         "Project-relative globs that narrow which files are checked, such as packages/core/** or docs/*.md. By default, Traits checks files Git tracks or would track outside submodules. Trait discovery is independent of include."
     })
     .pipe(S.optionalKey),
-  /** Project-relative globs that add trait files from locations such as ignored directories or Git submodules. Traits recognizes Markdown files directly inside directories whose names end in traits and files named *.trait.md anywhere. These globs do not add evaluation targets. */
+  /** Project-relative globs that add trait files from locations such as ignored directories or Git submodules. Traits recognizes Markdown anywhere under the top-level traits/ directory, directly inside directories whose names end in traits, and in *.trait.md files anywhere. These globs do not add evaluation targets. */
   whitelist: S.Array(GlobPattern)
     .annotateKey({
       description:
-        "Project-relative globs that add trait files from locations such as ignored directories or Git submodules. Traits recognizes Markdown files directly inside directories whose names end in traits and files named *.trait.md anywhere. These globs do not add evaluation targets."
+        "Project-relative globs that add trait files from locations such as ignored directories or Git submodules. Traits recognizes Markdown anywhere under the top-level traits/ directory, directly inside directories whose names end in traits, and in *.trait.md files anywhere. These globs do not add evaluation targets."
     })
     .pipe(S.withDecodingDefaultKey(Effect.succeed([]))),
   /** Project-relative globs for files and directories to skip. These win over include and whitelist and apply regardless of gitignore settings. */

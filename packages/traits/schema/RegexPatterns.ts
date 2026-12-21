@@ -10,7 +10,7 @@ const compile = (source: string) => cache.getOrInsertComputed(source, (pattern) 
 export type RegexPattern = typeof RegexPattern.Type
 export const RegexPattern = S.String.annotate({
   description:
-    'A regular expression (JavaScript syntax, Unicode mode) that matches anywhere in some text, such as console\\.log\\( or ^import .* from "effect". It is case-sensitive, and ^ and $ match at the start and end of each line; . does not match a line break, so use [\\s\\S] to span lines.'
+    'A regular expression (JavaScript syntax, Unicode mode) that matches anywhere in some text, such as console\\.log\\( or ^import .* from "effect". It is case-sensitive, and ^ and $ match at the start and end of each line. The dot excludes line breaks, while [\\s\\S] matches any character.'
 })
   .check(
     isNonBlankPattern,

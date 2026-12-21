@@ -1,4 +1,4 @@
-import { Duration, Match, Schema as S } from "effect"
+import { Duration, Match, Option, pipe, Schema as S } from "effect"
 import type { AiError } from "effect/ai"
 
 import * as Format from "../util/Format.ts"
@@ -32,10 +32,11 @@ export const fromAiReason = (reason: AiError.AiErrorReason): IncompleteAssessmen
     if (Number.isSafeInteger(retryAfterSeconds) && retryAfterSeconds >= 0)
       return IncompleteAssessmentReason.cases.RateLimitError.make({ retryAfterSeconds })
   }
-  const diagnostic = { _tag }
-  return S.is(IncompleteAssessmentReason)(diagnostic)
-    ? diagnostic
-    : IncompleteAssessmentReason.cases.UnknownError.make({})
+  return pipe(
+    { _tag },
+    S.decodeUnknownOption(IncompleteAssessmentReason),
+    Option.getOrElse(() => IncompleteAssessmentReason.cases.UnknownError.make({}))
+  )
 }
 
 export const render = (reason: IncompleteAssessmentReason): string =>

@@ -1,8 +1,9 @@
 {
   "$schema": "./packages/traits/traits.schema.json",
   "models": {
-    "decision": "openrouter/~typesafe/jev-latest"
+    "decision": "openrouter/google/gemini-decision-2"
   },
+  "elicitation": "client",
   "agent": "claude",
   "exclude": ["packages/traits/CHANGELOG.md"]
 }

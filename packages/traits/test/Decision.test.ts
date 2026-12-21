@@ -3,13 +3,14 @@ import { Array, Deferred, Effect, Layer, pipe, Record, Result, Schema as S, Stre
 import { AiError, Decision, DecisionModel } from "effect/ai"
 
 import * as DecisionSpend from "../Allowance/DecisionSpend.ts"
-import { AllowanceLimit } from "../Allowance/index.ts"
 import * as AllowanceStore from "../AllowanceStore/index.ts"
 import { collectBatches, decideBatched, streamBatches } from "../Decision/decideBatched.ts"
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
 import { type Check, CheckProgress, trackPack } from "../Evaluation/CheckProgress.ts"
 import { decideCompliance } from "../Evaluation/Compliance/decideCompliance.ts"
 import { Reason } from "../schema/Reason.ts"
+import { TokenCount } from "../schema/TokenCount.ts"
+import { Usd } from "../schema/Usd.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
@@ -39,7 +40,7 @@ interface Request {
   readonly questions: ReadonlyArray<string>
 }
 
-/** Flags a question when its target names the trait, and rejects requests over the question limit. */
+/** Flag questions named in the input and reject requests over the question limit. */
 const layerModel = (requests: Array<Request>, maxQuestions = Infinity) =>
   Layer.effect(
     DecisionModel.DecisionModel,
@@ -59,16 +60,11 @@ const layerModel = (requests: Array<Request>, maxQuestions = Infinity) =>
           Effect.orDie
         )
         const texts = Array.map(decoded.sources, (source) => source.text)
-        requests.push({ texts, questions, evidence: request.decisions["1:beta"]?.instructions })
+        requests.push({ texts, questions, evidence: request.decisions.s1_t1?.instructions })
         return {
           answers: Record.fromEntries(
             Array.map(questions, (name) => {
-              const [id, traitName] = String.split(name, ":")
-              const matches =
-                traitName === undefined
-                  ? Array.some(texts, String.includes(name))
-                  : String.includes(texts[Number(id)]!, traitName)
-              const violation = matches ? 0.9 : 0
+              const violation = Array.some(texts, String.includes(name)) ? 0.9 : 0
               return [
                 name,
                 {
@@ -79,6 +75,7 @@ const layerModel = (requests: Array<Request>, maxQuestions = Infinity) =>
               ]
             })
           ),
+          metadata: { openrouter: { cost: 1 } },
           usage: { inputTokens: 10, outputTokens: 3 }
         }
       })
@@ -91,13 +88,98 @@ const trait = (name: string) =>
   Trait.Trait.make({ name: Trait.TraitName.make(name), assertion: "Holds.", purpose: Reason.make("Testing.") })
 
 describe("decision spend", () => {
-  it("distinguishes a free request from an unpriced request", () => {
-    const usage = DecisionModel.DecisionUsage.make({ inputTokens: 12, outputTokens: 3 })
-    const free = DecisionSpend.fromResponse({ outcomes: {}, usage, metadata: { openrouter: { cost: 0 } } })
-    const missing = DecisionSpend.fromResponse({ outcomes: {}, usage, metadata: {} })
-    assert.deepEqual(free, { requests: 1, inputTokens: 12, outputTokens: 3, cost: 0, unpricedRequests: 0 })
-    assert.deepEqual(missing, { ...free, unpricedRequests: 1 })
+  it("defaults omitted spend fields to zero", () => {
+    assert.deepEqual(DecisionSpend.DecisionSpend.make({ requests: 1 }), {
+      requests: 1,
+      tokens: { input: 0, output: 0 },
+      cost: 0,
+      unpricedRequests: 0
+    })
   })
+
+  it.effect("reports unsafe totals as typed failures even when individual batches are valid", () =>
+    Effect.gen(function* () {
+      const max = TokenCount.make(Number.MAX_SAFE_INTEGER)
+      const one = TokenCount.make(1)
+      for (const [a, b] of [
+        [{ tokens: { input: max } }, { tokens: { input: one } }],
+        [{ tokens: { output: max } }, { tokens: { output: one } }],
+        [{ requests: Number.MAX_SAFE_INTEGER }, { requests: 1 }],
+        [{ unpricedRequests: Number.MAX_SAFE_INTEGER }, { unpricedRequests: 1 }],
+        [{ cost: Usd.make(5_000_000) }, { cost: Usd.make(5_000_000) }],
+        // The nanodollar sum is safe but cannot round-trip through a USD number.
+        [{ cost: Usd.make(9_007_199) }, { cost: Usd.make(0.25474099) }]
+      ] as const) {
+        const first = DecisionSpend.DecisionSpend.make(a)
+        const second = DecisionSpend.DecisionSpend.make(b)
+        const error = yield* Stream.make({ outcomes: {}, spend: first }, { outcomes: {}, spend: second }).pipe(
+          collectBatches,
+          Effect.flip
+        )
+        assert.strictEqual(error.method, "add")
+        assert.strictEqual(error.reason._tag, "InvalidResponseError")
+      }
+    })
+  )
+
+  it.effect("distinguishes a free request from an unpriced request", () =>
+    Effect.gen(function* () {
+      const usage = DecisionModel.DecisionUsage.make({ inputTokens: 12, outputTokens: 3 })
+      const free = yield* DecisionSpend.fromResponse({ outcomes: {}, usage, metadata: { openrouter: { cost: 0 } } })
+      const paid = yield* DecisionSpend.fromResponse({
+        outcomes: {},
+        usage,
+        metadata: { openrouter: { cost: 0.003123456 } }
+      })
+      assert.strictEqual(paid.cost, 0.003123456)
+      assert.strictEqual(paid.unpricedRequests, 0)
+      const missing = yield* DecisionSpend.fromResponse({ outcomes: {}, usage, metadata: {} })
+      assert.deepEqual(free, {
+        requests: 1,
+        tokens: { input: TokenCount.make(12), output: TokenCount.make(3) },
+        cost: Usd.make(0),
+        unpricedRequests: 0
+      })
+      assert.deepEqual(missing, { ...free, unpricedRequests: 1 })
+      const unpriced = yield* DecisionSpend.fromResponse({
+        outcomes: {},
+        usage: DecisionModel.DecisionUsage.make({ inputTokens: -1 }),
+        metadata: {}
+      })
+      assert.deepEqual(unpriced, DecisionSpend.DecisionSpend.make({ requests: 1, unpricedRequests: 1 }))
+    })
+  )
+
+  it.effect("defaults invalid counts to zero while retaining valid counts and charges", () =>
+    Effect.gen(function* () {
+      for (const usage of [
+        { inputTokens: -1, outputTokens: 2 },
+        { inputTokens: 1, outputTokens: 0.5 }
+      ]) {
+        const model = yield* DecisionModel.make({
+          decide: () =>
+            Effect.succeed({
+              answers: {},
+              metadata: { openrouter: { cost: 0.25 } },
+              usage
+            })
+        })
+        const { spend } = yield* decideBatched({
+          input: S.Struct({}),
+          value: {},
+          decisions: { a: Decision.classify({ instructions: "a", criteria }) }
+        }).pipe(Effect.provideService(DecisionModel.DecisionModel, model))
+        assert.strictEqual(spend.tokens.input, usage.inputTokens === -1 ? 0 : 1)
+        assert.strictEqual(spend.tokens.output, usage.outputTokens === 0.5 ? 0 : 2)
+        assert.strictEqual(spend.cost, 0.25)
+      }
+      const spend = yield* AllowanceStore.AllowanceStore.use((allowance) => allowance.sessionSpend)
+      assert.strictEqual(spend.requests, 2)
+      assert.strictEqual(spend.cost, 0.5)
+      assert.strictEqual(spend.tokens.input, 1)
+      assert.strictEqual(spend.tokens.output, 2)
+    }).pipe(Effect.provide([TempAllowance.layer(Usd.make(1)), config]))
+  )
 })
 
 describe("decision batching", () => {
@@ -116,13 +198,13 @@ describe("decision batching", () => {
       }
       const model = layerModel(requests)
       const empty = yield* decideBatched({ ...batch, decisions: {} }).pipe(Effect.provide(model))
-      assert.deepEqual(empty, { outcomes: {}, spend: DecisionSpend.empty })
+      assert.deepEqual(empty, { outcomes: {}, spend: DecisionSpend.DecisionSpend.make({}) })
       const run = decideBatched(batch).pipe(Effect.provide(model))
       const failure = yield* Effect.flip(run)
       assert.deepInclude(failure, { _tag: "AllowanceError", reason: { _tag: "Exhausted" } })
       assert.isEmpty(requests)
       const allowance = yield* AllowanceStore.AllowanceStore
-      yield* allowance.set(undefined, AllowanceLimit.make(1))
+      yield* allowance.set(undefined, Usd.make(1))
       yield* run
       assert.lengthOf(requests, 1)
     }).pipe(Effect.provide([TempAllowance.layer(), config]))
@@ -156,8 +238,8 @@ describe("decision batching", () => {
       assert.propertyVal(failure, "cause", cause)
       assert.strictEqual(calls, 1)
       const spend = yield* AllowanceStore.AllowanceStore.use((allowance) => allowance.sessionSpend)
-      assert.deepEqual(spend, DecisionSpend.empty)
-    }).pipe(Effect.provide([TempAllowance.layer(1_000_000), config]))
+      assert.deepEqual(spend, DecisionSpend.DecisionSpend.make({}))
+    }).pipe(Effect.provide([TempAllowance.layer(Usd.make(10)), config]))
   )
 
   it.effect("checks the latest spend before retrying a rejected batch", () =>
@@ -168,7 +250,15 @@ describe("decision batching", () => {
         decide: Effect.fnUntraced(function* () {
           calls++
           // A concurrent request consumes the remaining allowance while this request is in flight.
-          yield* allowance.record({ ...DecisionSpend.empty, requests: 1, inputTokens: 1_000_000 }).pipe(Effect.orDie)
+          yield* allowance
+            .record(
+              DecisionSpend.DecisionSpend.make({
+                requests: 1,
+                tokens: { input: TokenCount.make(1) },
+                cost: Usd.make(10)
+              })
+            )
+            .pipe(Effect.orDie)
           return yield* AiError.make({ module: "Test", method: "decide", reason: AiError.InvalidRequestError.make({}) })
         })
       })
@@ -180,7 +270,7 @@ describe("decision batching", () => {
       }).pipe(Effect.provideService(DecisionModel.DecisionModel, model), Effect.flip)
       assert.deepInclude(failure, { _tag: "AllowanceError", reason: { _tag: "Exhausted" } })
       assert.strictEqual(calls, 1)
-    }).pipe(Effect.provide([TempAllowance.layer(1_000_000), config]))
+    }).pipe(Effect.provide([TempAllowance.layer(Usd.make(10)), config]))
   )
 
   it.effect("asks each decision once, splitting by the question limit and halving rejected requests", () =>
@@ -216,8 +306,8 @@ describe("decision batching", () => {
         Array.map(requests, (request) => request.questions)
       )
       assert.strictEqual(spend.requests, 4)
-      assert.strictEqual(spend.inputTokens, 40)
-      assert.strictEqual(spend.outputTokens, 12)
+      assert.strictEqual(spend.tokens.input, 40)
+      assert.strictEqual(spend.tokens.output, 12)
       const allowance = yield* AllowanceStore.AllowanceStore
       const total = yield* allowance.sessionSpend
       assert.deepEqual(total, spend)
@@ -230,7 +320,7 @@ describe("decision batching", () => {
       )
     }).pipe(
       Effect.provideService(TokenCounter, characterCounter),
-      Effect.provide([TempAllowance.layer(1_000_000), config])
+      Effect.provide([TempAllowance.layer(Usd.make(10)), config])
     )
   )
 
@@ -246,6 +336,7 @@ describe("decision batching", () => {
               label: "compliant",
               probabilities: { compliant: 1, violation: 0, "not-applicable": 0 }
             })),
+            metadata: { openrouter: { cost: 1 } },
             usage: { inputTokens: 1, outputTokens: 1 }
           }
         })
@@ -263,7 +354,7 @@ describe("decision batching", () => {
         Effect.provideService(DecisionPolicy, { ...policy, maxQuestions: 1 })
       )
       assert.deepEqual(batches, [["fast"], ["slow"]])
-    }).pipe(Effect.provide([TempAllowance.layer(1_000_000), config]))
+    }).pipe(Effect.provide([TempAllowance.layer(Usd.make(10)), config]))
   )
 
   it.effect("retires answered checks immediately and clears only outstanding checks on failure", () =>
@@ -273,11 +364,11 @@ describe("decision batching", () => {
       const violations: Array<string> = []
       const result = yield* Stream.make({
         outcomes: {
-          "0:beta": Result.succeed({
+          s0_t1: Result.succeed({
             label: "violation" as const,
             probabilities: { compliant: 0, violation: 1, "not-applicable": 0 }
           }),
-          "0:gamma": Result.succeed({
+          s0_t2: Result.succeed({
             label: "violation" as const,
             probabilities: { compliant: 0.49, violation: 0.51, "not-applicable": 0 }
           })
@@ -315,24 +406,25 @@ describe("decision batching", () => {
   it.effect("asks one question per segment and trait, sharing excerpts without sharing answers", () =>
     Effect.gen(function* () {
       const requests: Array<Request> = []
-      const segments = Array.map(["one", "two has beta", "three", "four"] as const, (content, index) => ({
+      const prefix = String.repeat("long-trait-name-", 5)
+      const segments = Array.map(["one", "two has s1_t1", "three", "four"] as const, (content, index) => ({
         input: { path: `${index}.ts`, content }
       }))
       const { outcomes, spend } = yield* decideCompliance({
         segments,
         traits: [
-          { trait: trait("alpha") },
-          { trait: trait("beta"), enrichment: "Evidence." },
+          { trait: trait(`${prefix}alpha`) },
+          { trait: trait(`${prefix}beta`), enrichment: "Evidence." },
           { trait: trait("gamma") }
         ]
       }).pipe(Effect.provide(layerModel(requests)), Effect.provideService(DecisionPolicy, policy))
 
       assert.strictEqual(spend.requests, 1)
       assert.lengthOf(requests, 1)
-      assert.deepEqual(requests[0]!.texts, ["one", "two has beta", "three", "four"])
+      assert.deepEqual(requests[0]!.texts, ["one", "two has s1_t1", "three", "four"])
       assert.deepEqual(
         requests[0]!.questions,
-        Array.flatMap([0, 1, 2, 3], (id) => [`${id}:alpha`, `${id}:beta`, `${id}:gamma`])
+        Array.flatMap([0, 1, 2, 3], (id) => [`s${id}_t0`, `s${id}_t1`, `s${id}_t2`])
       )
       assert.deepInclude(requests[0]!.evidence, { enrichment: "Evidence." })
       assert.deepEqual(
@@ -344,12 +436,12 @@ describe("decision batching", () => {
             )
           )
         ),
-        [[], ["beta"], [], []]
+        [[], [`${prefix}beta`], [], []]
       )
       assert.deepEqual(Array.map(outcomes, Record.size), [3, 3, 3, 3])
     }).pipe(
       Effect.provideService(TokenCounter, characterCounter),
-      Effect.provide([TempAllowance.layer(1_000_000), config])
+      Effect.provide([TempAllowance.layer(Usd.make(10)), config])
     )
   )
 })

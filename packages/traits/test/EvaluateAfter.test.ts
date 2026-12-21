@@ -7,6 +7,7 @@ import {
   Effect,
   FileSystem,
   Layer,
+  Match,
   Option,
   Path,
   pipe,
@@ -32,12 +33,13 @@ import { Evaluation } from "../EvaluationResult/Evaluation.ts"
 import * as Refinement from "../Refinement.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
+import * as Digest from "../schema/Digest.ts"
 import { Reason } from "../schema/Reason.ts"
 import { defaultThreshold as threshold } from "../schema/Threshold.ts"
+import { Usd } from "../schema/Usd.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsJournal from "../TraitsJournal/index.ts"
-import * as Digest from "../util/Digest.ts"
 import * as JsonString from "../util/JsonString.ts"
 import * as Registry from "./Registry.ts"
 import * as TempAllowance from "./TempAllowance.ts"
@@ -120,33 +122,36 @@ describe("evaluate --after", () => {
   it.effect("prints relevant definitions directly below each table", () =>
     Effect.gen(function* () {
       const output: Array<string> = []
-      const saved = yield* S.decodeEffect(Report.Report)({
-        incomplete: [],
-        guidance: {},
-        findings: [
-          {
-            path: "file.ts",
-            trait: "example",
-            scores: testScores(1, 0.1),
-            threshold,
-            verdict: { _tag: "Dismissed", reason: "Already encoded." }
-          },
-          {
-            path: "file.ts",
-            trait: "another",
-            scores: testScores(1, 0.9),
-            threshold,
-            verdict: { _tag: "Compliant" }
-          },
-          {
-            path: "file.ts",
-            trait: "other",
-            scores: testScores(0),
-            threshold,
-            verdict: { _tag: "NotApplicable" }
-          }
-        ]
-      })
+      const saved = yield* pipe(
+        {
+          incomplete: [],
+          guidance: {},
+          findings: [
+            {
+              path: "file.ts",
+              trait: "example",
+              scores: testScores(1, 0.1),
+              threshold,
+              verdict: { _tag: "Dismissed", reason: "Already encoded." }
+            },
+            {
+              path: "file.ts",
+              trait: "another",
+              scores: testScores(1, 0.9),
+              threshold,
+              verdict: { _tag: "Compliant" }
+            },
+            {
+              path: "file.ts",
+              trait: "other",
+              scores: testScores(0),
+              threshold,
+              verdict: { _tag: "NotApplicable" }
+            }
+          ]
+        },
+        S.decodeEffect(Report.Report)
+      )
       const findings = yield* report
       const capture = Effect.provideService(Console.Console, { ...console, log: (line: string) => output.push(line) })
       yield* printReport(saved).pipe(capture)
@@ -234,24 +239,27 @@ describe("evaluate --after", () => {
       const root = yield* TempRepo.make({})
       const skipped = yield* After.run("confirm", dynamic, source).pipe(Effect.provide(TempRepo.layer(root)))
       assert.strictEqual(skipped.report, source)
-      const mixed = yield* S.decodeUnknownEffect(Evaluation)({
-        model: "openai/example",
-        threshold,
-        traits: before.traits,
-        files: {
-          "a.ts": {
-            digest,
-            traits: {
-              "traits/different-filename.md": {
-                _tag: "Incomplete",
-                reason: { _tag: "AllowanceExhausted" },
-                partial: assessed.traits["traits/different-filename.md"].assessment
+      const mixed = yield* pipe(
+        {
+          model: "openai/example",
+          threshold,
+          traits: before.traits,
+          files: {
+            "a.ts": {
+              digest,
+              traits: {
+                "traits/different-filename.md": {
+                  _tag: "Incomplete",
+                  reason: { _tag: "AllowanceExhausted" },
+                  partial: assessed.traits["traits/different-filename.md"].assessment
+                }
               }
-            }
-          },
-          "b.ts": assessed
-        }
-      })
+            },
+            "b.ts": assessed
+          }
+        },
+        S.decodeUnknownEffect(Evaluation)
+      )
       const findings = yield* Report.standalone(mixed)
       assert.isDefined(findings)
       assert.deepEqual(
@@ -392,16 +400,19 @@ describe("evaluate --after", () => {
           "traits/example.md": markdown
         })
         const saved = TestDatabase.layerAt(root)
-        yield* TestDatabase.seed([
-          inconclusive ? (mode === "fix" ? uncertainAssertion : uncertainSubject) : state
-        ]).pipe(Effect.provide(saved))
+        const initial = Match.value({ inconclusive, mode }).pipe(
+          Match.when({ inconclusive: false }, () => state),
+          Match.when({ mode: "fix" }, () => uncertainAssertion),
+          Match.orElse(() => uncertainSubject)
+        )
+        yield* TestDatabase.seed([initial]).pipe(Effect.provide(saved))
         const chooseLine = evidence === dismissal || evidence === conflicting
         const messages: Array<string> = []
         const output: Array<string> = []
         const { tracer, attributes } = captureSpans()
         const run = (...flags: Array<string>) =>
           pipe(
-            [...flags, "--allowance", "2m", "--dotenv", path.join(root, ".env")],
+            [...flags, "--allowance", "-1", "--dotenv", path.join(root, ".env")],
             Command.runWith(evaluate, { version: "test" }),
             Effect.provideService(Tracer.Tracer, tracer),
             Effect.provide(Cli.layer),
@@ -551,8 +562,7 @@ describe("evaluate --after", () => {
           )
           assert.include(stored, '"adherence":0.1')
         }
-        if (dismissed)
-          assert.isTrue(Array.some(messages, String.includes("15 tokens · cost unavailable + unknown agent costs")))
+        if (dismissed) assert.isTrue(Array.some(messages, String.includes("cost unavailable + unknown agent costs")))
       }
     }).pipe(
       Effect.scoped,
@@ -595,18 +605,18 @@ describe("evaluate --after", () => {
       })
       const verdicts = ["violation", "compliant", "not-applicable"]
       const lines = ["line1", "none"]
-      const violation = answer("0:example", "violation", verdicts)
+      const violation = answer("s0_t0", "violation", verdicts)
       const dismissal = answer("finding1", "line1", lines)
       const responses = [
-        [violation, answer("1:example", "violation", verdicts)],
+        [violation, answer("s1_t0", "violation", verdicts)],
         [dismissal, answer("finding2", "none", lines)],
-        [violation, answer("1:example", "compliant", verdicts)],
+        [violation, answer("s1_t0", "compliant", verdicts)],
         [dismissal]
       ]
       let requests = 0
       const { tracer, spans } = captureSpans()
       yield* pipe(
-        ["--fix-violations", "--loop=2", "--allowance", "2m", "--dotenv", path.join(root, ".env")],
+        ["--fix-violations", "--loop=2", "--allowance", "-1", "--dotenv", path.join(root, ".env")],
         Command.runWith(evaluate, { version: "test" }),
         Effect.provideService(Tracer.Tracer, tracer),
         Effect.provide([
@@ -672,7 +682,11 @@ describe("evaluate --after", () => {
           "traits/example.md": "---\nname: example\npurpose: Example\nassertion: Avoid bad.\n---\n"
         })
         const repeat = loop === "--loop" || loop === "--loop=2"
-        const scores = sourceOnly ? [0, 0] : both ? [0, 0.5, finalScore] : [0.5, finalScore]
+        const scores = Match.value({ sourceOnly, both }).pipe(
+          Match.when({ sourceOnly: true }, () => [0, 0]),
+          Match.when({ both: true }, () => [0, 0.5, finalScore]),
+          Match.orElse(() => [0.5, finalScore])
+        )
         if (longRun) scores.push(0, 0, 0, 0)
         if (repeat) scores.push(1)
         let requests = 0
@@ -685,7 +699,7 @@ describe("evaluate --after", () => {
             ...(both ? ["--fix-violations"] : []),
             ...(verbose ? ["--verbose"] : []),
             "--allowance",
-            "2m",
+            "-1",
             "--dotenv",
             path.join(root, ".env")
           ],
@@ -699,7 +713,7 @@ describe("evaluate --after", () => {
                 answers: [
                   {
                     type: "choice",
-                    name: "0:example",
+                    name: "s0_t0",
                     choice: score >= 0.5 ? "compliant" : "violation",
                     confidence: Math.max(score, 1 - score),
                     probabilities: [
@@ -766,8 +780,13 @@ describe("evaluate --after", () => {
           assert.notInclude(transcript, "Run traits evaluate")
         }
         assert.include(Array.join(messages, "\n"), "Inconclusive findings resolved: 1")
-        assert.strictEqual(calls, repeat ? "fix refine fix " : both ? "fix refine " : "refine ")
-        assert.strictEqual(source, repeat ? "clean" : both ? "after fix 0" : "bad")
+        const expected = Match.value({ repeat, both }).pipe(
+          Match.when({ repeat: true }, () => ({ calls: "fix refine fix ", source: "clean" })),
+          Match.when({ both: true }, () => ({ calls: "fix refine ", source: "after fix 0" })),
+          Match.orElse(() => ({ calls: "refine ", source: "bad" }))
+        )
+        assert.strictEqual(calls, expected.calls)
+        assert.strictEqual(source, expected.source)
         const journal = yield* fs.readFileString(path.join(root, "traits.journal"))
         assert.include(journal, "Clarify literal matches.")
       }
@@ -834,7 +853,7 @@ describe("evaluate --after", () => {
           decide: () => AiError.make({ module: "Test", method: "decide", reason })
         })
         const failure = yield* After.run("fix", before, findings).pipe(
-          Effect.provide([TempRepo.layer(root), TempAllowance.layer(1_000_000)]),
+          Effect.provide([TempRepo.layer(root), TempAllowance.layer(Usd.make(10))]),
           Effect.provideService(DecisionModel.DecisionModel, model),
           Effect.provideService(Agent.Agent, { run: () => Effect.succeed("Evidence") }),
           Effect.provideService(Console.Console, { ...console, error: (message: string) => messages.push(message) }),
@@ -877,7 +896,10 @@ describe("evaluate --after", () => {
     return Effect.gen(function* () {
       const before = yield* snapshot
       const findings = yield* report
-      const unfinished = yield* S.decodeEffect(Report.Report)({ findings: [], incomplete: [incomplete], guidance: {} })
+      const unfinished = yield* pipe(
+        { findings: [], incomplete: [incomplete], guidance: {} },
+        S.decodeEffect(Report.Report)
+      )
       const fs = yield* FileSystem.FileSystem
       const root = yield* TempRepo.make({})
       const run = (input: Report.Report) => After.run("fix", before, input).pipe(Effect.provide(TempRepo.layer(root)))

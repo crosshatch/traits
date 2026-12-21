@@ -1,4 +1,4 @@
-import { Array, Schema as S } from "effect"
+import { Array, Match, Schema as S } from "effect"
 
 import { Assessment } from "../Assessment/Assessment.ts"
 import { IncompleteAssessmentReason } from "../Assessment/IncompleteAssessmentReason.ts"
@@ -20,7 +20,11 @@ export const isDismissible = (outcome: TraitEvaluation | undefined, trait: Trait
   outcome?._tag === "Assessed" && trait.prelude === undefined
 
 export const assessment = (outcome: TraitEvaluation | undefined) =>
-  outcome?._tag === "Assessed" ? outcome.assessment : outcome?._tag === "Incomplete" ? outcome.partial : undefined
+  Match.value(outcome).pipe(
+    Match.when({ _tag: "Assessed" }, ({ assessment }) => assessment),
+    Match.when({ _tag: "Incomplete" }, ({ partial }) => partial),
+    Match.orElse(() => undefined)
+  )
 
 /** Folds a trait's results for every segment of a file: assessed when all succeeded, otherwise incomplete for the first reason. */
 export const fromSegmentResults = (results: ReadonlyArray<SegmentResult>): TraitEvaluation => {
@@ -30,7 +34,7 @@ export const fromSegmentResults = (results: ReadonlyArray<SegmentResult>): Trait
   return Array.isArrayNonEmpty(failures) || assessment === undefined
     ? TraitEvaluation.cases.Incomplete.make({
         reason: failures[0] ?? IncompleteAssessmentReason.cases.InvalidModelResponse.make({}),
-        ...(assessment !== undefined && { partial: assessment })
+        ...(assessment && { partial: assessment })
       })
     : TraitEvaluation.cases.Assessed.make({ assessment })
 }

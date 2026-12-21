@@ -63,7 +63,7 @@
               "type": "array",
               "allOf": [
                 {
-                  "description": "Arguments for gathering context, confirming violations and proposing trait refinements without editing files. Omit to use only the shared arguments."
+                  "description": "Arguments for gathering context, confirming violations and proposing trait refinements without editing files. Only shared arguments apply when omitted."
                 }
               ],
               "items": {
@@ -74,7 +74,7 @@
               "type": "array",
               "allOf": [
                 {
-                  "description": "Arguments for fixing violations. Use [] if the shared arguments suffice. Omit to disable editing."
+                  "description": "Arguments for fixing violations. An empty array uses only shared arguments. Omission disables editing."
                 }
               ],
               "items": {
@@ -89,7 +89,16 @@
       ],
       "allOf": [
         {
-          "description": "The agent for preludes, confirmation and fixes. Choose opencode, claude, codex, grok, copilot, or a custom command."
+          "description": "The agent preset or custom command for preludes, confirmation, trait drafting and fixes."
+        }
+      ]
+    },
+    "elicitation": {
+      "type": "string",
+      "enum": ["auto", "client"],
+      "allOf": [
+        {
+          "description": "How explicit answers are collected. Auto uses native MCP forms when supported. Client always delegates to the calling agent."
         }
       ]
     },
@@ -146,7 +155,7 @@
       "type": "array",
       "allOf": [
         {
-          "description": "Project-relative globs that add trait files from locations such as ignored directories or Git submodules. Traits recognizes Markdown files directly inside directories whose names end in traits and files named *.trait.md anywhere. These globs do not add evaluation targets."
+          "description": "Project-relative globs that add trait files from locations such as ignored directories or Git submodules. Traits recognizes Markdown anywhere under the top-level traits/ directory, directly inside directories whose names end in traits, and in *.trait.md files anywhere. These globs do not add evaluation targets."
         }
       ],
       "items": {

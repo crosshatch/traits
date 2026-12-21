@@ -5,11 +5,15 @@ on:
     inputs:
       allowance:
         description:
-          Decision model tokens per run, including input and output, such as 2m. In-flight requests may exceed the
-          limit. Agent costs are separate.
+          Decision model spending limit in USD per run, such as 2.50. In-flight requests may exceed the limit. Agent
+          costs are separate.
         type: string
         required: true
-        default: 2m
+      unpriced:
+        description: Missing price policy. Warn allows actual spending to exceed the limit.
+        type: choice
+        options: [block, warn]
+        default: block
       confirm:
         description: Review violations with OpenCode via OpenRouter (additional cost outside the decision allowance)
         type: boolean
@@ -33,5 +37,6 @@ jobs:
       - uses: ./
         with:
           allowance: ${{ inputs.allowance }}
+          unpriced: ${{ inputs.unpriced }}
           confirm: ${{ inputs.confirm }}
           openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}

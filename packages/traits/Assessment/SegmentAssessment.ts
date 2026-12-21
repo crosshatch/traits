@@ -22,11 +22,12 @@ export const SegmentScores = S.Struct({
 
 /** Derive both scores from the same three probabilities for live and cached decisions. */
 export const scoresFromProbabilities = (probabilities: ComplianceProbabilities) => {
-  const applicability = 1 - probabilities["not-applicable"]
   const applicable = probabilities.compliant + probabilities.violation
+  // Settled distributions can sum to slightly more or less than one.
+  const total = applicable + probabilities["not-applicable"]
   return {
     probabilities,
-    applicability,
+    applicability: applicable / total,
     ...(applicable !== 0 && { adherence: probabilities.compliant / applicable })
   }
 }

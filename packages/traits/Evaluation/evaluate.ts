@@ -37,6 +37,7 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
   const counter = yield* TokenCounter
   const model = config.models.decision
   const traits = yield* traitResolver.traits
+  const traitPaths = new Set(Array.map(traits, ({ file }) => file.path))
   const assessable: Array<{
     readonly resolved: Input.ResolvedFile<Trait.Trait>
     readonly matchesPath: (path: string) => boolean
@@ -70,7 +71,7 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
     const evaluations: Record<WorkspacePath, TraitEvaluation.TraitEvaluation> = {}
     const matched: typeof assessable = []
     for (const candidate of assessable) {
-      if (candidate.matchesPath(path)) {
+      if ((candidate.resolved.content.meta !== true || traitPaths.has(path)) && candidate.matchesPath(path)) {
         matched.push(candidate)
       } else {
         evaluations[candidate.resolved.file.path] = excludedByPath
@@ -91,7 +92,11 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
       evaluations[resolved.file.path] = Excluded.make({ by: "content" })
       return []
     })
-    const cached = yield* store.lookup(target, config.threshold, applicable)
+    // Trait examples and frontmatter must have been evaluated together when they fit.
+    const traitSegments =
+      traitPaths.has(path) && applicable.length > 0 ? yield* Stream.runCollect(segmenter.segment(input)) : undefined
+    const traitLocations = traitSegments && Array.map(traitSegments, Segment.location)
+    const cached = yield* store.lookup(target, config.threshold, applicable, traitLocations)
     for (const resolved of applicable) {
       const saved = cached(resolved)
       if (saved?.complete === true) {
@@ -101,8 +106,10 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
         pending.push({ resolved, partial: saved?.assessment })
       }
     }
-    const segments = Array.isArrayNonEmpty(pending) ? yield* Stream.runCollect(segmenter.segment(input)) : []
-    const locations = Array.map(segments, Segment.location)
+    const segments = Array.isArrayNonEmpty(pending)
+      ? (traitSegments ?? (yield* Stream.runCollect(segmenter.segment(input))))
+      : []
+    const locations = traitLocations ?? Array.map(segments, Segment.location)
     const work = Array.map(pending, ({ resolved, partial }) => {
       const results: Array<SegmentResult | undefined> = Array.map(locations, (location) => {
         if (partial === undefined) return undefined
@@ -129,7 +136,8 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
     const run = Effect.gen(function* () {
       if (Array.isArrayNonEmpty(segments)) {
         pendingAssessments += work.length
-        const ready: Array<(typeof work)[number] & { readonly prepared: PreparedTrait.PreparedTrait }> = []
+        const ready: Array<{ readonly item: (typeof work)[number]; readonly prepared: PreparedTrait.PreparedTrait }> =
+          []
         for (const item of work) {
           const { resolved, partial, count } = item
           if (resolved.content.prelude !== undefined) {
@@ -164,12 +172,12 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
                   })
             evaluations[resolved.file.path] = Incomplete.make({ reason, ...(partial && { partial }) })
           } else {
-            ready.push({ ...item, prepared: prepared.success })
+            ready.push({ item, prepared: prepared.success })
           }
         }
         for (const pack of packs) {
           const start = pack[0].index
-          const asking = Array.filter(ready, ({ results }) => results[start] === undefined)
+          const asking = Array.filter(ready, ({ item }) => item.results[start] === undefined)
           if (!Array.isArrayNonEmpty(asking)) continue
           const lookups = yield* evaluatePack(
             {
@@ -181,7 +189,7 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
           // Each request is saved as it returns, so an interrupted run asks only for what is still missing.
           yield* store.record(
             target,
-            Array.map(asking, ({ resolved, results }) => {
+            Array.map(asking, ({ item: { resolved, results } }) => {
               const fresh = Array.flatMap(lookups, (lookup, offset) => {
                 const result = lookup(resolved.content.name)
                 results[start + offset] = result
@@ -195,7 +203,9 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
             })
           )
         }
-        for (const { resolved, results } of ready) {
+        for (const {
+          item: { resolved, results }
+        } of ready) {
           const outcome = TraitEvaluation.fromSegmentResults(Array.filter(results, Predicate.isNotUndefined))
           evaluations[resolved.file.path] = outcome
           if (outcome._tag === "Assessed") completedFromPending++

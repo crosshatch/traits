@@ -54,7 +54,7 @@ export class TraitResolutionError extends S.TaggedError<TraitResolutionError>()(
   }
 }
 
-/** Resolves the traits written as Markdown files discovered in the repository or added by whitelist: the files directly inside a directory whose name ends in traits, and those named *.trait.md anywhere. */
+/** Resolves the traits written as Markdown files discovered in the repository or added by whitelist: Markdown under the top-level traits/ tree, directly inside *traits directories, or named *.trait.md anywhere. */
 export const layerFromFs = Layer.effect(
   TraitResolver,
   Effect.gen(function* () {

@@ -21,10 +21,11 @@ import {
 import { CliError, TerminalCapabilities } from "effect/cli"
 import { Digest, SecureRandom } from "effect/crypto"
 
-import { AllowanceLimit, AllowanceLimitFromString } from "../Allowance/index.ts"
 import * as AllowanceStore from "../AllowanceStore/index.ts"
 import * as AllowanceSetup from "../Cli/AllowanceSetup.ts"
 import * as Cli from "../Cli/Cli.ts"
+import { TokenCount } from "../schema/TokenCount.ts"
+import { Usd, UsdLimit, UsdLimitFromString, Unlimited } from "../schema/Usd.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import { TraitsEnv } from "../TraitsEnv.ts"
 import * as Registry from "./Registry.ts"
@@ -114,35 +115,86 @@ describe("command startup", () => {
       const { lines, result } = yield* start(["evaluate"], true)
       Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 130))
       assert.isTrue(Exit.hasInterrupts(result))
-      assert.include(lines[1]!, "Weekly decision model allowance (tokens)")
+      assert.include(lines[1]!, "Weekly decision model allowance (USD)")
       assert.strictEqual(String.trim(Array.join(Array.drop(lines, 2), "")), "")
     })
   )
 
-  it.effect("confirms the weekly allowance with a formatted token count", () =>
+  it.effect("confirms the weekly allowance with a formatted USD amount", () =>
     Effect.gen(function* () {
-      const { lines, result } = yield* start(["allowance", "set", "--tokens=100m"], false)
+      const { lines, result } = yield* start(["allowance", "set", "--usd=2.50"], false)
       Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 0))
       assert.isTrue(Exit.isSuccess(result))
-      assert.deepEqual(Array.drop(lines, 1), ["Weekly allowance set to 100,000,000 tokens."])
+      assert.deepEqual(Array.drop(lines, 1), ["Weekly allowance set to $2.50."])
     })
   )
 
-  it("reads token counts with and without a suffix and rejects anything else", () => {
-    const decode = S.decodeOption(AllowanceLimitFromString)
-    const encode = S.encodeOption(AllowanceLimitFromString)
-    for (const [text, expected] of [
-      ["500000", 500_000],
-      ["500k", 500_000],
-      ["2.5M", 2_500_000],
-      [".5m", 500_000],
-      [" 1b ", 1_000_000_000]
-    ] as const) {
-      const tokens = AllowanceLimit.make(expected)
-      assert.deepEqual(decode(text), Option.some(tokens))
-      assert.deepEqual(encode(tokens), Option.some(`${expected}`))
+  it.effect("does nothing when there are no missing prices to clear", () =>
+    Effect.gen(function* () {
+      const { lines, result } = yield* start(["allowance", "clear-unpriced"], false)
+      assert.isTrue(Exit.isSuccess(result))
+      assert.include(lines, "No missing prices to acknowledge.")
+    })
+  )
+
+  it.effect("allows explicit missing-price policy changes with or without a weekly limit", () =>
+    Effect.gen(function* () {
+      const policy = yield* start(["allowance", "set", "--unpriced", "warn"], false)
+      assert.isTrue(Exit.isSuccess(policy.result))
+      assert.include(Array.join(policy.lines, " "), "Actual spending may exceed")
+      const combined = yield* start(["allowance", "set", "--usd", "0.50", "--unpriced", "block"], false)
+      assert.isTrue(Exit.isSuccess(combined.result))
+      assert.include(Array.join(combined.lines, " "), "$0.50")
+      const invalid = yield* start(["allowance", "set", "--unpriced", "ignore"], false)
+      assert.isTrue(Exit.isFailure(invalid.result))
+      const empty = yield* start(["allowance", "set"], false)
+      assert.isTrue(Exit.isFailure(empty.result))
+    })
+  )
+
+  it.effect("accepts an unlimited weekly allowance", () =>
+    Effect.gen(function* () {
+      const { lines, result } = yield* start(["allowance", "set", "--usd", "-1"], false)
+      assert.isTrue(Exit.isSuccess(result))
+      assert.deepEqual(Array.drop(lines, 1), ["Weekly allowance set to -1 (unlimited)."])
+    })
+  )
+
+  it("reads USD amounts and -1 without treating overflow as unlimited", () => {
+    for (const invalid of [-2, -0.5, 0.0000000001, Infinity, -Infinity, NaN, Number.MAX_SAFE_INTEGER + 1]) {
+      assert.isFalse(S.is(UsdLimit)(invalid))
     }
-    for (const text of ["", "0", "-1", "1.2.5", "5 m", "$5", "0.0001k", "9007199254740992"]) {
+    const decode = S.decodeOption(UsdLimitFromString)
+    const encode = S.encodeOption(UsdLimitFromString)
+    for (const [text, expected] of [
+      [" -1 ", Unlimited],
+      ["0", Usd.make(0)],
+      ["2.50", Usd.make(2.5)],
+      [".5", Usd.make(0.5)],
+      ["0.000001", Usd.make(0.000001)]
+    ] as const) {
+      assert.deepEqual(decode(text), Option.some(expected))
+      assert.deepEqual(encode(expected), Option.some(`${expected}`))
+    }
+    assert.deepEqual(decode("0.000000001"), Option.some(Usd.make(1e-9)))
+    assert.deepEqual(encode(Usd.make(1e-9)), Option.some("0.000000001"))
+    for (const text of [
+      String.repeat("9", 400),
+      "infinity",
+      "-infinity",
+      "",
+      "-2",
+      "-1k",
+      "-1.0",
+      "1.2.5",
+      "5 m",
+      "2m",
+      "1k",
+      "0.0000000001",
+      "$5",
+      "0.0001k",
+      "9007199254740992"
+    ]) {
       assert.deepEqual(decode(text), Option.none())
     }
   })
@@ -151,8 +203,8 @@ describe("command startup", () => {
     Effect.gen(function* () {
       const allowance = yield* AllowanceStore.AllowanceStore
       const stale = yield* allowance.status
-      yield* allowance.set(stale.limit, AllowanceLimit.make(50))
-      const error = yield* AllowanceSetup.ensure(AllowanceLimit.make(200)).pipe(
+      yield* allowance.set(stale.limit, Usd.make(50))
+      const error = yield* AllowanceSetup.ensure(Usd.make(200)).pipe(
         Effect.updateService(AllowanceStore.AllowanceStore, (store) => ({ ...store, status: Effect.succeed(stale) })),
         Effect.flip
       )
@@ -161,15 +213,20 @@ describe("command startup", () => {
       assert.include(CliError.getUserMessage(error), "traits allowance status")
       const current = yield* allowance.status
       assert.strictEqual(current.limit, 50)
-    }).pipe(Effect.provide([TempAllowance.layer(100), NodeServices.layer]))
+    }).pipe(Effect.provide([TempAllowance.layer(Usd.make(100)), NodeServices.layer]))
   )
 
   it.effect("retries only when a raised limit exceeds the recorded spend", () =>
     Effect.gen(function* () {
       const allowance = yield* AllowanceStore.AllowanceStore
-      yield* allowance.record({ requests: 1, inputTokens: 150, outputTokens: 0, cost: 0, unpricedRequests: 1 })
+      yield* allowance.record({
+        requests: 1,
+        tokens: { input: TokenCount.make(150), output: TokenCount.make(0) },
+        cost: Usd.make(150),
+        unpricedRequests: 0
+      })
       const input = yield* Queue.unbounded<Terminal.UserInput, Cause.Done>()
-      for (const name of ["120", "enter", "200", "enter"]) {
+      for (const name of ["120", "enter", "-", "1", "enter"]) {
         yield* Queue.offer(input, {
           input: Option.some(name),
           key: { name, ctrl: false, meta: false, shift: false }
@@ -193,7 +250,9 @@ describe("command startup", () => {
       assert.strictEqual(saved.limit, 120)
       const funded = yield* raise
       assert.isTrue(funded)
-    }).pipe(Effect.provide([TempAllowance.layer(100), NodeServices.layer]))
+      const unlimited = yield* allowance.status
+      assert.strictEqual(unlimited.limit, -1)
+    }).pipe(Effect.provide([TempAllowance.layer(Usd.make(100)), NodeServices.layer]))
   )
 
   it.effect("still requires an allowance when prompting is disabled", () =>

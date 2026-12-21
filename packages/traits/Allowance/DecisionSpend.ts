@@ -1,85 +1,50 @@
+import { Effect, Schema as S } from "effect"
 import type { DecisionModel } from "effect/ai"
 
+import { Usd, fromNanodollarsEffect, reportedCost, toNanodollars } from "../schema/Usd.ts"
 import * as Format from "../util/Format.ts"
-import * as Usd from "../util/Usd.ts"
+import { usd } from "../util/Usd.ts"
+import * as TokensIO from "./TokensIO.ts"
+
+const requests = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.withConstructorDefault(Effect.succeed(0)))
 
 /** What the requests behind a set of decisions consumed. */
-export interface DecisionSpend {
-  /** How many requests the model answered. A request the provider rejected is not counted. */
-  readonly requests: number
-  /** The tokens the provider reports having read, counted as 0 for a request that reported none. */
-  readonly inputTokens: number
-  /** The tokens the provider reports having written, counted as 0 for a request that reported none. */
-  readonly outputTokens: number
-  /** In US dollars, counting only the requests whose provider reported a cost. */
-  readonly cost: number
+export type DecisionSpend = typeof DecisionSpend.Type
+export const DecisionSpend = S.Struct({
+  /** Requests answered by the model, excluding rejected requests. */
+  requests,
+  tokens: TokensIO.TokensIO.pipe(S.withConstructorDefault(Effect.succeed({}))),
+  /** US dollars for requests whose provider reported a cost. */
+  cost: Usd.pipe(S.withConstructorDefault(Effect.succeed(0))),
   /** Requests for which the provider omitted the price. */
-  readonly unpricedRequests: number
-}
-
-export const empty: DecisionSpend = { requests: 0, inputTokens: 0, outputTokens: 0, cost: 0, unpricedRequests: 0 }
-
-export const add = (a: DecisionSpend, b: DecisionSpend): DecisionSpend => ({
-  requests: a.requests + b.requests,
-  inputTokens: a.inputTokens + b.inputTokens,
-  outputTokens: a.outputTokens + b.outputTokens,
-  cost: a.cost + b.cost,
-  unpricedRequests: a.unpricedRequests + b.unpricedRequests
+  unpricedRequests: requests
 })
 
-const nanodollars = 1_000_000_000
+export const add = Effect.fnUntraced(function* (a: DecisionSpend, b: DecisionSpend) {
+  const tokens = yield* TokensIO.add(a.tokens, b.tokens)
+  const cost = yield* fromNanodollarsEffect(toNanodollars(a.cost) + toNanodollars(b.cost))
+  return yield* DecisionSpend.makeEffect({
+    requests: a.requests + b.requests,
+    tokens,
+    cost,
+    unpricedRequests: a.unpricedRequests + b.unpricedRequests
+  })
+})
 
-/** The spend columns of a usage row, or their sums over several rows. */
-export interface Usage {
-  /** Input tokens reported by the provider. */
-  readonly input: number
-  /** Output tokens reported by the provider. */
-  readonly output: number
-  /** Nanodollars. */
-  readonly cost: number
-  /** Number of requests for which the provider omitted the price. */
-  readonly unpriced: number
-}
-
-export const fromUsage = (usage: (Usage & { readonly requests: number }) | undefined): DecisionSpend =>
-  usage === undefined
-    ? empty
-    : {
-        requests: usage.requests,
-        inputTokens: usage.input,
-        outputTokens: usage.output,
-        cost: usage.cost / nanodollars,
-        unpricedRequests: usage.unpriced
-      }
-
-export const toUsage = ({ inputTokens, outputTokens, cost, unpricedRequests }: DecisionSpend) =>
-  ({
-    input: inputTokens,
-    output: outputTokens,
-    cost: Math.round(cost * nanodollars),
-    unpriced: unpricedRequests
-  }) satisfies Usage
-
-export const fromResponse = ({ usage, metadata }: DecisionModel.DecideSettledResponse<{}>): DecisionSpend => {
-  const cost = metadata.openrouter?.cost
-  return {
+export const fromResponse = Effect.fnUntraced(function* ({ usage, metadata }: DecisionModel.DecideSettledResponse<{}>) {
+  const cost = yield* reportedCost(metadata.openrouter?.cost)
+  const tokens = yield* TokensIO.fromProvider(usage)
+  return yield* DecisionSpend.makeEffect({
     requests: 1,
-    inputTokens: usage.inputTokens ?? 0,
-    outputTokens: usage.outputTokens ?? 0,
-    cost: cost ?? 0,
-    unpricedRequests: cost === undefined ? 1 : 0
-  }
-}
+    tokens,
+    ...(cost === undefined ? { unpricedRequests: 1 } : { cost })
+  })
+})
 
-export const render = (
-  { inputTokens, outputTokens, cost, requests, unpricedRequests }: DecisionSpend,
-  verbose = false
-): string => {
+export const render = ({ tokens, cost, requests, unpricedRequests }: DecisionSpend, verbose = false): string => {
   const price =
     requests > 0 && unpricedRequests === requests
       ? "cost unavailable"
-      : `${Usd.format(cost)}${unpricedRequests > 0 ? " (partial)" : ""}`
-  const total = inputTokens + outputTokens
-  const breakdown = verbose ? ` (${Format.count(inputTokens)} in · ${Format.count(outputTokens)} out)` : ""
-  return `${Format.pluralize(total, "token")}${breakdown} · ${price}`
+      : `${usd.format(cost)}${unpricedRequests > 0 ? " (partial)" : ""}`
+  return verbose ? `${price} · ${Format.count(tokens.input)} tokens in · ${Format.count(tokens.output)} out` : price
 }

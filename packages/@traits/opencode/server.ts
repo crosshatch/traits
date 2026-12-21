@@ -3,7 +3,7 @@ import { Plugin, Tool } from "@opencode/plugin/effect"
 import type { ToolHooks } from "@opencode/plugin/effect/tool"
 import { FileDiff } from "@opencode/schema/file-diff"
 import { AbsolutePath } from "@opencode/schema/schema"
-import { Array, type Data, Effect, FileSystem, Option, Path, pipe, Schema as S } from "effect"
+import { Array, type Data, Effect, FileSystem, Match, Option, Path, pipe, Schema as S } from "effect"
 
 /** What a guard has to say about a call it lets through. */
 export interface TraitsReport {
@@ -79,14 +79,16 @@ const text = (text: string): Tool.TextContent => ({ type: "text", text })
 export const withNotes = (result: Tool.Result, notes: ReadonlyArray<string>): Tool.Result => {
   const { content } = result
   const output: unknown = result.output
-  const existing =
-    typeof content === "string"
-      ? [text(content)]
-      : content !== undefined && content.length > 0
-        ? content
-        : output === undefined
-          ? []
-          : [text(typeof output === "string" ? output : JSON.stringify(output))]
+  const existing = Match.value(content ?? []).pipe(
+    Match.when(Match.string, (value) => [text(value)]),
+    Match.when(
+      (items) => items.length > 0,
+      (items) => items
+    ),
+    Match.orElse(() =>
+      output === undefined ? [] : [text(typeof output === "string" ? output : JSON.stringify(output))]
+    )
+  )
   return {
     ...result,
     content: [...existing, ...Array.map(notes, text)],

@@ -7,12 +7,12 @@ export const request = AllowanceAmount.request({
   message: String.stripMargin(`
   | Run trait evaluations?
   |
-  | Set the weekly token allowance for this checkout. It is saved, and input and output tokens of the last seven days count against it. When it is used up, you can raise it or keep the results so far.
+  | Set the weekly allowance in USD across all worktrees. It is saved, and provider-reported decision costs from the last seven days count against it. When it is used up, you can raise it or keep the results so far.
   |
-  | Declining pauses prompts for this session. To see the prompt again, ask your agent to resume Traits.
+  | Declining hides evaluation and reflection across worktrees until you resume Traits. Cancelling pauses prompts for this session.
   |
-  | Your decision model provider may charge for these requests.
+  | Zero blocks new spending. -1 removes the weekly limit. Your decision model provider may charge for these requests. In-flight requests may exceed the limit. Keep the current missing-price policy unless you want to change it. Block (default) stops further requests under a finite limit. Warn counts only known costs, so actual charges may exceed the limit.
   `),
   title: Allowance.label,
-  description: "The tokens, input and output, that evaluations in this checkout may consume in any seven days."
+  description: "The maximum decision model spend in USD over any seven days."
 }).pipe(Effect.withSpan("AllowanceInit.request"))

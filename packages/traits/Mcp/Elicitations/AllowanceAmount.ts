@@ -1,36 +1,41 @@
-import { Effect, Option, Schema as S } from "effect"
-import { McpServer } from "effect/ai"
+import { Effect, pipe, Schema as S } from "effect"
 
-import { AllowanceLimit, AllowanceError, AllowanceErrorReason } from "../../Allowance/index.ts"
+import { UnpricedPolicy } from "../../Allowance/index.ts"
+import { UsdLimit, UsdLimitFromString, Unlimited } from "../../schema/Usd.ts"
+import * as Elicitation from "../Elicitation.ts"
+import { mapAllowanceError } from "./mapAllowanceError.ts"
 
-const presets = { "1M": 1_000_000, "5M": 5_000_000, "25M": 25_000_000 } as const
-
-export const request = ({
+export const request = Effect.fn("AllowanceAmount.request")(function* ({
   message,
   ...annotations
 }: {
   readonly message: string
   readonly title: string
   readonly description: string
-}) =>
-  Effect.gen(function* () {
-    const { amount } = yield* McpServer.elicit({
-      message,
-      schema: S.Struct({ amount: S.Literals(["1M", "5M", "25M", "Custom"]).annotate(annotations) })
+}) {
+  const instructions =
+    "Offer USD 1, 5, 25, -1 (unlimited), a custom USD amount, or decline. Return the user's choice via setAllowance with answer: { requestId, value }. Use a number in USD, -1 for unlimited, or the string 'decline' or 'cancel'. Optionally include answer.unpriced only if the user explicitly selects block or warn. Never assume consent."
+  const choice = yield* Elicitation.make({
+    message,
+    instructions,
+    schema: S.Struct({
+      amount: S.Literals(["1", "5", "25", "-1", "Custom"]).annotate(annotations),
+      unpriced: UnpricedPolicy.annotate({ title: "Missing prices (optional)" }).pipe(S.optionalKey)
     })
-    if (amount !== "Custom") {
-      return AllowanceLimit.make(presets[amount])
-    }
-    const { custom } = yield* McpServer.elicit({
-      message: "Enter the amount, in tokens.",
-      schema: S.Struct({ custom: AllowanceLimit.annotate(annotations) })
+  })
+  if (choice.action !== "accept") return choice
+  const { amount, unpriced } = choice.content
+  if (amount !== "Custom") {
+    const value = yield* pipe(amount, S.decodeEffect(UsdLimitFromString), Effect.orDie)
+    return { action: "accept" as const, value, unpriced }
+  }
+  const custom = yield* Elicitation.make({
+    message: `${message}\nEnter the amount in USD, or -1 for no limit.`,
+    instructions,
+    schema: S.Struct({
+      custom: S.Finite.check(S.isGreaterThanOrEqualTo(Unlimited)).annotate(annotations).pipe(S.decodeTo(UsdLimit))
     })
-    return custom
-  }).pipe(
-    Effect.asSome,
-    Effect.catchTag("ElicitationDeclined", (cause) =>
-      cause.cause === undefined
-        ? Effect.succeed(Option.none<AllowanceLimit>())
-        : AllowanceError.make({ reason: AllowanceErrorReason.cases.PromptFailed.make({ cause }) })
-    )
-  )
+  })
+  if (custom.action !== "accept") return custom
+  return { action: "accept" as const, value: custom.content.custom, unpriced }
+}, mapAllowanceError)

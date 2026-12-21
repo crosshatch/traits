@@ -27,6 +27,7 @@ whether it failed. Beyond that, only the following leaves your machine:
 | `gen_ai.output.type`, `gen_ai.response.finish_reasons`                                                                                        | The kind of answer, and why the model stopped.                                                            |
 | `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`                                                                                     | How many tokens the call used.                                                                            |
 | `traits.fix_violations`, `traits.fix_inconclusives`, `traits.confirm`, `traits.loop`                                                          | Selected evaluation modes and loop limit (`off`, `unlimited` or a pass count).                            |
+| `traits.reflect.label`, `traits.reflect.derive_probability`, `traits.reflect.decision`                                                        | Model choice, probability of derivation and screening result (derive, skip or unanswered).                |
 | `traits.stop_reason`                                                                                                                          | Why a fix loop stopped early (`pass_limit` or `unchanged`), recorded on `Cli.Evaluate`.                   |
 | `traits.fix.pass`, `traits.violations.before`, `traits.violations.after`                                                                      | Pass number and violation counts before and after verification, when available.                           |
 | `traits.assessments.cached`, `traits.assessments.completed`, `traits.assessments.incomplete`                                                  | File and trait pairs evaluated. Completed includes fully cached pairs.                                    |
@@ -36,8 +37,8 @@ whether it failed. Beyond that, only the following leaves your machine:
 
 Everything else is removed before a trace is sent: error messages, stack traces,
 log lines, addresses of requests, and every attribute not listed above. So no
-paths, file contents, traits, configuration, prompts, model output, credentials
-or environment variables are reported.
+paths, file contents, traits, configuration, prompts, generated text,
+credentials or environment variables are reported.
 [`TelemetrySerialization.ts`](https://github.com/crosshatch/traits/blob/main/packages/traits/Telemetry/TelemetrySerialization.ts)
 is what decides.
 

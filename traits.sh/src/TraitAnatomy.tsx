@@ -1,4 +1,4 @@
-import { Array, pipe, Predicate, String } from "effect"
+import { Array, Match, pipe, Predicate, String } from "effect"
 
 type FieldValue =
   | string
@@ -144,13 +144,14 @@ const TraitFieldRow = (props: { readonly field: TraitField }) => {
                 Array.map(String.split(field.value, "\n"), (line, index) => (
                   <span
                     className="anatomy-diff-line"
-                    data-change={
-                      pipe(line, String.startsWith("+"))
-                        ? "added"
-                        : pipe(line, String.startsWith("-")) && line !== "---"
-                          ? "removed"
-                          : "context"
-                    }
+                    data-change={Match.value(line).pipe(
+                      Match.when(String.startsWith("+"), () => "added"),
+                      Match.when(
+                        (value) => value !== "---" && pipe(value, String.startsWith("-")),
+                        () => "removed"
+                      ),
+                      Match.orElse(() => "context")
+                    )}
                     key={line}
                   >
                     {index > 0 && "\n"}

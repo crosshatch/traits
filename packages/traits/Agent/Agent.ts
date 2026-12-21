@@ -1,4 +1,4 @@
-import { Array, Context, Effect, Layer, Predicate, Ref, Stream, String } from "effect"
+import { Array, Context, Effect, Layer, Match, Predicate, Ref, Stream, String } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import * as Display from "../Cli/Display.ts"
@@ -39,7 +39,11 @@ export const layer = Layer.effect(
       run: Effect.fn("Agent.run")(function* ({ permission, prompt, verbose }) {
         yield* Effect.annotateCurrentSpan(
           TelemetryConstants.TraitsAgentName,
-          typeof agent === "string" ? agent : agent === undefined ? "unconfigured" : "custom"
+          Match.value(agent).pipe(
+            Match.when(Match.string, (name) => name),
+            Match.when(Predicate.isUndefined, () => "unconfigured"),
+            Match.orElse(() => "custom")
+          )
         )
         const extra = config?.[permission]
         if (config === undefined || extra === undefined) {
@@ -61,6 +65,7 @@ export const layer = Layer.effect(
             forceKillAfter: "2 seconds"
           }
         )
+        const agentSpan = yield* Effect.currentSpan.pipe(Effect.orElseSucceed(() => undefined))
         const run = Effect.gen(function* () {
           const handle = yield* spawner.spawn(command)
           yield* Ref.set(spawned, true)
@@ -79,7 +84,7 @@ export const layer = Layer.effect(
             ],
             { concurrency: "unbounded" }
           )
-          yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsAgentExitCode, exitCode)
+          agentSpan?.attribute(TelemetryConstants.TraitsAgentExitCode, exitCode)
           if (exitCode !== 0) {
             return yield* AgentError.make({
               reason: AgentErrorReason.cases.NonZeroExit.make({ exitCode, diagnostics })

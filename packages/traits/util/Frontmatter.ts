@@ -1,10 +1,10 @@
-import { Cause, Effect, pipe, Schema as S, String } from "effect"
+import { Cause, Effect, Match, pipe, Schema as S, String } from "effect"
 import { CliError } from "effect/cli"
 import * as Yaml from "yaml"
 
 import type { Input } from "../Input/Input.ts"
-
-const Position = S.Int.check(S.isGreaterThan(0)).pipe(S.optional)
+import { Column } from "../schema/Column.ts"
+import { Line } from "../schema/Line.ts"
 
 export class MissingFrontmatterError extends S.TaggedError<MissingFrontmatterError>()("MissingFrontmatterError", {
   path: S.String
@@ -25,15 +25,22 @@ export class UnterminatedFrontmatterError extends S.TaggedError<UnterminatedFron
 
 export class InvalidYamlError extends S.TaggedError<InvalidYamlError>()("InvalidYamlError", {
   path: S.String,
-  line: Position,
-  column: Position,
+  line: Line.pipe(S.optional),
+  column: Column.pipe(S.optional),
   cause: S.Defect()
 }) {
   override get message() {
-    const where =
-      this.line === undefined
-        ? ""
-        : ` at line ${this.line}${this.column === undefined ? "" : `, column ${this.column}`}`
+    const where = Match.value({ line: this.line, column: this.column }).pipe(
+      Match.when(
+        ({ line }) => line === undefined,
+        () => ""
+      ),
+      Match.when(
+        ({ column }) => column === undefined,
+        ({ line }) => ` at line ${line}`
+      ),
+      Match.orElse(({ line, column }) => ` at line ${line}, column ${column}`)
+    )
     const reason =
       this.cause instanceof Yaml.YAMLParseError
         ? pipe(this.cause.message, String.replace(/ at line \d+, column \d+:[\s\S]*$/u, ""))
@@ -46,6 +53,8 @@ export class InvalidYamlError extends S.TaggedError<InvalidYamlError>()("Invalid
   }
 }
 
+const isLine = S.is(Line)
+const isColumn = S.is(Column)
 const OPENING = /^---(?:\r?\n|$)/u
 const FRONTMATTER = /^---\r?\n(?<yaml>(?:[^\n]*\n)*?)---(?:\r?\n|$)/u
 
@@ -64,10 +73,12 @@ export const parse = <T extends S.Top>(schema: T) => {
       try: (): unknown => Yaml.parse(yaml),
       catch: (cause) => {
         const position = cause instanceof Yaml.YAMLParseError ? cause.linePos?.[0] : undefined
+        const line = position && position.line + 1
+        const column = position?.col
         return InvalidYamlError.make({
           path: input.path,
-          line: position && position.line + 1,
-          column: position?.col,
+          line: isLine(line) ? line : undefined,
+          column: isColumn(column) ? column : undefined,
           cause
         })
       }

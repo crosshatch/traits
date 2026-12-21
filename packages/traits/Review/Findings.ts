@@ -15,7 +15,7 @@ export class Findings extends Context.Service<
     readonly resolve: (id: Report.FindingId) => PinnedAssessment<Report.Violation> | "NotDismissible" | undefined
     readonly dismiss: (reasons: ReadonlyMap<Report.FindingId, Dismissal["reason"]>) => void
   }
->()("traits/Mcp/Findings") {}
+>()("traits/Review/Findings") {}
 
 export const layer = Layer.effect(
   Findings,

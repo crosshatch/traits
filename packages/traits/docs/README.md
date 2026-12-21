@@ -7,7 +7,7 @@
 [![discord](https://img.shields.io/badge/discord-join-6D5BD0?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/CSXCRUKjh9)
 
 Traits turns feedback into preferences your agent can use across tasks and
-sessions. Each trait is a Markdown file in `traits/<name>.md`:
+sessions. For example, save this trait in `traits/std/direct-callbacks.md`.
 
 ```markdown
 ---
@@ -24,6 +24,22 @@ Your agent proposes traits, asks you to approve each one, and checks its work
 against them through MCP. The files live in your project, so you can edit,
 review, and share them with your team.
 
+A **metatrait** checks trait definitions. Set `meta: true` in its frontmatter to
+restrict it to discovered trait files, including its own definition and other
+metatraits. Workspace selection and the trait's `path` and `content` filters
+still apply. Omit `meta` to keep the usual file scope.
+
+```markdown
+---
+name: concise-comparisons
+meta: true
+subject: Trait examples that contrast two versions of code.
+assertion:
+  Show each comparison in one fenced diff with minimal unchanged context.
+purpose: Keep the change visible without repeating surrounding code.
+---
+```
+
 When a check needs context from other files, add a
 [prelude](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/preludes.md)
 to the trait.
@@ -34,30 +50,72 @@ through the CLI or MCP.
 
 ## Decision model allowance
 
-Each repository shares a rolling seven-day token allowance across its worktrees.
-Both input and output count. The first `traits evaluate` in an interactive
-terminal asks for it, and MCP asks when a check first needs funding. Traits
-saves the answer, so later runs do not ask again.
+The weekly allowance is in US dollars and shared across worktrees. Each
+completed decision request counts at the price reported by its provider. Charges
+leave the total seven days after they were recorded. The CLI asks for a limit on
+the first interactive run. MCP asks when a check needs funding.
 
 ```sh
-traits evaluate --allowance 2m   # set or change the weekly limit, then evaluate
-traits allowance status          # the limit and what the last seven days consumed
-traits allowance set --tokens 5m
+traits evaluate --allowance 2.50   # save a $2.50 weekly limit and evaluate
+traits allowance status            # show the limit, usage and balance in USD
+traits allowance set --usd 5       # replace the weekly limit with $5
 ```
 
-Amounts accept `k`, `m` and `b` suffixes. Where Traits cannot ask, such as in
-CI, the first run needs `--allowance`. When the week's tokens are used up,
-unfunded checks are reported as incomplete. An interactive CLI run then offers
-to raise the weekly limit and retries, and an MCP session asks the same. The new
-limit is saved. As requests age past seven days, their tokens become available
-again.
+Enter a decimal amount with up to nine fractional digits. Use `0` to block new
+charges or `-1` to remove the limit. Unlimited usage still incurs charges and is
+recorded. The status JSON uses `-1` for both `limit` and `available` when
+unlimited. An unattended first run needs an explicit `--allowance`. If upgrading
+from a token allowance, follow the
+[database setup instructions](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/SETUP.md#check-the-local-databases)
+first.
 
-The allowance is a soft limit for decision requests. Agent usage is separate.
-Before each request, Traits checks completed usage across all worktrees.
-Requests already in flight can take the total over the limit. Traits records the
-provider's reported input and output tokens when a request succeeds. If a
-request is interrupted before usage is recorded, the provider may still bill it.
-The run summary shows the cost in dollars when the provider reports one.
+For example, two requests costing $0.03 and $0.12 leave $2.35 of a $2.50
+allowance, regardless of the models or token counts. The normal summary shows
+USD. Use `--verbose` for input and output token counts.
+
+The limit is soft. Concurrent requests can exceed it, and an interrupted request
+may still be billed. Agent charges are separate. When funding runs out, checks
+that still need a decision are incomplete. The CLI asks for a new total. The MCP
+top-up asks how much to add. Declining a prompt pauses paid MCP tools across
+worktrees.
+
+### Missing prices
+
+The OpenRouter integration can report a decision price. The direct OpenAI and
+Cloudflare integrations currently do not. A reported zero is free. An omitted
+price makes the weekly total incomplete.
+
+- `block` (default) stops further requests under a finite limit until all
+  missing prices are acknowledged or leave the seven-day window.
+- `warn` counts only known costs and warns when prices are missing. **Actual
+  spending can exceed the limit.** If the provider never reports a price, a
+  positive limit cannot cap its charges. A zero limit still blocks spending.
+
+```sh
+traits allowance clear-unpriced
+traits allowance set --unpriced warn
+traits allowance set --usd 2.50 --unpriced block
+traits allowance status
+```
+
+Use `clear-unpriced` to accept the risk of unknown charges once across all
+worktrees. Usage stays in the report and actual spending may exceed the limit.
+Known charges still count. With `block`, the next missing price blocks spending
+again. Clearing does not resume a paused allowance or raise the limit.
+
+The policy is shared across worktrees. Changing only the policy preserves the
+limit and pause state. Changing only the amount preserves the policy. The
+`evaluate` command also accepts `--unpriced`. The status JSON includes
+`unpriced`, `blockedByPrice` and `spend.unpricedRequests`. Unlimited mode (`-1`)
+continues regardless of missing prices.
+
+When missing prices block spending, asking to resume Traits opens the
+missing-price prompt automatically through `setAllowance({})`. To change just
+the policy, ask your agent to change the missing-price policy. It calls
+`setAllowance` with `configureUnpriced: true` to prompt for your choice. When
+missing prices are pending, choose **Clear** to acknowledge only those included
+in the prompt. New requests are unaffected. Cancelling or declining that
+question leaves all allowance settings unchanged.
 
 ## Local database
 
@@ -98,13 +156,15 @@ jobs:
           persist-credentials: false
       - uses: crosshatch/traits@<commit-sha>
         with:
-          allowance: 2m
+          allowance: "2.50"
           openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
 ```
 
-`allowance` sets the decision model tokens each run may consume, counting input
-and output. Cached decisions carry over between runs. Unused tokens do not.
-In-flight requests can exceed the allowance.
+`allowance` sets the decision model spending limit in USD for one run. Cached
+decisions carry over between runs. Each run gets its own allowance. In-flight
+requests can exceed the allowance. The optional `unpriced` input defaults to
+`block`. Set it to `warn` only if you accept charges beyond the limit for
+missing prices.
 
 The decision model comes from `traits.json`. For other providers, pass the
 [provider credentials](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/SETUP.md)
@@ -141,11 +201,79 @@ dismissal explanations should stay private.
 
 ## Editing traits through MCP
 
-The server asks agents to look for reusable conventions in review feedback.
-If a comment applies beyond the current edit, the agent should check existing
-traits and propose a new rule or a refinement with an example and exceptions.
-Once you approve the change, the agent uses `evolve` and evaluates the project.
-One-off fixes stay local.
+The server asks the client to call `reflect` once per user message or review
+comment, including routine requests. Skip replies that only accept or decline a
+pending trait proposal. For mixed replies, summarize only the new feedback.
+Describe the practice, alternative, rationale and limits when supported by the
+feedback. The client supplies a brief summary in `insight` (up to 1,000
+characters). Omit secrets, personal information and raw transcripts. The
+configured decision model receives the summary and a classification question.
+Each reported charge counts against the shared allowance.
+
+```json
+{
+  "insight": "The reviewer asked for JSDoc above the type alias so editor hover shows the domain explanation."
+}
+```
+
+Screening looks for guidance that applies to future decisions. Requiring a
+destination when adding a trait describes feature behavior. Deciding whether
+a rule belongs in a shared or project collection is a recurring judgment.
+Only the latter warrants a proposal.
+
+Routine and uncertain interactions return `{}`. An unanswered decision returns
+`{ "skipped": "unanswered" }`. When the model selects derivation with at least
+65% confidence, `reflect` runs the configured agent with read access to draft
+one trait. Agent usage is billed separately from the decision model allowance.
+A missing agent or an invalid reply produces a tool error before any proposal
+is shown.
+
+The drafting agent receives the summary, schema, collection choices and drafting
+instructions. It can read the repository. Traits does not send the conversation.
+The agent drafts one minimal, self-contained rule at the scope supported by
+the feedback. A review location is usually an example. A request to use a
+pattern-matching API on a switch in a server module can also guide similar
+branching in a parser. If the reviewer specifies “only in server handlers,” keep
+that restriction. An explicitly one-off edit does not establish a convention.
+
+```json
+{
+  "name": "document-type-aliases",
+  "directory": "traits/style",
+  "subject": "Domain comments on type aliases paired with a value of the same name.",
+  "assertion": "Attach the comment as JSDoc above the type alias.",
+  "purpose": "Show the domain explanation when readers hover over the type."
+}
+```
+
+`reflect` returns a validated draft to the calling agent. Before asking you,
+the agent checks the draft against the conversation, corrects scope and
+exceptions, and drops unsupported suggestions. It passes the complete reviewed
+draft to `proposeTrait`, which requests approval without running another model
+or writing files. Check **Adopt this trait** and submit to approve it. The
+client then passes the approved evolution unchanged to `evolve` and calls
+`evaluate` when available. Declining,
+cancelling or leaving the box unchecked ends the proposal. If the form fails,
+the client reports the failure and stops.
+
+By default (`"elicitation": "auto"`), Traits uses MCP forms for adoption and
+allowances when supported. Otherwise it asks the agent to use its interactive
+question UI or ask in chat. Set `"elicitation": "client"` in `traits.json` to
+always use the agent, including when a harness silently answers forms. The agent
+must get explicit approval before calling `evolve`. Derivation does not resolve
+overlap with existing traits or change files.
+
+The server lists `reflect` only in funded parent sessions. A parent can still
+use `proposeTrait` if screening used up the allowance. Child agents cannot
+call either tool. Declining an allowance prompt also hides `evaluate` across
+worktrees and restarts. Ask your agent to resume Traits using `setAllowance`.
+The server watches the shared SQLite file and schedules a wake-up when expiring
+usage will restore funding. It notifies connected clients when the visible tools
+change. If file watching is unavailable, changes from another process are picked
+up on the next tool call or list request.
+
+Clients decide when to invoke MCP tools, so automatic coverage depends on the
+client following the server instructions.
 
 Use `evolve` to change several traits in one operation. Give the existing names
 in `before`, complete replacement definitions in `after`, and a `reason`.
@@ -165,9 +293,23 @@ in `before`, complete replacement definitions in `after`, and a `reason`.
 }
 ```
 
-An empty `before` creates traits. An empty `after` removes them. Retained names
-keep their paths. New names go beside the first input, or in a root-level
-`<name>.trait.md` file for creation. The response lists both sets of paths.
+An empty `before` creates traits. An empty `after` removes them. The response
+lists both sets of paths.
+
+Choose a directory by inspecting related traits and the repository’s ownership
+and package conventions. Markdown is discovered anywhere under the top-level
+`traits/` tree, directly inside directories ending in `traits`, and as
+`*.trait.md` anywhere. Set `meta: true` for rules about trait definitions.
+
+The agent proposes a destination before approval. When `before` is empty, each
+`after` entry must include `directory`. Use a discovered directory, a dedicated
+collection such as `traits/style`, or `"."` to explicitly create
+`<name>.trait.md` at the repository root. Only `evolve` creates directories.
+The `path` filter selects evaluation targets independently of placement.
+
+Omit `directory` to keep existing names in place and put renamed or split
+outputs beside the first input. To move a trait, include its existing name in
+`before` and its complete definition with the destination in `after`.
 
 Commit `traits.journal` with the changed Markdown. The journal stores each
 version of a trait file with its original Markdown. Each evolution records the

@@ -1,4 +1,4 @@
-import { Array, Effect, pipe, Record, Schema as S, Struct } from "effect"
+import { Array, Effect, pipe, Record, Schema as S } from "effect"
 
 import { Agent, AgentError, AgentErrorReason } from "./Agent/Agent.ts"
 import * as SegmentAssessment from "./Assessment/SegmentAssessment.ts"
@@ -8,13 +8,12 @@ import * as Evaluation from "./Evaluation/index.ts"
 import * as TraitEvaluation from "./EvaluationResult/TraitEvaluation.ts"
 import * as Report from "./Report/index.ts"
 import * as PositionRange from "./schema/PositionRange.ts"
-import { Reason } from "./schema/Reason.ts"
 import * as Trait from "./Trait/index.ts"
 import * as Traits from "./Traits/index.ts"
 import * as Format from "./util/Format.ts"
 import * as JsonString from "./util/JsonString.ts"
 
-const Proposals = S.Array(Trait.TraitRevision.mapFields(Struct.assign({ reason: Reason })))
+const Proposals = S.Array(Trait.TraitRevision)
 
 export const run = Effect.fn("Refinement.run")(function* (report: Report.Report, verbose: boolean) {
   const groups = Report.inconclusive(report)

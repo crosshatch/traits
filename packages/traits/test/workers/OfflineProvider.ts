@@ -12,7 +12,7 @@ export const fetch: typeof globalThis.fetch = (request) => {
       answers: [
         {
           type: "choice",
-          name: "0:example",
+          name: "s0_t0",
           choice: "violation",
           confidence: 1,
           probabilities: [

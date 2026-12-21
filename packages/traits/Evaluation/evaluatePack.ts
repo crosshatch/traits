@@ -21,11 +21,19 @@ export const evaluatePack = Effect.fn("Evaluation.evaluatePack")(function* (
     return incomplete(SegmentResult.unavailable)
   }
   return yield* Compliance.decideCompliance(pack).pipe(
-    Effect.map((decision) =>
-      Array.map(pack.segments, (segment, index) => {
-        const outcomes = decision.outcomes[index]
-        return (name: TraitName) => segmentResultFromOutcome(segment, outcomes?.[name])
-      })
+    Effect.flatMap(({ outcomes }) =>
+      Effect.forEach(
+        pack.segments,
+        Effect.fnUntraced(function* (segment, index) {
+          const results = new Map<TraitName, SegmentResult.SegmentResult>()
+          for (const { trait } of pack.traits) {
+            const result = yield* segmentResultFromOutcome(segment, outcomes[index]?.[trait.name])
+            results.set(trait.name, result)
+          }
+          return (name: TraitName) => results.get(name) ?? SegmentResult.invalid
+        }),
+        { concurrency: 1 }
+      )
     ),
     Effect.catchReason("AllowanceError", "Exhausted", () =>
       SegmentResult.allowanceExhausted.pipe(incomplete, Effect.succeed)

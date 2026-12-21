@@ -1,4 +1,4 @@
-import { Effect, Result, Runtime, Schema as S } from "effect"
+import { Effect, Match, Predicate, Result, Runtime, Schema as S } from "effect"
 import { CliError, Command } from "effect/cli"
 
 import * as AllowanceStore from "../../../AllowanceStore/index.ts"
@@ -12,7 +12,17 @@ import * as Format from "../../../util/Format.ts"
 import * as AllowanceSetup from "../../AllowanceSetup.ts"
 import * as Display from "../../Display.ts"
 import * as EnvFile from "../../EnvFile.ts"
-import { after, allowance, base, dotenv, fixInconclusives, fixViolations, loop, Verbose } from "../../Flags.ts"
+import {
+  after,
+  allowance,
+  base,
+  dotenv,
+  fixInconclusives,
+  fixViolations,
+  loop,
+  unpriced,
+  Verbose
+} from "../../Flags.ts"
 import * as Progress from "../../Progress.ts"
 import * as After from "./After.ts"
 import { IncompleteEvaluation } from "./IncompleteEvaluation.ts"
@@ -36,6 +46,7 @@ const sameEvaluation = S.toEquivalence(Evaluation.Evaluation)
 export const evaluate = Command.make("evaluate", {
   after,
   allowance,
+  unpriced,
   base,
   dotenv,
   fixInconclusives,
@@ -158,8 +169,14 @@ export const evaluate = Command.make("evaluate", {
             [TelemetryConstants.TraitsFixViolations]: args.fixViolations,
             [TelemetryConstants.TraitsFixInconclusives]: args.fixInconclusives,
             [TelemetryConstants.TraitsConfirm]: args.after === "confirm",
-            [TelemetryConstants.TraitsLoop]:
-              args.loop === Infinity ? "unlimited" : args.loop === undefined ? "off" : `${args.loop}`
+            [TelemetryConstants.TraitsLoop]: Match.value(args.loop).pipe(
+              Match.when(Predicate.isUndefined, () => "off"),
+              Match.when(
+                (limit) => limit === Infinity,
+                () => "unlimited"
+              ),
+              Match.orElse((limit) => `${limit}`)
+            )
           })
           if (args.after !== undefined && (args.fixViolations || args.fixInconclusives)) {
             return yield* CliError.InvalidValue.make({
@@ -172,7 +189,7 @@ export const evaluate = Command.make("evaluate", {
           if (args.loop !== undefined && !args.fixViolations && !args.fixInconclusives) {
             return yield* LoopRequiresFix.make({})
           }
-          yield* AllowanceSetup.ensure(args.allowance)
+          yield* AllowanceSetup.ensure(args.allowance, args.unpriced)
           return yield* effect
         }),
       Effect.provide(AllowanceStore.layer)

@@ -29,36 +29,39 @@ export const frame = (name: string, ms: number, columns: number) => {
 }
 
 /** Only foreground agents with captured stderr own the terminal line. */
-export const track = <A, E, R>(task: Effect.Effect<A, E, R>, name: string, inline: boolean) =>
-  Effect.gen(function* () {
-    const display = yield* Display.stderr
-    if (!inline || display.columns === undefined) {
-      yield* Display.diagnostic(Display.styleStderr("magenta", `Agent (${name}) started`))
-      return yield* task.pipe(Effect.ensuring(Display.diagnostic(Display.styleStderr("blue", "Agent finished"))))
-    }
-    const start = yield* Clock.currentTimeNanos
-    const milliseconds = Clock.currentTimeNanos.pipe(Effect.map((now) => Number((now - start) / 1_000_000n)))
-    const draw = Effect.map(milliseconds, (ms) => {
-      const line = frame(name, ms, process.stderr.columns)
-      process.stderr.write(`${clear}${Display.indent(display, Display.styleStderr("magenta", line))}`)
-    })
-    return yield* Effect.gen(function* () {
-      yield* draw
-      yield* Effect.sleep("100 millis").pipe(Effect.andThen(draw), Effect.forever, Effect.forkScoped)
-      return yield* task
-    }).pipe(
-      Effect.scoped,
-      Effect.onExit((exit) =>
-        Effect.gen(function* () {
-          const ms = yield* milliseconds
-          const status = Exit.isSuccess(exit) ? "finished" : "stopped"
-          const line = `Agent (${name}) ${status} · ${elapsed(Math.floor(ms / 1000))}`
-          process.stderr.write(clear)
-          yield* Display.diagnostic(Display.styleStderr("blue", line))
-        })
-      )
-    )
+export const track = Effect.fn("Progress.track")(function* <A, E, R>(
+  task: Effect.Effect<A, E, R>,
+  name: string,
+  inline: boolean
+) {
+  const display = yield* Display.stderr
+  if (!inline || display.columns === undefined) {
+    yield* Display.diagnostic(Display.styleStderr("magenta", `Agent (${name}) started`))
+    return yield* task.pipe(Effect.ensuring(Display.diagnostic(Display.styleStderr("blue", "Agent finished"))))
+  }
+  const start = yield* Clock.currentTimeNanos
+  const milliseconds = Clock.currentTimeNanos.pipe(Effect.map((now) => Number((now - start) / 1_000_000n)))
+  const draw = Effect.map(milliseconds, (ms) => {
+    const line = frame(name, ms, process.stderr.columns)
+    process.stderr.write(`${clear}${Display.indent(display, Display.styleStderr("magenta", line))}`)
   })
+  return yield* Effect.gen(function* () {
+    yield* draw
+    yield* Effect.sleep("100 millis").pipe(Effect.andThen(draw), Effect.forever, Effect.forkScoped)
+    return yield* task
+  }).pipe(
+    Effect.scoped,
+    Effect.onExit((exit) =>
+      Effect.gen(function* () {
+        const ms = yield* milliseconds
+        const status = Exit.isSuccess(exit) ? "finished" : "stopped"
+        const line = `Agent (${name}) ${status} · ${elapsed(Math.floor(ms / 1000))}`
+        process.stderr.write(clear)
+        yield* Display.diagnostic(Display.styleStderr("blue", line))
+      })
+    )
+  )
+})
 
 const fit = (text: string, width: number) => {
   if (CliOutput.displayWidth(text) <= width) return text
@@ -171,47 +174,46 @@ export const updateRows = (previous: ReadonlyArray<string>, next: ReadonlyArray<
   return output + up(height - Math.max(1, next.length))
 }
 
-export const checks = <A, E, R>(task: Effect.Effect<A, E, R>) =>
-  Effect.gen(function* () {
-    const display = yield* Display.stderr
-    if (display.columns === undefined) return yield* task
-    const active = new Set<Check>()
-    let recent: Array<Check> = []
-    let total = 0
-    let done = 0
-    let tick = 0
-    let previous: ReadonlyArray<string> = []
-    const render = (frame: string) => {
-      const next = frame === "" ? [] : String.split(Display.indent(display, frame), "\n")
-      const output = updateRows(previous, next)
-      if (output !== "") process.stderr.write(output)
-      previous = next
-    }
-    const reset = Effect.sync(() => render(""))
-    const draw = () => {
-      if (total === 0) return
-      render(checkFrame(done, total, active, tick++, process.stderr.columns, process.stderr.rows, recent))
-    }
-    return yield* Effect.gen(function* () {
-      yield* Effect.sleep("100 millis").pipe(Effect.andThen(Effect.sync(draw)), Effect.forever, Effect.forkScoped)
-      return yield* task.pipe(
-        Effect.provideService(Display.clearProgress, reset),
-        Effect.provideService(CheckProgress, {
-          planned: (count) => {
-            total = count
-          },
-          start: (checks) => {
-            for (const check of checks) active.add(check)
-          },
-          finish: (checks, violations) => {
-            if (violations.length > 0) recent = Array.take([...violations, ...recent], maxChecks)
-            for (const check of checks) active.delete(check)
-            done += checks.length
-          },
-          skip: (count) => {
-            done += count
-          }
-        })
-      )
-    }).pipe(Effect.scoped, Effect.ensuring(reset))
-  })
+export const checks = Effect.fn("Progress.checks")(function* <A, E, R>(task: Effect.Effect<A, E, R>) {
+  const display = yield* Display.stderr
+  if (display.columns === undefined) return yield* task
+  const active = new Set<Check>()
+  let recent: Array<Check> = []
+  let total = 0
+  let done = 0
+  let tick = 0
+  let previous: ReadonlyArray<string> = []
+  const render = (frame: string) => {
+    const next = frame === "" ? [] : String.split(Display.indent(display, frame), "\n")
+    const output = updateRows(previous, next)
+    if (output !== "") process.stderr.write(output)
+    previous = next
+  }
+  const reset = Effect.sync(() => render(""))
+  const draw = () => {
+    if (total === 0) return
+    render(checkFrame(done, total, active, tick++, process.stderr.columns, process.stderr.rows, recent))
+  }
+  return yield* Effect.gen(function* () {
+    yield* Effect.sleep("100 millis").pipe(Effect.andThen(Effect.sync(draw)), Effect.forever, Effect.forkScoped)
+    return yield* task.pipe(
+      Effect.provideService(Display.clearProgress, reset),
+      Effect.provideService(CheckProgress, {
+        planned: (count) => {
+          total = count
+        },
+        start: (checks) => {
+          for (const check of checks) active.add(check)
+        },
+        finish: (checks, violations) => {
+          if (violations.length > 0) recent = Array.take([...violations, ...recent], maxChecks)
+          for (const check of checks) active.delete(check)
+          done += checks.length
+        },
+        skip: (count) => {
+          done += count
+        }
+      })
+    )
+  }).pipe(Effect.scoped, Effect.ensuring(reset))
+})
