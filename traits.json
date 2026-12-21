@@ -5,5 +5,5 @@
   },
   "elicitation": "client",
   "agent": "claude",
-  "exclude": ["packages/traits/CHANGELOG.md"]
+  "exclude": ["packages/traits/CHANGELOG.md", "prev/**"]
 }

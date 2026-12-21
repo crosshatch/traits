@@ -3,7 +3,7 @@
     "noEmit": false,
     "outDir": "dist"
   },
-  "exclude": ["dist", "node_modules"],
+  "exclude": ["dist", "node_modules", "test"],
   "extends": "../../../tsconfig.base.json",
   "include": ["**/*.ts", "package.json"]
 }

@@ -56,9 +56,6 @@ overrides:
   vite@*: "catalog:"
   vitest@*: "catalog:"
 
-patchedDependencies:
-  "@opencode/sdk@2.6.4": patches/@opencode__sdk@2.6.4.patch
-
 peerDependencyRules:
   allowAny:
     - vite
