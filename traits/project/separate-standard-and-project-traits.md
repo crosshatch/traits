@@ -5,6 +5,6 @@ path:
   - "**/*traits/*.md"
   - "**/*.trait.md"
 subject: Placement of trait definitions in this repository.
-assertion: "Keep portable conventions in traits/std/ and rules that depend on this project's modules, paths or behavior in traits/project/. Judge portability by the rule itself, even when its path filter is narrow. Keep metatraits in the same collections as their peers and mark them with meta: true."
+assertion: "Keep portable conventions in packages/traits/std.traits/ and rules that depend on this project's modules, paths or behavior in traits/project/. Judge portability by the rule itself, even when its path filter is narrow. Keep metatraits in the same collections as their peers and mark them with meta: true."
 purpose: Keep shared collections portable and repository-specific rules easy to find.
 ---
