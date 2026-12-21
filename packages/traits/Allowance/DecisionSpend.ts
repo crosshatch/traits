@@ -1,9 +1,8 @@
 import { Effect, Schema as S } from "effect"
 import type { DecisionModel } from "effect/ai"
 
-import { Usd, fromNanodollarsEffect, reportedCost, toNanodollars } from "../schema/Usd.ts"
+import * as Usd from "../schema/Usd.ts"
 import * as Format from "../util/Format.ts"
-import { usd } from "../util/Usd.ts"
 import * as TokensIO from "./TokensIO.ts"
 
 const requests = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.withConstructorDefault(Effect.succeed(0)))
@@ -15,14 +14,14 @@ export const DecisionSpend = S.Struct({
   requests,
   tokens: TokensIO.TokensIO.pipe(S.withConstructorDefault(Effect.succeed({}))),
   /** US dollars for requests whose provider reported a cost. */
-  cost: Usd.pipe(S.withConstructorDefault(Effect.succeed(0))),
+  cost: Usd.Usd.pipe(S.withConstructorDefault(Effect.succeed(0))),
   /** Requests for which the provider omitted the price. */
   unpricedRequests: requests
 })
 
 export const add = Effect.fnUntraced(function* (a: DecisionSpend, b: DecisionSpend) {
   const tokens = yield* TokensIO.add(a.tokens, b.tokens)
-  const cost = yield* fromNanodollarsEffect(toNanodollars(a.cost) + toNanodollars(b.cost))
+  const cost = yield* Usd.fromNanodollarsEffect(Usd.toNanodollars(a.cost) + Usd.toNanodollars(b.cost))
   return yield* DecisionSpend.makeEffect({
     requests: a.requests + b.requests,
     tokens,
@@ -32,7 +31,7 @@ export const add = Effect.fnUntraced(function* (a: DecisionSpend, b: DecisionSpe
 })
 
 export const fromResponse = Effect.fnUntraced(function* ({ usage, metadata }: DecisionModel.DecideSettledResponse<{}>) {
-  const cost = yield* reportedCost(metadata.openrouter?.cost)
+  const cost = yield* Usd.reportedCost(metadata.openrouter?.cost)
   const tokens = yield* TokensIO.fromProvider(usage)
   return yield* DecisionSpend.makeEffect({
     requests: 1,
@@ -45,6 +44,6 @@ export const render = ({ tokens, cost, requests, unpricedRequests }: DecisionSpe
   const price =
     requests > 0 && unpricedRequests === requests
       ? "cost unavailable"
-      : `${usd.format(cost)}${unpricedRequests > 0 ? " (partial)" : ""}`
+      : `${Usd.format(cost)}${unpricedRequests > 0 ? " (partial)" : ""}`
   return verbose ? `${price} · ${Format.count(tokens.input)} tokens in · ${Format.count(tokens.output)} out` : price
 }

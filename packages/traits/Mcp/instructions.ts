@@ -3,12 +3,16 @@ import { Array, Effect, Option, String } from "effect"
 import * as Preflight from "../Preflight/index.ts"
 import * as UpdateNotice from "../UpdateNotice.ts"
 
-export const reflectionInstructions =
-  "At the start of each turn, before answering or doing other work, call reflect once for each user message or review comment you have not yet screened. Include questions, corrections, requests for explanations and routine requests. Screen each message separately as it arrives, even mid-turn. Do not wait for implementation approval or combine messages. Skip replies that only accept or decline a pending trait proposal. For mixed replies, reflect only on new feedback."
+const firstLine = "Call reflect first for every user message or review comment when available."
+
+const details =
+  "Before answering or doing other work, screen each message once. Include questions, corrections, requests for explanations and routine requests. Handle messages separately as they arrive, even mid-turn. Do not wait for implementation approval or combine messages. Skip replies that only accept or decline a pending trait proposal. For mixed replies, reflect only on new feedback."
+
+export const reflectionInstructions = `${firstLine}\n${details}`
 
 const usage = String.stripMargin(`
-| Use only the Traits tools currently listed. When reflect is listed, follow this rule.
-| ${reflectionInstructions}
+| ${details}
+| Use only the Traits tools currently listed.
 |
 | Describe the practice, alternative, rationale and limits supported by the feedback, with the reviewed code as an example. Review each returned draft against the conversation before calling proposeTrait. Never treat a recommendation as approval.
 |
@@ -26,5 +30,5 @@ export const instructions = Effect.gen(function* () {
       )
     )
   )
-  return Array.join([...Array.getSomes([update, problem]), usage], "\n\n")
+  return Array.join([firstLine, ...Array.getSomes([update, problem]), usage], "\n\n")
 }).pipe(Effect.withSpan("Mcp.instructions"))

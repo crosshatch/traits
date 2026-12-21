@@ -3,12 +3,14 @@ import { Prompt } from "effect/cli"
 
 import * as Allowance from "../Allowance/index.ts"
 import * as AllowanceStore from "../AllowanceStore/index.ts"
-import { type UsdLimit, UsdLimitFromString, Unlimited } from "../schema/Usd.ts"
-import { usd } from "../util/Usd.ts"
+import * as Usd from "../schema/Usd.ts"
 import * as CliUtil from "./CliUtil.ts"
 
 /** Saves the allowance given by the flag. Without one, asks for an allowance the first time the checkout is evaluated. */
-export const ensure = Effect.fnUntraced(function* (flag: UsdLimit | undefined, unpriced?: Allowance.UnpricedPolicy) {
+export const ensure = Effect.fnUntraced(function* (
+  flag: Usd.UsdLimit | undefined,
+  unpriced?: Allowance.UnpricedPolicy
+) {
   const allowance = yield* AllowanceStore.AllowanceStore
   const current = yield* allowance.status
   if (flag !== undefined || current.limit !== undefined) {
@@ -34,10 +36,10 @@ export const raise = Effect.gen(function* () {
   if (available !== 0) return true
   const current = limit ?? 0
   const answer = yield* prompt(
-    `The weekly allowance of ${usd.format(current)} is used up. Enter a higher limit or -1 for no limit, or press Enter to keep these results`,
+    `The weekly allowance of ${Usd.format(current)} is used up. Enter a higher limit or -1 for no limit, or press Enter to keep these results`,
     true
   )
-  if (Option.isNone(answer) || (answer.value !== Unlimited && answer.value <= current)) return false
+  if (Option.isNone(answer) || (answer.value !== Usd.Unlimited && answer.value <= current)) return false
   yield* allowance.set(limit, answer.value).pipe(Effect.catchTag("AllowanceChangedError", () => Effect.void))
   const latest = yield* allowance.status
   return latest.available !== 0
@@ -47,13 +49,13 @@ const Action = Data.taggedEnum<Prompt.ActionDefinition>()
 
 // Validate while typing, including the explicit unlimited sentinel.
 const prompt = (label: string, skippable: boolean) =>
-  Prompt.Custom<string, Option.Option<UsdLimit>>("", {
+  Prompt.Custom<string, Option.Option<Usd.UsdLimit>>("", {
     render: (value, action) =>
       Effect.succeed(action._tag === "Beep" ? "" : `? ${label} › ${value}${action._tag === "Submit" ? "\n\n" : ""}`),
     clear: () => Effect.succeed("\r\u001B[2K"),
     process: ({ key, input }, value) => {
       if (key.name === "enter" || key.name === "return") {
-        const amount = pipe(value, S.decodeOption(UsdLimitFromString))
+        const amount = pipe(value, S.decodeOption(Usd.UsdLimitFromString))
         return Effect.succeed(
           Option.isSome(amount) || (skippable && value === "") ? Action.Submit({ value: amount }) : Action.Beep()
         )

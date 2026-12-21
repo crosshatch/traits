@@ -531,10 +531,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const { description } = Option.getOrThrow(Array.findFirst(tools, (tool) => tool.name === "reflect"))
       assert.isDefined(description)
       for (const guidance of [instructions, description]) {
-        assert.include(
-          guidance,
-          "before answering or doing other work, call reflect once for each user message or review comment"
-        )
+        assert.match(guidance, /^Call reflect first for every user message or review comment when available\.\n/u)
+        assert.include(guidance, "Before answering or doing other work, screen each message once.")
         assert.include(guidance, "Do not wait for implementation approval or combine messages")
         assert.include(guidance, "Skip replies that only accept or decline a pending trait proposal")
       }
@@ -1509,7 +1507,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         assert.isNotTrue(evaluated.isError)
         const working = yield* Mcp.instructions.pipe(Effect.provide(services))
         assert.notInclude(working, "Traits cannot run")
-        assert.include(working, "each user message or review comment")
         assert.include(working, "Never treat a recommendation as approval")
         assert.include(working, "call evolve with the reason, then evaluate")
         let lookups = 0
@@ -1523,7 +1520,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         assert.strictEqual(lookups, 1)
         assert.include(outdated, Option.getOrThrow(notice))
         assert.notInclude(outdated, "Traits cannot run")
-        assert.match(outdated, /^Warning: Traits update available \(.* → 999\.0\.0\)\./u)
+        for (const guidance of [broken, working, outdated]) {
+          assert.match(guidance, /^Call reflect first for every user message or review comment when available\.\n/u)
+        }
+        assert.match(outdated, /^Warning: Traits update available \(.* → 999\.0\.0\)\./mu)
         assert.deepEqual(evaluated.structuredContent, {
           report: {
             files: [

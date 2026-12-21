@@ -5,9 +5,8 @@ import { SecureRandom } from "effect/crypto"
 import { AllowanceError, AllowanceErrorReason, UnpricedPolicy, unpricedWarning } from "../Allowance/index.ts"
 import { AllowanceChangedError, AllowanceStore, type Balance, type PendingUnpriced } from "../AllowanceStore/index.ts"
 import type { DatabaseError } from "../Database/index.ts"
-import { UsdLimit, increase } from "../schema/Usd.ts"
+import * as Usd from "../schema/Usd.ts"
 import * as TraitsSession from "../TraitsSession.ts"
-import { usd } from "../util/Usd.ts"
 import * as AllowanceInit from "./Elicitations/AllowanceInit.ts"
 import * as AllowanceTopOff from "./Elicitations/AllowanceTopOff.ts"
 import * as Unpriced from "./Elicitations/Unpriced.ts"
@@ -18,7 +17,7 @@ export const Answer = S.Struct({
     description:
       "The missing-price policy explicitly selected with a USD amount. Omission preserves the current policy."
   }).pipe(S.optionalKey),
-  value: S.Union([UsdLimit, UnpricedPolicy, S.Literals(["decline", "cancel", "clear"])]).annotateKey({
+  value: S.Union([Usd.UsdLimit, UnpricedPolicy, S.Literals(["decline", "cancel", "clear"])]).annotateKey({
     description:
       "The user’s answer to an amount prompt (USD, -1 for unlimited, decline or cancel) or a policy prompt (block, warn, clear if offered, or cancel)."
   })
@@ -114,7 +113,7 @@ export const layer = Effect.gen(function* () {
 
   const applyAnswer = Effect.fnUntraced(function* (
     balance: Balance,
-    value: UsdLimit | "decline" | "cancel",
+    value: Usd.UsdLimit | "decline" | "cancel",
     unpriced?: UnpricedPolicy
   ) {
     const { limit } = balance
@@ -123,7 +122,7 @@ export const layer = Effect.gen(function* () {
       return AllowanceOutcome.cases.Cancelled.make({})
     }
     if (value === "decline") return yield* outcomeAfter(allowance.pause(limit))
-    const amount = yield* increase(limit, value).pipe(
+    const amount = yield* Usd.increase(limit, value).pipe(
       Effect.mapError(() => AllowanceError.make({ reason: AllowanceErrorReason.cases.TooLarge.make({}) }))
     )
     return yield* outcomeAfter(allowance.configure(balance, unpriced ?? balance.unpriced, amount))
@@ -152,7 +151,7 @@ export const layer = Effect.gen(function* () {
     const details =
       limit === undefined
         ? ""
-        : `\nCurrent weekly limit: ${usd.format(limit)} USD. Submit only the increase. -1 removes the limit.`
+        : `\nCurrent weekly limit: ${Usd.format(limit)} USD. Submit only the increase. -1 removes the limit.`
     return delegate(
       clientId,
       balance,
