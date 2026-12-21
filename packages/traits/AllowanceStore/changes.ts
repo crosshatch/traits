@@ -8,11 +8,11 @@ import { toNanodollars } from "../schema/Usd.ts"
 import { T } from "../Tables/index.ts"
 
 export const watchChanges = Effect.fnUntraced(function* (
-  db: typeof Database.Database.Service,
   directory: string,
   status: Effect.Effect<Balance, Database.DatabaseError>,
   pending: SQL
 ) {
+  const db = yield* Database.Database
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const writes = Effect.gen(function* () {

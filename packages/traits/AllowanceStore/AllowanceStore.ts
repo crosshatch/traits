@@ -170,7 +170,7 @@ export const layer = Effect.gen(function* () {
     if (rows.length === 0) return yield* AllowanceChangedError.make({})
   })
 
-  const changes = yield* watchChanges(db, directory, status, pending)
+  const changes = yield* watchChanges(directory, status, pending).pipe(Effect.provideService(Database.Database, db))
   return AllowanceStore.of({
     status,
     pendingUnpriced,

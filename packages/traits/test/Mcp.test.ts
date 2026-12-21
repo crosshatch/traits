@@ -520,8 +520,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       `)
       yield* TempRepo.write(root, "draft.cjs", draft)
       const instructions = yield* Mcp.instructions.pipe(Effect.provide(services))
-      assert.include(instructions, "Call reflect once")
-      assert.include(instructions, "Skip replies that only accept or decline a pending trait proposal")
       const reflect = (insight: string) => client.callTool({ name: "reflect", arguments: { insight } })
       const feedback = "The user asked for JSDoc on type aliases so hover shows domain documentation."
       const unfunded = yield* Effect.flip(reflect(feedback))
@@ -529,6 +527,17 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.strictEqual(requests, 0)
       const allowance = Context.get(services, AllowanceStore.AllowanceStore)
       yield* allowance.set(undefined, Unlimited)
+      const { tools } = yield* client.listTools()
+      const { description } = Option.getOrThrow(Array.findFirst(tools, (tool) => tool.name === "reflect"))
+      assert.isDefined(description)
+      for (const guidance of [instructions, description]) {
+        assert.include(
+          guidance,
+          "before answering or doing other work, call reflect once for each user message or review comment"
+        )
+        assert.include(guidance, "Do not wait for implementation approval or combine messages")
+        assert.include(guidance, "Skip replies that only accept or decline a pending trait proposal")
+      }
       const proposal = yield* reflect(feedback)
       const result = yield* pipe(proposal.structuredContent, S.decodeUnknownEffect(Mcp.Reflect.Reflect.successSchema))
       assert.deepEqual<unknown>(result.draft, candidate)

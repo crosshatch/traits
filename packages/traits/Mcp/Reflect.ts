@@ -18,6 +18,7 @@ import { derive, InvalidProposalError } from "../Traits/index.ts"
 import * as TraitsNodeServices from "../TraitsNodeServices.ts"
 import { TraitsSession } from "../TraitsSession.ts"
 import * as WorkspaceFiles from "../WorkspaceFiles.ts"
+import { reflectionInstructions } from "./instructions.ts"
 
 export const dependencies = [
   AllowanceStore,
@@ -30,8 +31,7 @@ export const dependencies = [
 ]
 
 export const Reflect = Tool.make("reflect", {
-  description:
-    "Call once for every user message or review comment, including routine requests. Skip replies that only accept or decline a pending trait proposal. Summarize new feedback without deciding whether it merits a trait. Preserve terse corrections and questions. Separate the example from the stated scope and flag any potential behavior change. Do not invent preferences or rationale. Omit secrets, personal details and raw transcripts. Screening uses the shared allowance. A confident decision runs the configured read-only agent, billed separately, and returns a draft for you to review against the conversation before calling proposeTrait. Follow returned instructions. Never retry a dismissal. {} means no proposal. If skipped, continue without retrying or requesting funding. This tool never changes traits.",
+  description: `${reflectionInstructions} Summarize new feedback without deciding whether it merits a trait. Preserve terse corrections and questions. Separate the example from the stated scope and flag any potential behavior change. Do not invent preferences or rationale. Omit secrets, personal details and raw transcripts. Screening uses the shared allowance. A confident decision runs the configured read-only agent, billed separately, and returns a draft for you to review against the conversation before calling proposeTrait. Follow returned instructions. Never retry a dismissal. {} means no proposal. If skipped, continue without retrying or requesting funding. This tool never changes traits.`,
   parameters: ScreenInput,
   success: S.Struct({
     warning: S.String.pipe(S.optionalKey),

@@ -201,8 +201,11 @@ dismissal explanations should stay private.
 
 ## Editing traits through MCP
 
-The server asks the client to call `reflect` once per user message or review
-comment, including routine requests. Skip replies that only accept or decline a
+When `reflect` is listed, call it at the start of each turn before answering or
+doing other work. Screen each new user message or review comment separately,
+including questions, corrections, explanation requests and routine requests.
+Screen messages that arrive mid-turn as they arrive. Do not combine messages or
+wait for implementation approval. Skip replies that only accept or decline a
 pending trait proposal. For mixed replies, summarize only the new feedback.
 Describe the practice, alternative, rationale and limits when supported by the
 feedback. The client supplies a brief summary in `insight` (up to 1,000
