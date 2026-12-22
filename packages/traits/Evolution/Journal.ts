@@ -8,17 +8,14 @@ import * as ProjectLock from "../ProjectLock/index.ts"
 import { Digest, type FileAccessError } from "../schema/index.ts"
 import * as ContextUtil from "../util/ContextUtil.ts"
 import * as JsonString from "../util/JsonString.ts"
-import { type Evolution, RecordedEvolution } from "./Evolution.ts"
+import { type AppliedEvolution, RecordedEvolution } from "./Evolution.ts"
 import { JournalEntry } from "./JournalEntry.ts"
 import type { JournalIntegrityError } from "./JournalIntegrityError.ts"
 import * as Lineage from "./Lineage.ts"
 
 export const filename = "traits.journal"
 
-const appendEvolution = Effect.fn("Journal.appendEvolution")(function* (
-  current: string,
-  change: Evolution<Input.Input>
-) {
+const appendEvolution = Effect.fn("Journal.appendEvolution")(function* (current: string, change: AppliedEvolution) {
   const lineage = yield* Lineage.fromString(current)
   const records: Array<string> = []
   let versions = lineage.versions
@@ -52,10 +49,10 @@ export class Journal extends Context.Service<
   {
     readonly read: Effect.Effect<Lineage.Lineage, FileAccessError | JournalIntegrityError>
     readonly append: (
-      change: Evolution<Input.Input>
+      change: AppliedEvolution
     ) => Effect.Effect<void, FileAccessError | JournalIntegrityError | Database.DatabaseError>
   }
->()("traits/Journal/Journal") {}
+>()("traits/Evolution/Journal") {}
 
 export const layerFromFs = Effect.gen(function* () {
   const { root } = yield* GitRoot
@@ -73,7 +70,7 @@ export const layerFromFs = Effect.gen(function* () {
     Effect.provide(context),
     Effect.withSpan("Journal.read")
   )
-  const append = Effect.fn("Journal.append")(function* (change: Evolution<Input.Input>) {
+  const append = Effect.fn("Journal.append")(function* (change: AppliedEvolution) {
     yield* pipe(
       (current: string | undefined) => appendEvolution(current ?? "", change),
       ProjectLock.updateFile(root, filename)

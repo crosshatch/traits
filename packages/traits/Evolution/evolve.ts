@@ -3,7 +3,6 @@ import { ChildProcess } from "effect/process"
 
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as Input from "../Input/index.ts"
-import { Journal } from "../Journal/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
 import { GitCommitHash, isTraitFilePath, Reason, WorkspacePath } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
@@ -11,6 +10,7 @@ import * as AtomicFile from "../util/AtomicFile.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
 import * as WorkspaceFiles from "../WorkspaceFiles.ts"
+import { Journal } from "./Journal.ts"
 import { directories, isDestination } from "./TraitDirectory.ts"
 
 export type EvolveInput = typeof EvolveInput.Type

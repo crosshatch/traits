@@ -44,7 +44,7 @@ function* segments({
 }: {
   readonly input: Input
   readonly boundaries: Iterable<number>
-  readonly split: ReturnType<typeof Splitter.make>
+  readonly split: Splitter.Splitter
 }): Generator<Segment> {
   const { length } = input.content
 

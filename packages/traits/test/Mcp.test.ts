@@ -20,6 +20,7 @@ import {
 } from "effect"
 import { McpProtocol, McpSchema, McpServer, McpTest, Tool, Toolkit } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
+import type { HttpClient } from "effect/http"
 import { ChildProcess } from "effect/process"
 import { TestClock } from "effect/testing"
 
@@ -31,9 +32,8 @@ import * as IncompleteAssessmentReason from "../Assessment/IncompleteAssessmentR
 import * as AssessmentStore from "../AssessmentStore.ts"
 import * as Database from "../Database/index.ts"
 import { Evaluation } from "../EvaluationResult/Evaluation.ts"
-import { derive, InvalidProposalError } from "../Evolution/index.ts"
+import { derive, InvalidProposalError, Journal, Lineage } from "../Evolution/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
-import * as Journal from "../Journal/index.ts"
 import * as AllowancePrompts from "../Mcp/AllowancePrompts.ts"
 import * as Elicitation from "../Mcp/Elicitation.ts"
 import * as TraitAdoption from "../Mcp/Elicitations/TraitAdoption.ts"
@@ -73,7 +73,7 @@ const commit = Effect.fnUntraced(function* (root: string) {
 })
 
 const setup = Effect.fnUntraced(function* (
-  http: ReturnType<typeof Registry.layer> = Registry.layerLatest(PackageJson.version)
+  http: Layer.Layer<HttpClient.HttpClient> = Registry.layerLatest(PackageJson.version)
 ) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
@@ -825,8 +825,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual(entries[1]?.before, Array.reverse(entries[0]!.after))
       yield* commit(root)
       const decoded = yield* store.read
-      assert.deepEqual(Journal.parents(decoded, entries[1]!.after[0]!), entries[0]!.after)
-      assert.deepEqual(Journal.children(decoded, entries[0]!.before[0]!), entries[0]!.after)
+      assert.deepEqual(Lineage.parents(decoded, entries[1]!.after[0]!), entries[0]!.after)
+      assert.deepEqual(Lineage.children(decoded, entries[0]!.before[0]!), entries[0]!.after)
       const removed = yield* client.callTool({
         name: "evolve",
         arguments: { before: ["traits/combined.md"], after: [], reason: "Remove obsolete check." }
@@ -872,8 +872,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual(entries[2]?.before, entries[1]?.after)
       assert.deepEqual(entries[1]?.before, entries[0]?.after)
       assert.include(HashMap.getUnsafe(versions, entries[2]!.before[0]!), "Third.")
-      assert.deepEqual(Journal.parents(lineage, entries[2]!.after[0]!), entries[2]!.before)
-      assert.deepEqual(Journal.children(lineage, entries[0]!.before[0]!), entries[0]!.after)
+      assert.deepEqual(Lineage.parents(lineage, entries[2]!.after[0]!), entries[2]!.before)
+      assert.deepEqual(Lineage.children(lineage, entries[0]!.before[0]!), entries[0]!.after)
       assert.deepEqual(
         Array.map(entries, ({ reason }) => reason),
         ["Second.", "Third.", "Fourth."]

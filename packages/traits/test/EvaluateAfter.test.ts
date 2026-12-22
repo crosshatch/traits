@@ -32,7 +32,6 @@ import { printReport } from "../Cli/commands/evaluate/printReport.ts"
 import { Verbose } from "../Cli/Flags.ts"
 import { Evaluation } from "../EvaluationResult/Evaluation.ts"
 import * as Evolution from "../Evolution/index.ts"
-import * as Journal from "../Journal/index.ts"
 import * as FindingIdGenerator from "../Report/FindingIdGenerator.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
@@ -838,7 +837,7 @@ describe("evaluate --after", () => {
             })
           ),
           Effect.provide(
-            Journal.layerFromFs.pipe(Layer.provideMerge([TestDatabase.lockAt(root), TempRepo.layer(root)]))
+            Evolution.Journal.layerFromFs.pipe(Layer.provideMerge([TestDatabase.lockAt(root), TempRepo.layer(root)]))
           ),
           Effect.flip
         )
@@ -948,7 +947,9 @@ describe("evaluate --after", () => {
           Agent.Agent,
           TestAgent.make(() => cause)
         ),
-        Effect.provide(Journal.layerFromFs.pipe(Layer.provideMerge([TestDatabase.lockAt(root), TempRepo.layer(root)])))
+        Effect.provide(
+          Evolution.Journal.layerFromFs.pipe(Layer.provideMerge([TestDatabase.lockAt(root), TempRepo.layer(root)]))
+        )
       )
       for (const [error, activity, description] of [
         [review, "Review", "reviewing violations"],

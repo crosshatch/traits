@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Layer, Option } from "effect"
+import type { HttpClient } from "effect/http"
 
 import PackageJson from "../package.json" with { type: "json" }
 import * as UpdateNotice from "../UpdateNotice.ts"
@@ -8,7 +9,7 @@ import * as Registry from "./Registry.ts"
 describe("update notice", () => {
   it.effect("says which release to update to, and nothing when npm has none later or cannot be asked", () =>
     Effect.gen(function* () {
-      const notice = (registry: ReturnType<typeof Registry.layer>) =>
+      const notice = (registry: Layer.Layer<HttpClient.HttpClient>) =>
         UpdateNotice.UpdateNotice.pipe(Effect.provide(UpdateNotice.layer.pipe(Layer.provide(registry))))
       const later = yield* notice(Registry.layerLatest("999.0.0"))
       assert.deepEqual(later, Option.some(`Traits update available (${PackageJson.version} → 999.0.0).`))

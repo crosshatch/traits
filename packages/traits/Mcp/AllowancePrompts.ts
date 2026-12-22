@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Ref, Schema as S, Semaphore } from "effect"
+import { Context, Data, Effect, Layer, Option, Ref, Schema as S, Semaphore } from "effect"
 import { McpSchema } from "effect/ai"
 import { SecureRandom } from "effect/crypto"
 
@@ -35,6 +35,25 @@ export const AllowanceOutcome = S.TaggedUnion({
   Exhausted: {},
   Inherited: {}
 })
+
+type PromptSubject = Data.TaggedEnum<{
+  readonly Amount: {}
+  readonly Unpriced: { readonly pending: PendingUnpriced }
+}>
+const PromptSubject = Data.taggedEnum<PromptSubject>()
+
+/** Who was asked, about what, and the allowance they were shown. */
+interface PromptContext {
+  readonly clientId: number
+  readonly balance: Balance
+  readonly subject: PromptSubject
+}
+
+/** A prompt handed to the client, bound to the context it was asked in. */
+interface OpenPrompt {
+  readonly context: PromptContext
+  readonly request: typeof AllowanceOutcome.cases.InputRequired.Type
+}
 
 /**
  * Explicit declines are shared across worktrees. Cancellation only pauses this session. Each tool call supplies its own client.
@@ -90,8 +109,7 @@ export const layer = Effect.gen(function* () {
   })
 
   // Another worktree may have changed the limit while the form was open.
-  const outcomeAfter = Effect.fnUntraced(function* (write: ReturnType<typeof allowance.set>) {
-    yield* write.pipe(Effect.catchTags({ AllowanceChangedError: () => Effect.void }))
+  const latestOutcome = Effect.gen(function* () {
     const latest = yield* allowance.status
     if (latest.paused) return AllowanceOutcome.cases.Declined.make({})
     if (latest.available === 0) return AllowanceOutcome.cases.Exhausted.make({})
@@ -99,18 +117,18 @@ export const layer = Effect.gen(function* () {
     return AllowanceOutcome.cases.Available.make({})
   })
 
-  // Bind the continuation to the client and the allowance the user was shown.
-  let open:
-    | {
-        readonly clientId: number
-        readonly balance: Balance
-        readonly subject: "amount" | PendingUnpriced
-        readonly request: typeof AllowanceOutcome.cases.InputRequired.Type
-      }
-    | undefined
-  const pending = McpSchema.McpServerClient.useSync(({ clientId }) =>
-    open?.clientId === clientId && open.subject === "amount" ? open.request : undefined
-  )
+  const open = yield* Ref.make(Option.none<OpenPrompt>())
+  const openAmount = (clientId: number) =>
+    Ref.get(open).pipe(
+      Effect.map(
+        Option.filter(({ context }) => context.clientId === clientId && PromptSubject.$is("Amount")(context.subject))
+      )
+    )
+  const pending = Effect.gen(function* () {
+    const { clientId } = yield* McpSchema.McpServerClient
+    const asked = yield* openAmount(clientId)
+    return Option.isSome(asked) ? asked.value.request : undefined
+  })
 
   const applyAnswer = Effect.fnUntraced(function* ({
     balance,
@@ -126,39 +144,38 @@ export const layer = Effect.gen(function* () {
       yield* Ref.set(cancelled, true)
       return AllowanceOutcome.cases.Cancelled.make({})
     }
-    if (value === "decline") return yield* outcomeAfter(allowance.pause(limit))
+    if (value === "decline")
+      return yield* allowance
+        .pause(limit)
+        .pipe(Effect.catchTags({ AllowanceChangedError: () => Effect.void }), Effect.andThen(latestOutcome))
     const amount = yield* Money.increase(limit, value).pipe(
       Effect.mapError(() => AllowanceError.make({ reason: AllowanceErrorReason.cases.TooLarge.make({}) }))
     )
-    return yield* outcomeAfter(
-      allowance.configure({ expected: balance, unpriced: unpriced ?? balance.unpriced, limit: amount })
-    )
+    return yield* allowance
+      .configure({ expected: balance, unpriced: unpriced ?? balance.unpriced, limit: amount })
+      .pipe(Effect.catchTags({ AllowanceChangedError: () => Effect.void }), Effect.andThen(latestOutcome))
   })
 
   const unchanged = (previous: Balance, current: Balance) =>
     previous.limit === current.limit && previous.paused === current.paused && previous.unpriced === current.unpriced
 
-  const delegate = ({
-    clientId,
-    balance,
-    subject,
+  const delegate = Effect.fnUntraced(function* ({
+    context,
     instructions
   }: {
-    readonly clientId: number
-    readonly balance: Balance
-    readonly subject: "amount" | PendingUnpriced
+    readonly context: PromptContext
     readonly instructions: string
-  }) => {
+  }) {
     const request = AllowanceOutcome.cases.InputRequired.make({ requestId: SecureRandom.uuidV4Unsafe(), instructions })
-    open = { clientId, balance, subject, request }
+    yield* Ref.set(open, Option.some({ context, request }))
     return request
-  }
+  })
 
   const prompt = Effect.fn("AllowancePrompts.prompt")(function* (balance: Balance) {
     const { clientId } = yield* McpSchema.McpServerClient
-    if (open?.clientId === clientId && open.subject === "amount" && unchanged(open.balance, balance))
-      return open.request
-    open = undefined
+    const asked = yield* openAmount(clientId)
+    if (Option.isSome(asked) && unchanged(asked.value.context.balance, balance)) return asked.value.request
+    yield* Ref.set(open, Option.none())
     const { limit, unpriced } = balance
     const result = yield* limit === undefined ? AllowanceInit.request : AllowanceTopOff.request
     if (result.action !== "client")
@@ -169,10 +186,8 @@ export const layer = Effect.gen(function* () {
       limit === undefined
         ? ""
         : `\nCurrent weekly limit: ${Money.format(limit)} USD. Submit only the increase. -1 removes the limit.`
-    return delegate({
-      clientId,
-      balance,
-      subject: "amount",
+    return yield* delegate({
+      context: { clientId, balance, subject: PromptSubject.Amount() },
       instructions: `${Elicitation.text(result)}${details}\nCurrent missing-price policy: ${unpriced}.`
     })
   })
@@ -197,11 +212,14 @@ export const layer = Effect.gen(function* () {
 
   const promptUnpriced = Effect.fn("AllowancePrompts.promptUnpriced")(function* (balance: Balance) {
     const { clientId } = yield* McpSchema.McpServerClient
-    open = undefined
+    yield* Ref.set(open, Option.none())
     const pending = yield* allowance.pendingUnpriced
     const result = yield* Unpriced.request(balance.unpriced, pending.count)
     if (result.action === "client")
-      return delegate({ clientId, balance, subject: pending, instructions: Elicitation.text(result) })
+      return yield* delegate({
+        context: { clientId, balance, subject: PromptSubject.Unpriced({ pending }) },
+        instructions: Elicitation.text(result)
+      })
     if (result.action !== "accept") return AllowanceOutcome.cases.Cancelled.make({})
     return yield* applyUnpricedChoice({ balance, pending, unpriced: result.content.unpriced })
   })
@@ -214,21 +232,27 @@ export const layer = Effect.gen(function* () {
     function* ({ requestId, value, unpriced }: typeof Answer.Type) {
       if (inherited) return AllowanceOutcome.cases.Inherited.make({})
       const { clientId } = yield* McpSchema.McpServerClient
-      if (open?.clientId !== clientId || open.request.requestId !== requestId)
+      const asked = yield* Ref.get(open)
+      if (
+        Option.isNone(asked) ||
+        asked.value.context.clientId !== clientId ||
+        asked.value.request.requestId !== requestId
+      )
         return yield* AllowanceChangedError.make({})
-      const { balance, subject } = open
-      open = undefined
+      const { balance, subject } = asked.value.context
+      yield* Ref.set(open, Option.none())
       const latest = yield* allowance.status
       if (!unchanged(balance, latest) || (unpriced !== undefined && typeof value !== "number"))
         return yield* AllowanceChangedError.make({})
       if (value === "block" || value === "warn" || value === "clear") {
-        if (subject === "amount") return yield* AllowanceChangedError.make({})
-        return yield* applyUnpricedChoice({ balance, pending: subject, unpriced: value })
+        if (subject._tag === "Amount") return yield* AllowanceChangedError.make({})
+        return yield* applyUnpricedChoice({ balance, pending: subject.pending, unpriced: value })
       }
-      if (subject !== "amount" && (value === "decline" || value === "cancel"))
-        return AllowanceOutcome.cases.Cancelled.make({})
-      if (subject !== "amount" || latest.available !== 0 || latest.blockedByPrice)
+      if (subject._tag === "Unpriced") {
+        if (value === "decline" || value === "cancel") return AllowanceOutcome.cases.Cancelled.make({})
         return yield* AllowanceChangedError.make({})
+      }
+      if (latest.available !== 0 || latest.blockedByPrice) return yield* AllowanceChangedError.make({})
       return yield* applyAnswer({ balance, value, unpriced })
     },
     (effect) => prompts.withPermit(effect)
@@ -238,7 +262,10 @@ export const layer = Effect.gen(function* () {
     Effect.gen(function* () {
       const current = yield* checkAvailability
       if (current.state === "active") {
-        if (open?.subject === "amount") open = undefined
+        yield* Ref.update(
+          open,
+          Option.filter(({ context }) => !PromptSubject.$is("Amount")(context.subject))
+        )
         return yield* Ref.set(cancelled, false)
       }
       if (current.state === "unpriced")
@@ -258,8 +285,11 @@ export const layer = Effect.gen(function* () {
       const { available, limit, paused, blockedByPrice } = balance
       if (blockedByPrice) return yield* promptUnpriced(balance)
       if (available === 0 || limit === undefined) return yield* prompt(balance)
-      open = undefined
-      if (paused) return yield* outcomeAfter(allowance.resume(limit))
+      yield* Ref.set(open, Option.none())
+      if (paused)
+        return yield* allowance
+          .resume(limit)
+          .pipe(Effect.catchTags({ AllowanceChangedError: () => Effect.void }), Effect.andThen(latestOutcome))
       yield* Ref.set(cancelled, false)
       return AllowanceOutcome.cases.Available.make({})
     })

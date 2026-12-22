@@ -15,10 +15,10 @@ const criteria = {
 }
 
 /** Asks whether one target excerpt abides by the trait. Only the fields the model judges by are sent. */
-export type ComplianceDecision = ReturnType<typeof make>
+export type ComplianceDecision = Decision.Classify<keyof typeof criteria>
 export type ComplianceAnswer = Decision.Answer<ComplianceDecision>
 export type ComplianceOutcome = Decision.Outcome<ComplianceDecision>
-export const make = ({ resolved, enrichment }: PreparedTrait, id: number) =>
+export const make = ({ resolved, enrichment }: PreparedTrait, id: number): ComplianceDecision =>
   Decision.classify({
     instructions: {
       task: `Assess only the excerpt in \`sources\` with id ${id}. Use other excerpts as context only. ${

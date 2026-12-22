@@ -27,4 +27,4 @@ export const location = ({ input, offsets }: Segment): PositionRange.PositionRan
   return { start: positionAt(offsets.start), end: positionAt(offsets.end) }
 }
 
-const positionLookups = new WeakMap<Input, ReturnType<typeof Position.fromOffset>>()
+const positionLookups = new WeakMap<Input, Position.PositionLookup>()

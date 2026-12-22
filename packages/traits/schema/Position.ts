@@ -26,11 +26,13 @@ export const PositionFromString = PositionParts.pipe(
  * Maps UTF-16 offsets in `source` to positions. Scans only as far as requested, and
  * keeps earlier lines available for lookups that arrive out of order.
  */
-export const fromOffset = (source: string) => {
+export type PositionLookup = (offset: Offset) => Position
+
+export const fromOffset = (source: string): PositionLookup => {
   const breaks = /\r\n?|\n/gu
   const starts: Array<number> = [0]
   let next = breaks.exec(source)
-  return (offset: Offset): Position => {
+  return (offset) => {
     while (next !== null && next.index + next[0].length <= offset) {
       starts.push(next.index + next[0].length)
       next = breaks.exec(source)

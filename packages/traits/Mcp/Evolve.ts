@@ -6,14 +6,13 @@ import { ChildProcessSpawner } from "effect/process"
 import { DatabaseError } from "../Database/index.ts"
 import * as Evolution from "../Evolution/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
-import { JournalIntegrityError, Journal } from "../Journal/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
 import { FileAccessError, ProcessError, WorkspacePath } from "../schema/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
 
 export const dependencies = [
-  Journal,
+  Evolution.Journal.Journal,
   ProjectLock.ProjectLock,
   GitRoot,
   Digest.Digest,
@@ -32,7 +31,7 @@ export const Evolve = Tool.make("evolve", {
     FileAccessError,
     ProcessError,
     Evolution.EvolutionError,
-    JournalIntegrityError,
+    Evolution.JournalIntegrityError,
     Frontmatter.InvalidYamlError,
     Frontmatter.MissingFrontmatterError,
     Frontmatter.UnterminatedFrontmatterError
