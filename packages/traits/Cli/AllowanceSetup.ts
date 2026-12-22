@@ -37,9 +37,10 @@ export const ensure = Effect.fnUntraced(function* (
 export const raise = Effect.gen(function* () {
   if (!(yield* CliUtil.canPrompt)) return false
   const allowance = yield* Allowance.AllowanceStore.AllowanceStore
-  const { limit, available, blockedByPrice } = yield* allowance.status
-  if (blockedByPrice) return false
-  if (available !== 0) return true
+  const status = yield* allowance.status
+  const blocked = Allowance.Balance.blocked(status)
+  if (blocked?._tag !== "Exhausted") return blocked === undefined
+  const { limit } = status
   const current = limit ?? 0
   const answer = yield* prompt(
     `The weekly allowance of ${Money.format(current)} is used up. Enter a higher limit or -1 for no limit, or press Enter to keep these results`,

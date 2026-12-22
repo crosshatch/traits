@@ -18,7 +18,7 @@ import { Money } from "../schema/index.ts"
 import { T } from "../Tables/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 import { AllowanceChangedError } from "./AllowanceChangedError.ts"
-import { AllowanceError, AllowanceErrorReason } from "./AllowanceError.ts"
+import { AllowanceError } from "./AllowanceError.ts"
 import { AllowanceWindow } from "./AllowanceWindow.ts"
 import * as Balance from "./Balance.ts"
 import { watchChanges } from "./changes.ts"
@@ -182,15 +182,8 @@ export const layer = Effect.gen(function* () {
     pendingUnpriced,
     changes,
     assertAvailable: status.pipe(
-      Effect.flatMap(({ available, blockedByPrice }) =>
-        available !== 0
-          ? Effect.void
-          : AllowanceError.make({
-              reason: blockedByPrice
-                ? AllowanceErrorReason.cases.Unpriced.make({})
-                : AllowanceErrorReason.cases.Exhausted.make({})
-            })
-      )
+      Effect.map(Balance.blocked),
+      Effect.flatMap((reason) => (reason === undefined ? Effect.void : AllowanceError.make({ reason })))
     ),
     sessionSpend: Effect.gen(function* () {
       const [row] = yield* db.select(totals).from(T.usage).where(eq(T.usage.session, id)).pipe(Database.attempt)

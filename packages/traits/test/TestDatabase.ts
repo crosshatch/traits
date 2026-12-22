@@ -5,8 +5,7 @@ import * as Assessment from "../Assessment/index.ts"
 import * as AssessmentStore from "../AssessmentStore.ts"
 import * as Database from "../Database/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
-import { T } from "../Tables/index.ts"
-import * as SegmentRow from "../Tables/SegmentRow.ts"
+import { SegmentRow, T } from "../Tables/index.ts"
 import { DecisionModelFromString } from "../TraitsConfig/index.ts"
 
 export const layerAt = (directory: string) =>
@@ -51,16 +50,15 @@ export const assessments = Database.Database.use((db) =>
         Effect.forEach(
           Effect.fnUntraced(function* ({ segments, complete, by, ...row }) {
             const model: string = yield* pipe(by, S.encodeEffect(DecisionModelFromString))
+            const encoded = yield* pipe(
+              Array.map(segments, SegmentRow.toAssessment),
+              S.encodeUnknownEffect(S.Array(Assessment.SegmentAssessment))
+            )
             return {
               ...row,
               model,
               ...(!complete && { complete }),
-              assessment: {
-                segments: yield* pipe(
-                  Array.map(segments, SegmentRow.toAssessment),
-                  S.encodeUnknownEffect(S.Array(Assessment.SegmentAssessment))
-                )
-              }
+              assessment: { segments: encoded }
             } satisfies Saved
           }),
           { concurrency: 1 }

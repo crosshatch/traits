@@ -1,6 +1,7 @@
 import { Effect } from "effect"
 
 import { Money } from "../schema/index.ts"
+import { AllowanceErrorReason } from "./AllowanceError.ts"
 import type { DecisionSpend } from "./DecisionSpend.ts"
 import { type UnpricedPolicy, unpricedWarning } from "./UnpricedPolicy.ts"
 
@@ -16,6 +17,12 @@ export interface Balance extends Settings {
   readonly available: Money.UsdLimit
   readonly blockedByPrice: boolean
   readonly warning: string | undefined
+}
+
+/** Why spending cannot proceed, or undefined when it can. */
+export const blocked = ({ available, blockedByPrice }: Balance) => {
+  if (available !== 0) return undefined
+  return blockedByPrice ? AllowanceErrorReason.cases.Unpriced.make({}) : AllowanceErrorReason.cases.Exhausted.make({})
 }
 
 export const make = Effect.fnUntraced(function* ({

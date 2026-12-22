@@ -7,7 +7,7 @@ import {
   AllowanceError,
   AllowanceErrorReason,
   AllowanceStore,
-  type Balance,
+  Balance,
   UnpricedPolicy,
   unpricedWarning
 } from "../Allowance/index.ts"
@@ -107,10 +107,10 @@ export const layer = Effect.gen(function* () {
 
   const checkAvailability = Effect.gen(function* () {
     const balance = yield* allowance.status
-    const { paused, available, blockedByPrice } = balance
-    if (paused) return { state: "paused" } as const
-    if (available !== 0) return { state: "active" } as const
-    if (blockedByPrice) return { state: "unpriced" } as const
+    if (balance.paused) return { state: "paused" } as const
+    const blocked = Balance.blocked(balance)
+    if (blocked === undefined) return { state: "active" } as const
+    if (blocked._tag === "Unpriced") return { state: "unpriced" } as const
     if (inherited || (yield* Ref.get(cancelled))) return { state: "paused" } as const
     return { state: "prompt", balance } as const
   })

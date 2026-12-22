@@ -1,7 +1,7 @@
 import { Schema as S } from "effect"
 
-import { scoresFromProbabilities, SegmentAssessment } from "../Assessment/index.ts"
-import type { segments } from "./segments.ts"
+import { scoresFromProbabilities, SegmentAssessment } from "../Assessment/SegmentAssessment.ts"
+import type * as T from "./T.ts"
 
 const isSegment = S.is(SegmentAssessment)
 
@@ -14,7 +14,7 @@ export const toAssessment = ({
   violationProbability,
   notApplicableProbability,
   dismissed
-}: segments["$inferSelect"]): SegmentAssessment | undefined => {
+}: T.segments["$inferSelect"]): SegmentAssessment | undefined => {
   const wholeFile = startLine === null && startColumn === null && endLine === null && endColumn === null
   const segment = {
     scores: scoresFromProbabilities({
@@ -40,4 +40,4 @@ export const fromAssessment = ({ location, scores: { probabilities }, dismissed 
     violationProbability: probabilities.violation,
     notApplicableProbability: probabilities["not-applicable"],
     dismissed: dismissed ?? null
-  }) satisfies Omit<segments["$inferInsert"], "id" | "assessment">
+  }) satisfies Omit<T.segments["$inferInsert"], "id" | "assessment">
