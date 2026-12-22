@@ -2,11 +2,11 @@ name: Deploy Docs
 
 on:
   pull_request:
-    paths-ignore: ["packages/apps/telemetry.traits.sh/**", ".github/workflows/deploy-telemetry.yml"]
+    paths-ignore: ["apps/telemetry.traits.sh/**", ".github/workflows/deploy-telemetry.yml"]
     types: [closed, opened, ready_for_review, reopened, synchronize]
   push:
     branches: [main]
-    paths-ignore: ["packages/apps/telemetry.traits.sh/**", ".github/workflows/deploy-telemetry.yml"]
+    paths-ignore: ["apps/telemetry.traits.sh/**", ".github/workflows/deploy-telemetry.yml"]
   workflow_dispatch:
 
 permissions:
@@ -43,5 +43,5 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           PULL_REQUEST: ${{ github.event_name == 'pull_request' && github.event.number || '' }}
           STAGE: ${{ github.event_name == 'pull_request' && format('staging-{0}', github.event.number) || 'prod' }}
-        working-directory: packages/apps/traits.sh
+        working-directory: apps/traits.sh
         run: pnpm exec alchemy "$ACTION" --stage "$STAGE" --yes

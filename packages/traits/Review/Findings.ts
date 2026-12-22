@@ -8,9 +8,13 @@ import * as Snapshot from "./Snapshot.ts"
 export class Findings extends Context.Service<
   Findings,
   {
+    /** Builds the report for an evaluation and makes it the snapshot, replacing the finding IDs of the previous one. */
     readonly publish: (evaluation: Evaluation) => Effect.Effect<Report.Report | undefined>
+    /** The latest published evaluation and its report, with the dismissals made since. Undefined before the first one. */
     readonly snapshot: () => Snapshot.Snapshot | undefined
+    /** Looks up a violation of the latest report by ID. Undefined when the ID is unknown, expired or already dismissed. */
     readonly resolve: (id: Report.FindingId) => PinnedAssessment<Report.Violation> | "NotDismissible" | undefined
+    /** Marks these violations as dismissed in the snapshot and retires their IDs. */
     readonly dismiss: (reasons: ReadonlyMap<Report.FindingId, Dismissal["reason"]>) => void
   }
 >()("traits/Review/Findings") {}

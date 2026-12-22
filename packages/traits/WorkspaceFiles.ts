@@ -69,7 +69,9 @@ export const list = Effect.gen(function* () {
   )
   const allowed = new Set(selected)
   return {
+    /** Sorted paths of the evaluation targets. */
     files: Array.filter(files, (file) => allowed.has(file)),
+    /** Sorted paths of the trait definition files. */
     traitFiles: Array.filter(traitFiles, (file) => allowed.has(file))
   }
 }).pipe(Effect.withSpan("WorkspaceFiles.list"))

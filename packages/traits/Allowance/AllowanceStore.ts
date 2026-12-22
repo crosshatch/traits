@@ -71,6 +71,7 @@ export class AllowanceStore extends Context.Service<
       readonly unpriced: UnpricedPolicy
       readonly limit?: Money.UsdLimit | undefined
     }) => Effect.Effect<void, AllowanceChangedError | Database.DatabaseError>
+    /** Count the unacknowledged requests without a known price in the last seven days. */
     readonly pendingUnpriced: Effect.Effect<PendingUnpriced, Database.DatabaseError>
     /** Decision model usage for this session, including child processes that inherited its ID. */
     readonly sessionSpend: Effect.Effect<DecisionSpend.DecisionSpend, Database.DatabaseError>

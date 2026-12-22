@@ -29,6 +29,7 @@ export const TraitFiles = Trait.pipe(Input.ResolvedFile, S.Array).check(
 export class TraitResolver extends Context.Service<
   TraitResolver,
   {
+    /** Every trait definition of the project. Fails on the first one that cannot be resolved. */
     readonly traits: Effect.Effect<typeof TraitFiles.Type, TraitResolutionError>
   }
 >()("traits/Trait/TraitResolver") {}

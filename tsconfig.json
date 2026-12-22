@@ -5,8 +5,8 @@
     { "path": "./action" },
     { "path": "./packages/@traits/opencode" },
     { "path": "./packages/@traits/opencode/test" },
-    { "path": "./packages/apps/telemetry.traits.sh" },
-    { "path": "./packages/apps/traits.sh" },
+    { "path": "./apps/telemetry.traits.sh" },
+    { "path": "./apps/traits.sh" },
     { "path": "./tsconfig.node.json" }
   ]
 }

@@ -12,8 +12,11 @@ import { AgentError, AgentErrorReason } from "./AgentError.ts"
 export class Agent extends Context.Service<
   Agent,
   {
+    /** The name to show for the agent, or undefined when it has no command for this permission. */
     readonly displayName: (permission: AgentPermission) => string | undefined
+    /** Whether any run has started an agent process. */
     readonly wasSpawned: Effect.Effect<boolean>
+    /** Runs the agent with the prompt and returns its trimmed reply. A read reply must not be empty. */
     readonly run: (request: {
       readonly permission: AgentPermission
       readonly prompt: string

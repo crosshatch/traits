@@ -14,6 +14,7 @@ import * as Prune from "./Prune/usage.ts"
 export class Database extends Context.Service<
   Database,
   SqliteDrizzle.EffectSQLiteNodeDatabase<typeof relations> & {
+    /** The SQLite client behind the Drizzle API, for transactions and raw statements. */
     readonly $client: SqliteClient.SqliteClient
   }
 >()("traits/Database/Database") {}

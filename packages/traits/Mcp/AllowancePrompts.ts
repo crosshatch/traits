@@ -69,12 +69,15 @@ interface OpenPrompt {
 export class AllowancePrompts extends Context.Service<
   AllowancePrompts,
   {
+    /** Whether paid work can start, needs a funding prompt first, or is paused. */
     readonly availability: Effect.Effect<"active" | "prompt" | "paused">
+    /** The amount question delegated to this client that still awaits an answer, if any. */
     readonly pending: Effect.Effect<
       typeof AllowanceOutcome.cases.InputRequired.Type | undefined,
       never,
       McpSchema.McpServerClient
     >
+    /** Apply this client's answer to its open question. Fails if the question or the allowance changed since it was asked. */
     readonly submit: (
       answer: typeof Answer.Type
     ) => Effect.Effect<

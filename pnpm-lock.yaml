@@ -341,28 +341,7 @@ importers:
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)(vitest@5.1.2)
 
-  packages/@traits/opencode:
-    devDependencies:
-      '@effect/platform-node':
-        specifier: ^4.2.1
-        version: 4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0))
-      '@effect/vitest':
-        specifier: 'catalog:'
-        version: 4.2.1(effect@4.2.1)(vitest@5.1.2)
-      '@opencode/plugin':
-        specifier: 'catalog:'
-        version: 2.6.4(@opentui/core@0.9.18(typescript@7.0.2)(web-tree-sitter@0.25.10))(redis@6.4.0(@opentelemetry/api@1.10.0))
-      '@opencode/schema':
-        specifier: 'catalog:'
-        version: 2.6.4
-      '@opencode/sdk':
-        specifier: 'catalog:'
-        version: 2.6.4(@ai-sdk/provider-utils@5.0.88(zod@3.25.76))(@aws-sdk/credential-provider-node@3.972.100)(@cloudflare/workers-types@5.20261129.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-libsql@4.2.1(effect@4.2.1))(@libsql/client@0.18.0)(@opentelemetry/api@1.10.0)(@opentui/core@0.9.18(typescript@7.0.2)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.5)(graphql@16.15.0)(redis@6.4.0(@opentelemetry/api@1.10.0))(typescript@7.0.2)(web-tree-sitter@0.25.10)(ws@8.23.1)
-      effect:
-        specifier: ^4.2.1
-        version: 4.2.1
-
-  packages/apps/telemetry.traits.sh:
+  apps/telemetry.traits.sh:
     dependencies:
       '@alchemy.run/axiom':
         specifier: 'catalog:'
@@ -381,7 +360,7 @@ importers:
         specifier: 'catalog:'
         version: 26.6.12
 
-  packages/apps/traits.sh:
+  apps/traits.sh:
     dependencies:
       '@effect/atom-react':
         specifier: 'catalog:'
@@ -420,6 +399,27 @@ importers:
       vite-plus:
         specifier: 'catalog:'
         version: 1.10.0(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)
+
+  packages/@traits/opencode:
+    devDependencies:
+      '@effect/platform-node':
+        specifier: ^4.2.1
+        version: 4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0))
+      '@effect/vitest':
+        specifier: 'catalog:'
+        version: 4.2.1(effect@4.2.1)(vitest@5.1.2)
+      '@opencode/plugin':
+        specifier: 'catalog:'
+        version: 2.6.4(@opentui/core@0.9.18(typescript@7.0.2)(web-tree-sitter@0.25.10))(redis@6.4.0(@opentelemetry/api@1.10.0))
+      '@opencode/schema':
+        specifier: 'catalog:'
+        version: 2.6.4
+      '@opencode/sdk':
+        specifier: 'catalog:'
+        version: 2.6.4(@ai-sdk/provider-utils@5.0.88(zod@3.25.76))(@aws-sdk/credential-provider-node@3.972.100)(@cloudflare/workers-types@5.20261129.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-libsql@4.2.1(effect@4.2.1))(@libsql/client@0.18.0)(@opentelemetry/api@1.10.0)(@opentui/core@0.9.18(typescript@7.0.2)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.5)(graphql@16.15.0)(redis@6.4.0(@opentelemetry/api@1.10.0))(typescript@7.0.2)(web-tree-sitter@0.25.10)(ws@8.23.1)
+      effect:
+        specifier: ^4.2.1
+        version: 4.2.1
 
   packages/traits:
     dependencies:
