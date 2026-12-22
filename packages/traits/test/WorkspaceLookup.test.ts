@@ -77,7 +77,7 @@ layer(NodeServices.layer)("workspace lookup", (it) => {
         ),
         Effect.flip
       )
-      assert.instanceOf(malformed, GitRoot.InvalidWorktreeList)
+      assert.instanceOf(malformed, GitRoot.InvalidWorktreeListError)
     })
   )
 

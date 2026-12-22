@@ -12,7 +12,7 @@ import { DismissalExtractionError, DismissalExtractionErrorReason } from "../Rev
 import * as Telemetry from "../Telemetry/index.ts"
 import * as TraitsEnv from "../TraitsEnv.ts"
 
-class Rejected extends S.TaggedError<Rejected>()("Rejected", { message: S.String }) {}
+class RejectedError extends S.TaggedError<RejectedError>()("RejectedError", { message: S.String }) {}
 
 const services = Layer.mergeAll(
   NodeServices.layer,
@@ -69,7 +69,7 @@ layer(services)("Telemetry", (it) => {
         variables: Record<string, string>,
         during: Effect.Effect<void, never, Requirements | TraitsEnv.TraitsEnv> = Effect.void
       ) =>
-        Rejected.make({ message: "private" }).pipe(
+        RejectedError.make({ message: "private" }).pipe(
           Effect.asVoid,
           Effect.withSpan("Use", {
             attributes: {
@@ -111,7 +111,7 @@ layer(services)("Telemetry", (it) => {
       assert.include(bodies[0], settings.id)
       assert.include(bodies[0], `"name":"Use"`)
       assert.include(bodies[0], "exception.type")
-      assert.include(bodies[0], "Rejected")
+      assert.include(bodies[0], "RejectedError")
       assert.include(bodies[0], "DismissalExtractionError")
       assert.include(bodies[0], "AgentError")
       assert.notInclude(bodies[0], "traits.error.reason")

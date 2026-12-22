@@ -15,10 +15,10 @@ type TraitField = {
 const body = String.stripMargin(`
 |\`\`\`diff
 |-// Parse.ts
-|-import { InvalidDocument } from "./InvalidDocument.ts"
+|-import { InvalidDocumentError } from "./InvalidDocumentError.ts"
 |+// Parse.ts: the small error belongs to this operation.
-|+export class InvalidDocument
-|+  extends S.TaggedError<InvalidDocument>()("InvalidDocument", {
+|+export class InvalidDocumentError
+|+  extends S.TaggedError<InvalidDocumentError>()("InvalidDocumentError", {
 |+    path: S.String,
 |+  }) {}
 |\`\`\`

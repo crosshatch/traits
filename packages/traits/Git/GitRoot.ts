@@ -28,7 +28,7 @@ export class GitRootError extends S.TaggedError<GitRootError>()("GitRootError", 
   }
 }
 
-export class InvalidWorktreeList extends S.TaggedError<InvalidWorktreeList>()("InvalidWorktreeList", {
+export class InvalidWorktreeListError extends S.TaggedError<InvalidWorktreeListError>()("InvalidWorktreeListError", {
   root: S.String
 }) {
   override get message() {
@@ -60,7 +60,7 @@ export const layer = Effect.gen(function* () {
   const [first, second] = String.split(stdout, "\0")
   const main = String.slice(first, "worktree ".length)
   if (!String.startsWith(first, "worktree ") || !path.isAbsolute(main)) {
-    return yield* InvalidWorktreeList.make({ root })
+    return yield* InvalidWorktreeListError.make({ root })
   }
   if (second === "bare") return { root, main: undefined }
   if (
@@ -68,7 +68,7 @@ export const layer = Effect.gen(function* () {
     !String.startsWith(second, "HEAD ") ||
     !pipe(String.slice(second, "HEAD ".length), S.is(GitCommitHash))
   ) {
-    return yield* InvalidWorktreeList.make({ root })
+    return yield* InvalidWorktreeListError.make({ root })
   }
   return { root, main }
 }).pipe(Layer.effect(GitRoot))

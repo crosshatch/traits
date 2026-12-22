@@ -6,7 +6,7 @@ import * as Report from "../../../Report/index.ts"
 import * as Format from "../../../util/Format.ts"
 import * as Display from "../../Display.ts"
 import * as Progress from "../../Progress.ts"
-import { IncompleteEvaluation, IncompleteEvaluationReason } from "./IncompleteEvaluation.ts"
+import { IncompleteEvaluationError, IncompleteEvaluationErrorReason } from "./IncompleteEvaluationError.ts"
 
 export const fixInconclusives = Effect.fn("Cli.Evaluate.fixInconclusives")(function* (report: Report.Report) {
   const groups = Report.inconclusive(report)
@@ -18,7 +18,9 @@ export const fixInconclusives = Effect.fn("Cli.Evaluate.fixInconclusives")(funct
     Progress.withAgentProgress,
     Effect.catchTags({
       TimeoutError: (cause) =>
-        new IncompleteEvaluation({ reason: IncompleteEvaluationReason.AgentTimeout({ cause, activity: "Refine" }) })
+        new IncompleteEvaluationError({
+          reason: IncompleteEvaluationErrorReason.AgentTimeout({ cause, activity: "Refine" })
+        })
     })
   )
   yield* Display.endSection

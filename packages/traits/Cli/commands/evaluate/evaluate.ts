@@ -16,18 +16,18 @@ import * as Progress from "../../Progress.ts"
 import * as Project from "../../Project.ts"
 import * as After from "./After.ts"
 import { fixInconclusives } from "./fixInconclusives.ts"
-import { IncompleteEvaluation, IncompleteEvaluationReason } from "./IncompleteEvaluation.ts"
+import { IncompleteEvaluationError, IncompleteEvaluationErrorReason } from "./IncompleteEvaluationError.ts"
 import { printReport } from "./printReport.ts"
 import { printSpend } from "./printSpend.ts"
 import { printSummary } from "./printSummary.ts"
 
 /** The report has already been printed. This carries the exit code for a run that found violations. */
-export class ViolationsFound extends S.TaggedError<ViolationsFound>()("ViolationsFound", {}) {
+export class ViolationsFoundError extends S.TaggedError<ViolationsFoundError>()("ViolationsFoundError", {}) {
   override readonly [CliError.userMessage] = "Some assertions are violated."
   override readonly [Runtime.errorExitCode] = 1
 }
 
-export class LoopRequiresFix extends S.TaggedError<LoopRequiresFix>()("LoopRequiresFix", {}) {
+export class LoopRequiresFixError extends S.TaggedError<LoopRequiresFixError>()("LoopRequiresFixError", {}) {
   override readonly [CliError.userMessage] = "--loop requires --fix-violations or --fix-inconclusives."
   override readonly [Runtime.errorExitCode] = 3
 }
@@ -170,10 +170,10 @@ const run = Effect.fnUntraced(
         )
       }
       if (Report.hasIncomplete(remaining))
-        return yield* new IncompleteEvaluation({
-          reason: IncompleteEvaluationReason.IncompleteChecks({ count: remaining.incomplete.length })
+        return yield* new IncompleteEvaluationError({
+          reason: IncompleteEvaluationErrorReason.IncompleteChecks({ count: remaining.incomplete.length })
         })
-      if (Report.hasViolations(remaining)) return yield* ViolationsFound.make({})
+      if (Report.hasViolations(remaining)) return yield* ViolationsFoundError.make({})
       return
     }
   },
@@ -209,7 +209,7 @@ export const evaluate = Command.make("evaluate", flags).pipe(
         })
       }
       if (args.loop !== undefined && !args.fixViolations && !args.fixInconclusives) {
-        return yield* LoopRequiresFix.make({})
+        return yield* LoopRequiresFixError.make({})
       }
       return yield* Display.setupWarnings.pipe(
         Effect.andThen(AllowanceSetup.ensure(args.allowance, args.unpriced)),

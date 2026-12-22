@@ -27,7 +27,10 @@ import { IncompleteAssessmentReason } from "../Assessment/index.ts"
 import * as After from "../Cli/commands/evaluate/After.ts"
 import { evaluate } from "../Cli/commands/evaluate/evaluate.ts"
 import { fixInconclusives } from "../Cli/commands/evaluate/fixInconclusives.ts"
-import { IncompleteEvaluation, IncompleteEvaluationReason } from "../Cli/commands/evaluate/IncompleteEvaluation.ts"
+import {
+  IncompleteEvaluationError,
+  IncompleteEvaluationErrorReason
+} from "../Cli/commands/evaluate/IncompleteEvaluationError.ts"
 import { printReport } from "../Cli/commands/evaluate/printReport.ts"
 import { Verbose } from "../Cli/Flags.ts"
 import { Evaluation } from "../EvaluationResult/Evaluation.ts"
@@ -318,7 +321,7 @@ describe("evaluate --after", () => {
         Effect.provideService(Path.Path, { ...path, resolve: (...parts) => path.resolve(root, ...parts) }),
         Effect.flip
       )
-      assert.strictEqual(error._tag, "LoopRequiresFix")
+      assert.strictEqual(error._tag, "LoopRequiresFixError")
       const invocation = attributes("Cli.Evaluate")
       assert.strictEqual(invocation?.get("traits.loop"), "2")
       assert.strictEqual(invocation?.get("traits.fix_violations"), false)
@@ -862,7 +865,9 @@ describe("evaluate --after", () => {
       [1, "1 check could not be completed."],
       [2, "2 checks could not be completed."]
     ] as const) {
-      const error = new IncompleteEvaluation({ reason: IncompleteEvaluationReason.IncompleteChecks({ count }) })
+      const error = new IncompleteEvaluationError({
+        reason: IncompleteEvaluationErrorReason.IncompleteChecks({ count })
+      })
       assert.strictEqual(CliError.getUserMessage(error), message)
       assert.strictEqual(Runtime.getErrorExitCode(error), 2)
     }
@@ -874,8 +879,8 @@ describe("evaluate --after", () => {
       const before = yield* snapshot
       const findings = yield* report
       for (const [reason, tag, exitCode] of [
-        [AiError.RateLimitError.make({ retryAfter: Duration.hours(1) }), "IncompleteEvaluation", 2],
-        [AiError.ContentPolicyError.make({ description: "private input" }), "IncompleteEvaluation", 2],
+        [AiError.RateLimitError.make({ retryAfter: Duration.hours(1) }), "IncompleteEvaluationError", 2],
+        [AiError.ContentPolicyError.make({ description: "private input" }), "IncompleteEvaluationError", 2],
         [AiError.QuotaExhaustedError.make({}), "DecisionModelError", 3]
       ] as const) {
         const messages: Array<string> = []
@@ -894,7 +899,7 @@ describe("evaluate --after", () => {
         )
         assert.strictEqual(failure._tag, tag)
         assert.strictEqual(Runtime.getErrorExitCode(failure), exitCode)
-        if (failure._tag === "IncompleteEvaluation") {
+        if (failure._tag === "IncompleteEvaluationError") {
           assert.strictEqual(failure.reason._tag, "DismissalExtractionFailed")
           if (failure.reason._tag === "DismissalExtractionFailed")
             assert.strictEqual(failure.reason.cause.reason, reason)
@@ -905,7 +910,7 @@ describe("evaluate --after", () => {
             "The provider rejected the request under its content policy."
           )
         }
-        assert.strictEqual(Array.some(messages, String.includes("Fixed:")), tag === "IncompleteEvaluation")
+        assert.strictEqual(Array.some(messages, String.includes("Fixed:")), tag === "IncompleteEvaluationError")
       }
     }).pipe(Effect.scoped, Effect.provide(afterServices))
   )
@@ -960,7 +965,7 @@ describe("evaluate --after", () => {
         [fix, "Fix", "fixing source violations"],
         [refine, "Refine", "refining inconclusive traits"]
       ] as const) {
-        assert.instanceOf(error, IncompleteEvaluation)
+        assert.instanceOf(error, IncompleteEvaluationError)
         assert.strictEqual(error.reason._tag, "AgentTimeout")
         if (error.reason._tag === "AgentTimeout") {
           assert.strictEqual(error.reason.activity, activity)

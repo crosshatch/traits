@@ -7,20 +7,20 @@ import * as Format from "../../../util/Format.ts"
 
 type EvaluationActivity = "Review" | "Fix" | "Refine"
 
-export type IncompleteEvaluationReason = Data.TaggedEnum<{
+export type IncompleteEvaluationErrorReason = Data.TaggedEnum<{
   readonly IncompleteChecks: { readonly count: number }
   readonly DismissalExtractionFailed: { readonly cause: AiError.AiError }
   readonly AgentTimeout: { readonly cause: Cause.TimeoutError; readonly activity: EvaluationActivity }
 }>
-export const IncompleteEvaluationReason = Data.taggedEnum<IncompleteEvaluationReason>()
+export const IncompleteEvaluationErrorReason = Data.taggedEnum<IncompleteEvaluationErrorReason>()
 
-export class IncompleteEvaluation extends Data.TaggedError("IncompleteEvaluation")<{
-  readonly reason: IncompleteEvaluationReason
+export class IncompleteEvaluationError extends Data.TaggedError("IncompleteEvaluationError")<{
+  readonly reason: IncompleteEvaluationErrorReason
 }> {
   override readonly [Runtime.errorExitCode] = 2
 
   override get message() {
-    return IncompleteEvaluationReason.$match(this.reason, {
+    return IncompleteEvaluationErrorReason.$match(this.reason, {
       IncompleteChecks: ({ count }) => `${Format.pluralize(count, "check")} could not be completed.`,
       DismissalExtractionFailed: ({ cause }) =>
         cause.reason.pipe(IncompleteAssessmentReason.fromAiReason, IncompleteAssessmentReason.render),

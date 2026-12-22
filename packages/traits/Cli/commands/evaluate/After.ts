@@ -9,7 +9,7 @@ import * as Format from "../../../util/Format.ts"
 import * as Display from "../../Display.ts"
 import { Verbose } from "../../Flags.ts"
 import * as Progress from "../../Progress.ts"
-import { IncompleteEvaluation, IncompleteEvaluationReason } from "./IncompleteEvaluation.ts"
+import { IncompleteEvaluationError, IncompleteEvaluationErrorReason } from "./IncompleteEvaluationError.ts"
 import { printReport } from "./printReport.ts"
 import { printSummary } from "./printSummary.ts"
 
@@ -42,8 +42,8 @@ export const run = Effect.fn("Cli.evaluate.after")(function* ({
     Progress.withAgentProgress,
     Effect.catchTags({
       TimeoutError: (cause) =>
-        new IncompleteEvaluation({
-          reason: IncompleteEvaluationReason.AgentTimeout({ cause, activity: mode === "fix" ? "Fix" : "Review" })
+        new IncompleteEvaluationError({
+          reason: IncompleteEvaluationErrorReason.AgentTimeout({ cause, activity: mode === "fix" ? "Fix" : "Review" })
         })
     })
   )
@@ -51,7 +51,7 @@ export const run = Effect.fn("Cli.evaluate.after")(function* ({
   const extraction = yield* Review.dismissalsFromReply(byId, reply).pipe(
     Effect.catchTags({
       AiError: (cause) =>
-        new IncompleteEvaluation({ reason: IncompleteEvaluationReason.DismissalExtractionFailed({ cause }) })
+        new IncompleteEvaluationError({ reason: IncompleteEvaluationErrorReason.DismissalExtractionFailed({ cause }) })
     }),
     Effect.result
   )

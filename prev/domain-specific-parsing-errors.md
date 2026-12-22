@@ -8,7 +8,7 @@ purpose: Give callers meaningful recovery choices and actionable diagnostics wit
 
 ```diff
 -const parsed = Effect.try(() => parseDocument(text))
-+const parsed = Effect.try({ try: () => parseDocument(text), catch: (cause) => InvalidDocument.make({ path, cause }) })
++const parsed = Effect.try({ try: () => parseDocument(text), catch: (cause) => InvalidDocumentError.make({ path, cause }) })
 ```
 
 Not a violation: dropping a SchemaError whose issues would hold credentials.

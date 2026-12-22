@@ -12,7 +12,7 @@ export interface TraitsReport {
 }
 
 /** A trait the model broke; the reason is shown to it so it can correct course. */
-export class TraitViolation extends S.TaggedError<TraitViolation>()("TraitViolation", {
+export class TraitViolationError extends S.TaggedError<TraitViolationError>()("TraitViolationError", {
   reason: S.String
 }) {
   override get message() {
@@ -39,7 +39,7 @@ export type CheckParams = Data.TaggedEnum<{
  * Checks a tool call before it runs, where a violation stops the call, or a file a tool wrote, where a violation is
  * returned to the model with the call's result for it to rewrite. Context in either case is appended to the result.
  */
-export type Check = (params: CheckParams) => Effect.Effect<void | TraitsReport, TraitViolation>
+export type Check = (params: CheckParams) => Effect.Effect<void | TraitsReport, TraitViolationError>
 
 /** A tool call that finished with a result. */
 export type CompletedCall = Extract<ToolHooks["execute.after"], { readonly status: "completed" }>
@@ -98,7 +98,7 @@ export const withNotes = (result: Tool.Result, notes: ReadonlyArray<string>): To
 
 interface FileViolation {
   readonly path: string
-  readonly violation: TraitViolation
+  readonly violation: TraitViolationError
 }
 
 type FileOutcome = Result.Result<ReadonlyArray<string>, FileViolation>
@@ -166,13 +166,15 @@ export const make = (check: Check) =>
         return fs.readFileString(file).pipe(
           Effect.flatMap((content) => check({ _tag: "Artifact", artifact: { path: file, content } })),
           Effect.map((report) => Result.succeed(report?.context ?? [])),
-          Effect.catchTags({ TraitViolation: (violation) => Effect.succeed(Result.fail({ path: shown, violation })) }),
+          Effect.catchTags({
+            TraitViolationError: (violation) => Effect.succeed(Result.fail({ path: shown, violation }))
+          }),
           Effect.catchCause((cause) =>
             Effect.logError("Trait check of a written file failed", file, cause).pipe(
               Effect.as(
                 Result.fail({
                   path: shown,
-                  violation: TraitViolation.make({
+                  violation: TraitViolationError.make({
                     reason: "The trait check failed to run on this file"
                   })
                 })
@@ -209,7 +211,7 @@ export const make = (check: Check) =>
                 Effect.as([
                   Result.fail({
                     path: "(written files)",
-                    violation: TraitViolation.make({ reason: "The trait check failed to run" })
+                    violation: TraitViolationError.make({ reason: "The trait check failed to run" })
                   })
                 ])
               )

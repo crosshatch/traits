@@ -8,11 +8,11 @@ prelude: For each error type this file declares, list the other files that use i
 
 ```diff
 -// Parse.ts
--import { InvalidDocument } from "./InvalidDocument.ts"
+-import { InvalidDocumentError } from "./InvalidDocumentError.ts"
 +// Parse.ts: the small error belongs to this operation.
-+export class InvalidDocument extends S.TaggedError<InvalidDocument>()("InvalidDocument", { path: S.String }) {}
++export class InvalidDocumentError extends S.TaggedError<InvalidDocumentError>()("InvalidDocumentError", { path: S.String }) {}
 ```
 
-Violation: `InvalidDocument.ts` contains only `export class InvalidDocument extends S.TaggedError<...>` and is used solely by `Parse.ts`.
+Violation: `InvalidDocumentError.ts` contains only `export class InvalidDocumentError extends S.TaggedError<...>` and is used solely by `Parse.ts`.
 
-Out of scope: an `index.ts` barrel containing `export * from "./Parse.ts"` or `export { InvalidDocument } from "./Parse.ts"`; it declares no error.
+Out of scope: an `index.ts` barrel containing `export * from "./Parse.ts"` or `export { InvalidDocumentError } from "./Parse.ts"`; it declares no error.
