@@ -4,14 +4,13 @@ import { ChildProcess } from "effect/process"
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as Input from "../Input/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
-import { GitCommitHash, isTraitFilePath, Reason, WorkspacePath } from "../schema/index.ts"
+import { GitCommitHash, Reason, WorkspacePath } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as AtomicFile from "../util/AtomicFile.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
 import * as WorkspaceFiles from "../WorkspaceFiles.ts"
 import { Journal } from "./Journal.ts"
-import { directories, isDestination } from "./TraitDirectory.ts"
 
 export type EvolveInput = typeof EvolveInput.Type
 export const EvolveInput = S.Struct({
@@ -68,7 +67,7 @@ export const evolve = Effect.fn("Evolution.evolve")(
     )
     const first = originals[0]?.source.path
     const retained = Map.groupBy(originals, ({ name }) => name)
-    const choices = directories(traitFiles)
+    const collections = Trait.TraitLocation.collections(traitFiles)
     const destinations = new Set<WorkspacePath>()
     const replacements = yield* Effect.forEach(
       after,
@@ -87,7 +86,7 @@ export const evolve = Effect.fn("Evolution.evolve")(
         } else if (destination === ".") {
           file = `${name}.trait.md`
         } else {
-          if (!isDestination(destination, choices))
+          if (!Trait.TraitLocation.accepts({ directory: destination, collections }))
             return yield* EvolutionError.make({ message: `Invalid trait directory: ${destination}.` })
           let folder = root
           for (const component of String.split(destination, "/")) {
@@ -103,8 +102,7 @@ export const evolve = Effect.fn("Evolution.evolve")(
             if ((yield* fs.realPath(current)) !== current)
               return yield* EvolutionError.make({ message: `Expected a regular trait directory: ${destination}.` })
           }
-          const base = `${destination}/${name}`
-          file = isTraitFilePath(`${base}.md`) ? `${base}.md` : `${base}.trait.md`
+          file = `${destination}/${name}${Trait.TraitLocation.isCollection(destination) ? ".md" : ".trait.md"}`
         }
         if (destinations.has(file)) return yield* EvolutionError.make({ message: `Duplicate replacement: ${file}.` })
         if (discovered.has(file) && !selected.has(file))

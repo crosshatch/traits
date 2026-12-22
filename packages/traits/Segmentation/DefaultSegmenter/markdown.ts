@@ -1,6 +1,6 @@
 import { Effect, Stream, String } from "effect"
 
-import { isTraitFilePath } from "../../schema/index.ts"
+import * as TraitLocation from "../../Trait/TraitLocation.ts"
 import { SegmentationPolicy } from "../SegmentationPolicy.ts"
 import * as SegmentStream from "../SegmentStream/SegmentStream.ts"
 import type { SegmentStreamFactory } from "../SegmentStreamFactory.ts"
@@ -8,7 +8,7 @@ import { TokenCounter } from "../TokenCounter.ts"
 
 export const markdown: SegmentStreamFactory = Effect.fnUntraced(function* (input) {
   // A metatrait needs the rule and its examples together to assess repetition.
-  if (isTraitFilePath(input.path)) {
+  if (TraitLocation.isFile(input.path)) {
     const policy = yield* SegmentationPolicy
     const counter = yield* TokenCounter
     if (counter.fits(input.content, policy.maxTokens)) return Stream.succeed({ input })

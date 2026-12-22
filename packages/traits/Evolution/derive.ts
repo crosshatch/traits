@@ -1,10 +1,9 @@
 import { Effect, pipe, Schema as S, String } from "effect"
 
 import { Agent } from "../Agent/index.ts"
-import { TraitDraft } from "../Trait/index.ts"
+import { TraitDraft, TraitLocation } from "../Trait/index.ts"
 import * as JsonSchema from "../util/JsonSchema.ts"
 import * as JsonString from "../util/JsonString.ts"
-import { directories, isDestination } from "./TraitDirectory.ts"
 
 export class InvalidProposalError extends S.TaggedError<InvalidProposalError>()("InvalidProposalError", {
   cause: S.instanceOf(S.SchemaError)
@@ -15,8 +14,8 @@ export class InvalidProposalError extends S.TaggedError<InvalidProposalError>()(
 }
 
 export const derive = Effect.fn("Evolution.derive")(function* (insight: string, files: ReadonlyArray<string>) {
-  const choices = directories(files)
-  const locations = yield* JsonString.stringifyUnknownEffect(choices)
+  const collections = TraitLocation.collections(files)
+  const locations = yield* JsonString.stringifyUnknownEffect(collections)
   const agent = yield* Agent
   const feedback = yield* JsonString.stringifyUnknownEffect(insight)
   const reply = yield* agent.run({
@@ -42,7 +41,9 @@ export const derive = Effect.fn("Evolution.derive")(function* (insight: string, 
     reply,
     JsonString.decode(
       TraitDraft.check(
-        S.makeFilter(({ directory }) => isDestination(directory, choices) || "Choose a trait collection.")
+        S.makeFilter(
+          ({ directory }) => TraitLocation.accepts({ directory, collections }) || "Choose a trait collection."
+        )
       )
     ),
     Effect.mapError((cause) => InvalidProposalError.make({ cause }))

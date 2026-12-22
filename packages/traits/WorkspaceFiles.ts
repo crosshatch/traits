@@ -2,7 +2,8 @@ import { Array, Context, Effect, FileSystem, Function, Layer, Path, PathFilter, 
 
 import * as GitFiles from "./Git/GitFiles.ts"
 import { GitRoot } from "./Git/GitRoot.ts"
-import { GlobPatterns, isTraitFilePath, type WorkspacePath } from "./schema/index.ts"
+import { GlobPatterns, type WorkspacePath } from "./schema/index.ts"
+import * as TraitLocation from "./Trait/TraitLocation.ts"
 import { CurrentTraitsConfig } from "./TraitsConfig/index.ts"
 
 const sorted = (paths: Iterable<WorkspacePath>) => Array.sort(new Set(paths), String.Order)
@@ -41,10 +42,10 @@ export const list = Effect.gen(function* () {
   const included = include === undefined ? Function.constTrue : covering(include)
   const excluded = covering(exclude)
   const path = yield* Path.Path
-  const eligible = (file: WorkspacePath) => !/(?:^|\/)(?:\.git|\.worktrees)(?:\/|$)/u.test(file) && !excluded(file)
+  const eligible = (file: WorkspacePath) => !GitFiles.isInternal(file) && !excluded(file)
   const files = sorted(Array.filter(listed, (file) => included(file) && eligible(file)))
   const traitFiles = sorted(
-    Array.filter([...listed, ...whitelisted], (path) => isTraitFilePath(path) && eligible(path))
+    Array.filter([...listed, ...whitelisted], (path) => TraitLocation.isFile(path) && eligible(path))
   )
   // An included name can point outside the repository or into an excluded directory.
   const candidates = new Set([...files, ...traitFiles])
