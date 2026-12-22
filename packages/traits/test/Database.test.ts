@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Effect, FileSystem, Layer, Path } from "effect"
+import { Array, Effect, FileSystem, Layer, Option, Path, String } from "effect"
 
 import * as Database from "../Database/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
@@ -71,11 +71,57 @@ layer(NodeServices.layer)("Database", (it) => {
       const file = path.join(directory, Database.filename)
       const before = yield* fs.readFile(file)
       const error = yield* Database.openAt(directory).pipe(Effect.scoped, Effect.flip)
-      if (error.reason._tag !== "MissingColumns") return assert.fail("Expected missing columns")
-      assert.deepEqual(error.reason.columns, ["segments.dismissed"])
+      if (error.reason._tag !== "SchemaDrift") return assert.fail("Expected schema drift")
+      assert.strictEqual(error.reason.path, file)
+      assert.deepEqual(error.reason.plan, {
+        _tag: "Statements",
+        statements: ["ALTER TABLE `segments` ADD `dismissed` text;"]
+      })
+      const expected = Array.findFirst(error.reason.expected, String.startsWith("CREATE TABLE `segments`"))
+      assert.include(Option.getOrThrow(expected), "`dismissed` text")
+      const actual = Array.findFirst(error.reason.actual, String.startsWith("CREATE TABLE `segments`"))
+      assert.notInclude(Option.getOrThrow(actual), "dismissed")
       assert.include(error.message, file)
+      assert.include(error.message, "ALTER TABLE `segments` ADD `dismissed` text;")
       const after = yield* fs.readFile(file)
       assert.deepEqual(after, before)
+    })
+  )
+
+  it.effect("reports both schemas when a renamed column leaves no statements to suggest", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const directory = yield* fs.makeTempDirectoryScoped()
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const db = yield* Database.openAt(directory)
+          yield* db.$client.unsafe("ALTER TABLE segments RENAME COLUMN dismissed TO reason")
+        })
+      )
+      const error = yield* Database.openAt(directory).pipe(Effect.scoped, Effect.flip)
+      if (error.reason._tag !== "SchemaDrift") return assert.fail("Expected schema drift")
+      assert.strictEqual(error.reason.plan._tag, "Underivable")
+      const actual = Array.findFirst(error.reason.actual, String.startsWith("CREATE TABLE `segments`"))
+      assert.include(Option.getOrThrow(actual), "reason")
+      assert.include(error.message, "renamed")
+    })
+  )
+
+  it.effect("refuses an existing store whose index is gone", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const directory = yield* fs.makeTempDirectoryScoped()
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const db = yield* Database.openAt(directory)
+          yield* db.$client.unsafe("DROP INDEX segments_by_location")
+        })
+      )
+      const error = yield* Database.openAt(directory).pipe(Effect.scoped, Effect.flip)
+      if (error.reason._tag !== "SchemaDrift") return assert.fail("Expected schema drift")
+      if (error.reason.plan._tag !== "Statements") return assert.fail("Expected statements")
+      assert.lengthOf(error.reason.plan.statements, 1)
+      assert.include(error.reason.plan.statements[0], "CREATE INDEX `segments_by_location`")
     })
   )
 

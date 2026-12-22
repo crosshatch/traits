@@ -164,6 +164,12 @@ Stop Traits CLI and MCP processes in all worktrees. Check the main checkout
 first, then each linked worktree. Skip missing or empty `traits.sqlite` files.
 Inspect each existing database with `sqlite3 -readonly traits.sqlite '.schema'`.
 
+When Traits refuses a store whose schema differs from the current one, its error
+names the file and shows the current schema, the schema of the file and the
+statements that would reconcile them. Use these for any difference not covered
+below. Keep the rows of `models`, `assessments` and `segments`, which hold past
+evaluations.
+
 - If `segments` stores `applicability` and `adherence`, follow
   [Reset the assessment store](#reset-the-assessment-store) below. A fresh store
   includes the current allowance schema.
@@ -416,8 +422,8 @@ warnings. CLI setup errors exit with code 3.
 
 To check file selection without evaluating, run `npx traits list files` or
 `npx traits list traits`. Both use project configuration and Git discovery.
-Neither requires a database or provider credentials. Allowance commands open
-the database. Telemetry commands work outside a Git checkout.
+Neither requires a database or provider credentials. Allowance commands open the
+database. Telemetry commands work outside a Git checkout.
 
 ## Run an evaluation
 

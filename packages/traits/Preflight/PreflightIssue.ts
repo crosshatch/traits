@@ -39,7 +39,7 @@ export const describe: (issue: PreflightIssue) => string = PreflightIssue.match(
   CredentialsMissing: ({ path, provider, variables }) =>
     `The decision model in ${path} is served by ${provider}, whose credentials are read from environment variables that are not set: ${Array.join(variables, ", ")}. Ask the user to set them in the environment Traits is started from, or in a .env file at the project root, without sharing the values with you. If Traits runs as an MCP server, then ask the user to restart it afterwards.`,
   DatabaseUnusable: ({ cause }) =>
-    `${cause.message}. Check the file's permissions and follow "Check the local databases" in node_modules/traits/docs/SETUP.md. If Traits runs as an MCP server, then ask the user to restart it afterwards, since its tools stay unavailable until it can open the database.`,
+    `${cause.message}\n\nCheck the file's permissions and follow "Check the local databases" in node_modules/traits/docs/SETUP.md. If Traits runs as an MCP server, then ask the user to restart it afterwards, since its tools stay unavailable until it can open the database.`,
   DatabaseNotIgnored: () =>
     "Add /traits.sqlite and /traits.sqlite-* to the root .gitignore and ensure the database files are untracked.",
   TraitInvalid: ({ cause }) => `The trait at ${cause.path} is invalid: ${CauseUtil.rootMessage(cause.cause)}`,

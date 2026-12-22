@@ -1,15 +1,14 @@
 import { SqliteClient } from "@effect/sql-sqlite-node"
-import { pushSchema } from "drizzle-kit/payload/sqlite"
+import { generateDrizzleJson, generateMigration, pushSchema } from "drizzle-kit/payload/sqlite"
 import * as SqliteDrizzle from "drizzle-orm/effect-sqlite-node"
-import { getTableConfig } from "drizzle-orm/sqlite-core"
-import { Array, Context, Effect, FileSystem, Layer, Path, Record, Schema as S } from "effect"
+import { Array, Context, Effect, FileSystem, Layer, Path, Result, Schema as S } from "effect"
 import { Reactivity } from "effect/reactivity"
 import { SqlSchema } from "effect/sql"
 
 import { GitRoot } from "../Git/GitRoot.ts"
 import { relations, T } from "../Tables/index.ts"
 import { copyAssessments } from "./copyAssessments.ts"
-import { DatabaseError, DatabaseErrorReason } from "./DatabaseError.ts"
+import { DatabaseError, DatabaseErrorReason, DatabaseSchemaPlan } from "./DatabaseError.ts"
 import * as Prune from "./Prune.ts"
 
 export class Database extends Context.Service<
@@ -30,12 +29,21 @@ export const attempt = <A, E, R>(operation: Effect.Effect<A, E, R>) =>
 export const transaction = <A, E, R>(operation: Effect.Effect<A, E, R>) =>
   Database.use((db) => operation.pipe(db.$client.withTransaction, attempt))
 
-const columnsOf = SqlSchema.findAll({
-  Request: S.String,
-  Result: S.Struct({ name: S.String }),
-  execute: (table) =>
-    Effect.flatMap(SqliteClient.SqliteClient, (client) => client`SELECT name FROM pragma_table_info(${table})`)
+const definitions = SqlSchema.findAll({
+  Request: S.Void,
+  Result: S.Struct({ sql: S.String }),
+  execute: () =>
+    Effect.flatMap(
+      SqliteClient.SqliteClient,
+      (client) =>
+        client`SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY tbl_name, type DESC, name`
+    )
 })
+
+const expectedSchema = Effect.all(
+  [Effect.promise(() => generateDrizzleJson({})), Effect.promise(() => generateDrizzleJson(T))],
+  { concurrency: "unbounded" }
+).pipe(Effect.flatMap(([empty, current]) => Effect.promise(() => generateMigration(empty, current))))
 
 const open = Effect.fnUntraced(function* (directory: string) {
   const fs = yield* FileSystem.FileSystem
@@ -52,46 +60,51 @@ const open = Effect.fnUntraced(function* (directory: string) {
   )
   // Check under the write lock so concurrent CLI and MCP launches initialize an empty store only once.
   yield* Effect.gen(function* () {
-    const tables = yield* client.unsafe("SELECT 1 FROM sqlite_schema WHERE type = 'table' LIMIT 1")
-    if (tables.length === 0) {
-      const services = yield* Effect.context()
-      const runPromise = Effect.runPromiseWith(services)
+    const actual = yield* definitions().pipe(
+      Effect.map(Array.map(({ sql }) => sql)),
+      Effect.catchTags({
+        SchemaError: (cause) => DatabaseError.make({ reason: DatabaseErrorReason.cases.InvalidData.make({ cause }) })
+      }),
+      Effect.provideService(SqliteClient.SqliteClient, client)
+    )
+    const services = yield* Effect.context()
+    const runPromise = Effect.runPromiseWith(services)
+    const push = (signal: AbortSignal) =>
+      pushSchema(T, {
+        query: <Row>(query: string, params?: Array<unknown>) =>
+          client.unsafe(query, params).pipe(
+            Effect.map((rows) => Array.fromIterable(rows) as Array<Row>),
+            (effect) => runPromise(effect, { signal })
+          ),
+        run: (query) => client.unsafe(query).pipe(Effect.asVoid, (effect) => runPromise(effect, { signal })),
+        batch: (statements) =>
+          Effect.forEach(statements, (query) => client.unsafe(query), { discard: true, concurrency: 1 }).pipe(
+            (effect) => runPromise(effect, { signal })
+          )
+      })
+    if (Array.isReadonlyArrayEmpty(actual)) {
       yield* Effect.tryPromise({
-        try: (signal) =>
-          pushSchema(T, {
-            query: <Row>(query: string, params?: Array<unknown>) =>
-              client.unsafe(query, params).pipe(
-                Effect.map((rows) => Array.fromIterable(rows) as Array<Row>),
-                (effect) => runPromise(effect, { signal })
-              ),
-            run: (query) => client.unsafe(query).pipe(Effect.asVoid, (effect) => runPromise(effect, { signal })),
-            batch: (statements) =>
-              Effect.forEach(statements, (query) => client.unsafe(query), { discard: true, concurrency: 1 }).pipe(
-                (effect) => runPromise(effect, { signal })
-              )
-          }).then((schema) => schema.apply()),
+        try: (signal) => push(signal).then((schema) => schema.apply()),
         catch: (cause) => DatabaseError.make({ reason: DatabaseErrorReason.cases.SchemaInitialization.make({ cause }) })
       })
     } else {
-      const columns: Array<string> = []
-      for (const table of Record.values(T)) {
-        const config = getTableConfig(table)
-        const rows = yield* columnsOf(config.name).pipe(
-          Effect.catchTags({
-            SchemaError: (cause) =>
-              DatabaseError.make({ reason: DatabaseErrorReason.cases.InvalidData.make({ cause }) })
-          }),
-          Effect.provideService(SqliteClient.SqliteClient, client)
-        )
-        const existing = new Set(Array.map(rows, (row) => row.name))
-        for (const { name } of config.columns) {
-          if (!existing.has(name)) columns.push(`${config.name}.${name}`)
-        }
-      }
-      if (Array.isArrayNonEmpty(columns))
+      const drift = Effect.fnUntraced(function* (plan: DatabaseSchemaPlan) {
+        const expected = yield* expectedSchema
         return yield* DatabaseError.make({
-          reason: DatabaseErrorReason.cases.MissingColumns.make({ path: file, columns })
+          reason: DatabaseErrorReason.cases.SchemaDrift.make({ path: file, actual, expected, plan })
         })
+      })
+      const derived = yield* Effect.tryPromise({
+        try: (signal) => push(signal).then((schema) => schema.sqlStatements),
+        catch: (cause) => cause
+      }).pipe(Effect.result)
+      if (Result.isFailure(derived)) {
+        if (S.is(DatabaseErrorReason.cases.Query.fields.cause)(derived.failure))
+          return yield* Effect.fail(derived.failure)
+        return yield* drift(DatabaseSchemaPlan.cases.Underivable.make({ cause: derived.failure }))
+      }
+      if (Array.isArrayNonEmpty(derived.success))
+        return yield* drift(DatabaseSchemaPlan.cases.Statements.make({ statements: derived.success }))
     }
     yield* Prune.run(db)
   }).pipe(client.withTransaction)

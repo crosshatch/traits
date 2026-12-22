@@ -5,9 +5,20 @@ import { SqlError } from "effect/sql/SqlError"
 
 import * as CauseUtil from "../util/CauseUtil.ts"
 
+/**
+ * How drizzle-kit would bring a store to the current schema. It derives nothing when it cannot tell a rename from a
+ * removal and an addition.
+ */
+export type DatabaseSchemaPlan = typeof DatabaseSchemaPlan.Type
+export const DatabaseSchemaPlan = S.TaggedUnion({
+  Statements: { statements: S.NonEmptyArray(S.String) },
+  Underivable: { cause: S.Unknown }
+})
+
 export type DatabaseErrorReason = typeof DatabaseErrorReason.Type
 export const DatabaseErrorReason = S.TaggedUnion({
-  MissingColumns: { path: S.String, columns: S.NonEmptyArray(S.String) },
+  /** An existing store does not hold the current schema. */
+  SchemaDrift: { path: S.String, expected: S.Array(S.String), actual: S.Array(S.String), plan: DatabaseSchemaPlan },
   NotRegularFile: { path: S.String },
   FileSystem: { cause: S.Union([S.instanceOf(PlatformError.PlatformError), S.instanceOf(PlatformError.BadArgument)]) },
   SchemaInitialization: { cause: S.Unknown },
@@ -22,8 +33,24 @@ export class DatabaseError extends S.TaggedError<DatabaseError>()("DatabaseError
 
   override get message() {
     const detail = Match.value(this.reason).pipe(
-      Match.tag("MissingColumns", ({ path, columns }) => `${path} lacks ${Array.join(columns, ", ")}`),
-      Match.tag("NotRegularFile", () => "Expected a regular traits.sqlite file."),
+      Match.tags({
+        SchemaDrift: ({ path, expected, actual, plan }) =>
+          Array.join(
+            [
+              `${path} does not hold the current schema. Migrate it in place and keep every row of models, assessments and segments, which hold past evaluations. Never delete or recreate the file. Stop other Traits processes and save a backup outside the repository first, then make the changes in one transaction and check PRAGMA integrity_check before committing.`,
+              DatabaseSchemaPlan.match(plan, {
+                Statements: ({ statements }) =>
+                  `These statements would bring it to the current schema. Review them before running any: a dropped column and an added one may be a rename, and a NOT NULL column without a default needs a value for the existing rows.\n\n${Array.join(statements, "\n")}`,
+                Underivable: () =>
+                  "No statements could be derived, which happens when a column or table may have been renamed. Compare the two schemas to work out the changes."
+              }),
+              `Current schema:\n\n${Array.join(expected, "\n")}`,
+              `Schema of ${path}:\n\n${Array.join(actual, "\n")}`
+            ],
+            "\n\n"
+          ),
+        NotRegularFile: () => "Expected a regular traits.sqlite file."
+      }),
       Match.orElse(({ cause }) => CauseUtil.rootMessage(cause))
     )
     return `Cannot access the Traits database: ${detail}`
