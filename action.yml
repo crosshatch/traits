@@ -40,7 +40,9 @@ runs:
     - name: Install Traits from the action revision
       shell: bash
       working-directory: ${{ github.action_path }}
-      run: npx --yes pnpm@12.8.1 --filter traits install --ignore-scripts --frozen-lockfile
+      run:
+        npx --yes "$(node -p 'require("./package.json").packageManager')" --filter "@traits/action..." install --prod
+        --ignore-scripts --frozen-lockfile
     - name: Install OpenCode
       if: inputs.confirm == 'true' || inputs.agent-model != ''
       shell: bash
@@ -64,7 +66,7 @@ runs:
         OPENROUTER_API_KEY: ${{ inputs.openrouter-api-key || env.OPENROUTER_API_KEY }}
         CACHE: ${{ inputs.cache }}
         RESTORED: ${{ steps.restore.outputs.cache-matched-key != '' }}
-      run: node "$GITHUB_ACTION_PATH/packages/traits/GitHubAction/main.ts"
+      run: node "$GITHUB_ACTION_PATH/action/main.ts"
     # Violations and incomplete runs can still produce reusable decisions.
     - name: Save decisions
       if: ${{ !cancelled() && inputs.cache == 'true' && steps.evaluate.outputs.changed == 'true' }}

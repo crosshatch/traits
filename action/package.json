@@ -1,0 +1,18 @@
+{
+  "name": "@traits/action",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@effect/sql-sqlite-node": "catalog:",
+    "effect": "catalog:",
+    "traits": "workspace:*"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:"
+  },
+  "engines": {
+    "node": ">=26"
+  }
+}

@@ -2,6 +2,7 @@
   "files": [],
   "references": [
     { "path": "./packages/traits" },
+    { "path": "./action" },
     { "path": "./packages/@traits/opencode" },
     { "path": "./packages/@traits/opencode/test" },
     { "path": "./packages/apps/telemetry.traits.sh" },

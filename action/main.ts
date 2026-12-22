@@ -2,12 +2,11 @@ import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { SqliteClient } from "@effect/sql-sqlite-node"
 import { Bytes, Config, Console, Effect, FileSystem, Option, Path, pipe, Schema as S } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
-
-import * as Database from "../Database/index.ts"
-import { T } from "../Tables/index.ts"
-import * as TraitsConfig from "../TraitsConfig/index.ts"
-import * as AtomicFile from "../util/AtomicFile.ts"
-import * as JsonString from "../util/JsonString.ts"
+import * as Database from "traits/Database/index.ts"
+import { T } from "traits/Tables/index.ts"
+import * as TraitsConfig from "traits/TraitsConfig/index.ts"
+import * as AtomicFile from "traits/util/AtomicFile.ts"
+import * as JsonString from "traits/util/JsonString.ts"
 
 const stat = Effect.fnUntraced(function* (file: string) {
   const fs = yield* FileSystem.FileSystem
@@ -46,9 +45,11 @@ const save = Effect.fnUntraced(function* (root: string, cache: string) {
   yield* fs.writeFileString(output, "changed=true\n", { flag: "a" })
 })
 
-const configureAgent = Effect.fnUntraced(function* (runner: string, model: string) {
+const configureAgent = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
+  const runner = yield* Config.NonEmptyString("RUNNER_TEMP")
+  const model = yield* Config.String("AGENT_MODEL").pipe(Config.withDefault(""))
   const current = yield* Config.String("PATH")
   const delimiter = path.sep === "\\" ? ";" : ":"
   const original = yield* fs.readFileString(TraitsConfig.filename)
@@ -106,8 +107,8 @@ Effect.gen(function* () {
     if (cache && restored) yield* fs.copyFile(cached, Database.filename)
   }
   const directory = yield* fs.makeTempDirectoryScoped({ directory: runner, prefix: AtomicFile.prefix })
-  const env = useAgent ? yield* configureAgent(runner, model) : {}
-  const cli = yield* path.fromFileUrl(new URL("../Cli/main.ts", import.meta.url))
+  const env = useAgent ? yield* configureAgent : {}
+  const cli = yield* path.fromFileUrl(new URL(import.meta.resolve("traits/Cli/main.ts")))
   const args = [cli, "evaluate", "--allowance", allowance, "--unpriced", unpriced]
   if (confirm) args.push("--after", "confirm")
   const status = yield* spawner.exitCode(

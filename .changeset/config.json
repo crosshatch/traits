@@ -12,6 +12,7 @@
   "commit": false,
   "format": false,
   "fixed": [],
+  "ignore": ["@traits/action"],
   "linked": [],
   "updateInternalDependencies": "patch"
 }

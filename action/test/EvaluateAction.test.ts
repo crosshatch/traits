@@ -5,15 +5,14 @@ import { assert, layer } from "@effect/vitest"
 import { Array, Effect, FileSystem, Path, Stream, String } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { TestClock } from "effect/testing"
+import * as Database from "traits/Database/index.ts"
+import { T } from "traits/Tables/index.ts"
+import * as TempRepo from "traits/test/TempRepo.ts"
+import * as TestDatabase from "traits/test/TestDatabase.ts"
+import * as OfflineProvider from "traits/test/workers/OfflineProvider.ts"
 
-import * as Database from "../Database/index.ts"
-import { T } from "../Tables/index.ts"
-import * as TempRepo from "./TempRepo.ts"
-import * as TestDatabase from "./TestDatabase.ts"
-import * as OfflineProvider from "./workers/OfflineProvider.ts"
-
-const action = fileURLToPath(new URL("../GitHubAction/main.ts", import.meta.url))
-const provider = new URL("workers/OfflineProviderPreload.ts", import.meta.url).href
+const action = fileURLToPath(new URL("../main.ts", import.meta.url))
+const provider = import.meta.resolve("traits/test/workers/OfflineProviderPreload.ts")
 
 layer(NodeServices.layer)("the GitHub Action's evaluate script", (it) => {
   it.effect(
@@ -121,7 +120,8 @@ layer(NodeServices.layer)("the GitHub Action's evaluate script", (it) => {
         const localState = yield* Database.Database.use((db) =>
           Effect.gen(function* () {
             const [saved] = yield* db.select().from(T.allowances)
-            return [saved?.nanodollars, yield* db.$count(T.usage)]
+            const usage = yield* db.$count(T.usage)
+            return [saved?.nanodollars, usage]
           })
         ).pipe(Effect.provide(TestDatabase.layerAt(repo)))
         assert.deepEqual(localState, [7_000_000_000, 0])

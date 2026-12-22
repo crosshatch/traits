@@ -46,8 +46,7 @@
     "yaml": "catalog:"
   },
   "devDependencies": {
-    "@effect/vitest": "catalog:",
-    "effect": "catalog:"
+    "@effect/vitest": "catalog:"
   },
   "peerDependencies": {
     "effect": "catalog:"
