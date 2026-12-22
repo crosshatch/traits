@@ -40,7 +40,7 @@ const cases = [
   ["Reject standalone trait additions without a directory, even if only one collection exists.", "skip"],
   ["When a weekly allowance is exhausted, hide paid tools until funding resumes.", "skip"],
   [
-    "When organizing traits, judge whether the rule is portable by its meaning. Keep portable conventions in shared collections and repository-specific rules in project collections, even if a path filter is narrow.",
+    "When organizing traits, judge whether the trait is portable by its meaning. Keep portable conventions in shared collections and repository-specific traits in project collections, even if a path filter is narrow.",
     "derive"
   ],
   ["Hide paused tools and use Effect Match for multi-branch visibility policies.", "derive"],
@@ -50,7 +50,7 @@ const cases = [
   ["What does this function do?", "skip"],
   ["Maybe change this?", "skip"],
   ["Did the tests pass?", "skip"],
-  ["The assistant suggested adopting a naming rule. The user has not responded.", "skip"]
+  ["The assistant suggested adopting a naming trait. The user has not responded.", "skip"]
 ] as const
 
 Effect.gen(function* () {

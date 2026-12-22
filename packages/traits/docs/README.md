@@ -246,8 +246,8 @@ Each reported charge counts against the shared allowance.
 
 Screening looks for guidance that applies to future decisions. Requiring a
 destination when adding a trait describes feature behavior. Deciding whether a
-rule belongs in a shared or project collection is a recurring judgment. Only the
-latter warrants a proposal.
+trait belongs in a shared or project collection is a recurring judgment. Only
+the latter warrants a proposal.
 
 Routine and uncertain interactions return `{}`. An unanswered decision returns
 `{ "skipped": "unanswered" }`. When the model selects derivation with at least
@@ -258,7 +258,7 @@ shown.
 
 The drafting agent receives the summary, schema, collection choices and drafting
 instructions. It can read the repository. Traits does not send the conversation.
-The agent drafts one minimal, self-contained rule at the scope supported by the
+The agent drafts one minimal, self-contained trait at the scope supported by the
 feedback. A review location is usually an example. A request to use a
 pattern-matching API on a switch in a server module can also guide similar
 branching in a parser. If the reviewer specifies “only in server handlers,” keep
@@ -317,7 +317,7 @@ definitions in `after`, and a `reason`.
       "assertion": "Pass the function directly when the wrapper only forwards its arguments."
     }
   ],
-  "reason": "Limit the rule to wrappers that preserve the argument list."
+  "reason": "Limit the trait to wrappers that preserve the argument list."
 }
 ```
 
@@ -329,7 +329,7 @@ with that name. Each output must have a distinct path.
 Choose a directory by inspecting related traits and the repository’s ownership
 and package conventions. Markdown is discovered anywhere under the top-level
 `traits/` tree, directly inside directories ending in `traits`, and as
-`*.trait.md` anywhere. Set `meta: true` for rules about trait definitions.
+`*.trait.md` anywhere. Set `meta: true` for traits about trait definitions.
 
 The agent proposes a destination before approval. When `before` is empty, each
 `after` entry must include `directory`. Use a discovered directory, a dedicated

@@ -99,7 +99,7 @@ describe("evaluation results", () => {
   })
 
   it("rejects unknown and duplicate trait paths even when the names are distinct", () => {
-    const file = { path: "traits/rules.md", digest }
+    const file = { path: "traits/shared.md", digest }
     const source = (name: string) => ({ file, content: { name, purpose: "Example" } })
     const valid = accepts(Evaluation.Evaluation)
     const run = { model: "openai/example", threshold: Threshold.defaultThreshold, traits: [source("example")] }

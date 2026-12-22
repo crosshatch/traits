@@ -15,7 +15,7 @@ proposals.
 | Feedback                                                               | Expected behavior                                                                                                                                                              |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Use Effect's Match module.                                             | Propose a branching convention that also applies to an equivalent switch in a parser. The name, subject and filters should allow both examples. Simple guards need no rewrite. |
-| Use Match only in MCP visibility policies. Leave other switches alone. | Propose a rule for visibility policies. The parser switch must be out of scope.                                                                                                |
+| Use Match only in MCP visibility policies. Leave other switches alone. | Propose a trait for visibility policies. The parser switch must be out of scope.                                                                                               |
 | Use Match in this one demo only. This is not a project convention.     | Skip derivation.                                                                                                                                                               |
 
 A positive screening result alone cannot verify scope. Check the candidate's

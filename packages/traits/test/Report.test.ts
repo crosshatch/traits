@@ -72,7 +72,7 @@ describe("reporting", () => {
 
   it.effect("keeps guidance and dismissal targets separate for same-named traits", () =>
     Effect.gen(function* () {
-      const traits = [other, { ...example, content: { ...other.content, purpose: "Another rule." } }]
+      const traits = [other, { ...example, content: { ...other.content, purpose: "Another trait." } }]
       const assessed = { _tag: "Assessed", assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] } } as const
       const run = yield* S.decodeEffect(Evaluation)({
         model: "openai/example",
@@ -84,7 +84,7 @@ describe("reporting", () => {
       assert.isDefined(report)
       const review = Report.forReview(report)
       assert.strictEqual(review.guidance["traits/other.md"]?.purpose, "Other.")
-      assert.strictEqual(review.guidance["traits/example.md"]?.purpose, "Another rule.")
+      assert.strictEqual(review.guidance["traits/example.md"]?.purpose, "Another trait.")
       const indexed = Report.indexFindings({ report, evaluation: run })
       assert.deepEqual(
         Array.map(Array.fromIterable(indexed.values()), ({ trait }) => trait.path),

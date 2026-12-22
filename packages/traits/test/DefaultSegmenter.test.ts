@@ -75,8 +75,8 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
 
   it.effect("keeps a trait together up to the budget and falls back to Markdown boundaries above it", () =>
     Effect.gen(function* () {
-      const content = "---\nname: example\n---\nRule.\n\n```diff\n-old\n+new\n```"
-      for (const path of ["traits/std/rule.md", "pkg/team.traits/rule.md", "src/a.ts.trait.md"]) {
+      const content = "---\nname: example\n---\nTrait.\n\n```diff\n-old\n+new\n```"
+      for (const path of ["traits/std/example.md", "pkg/team.traits/example.md", "src/a.ts.trait.md"]) {
         const input = { path, content }
         const parts = (maxTokens: number) =>
           collect(input).pipe(

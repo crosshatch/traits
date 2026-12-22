@@ -28,8 +28,8 @@ export const screen = Effect.fn("Evolution.screen")(function* (value: ScreenInpu
         },
         criteria: {
           derive:
-            "Reusable developer guidance, even within one module. Examples include idiomatic syntax, API choices, modeling conversions or schema variants, and judging whether code or rules belong in shared or project collections. Include mixed feedback that also suggests such a practice.",
-          skip: "A product or workflow requirement alone. Skip rules about which arguments are mandatory, what to reject, whether to infer a destination, and what defaults a feature must avoid. Repeated execution alone does not make it a convention. Also skip routine requests, explanations, vague or one-off edits, reflection workflow discussion, unendorsed assistant ideas and replies only accepting or declining a proposed trait."
+            "Reusable developer guidance, even within one module. Examples include idiomatic syntax, API choices, modeling conversions or schema variants, and judging whether code or traits belong in shared or project collections. Include mixed feedback that also suggests such a practice.",
+          skip: "A product or workflow requirement alone. Skip requirements about which arguments are mandatory, what to reject, whether to infer a destination, and what defaults a feature must avoid. Repeated execution alone does not make it a convention. Also skip routine requests, explanations, vague or one-off edits, reflection workflow discussion, unendorsed assistant ideas and replies only accepting or declining a proposed trait."
         }
       })
     }

@@ -28,7 +28,7 @@ export const propose = Effect.fn("TraitAdoption.propose")(function* (candidate: 
         `Adopt the trait “${candidate.name}”?`,
         candidate.meta && "Scope: trait definitions only",
         candidate.subject && `Applies to: ${candidate.subject}`,
-        candidate.assertion === undefined ? `Guidance only: ${candidate.purpose}` : `Rule: ${candidate.assertion}`,
+        candidate.assertion === undefined ? `Guidance only: ${candidate.purpose}` : `Assertion: ${candidate.assertion}`,
         candidate.prelude && "Runs an agent before each evaluation.",
         `Save in: ${destination}`
       ],

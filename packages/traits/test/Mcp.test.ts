@@ -443,7 +443,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.notInclude(review.instructions, candidate.assertion)
       assert.strictEqual(
         review.prompt.question,
-        "Adopt the trait “document-types”?\n\nApplies to: Public types\n\nRule: Document exported types.\n\nRuns an agent before each evaluation.\n\nSave in: traits/ (create)"
+        "Adopt the trait “document-types”?\n\nApplies to: Public types\n\nAssertion: Document exported types.\n\nRuns an agent before each evaluation.\n\nSave in: traits/ (create)"
       )
       assert.deepEqual(
         Array.map(review.prompt.options, ({ label }) => label),
@@ -1010,7 +1010,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
             { name: "billing", purpose: "Billing.", directory: "traits/project" },
             { name: "general", purpose: "Portable.", directory: "traits/std" }
           ],
-          reason: "Add rules."
+          reason: "Add traits."
         }
       })
       assert.deepEqual(next.structuredContent, {

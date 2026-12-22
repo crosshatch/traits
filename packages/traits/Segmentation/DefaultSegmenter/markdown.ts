@@ -7,7 +7,7 @@ import type { SegmentStreamFactory } from "../SegmentStreamFactory.ts"
 import { TokenCounter } from "../TokenCounter.ts"
 
 export const markdown: SegmentStreamFactory = Effect.fnUntraced(function* (input) {
-  // A metatrait needs the rule and its examples together to assess repetition.
+  // A metatrait needs the trait and its examples together to assess repetition.
   if (TraitLocation.isFile(input.path)) {
     const policy = yield* SegmentationPolicy
     const counter = yield* TokenCounter
