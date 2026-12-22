@@ -277,7 +277,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       let requests = 0
       const emptyReply = AgentError.make({ reason: AgentErrorReason.cases.EmptyReply.make({}) })
       const evaluate = (failure: AgentError | Cause.TimeoutError = emptyReply) =>
-        Evaluation.evaluate().pipe(
+        Evaluation.evaluate.pipe(
           Effect.provideService(
             Agent,
             TestAgent.make(({ permission, prompt }) => {
@@ -442,7 +442,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         readonly answer: typeof unavailable | typeof violating
         readonly settings?: typeof config
       }) =>
-        Evaluation.evaluate().pipe(
+        Evaluation.evaluate.pipe(
           Effect.provideService(Agent, TestAgent.unexpected),
           Effect.provideService(TraitsConfig.CurrentTraitsConfig, settings),
           Effect.provide([
@@ -677,7 +677,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
             })
           )
         ])
-      const before = yield* Evaluation.evaluate().pipe(provide({ amount: Money.Usd.make(1) }))
+      const before = yield* Evaluation.evaluate.pipe(provide({ amount: Money.Usd.make(1) }))
       const assessment = saved.pipe(
         Effect.flatMap(([row]) => pipe(row?.assessment, S.decodeUnknownEffect(Assessment.Assessment)))
       )
@@ -710,7 +710,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
           pending
         }
       })
-      const verify = Evaluation.evaluate().pipe(Effect.flatMap((current) => review(before, current)))
+      const verify = Evaluation.evaluate.pipe(Effect.flatMap((current) => review(before, current)))
       const newer = {
         ...file,
         assessment: {
@@ -742,7 +742,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
           }
         }
       ])
-      const cached = yield* Evaluation.evaluate().pipe(provide())
+      const cached = yield* Evaluation.evaluate.pipe(provide())
       assert.deepEqual(verified.evaluation, cached)
       assert.deepEqual(questions, [2])
       const updated = yield* assessment
@@ -789,7 +789,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       yield* TestDatabase.seed([{ ...file, complete: false, assessment: { segments: [segment] } }]).pipe(
         Effect.provide(state)
       )
-      const resumed = yield* Evaluation.evaluate().pipe(provide({ amount: Money.Usd.make(1) }))
+      const resumed = yield* Evaluation.evaluate.pipe(provide({ amount: Money.Usd.make(1) }))
       assert.deepEqual(questions, [2, 1])
       assert.deepEqual(resumed.files, before.files)
       const changed = yield* verify.pipe(provide({ source: { ...input, content: "ac" } }))
@@ -808,11 +808,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       const trait = (name: string) => `---\nname: ${name}\npurpose: Example\nassertion: Check this.\n---\n`
       const root = yield* TempRepo.make({ "a.ts": "example", "traits/first.md": trait("first") })
       yield* Effect.gen(function* () {
-        const before = yield* Evaluation.evaluateFromFs()
+        const before = yield* Evaluation.evaluateFromFs
         assert.deepEqual(Record.keys(before.files), ["a.ts"])
         yield* fs.rename(`${root}/a.ts`, `${root}/b.ts`)
         yield* TempRepo.write({ root, file: "traits/second.md", content: trait("second") })
-        const after = yield* Evaluation.evaluateFromFs()
+        const after = yield* Evaluation.evaluateFromFs
         assert.deepEqual(Record.keys(after.files), ["b.ts"])
         assert.deepEqual(Record.keys(after.files["b.ts"]!.traits), ["traits/first.md", "traits/second.md"])
       }).pipe(
@@ -844,7 +844,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       ])
       const config = yield* S.decodeEffect(TraitsConfig.TraitsConfig)({ models: { decision: "openai/example" } })
       const unavailable = AiError.make({ module: "Test", method: "decide", reason: AiError.UnknownError.make({}) })
-      const { files } = yield* Evaluation.evaluate().pipe(
+      const { files } = yield* Evaluation.evaluate.pipe(
         Effect.provideService(Agent, TestAgent.unexpected),
         Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
         Effect.provide([
@@ -886,7 +886,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       })
       const state = yield* TestDatabase.store
       let requests = 0
-      const exit = yield* Evaluation.evaluate().pipe(
+      const exit = yield* Evaluation.evaluate.pipe(
         Effect.provideService(Agent, TestAgent.unexpected),
         Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
         Effect.provide([
@@ -960,7 +960,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         }
       }, Effect.orDie)
       const evaluate = (answered: number) =>
-        Evaluation.evaluate().pipe(
+        Evaluation.evaluate.pipe(
           Effect.provideService(Agent, TestAgent.unexpected),
           Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
           Effect.provideService(DecisionPolicy, { ...policy, maxQuestions: 1 }),

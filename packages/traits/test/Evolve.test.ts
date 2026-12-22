@@ -12,7 +12,7 @@ const file = "traits/example.md"
 const original = '---\nname: example\npath: "**/*.ts"\npurpose: Explain why.\nassertion: Check this.\n---\n'
 const removal = { before: [file], after: [], reason: Reason.make("Remove example.") }
 
-const setup = Effect.fnUntraced(function* () {
+const setup = Effect.gen(function* () {
   const root = yield* TempRepo.make({ [file]: original })
   const services = yield* Layer.build(
     Journal.layerFromFs.pipe(Layer.provideMerge(Layer.merge(TempRepo.layer(root), TestDatabase.lockAt(root))))
@@ -37,7 +37,7 @@ const setup = Effect.fnUntraced(function* () {
 layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Evolution.evolve", (it) => {
   it.effect("restores the original when cancelled during backup verification", () =>
     Effect.gen(function* () {
-      const { services, journal, fs, target, pause, cancel } = yield* setup()
+      const { services, journal, fs, target, pause, cancel } = yield* setup
       const path = yield* Path.Path
       let verified = false
       const fiber = yield* evolve(removal).pipe(
@@ -69,7 +69,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Evolution.evol
 
   it.effect("keeps the removal when cancelled after journal publication", () =>
     Effect.gen(function* () {
-      const { services, journal, fs, target, pause, cancel } = yield* setup()
+      const { services, journal, fs, target, pause, cancel } = yield* setup
       const fiber = yield* evolve(removal).pipe(
         Effect.provideService(Journal.Journal, {
           ...journal,

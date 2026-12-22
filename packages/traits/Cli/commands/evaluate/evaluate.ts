@@ -76,7 +76,7 @@ const run = Effect.fnUntraced(
     let before: Evaluation.Evaluation
     let report: Report.Report
     do {
-      before = yield* Evaluation.evaluateFromFs().pipe(Progress.checks)
+      before = yield* Evaluation.evaluateFromFs.pipe(Progress.checks)
       const initial = yield* Report.make(before).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       const { violations } = Report.counts(initial)
       yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsViolationsBefore, violations)

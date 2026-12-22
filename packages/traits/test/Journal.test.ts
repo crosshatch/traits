@@ -17,7 +17,7 @@ import * as JsonString from "../util/JsonString.ts"
 import * as TempRepo from "./TempRepo.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 
-const setup = Effect.fnUntraced(function* () {
+const setup = Effect.gen(function* () {
   const root = yield* TempRepo.make({})
   const services = yield* Layer.build(
     Journal.layerFromFs.pipe(Layer.provide([TempRepo.layer(root), TestDatabase.lockAt(root)]))
@@ -45,7 +45,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Journal", (it)
 
   it.effect("reads fresh lineage and serializes concurrent appends", () =>
     Effect.gen(function* () {
-      const { journal } = yield* setup()
+      const { journal } = yield* setup
       const initial = yield* journal.read
       assert.strictEqual(initial.evolutions.size, 0)
       const names = ["first", "second"]
@@ -72,7 +72,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Journal", (it)
 
   it.effect("resolves a union of branches with duplicate records and out-of-order pins", () =>
     Effect.gen(function* () {
-      const { journal, read, write } = yield* setup()
+      const { journal, read, write } = yield* setup
       const original = document("original")
       const left = document("left")
       const right = document("right")
@@ -113,7 +113,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Journal", (it)
 
   it.effect("orders competing versions of the same path by digest", () =>
     Effect.gen(function* () {
-      const { journal } = yield* setup()
+      const { journal } = yield* setup
       const original = document("original")
       const first = document("example", "First.")
       const second = document("example", "Second.")
@@ -134,7 +134,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Journal", (it)
 
   it.effect("keeps both reasons when a reversion reuses a previous version", () =>
     Effect.gen(function* () {
-      const { journal, read } = yield* setup()
+      const { journal, read } = yield* setup
       const original = document("original")
       const renamed = document("renamed")
       yield* journal.append({ before: [original], after: [renamed], reason: Reason.make("Rename.") })
@@ -165,7 +165,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Journal", (it)
 
   it.effect("identifies incomplete records, digest mismatches and missing versions", () =>
     Effect.gen(function* () {
-      const { journal, read, write } = yield* setup()
+      const { journal, read, write } = yield* setup
       const item = document("example")
       yield* journal.append({ before: [], after: [item], reason: Reason.make("Create.") })
       const text = yield* read
@@ -212,7 +212,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Journal", (it)
 
   it.effect("distinguishes a move between paths with identical content", () =>
     Effect.gen(function* () {
-      const { journal } = yield* setup()
+      const { journal } = yield* setup
       const original = document("example")
       const moved = { ...original, path: "moved.trait.md" }
       yield* journal.append({ before: [original], after: [moved], reason: Reason.make("Move.") })

@@ -137,6 +137,26 @@ invalidates reuse.
 Add `/traits.sqlite` and `/traits.sqlite-*` to `.gitignore`. SQLite can create a
 temporary rollback journal during writes and removes it on commit.
 
+### Pruning saved assessments
+
+Traits never deletes saved assessments on its own, so the database grows as
+files and traits change. Delete the ones the current checkout cannot reuse with:
+
+```sh
+traits prune --dry-run   # print what would be deleted
+traits prune             # delete it
+```
+
+`traits prune` keeps exactly what an evaluation of the current checkout and
+`traits.json` would reuse. It deletes the assessments of files that are no
+longer checked, of traits that no longer exist, of decision models other than
+the configured one and of earlier versions of files and traits. Dismissals are
+deleted with their assessments.
+
+Returning to a deleted version, such as by switching branches or reverting, asks
+the decision model again. A linked worktree keeps its own database, so pruning
+one checkout leaves the others alone.
+
 ## GitHub Action
 
 Check a trusted branch from the Actions tab. Commit `traits.json` and your trait

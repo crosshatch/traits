@@ -93,7 +93,7 @@ export const layer = toolkit.toLayer(
       evaluate: Effect.fn("Mcp.evaluate")(
         function* ({ verbose = false }) {
           const client = yield* McpSchema.McpServerClient
-          const evaluation = yield* Evaluation.evaluateFromFs().pipe(
+          const evaluation = yield* Evaluation.evaluateFromFs.pipe(
             Effect.updateService(AllowanceStore.AllowanceStore, (store) => ({
               ...store,
               assertAvailable: Effect.provideService(prompts.ensureAvailable, McpSchema.McpServerClient, client)

@@ -210,6 +210,21 @@ describe("command startup", () => {
     })
   )
 
+  it.effect("prunes saved assessments without credentials or an allowance", () =>
+    Effect.gen(function* () {
+      const { lines, result } = yield* start({
+        args: ["prune", "--dry-run"],
+        canPrompt: false,
+        files: { "traits.json": configured["traits.json"], ".gitignore": configured[".gitignore"] }
+      })
+      assert.isTrue(Exit.isSuccess(result))
+      assert.include(
+        lines,
+        "Would delete 0 of 0 saved assessments.\n  0 file no longer checked\n  0 trait no longer present\n  0 decision model no longer configured\n  0 earlier version of a file or trait"
+      )
+    })
+  )
+
   it.effect("allows explicit missing-price policy changes with or without a weekly limit", () =>
     Effect.gen(function* () {
       const policy = yield* start({ args: ["allowance", "set", "--unpriced", "warn"], canPrompt: false })

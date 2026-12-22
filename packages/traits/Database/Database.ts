@@ -9,7 +9,7 @@ import { GitRoot } from "../Git/GitRoot.ts"
 import { relations, T } from "../Tables/index.ts"
 import { copyAssessments } from "./copyAssessments.ts"
 import { DatabaseError, DatabaseErrorReason, DatabaseSchemaPlan } from "./DatabaseError.ts"
-import * as Prune from "./Prune.ts"
+import * as Prune from "./Prune/usage.ts"
 
 export class Database extends Context.Service<
   Database,
@@ -106,7 +106,7 @@ const open = Effect.fnUntraced(function* (directory: string) {
       if (Array.isArrayNonEmpty(derived.success))
         return yield* drift(DatabaseSchemaPlan.cases.Statements.make({ statements: derived.success }))
     }
-    yield* Prune.run(db)
+    yield* Prune.usage.pipe(Effect.provideService(Database, db))
   }).pipe(client.withTransaction)
   return { db, created: stat === undefined }
 })

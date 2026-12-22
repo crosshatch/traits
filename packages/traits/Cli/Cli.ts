@@ -7,6 +7,7 @@ import { allowance } from "./commands/allowance.ts"
 import { evaluate } from "./commands/evaluate/evaluate.ts"
 import { list } from "./commands/list.ts"
 import { mcp } from "./commands/mcp.ts"
+import { prune } from "./commands/prune.ts"
 import { telemetry } from "./commands/telemetry.ts"
 import * as Display from "./Display.ts"
 
@@ -14,7 +15,7 @@ import * as Display from "./Display.ts"
 export const run = Display.updateWarning.pipe(
   Effect.andThen(
     Command.make("traits").pipe(
-      Command.withSubcommands([allowance, evaluate, list, mcp, telemetry]),
+      Command.withSubcommands([allowance, evaluate, list, mcp, prune, telemetry]),
       Command.run({ version: PackageJson.version })
     )
   ),

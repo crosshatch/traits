@@ -27,7 +27,7 @@ export const fixInconclusives = Effect.fn("Cli.Evaluate.fixInconclusives")(funct
     return undefined
   }
   yield* Display.diagnostic(`Verifying refinements (${Format.pluralize(revised, "trait")} revised)…`, true)
-  const evaluation = yield* Evaluation.evaluateFromFs().pipe(Progress.checks)
+  const evaluation = yield* Evaluation.evaluateFromFs.pipe(Progress.checks)
   const { resolved, violations, unverified } = Report.settled(groups, evaluation)
   yield* Display.diagnostic(
     `Inconclusive findings resolved: ${resolved} · Violations among them: ${violations} · Unverified: ${unverified}`,

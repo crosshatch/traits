@@ -21,7 +21,7 @@ import { CheckProgress } from "./CheckProgress.ts"
 import { evaluatePack } from "./evaluatePack.ts"
 import * as PreparedTrait from "./PreparedTrait.ts"
 
-export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
+export const evaluate = Effect.gen(function* () {
   const config = yield* CurrentTraitsConfig
   const traitResolver = yield* Trait.TraitResolver
   const inputResolver = yield* Input.InputResolver
@@ -232,8 +232,8 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
     return yield* rejected.value
   }
   return evaluation
-})
+}).pipe(Effect.withSpan("Evaluation.evaluate"))
 
 /** Both resolvers share one workspace listing per pass. */
 export const fromFs = Effect.provide([Input.layerFromFs, Trait.layerFromFs])
-export const evaluateFromFs = () => evaluate().pipe(fromFs)
+export const evaluateFromFs = evaluate.pipe(fromFs)

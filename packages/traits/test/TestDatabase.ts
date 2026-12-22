@@ -30,7 +30,7 @@ export const noStore = Layer.succeed(AssessmentStore.AssessmentStore, {
 })
 
 /** A saved assessment with its segments, written the way the assessment schema encodes them. */
-export type Saved = Omit<T.assessments["$inferInsert"], "id" | "complete" | "model"> & {
+export type SavedAssessment = Omit<T.assessments["$inferInsert"], "id" | "complete" | "model"> & {
   /** Written as provider/model. */
   readonly model: string
   /** Present, and false, only when some segments of the file are still to be saved. */
@@ -59,7 +59,7 @@ export const assessments = Database.Database.use((db) =>
               model,
               ...(!complete && { complete }),
               assessment: { segments: encoded }
-            } satisfies Saved
+            } satisfies SavedAssessment
           }),
           { concurrency: 1 }
         )
@@ -69,7 +69,7 @@ export const assessments = Database.Database.use((db) =>
 )
 
 /** Replaces every saved assessment. */
-export const seed = Effect.fn("TestDatabase.seed")(function* (rows: ReadonlyArray<Saved>) {
+export const seed = Effect.fn("TestDatabase.seed")(function* (rows: ReadonlyArray<SavedAssessment>) {
   const db = yield* Database.Database
   yield* db.delete(T.models)
   for (const { assessment, model, ...row } of rows) {
