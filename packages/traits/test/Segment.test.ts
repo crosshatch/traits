@@ -1,10 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Option, pipe, Schema as S } from "effect"
 
-import { Offset } from "../schema/Offset.ts"
-import { OffsetRange } from "../schema/OffsetRange.ts"
-import { PositionFromString } from "../schema/Position.ts"
-import { PositionRange, PositionRangeFromString } from "../schema/PositionRange.ts"
+import { Offset, OffsetRange, Position, PositionRange } from "../schema/index.ts"
 import * as Segment from "../Segmentation/Segment.ts"
 
 describe("segment schema and accessors", () => {
@@ -24,7 +21,7 @@ describe("segment schema and accessors", () => {
   })
 
   it("requires ordered, nonempty ranges with positive coordinates", () => {
-    const valid = S.is(PositionRange)
+    const valid = S.is(PositionRange.PositionRange)
     const start = { line: 2, column: 4 }
     assert.isTrue(valid({ start, end: { line: 3, column: 1 } }))
     assert.isFalse(valid({ start, end: start }))
@@ -34,16 +31,16 @@ describe("segment schema and accessors", () => {
 
   it.effect("round-trips positions and half-open locations as source coordinates", () =>
     Effect.gen(function* () {
-      const start = yield* pipe("12:4", S.decodeEffect(PositionFromString))
+      const start = yield* pipe("12:4", S.decodeEffect(Position.PositionFromString))
       assert.deepEqual<unknown>(start, { line: 12, column: 4 })
-      const encodedPosition = yield* pipe(start, S.encodeEffect(PositionFromString))
+      const encodedPosition = yield* pipe(start, S.encodeEffect(Position.PositionFromString))
       assert.strictEqual(encodedPosition, "12:4")
 
-      const location = yield* pipe("12:4-13:1", S.decodeEffect(PositionRangeFromString))
+      const location = yield* pipe("12:4-13:1", S.decodeEffect(PositionRange.PositionRangeFromString))
       assert.deepEqual<unknown>(location, { start, end: { line: 13, column: 1 } })
-      const encodedLocation = yield* pipe(location, S.encodeEffect(PositionRangeFromString))
+      const encodedLocation = yield* pipe(location, S.encodeEffect(PositionRange.PositionRangeFromString))
       assert.strictEqual(encodedLocation, "12:4-13:1")
-      const decode = S.decodeUnknownOption(PositionRangeFromString)
+      const decode = S.decodeUnknownOption(PositionRange.PositionRangeFromString)
       for (const invalid of ["12:4", "0:1-2:1", "1:1-2:0", "1:2.5-2:1", "1:2-1:2", "2:1-1:2"]) {
         assert.isTrue(Option.isNone(decode(invalid)))
       }

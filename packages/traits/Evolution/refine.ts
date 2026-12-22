@@ -2,7 +2,7 @@ import { Array, Effect, pipe, Record, Schema as S } from "effect"
 
 import { Agent } from "../Agent/index.ts"
 import type { Inconclusive } from "../Report/index.ts"
-import type { WorkspacePath } from "../schema/WorkspacePath.ts"
+import type { WorkspacePath } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as JsonString from "../util/JsonString.ts"
 import { evolve } from "./evolve.ts"

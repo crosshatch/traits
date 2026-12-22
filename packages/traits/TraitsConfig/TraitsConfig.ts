@@ -1,8 +1,7 @@
 import { Context, Effect, FileSystem, Layer, Path, pipe, Schema as S } from "effect"
 
 import { GitRoot } from "../Git/GitRoot.ts"
-import { GlobPattern } from "../schema/GlobPatterns.ts"
-import { defaultThreshold, Threshold } from "../schema/Threshold.ts"
+import { Threshold, GlobPatterns } from "../schema/index.ts"
 import * as JsonString from "../util/JsonString.ts"
 import { AgentConfig } from "./AgentConfig.ts"
 import { ModelConfig } from "./ModelConfig.ts"
@@ -25,30 +24,30 @@ export const TraitsConfig = S.Struct({
         "How explicit answers are collected. Auto uses native MCP forms when supported. Client always delegates to the calling agent."
     })
     .pipe(S.withDecodingDefaultKey(Effect.succeed("auto" as const))),
-  threshold: Threshold.annotateKey({
+  threshold: Threshold.Threshold.annotateKey({
     description:
       "Shared cutoffs for applicability and adherence. Scores from the lower cutoff up to but excluding the upper cutoff are inconclusive. Equal cutoffs disable uncertainty. Defaults to [0.45, 0.55]."
-  }).pipe(S.withDecodingDefaultKey(Effect.succeed(defaultThreshold))),
+  }).pipe(S.withDecodingDefaultKey(Effect.succeed(Threshold.defaultThreshold))),
   /** How many files are checked at once. Defaults to 8. */
   concurrency: S.Int.check(S.isGreaterThan(0))
     .annotateKey({ description: "How many files are checked at once. Defaults to 8." })
     .pipe(S.withDecodingDefaultKey(Effect.succeed(8))),
   /** Project-relative globs that narrow which files are checked, such as packages/core/** or docs/*.md. By default, Traits checks files Git tracks or would track outside submodules. Trait discovery is independent of include. */
-  include: S.Array(GlobPattern)
+  include: S.Array(GlobPatterns.GlobPattern)
     .annotateKey({
       description:
         "Project-relative globs that narrow which files are checked, such as packages/core/** or docs/*.md. By default, Traits checks files Git tracks or would track outside submodules. Trait discovery is independent of include."
     })
     .pipe(S.optionalKey),
   /** Project-relative globs that add trait files from locations such as ignored directories or Git submodules. Traits recognizes Markdown anywhere under the top-level traits/ directory, directly inside directories whose names end in traits, and in *.trait.md files anywhere. These globs do not add evaluation targets. */
-  whitelist: S.Array(GlobPattern)
+  whitelist: S.Array(GlobPatterns.GlobPattern)
     .annotateKey({
       description:
         "Project-relative globs that add trait files from locations such as ignored directories or Git submodules. Traits recognizes Markdown anywhere under the top-level traits/ directory, directly inside directories whose names end in traits, and in *.trait.md files anywhere. These globs do not add evaluation targets."
     })
     .pipe(S.withDecodingDefaultKey(Effect.succeed([]))),
   /** Project-relative globs for files and directories to skip. These win over include and whitelist and apply regardless of gitignore settings. */
-  exclude: S.Array(GlobPattern)
+  exclude: S.Array(GlobPatterns.GlobPattern)
     .annotateKey({
       description:
         "Project-relative globs for files and directories to skip. These win over include and whitelist and apply regardless of gitignore settings."

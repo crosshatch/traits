@@ -1,8 +1,6 @@
 import { Array, pipe, String } from "effect"
 
-import { isTraitFilePath } from "../schema/TraitFilePath.ts"
-import type { WorkspaceDirectory } from "../schema/WorkspaceDirectory.ts"
-import type { WorkspacePath } from "../schema/WorkspacePath.ts"
+import { isTraitFilePath, type WorkspaceDirectory, type WorkspacePath } from "../schema/index.ts"
 
 /** Discovered paths use Git separators on every platform. */
 export const directories = (files: ReadonlyArray<WorkspacePath>): ReadonlyArray<WorkspaceDirectory> =>

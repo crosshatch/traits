@@ -2,7 +2,7 @@ import { Context, String, Effect, FileSystem, Layer, Path, pipe, Schema as S } f
 import { CliError } from "effect/cli"
 import { ChildProcess } from "effect/process"
 
-import { GitCommitHash } from "../schema/GitCommitHash.ts"
+import { GitCommitHash } from "../schema/index.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
 
 /** The Git repository or worktree the process works in. */

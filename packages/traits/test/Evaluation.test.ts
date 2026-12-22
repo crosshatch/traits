@@ -32,14 +32,16 @@ import { Input, InputResolver } from "../Input/index.ts"
 import * as FindingIdGenerator from "../Report/FindingIdGenerator.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
-import * as Digest from "../schema/Digest.ts"
-import * as GlobPatterns from "../schema/GlobPatterns.ts"
-import * as PositionRange from "../schema/PositionRange.ts"
-import { Reason } from "../schema/Reason.ts"
-import * as RegexPatterns from "../schema/RegexPatterns.ts"
-import { defaultThreshold as threshold, Threshold } from "../schema/Threshold.ts"
-import { Usd, type UsdLimit } from "../schema/Usd.ts"
-import { WorkspacePath } from "../schema/WorkspacePath.ts"
+import {
+  Threshold,
+  Digest,
+  GlobPatterns,
+  PositionRange,
+  Reason,
+  RegexPatterns,
+  Money,
+  WorkspacePath
+} from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import { Segment } from "../Segmentation/Segment.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
@@ -72,7 +74,7 @@ describe("evaluation results", () => {
       assert.isFalse(
         accepts(Evaluation.Evaluation)({
           model: "openai/example",
-          threshold,
+          threshold: Threshold.defaultThreshold,
           traits: [{ file: { path: "traits/example.md", digest }, content: { name: "example", purpose: "Example" } }],
           files: { [path]: { digest, traits: { "traits/example.md": excluded } } }
         })
@@ -96,7 +98,7 @@ describe("evaluation results", () => {
   it("accepts snapshots with repeated names at distinct paths", () => {
     const source = (path: string) => ({ file: { path, digest }, content: { name: "same", purpose: "Example" } })
     const valid = accepts(Evaluation.Evaluation)
-    const run = { model: "openai/example", threshold, files: {} }
+    const run = { model: "openai/example", threshold: Threshold.defaultThreshold, files: {} }
     assert.isTrue(valid({ ...run, traits: [source("traits/a.md")] }))
     assert.isTrue(valid({ ...run, traits: [source("traits/a.md"), source("traits/b.md")] }))
   })
@@ -105,7 +107,7 @@ describe("evaluation results", () => {
     const file = { path: "traits/rules.md", digest }
     const source = (name: string) => ({ file, content: { name, purpose: "Example" } })
     const valid = accepts(Evaluation.Evaluation)
-    const run = { model: "openai/example", threshold, traits: [source("example")] }
+    const run = { model: "openai/example", threshold: Threshold.defaultThreshold, traits: [source("example")] }
     const files = (key: string) => ({ "file.ts": { digest, traits: { [key]: { _tag: "Excluded", by: "content" } } } })
     assert.isTrue(valid({ ...run, files: files(file.path) }))
     assert.isFalse(valid({ ...run, files: files("example") }))
@@ -139,7 +141,7 @@ describe("evaluation results", () => {
         files: { "file.ts": { digest, traits: { "traits/example.md": example } } }
       }
       assert.isTrue(valid({ ...run, threshold: [0.6, 0.7] }))
-      assert.isFalse(valid({ ...run, threshold }))
+      assert.isFalse(valid({ ...run, threshold: Threshold.defaultThreshold }))
     }
   })
 
@@ -177,10 +179,10 @@ describe("evaluation results", () => {
       const json = yield* pipe(outcome, JsonString.encode(Evaluation.TraitEvaluation))
       const saved = yield* pipe(json, JsonString.decode(Evaluation.TraitEvaluation))
       assert.deepEqual<unknown>(saved, Evaluation.TraitEvaluation.cases.Assessed.make({ assessment }))
-      const violating = Array.filter(assessment.segments, Assessment.violates(threshold))
+      const violating = Array.filter(assessment.segments, Assessment.violates(Threshold.defaultThreshold))
       assert.deepEqual<unknown>(violating, [{ location, scores: TestScores.make(1, 0.44) }])
       assert.deepEqual<unknown>(
-        Array.map(assessment.segments, (segment) => Assessment.verdict(threshold, segment)),
+        Array.map(assessment.segments, (segment) => Assessment.verdict(Threshold.defaultThreshold, segment)),
         [
           Report.Verdict.cases.Inconclusive.make({ reason: "applicability" }),
           Report.Verdict.cases.Inconclusive.make({ reason: "adherence" }),
@@ -214,8 +216,8 @@ describe("shared cutoff pair", () => {
         [1, 0.55, Report.Verdict.cases.Compliant.make({})]
       ] as const) {
         const segment = yield* score({ scores: TestScores.make(applicability, adherence) })
-        assert.deepEqual<unknown>(Assessment.verdict(threshold, segment), result)
-        assert.strictEqual(pipe(segment, Assessment.violates(threshold)), result._tag === "Violation")
+        assert.deepEqual<unknown>(Assessment.verdict(Threshold.defaultThreshold, segment), result)
+        assert.strictEqual(pipe(segment, Assessment.violates(Threshold.defaultThreshold)), result._tag === "Violation")
         assert.strictEqual(
           pipe(segment, Assessment.violates(custom.threshold)),
           applicability >= 0.5 && adherence < 0.5
@@ -223,13 +225,13 @@ describe("shared cutoff pair", () => {
       }
       const dismissed = yield* score({ scores: TestScores.make(1, 0.1), dismissed: "Fixture" })
       assert.deepEqual(
-        Assessment.verdict(threshold, dismissed),
+        Assessment.verdict(Threshold.defaultThreshold, dismissed),
         Report.Verdict.cases.Dismissed.make({ reason: Reason.make("Fixture") })
       )
-      assert.isFalse(pipe(dismissed, Assessment.violates(threshold)))
+      assert.isFalse(pipe(dismissed, Assessment.violates(Threshold.defaultThreshold)))
       const unconditional = yield* score({ scores: TestScores.make(1, 0.5) })
       assert.deepEqual(
-        Assessment.verdict(threshold, unconditional),
+        Assessment.verdict(Threshold.defaultThreshold, unconditional),
         Report.Verdict.cases.Inconclusive.make({ reason: "adherence" })
       )
       assert.deepEqual(Assessment.verdict(custom.threshold, unconditional), Report.Verdict.cases.Compliant.make({}))
@@ -351,7 +353,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         let skipped = 0
         const failure = round === 1 ? emptyReply : new Cause.TimeoutError("Timed out")
         const { files } = yield* evaluate(failure).pipe(
-          Effect.provide(TempAllowance.layer(Usd.make(10))),
+          Effect.provide(TempAllowance.layer(Money.Usd.make(10))),
           Effect.provideService(CheckProgress, {
             planned: (count) => {
               total = count
@@ -437,7 +439,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         usage: { inputTokens: 1, outputTokens: 0 }
       })
       const evaluate = (
-        allowance: UsdLimit | undefined,
+        allowance: Money.UsdLimit | undefined,
         answer: typeof unavailable | typeof violating,
         settings = config
       ) =>
@@ -459,7 +461,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
           }),
           Effect.provide(state)
         )
-      const first = yield* evaluate(Usd.make(1), unavailable)
+      const first = yield* evaluate(Money.Usd.make(1), unavailable)
       assert.deepEqual<unknown>(first.traits, [resolved, advisory])
       assert.deepEqual<unknown>(first.files["a.ts"]?.traits, {
         "traits/example.md": Evaluation.TraitEvaluation.cases.Incomplete.make({
@@ -476,7 +478,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       assert.isEmpty(recorded)
 
       const unfunded = yield* evaluate(
-        Usd.make(1),
+        Money.Usd.make(1),
         AiError.make({
           module: "Test",
           method: "decide",
@@ -498,7 +500,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
           reason: Assessment.IncompleteAssessmentReason.cases.AllowanceExhausted.make({})
         })
       })
-      const assessed = yield* evaluate(Usd.make(1), violating)
+      const assessed = yield* evaluate(Money.Usd.make(1), violating)
       const failed = {
         segments: [
           {
@@ -543,7 +545,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         assert.notDeepEqual(changed.model, assessed.model)
         assert.strictEqual(changed.files["a.ts"]?.traits["traits/example.md"]?._tag, "Incomplete")
       }
-      const revised = yield* pipe([0.7, 0.8] as const, S.decodeEffect(Threshold))
+      const revised = yield* pipe([0.7, 0.8] as const, S.decodeEffect(Threshold.Threshold))
       const rescored = yield* evaluate(undefined, unavailable, {
         ...config,
         threshold: revised
@@ -566,7 +568,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       const before = yield* pipe(
         {
           model: "openai/example",
-          threshold,
+          threshold: Threshold.defaultThreshold,
           traits: [
             {
               file: { path: "traits/example.md", digest },
@@ -626,7 +628,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       const state = yield* TestDatabase.store
       const saved = TestDatabase.assessments.pipe(Effect.provide(state))
       const questions: Array<number> = []
-      const provide = (amount?: UsdLimit, source = input, version = resolved) =>
+      const provide = (amount?: Money.UsdLimit, source = input, version = resolved) =>
         Effect.provide([
           Layer.succeed(Agent, TestAgent.unexpected),
           Layer.succeed(TraitsConfig.CurrentTraitsConfig, config),
@@ -656,7 +658,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
             })
           )
         ])
-      const before = yield* Evaluation.evaluate().pipe(provide(Usd.make(1)))
+      const before = yield* Evaluation.evaluate().pipe(provide(Money.Usd.make(1)))
       const assessment = saved.pipe(
         Effect.flatMap(([row]) => pipe(row?.assessment, S.decodeUnknownEffect(Assessment.Assessment)))
       )
@@ -733,7 +735,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       const partial = yield* pipe(
         {
           model: "openai/example",
-          threshold,
+          threshold: Threshold.defaultThreshold,
           traits: [resolved],
           files: {
             [input.path]: {
@@ -768,7 +770,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       yield* TestDatabase.seed([{ ...file, complete: false, assessment: { segments: [segment] } }]).pipe(
         Effect.provide(state)
       )
-      const resumed = yield* Evaluation.evaluate().pipe(provide(Usd.make(1)))
+      const resumed = yield* Evaluation.evaluate().pipe(provide(Money.Usd.make(1)))
       assert.deepEqual(questions, [2, 1])
       assert.deepEqual(resumed.files, before.files)
       const changed = yield* verify.pipe(provide(undefined, { ...input, content: "ac" }))
@@ -827,7 +829,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         Effect.provideService(Agent, TestAgent.unexpected),
         Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
         Effect.provide([
-          TempAllowance.layer(Usd.make(10)),
+          TempAllowance.layer(Money.Usd.make(10)),
           DefaultSegmenter.layer,
           Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({ decide: () => unavailable }))
         ]),
@@ -869,7 +871,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         Effect.provideService(Agent, TestAgent.unexpected),
         Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
         Effect.provide([
-          TempAllowance.layer(Usd.make(10)),
+          TempAllowance.layer(Money.Usd.make(10)),
           DefaultSegmenter.layer,
           Layer.effect(
             DecisionModel.DecisionModel,
@@ -938,7 +940,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
           Effect.provideService(DecisionPolicy, { ...policy, maxPackSegments: 1 }),
           Effect.provideService(Segmenter, { segment: () => Stream.fromIterable(segments) }),
           Effect.provide([
-            TempAllowance.layer(Usd.make(10)),
+            TempAllowance.layer(Money.Usd.make(10)),
             Layer.effect(
               DecisionModel.DecisionModel,
               DecisionModel.make({
@@ -1036,7 +1038,7 @@ describe("segment results", () => {
       const violated = yield* read(0.1, 0.9, 0)
       const boundary = yield* read(0.06, 0.54, 0.4)
       if (Result.isFailure(boundary)) return assert.fail("Expected valid probabilities")
-      const cutoff = yield* pipe([0.1, 0.5], S.decodeEffect(Threshold))
+      const cutoff = yield* pipe([0.1, 0.5], S.decodeEffect(Threshold.Threshold))
       assert.deepEqual(
         Assessment.verdict(cutoff, boundary.success),
         Report.Verdict.cases.Inconclusive.make({ reason: "adherence" })
@@ -1045,7 +1047,7 @@ describe("segment results", () => {
       assert.isTrue(Result.isSuccess(lower))
       if (Result.isSuccess(lower))
         assert.deepEqual(
-          Assessment.verdict(threshold, lower.success),
+          Assessment.verdict(Threshold.defaultThreshold, lower.success),
           Report.Verdict.cases.Inconclusive.make({ reason: "applicability" })
         )
       const below = yield* read(0.025, 0.225, 0.75)

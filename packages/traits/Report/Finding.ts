@@ -1,9 +1,7 @@
 import { Array, Effect, pipe, Schema as S } from "effect"
 
 import { SegmentScores } from "../Assessment/SegmentAssessment.ts"
-import * as PositionRange from "../schema/PositionRange.ts"
-import { Threshold } from "../schema/Threshold.ts"
-import { WorkspacePath } from "../schema/WorkspacePath.ts"
+import { PositionRange, Threshold, WorkspacePath } from "../schema/index.ts"
 import type { Report } from "./Report.ts"
 import { Verdict } from "./Verdict.ts"
 
@@ -14,7 +12,7 @@ export const Finding = S.Struct({
   path: WorkspacePath,
   trait: WorkspacePath,
   location: PositionRange.PositionRange.pipe(S.optionalKey),
-  threshold: Threshold,
+  threshold: Threshold.Threshold,
   verdict: Verdict
 })
 

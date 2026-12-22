@@ -2,12 +2,12 @@ import { Effect, Result, Schema as S } from "effect"
 import { Decision } from "effect/ai"
 
 import { decideBatched } from "../Decision/decideBatched.ts"
-import { isNonBlankPattern } from "../schema/checks.ts"
+import { Checks } from "../schema/index.ts"
 import { TelemetryConstants } from "../Telemetry/index.ts"
 
 export type ScreenInput = typeof ScreenInput.Type
 export const ScreenInput = S.Struct({
-  insight: S.String.check(isNonBlankPattern, S.isMaxLength(1000)).annotateKey({
+  insight: S.String.check(Checks.isNonBlankPattern, S.isMaxLength(1000)).annotateKey({
     description:
       "A brief summary of the user's feedback, including any suggested practice, the alternative it replaces, and the user's stated rationale, scope and exceptions."
   })

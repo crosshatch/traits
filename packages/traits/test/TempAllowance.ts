@@ -4,7 +4,7 @@ import { Effect, FileSystem, Layer } from "effect"
 import * as AllowanceStore from "../AllowanceStore/index.ts"
 import * as Database from "../Database/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
-import type { UsdLimit } from "../schema/Usd.ts"
+import type { Money } from "../schema/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 
 export const database = Database.layer.pipe(
@@ -20,7 +20,7 @@ export const database = Database.layer.pipe(
   )
 )
 
-const seeded = (limit?: UsdLimit) =>
+const seeded = (limit?: Money.UsdLimit) =>
   Layer.effectDiscard(
     limit === undefined
       ? Effect.void
@@ -28,7 +28,7 @@ const seeded = (limit?: UsdLimit) =>
   ).pipe(Layer.provideMerge(AllowanceStore.layer))
 
 /** The allowance of a database of its own in a temporary directory. */
-export const layer = (limit?: UsdLimit) =>
+export const layer = (limit?: Money.UsdLimit) =>
   seeded(limit).pipe(
     Layer.provide(database),
     Layer.provideMerge(TraitsSession.layer),

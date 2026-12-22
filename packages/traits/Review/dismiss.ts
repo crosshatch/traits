@@ -3,8 +3,7 @@ import { Array, Effect, Iterable, Result, Schema as S } from "effect"
 import * as AssessmentStore from "../AssessmentStore.ts"
 import * as Input from "../Input/index.ts"
 import * as Report from "../Report/index.ts"
-import type * as Hash from "../schema/Digest.ts"
-import { Reason } from "../schema/Reason.ts"
+import { type Digest, Reason } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import { Findings } from "./Findings.ts"
@@ -46,7 +45,7 @@ export const dismiss = Effect.fn("Review.dismiss")(function* ({ dismissals }: Di
       const resolved = yield* traits.traits
       const paths = new Set(selected)
       const versions = new Map(Array.map(resolved, ({ file }) => [file.path, file.digest] as const))
-      const digests = new Map<Input.FilePin["path"], Result.Result<Hash.Digest, Input.InputResolutionError>>()
+      const digests = new Map<Input.FilePin["path"], Result.Result<Digest.Digest, Input.InputResolutionError>>()
       const candidates: typeof items = []
       for (const item of items) {
         const { file, trait } = item.dismissal

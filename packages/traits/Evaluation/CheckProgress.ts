@@ -1,7 +1,7 @@
 import { Array, Context, Effect, Record, Result, Stream } from "effect"
 
 import { violates } from "../Assessment/SegmentAssessment.ts"
-import type { WorkspacePath } from "../schema/WorkspacePath.ts"
+import type { WorkspacePath } from "../schema/index.ts"
 import type { Segment } from "../Segmentation/Segment.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import * as ComplianceDecision from "./Compliance/ComplianceDecision.ts"

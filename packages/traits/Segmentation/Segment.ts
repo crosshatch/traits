@@ -1,9 +1,7 @@
 import { Schema as S, String } from "effect"
 
 import { Input } from "../Input/index.ts"
-import { OffsetRange } from "../schema/OffsetRange.ts"
-import * as Position from "../schema/Position.ts"
-import type { PositionRange } from "../schema/PositionRange.ts"
+import { OffsetRange, Position, type PositionRange } from "../schema/index.ts"
 
 export type Segment = typeof Segment.Type
 export const Segment = S.Struct({
@@ -23,7 +21,7 @@ export const Segment = S.Struct({
 export const content = ({ input, offsets }: Segment) =>
   offsets === undefined ? input.content : String.slice(input.content, offsets.start, offsets.end)
 
-export const location = ({ input, offsets }: Segment): PositionRange | undefined => {
+export const location = ({ input, offsets }: Segment): PositionRange.PositionRange | undefined => {
   if (offsets === undefined) return undefined
   const positionAt = positionLookups.getOrInsertComputed(input, ({ content }) => Position.fromOffset(content))
   return { start: positionAt(offsets.start), end: positionAt(offsets.end) }

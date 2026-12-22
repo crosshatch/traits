@@ -4,7 +4,7 @@ import { Array, Context, Effect, FileSystem, HashMap, Layer, Path, pipe, Schema 
 import { Digest } from "effect/crypto"
 
 import * as Input from "../Input/index.ts"
-import { Reason } from "../schema/Reason.ts"
+import { Reason } from "../schema/index.ts"
 import * as TraitsJournal from "../TraitsJournal/index.ts"
 import * as JsonString from "../util/JsonString.ts"
 import * as TempRepo from "./TempRepo.ts"

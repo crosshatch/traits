@@ -1,6 +1,6 @@
 import { Array } from "effect"
 
-import * as PositionRange from "../schema/PositionRange.ts"
+import { PositionRange } from "../schema/index.ts"
 import * as Format from "../util/Format.ts"
 import type { Finding } from "./Finding.ts"
 import type { Report } from "./Report.ts"

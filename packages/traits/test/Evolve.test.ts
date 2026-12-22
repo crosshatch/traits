@@ -4,7 +4,7 @@ import { Context, Deferred, Effect, Exit, Fiber, FileSystem, Layer, Path } from 
 import { Digest } from "effect/crypto"
 
 import { evolve } from "../Evolution/index.ts"
-import { Reason } from "../schema/Reason.ts"
+import { Reason } from "../schema/index.ts"
 import * as TraitsJournal from "../TraitsJournal/index.ts"
 import * as TempRepo from "./TempRepo.ts"
 import * as TestDatabase from "./TestDatabase.ts"

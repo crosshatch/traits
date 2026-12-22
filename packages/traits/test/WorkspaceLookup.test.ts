@@ -5,7 +5,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import * as EnvFile from "../Cli/EnvFile.ts"
 import * as GitRoot from "../Git/GitRoot.ts"
-import { ProcessError } from "../schema/ProcessError.ts"
+import { ProcessError } from "../schema/index.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
 import * as TempRepo from "./TempRepo.ts"
 

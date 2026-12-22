@@ -3,7 +3,7 @@ import { Effect, Match, Number } from "effect"
 import { Agent } from "../../../Agent/index.ts"
 import * as DecisionSpend from "../../../Allowance/DecisionSpend.ts"
 import * as AllowanceStore from "../../../AllowanceStore/index.ts"
-import * as Usd from "../../../schema/Usd.ts"
+import { Money } from "../../../schema/index.ts"
 import * as Display from "../../Display.ts"
 import { Verbose } from "../../Flags.ts"
 
@@ -15,10 +15,10 @@ export const printSpend = Effect.gen(function* () {
   const spawned = yield* Agent.use((agent) => agent.wasSpawned)
   const weekly = Match.value(status).pipe(
     Match.when({ spend: { unpricedRequests: Number.isGreaterThan(0) } }, () => " · weekly cost incomplete"),
-    Match.when({ limit: Usd.Unlimited }, ({ spend }) => ` · ${Usd.format(spend.cost)} used this week (unlimited)`),
+    Match.when({ limit: Money.Unlimited }, ({ spend }) => ` · ${Money.format(spend.cost)} used this week (unlimited)`),
     Match.when(
       { limit: Match.number },
-      ({ spend, limit }) => ` · ${Usd.format(spend.cost)} of ${Usd.format(limit)} used this week`
+      ({ spend, limit }) => ` · ${Money.format(spend.cost)} of ${Money.format(limit)} used this week`
     ),
     Match.orElse(() => "")
   )

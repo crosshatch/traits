@@ -8,14 +8,13 @@ import { AllowanceErrorReason, AllowanceWindow } from "../Allowance/index.ts"
 import * as AllowanceStore from "../AllowanceStore/index.ts"
 import * as Database from "../Database/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
-import { TokenCount } from "../schema/TokenCount.ts"
-import { Usd, Unlimited } from "../schema/Usd.ts"
+import { TokenCount, Money } from "../schema/index.ts"
 import { T } from "../Tables/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 import * as TempAllowance from "./TempAllowance.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 
-const used = (cost: Usd, inputTokens = TokenCount.make(1)) =>
+const used = (cost: Money.Usd, inputTokens = TokenCount.make(1)) =>
   DecisionSpend.DecisionSpend.make({
     requests: 1,
     tokens: { input: inputTokens },
@@ -43,14 +42,14 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
   it.effect("decodes weekly and session totals at nanodollar precision", () =>
     Effect.gen(function* () {
       const allowance = yield* AllowanceStore.AllowanceStore
-      yield* allowance.record(used(Usd.make(0.000000001)))
+      yield* allowance.record(used(Money.Usd.make(0.000000001)))
       yield* allowance.record(DecisionSpend.DecisionSpend.make({ requests: 1, unpricedRequests: 1 }))
       const weekly = yield* allowance.status
       const session = yield* allowance.sessionSpend
       const expected = DecisionSpend.DecisionSpend.make({
         requests: 2,
         tokens: { input: TokenCount.make(1) },
-        cost: Usd.make(0.000000001),
+        cost: Money.Usd.make(0.000000001),
         unpricedRequests: 1
       })
       assert.deepEqual(weekly.spend, expected)
@@ -62,7 +61,7 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
     Effect.gen(function* () {
       const allowance = yield* AllowanceStore.AllowanceStore
       const db = yield* Database.Database
-      yield* allowance.record(used(Usd.make(1)))
+      yield* allowance.record(used(Money.Usd.make(1)))
       for (const values of [
         { input: -1 },
         { input: 0, output: -1 },
@@ -86,8 +85,8 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
       const root = yield* fs.makeTempDirectoryScoped()
       yield* Effect.gen(function* () {
         const allowance = yield* AllowanceStore.AllowanceStore
-        yield* allowance.set(undefined, Usd.make(100))
-        yield* allowance.record(used(Usd.make(60)))
+        yield* allowance.set(undefined, Money.Usd.make(100))
+        yield* allowance.record(used(Money.Usd.make(60)))
       }).pipe(Effect.provide(storeAt(root, main)))
       const status = AllowanceStore.AllowanceStore.use((allowance) => allowance.status)
       const local = yield* status.pipe(Effect.provide(storeAt(root)))
@@ -110,7 +109,7 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
       const paused = yield* status.pipe(Effect.provide(storeAt(main)))
       assert.isTrue(paused.paused)
       assert.isUndefined(paused.limit)
-      yield* AllowanceStore.AllowanceStore.use((store) => store.set(undefined, Usd.make(100))).pipe(
+      yield* AllowanceStore.AllowanceStore.use((store) => store.set(undefined, Money.Usd.make(100))).pipe(
         Effect.provide(storeAt(main))
       )
       const stale = yield* AllowanceStore.AllowanceStore.use((store) => store.pause(undefined)).pipe(
@@ -127,17 +126,17 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
   it.effect("preserves the limit and usage on resume and rejects a stale resume", () =>
     Effect.gen(function* () {
       const allowance = yield* AllowanceStore.AllowanceStore
-      const initial = Usd.make(100)
+      const initial = Money.Usd.make(100)
       yield* allowance.set(undefined, initial)
-      yield* allowance.record(used(Usd.make(60)))
+      yield* allowance.record(used(Money.Usd.make(60)))
       yield* allowance.pause(initial)
-      yield* allowance.set(initial, Unlimited)
-      yield* allowance.pause(Unlimited)
+      yield* allowance.set(initial, Money.Unlimited)
+      yield* allowance.pause(Money.Unlimited)
       const stale = yield* Effect.flip(allowance.resume(initial))
       assert.instanceOf(stale, AllowanceStore.AllowanceChangedError)
       const paused = yield* allowance.status
       assert.isTrue(paused.paused)
-      yield* allowance.resume(Unlimited)
+      yield* allowance.resume(Money.Unlimited)
       const resumed = yield* allowance.status
       assert.deepEqual(resumed, { ...paused, paused: false })
       assert.strictEqual(resumed.limit, -1)
@@ -148,7 +147,7 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
   it.effect("distinguishes a zero budget from unset, paused and unlimited", () =>
     Effect.gen(function* () {
       const allowance = yield* AllowanceStore.AllowanceStore
-      const zero = Usd.make(0)
+      const zero = Money.Usd.make(0)
       yield* allowance.set(undefined, zero)
       const balance = yield* allowance.status
       assert.strictEqual(balance.limit, 0)
@@ -156,9 +155,9 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
       assert.isFalse(balance.paused)
       const blocked = yield* Effect.flip(allowance.assertAvailable)
       assert.strictEqual(blocked.reason._tag, "Exhausted")
-      const stale = yield* Effect.flip(allowance.set(undefined, Unlimited))
+      const stale = yield* Effect.flip(allowance.set(undefined, Money.Unlimited))
       assert.instanceOf(stale, AllowanceStore.AllowanceChangedError)
-      yield* allowance.set(zero, Unlimited)
+      yield* allowance.set(zero, Money.Unlimited)
       yield* allowance.assertAvailable
     }).pipe(Effect.provide(store))
   )
@@ -166,12 +165,12 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
   it.effect("tracks usage while unlimited and applies it when a finite limit returns", () =>
     Effect.gen(function* () {
       const allowance = yield* AllowanceStore.AllowanceStore
-      yield* allowance.set(undefined, Unlimited)
-      yield* allowance.record(used(Usd.make(500)))
+      yield* allowance.set(undefined, Money.Unlimited)
+      yield* allowance.record(used(Money.Usd.make(500)))
       yield* allowance.assertAvailable
       const balance = yield* allowance.status
       assert.deepEqual([balance.limit, balance.available, balance.spend.cost], [-1, -1, 500])
-      yield* allowance.set(balance.limit, Usd.make(100))
+      yield* allowance.set(balance.limit, Money.Usd.make(100))
       const exhausted = yield* Effect.flip(allowance.assertAvailable)
       assert.strictEqual(exhausted.reason._tag, "Exhausted")
     }).pipe(Effect.provide(store))
@@ -180,12 +179,12 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
   it.effect("applies reported prices independently of token counts", () =>
     Effect.gen(function* () {
       const allowance = yield* AllowanceStore.AllowanceStore
-      yield* allowance.set(undefined, Usd.make(0.003))
-      yield* allowance.record(used(Usd.make(0)))
+      yield* allowance.set(undefined, Money.Usd.make(0.003))
+      yield* allowance.record(used(Money.Usd.make(0)))
       const free = yield* allowance.status
-      assert.deepEqual(free.spend, used(Usd.make(0)))
+      assert.deepEqual(free.spend, used(Money.Usd.make(0)))
       assert.strictEqual(free.available, 0.003)
-      yield* allowance.record(used(Usd.make(0.002), TokenCount.make(500)))
+      yield* allowance.record(used(Money.Usd.make(0.002), TokenCount.make(500)))
       const balance = yield* allowance.status
       assert.deepEqual([balance.spend.cost, balance.available], [0.002, 0.001])
       const mine = yield* allowance.sessionSpend
@@ -193,7 +192,10 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
         Effect.provide(Layer.fresh(AllowanceStore.layer)),
         Effect.provideService(TraitsSession.TraitsSession, { id: "other", inherited: false })
       )
-      const expected = yield* DecisionSpend.add(used(Usd.make(0)), used(Usd.make(0.002), TokenCount.make(500)))
+      const expected = yield* DecisionSpend.add(
+        used(Money.Usd.make(0)),
+        used(Money.Usd.make(0.002), TokenCount.make(500))
+      )
       assert.deepEqual(mine, expected)
       assert.deepEqual(theirs, DecisionSpend.DecisionSpend.make({}))
     }).pipe(Effect.provide(store))
@@ -202,13 +204,13 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
   it.effect("subtracts exact USD charges even when requests use identical token counts", () =>
     Effect.gen(function* () {
       const allowance = yield* AllowanceStore.AllowanceStore
-      yield* allowance.set(undefined, Usd.make(0.300000001))
-      yield* allowance.record(used(Usd.make(0.1)))
-      yield* allowance.record(used(Usd.make(0.2)))
+      yield* allowance.set(undefined, Money.Usd.make(0.300000001))
+      yield* allowance.record(used(Money.Usd.make(0.1)))
+      yield* allowance.record(used(Money.Usd.make(0.2)))
       const balance = yield* allowance.status
       assert.strictEqual(balance.spend.cost, 0.3)
       assert.strictEqual(balance.available, 0.000000001)
-      yield* allowance.record(used(Usd.make(0.000000001)))
+      yield* allowance.record(used(Money.Usd.make(0.000000001)))
       const exhausted = yield* Effect.flip(allowance.assertAvailable)
       assert.strictEqual(exhausted.reason._tag, "Exhausted")
     }).pipe(Effect.provide(store))
@@ -217,14 +219,14 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
   it.effect("blocks finite spending while a price is missing and recovers at expiry", () =>
     Effect.gen(function* () {
       const allowance = yield* AllowanceStore.AllowanceStore
-      const limit = Usd.make(1)
+      const limit = Money.Usd.make(1)
       yield* allowance.set(undefined, limit)
-      yield* allowance.record({ ...used(Usd.make(0)), unpricedRequests: 1 })
+      yield* allowance.record({ ...used(Money.Usd.make(0)), unpricedRequests: 1 })
       const blocked = yield* Effect.flip(allowance.assertAvailable)
       assert.strictEqual(blocked.reason._tag, "Unpriced")
-      yield* allowance.set(limit, Unlimited)
+      yield* allowance.set(limit, Money.Unlimited)
       yield* allowance.assertAvailable
-      yield* allowance.set(Unlimited, limit)
+      yield* allowance.set(Money.Unlimited, limit)
       yield* TestClock.adjust(AllowanceWindow)
       yield* allowance.assertAvailable
       const balance = yield* allowance.status
@@ -236,9 +238,9 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
     Effect.gen(function* () {
       const allowance = yield* AllowanceStore.AllowanceStore
       const other = yield* AllowanceStore.AllowanceStore.pipe(Effect.provide(Layer.fresh(session)))
-      const missing = { ...used(Usd.make(0)), unpricedRequests: 1 }
-      yield* allowance.set(undefined, Usd.make(1))
-      yield* allowance.record(used(Usd.make(0.25)))
+      const missing = { ...used(Money.Usd.make(0)), unpricedRequests: 1 }
+      yield* allowance.set(undefined, Money.Usd.make(1))
+      yield* allowance.record(used(Money.Usd.make(0.25)))
       yield* allowance.record(missing)
       const first = yield* allowance.pendingUnpriced
       yield* other.record(missing)
@@ -259,7 +261,7 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
       yield* allowance.record(missing)
       const blocked = yield* other.status
       assert.isTrue(blocked.blockedByPrice)
-      yield* allowance.record(used(Usd.make(0.75)))
+      yield* allowance.record(used(Money.Usd.make(0.75)))
       yield* allowance.pause(balance.limit)
       const latest = yield* allowance.pendingUnpriced
       yield* latest.clear
@@ -275,7 +277,7 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
   it.effect("rejects stale policy changes after a pause with or without a funded limit", () =>
     Effect.gen(function* () {
       const allowance = yield* AllowanceStore.AllowanceStore
-      for (const limit of [undefined, Usd.make(1)]) {
+      for (const limit of [undefined, Money.Usd.make(1)]) {
         if (limit !== undefined) yield* allowance.set(undefined, limit)
         const before = yield* allowance.status
         yield* allowance.pause(limit)
@@ -291,10 +293,10 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
   it.effect("warns across worktrees without bypassing known costs, zero limits or explicit pauses", () =>
     Effect.gen(function* () {
       const allowance = yield* AllowanceStore.AllowanceStore
-      const limit = Usd.make(1)
+      const limit = Money.Usd.make(1)
       yield* allowance.set(undefined, limit)
-      yield* allowance.record({ ...used(Usd.make(0)), unpricedRequests: 1 })
-      yield* allowance.record(used(Usd.make(0.25)))
+      yield* allowance.record({ ...used(Money.Usd.make(0)), unpricedRequests: 1 })
+      yield* allowance.record(used(Money.Usd.make(0.25)))
       const blocked = yield* allowance.status
       assert.strictEqual(blocked.unpriced, "block")
       assert.isTrue(blocked.blockedByPrice)
@@ -306,10 +308,10 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
       yield* other.assertAvailable
       const stale = yield* Effect.flip(allowance.configure(blocked, "block"))
       assert.instanceOf(stale, AllowanceStore.AllowanceChangedError)
-      yield* allowance.record(used(Usd.make(0.75)))
+      yield* allowance.record(used(Money.Usd.make(0.75)))
       const exhausted = yield* Effect.flip(other.assertAvailable)
       assert.strictEqual(exhausted.reason._tag, "Exhausted")
-      yield* allowance.set(limit, Usd.make(0))
+      yield* allowance.set(limit, Money.Usd.make(0))
       const zero = yield* allowance.status
       assert.strictEqual(zero.unpriced, "warn")
       assert.strictEqual(zero.available, 0)
@@ -328,9 +330,9 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
     it.effect(`waits for both spending and missing prices to expire when the ${first} request expires first`, () =>
       Effect.gen(function* () {
         const allowance = yield* AllowanceStore.AllowanceStore
-        yield* allowance.set(undefined, Usd.make(1))
-        const priced = used(Usd.make(1))
-        const unpriced = { ...used(Usd.make(0)), unpricedRequests: 1 }
+        yield* allowance.set(undefined, Money.Usd.make(1))
+        const priced = used(Money.Usd.make(1))
+        const unpriced = { ...used(Money.Usd.make(0)), unpricedRequests: 1 }
         yield* allowance.record(first === "priced" ? priced : unpriced)
         yield* TestClock.adjust(1000)
         yield* allowance.record(first === "priced" ? unpriced : priced)
@@ -357,10 +359,10 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
     Effect.gen(function* () {
       const allowance = yield* AllowanceStore.AllowanceStore
       const initial = yield* allowance.status
-      yield* allowance.configure(initial, "warn", Usd.make(1))
-      yield* allowance.record(used(Usd.make(1)))
+      yield* allowance.configure(initial, "warn", Money.Usd.make(1))
+      yield* allowance.record(used(Money.Usd.make(1)))
       yield* TestClock.adjust(1000)
-      yield* allowance.record({ ...used(Usd.make(0)), unpricedRequests: 1 })
+      yield* allowance.record({ ...used(Money.Usd.make(0)), unpricedRequests: 1 })
       const events = yield* Queue.unbounded<void>()
       yield* allowance.changes.pipe(
         Stream.runForEach(() => Queue.offer(events, undefined)),
@@ -378,13 +380,13 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
   it.effect("rejects writes when the expected limit is missing or stale", () =>
     Effect.gen(function* () {
       const allowance = yield* AllowanceStore.AllowanceStore
-      const missing = yield* Effect.flip(allowance.set(Usd.make(100), Usd.make(200)))
+      const missing = yield* Effect.flip(allowance.set(Money.Usd.make(100), Money.Usd.make(200)))
       assert.instanceOf(missing, AllowanceStore.AllowanceChangedError)
-      yield* allowance.set(undefined, Usd.make(100))
-      const staleInitial = yield* Effect.flip(allowance.set(undefined, Usd.make(500)))
+      yield* allowance.set(undefined, Money.Usd.make(100))
+      const staleInitial = yield* Effect.flip(allowance.set(undefined, Money.Usd.make(500)))
       assert.instanceOf(staleInitial, AllowanceStore.AllowanceChangedError)
-      yield* allowance.set(Usd.make(100), Usd.make(50))
-      const staleRaise = yield* Effect.flip(allowance.set(Usd.make(100), Usd.make(200)))
+      yield* allowance.set(Money.Usd.make(100), Money.Usd.make(50))
+      const staleRaise = yield* Effect.flip(allowance.set(Money.Usd.make(100), Money.Usd.make(200)))
       assert.instanceOf(staleRaise, AllowanceStore.AllowanceChangedError)
       const saved = yield* allowance.status
       assert.strictEqual(saved.limit, 50)
@@ -394,13 +396,13 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
   it.effect("records overshoot and blocks new requests until the limit is raised", () =>
     Effect.gen(function* () {
       const allowance = yield* AllowanceStore.AllowanceStore
-      yield* allowance.set(undefined, Usd.make(100))
-      yield* allowance.record(used(Usd.make(150)))
+      yield* allowance.set(undefined, Money.Usd.make(100))
+      yield* allowance.record(used(Money.Usd.make(150)))
       const exhausted = yield* Effect.flip(allowance.assertAvailable)
       assert.deepInclude(exhausted, { _tag: "AllowanceError", reason: AllowanceErrorReason.cases.Exhausted.make({}) })
       const balance = yield* allowance.status
       assert.deepEqual([balance.spend.cost, balance.available], [150, 0])
-      yield* allowance.set(Usd.make(100), Usd.make(200))
+      yield* allowance.set(Money.Usd.make(100), Money.Usd.make(200))
       yield* allowance.assertAvailable
       const raised = yield* allowance.status
       assert.deepEqual([raised.limit, raised.available], [200, 50])
@@ -410,12 +412,12 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
   it.effect("wakes at the first expiry that restores funds after an overshoot without any writes", () =>
     Effect.gen(function* () {
       const allowance = yield* AllowanceStore.AllowanceStore
-      yield* allowance.set(undefined, Usd.make(100))
-      yield* allowance.record(used(Usd.make(10)))
+      yield* allowance.set(undefined, Money.Usd.make(100))
+      yield* allowance.record(used(Money.Usd.make(10)))
       yield* TestClock.adjust(1000)
-      yield* allowance.record(used(Usd.make(80)))
+      yield* allowance.record(used(Money.Usd.make(80)))
       yield* TestClock.adjust(1000)
-      yield* allowance.record(used(Usd.make(40)))
+      yield* allowance.record(used(Money.Usd.make(40)))
       const events = yield* Queue.unbounded<void>()
       yield* allowance.changes.pipe(
         Stream.runForEach(() => Queue.offer(events, undefined)),
@@ -435,8 +437,8 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
   it.effect("still schedules replenishment when the filesystem cannot watch the shared store", () =>
     Effect.gen(function* () {
       const allowance = yield* AllowanceStore.AllowanceStore
-      yield* allowance.set(undefined, Usd.make(100))
-      yield* allowance.record(used(Usd.make(100)))
+      yield* allowance.set(undefined, Money.Usd.make(100))
+      yield* allowance.record(used(Money.Usd.make(100)))
       const events = yield* Queue.unbounded<void>()
       yield* allowance.changes.pipe(
         Stream.runForEach(() => Queue.offer(events, undefined)),
@@ -455,8 +457,8 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
   it.effect("counts only the last seven days and prunes expired usage when the database reopens", () =>
     Effect.gen(function* () {
       const allowance = yield* AllowanceStore.AllowanceStore
-      yield* allowance.set(undefined, Usd.make(100))
-      yield* allowance.record(used(Usd.make(100)))
+      yield* allowance.set(undefined, Money.Usd.make(100))
+      yield* allowance.record(used(Money.Usd.make(100)))
       const { root } = yield* GitRoot
       yield* TestClock.adjust(AllowanceWindow - 1)
       yield* Database.openAt(root).pipe(Effect.scoped)

@@ -1,8 +1,6 @@
 import { Schema as S, Struct } from "effect"
 
-import { FilePin } from "../schema/FilePin.ts"
-import { GitCommitHash } from "../schema/GitCommitHash.ts"
-import { Reason } from "../schema/Reason.ts"
+import { FilePin, GitCommitHash, Reason } from "../schema/index.ts"
 
 export type Evolution<T> = ReturnType<typeof Evolution<S.Schema<T>>>["Type"]
 export const Evolution = <T extends S.Top>(file: T) =>
@@ -14,4 +12,6 @@ export const Evolution = <T extends S.Top>(file: T) =>
   })
 
 export type RecordedEvolution = typeof RecordedEvolution.Type
-export const RecordedEvolution = Evolution(FilePin).mapFields(Struct.assign({ timestamp: S.DateTimeUtcFromString }))
+export const RecordedEvolution = Evolution(FilePin.FilePin).mapFields(
+  Struct.assign({ timestamp: S.DateTimeUtcFromString })
+)

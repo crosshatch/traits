@@ -6,10 +6,7 @@ import { Array, String } from "effect"
 import * as DecisionSpend from "../Allowance/DecisionSpend.ts"
 import * as Display from "../Cli/Display.ts"
 import * as Progress from "../Cli/Progress.ts"
-import { Offset } from "../schema/Offset.ts"
-import { TokenCount } from "../schema/TokenCount.ts"
-import { Usd } from "../schema/Usd.ts"
-import { WorkspacePath } from "../schema/WorkspacePath.ts"
+import { Offset, TokenCount, Money, WorkspacePath } from "../schema/index.ts"
 import * as Format from "../util/Format.ts"
 
 describe("count formatting", () => {
@@ -110,7 +107,7 @@ describe(DecisionSpend.render, () => {
   const spend = {
     requests: 2,
     tokens: { input: TokenCount.make(179620), output: TokenCount.make(26354) },
-    cost: Usd.make(0.003772),
+    cost: Money.Usd.make(0.003772),
     unpricedRequests: 0
   }
 
@@ -121,6 +118,9 @@ describe(DecisionSpend.render, () => {
 
   it("distinguishes reported USD costs from missing prices", () => {
     assert.strictEqual(DecisionSpend.render({ ...spend, unpricedRequests: 1 }), "$0.003772 (partial)")
-    assert.strictEqual(DecisionSpend.render({ ...spend, cost: Usd.make(0), unpricedRequests: 2 }), "cost unavailable")
+    assert.strictEqual(
+      DecisionSpend.render({ ...spend, cost: Money.Usd.make(0), unpricedRequests: 2 }),
+      "cost unavailable"
+    )
   })
 })

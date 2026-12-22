@@ -7,10 +7,7 @@ import { Digest as CryptoDigest } from "effect/crypto"
 import * as Assessment from "../Assessment/index.ts"
 import * as AssessmentStore from "../AssessmentStore.ts"
 import { Database } from "../Database/index.ts"
-import * as Digest from "../schema/Digest.ts"
-import { Reason } from "../schema/Reason.ts"
-import { Threshold, defaultThreshold as threshold } from "../schema/Threshold.ts"
-import { WorkspacePath } from "../schema/WorkspacePath.ts"
+import { Threshold, Digest, Reason, WorkspacePath } from "../schema/index.ts"
 import { T } from "../Tables/index.ts"
 import * as Trait from "../Trait/index.ts"
 import { DecisionModelFromString } from "../TraitsConfig/ModelConfig.ts"
@@ -53,39 +50,43 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
       const { target, other, changed, example, revised, dynamic, fail } = yield* fixtures
       yield* Effect.gen(function* () {
         const store = yield* AssessmentStore.AssessmentStore
-        const empty = yield* store.lookup(target, threshold, [example])
+        const empty = yield* store.lookup(target, Threshold.defaultThreshold, [example])
         assert.isUndefined(empty(example))
         const [document, excerpt] = fail.segments
         assert.isDefined(excerpt)
         yield* store.record(target, [{ resolved: example, segments: [excerpt], complete: true }])
-        const missing = yield* store.lookup(target, threshold, [example], [undefined])
+        const missing = yield* store.lookup(target, Threshold.defaultThreshold, [example], [undefined])
         assert.isUndefined(missing(example))
         yield* store.record(target, [
           { resolved: example, segments: [document], complete: true },
           { resolved: dynamic, ...fail, complete: true }
         ])
-        const saved = yield* store.lookup(target, threshold, [example])
+        const saved = yield* store.lookup(target, Threshold.defaultThreshold, [example])
         assert.deepEqual(saved(example), { assessment: fail, complete: true })
-        const whole = yield* store.lookup(target, threshold, [example], [undefined])
+        const whole = yield* store.lookup(target, Threshold.defaultThreshold, [example], [undefined])
         assert.deepEqual(whole(example), { assessment: { segments: [document] }, complete: true })
-        const ranged = yield* store.lookup(target, threshold, [example], [excerpt.location])
+        const ranged = yield* store.lookup(target, Threshold.defaultThreshold, [example], [excerpt.location])
         assert.deepEqual(ranged(example), { assessment: { segments: [excerpt] }, complete: true })
-        const changedFile = yield* store.lookup({ ...target, file: { path, digest: changed } }, threshold, [example])
+        const changedFile = yield* store.lookup(
+          { ...target, file: { path, digest: changed } },
+          Threshold.defaultThreshold,
+          [example]
+        )
         assert.isUndefined(changedFile(example))
-        const revisedTrait = yield* store.lookup(target, threshold, [revised])
+        const revisedTrait = yield* store.lookup(target, Threshold.defaultThreshold, [revised])
         assert.isUndefined(revisedTrait(revised))
         const moved = { ...example, file: { ...example.file, path: "other/example.trait.md" } }
-        const movedTrait = yield* store.lookup(target, threshold, [moved])
+        const movedTrait = yield* store.lookup(target, Threshold.defaultThreshold, [moved])
         assert.isUndefined(movedTrait(moved))
-        const dynamicTrait = yield* store.lookup(target, threshold, [dynamic])
+        const dynamicTrait = yield* store.lookup(target, Threshold.defaultThreshold, [dynamic])
         assert.isUndefined(dynamicTrait(dynamic))
         const otherPath = yield* store.lookup(
           { ...target, file: { ...target.file, path: WorkspacePath.make("src/other.ts") } },
-          threshold,
+          Threshold.defaultThreshold,
           [example]
         )
         assert.isUndefined(otherPath(example))
-        const otherModel = yield* store.lookup({ ...target, model: other }, threshold, [example])
+        const otherModel = yield* store.lookup({ ...target, model: other }, Threshold.defaultThreshold, [example])
         assert.isUndefined(otherModel(example))
         const rows = yield* TestDatabase.assessments
         assert.lengthOf(rows, 1)
@@ -93,9 +94,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         yield* store.record({ model: other, file: { path, digest: changed } }, [
           { resolved: revised, ...fail, complete: true }
         ])
-        const kept = yield* store.lookup(target, threshold, [example])
+        const kept = yield* store.lookup(target, Threshold.defaultThreshold, [example])
         assert.deepEqual(kept(example), { assessment: fail, complete: true })
-        const replaced = yield* store.lookup({ model: other, file: { path, digest: changed } }, threshold, [revised])
+        const replaced = yield* store.lookup(
+          { model: other, file: { path, digest: changed } },
+          Threshold.defaultThreshold,
+          [revised]
+        )
         assert.deepEqual(replaced(revised), { assessment: fail, complete: true })
         const entries = yield* fs.readDirectory(root)
         assert.sameMembers(entries, ["traits.sqlite"])
@@ -115,7 +120,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
           { resolved: revised, ...update }
         ])
         const moved = { ...example, file: { ...example.file, path: "other/example.trait.md" } }
-        const lookup = yield* store.lookup(target, threshold, [revised, moved])
+        const lookup = yield* store.lookup(target, Threshold.defaultThreshold, [revised, moved])
         assert.isUndefined(lookup(example))
         assert.isUndefined(lookup(moved))
         assert.deepEqual(lookup(revised), { assessment: fail, complete: true })
@@ -133,9 +138,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         const entry = { resolved: example, segments: [segment], complete: true }
         const dismissal = pinned(segment.location)
         yield* store.record(target, [entry])
-        yield* store.dismiss(target.model, threshold, [{ dismissal }])
+        yield* store.dismiss(target.model, Threshold.defaultThreshold, [{ dismissal }])
         yield* store.record(target, [entry])
-        const saved = (yield* store.lookup(target, threshold, [example]))(example)
+        const saved = (yield* store.lookup(target, Threshold.defaultThreshold, [example]))(example)
         assert.strictEqual(saved?.assessment.segments[0]?.dismissed, dismissal.value.reason)
 
         const changed = yield* pipe(
@@ -143,7 +148,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
           S.decodeEffect(Assessment.Assessment)
         )
         yield* store.record(target, [{ resolved: example, ...changed, complete: true }])
-        const updated = (yield* store.lookup(target, threshold, [example]))(example)
+        const updated = (yield* store.lookup(target, Threshold.defaultThreshold, [example]))(example)
         assert.deepEqual(updated?.assessment, changed)
       }).pipe(Effect.provide(state))
     })
@@ -158,13 +163,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         const assessment: Assessment.Assessment = { segments: [fail.segments[1]!] }
         const update = { ...assessment, complete: false }
         yield* store.record(target, [{ resolved: example, ...update }])
-        const partial = yield* store.lookup(target, threshold, [example])
+        const partial = yield* store.lookup(target, Threshold.defaultThreshold, [example])
         assert.deepEqual(partial(example), { assessment, complete: false })
         const dismissal = pinned(assessment.segments[0].location)
-        const incomplete = yield* store.dismiss(target.model, threshold, [{ dismissal }])
+        const incomplete = yield* store.dismiss(target.model, Threshold.defaultThreshold, [{ dismissal }])
         assert.isEmpty(incomplete)
         yield* store.record(target, [{ resolved: example, segments: [], complete: true }])
-        const completed = yield* store.lookup(target, threshold, [example])
+        const completed = yield* store.lookup(target, Threshold.defaultThreshold, [example])
         assert.deepEqual(completed(example), { assessment, complete: true })
       }).pipe(Effect.provide(state))
     })
@@ -182,21 +187,23 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         yield* store.record(target, [{ resolved: example, ...update }])
         const located = eq(T.segments.startLine, 1)
         yield* db.update(T.segments).set({ startColumn: null }).where(located)
-        const unreadable = yield* store.lookup(target, threshold, [example])
+        const unreadable = yield* store.lookup(target, Threshold.defaultThreshold, [example])
         assert.isUndefined(unreadable(example))
         yield* db.update(T.segments).set({ startColumn: 2, compliantProbability: 2 }).where(located)
         yield* store.record(target, [{ resolved: other, ...update }])
 
-        const lookup = yield* store.lookup(target, threshold, [example, other])
+        const lookup = yield* store.lookup(target, Threshold.defaultThreshold, [example, other])
         assert.isUndefined(lookup(example))
         assert.deepEqual(lookup(other), { assessment: fail, complete: true })
 
         const location = fail.segments[1]?.location
         assert.isDefined(location)
-        const dismissals = yield* store.dismiss(target.model, threshold, [{ dismissal: pinned(location) }])
+        const dismissals = yield* store.dismiss(target.model, Threshold.defaultThreshold, [
+          { dismissal: pinned(location) }
+        ])
         assert.isEmpty(dismissals)
         yield* store.record(target, [{ resolved: example, ...update }])
-        const replaced = yield* store.lookup(target, threshold, [example])
+        const replaced = yield* store.lookup(target, Threshold.defaultThreshold, [example])
         assert.deepEqual(replaced(example), { assessment: fail, complete: true })
       }).pipe(Effect.provide(state))
     })
@@ -220,12 +227,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         const store = yield* AssessmentStore.AssessmentStore
         yield* store.record(target, [{ resolved: example, ...assessment, complete: true }])
         const dismissal = pinned(assessment.segments[1]?.location, reason)
-        const accepted = yield* store.dismiss(target.model, threshold, [
+        const accepted = yield* store.dismiss(target.model, Threshold.defaultThreshold, [
           { dismissal: pinned(undefined, reason) },
           { dismissal }
         ])
         assert.deepEqual(accepted, [{ dismissal }])
-        const lookup = yield* store.lookup(target, threshold, [example])
+        const lookup = yield* store.lookup(target, Threshold.defaultThreshold, [example])
         assert.sameDeepMembers(
           [...(lookup(example)?.assessment.segments ?? [])],
           [assessment.segments[0], { ...assessment.segments[1], dismissed: reason }]
@@ -247,16 +254,18 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         yield* Effect.gen(function* () {
           const store = yield* AssessmentStore.AssessmentStore
           yield* store.record(target, [{ resolved: example, ...assessment, complete: true }])
-          yield* store.dismiss(target.model, threshold, [{ dismissal: pinned(assessment.segments[0].location) }])
+          yield* store.dismiss(target.model, Threshold.defaultThreshold, [
+            { dismissal: pinned(assessment.segments[0].location) }
+          ])
           for (const range of [
             [0.1, 0.5],
             [0.5, 0.7]
           ] as const) {
-            const uncertain = yield* pipe(range, S.decodeEffect(Threshold))
+            const uncertain = yield* pipe(range, S.decodeEffect(Threshold.Threshold))
             const lookup = yield* store.lookup(target, uncertain, [example])
             assert.deepEqual(lookup(example), { assessment, complete: true })
           }
-          const restored = (yield* store.lookup(target, threshold, [example]))(example)
+          const restored = (yield* store.lookup(target, Threshold.defaultThreshold, [example]))(example)
           assert.strictEqual(restored?.assessment.segments[0].dismissed, "Encoded")
         }).pipe(Effect.provide(state))
       })
@@ -271,21 +280,21 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         const location = fail.segments[1]?.location
         assert.isDefined(location)
         const dismissal = pinned(location)
-        const missing = yield* store.dismiss(target.model, threshold, [{ dismissal }])
+        const missing = yield* store.dismiss(target.model, Threshold.defaultThreshold, [{ dismissal }])
         assert.isEmpty(missing)
         yield* store.record(target, [{ resolved: example, ...fail, complete: true }])
-        const stale = yield* store.dismiss(target.model, threshold, [
+        const stale = yield* store.dismiss(target.model, Threshold.defaultThreshold, [
           { dismissal: { ...dismissal, file: { path, digest: changed } } },
           { dismissal: { ...dismissal, trait: { ...dismissal.trait, digest: changed } } },
           { dismissal: { ...dismissal, trait: { ...dismissal.trait, path: "moved.trait.md" } } }
         ])
         assert.isEmpty(stale)
-        const switched = yield* store.dismiss(other, threshold, [{ dismissal }])
+        const switched = yield* store.dismiss(other, Threshold.defaultThreshold, [{ dismissal }])
         assert.isEmpty(switched)
-        const undismissed = yield* store.lookup(target, threshold, [example])
+        const undismissed = yield* store.lookup(target, Threshold.defaultThreshold, [example])
         assert.deepEqual(undismissed(example), { assessment: fail, complete: true })
 
-        const accepted = yield* store.dismiss(target.model, threshold, [
+        const accepted = yield* store.dismiss(target.model, Threshold.defaultThreshold, [
           { id: 1, dismissal: { ...dismissal, file: { path, digest: changed } } },
           { id: 2, dismissal },
           { id: 3, dismissal }
@@ -294,14 +303,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
           Array.map(accepted, ({ id }) => id),
           [2]
         )
-        const repeated = yield* store.dismiss(target.model, threshold, [{ dismissal }])
+        const repeated = yield* store.dismiss(target.model, Threshold.defaultThreshold, [{ dismissal }])
         assert.isEmpty(repeated)
-        const dismissed = yield* store.lookup(target, threshold, [example])
+        const dismissed = yield* store.lookup(target, Threshold.defaultThreshold, [example])
         assert.deepEqual<unknown>(dismissed(example)?.assessment.segments, [
           fail.segments[0],
           { ...fail.segments[1], dismissed: "Encoded" }
         ])
-        const lenient = yield* pipe([0.2, 0.3] as const, S.decodeEffect(Threshold))
+        const lenient = yield* pipe([0.2, 0.3] as const, S.decodeEffect(Threshold.Threshold))
         const lookup = yield* store.lookup(target, lenient, [example])
         assert.deepEqual(lookup(example), { assessment: fail, complete: true })
       }).pipe(Effect.provide(state))

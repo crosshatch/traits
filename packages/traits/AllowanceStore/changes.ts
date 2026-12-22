@@ -4,7 +4,7 @@ import { Clock, Deferred, Effect, FileSystem, Path, Predicate, Stream } from "ef
 import type { Balance } from "../Allowance/Balance.ts"
 import { AllowanceWindow } from "../Allowance/index.ts"
 import * as Database from "../Database/index.ts"
-import { toNanodollars } from "../schema/Usd.ts"
+import { Money } from "../schema/index.ts"
 import { T } from "../Tables/index.ts"
 
 export const watchChanges = Effect.fnUntraced(function* (
@@ -50,7 +50,7 @@ export const watchChanges = Effect.fnUntraced(function* (
     const [row] = yield* db
       .select({ created: max(recent.created) })
       .from(recent)
-      .where(or(gte(recent.used, toNanodollars(limit)), blockedByPrice ? gt(recent.unpriced, 0) : undefined))
+      .where(or(gte(recent.used, Money.toNanodollars(limit)), blockedByPrice ? gt(recent.unpriced, 0) : undefined))
       .pipe(Database.attempt)
     if (Predicate.isNullish(row?.created)) return
     const current = yield* Clock.currentTimeMillis

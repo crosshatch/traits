@@ -2,9 +2,7 @@ import { Array, Context, Effect, FileSystem, Function, Layer, Path, PathFilter, 
 
 import * as GitFiles from "./Git/GitFiles.ts"
 import { GitRoot } from "./Git/GitRoot.ts"
-import * as GlobPatterns from "./schema/GlobPatterns.ts"
-import { isTraitFilePath } from "./schema/TraitFilePath.ts"
-import type { WorkspacePath } from "./schema/WorkspacePath.ts"
+import { GlobPatterns, isTraitFilePath, type WorkspacePath } from "./schema/index.ts"
 import { CurrentTraitsConfig } from "./TraitsConfig/index.ts"
 
 const sorted = (paths: Iterable<WorkspacePath>) => Array.sort(new Set(paths), String.Order)

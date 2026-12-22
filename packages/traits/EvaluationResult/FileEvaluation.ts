@@ -1,13 +1,12 @@
 import { Record, Schema as S } from "effect"
 
-import { Digest } from "../schema/Digest.ts"
-import { WorkspacePath } from "../schema/WorkspacePath.ts"
+import { Digest, WorkspacePath } from "../schema/index.ts"
 import { TraitEvaluation } from "./TraitEvaluation.ts"
 
 export type FileEvaluation = typeof FileEvaluation.Type
 export const FileEvaluation = S.Struct({
   /** Omitted only when every path filter ruled the file out before it was read. */
-  digest: Digest.pipe(S.optionalKey),
+  digest: Digest.Digest.pipe(S.optionalKey),
   /** The outcome for each selected trait, keyed by workspace-relative trait path. */
   traits: S.Record(WorkspacePath, TraitEvaluation).check(S.isMinProperties(1))
 }).check(

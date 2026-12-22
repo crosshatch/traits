@@ -2,10 +2,7 @@ import { Schema as S } from "effect"
 
 import { ComplianceProbabilities } from "../Evaluation/Compliance/ComplianceDecision.ts"
 import { Verdict } from "../Report/Verdict.ts"
-import { PositionRangeFromString } from "../schema/PositionRange.ts"
-import { Probability } from "../schema/Probability.ts"
-import { Reason } from "../schema/Reason.ts"
-import { classify, type Threshold } from "../schema/Threshold.ts"
+import { Threshold, PositionRange, Probability, Reason } from "../schema/index.ts"
 
 export type SegmentScores = typeof SegmentScores.Type
 export const SegmentScores = S.Struct({
@@ -37,21 +34,21 @@ export type SegmentAssessment = typeof SegmentAssessment.Type
 export const SegmentAssessment = S.Struct({
   scores: SegmentScores,
   /** Omitted when the segment covers the whole file. */
-  location: PositionRangeFromString.pipe(S.optionalKey),
+  location: PositionRange.PositionRangeFromString.pipe(S.optionalKey),
   /** The agent's explanation for accepting this segment despite its score. */
   dismissed: Reason.pipe(S.optionalKey)
 }).annotate({ description: "The model's probabilities for one segment, which may cover the whole file." })
 
 /** An uncertain subject takes precedence over the conditional assertion score. */
 export const verdict = (
-  threshold: Threshold,
+  threshold: Threshold.Threshold,
   { scores: { applicability, adherence }, dismissed }: SegmentAssessment
 ) => {
-  const subject = classify(threshold, applicability)
+  const subject = Threshold.classify(threshold, applicability)
   if (subject === "below") return Verdict.cases.NotApplicable.make({})
   if (subject === "inconclusive") return Verdict.cases.Inconclusive.make({ reason: "applicability" })
   if (adherence === undefined) return Verdict.cases.NotApplicable.make({})
-  const assertion = classify(threshold, adherence)
+  const assertion = Threshold.classify(threshold, adherence)
   if (assertion === "inconclusive") return Verdict.cases.Inconclusive.make({ reason: "adherence" })
   if (assertion === "below") {
     if (dismissed !== undefined) return Verdict.cases.Dismissed.make({ reason: dismissed })
@@ -61,7 +58,7 @@ export const verdict = (
 }
 
 export const violates =
-  (threshold: Threshold) =>
+  (threshold: Threshold.Threshold) =>
   (
     assessment: SegmentAssessment
   ): assessment is SegmentAssessment & { readonly scores: SegmentScores & { readonly adherence: Probability } } =>

@@ -8,8 +8,7 @@ import * as Finding from "../Report/Finding.ts"
 import * as FindingIdGenerator from "../Report/FindingIdGenerator.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
-import { Reason } from "../schema/Reason.ts"
-import { defaultThreshold as threshold } from "../schema/Threshold.ts"
+import { Threshold, Reason } from "../schema/index.ts"
 import * as JsonString from "../util/JsonString.ts"
 import * as TestScores from "./TestScores.ts"
 
@@ -39,7 +38,12 @@ describe("reporting", () => {
   })
 
   it("preserves the score constraint in assessments, findings and inconclusive segments", () => {
-    const finding = { path: "file.ts", trait: "example", threshold, verdict: { _tag: "NotApplicable" } }
+    const finding = {
+      path: "file.ts",
+      trait: "example",
+      threshold: Threshold.defaultThreshold,
+      verdict: { _tag: "NotApplicable" }
+    }
     const segment = { path: "file.ts", reason: "applicability" }
     for (const [scores, valid] of [
       [TestScores.make(0), true],
@@ -61,12 +65,12 @@ describe("reporting", () => {
     }
     const decodeViolation = S.decodeUnknownExit(Report.Violation)
     const decodeGroup = S.decodeUnknownExit(Report.Inconclusive)
-    assert.isTrue(Exit.isSuccess(decodeViolation({ ...violation, threshold })))
+    assert.isTrue(Exit.isSuccess(decodeViolation({ ...violation, threshold: Threshold.defaultThreshold })))
     assert.isTrue(Exit.isFailure(decodeViolation(violation)))
-    assert.isTrue(Exit.isSuccess(decodeGroup({ ...group, range: threshold })))
+    assert.isTrue(Exit.isSuccess(decodeGroup({ ...group, range: Threshold.defaultThreshold })))
     assert.isTrue(Exit.isFailure(decodeGroup(group)))
-    assert.isTrue(Exit.isFailure(decodeGroup({ ...group, range: threshold, subject: " " })))
-    assert.isTrue(Exit.isFailure(decodeGroup({ ...group, range: threshold, assertion: "" })))
+    assert.isTrue(Exit.isFailure(decodeGroup({ ...group, range: Threshold.defaultThreshold, subject: " " })))
+    assert.isTrue(Exit.isFailure(decodeGroup({ ...group, range: Threshold.defaultThreshold, assertion: "" })))
   })
 
   it.effect("keeps guidance and dismissal targets separate for same-named traits", () =>
@@ -75,7 +79,7 @@ describe("reporting", () => {
       const assessed = { _tag: "Assessed", assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] } } as const
       const run = yield* S.decodeEffect(Evaluation)({
         model: "openai/example",
-        threshold,
+        threshold: Threshold.defaultThreshold,
         traits,
         files: { "file.ts": { digest, traits: { "traits/example.md": assessed, "traits/other.md": assessed } } }
       })
@@ -96,7 +100,7 @@ describe("reporting", () => {
     Effect.gen(function* () {
       const run = yield* S.decodeEffect(Evaluation)({
         model: "openai/example",
-        threshold,
+        threshold: Threshold.defaultThreshold,
         traits: [example, other],
         files: {
           "file.ts": {
@@ -130,7 +134,7 @@ describe("reporting", () => {
       assert.deepEqual(Report.counts(report), { violations: 1, files: 1, incomplete: 0 })
       assert.deepEqual<unknown>(Report.inconclusive(report), {
         "traits/example.md": {
-          range: threshold,
+          range: Threshold.defaultThreshold,
           assertion: "Check this.",
           segments: [{ path: "file.ts", scores: TestScores.make(1, 0.5), reason: "adherence" }]
         }
@@ -155,7 +159,7 @@ describe("reporting", () => {
         path: "file.ts",
         trait: "example",
         scores: TestScores.make(1, 0.1),
-        threshold,
+        threshold: Threshold.defaultThreshold,
         verdict: { _tag: "Violation", id: 1, dismissible: true }
       } as const
       const before = yield* make({ findings: [violation], incomplete: [], guidance: {} })
@@ -188,7 +192,7 @@ describe("reporting", () => {
             path: violation.path,
             trait: violation.trait,
             scores: TestScores.make(1, 0.1),
-            threshold,
+            threshold: Threshold.defaultThreshold,
             verdict: { _tag: "Dismissed", reason: evidence }
           }
         ]
@@ -211,7 +215,7 @@ describe("reporting", () => {
       const run = yield* pipe(
         {
           model: "openai/example",
-          threshold,
+          threshold: Threshold.defaultThreshold,
           traits: [{ ...example, content: { ...example.content, subject: "Callbacks" } }],
           files: {
             "first.ts": {
@@ -288,7 +292,7 @@ describe("reporting", () => {
       const run = yield* pipe(
         {
           model: "openai/example",
-          threshold,
+          threshold: Threshold.defaultThreshold,
           traits: [{ ...example, content: { ...example.content, subject: "Callbacks" } }, other],
           files: {
             "clean.ts": {
@@ -322,7 +326,7 @@ describe("reporting", () => {
       const run = yield* pipe(
         {
           model: "openai/example",
-          threshold,
+          threshold: Threshold.defaultThreshold,
           traits: [{ ...example, content: { ...example.content, subject: "Callbacks" } }, other],
           files: {
             "clean.ts": { digest, traits: { "traits/example.md": excluded, "traits/other.md": excluded } },
@@ -369,8 +373,21 @@ describe("reporting", () => {
           {
             path: "example.ts",
             violations: [
-              { id: 1, dismissible: false, trait: "traits/example.md", adherence: 0.2, threshold },
-              { id: 2, dismissible: false, trait: "traits/example.md", location, adherence: 0.44, threshold }
+              {
+                id: 1,
+                dismissible: false,
+                trait: "traits/example.md",
+                adherence: 0.2,
+                threshold: Threshold.defaultThreshold
+              },
+              {
+                id: 2,
+                dismissible: false,
+                trait: "traits/example.md",
+                location,
+                adherence: 0.44,
+                threshold: Threshold.defaultThreshold
+              }
             ]
           }
         ],
@@ -408,7 +425,7 @@ describe("reporting", () => {
       const run = yield* pipe(
         {
           model: "openai/example",
-          threshold,
+          threshold: Threshold.defaultThreshold,
           traits: [example, other],
           files: {
             "a.ts": {
@@ -437,7 +454,16 @@ describe("reporting", () => {
         { path: "a.ts", incomplete: [{ trait: "traits/example.md", reason }] },
         {
           path: "b.ts",
-          violations: [{ id: 1, dismissible: false, trait: "traits/example.md", location, adherence: 0.1, threshold }],
+          violations: [
+            {
+              id: 1,
+              dismissible: false,
+              trait: "traits/example.md",
+              location,
+              adherence: 0.1,
+              threshold: Threshold.defaultThreshold
+            }
+          ],
           incomplete: [{ trait: "traits/example.md", reason }]
         }
       ])

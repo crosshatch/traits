@@ -1,8 +1,6 @@
 import { Schema as S } from "effect"
 
-import { Digest } from "../schema/Digest.ts"
-import { FilePin } from "../schema/FilePin.ts"
-import { WorkspacePath } from "../schema/WorkspacePath.ts"
+import { Digest, FilePin, WorkspacePath } from "../schema/index.ts"
 
 export type JournalIntegrityErrorReason = typeof JournalIntegrityErrorReason.Type
 export const JournalIntegrityErrorReason = S.TaggedUnion({
@@ -12,21 +10,21 @@ export const JournalIntegrityErrorReason = S.TaggedUnion({
   TraitDigestMismatch: {
     path: WorkspacePath,
     /** Digest stored in the journal. */
-    expected: Digest,
+    expected: Digest.Digest,
     /** Digest computed from the Markdown text. */
-    actual: Digest
+    actual: Digest.Digest
   },
   /** An evolution does not match its recorded identifier. */
   EvolutionDigestMismatch: {
     /** Digest recorded as the evolution's ID. */
-    expected: Digest,
+    expected: Digest.Digest,
     /** Digest computed from the canonical evolution record. */
-    actual: Digest
+    actual: Digest.Digest
   },
   /** An evolution references a version that the journal cannot resolve. */
   MissingVersion: {
     /** Input or output pin whose path and digest match no recorded trait definition. */
-    pin: FilePin
+    pin: FilePin.FilePin
   }
 })
 

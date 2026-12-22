@@ -3,7 +3,7 @@ import { McpSchema, Tool, Toolkit } from "effect/ai"
 
 import * as Evolution from "../Evolution/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
-import { FileAccessError } from "../schema/FileAccessError.ts"
+import { FileAccessError } from "../schema/index.ts"
 import { TraitDraft } from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as TraitAdoption from "./Elicitations/TraitAdoption.ts"

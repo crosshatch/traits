@@ -1,7 +1,7 @@
 import { Array, Record, Schema as S } from "effect"
 
 import { IncompleteAssessmentReason } from "../Assessment/IncompleteAssessmentReason.ts"
-import { WorkspacePath } from "../schema/WorkspacePath.ts"
+import { WorkspacePath } from "../schema/index.ts"
 import { TraitGuidance } from "../Trait/index.ts"
 import { violations } from "./Finding.ts"
 import type { Report } from "./Report.ts"

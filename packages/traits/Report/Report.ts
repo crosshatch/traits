@@ -5,8 +5,7 @@ import type { Dismissal, PinnedAssessment } from "../Assessment/index.ts"
 import { type SegmentScores, verdict } from "../Assessment/SegmentAssessment.ts"
 import { dismissible, type Evaluation } from "../EvaluationResult/Evaluation.ts"
 import * as TraitEvaluation from "../EvaluationResult/TraitEvaluation.ts"
-import { PositionRangeFromString } from "../schema/PositionRange.ts"
-import { WorkspacePath } from "../schema/WorkspacePath.ts"
+import { PositionRange, WorkspacePath } from "../schema/index.ts"
 import { TraitGuidance } from "../Trait/index.ts"
 import * as Format from "../util/Format.ts"
 import { IncompleteCheck } from "./FileFindings.ts"
@@ -153,7 +152,9 @@ export const render = Effect.fnUntraced(function* (report: Report) {
     if (group.assertion !== undefined) lines.push(`  Assertion: ${group.assertion}`)
     for (const { path, location, reason, scores } of group.segments) {
       const at =
-        location === undefined ? path : `${path}:${yield* pipe(location, S.encodeEffect(PositionRangeFromString))}`
+        location === undefined
+          ? path
+          : `${path}:${yield* pipe(location, S.encodeEffect(PositionRange.PositionRangeFromString))}`
       lines.push(`  ${at}  review ${reason === "applicability" ? "subject" : "assertion"}  ${renderScores(scores)}`)
     }
   }

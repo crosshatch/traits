@@ -1,11 +1,10 @@
 import { Array, Number, Order, String } from "effect"
 
-import type { PositionRange } from "../schema/PositionRange.ts"
-import type { WorkspacePath } from "../schema/WorkspacePath.ts"
+import type { PositionRange, WorkspacePath } from "../schema/index.ts"
 
 export interface Row {
   readonly path: WorkspacePath
-  readonly location?: PositionRange | undefined
+  readonly location?: PositionRange.PositionRange | undefined
   readonly trait: WorkspacePath
 }
 

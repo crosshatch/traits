@@ -8,10 +8,7 @@ import { collectBatches, decideBatched, streamBatches } from "../Decision/decide
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
 import { type Check, CheckProgress, trackPack } from "../Evaluation/CheckProgress.ts"
 import { decideCompliance } from "../Evaluation/Compliance/decideCompliance.ts"
-import { Digest as FileDigest } from "../schema/Digest.ts"
-import { Reason } from "../schema/Reason.ts"
-import { TokenCount } from "../schema/TokenCount.ts"
-import { Usd } from "../schema/Usd.ts"
+import { Digest, Reason, TokenCount, Money } from "../schema/index.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
@@ -87,7 +84,7 @@ const criteria = { compliant: null, violation: null, "not-applicable": null }
 
 const trait = (path: string) => ({
   resolved: {
-    file: { path, digest: FileDigest.make(String.repeat("a", 64)) },
+    file: { path, digest: Digest.Digest.make(String.repeat("a", 64)) },
     content: Trait.Trait.make({
       name: Trait.TraitName.make("same"),
       assertion: "Holds.",
@@ -115,9 +112,9 @@ describe("decision spend", () => {
         [{ tokens: { output: max } }, { tokens: { output: one } }],
         [{ requests: Number.MAX_SAFE_INTEGER }, { requests: 1 }],
         [{ unpricedRequests: Number.MAX_SAFE_INTEGER }, { unpricedRequests: 1 }],
-        [{ cost: Usd.make(5_000_000) }, { cost: Usd.make(5_000_000) }],
+        [{ cost: Money.Usd.make(5_000_000) }, { cost: Money.Usd.make(5_000_000) }],
         // The nanodollar sum is safe but cannot round-trip through a USD number.
-        [{ cost: Usd.make(9_007_199) }, { cost: Usd.make(0.25474099) }]
+        [{ cost: Money.Usd.make(9_007_199) }, { cost: Money.Usd.make(0.25474099) }]
       ] as const) {
         const first = DecisionSpend.DecisionSpend.make(a)
         const second = DecisionSpend.DecisionSpend.make(b)
@@ -146,7 +143,7 @@ describe("decision spend", () => {
       assert.deepEqual(free, {
         requests: 1,
         tokens: { input: TokenCount.make(12), output: TokenCount.make(3) },
-        cost: Usd.make(0),
+        cost: Money.Usd.make(0),
         unpricedRequests: 0
       })
       assert.deepEqual(missing, { ...free, unpricedRequests: 1 })
@@ -187,7 +184,7 @@ describe("decision spend", () => {
       assert.strictEqual(spend.cost, 0.5)
       assert.strictEqual(spend.tokens.input, 1)
       assert.strictEqual(spend.tokens.output, 2)
-    }).pipe(Effect.provide([TempAllowance.layer(Usd.make(1)), config]))
+    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(1)), config]))
   )
 })
 
@@ -213,7 +210,7 @@ describe("decision batching", () => {
       assert.deepInclude(failure, { _tag: "AllowanceError", reason: { _tag: "Exhausted" } })
       assert.isEmpty(requests)
       const allowance = yield* AllowanceStore.AllowanceStore
-      yield* allowance.set(undefined, Usd.make(1))
+      yield* allowance.set(undefined, Money.Usd.make(1))
       yield* run
       assert.lengthOf(requests, 1)
     }).pipe(Effect.provide([TempAllowance.layer(), config]))
@@ -248,7 +245,7 @@ describe("decision batching", () => {
       assert.strictEqual(calls, 1)
       const spend = yield* AllowanceStore.AllowanceStore.use((allowance) => allowance.sessionSpend)
       assert.deepEqual(spend, DecisionSpend.DecisionSpend.make({}))
-    }).pipe(Effect.provide([TempAllowance.layer(Usd.make(10)), config]))
+    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config]))
   )
 
   it.effect("checks the latest spend before retrying a rejected batch", () =>
@@ -264,7 +261,7 @@ describe("decision batching", () => {
               DecisionSpend.DecisionSpend.make({
                 requests: 1,
                 tokens: { input: TokenCount.make(1) },
-                cost: Usd.make(10)
+                cost: Money.Usd.make(10)
               })
             )
             .pipe(Effect.orDie)
@@ -279,7 +276,7 @@ describe("decision batching", () => {
       }).pipe(Effect.provideService(DecisionModel.DecisionModel, model), Effect.flip)
       assert.deepInclude(failure, { _tag: "AllowanceError", reason: { _tag: "Exhausted" } })
       assert.strictEqual(calls, 1)
-    }).pipe(Effect.provide([TempAllowance.layer(Usd.make(10)), config]))
+    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config]))
   )
 
   it.effect("asks each decision once, splitting by the question limit and halving rejected requests", () =>
@@ -329,7 +326,7 @@ describe("decision batching", () => {
       )
     }).pipe(
       Effect.provideService(TokenCounter, characterCounter),
-      Effect.provide([TempAllowance.layer(Usd.make(10)), config])
+      Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config])
     )
   )
 
@@ -363,7 +360,7 @@ describe("decision batching", () => {
         Effect.provideService(DecisionPolicy, { ...policy, maxQuestions: 1 })
       )
       assert.deepEqual(batches, [["fast"], ["slow"]])
-    }).pipe(Effect.provide([TempAllowance.layer(Usd.make(10)), config]))
+    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config]))
   )
 
   it.effect("retires answered checks immediately and clears only outstanding checks on failure", () =>
@@ -450,7 +447,7 @@ describe("decision batching", () => {
       assert.deepEqual(Array.map(outcomes, Record.size), [3, 3, 3, 3])
     }).pipe(
       Effect.provideService(TokenCounter, characterCounter),
-      Effect.provide([TempAllowance.layer(Usd.make(10)), config])
+      Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config])
     )
   )
 })

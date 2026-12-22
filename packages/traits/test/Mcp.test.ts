@@ -42,10 +42,7 @@ import PackageJson from "../package.json" with { type: "json" }
 import * as ProjectLock from "../ProjectLock/index.ts"
 import * as Report from "../Report/index.ts"
 import * as Findings from "../Review/Findings.ts"
-import * as Hash from "../schema/Digest.ts"
-import { Reason } from "../schema/Reason.ts"
-import { TokenCount } from "../schema/TokenCount.ts"
-import { Usd, Unlimited } from "../schema/Usd.ts"
+import { Digest, Reason, TokenCount, Money } from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import { TraitDraft } from "../Trait/index.ts"
 import * as TraitsJournal from "../TraitsJournal/index.ts"
@@ -150,7 +147,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     Effect.gen(function* () {
       const { client, services, root, path } = yield* setup()
       const allowance = Context.get(services, AllowanceStore.AllowanceStore)
-      yield* allowance.set(undefined, Usd.make(100))
+      yield* allowance.set(undefined, Money.Usd.make(100))
       const result = yield* client.callTool({ name: "reflect", arguments: { insight: "Use JSDoc for public types." } })
       assert.isTrue(result.isError)
       const [message] = result.content
@@ -174,7 +171,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const initial = yield* names
       assert.notInclude(initial, "reflect")
       yield* Queue.clear(client.notifications)
-      const limit = Usd.make(100)
+      const limit = Money.Usd.make(100)
       yield* allowance.set(undefined, limit)
       const funded = yield* Queue.take(client.notifications)
       assert.strictEqual(funded.method, "notifications/tools/list_changed")
@@ -256,7 +253,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const stale = yield* Effect.flip(client.callTool({ name: "evaluate", arguments: {} }))
       assert.include(stale.message, "not found")
       yield* Queue.takeAll(client.notifications)
-      yield* allowance.set(undefined, Usd.make(100))
+      yield* allowance.set(undefined, Money.Usd.make(100))
       const resumed = yield* client.callTool({ name: "setAllowance", arguments: {} })
       assert.isNotTrue(resumed.isError)
       const change = yield* Queue.take(client.notifications)
@@ -271,7 +268,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("resumes a paused checkout with available funds without increasing the limit", () =>
     Effect.gen(function* () {
       const allowance = yield* AllowanceStore.AllowanceStore
-      yield* allowance.pause(Usd.make(100))
+      yield* allowance.pause(Money.Usd.make(100))
       const session = yield* promptSession
       const client = formClient(() => Effect.die("Unexpected prompt"))
       const paused = yield* session.availability
@@ -281,7 +278,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const balance = yield* allowance.status
       assert.isFalse(balance.paused)
       assert.strictEqual(balance.limit, 100)
-    }).pipe(Effect.provide(TempAllowance.layer(Usd.make(100))))
+    }).pipe(Effect.provide(TempAllowance.layer(Money.Usd.make(100))))
   )
 
   it.effect("binds delegated allowance answers to the requesting client and the displayed limit", () =>
@@ -292,13 +289,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       if (request._tag !== "InputRequired") return yield* Effect.die("Expected a delegated question")
       const repeated = yield* session.resume
       assert.deepEqual(repeated, request)
-      const answer = { requestId: request.requestId, value: Unlimited } as const
+      const answer = { requestId: request.requestId, value: Money.Unlimited } as const
       const other = formClient(() => Effect.die("Unexpected prompt"), 2)
       const foreign = yield* session.submit(answer).pipe(Effect.provide(other), Effect.flip)
       assert.strictEqual(foreign._tag, "AllowanceChangedError")
       const pending = yield* session.pending
       assert.deepEqual(pending, request)
-      yield* allowance.set(undefined, Usd.make(100))
+      yield* allowance.set(undefined, Money.Usd.make(100))
       const stale = yield* Effect.flip(session.submit(answer))
       assert.strictEqual(stale._tag, "AllowanceChangedError")
       const unchanged = yield* allowance.status
@@ -367,7 +364,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("hides reflection in funded child agents even for cached tool calls", () =>
     Effect.gen(function* () {
       const { services } = yield* setup()
-      yield* Context.get(services, AllowanceStore.AllowanceStore).set(undefined, Usd.make(100))
+      yield* Context.get(services, AllowanceStore.AllowanceStore).set(undefined, Money.Usd.make(100))
       const client = yield* McpTest.makeClient(Mcp.layer, { protocols: [McpProtocol.v2025_11_25] }).pipe(
         Effect.provide(Context.add(services, TraitsSession.TraitsSession, { id: "parent", inherited: true }))
       )
@@ -538,7 +535,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.include(unfunded.message, "not found")
       assert.strictEqual(requests, 0)
       const allowance = Context.get(services, AllowanceStore.AllowanceStore)
-      yield* allowance.set(undefined, Unlimited)
+      yield* allowance.set(undefined, Money.Unlimited)
       const { tools } = yield* client.listTools()
       const { description } = Option.getOrThrow(Array.findFirst(tools, (tool) => tool.name === "reflect"))
       assert.isDefined(description)
@@ -587,7 +584,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual(uncertain.structuredContent, {})
       const routine = yield* reflect("The user asked for the status of a pull request.")
       assert.deepEqual(routine.structuredContent, {})
-      yield* allowance.set(Unlimited, Usd.make(1))
+      yield* allowance.set(Money.Unlimited, Money.Usd.make(1))
       const exhausted = yield* Effect.flip(reflect(feedback))
       assert.include(exhausted.message, "not found")
       assert.strictEqual(requests, 3)
@@ -617,7 +614,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       )
       yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
       const allowance = Context.get(services, AllowanceStore.AllowanceStore)
-      yield* allowance.set(undefined, Usd.make(100))
+      yield* allowance.set(undefined, Money.Usd.make(100))
       const result = yield* client.callTool({
         name: "reflect",
         arguments: { insight: "Use JSDoc for type documentation." }
@@ -1109,7 +1106,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       yield* session.ensureAvailable.pipe(Effect.provide(client))
       const result = yield* session.resume.pipe(Effect.provide(client))
       assert.strictEqual(result._tag, "Inherited")
-    }).pipe(Effect.provide(TempAllowance.layer(Usd.make(100))))
+    }).pipe(Effect.provide(TempAllowance.layer(Money.Usd.make(100))))
   )
 
   it.effect("serializes explicit resumption and automatic funding checks", () =>
@@ -1157,7 +1154,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       yield* allowance.record({
         requests: 1,
         tokens: { input: TokenCount.make(1_000_000), output: TokenCount.make(0) },
-        cost: Usd.make(1),
+        cost: Money.Usd.make(1),
         unpricedRequests: 0
       })
       const declined = yield* call
@@ -1209,7 +1206,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       yield* allowance.record({
         requests: 1,
         tokens: { input: TokenCount.make(1_000_000), output: TokenCount.make(0) },
-        cost: Usd.make(1),
+        cost: Money.Usd.make(1),
         unpricedRequests: 0
       })
       yield* check
@@ -1220,9 +1217,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   )
 
   for (const [custom, expected] of [
-    [Usd.make(0), "Exhausted"],
-    [Usd.make(0.25), "Available"],
-    [Unlimited, "Available"]
+    [Money.Usd.make(0), "Exhausted"],
+    [Money.Usd.make(0.25), "Available"],
+    [Money.Unlimited, "Available"]
   ] as const) {
     it.effect(`accepts ${custom} as a custom initial budget`, () =>
       Effect.gen(function* () {
@@ -1254,13 +1251,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       yield* allowance.record({
         requests: 1,
         tokens: { input: TokenCount.make(42), output: TokenCount.make(1) },
-        cost: Usd.make(0),
+        cost: Money.Usd.make(0),
         unpricedRequests: 1
       })
       const session = yield* promptSession
       const automatic = yield* Effect.flip(session.ensureAvailable)
       assert.strictEqual(automatic.reason._tag, "Unpriced")
-    }).pipe(Effect.provide([TempAllowance.layer(Usd.make(1)), formClient(() => Effect.die("Unexpected prompt"))]))
+    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(1)), formClient(() => Effect.die("Unexpected prompt"))]))
   )
 
   it.effect("saves a custom amount and an explicit policy together", () =>
@@ -1298,7 +1295,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const balance = yield* allowance.status
       assert.strictEqual(balance.unpriced, "warn")
       assert.strictEqual(balance.limit, 1)
-    }).pipe(Effect.provide(TempAllowance.layer(Usd.make(1))))
+    }).pipe(Effect.provide(TempAllowance.layer(Money.Usd.make(1))))
   )
 
   it.effect("offers the native missing-price form on explicit resume instead of requesting a top-up", () =>
@@ -1318,7 +1315,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       yield* allowance.assertAvailable
       const balance = yield* allowance.status
       assert.strictEqual(balance.unpriced, "block")
-    }).pipe(Effect.provide(TempAllowance.layer(Usd.make(1))))
+    }).pipe(Effect.provide(TempAllowance.layer(Money.Usd.make(1))))
   )
 
   it.effect("requires a fresh policy question and returns a warning even on clean MCP checks", () =>
@@ -1330,11 +1327,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         '{"models":{"decision":"openai/gpt"},"elicitation":"client","include":["*.md"]}'
       )
       const allowance = Context.get(services, AllowanceStore.AllowanceStore)
-      yield* allowance.set(undefined, Usd.make(1))
+      yield* allowance.set(undefined, Money.Usd.make(1))
       yield* allowance.record({
         requests: 1,
         tokens: { input: TokenCount.make(1), output: TokenCount.make(0) },
-        cost: Usd.make(0),
+        cost: Money.Usd.make(0),
         unpricedRequests: 1
       })
       const ask = Effect.fnUntraced(function* (args: { readonly configureUnpriced?: true } = {}) {
@@ -1358,7 +1355,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.strictEqual(unchanged.unpriced, "block")
       assert.strictEqual(unchanged.limit, 1)
       const stale = yield* ask()
-      yield* allowance.set(unchanged.limit, Usd.make(2))
+      yield* allowance.set(unchanged.limit, Money.Usd.make(2))
       const changed = yield* answer(stale, "warn")
       assert.isTrue(changed.isError)
       const clear = yield* ask()
@@ -1403,7 +1400,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       yield* allowance.record({
         requests: 1,
         tokens: { input: TokenCount.make(100), output: TokenCount.make(0) },
-        cost: Usd.make(100),
+        cost: Money.Usd.make(100),
         unpricedRequests: 0
       })
       const { ensureAvailable } = yield* promptSession
@@ -1413,7 +1410,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const { limit } = yield* allowance.status
       assert.strictEqual(limit, -1)
       assert.strictEqual(prompts, 1)
-    }).pipe(Effect.provide(TempAllowance.layer(Usd.make(100))))
+    }).pipe(Effect.provide(TempAllowance.layer(Money.Usd.make(100))))
   )
 
   it.effect("rejects a top-off that would overflow the weekly limit", () =>
@@ -1425,7 +1422,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       yield* allowance.record({
         requests: 1,
         tokens: { input: TokenCount.make(1), output: TokenCount.make(0) },
-        cost: Usd.make(9_007_199),
+        cost: Money.Usd.make(9_007_199),
         unpricedRequests: 0
       })
       const { resume } = yield* promptSession
@@ -1435,7 +1432,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.strictEqual(Runtime.getErrorExitCode(error), 3)
       const { limit } = yield* allowance.status
       assert.strictEqual(limit, 9_007_199)
-    }).pipe(Effect.provide(TempAllowance.layer(Usd.make(9_007_199))))
+    }).pipe(Effect.provide(TempAllowance.layer(Money.Usd.make(9_007_199))))
   )
 
   it.effect("reports available when another worktree funds a prompt before the user declines", () =>
@@ -1443,7 +1440,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const allowance = yield* AllowanceStore.AllowanceStore
       const client = formClient(() =>
         allowance
-          .set(undefined, Usd.make(500))
+          .set(undefined, Money.Usd.make(500))
           .pipe(Effect.orDie, Effect.as(McpSchema.ElicitDeclineResult.make({ action: "decline" })))
       )
       const session = yield* promptSession
@@ -1459,7 +1456,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const allowance = yield* AllowanceStore.AllowanceStore
       const client = formClient(() =>
         allowance
-          .set(undefined, Usd.make(500))
+          .set(undefined, Money.Usd.make(500))
           .pipe(
             Effect.orDie,
             Effect.as(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "1" } }))
@@ -1485,7 +1482,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       yield* allowance.record({
         requests: 1,
         tokens: { input: TokenCount.make(1_000_000), output: TokenCount.make(0) },
-        cost: Usd.make(1),
+        cost: Money.Usd.make(1),
         unpricedRequests: 0
       })
       yield* ensureAvailable.pipe(Effect.provide(client))
@@ -1513,7 +1510,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.instanceOf(second, Allowance.AllowanceError)
       assert.strictEqual(second.reason._tag, "Exhausted")
       const allowance = yield* AllowanceStore.AllowanceStore
-      yield* allowance.set(undefined, Usd.make(500))
+      yield* allowance.set(undefined, Money.Usd.make(500))
       yield* check
       assert.strictEqual(prompts, 1)
     }).pipe(Effect.provide(TempAllowance.layer()))
@@ -1595,7 +1592,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         yield* allowance.record({
           requests: 1,
           tokens: { input: TokenCount.make(1_000_000), output: TokenCount.make(0) },
-          cost: Usd.make(1),
+          cost: Money.Usd.make(1),
           unpricedRequests: 0
         })
         const exhausted = yield* client.callTool({ name: "evaluate", arguments: {} })
@@ -1632,7 +1629,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         )
       )
       yield* fs.writeFileString(path.join(root, "traits.json"), `{"models":{"decision":"openai/gpt"}}`)
-      yield* Context.get(services, AllowanceStore.AllowanceStore).set(undefined, Usd.make(10))
+      yield* Context.get(services, AllowanceStore.AllowanceStore).set(undefined, Money.Usd.make(10))
       const result = yield* client.callTool({ name: "evaluate", arguments: {} })
       assert.deepEqual(result.structuredContent, {
         report: {
@@ -1697,8 +1694,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     const { fs, path, root, client, services } = yield* setup()
     yield* fs.writeFileString(path.join(root, "traits.json"), `{"models":{"decision":"openai/gpt"}}`)
     const markdown = yield* fs.readFileString(path.join(root, "traits/example.md"))
-    const version = yield* pipe(markdown, Hash.fromJson(S.String))
-    const digest = yield* pipe("export {}", Hash.fromJson(S.String))
+    const version = yield* pipe(markdown, Digest.fromJson(S.String))
+    const digest = yield* pipe("export {}", Digest.fromJson(S.String))
     const database = Effect.provide(pipe(services, Context.pick(Database.Database)))
     const saved = TestDatabase.assessments.pipe(
       Effect.map((rows) => JSON.stringify(rows)),

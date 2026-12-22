@@ -17,7 +17,7 @@ import * as DecisionSpend from "../Allowance/DecisionSpend.ts"
 import { AllowanceError, AllowanceErrorReason, AllowanceWindow, type UnpricedPolicy } from "../Allowance/index.ts"
 import * as Database from "../Database/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
-import { type UsdLimit, Unlimited, UsdFromNanodollars, toNanodollars } from "../schema/Usd.ts"
+import { Money } from "../schema/index.ts"
 import { T } from "../Tables/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 import { AllowanceChangedError } from "./AllowanceChangedError.ts"
@@ -30,8 +30,10 @@ const invalidData = (issue: SchemaIssue.Issue) =>
     reason: Database.DatabaseErrorReason.cases.InvalidData.make({ cause: new S.SchemaError(issue) })
   })
 
-const decodeLimit = SchemaParser.decodeEffect(S.NullishOr(S.Union([S.Literal(Unlimited), UsdFromNanodollars])))
-const StoredSpend = DecisionSpend.DecisionSpend.mapFields(Struct.assign({ cost: UsdFromNanodollars }))
+const decodeLimit = SchemaParser.decodeEffect(
+  S.NullishOr(S.Union([S.Literal(Money.Unlimited), Money.UsdFromNanodollars]))
+)
+const StoredSpend = DecisionSpend.DecisionSpend.mapFields(Struct.assign({ cost: Money.UsdFromNanodollars }))
 const decodeSpend = SchemaParser.decodeEffect(StoredSpend)
 
 const readSpend = (row: typeof StoredSpend.Encoded | undefined) =>
@@ -54,20 +56,20 @@ export class AllowanceStore extends Context.Service<
     readonly assertAvailable: Effect.Effect<void, AllowanceError | Database.DatabaseError>
     /** Pause paid MCP tools without changing the limit or usage. */
     readonly pause: (
-      expected: UsdLimit | undefined
+      expected: Money.UsdLimit | undefined
     ) => Effect.Effect<void, AllowanceChangedError | Database.DatabaseError>
     /** Resume paid MCP tools without changing the funded limit. */
-    readonly resume: (expected: UsdLimit) => Effect.Effect<void, AllowanceChangedError | Database.DatabaseError>
+    readonly resume: (expected: Money.UsdLimit) => Effect.Effect<void, AllowanceChangedError | Database.DatabaseError>
     /** Save only if the limit still matches `expected` (undefined if unset). */
     readonly set: (
-      expected: UsdLimit | undefined,
-      limit: UsdLimit
+      expected: Money.UsdLimit | undefined,
+      limit: Money.UsdLimit
     ) => Effect.Effect<void, AllowanceChangedError | Database.DatabaseError>
     /** A policy-only change preserves both the limit and the pause state. */
     readonly configure: (
       expected: Balance.Settings,
       unpriced: UnpricedPolicy,
-      limit?: UsdLimit
+      limit?: Money.UsdLimit
     ) => Effect.Effect<void, AllowanceChangedError | Database.DatabaseError>
     readonly pendingUnpriced: Effect.Effect<PendingUnpriced, Database.DatabaseError>
     /** Decision model usage for this session, including child processes that inherited its ID. */
@@ -135,18 +137,18 @@ export const layer = Effect.gen(function* () {
   }).pipe(db.$client.withTransaction, Database.attempt, Effect.withSpan("AllowanceStore.status"))
 
   const save = Effect.fnUntraced(function* (
-    expectedLimit: UsdLimit | undefined,
+    expectedLimit: Money.UsdLimit | undefined,
     {
       paused,
       limit,
       unpriced
-    }: { readonly paused: boolean; readonly limit?: UsdLimit; readonly unpriced?: UnpricedPolicy },
+    }: { readonly paused: boolean; readonly limit?: Money.UsdLimit; readonly unpriced?: UnpricedPolicy },
     unchanged?: SQL
   ) {
     const values = {
       paused,
       ...(unpriced !== undefined && { unpriced }),
-      ...(limit !== undefined && { nanodollars: toNanodollars(limit) }),
+      ...(limit !== undefined && { nanodollars: Money.toNanodollars(limit) }),
       updated: yield* Clock.currentTimeMillis
     }
     const write =
@@ -162,7 +164,9 @@ export const layer = Effect.gen(function* () {
         : db
             .update(T.allowances)
             .set(values)
-            .where(and(eq(T.allowances.id, 1), eq(T.allowances.nanodollars, toNanodollars(expectedLimit)), unchanged))
+            .where(
+              and(eq(T.allowances.id, 1), eq(T.allowances.nanodollars, Money.toNanodollars(expectedLimit)), unchanged)
+            )
     const rows = yield* write.returning().pipe(Database.attempt)
     if (rows.length === 0) return yield* AllowanceChangedError.make({})
   })
@@ -201,7 +205,7 @@ export const layer = Effect.gen(function* () {
       const created = yield* Clock.currentTimeMillis
       yield* db
         .insert(T.usage)
-        .values({ session: id, created, ...tokens, cost: toNanodollars(cost), unpriced: unpricedRequests })
+        .values({ session: id, created, ...tokens, cost: Money.toNanodollars(cost), unpriced: unpricedRequests })
         .pipe(Database.attempt)
     })
   })

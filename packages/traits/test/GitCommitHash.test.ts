@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Schema as S, String } from "effect"
 
-import { GitCommitHash } from "../schema/GitCommitHash.ts"
+import { GitCommitHash } from "../schema/index.ts"
 
 describe("commit hash validation", () => {
   it("accepts only full lowercase SHA-1 and SHA-256 commit hashes", () => {

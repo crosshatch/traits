@@ -5,8 +5,7 @@ import { String } from "effect"
 
 import * as Display from "../Cli/Display.ts"
 import * as Table from "../Cli/FindingsTable.ts"
-import { Column } from "../schema/Column.ts"
-import { Line } from "../schema/Line.ts"
+import { Column, Line } from "../schema/index.ts"
 
 const position = (line: number, column: number) => ({ line: Line.make(line), column: Column.make(column) })
 const location = { start: position(2, 5), end: position(3, 1) }

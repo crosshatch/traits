@@ -1,9 +1,7 @@
 import { type Array, Record, Schema as S } from "effect"
 
 import { SegmentScores } from "../Assessment/SegmentAssessment.ts"
-import { PositionRange } from "../schema/PositionRange.ts"
-import { Threshold } from "../schema/Threshold.ts"
-import { WorkspacePath } from "../schema/WorkspacePath.ts"
+import { PositionRange, Threshold, WorkspacePath } from "../schema/index.ts"
 import { Trait } from "../Trait/index.ts"
 import type { Report } from "./Report.ts"
 
@@ -11,7 +9,7 @@ export type InconclusiveSegment = typeof InconclusiveSegment.Type
 export const InconclusiveSegment = S.Struct({
   scores: SegmentScores,
   path: WorkspacePath,
-  location: PositionRange.pipe(S.optionalKey),
+  location: PositionRange.PositionRange.pipe(S.optionalKey),
   reason: S.Literals(["applicability", "adherence"])
 })
   .annotate({ description: "A segment whose subject or assertion score falls between the cutoffs." })
@@ -25,7 +23,7 @@ export type Inconclusive = typeof Inconclusive.Type
 export const Inconclusive = S.Struct({
   subject: Trait.fields.subject,
   assertion: Trait.fields.assertion,
-  range: Threshold,
+  range: Threshold.Threshold,
   segments: S.NonEmptyArray(InconclusiveSegment)
 })
 
@@ -33,7 +31,7 @@ export const Inconclusive = S.Struct({
 export const inconclusive = (report: Report): Readonly<Record<WorkspacePath, Inconclusive>> | undefined => {
   const groups = new Map<
     WorkspacePath,
-    { readonly range: Threshold; readonly segments: Array.NonEmptyArray<InconclusiveSegment> }
+    { readonly range: Threshold.Threshold; readonly segments: Array.NonEmptyArray<InconclusiveSegment> }
   >()
   for (const finding of report.findings) {
     if (finding.verdict._tag !== "Inconclusive") continue

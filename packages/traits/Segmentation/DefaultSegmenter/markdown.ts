@@ -1,6 +1,6 @@
 import { Effect, Stream, String } from "effect"
 
-import { isTraitFilePath } from "../../schema/TraitFilePath.ts"
+import { isTraitFilePath } from "../../schema/index.ts"
 import { SegmentationPolicy } from "../SegmentationPolicy.ts"
 import * as SegmentStream from "../SegmentStream/SegmentStream.ts"
 import type { SegmentStreamFactory } from "../SegmentStreamFactory.ts"

@@ -36,10 +36,7 @@ import * as Evolution from "../Evolution/index.ts"
 import * as FindingIdGenerator from "../Report/FindingIdGenerator.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
-import * as Digest from "../schema/Digest.ts"
-import { Reason } from "../schema/Reason.ts"
-import { defaultThreshold as threshold } from "../schema/Threshold.ts"
-import { Usd } from "../schema/Usd.ts"
+import { Threshold, Digest, Reason, Money } from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsJournal from "../TraitsJournal/index.ts"
@@ -65,7 +62,7 @@ const assessed = {
 const snapshot = pipe(
   {
     model: "openai/example",
-    threshold,
+    threshold: Threshold.defaultThreshold,
     traits: [
       {
         file: { path: "traits/different-filename.md", digest },
@@ -100,7 +97,7 @@ const report = pipe(
         path: "file.ts",
         trait: "traits/different-filename.md",
         scores: TestScores.make(1, 0.1),
-        threshold,
+        threshold: Threshold.defaultThreshold,
         verdict: { _tag: "Violation", id: 1, dismissible: true }
       }
     ],
@@ -117,7 +114,7 @@ const uncertainReport = pipe(
       {
         path: "file.ts",
         trait: "traits/example.md",
-        threshold,
+        threshold: Threshold.defaultThreshold,
         scores: TestScores.make(0.5, 1),
         verdict: { _tag: "Inconclusive", reason: "applicability" }
       }
@@ -139,21 +136,21 @@ describe("evaluate --after", () => {
               path: "file.ts",
               trait: "traits/different-filename.md",
               scores: TestScores.make(1, 0.1),
-              threshold,
+              threshold: Threshold.defaultThreshold,
               verdict: { _tag: "Dismissed", reason: "Already encoded." }
             },
             {
               path: "file.ts",
               trait: "another",
               scores: TestScores.make(1, 0.9),
-              threshold,
+              threshold: Threshold.defaultThreshold,
               verdict: { _tag: "Compliant" }
             },
             {
               path: "file.ts",
               trait: "other",
               scores: TestScores.make(0),
-              threshold,
+              threshold: Threshold.defaultThreshold,
               verdict: { _tag: "NotApplicable" }
             }
           ]
@@ -201,7 +198,11 @@ describe("evaluate --after", () => {
 
   it.effect("binds dismissals to original findings", () =>
     Effect.gen(function* () {
-      const violation = { trait: "traits/different-filename.md", scores: TestScores.make(1, 0.1), threshold }
+      const violation = {
+        trait: "traits/different-filename.md",
+        scores: TestScores.make(1, 0.1),
+        threshold: Threshold.defaultThreshold
+      }
       const location = { start: { line: 2, column: 1 }, end: { line: 3, column: 1 } }
       const { guidance } = yield* report
       const source = yield* pipe(
@@ -250,7 +251,7 @@ describe("evaluate --after", () => {
       const mixed = yield* pipe(
         {
           model: "openai/example",
-          threshold,
+          threshold: Threshold.defaultThreshold,
           traits: before.traits,
           files: {
             "a.ts": {
@@ -874,7 +875,7 @@ describe("evaluate --after", () => {
           decide: () => AiError.make({ module: "Test", method: "decide", reason })
         })
         const failure = yield* After.run("fix", before, findings).pipe(
-          Effect.provide([TempRepo.layer(root), TempAllowance.layer(Usd.make(10))]),
+          Effect.provide([TempRepo.layer(root), TempAllowance.layer(Money.Usd.make(10))]),
           Effect.provideService(DecisionModel.DecisionModel, model),
           Effect.provideService(
             Agent.Agent,

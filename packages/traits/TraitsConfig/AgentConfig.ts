@@ -1,6 +1,6 @@
 import { Duration, Effect, Schema as S } from "effect"
 
-import { isNonBlankPattern } from "../schema/checks.ts"
+import { Checks } from "../schema/index.ts"
 import { AgentPreset } from "./AgentPresets.ts"
 
 export type AgentPermission = typeof AgentPermission.Type
@@ -8,7 +8,7 @@ export const AgentPermission = S.Literals(["read", "edit"])
 
 const CustomAgent = S.Struct({
   /** The agent executable or wrapper script to run from the project root. */
-  command: S.String.check(isNonBlankPattern).annotateKey({
+  command: S.String.check(Checks.isNonBlankPattern).annotateKey({
     description: "The agent executable or wrapper script to run from the project root."
   }),
   /** Shared arguments followed by the arguments for the requested permission. The prompt goes to standard input unless a standalone {prompt} argument takes its place. */

@@ -1,7 +1,7 @@
 import { Runtime, Schema as S } from "effect"
 import { CliError } from "effect/cli"
 
-import { WorkspacePath } from "../schema/WorkspacePath.ts"
+import { WorkspacePath } from "../schema/index.ts"
 
 export type RefinementErrorReason = typeof RefinementErrorReason.Type
 export const RefinementErrorReason = S.TaggedUnion({

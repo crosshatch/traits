@@ -2,9 +2,7 @@ import { Cause, Effect, Match, pipe, Schema as S, String } from "effect"
 import { CliError } from "effect/cli"
 import * as Yaml from "yaml"
 
-import { Column } from "../schema/Column.ts"
-import type { Input } from "../schema/Input.ts"
-import { Line } from "../schema/Line.ts"
+import { Column, type Input, Line } from "../schema/index.ts"
 
 export class MissingFrontmatterError extends S.TaggedError<MissingFrontmatterError>()("MissingFrontmatterError", {
   path: S.String

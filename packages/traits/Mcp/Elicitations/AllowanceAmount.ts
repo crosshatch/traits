@@ -1,7 +1,7 @@
 import { Effect, pipe, Schema as S } from "effect"
 
 import { UnpricedPolicy } from "../../Allowance/index.ts"
-import { UsdLimit, UsdLimitFromString, Unlimited } from "../../schema/Usd.ts"
+import { Money } from "../../schema/index.ts"
 import * as Elicitation from "../Elicitation.ts"
 import { mapAllowanceError } from "./mapAllowanceError.ts"
 
@@ -26,14 +26,16 @@ export const request = Effect.fn("AllowanceAmount.request")(function* ({
   if (choice.action !== "accept") return choice
   const { amount, unpriced } = choice.content
   if (amount !== "Custom") {
-    const value = yield* pipe(amount, S.decodeEffect(UsdLimitFromString), Effect.orDie)
+    const value = yield* pipe(amount, S.decodeEffect(Money.UsdLimitFromString), Effect.orDie)
     return { action: "accept" as const, value, unpriced }
   }
   const custom = yield* Elicitation.make({
     message: `${message}\nEnter the amount in USD, or -1 for no limit.`,
     instructions,
     schema: S.Struct({
-      custom: S.Finite.check(S.isGreaterThanOrEqualTo(Unlimited)).annotate(annotations).pipe(S.decodeTo(UsdLimit))
+      custom: S.Finite.check(S.isGreaterThanOrEqualTo(Money.Unlimited))
+        .annotate(annotations)
+        .pipe(S.decodeTo(Money.UsdLimit))
     })
   })
   if (custom.action !== "accept") return custom

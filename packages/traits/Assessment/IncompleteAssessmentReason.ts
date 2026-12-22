@@ -1,7 +1,6 @@
 import { Duration, Match, Option, pipe, Schema as S } from "effect"
 import type { AiError } from "effect/ai"
 
-import { NonNegativeInt } from "../schema/NonNegativeInt.ts"
 import * as Format from "../util/Format.ts"
 import * as PreludeFailureReason from "./PreludeFailureReason.ts"
 
@@ -13,7 +12,7 @@ export const IncompleteAssessmentReason = S.TaggedUnion({
   ModelTimeout: {},
   InvalidModelResponse: {},
   PreludeFailed: { reason: PreludeFailureReason.PreludeFailureReason },
-  RateLimitError: { retryAfterSeconds: NonNegativeInt.pipe(S.optionalKey) },
+  RateLimitError: { retryAfterSeconds: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.optionalKey) },
   NetworkError: {},
   InternalProviderError: {},
   InvalidRequestError: {},

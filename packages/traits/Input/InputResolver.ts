@@ -2,8 +2,7 @@ import { Cause, Context, Effect, FileSystem, Layer, Path, pipe, Schema as S } fr
 import { CliError } from "effect/cli"
 
 import { GitRoot } from "../Git/GitRoot.ts"
-import { Input } from "../schema/Input.ts"
-import type { WorkspacePath } from "../schema/WorkspacePath.ts"
+import { Input, type WorkspacePath } from "../schema/index.ts"
 import * as WorkspaceFiles from "../WorkspaceFiles.ts"
 
 export class InputResolver extends Context.Service<

@@ -2,9 +2,7 @@ import { Array, Option, Record, Schema as S, Struct } from "effect"
 
 import { isDismissalValid, type PinnedAssessment } from "../Assessment/Assessment.ts"
 import type { Dismissal } from "../Assessment/Dismissal.ts"
-import * as PositionRange from "../schema/PositionRange.ts"
-import { Threshold } from "../schema/Threshold.ts"
-import { WorkspacePath } from "../schema/WorkspacePath.ts"
+import { PositionRange, Threshold, WorkspacePath } from "../schema/index.ts"
 import { TraitFiles } from "../Trait/index.ts"
 import { DecisionModelFromString } from "../TraitsConfig/ModelConfig.ts"
 import { FileEvaluation } from "./FileEvaluation.ts"
@@ -13,7 +11,7 @@ import { assessment, isDismissible } from "./TraitEvaluation.ts"
 export type EvaluationContext = typeof EvaluationContext.Type
 export const EvaluationContext = S.Struct({
   model: DecisionModelFromString,
-  threshold: Threshold,
+  threshold: Threshold.Threshold,
   traits: TraitFiles
 })
 

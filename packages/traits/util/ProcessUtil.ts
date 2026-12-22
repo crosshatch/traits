@@ -1,7 +1,7 @@
 import { Array, Effect, Function, type PlatformError, Predicate, Redacted, Stream, String } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
-import { ProcessError } from "../schema/ProcessError.ts"
+import { ProcessError } from "../schema/index.ts"
 
 /** Whether a process with this ID exists on this machine, including one this process may not signal. */
 export const isAlive = (pid: number) => {

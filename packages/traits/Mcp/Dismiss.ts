@@ -10,8 +10,7 @@ import * as Input from "../Input/index.ts"
 import * as Report from "../Report/index.ts"
 import { dismiss, DismissInput, RejectionReason } from "../Review/dismiss.ts"
 import { Findings } from "../Review/Findings.ts"
-import { FileAccessError } from "../schema/FileAccessError.ts"
-import { ProcessError } from "../schema/ProcessError.ts"
+import { FileAccessError, ProcessError } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
 
 export const dependencies = [

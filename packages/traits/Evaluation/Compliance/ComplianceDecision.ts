@@ -1,7 +1,7 @@
 import { Record, Schema as S } from "effect"
 import { Decision } from "effect/ai"
 
-import { Probability } from "../../schema/Probability.ts"
+import { Probability } from "../../schema/index.ts"
 import { TraitCriteria } from "../../Trait/Trait.ts"
 import type { PreparedTrait } from "../PreparedTrait.ts"
 

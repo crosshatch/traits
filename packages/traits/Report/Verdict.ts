@@ -1,6 +1,6 @@
 import { Schema as S } from "effect"
 
-import { Reason } from "../schema/Reason.ts"
+import { Reason } from "../schema/index.ts"
 import { ViolationMetadata } from "./Violation.ts"
 
 export type Verdict = typeof Verdict.Type

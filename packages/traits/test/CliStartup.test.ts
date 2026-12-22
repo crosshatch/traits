@@ -24,8 +24,7 @@ import { Digest, SecureRandom } from "effect/crypto"
 import * as AllowanceStore from "../AllowanceStore/index.ts"
 import * as AllowanceSetup from "../Cli/AllowanceSetup.ts"
 import * as Cli from "../Cli/Cli.ts"
-import { TokenCount } from "../schema/TokenCount.ts"
-import { Usd, UsdLimit, UsdLimitFromString, Unlimited } from "../schema/Usd.ts"
+import { TokenCount, Money } from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import { TraitsEnv } from "../TraitsEnv.ts"
 import * as Registry from "./Registry.ts"
@@ -162,22 +161,22 @@ describe("command startup", () => {
 
   it("reads USD amounts and -1 without treating overflow as unlimited", () => {
     for (const invalid of [-2, -0.5, 0.0000000001, Infinity, -Infinity, NaN, Number.MAX_SAFE_INTEGER + 1]) {
-      assert.isFalse(S.is(UsdLimit)(invalid))
+      assert.isFalse(S.is(Money.UsdLimit)(invalid))
     }
-    const decode = S.decodeOption(UsdLimitFromString)
-    const encode = S.encodeOption(UsdLimitFromString)
+    const decode = S.decodeOption(Money.UsdLimitFromString)
+    const encode = S.encodeOption(Money.UsdLimitFromString)
     for (const [text, expected] of [
-      [" -1 ", Unlimited],
-      ["0", Usd.make(0)],
-      ["2.50", Usd.make(2.5)],
-      [".5", Usd.make(0.5)],
-      ["0.000001", Usd.make(0.000001)]
+      [" -1 ", Money.Unlimited],
+      ["0", Money.Usd.make(0)],
+      ["2.50", Money.Usd.make(2.5)],
+      [".5", Money.Usd.make(0.5)],
+      ["0.000001", Money.Usd.make(0.000001)]
     ] as const) {
       assert.deepEqual(decode(text), Option.some(expected))
       assert.deepEqual(encode(expected), Option.some(`${expected}`))
     }
-    assert.deepEqual(decode("0.000000001"), Option.some(Usd.make(1e-9)))
-    assert.deepEqual(encode(Usd.make(1e-9)), Option.some("0.000000001"))
+    assert.deepEqual(decode("0.000000001"), Option.some(Money.Usd.make(1e-9)))
+    assert.deepEqual(encode(Money.Usd.make(1e-9)), Option.some("0.000000001"))
     for (const text of [
       String.repeat("9", 400),
       "infinity",
@@ -203,8 +202,8 @@ describe("command startup", () => {
     Effect.gen(function* () {
       const allowance = yield* AllowanceStore.AllowanceStore
       const stale = yield* allowance.status
-      yield* allowance.set(stale.limit, Usd.make(50))
-      const error = yield* AllowanceSetup.ensure(Usd.make(200)).pipe(
+      yield* allowance.set(stale.limit, Money.Usd.make(50))
+      const error = yield* AllowanceSetup.ensure(Money.Usd.make(200)).pipe(
         Effect.updateService(AllowanceStore.AllowanceStore, (store) => ({ ...store, status: Effect.succeed(stale) })),
         Effect.flip
       )
@@ -213,7 +212,7 @@ describe("command startup", () => {
       assert.include(CliError.getUserMessage(error), "traits allowance status")
       const current = yield* allowance.status
       assert.strictEqual(current.limit, 50)
-    }).pipe(Effect.provide([TempAllowance.layer(Usd.make(100)), NodeServices.layer]))
+    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(100)), NodeServices.layer]))
   )
 
   it.effect("retries only when a raised limit exceeds the recorded spend", () =>
@@ -222,7 +221,7 @@ describe("command startup", () => {
       yield* allowance.record({
         requests: 1,
         tokens: { input: TokenCount.make(150), output: TokenCount.make(0) },
-        cost: Usd.make(150),
+        cost: Money.Usd.make(150),
         unpricedRequests: 0
       })
       const input = yield* Queue.unbounded<Terminal.UserInput, Cause.Done>()
@@ -252,7 +251,7 @@ describe("command startup", () => {
       assert.isTrue(funded)
       const unlimited = yield* allowance.status
       assert.strictEqual(unlimited.limit, -1)
-    }).pipe(Effect.provide([TempAllowance.layer(Usd.make(100)), NodeServices.layer]))
+    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(100)), NodeServices.layer]))
   )
 
   it.effect("still requires an allowance when prompting is disabled", () =>

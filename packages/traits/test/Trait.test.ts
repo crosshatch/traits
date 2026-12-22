@@ -2,10 +2,7 @@ import { assert, describe, it, layer } from "@effect/vitest"
 import { Effect, pipe, Schema as S } from "effect"
 import { Digest as CryptoDigest } from "effect/crypto"
 
-import * as Digest from "../schema/Digest.ts"
-import { GlobPattern } from "../schema/GlobPatterns.ts"
-import { Reason } from "../schema/Reason.ts"
-import { RegexPattern } from "../schema/RegexPatterns.ts"
+import { Digest, GlobPatterns, Reason, RegexPatterns } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
 
 describe("trait variants", () => {
@@ -17,8 +14,8 @@ describe("trait variants", () => {
       name,
       ...criteria,
       meta: true,
-      path: [GlobPattern.make("*.ts")],
-      content: [RegexPattern.make("callback")],
+      path: [GlobPatterns.GlobPattern.make("*.ts")],
+      content: [RegexPatterns.RegexPattern.make("callback")],
       prelude: "List callers."
     }
     const body = "Examples."
@@ -65,7 +62,7 @@ layer(CryptoDigest.layerWebCrypto)("Digest.fromJson", (it) => {
         {
           purpose: Reason.make("keep  spaces"),
           name: Trait.TraitName.make("example"),
-          path: [GlobPattern.make("b"), GlobPattern.make("a")]
+          path: [GlobPatterns.GlobPattern.make("b"), GlobPatterns.GlobPattern.make("a")]
         },
         Digest.fromJson(Trait.Trait)
       )

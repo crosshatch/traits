@@ -3,7 +3,7 @@ import { Command, Flag } from "effect/cli"
 
 import { AllowanceError, AllowanceErrorReason } from "../../../Allowance/index.ts"
 import { AllowanceStore } from "../../../AllowanceStore/index.ts"
-import * as Usd from "../../../schema/Usd.ts"
+import { Money } from "../../../schema/index.ts"
 import { unpriced } from "../../Flags.ts"
 
 export const set = Command.make(
@@ -11,7 +11,7 @@ export const set = Command.make(
   {
     unpriced,
     usd: Flag.String("usd").pipe(
-      Flag.withSchema(Usd.UsdLimitFromString),
+      Flag.withSchema(Money.UsdLimitFromString),
       Flag.withDescription(
         "The decision model spending limit in USD for any seven days, such as 2.50. Use 0 to block spending or -1 for no limit."
       ),
@@ -33,9 +33,9 @@ export const set = Command.make(
     else return yield* AllowanceError.make({ reason: AllowanceErrorReason.cases.MissingSetting.make({}) })
     if (limit !== undefined)
       yield* Console.log(
-        limit === Usd.Unlimited
+        limit === Money.Unlimited
           ? "Weekly allowance set to -1 (unlimited)."
-          : `Weekly allowance set to ${Usd.format(limit)}.`
+          : `Weekly allowance set to ${Money.format(limit)}.`
       )
   })
 ).pipe(
