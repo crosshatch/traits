@@ -1,7 +1,7 @@
 import { Effect, Result, Schema as S } from "effect"
 import { Decision } from "effect/ai"
 
-import { decideBatched } from "../Decision/decideBatched.ts"
+import * as Batches from "../Decision/Batches.ts"
 import { Checks } from "../schema/index.ts"
 import { TelemetryConstants } from "../Telemetry/index.ts"
 
@@ -14,7 +14,7 @@ export const ScreenInput = S.Struct({
 })
 
 export const screen = Effect.fn("Evolution.screen")(function* (value: ScreenInput) {
-  const { outcomes } = yield* decideBatched({
+  const outcomes = yield* Batches.stream({
     input: S.Struct({
       insight: S.String.annotateKey({
         description: "User feedback to assess for a reusable project convention."
@@ -33,7 +33,7 @@ export const screen = Effect.fn("Evolution.screen")(function* (value: ScreenInpu
         }
       })
     }
-  })
+  }).pipe(Batches.collect)
   const outcome = outcomes.convention
   if (outcome === undefined || Result.isFailure(outcome)) {
     yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsReflectDecision, "unanswered")

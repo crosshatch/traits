@@ -1,7 +1,7 @@
 import { Array, Effect, Record, Result, Schema as S, String } from "effect"
 
 import type { Dismissal, PinnedAssessment } from "../Assessment/index.ts"
-import { decideBatched } from "../Decision/decideBatched.ts"
+import * as Batches from "../Decision/Batches.ts"
 import { type FindingId, type Violation, pinDismissal } from "../Report/index.ts"
 import { Reason } from "../schema/index.ts"
 import { TelemetryConstants } from "../Telemetry/index.ts"
@@ -24,16 +24,21 @@ export const dismissalsFromReply = Effect.fn("Review.dismissalsFromReply")(
     const candidates = Record.filter(lines, S.is(Reason))
     if (Record.isEmptyRecord(candidates))
       return yield* DismissalExtractionError.make({ reason: DismissalExtractionErrorReason.cases.NoEvidence.make({}) })
-    const { outcomes } = yield* decideBatched({
+    const batch = {
       input: S.Record(S.String, S.String),
       value: lines,
       decisions: Record.fromIterableWith(findings, ([id, finding]) => [
         `finding${id}`,
         DismissalEvidenceDecision.make(finding, candidates)
-      ]),
-      onOversized: () =>
-        DismissalExtractionError.make({ reason: DismissalExtractionErrorReason.cases.ReplyTooLarge.make({}) })
-    })
+      ])
+    }
+    yield* Batches.assertFits(batch).pipe(
+      Effect.catchTags({
+        BatchOversizedError: () =>
+          DismissalExtractionError.make({ reason: DismissalExtractionErrorReason.cases.ReplyTooLarge.make({}) })
+      })
+    )
+    const outcomes = yield* Batches.stream(batch).pipe(Batches.collect)
     const used = new Set<string>()
     for (const [id, finding] of findings) {
       const outcome = outcomes[`finding${id}`]

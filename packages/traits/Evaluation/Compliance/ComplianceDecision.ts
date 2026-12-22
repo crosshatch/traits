@@ -1,6 +1,7 @@
-import { Record, Schema as S } from "effect"
+import { Record, type Result, Schema as S } from "effect"
 import { Decision } from "effect/ai"
 
+import type { IncompleteAssessmentReason } from "../../Assessment/IncompleteAssessmentReason.ts"
 import { Probability } from "../../schema/index.ts"
 import { TraitCriteria } from "../../Trait/Trait.ts"
 import type { PreparedTrait } from "../PreparedTrait.ts"
@@ -17,7 +18,7 @@ const criteria = {
 /** Asks whether one target excerpt abides by the trait. Only the fields the model judges by are sent. */
 export type ComplianceDecision = Decision.Classify<keyof typeof criteria>
 export type ComplianceAnswer = Decision.Answer<ComplianceDecision>
-export type ComplianceOutcome = Decision.Outcome<ComplianceDecision>
+export type ComplianceOutcome = Result.Result<ComplianceAnswer, IncompleteAssessmentReason>
 export const make = ({ resolved, enrichment }: PreparedTrait, id: number): ComplianceDecision =>
   Decision.classify({
     instructions: {

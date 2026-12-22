@@ -932,7 +932,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
     })
   )
 
-  it.effect("asks again only for the segments an interrupted run left unsaved", () =>
+  it.effect("saves each request as it returns and asks again only for what an interrupted pack left unsaved", () =>
     Effect.gen(function* () {
       const input = yield* pipe({ path: "a.ts", content: "abc" }, S.decodeEffect(Input))
       const segments = yield* pipe(
@@ -957,11 +957,18 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       const state = yield* TestDatabase.store
       const saved = TestDatabase.assessments.pipe(Effect.provide(state))
       let requests = 0
+      const awaitSaved = Effect.fnUntraced(function* (count: number) {
+        while (true) {
+          const rows = yield* saved
+          if (Array.reduce(rows, 0, (total, { assessment }) => total + assessment.segments.length) >= count) return
+          yield* Effect.yieldNow
+        }
+      }, Effect.orDie)
       const evaluate = (answered: number) =>
         Evaluation.evaluate().pipe(
           Effect.provideService(Agent, TestAgent.unexpected),
           Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
-          Effect.provideService(DecisionPolicy, { ...policy, maxPackSegments: 1 }),
+          Effect.provideService(DecisionPolicy, { ...policy, maxQuestions: 1 }),
           Effect.provideService(Segmenter, { segment: () => Stream.fromIterable(segments) }),
           Effect.provide([
             TempAllowance.layer(Money.Usd.make(10)),
@@ -970,7 +977,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
               DecisionModel.make({
                 decide: ({ decisions }) =>
                   ++requests > answered
-                    ? Effect.interrupt
+                    ? awaitSaved(answered).pipe(Effect.andThen(Effect.interrupt))
                     : Effect.succeed({
                         answers: Record.map(decisions, () => ({
                           _tag: "Classify" as const,
@@ -1109,9 +1116,8 @@ describe("segment results", () => {
       assert.instanceOf(malformed, S.SchemaError)
       const unreadable = yield* segmentResultFromOutcome(
         { input },
-        Result.fail({ _tag: "Unanswered", reason: "NoDistribution", description: "No probabilities" })
+        Result.fail(Assessment.IncompleteAssessmentReason.cases.InvalidModelResponse.make({}))
       )
-      const missing = yield* segmentResultFromOutcome({ input }, undefined)
       const violation = {
         scores: {
           applicability: 1,
@@ -1124,8 +1130,7 @@ describe("segment results", () => {
       }
       assert.deepEqual<unknown>(violated, Result.succeed(violation))
       assert.deepEqual<unknown>(inapplicable, Result.succeed(absent))
-      assert.deepEqual(unreadable, SegmentResult.invalid)
-      assert.deepEqual(missing, SegmentResult.invalid)
+      assert.deepEqual<unknown>(unreadable, SegmentResult.invalid)
       const assessment = yield* pipe({ segments: [violation, absent] }, S.decodeEffect(Assessment.Assessment))
       const partial = yield* pipe({ segments: [violation] }, S.decodeEffect(Assessment.Assessment))
       assert.deepEqual<unknown>(

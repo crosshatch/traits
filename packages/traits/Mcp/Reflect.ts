@@ -9,6 +9,7 @@ import { AllowanceError } from "../Allowance/index.ts"
 import { AllowanceStore } from "../AllowanceStore/index.ts"
 import { DatabaseError } from "../Database/index.ts"
 import { DecisionModelError } from "../Decision/DecisionModelError.ts"
+import { DecisionSpendError } from "../Decision/DecisionSpendError.ts"
 import * as Evolution from "../Evolution/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as Preflight from "../Preflight/index.ts"
@@ -48,7 +49,8 @@ export const Reflect = Tool.make("reflect", {
     DecisionModelError,
     FileAccessError,
     Preflight.PreflightError,
-    AiError.AiError
+    AiError.AiError,
+    DecisionSpendError
   ]),
   dependencies
 })

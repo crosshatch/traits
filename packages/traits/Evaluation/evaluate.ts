@@ -170,28 +170,31 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
           const start = pack[0].index
           const asking = Array.filter(ready, ({ item }) => item.results[start] === undefined)
           if (!Array.isArrayNonEmpty(asking)) continue
-          const lookups = yield* evaluatePack(
-            {
+          yield* evaluatePack({
+            pack: {
               segments: Array.map(pack, ({ segment }) => segment),
               traits: Array.map(asking, ({ prepared }) => prepared)
             },
             rejection
-          )
-          // Each request is saved as it returns, so an interrupted run asks only for what is still missing.
-          yield* store.record(
-            target,
-            Array.map(asking, ({ item: { resolved, results } }) => {
-              const fresh = Array.flatMap(lookups, (lookup, offset) => {
-                const result = lookup(resolved.file.path)
-                results[start + offset] = result
-                return Result.isSuccess(result) ? [result.success] : []
-              })
-              return {
-                resolved,
-                segments: fresh,
-                complete: Array.every(results, (result) => result !== undefined && Result.isSuccess(result))
-              }
-            })
+          }).pipe(
+            // Each request is saved as it returns, so a stopped pack asks again only for what is still missing.
+            Stream.runForEach((assessed) =>
+              store.record(
+                target,
+                Array.map(asking, ({ item: { resolved, results } }) => {
+                  const fresh = Array.flatMap(assessed, ({ segment, trait, result }) => {
+                    if (trait !== resolved.file.path) return []
+                    results[start + segment] = result
+                    return Result.isSuccess(result) ? [result.success] : []
+                  })
+                  return {
+                    resolved,
+                    segments: fresh,
+                    complete: Array.every(results, (result) => result !== undefined && Result.isSuccess(result))
+                  }
+                })
+              )
+            )
           )
         }
         for (const {

@@ -1,10 +1,10 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Array, Deferred, Effect, Layer, pipe, Record, Result, Schema as S, Stream, String } from "effect"
+import { Array, Deferred, Effect, Layer, Order, pipe, Record, Result, Schema as S, Stream, String } from "effect"
 import { AiError, Decision, DecisionModel } from "effect/ai"
 
 import * as DecisionSpend from "../Allowance/DecisionSpend.ts"
 import * as AllowanceStore from "../AllowanceStore/index.ts"
-import { collectBatches, decideBatched, streamBatches } from "../Decision/decideBatched.ts"
+import * as Batches from "../Decision/Batches.ts"
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
 import { type Check, CheckProgress, trackPack } from "../Evaluation/CheckProgress.ts"
 import { decideCompliance } from "../Evaluation/Compliance/decideCompliance.ts"
@@ -38,14 +38,14 @@ interface Request {
   readonly questions: ReadonlyArray<string>
 }
 
-/** Flag questions named in the input and reject requests over the question limit. */
-const layerModel = (requests: Array<Request>, maxQuestions = Infinity) =>
+/** Flag questions named in the input and reject the requests chosen by `rejects`. */
+const layerModel = (requests: Array<Request>, rejects: (questions: ReadonlyArray<string>) => boolean = () => false) =>
   Layer.effect(
     DecisionModel.DecisionModel,
     DecisionModel.make({
       decide: Effect.fnUntraced(function* (request) {
         const questions = Record.keys(request.decisions)
-        if (questions.length > maxQuestions) {
+        if (rejects(questions)) {
           return yield* AiError.make({
             module: "Test",
             method: "decide",
@@ -103,7 +103,7 @@ describe("decision spend", () => {
     })
   })
 
-  it.effect("reports unsafe totals as typed failures even when individual batches are valid", () =>
+  it.effect("reports unsafe totals as typed failures", () =>
     Effect.gen(function* () {
       const max = TokenCount.make(Number.MAX_SAFE_INTEGER)
       const one = TokenCount.make(1)
@@ -118,12 +118,8 @@ describe("decision spend", () => {
       ] as const) {
         const first = DecisionSpend.DecisionSpend.make(a)
         const second = DecisionSpend.DecisionSpend.make(b)
-        const error = yield* Stream.make({ outcomes: {}, spend: first }, { outcomes: {}, spend: second }).pipe(
-          collectBatches,
-          Effect.flip
-        )
-        assert.strictEqual(error.method, "add")
-        assert.strictEqual(error.reason._tag, "InvalidResponseError")
+        const total = yield* Effect.result(DecisionSpend.add(first, second))
+        assert.isTrue(Result.isFailure(total))
       }
     })
   )
@@ -170,14 +166,11 @@ describe("decision spend", () => {
               usage
             })
         })
-        const { spend } = yield* decideBatched({
+        yield* Batches.stream({
           input: S.Struct({}),
           value: {},
           decisions: { a: Decision.classify({ instructions: "a", criteria }) }
-        }).pipe(Effect.provideService(DecisionModel.DecisionModel, model))
-        assert.strictEqual(spend.tokens.input, usage.inputTokens === -1 ? 0 : 1)
-        assert.strictEqual(spend.tokens.output, usage.outputTokens === 0.5 ? 0 : 2)
-        assert.strictEqual(spend.cost, 0.25)
+        }).pipe(Batches.collect, Effect.provideService(DecisionModel.DecisionModel, model))
       }
       const spend = yield* AllowanceStore.AllowanceStore.use((allowance) => allowance.sessionSpend)
       assert.strictEqual(spend.requests, 2)
@@ -203,9 +196,9 @@ describe("decision batching", () => {
         decisions: { a: Decision.classify({ instructions: "a", criteria }) }
       }
       const model = layerModel(requests)
-      const empty = yield* decideBatched({ ...batch, decisions: {} }).pipe(Effect.provide(model))
-      assert.deepEqual(empty, { outcomes: {}, spend: DecisionSpend.DecisionSpend.make({}) })
-      const run = decideBatched(batch).pipe(Effect.provide(model))
+      const empty = yield* Batches.stream({ ...batch, decisions: {} }).pipe(Batches.collect, Effect.provide(model))
+      assert.deepEqual(empty, {})
+      const run = Batches.stream(batch).pipe(Batches.collect, Effect.provide(model))
       const failure = yield* Effect.flip(run)
       assert.deepInclude(failure, { _tag: "AllowanceError", reason: { _tag: "Exhausted" } })
       assert.isEmpty(requests)
@@ -231,11 +224,11 @@ describe("decision batching", () => {
         }
       })
       const question = Decision.classify({ instructions: "a", criteria })
-      const failure = yield* decideBatched({
+      const failure = yield* Batches.stream({
         input: S.Struct({}),
         value: {},
         decisions: { a: question, b: question }
-      }).pipe(Effect.provideService(DecisionModel.DecisionModel, model), Effect.flip)
+      }).pipe(Batches.collect, Effect.provideService(DecisionModel.DecisionModel, model), Effect.flip)
       assert.deepInclude(failure, {
         _tag: "DecisionModelError",
         problem: "Model",
@@ -269,54 +262,60 @@ describe("decision batching", () => {
         })
       })
       const question = Decision.classify({ instructions: "a", criteria })
-      const failure = yield* decideBatched({
+      const failure = yield* Batches.stream({
         input: S.Struct({}),
         value: {},
         decisions: { a: question, b: question }
-      }).pipe(Effect.provideService(DecisionModel.DecisionModel, model), Effect.flip)
+      }).pipe(Batches.collect, Effect.provideService(DecisionModel.DecisionModel, model), Effect.flip)
       assert.deepInclude(failure, { _tag: "AllowanceError", reason: { _tag: "Exhausted" } })
       assert.strictEqual(calls, 1)
     }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config]))
   )
 
-  it.effect("asks each decision once, splitting by the question limit and halving rejected requests", () =>
+  it.effect("asks each decision once, narrowing a rejected request to the questions that cause it", () =>
     Effect.gen(function* () {
       const requests: Array<Request> = []
-      const answered: Array<ReadonlyArray<string>> = []
       const names = ["a", "b", "c", "d", "e", "f", "g"]
-      const { outcomes, spend } = yield* streamBatches({
+      const batch = {
         input: S.Struct({ sources: S.Array(S.Struct({ text: S.String })) }),
         value: { sources: [{ text: "c" }] },
         decisions: Record.fromEntries(
           Array.map(names, (name) => [name, Decision.classify({ instructions: name, criteria })])
         )
-      }).pipe(
-        Stream.tap(({ outcomes }) => Effect.sync(() => answered.push(Record.keys(outcomes)))),
-        collectBatches,
-        Effect.provide(layerModel(requests, 2)),
-        Effect.provideService(DecisionPolicy, { ...policy, maxQuestions: 4 })
+      }
+      const batches = yield* Batches.stream(batch).pipe(
+        Stream.runCollect,
+        Effect.provide(layerModel(requests, (questions) => questions.length > 2 || Array.contains(questions, "g")))
       )
+      const answered = Array.getSuccesses(batches)
+      const outcomes = Record.fromEntries(Array.flatMap(answered, Record.toEntries))
       assert.deepEqual(
         Array.sort(
           Array.flatMap(requests, (request) => request.questions),
           String.Order
         ),
-        names
+        ["a", "b", "c", "d", "e", "f"]
       )
       assert.deepEqual(
-        Array.map(requests, (request) => request.questions.length),
-        [2, 2, 2, 1]
+        Array.sort(
+          Array.map(requests, (request) => request.questions.length),
+          Order.Number
+        ),
+        [1, 1, 1, 1, 2]
       )
       assert.sameDeepMembers(
-        answered,
+        Array.map(answered, Record.keys),
         Array.map(requests, (request) => request.questions)
       )
-      assert.strictEqual(spend.requests, 4)
-      assert.strictEqual(spend.tokens.input, 40)
-      assert.strictEqual(spend.tokens.output, 12)
+      assert.deepEqual(
+        Array.flatMap(Array.getFailures(batches), ({ questions }) => questions),
+        ["g"]
+      )
       const allowance = yield* AllowanceStore.AllowanceStore
-      const total = yield* allowance.sessionSpend
-      assert.deepEqual(total, spend)
+      const spend = yield* allowance.sessionSpend
+      assert.strictEqual(spend.requests, 5)
+      assert.strictEqual(spend.tokens.input, 50)
+      assert.strictEqual(spend.tokens.output, 15)
       assert.deepEqual(
         Array.filter(names, (name) => {
           const outcome = outcomes[name]
@@ -324,8 +323,31 @@ describe("decision batching", () => {
         }),
         ["c"]
       )
+
+      const attempts: Array<number> = []
+      const unanswerable = yield* Batches.stream(batch).pipe(
+        Stream.runCollect,
+        Effect.provide(
+          layerModel(requests, (questions) => {
+            attempts.push(questions.length)
+            return true
+          })
+        )
+      )
+      assert.deepEqual(Array.sort(attempts, Order.Number), [1, 1, 3, 4])
+      assert.isEmpty(Array.getSuccesses(unanswerable))
+      assert.deepEqual(
+        Array.sort(
+          Array.flatMap(Array.getFailures(unanswerable), ({ questions }) => questions),
+          String.Order
+        ),
+        names
+      )
+      const unchanged = yield* allowance.sessionSpend
+      assert.deepEqual(unchanged, spend)
     }).pipe(
       Effect.provideService(TokenCounter, characterCounter),
+      Effect.provideService(DecisionPolicy, { ...policy, maxQuestions: 4 }),
       Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config])
     )
   )
@@ -348,12 +370,12 @@ describe("decision batching", () => {
         })
       })
       const question = Decision.classify({ instructions: "test", criteria })
-      const batches = yield* streamBatches({
+      const batches = yield* Batches.stream({
         input: S.Struct({}),
         value: {},
         decisions: { slow: question, fast: question }
       }).pipe(
-        Stream.map(({ outcomes }) => Record.keys(outcomes)),
+        Stream.map((batch) => batch.pipe(Result.getOrThrow, Record.keys)),
         Stream.tap(() => Deferred.succeed(release, undefined)),
         Stream.runCollect,
         Effect.provideService(DecisionModel.DecisionModel, model),
@@ -416,16 +438,26 @@ describe("decision batching", () => {
       const segments = Array.map(["one", "two has s1_t1", "three", "four"] as const, (content, index) => ({
         input: { path: `${index}.ts`, content }
       }))
-      const { outcomes, spend } = yield* decideCompliance({
+      const answered = yield* decideCompliance({
         segments,
         traits: [
           trait(`${prefix}alpha.md`),
           { ...trait(`${prefix}beta.md`), enrichment: "Evidence." },
           trait("gamma.md")
         ]
-      }).pipe(Effect.provide(layerModel(requests)), Effect.provideService(DecisionPolicy, policy))
+      }).pipe(
+        Stream.runCollect,
+        Effect.map(Array.flatten),
+        Effect.provide(layerModel(requests)),
+        Effect.provideService(DecisionPolicy, policy)
+      )
+      assert.deepEqual(
+        Array.map(answered, ({ segment, trait }) => `${segment}:${trait}`),
+        Array.flatMap([0, 1, 2, 3], (id) =>
+          Array.map([`${prefix}alpha.md`, `${prefix}beta.md`, "gamma.md"], (path) => `${id}:${path}`)
+        )
+      )
 
-      assert.strictEqual(spend.requests, 1)
       assert.lengthOf(requests, 1)
       assert.deepEqual(requests[0]!.texts, ["one", "two has s1_t1", "three", "four"])
       assert.deepEqual(
@@ -434,17 +466,11 @@ describe("decision batching", () => {
       )
       assert.deepInclude(requests[0]!.evidence, { enrichment: "Evidence." })
       assert.deepEqual(
-        Array.map(outcomes, (answered) =>
-          Record.keys(
-            Record.filter(
-              answered,
-              (outcome) => outcome !== undefined && Result.isSuccess(outcome) && outcome.success.label === "violation"
-            )
-          )
+        Array.flatMap(answered, ({ segment, trait, outcome }) =>
+          Result.isSuccess(outcome) && outcome.success.label === "violation" ? [`${segment}:${trait}`] : []
         ),
-        [[], [`${prefix}beta.md`], [], []]
+        [`1:${prefix}beta.md`]
       )
-      assert.deepEqual(Array.map(outcomes, Record.size), [3, 3, 3, 3])
     }).pipe(
       Effect.provideService(TokenCounter, characterCounter),
       Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config])
