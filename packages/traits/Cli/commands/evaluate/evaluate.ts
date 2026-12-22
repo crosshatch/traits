@@ -6,11 +6,12 @@ import { AllowanceStore } from "../../../Allowance/index.ts"
 import * as Evaluation from "../../../Evaluation/index.ts"
 import * as Preflight from "../../../Preflight/index.ts"
 import * as Report from "../../../Report/index.ts"
+import { Money } from "../../../schema/index.ts"
 import { TelemetryConstants } from "../../../Telemetry/index.ts"
 import * as Format from "../../../util/Format.ts"
 import * as AllowanceSetup from "../../AllowanceSetup.ts"
 import * as Display from "../../Display.ts"
-import { allowance, dotenv, optional, unpriced, Verbose } from "../../Flags.ts"
+import { dotenv, optional, unpriced, Verbose } from "../../Flags.ts"
 import * as Progress from "../../Progress.ts"
 import * as Project from "../../Project.ts"
 import * as After from "./After.ts"
@@ -38,7 +39,14 @@ const flags = {
     Flag.withDescription("Review violations for false positives with read access. Cannot be combined with fix flags."),
     optional
   ),
-  allowance,
+  allowance: Flag.String("allowance").pipe(
+    Flag.withSchema(Money.UsdLimitFromString),
+    Flag.withMetavar("usd"),
+    Flag.withDescription(
+      "Save a weekly USD limit shared across worktrees, such as 2.50. Use 0 to block spending or -1 for no limit. Provider-reported costs from the last seven days count. In-flight requests may exceed the limit. Required on the first run unless the terminal can prompt."
+    ),
+    optional
+  ),
   unpriced,
   dotenv,
   fixInconclusives: Flag.Boolean("fix-inconclusives").pipe(

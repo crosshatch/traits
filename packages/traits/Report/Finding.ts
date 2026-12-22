@@ -39,9 +39,7 @@ export const render = Effect.fnUntraced(function* (
   { path, trait, location }: Finding,
   status: "dismissed" | "violation"
 ) {
-  const at =
-    location === undefined
-      ? path
-      : `${path}:${yield* pipe(location, S.encodeEffect(PositionRange.PositionRangeFromString))}`
-  return `${at}  ${status}  ${trait}`
+  const range =
+    location === undefined ? undefined : yield* pipe(location, S.encodeEffect(PositionRange.PositionRangeFromString))
+  return `${path}${range === undefined ? "" : `:${range}`}  ${status}  ${trait}`
 })

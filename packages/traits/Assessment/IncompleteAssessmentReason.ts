@@ -28,14 +28,12 @@ export const IncompleteAssessmentReason = S.TaggedUnion({
 /** Provider descriptions, HTTP details and metadata may contain source or credentials. */
 export const fromAiReason = (reason: AiError.AiErrorReason): IncompleteAssessmentReason => {
   const { _tag } = reason
-  if (_tag === "RateLimitError" && reason.retryAfter !== undefined) {
-    const retryAfterSeconds = Math.ceil(Duration.toSeconds(reason.retryAfter))
-    if (Number.isSafeInteger(retryAfterSeconds) && retryAfterSeconds >= 0)
-      return IncompleteAssessmentReason.cases.RateLimitError.make({ retryAfterSeconds })
-  }
+  const decode = S.decodeUnknownOption(IncompleteAssessmentReason)
   return pipe(
-    { _tag },
-    S.decodeUnknownOption(IncompleteAssessmentReason),
+    _tag === "RateLimitError" && reason.retryAfter !== undefined
+      ? decode({ _tag, retryAfterSeconds: Math.ceil(Duration.toSeconds(reason.retryAfter)) })
+      : Option.none(),
+    Option.orElse(() => decode({ _tag })),
     Option.getOrElse(() => IncompleteAssessmentReason.cases.UnknownError.make({}))
   )
 }

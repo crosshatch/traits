@@ -9,12 +9,14 @@ import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as AtomicFile from "../util/AtomicFile.ts"
 import * as JsonString from "../util/JsonString.ts"
 
-const stat = (fs: FileSystem.FileSystem, file: string) =>
-  fs.lstat(file).pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined))
+const stat = Effect.fnUntraced(function* (file: string) {
+  const fs = yield* FileSystem.FileSystem
+  return yield* fs.lstat(file).pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined))
+})
 
 const identical = Effect.fnUntraced(function* (source: string, target: string) {
   const fs = yield* FileSystem.FileSystem
-  if ((yield* stat(fs, target))?.type !== "File") return false
+  if ((yield* stat(target))?.type !== "File") return false
   const left = yield* fs.open(source)
   const right = yield* fs.open(target)
   while (true) {
@@ -28,7 +30,7 @@ const identical = Effect.fnUntraced(function* (source: string, target: string) {
 const save = Effect.fnUntraced(function* (root: string, cache: string) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  if ((yield* stat(fs, Database.filename))?.type !== "File") return
+  if ((yield* stat(Database.filename))?.type !== "File") return
   const count = yield* Effect.gen(function* () {
     const db = yield* Database.openAt(root)
     yield* Database.copyAssessments(path.resolve(Database.filename)).pipe(
@@ -55,13 +57,14 @@ const configureAgent = Effect.fnUntraced(function* (runner: string, model: strin
   const override = yield* JsonString.stringifyUnknownEffect({ ...settings, agent })
   yield* Effect.addFinalizer(() => fs.writeFileString(TraitsConfig.filename, original).pipe(Effect.orDie))
   yield* fs.writeFileString(TraitsConfig.filename, override)
+  const content = yield* JsonString.stringifyUnknownEffect({
+    model: `openrouter/${model === "" ? "openai/gpt-5.4-mini" : model}`,
+    permission: { "*": "deny", read: "allow", glob: "allow", grep: "allow" }
+  })
   return {
     PATH: path.join(runner, "traits-agent", "node_modules", ".bin") + delimiter + current,
     OPENCODE_DISABLE_PROJECT_CONFIG: "1",
-    OPENCODE_CONFIG_CONTENT: yield* JsonString.stringifyUnknownEffect({
-      model: `openrouter/${model === "" ? "openai/gpt-5.4-mini" : model}`,
-      permission: { "*": "deny", read: "allow", glob: "allow", grep: "allow" }
-    })
+    OPENCODE_CONFIG_CONTENT: content
   }
 })
 
@@ -76,7 +79,7 @@ Effect.gen(function* () {
   const model = yield* Config.String("AGENT_MODEL").pipe(Config.withDefault(""))
   const cache = yield* Config.Boolean("CACHE")
   const restored = yield* Config.Boolean("RESTORED")
-  const file = yield* stat(fs, TraitsConfig.filename)
+  const file = yield* stat(TraitsConfig.filename)
   if (file?.type !== "File") {
     process.exitCode = 1
     return yield* Console.error(
@@ -93,10 +96,10 @@ Effect.gen(function* () {
     return yield* Console.error("::error::OpenCode requires an OpenRouter API key")
   }
   const cached = path.join(runner, "traits", "cache", Database.filename)
-  if ((yield* stat(fs, Database.filename)) === undefined) {
+  if ((yield* stat(Database.filename)) === undefined) {
     for (const suffix of ["", "-journal", "-shm", "-wal"]) {
       const name = Database.filename + suffix
-      if ((yield* stat(fs, name)) === undefined) {
+      if ((yield* stat(name)) === undefined) {
         yield* Effect.addFinalizer(() => fs.remove(name, { force: true }).pipe(Effect.orDie))
       }
     }

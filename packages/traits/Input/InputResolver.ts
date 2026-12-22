@@ -2,7 +2,7 @@ import { Cause, Context, Effect, FileSystem, Layer, Path, pipe, Schema as S } fr
 import { CliError } from "effect/cli"
 
 import { GitRoot } from "../Git/GitRoot.ts"
-import { Input, type WorkspacePath } from "../schema/index.ts"
+import { Input, WorkspacePath } from "../schema/index.ts"
 import * as WorkspaceFiles from "../WorkspaceFiles.ts"
 
 export class InputResolver extends Context.Service<
@@ -16,7 +16,7 @@ export class InputResolver extends Context.Service<
 >()("traits/Input/InputResolver") {}
 
 export class InputResolutionError extends S.TaggedError<InputResolutionError>()("InputResolutionError", {
-  path: S.String,
+  path: WorkspacePath,
   cause: S.Defect()
 }) {
   override get message() {

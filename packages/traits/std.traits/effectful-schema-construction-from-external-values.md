@@ -12,8 +12,6 @@ purpose: Keep validation failures typed when external data is malformed or arith
 +const total = yield* TokenCount.makeEffect(a.input + b.input)
 ```
 
-Values read from a provider response stay effectful even after a guard has checked them:
-
 ```diff
 -return DecisionSpend.make({ requests: 1, tokens: ProviderTokenCounts.make(usage) })
 +const tokens = yield* ProviderTokenCounts.make(usage)

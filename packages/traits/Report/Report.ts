@@ -163,10 +163,11 @@ export const render = Effect.fnUntraced(function* (report: Report) {
     if (group.subject !== undefined) lines.push(`  Subject: ${group.subject}`)
     if (group.assertion !== undefined) lines.push(`  Assertion: ${group.assertion}`)
     for (const { path, location, reason, scores } of group.segments) {
-      const at =
+      const range =
         location === undefined
-          ? path
-          : `${path}:${yield* pipe(location, S.encodeEffect(PositionRange.PositionRangeFromString))}`
+          ? undefined
+          : yield* pipe(location, S.encodeEffect(PositionRange.PositionRangeFromString))
+      const at = `${path}${range === undefined ? "" : `:${range}`}`
       lines.push(`  ${at}  review ${reason === "applicability" ? "subject" : "assertion"}  ${renderScores(scores)}`)
     }
   }

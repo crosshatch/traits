@@ -1,9 +1,7 @@
 import { and, eq, sql } from "drizzle-orm"
 import { Array, Context, Effect, Layer, Option, pipe } from "effect"
 
-import * as Assessment from "./Assessment/Assessment.ts"
-import type { Dismissal } from "./Assessment/Dismissal.ts"
-import { type SegmentAssessment, violates } from "./Assessment/SegmentAssessment.ts"
+import * as Assessment from "./Assessment/index.ts"
 import * as Database from "./Database/index.ts"
 import type { FilePin, ResolvedFile } from "./Input/index.ts"
 import { PositionRange, type Threshold } from "./schema/index.ts"
@@ -27,7 +25,7 @@ export interface TraitUpdate {
   /** The trait definition used for this assessment and the pin identifying its source version. */
   readonly resolved: ResolvedFile<Trait>
   /** New results replace saved segments at the same locations. A final write may leave this empty. */
-  readonly segments: ReadonlyArray<SegmentAssessment>
+  readonly segments: ReadonlyArray<Assessment.SegmentAssessment>
   /** True marks the assessment complete. False preserves any existing completion flag. */
   readonly complete: boolean
 }
@@ -52,7 +50,7 @@ export class AssessmentStore extends Context.Service<
       updates: ReadonlyArray<TraitUpdate>
     ) => Effect.Effect<void, Database.DatabaseError>
     /** Marks dismissed segments in what is saved, and returns the dismissals that still applied. */
-    readonly dismiss: <A extends { readonly dismissal: Assessment.PinnedAssessment<Dismissal> }>(params: {
+    readonly dismiss: <A extends { readonly dismissal: Assessment.PinnedAssessment<Assessment.Dismissal> }>(params: {
       readonly model: DecisionModel
       readonly threshold: Threshold.Threshold
       readonly candidates: ReadonlyArray<A>
@@ -65,7 +63,7 @@ export const layer = Effect.gen(function* () {
   const provideDatabase = Effect.provideService(Database.Database, db)
   // One unreadable segment invalidates the whole assessment, including its completion flag.
   const readSegments = (rows: ReadonlyArray<T.segments["$inferSelect"]>, threshold: Threshold.Threshold) => {
-    const segments: Array<SegmentAssessment> = []
+    const segments: Array<Assessment.SegmentAssessment> = []
     for (const row of rows) {
       const segment = SegmentRow.toAssessment(row)
       if (segment === undefined) return undefined
@@ -80,7 +78,11 @@ export const layer = Effect.gen(function* () {
   }
 
   const applyDismissal = (model: DecisionModel, threshold: Threshold.Threshold) =>
-    Effect.fnUntraced(function* ({ file, trait, value: { location, reason } }: Assessment.PinnedAssessment<Dismissal>) {
+    Effect.fnUntraced(function* ({
+      file,
+      trait,
+      value: { location, reason }
+    }: Assessment.PinnedAssessment<Assessment.Dismissal>) {
       const saved = yield* db.query.assessments.findFirst({
         where: {
           path: file.path,
@@ -106,7 +108,7 @@ export const layer = Effect.gen(function* () {
       const row = saved?.segments[0]
       if (row === undefined) return false
       const segment = SegmentRow.toAssessment(row)
-      if (segment === undefined || !pipe(segment, violates(threshold))) return false
+      if (segment === undefined || !pipe(segment, Assessment.violates(threshold))) return false
       yield* db.update(T.segments).set({ dismissed: reason }).where(eq(T.segments.id, row.id))
       return true
     })

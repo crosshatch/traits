@@ -5,8 +5,8 @@ import { Atom } from "effect/reactivity"
 /** The browser refused to store the chosen theme, such as in a private window; the toggle still applies for this page. */
 class ThemeStorageError extends S.TaggedError<ThemeStorageError>()("ThemeStorageError", { cause: S.Defect() }) {}
 
-const toggleAtom = Atom.fn(() =>
-  Effect.gen(function* () {
+const toggleAtom = Atom.fn(
+  Effect.fn("ThemeToggle.toggle")(function* () {
     const theme = yield* Effect.sync(() => {
       const root = document.documentElement
       const dark =
@@ -24,7 +24,7 @@ const toggleAtom = Atom.fn(() =>
       try: () => localStorage.setItem("traits-theme", theme),
       catch: (cause) => ThemeStorageError.make({ cause })
     })
-  }).pipe(Effect.withSpan("ThemeToggle.toggle"))
+  })
 )
 
 export const ThemeToggle = () => {

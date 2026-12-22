@@ -30,8 +30,11 @@ export default class RelayWorker extends Cloudflare.Worker<RelayWorker>()(
         signals: ["traces"],
         route: Effect.fn("RelayWorker.route")(function* () {
           const bearer = yield* token
-          const headers = { authorization: `Bearer ${Redacted.value(bearer)}`, "x-axiom-dataset": yield* dataset }
-          return [{ url: yield* url, headers }]
+          const name = yield* dataset
+          const endpoint = yield* url
+          return [
+            { url: endpoint, headers: { authorization: `Bearer ${Redacted.value(bearer)}`, "x-axiom-dataset": name } }
+          ]
         })
       })
     }

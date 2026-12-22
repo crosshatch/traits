@@ -31,7 +31,7 @@ const invalidData = (issue: SchemaIssue.Issue) =>
   })
 
 const decodeLimit = SchemaParser.decodeEffect(
-  S.NullishOr(S.Union([S.Literal(Money.Unlimited), Money.UsdFromNanodollars]))
+  S.Union([S.Literal(Money.Unlimited), Money.UsdFromNanodollars]).pipe(S.NullishOr)
 )
 const StoredSpend = DecisionSpend.DecisionSpend.mapFields(Struct.assign({ cost: Money.UsdFromNanodollars }))
 const decodeSpend = SchemaParser.decodeEffect(StoredSpend)
@@ -149,11 +149,12 @@ export const layer = Effect.gen(function* () {
     readonly unpriced?: UnpricedPolicy
     readonly unchanged?: SQL | undefined
   }) {
+    const updated = yield* Clock.currentTimeMillis
     const values = {
       paused,
       ...(unpriced !== undefined && { unpriced }),
       ...(limit !== undefined && { nanodollars: Money.toNanodollars(limit) }),
-      updated: yield* Clock.currentTimeMillis
+      updated
     }
     const write =
       expectedLimit === undefined

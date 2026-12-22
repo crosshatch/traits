@@ -1,6 +1,8 @@
-import { type Array, Record, Schema as S } from "effect"
+import { Array, Record, Schema as S } from "effect"
 
-import { SegmentScores } from "../Assessment/index.ts"
+import { SegmentScores, verdict } from "../Assessment/index.ts"
+import type { Evaluation } from "../EvaluationResult/Evaluation.ts"
+import * as TraitEvaluation from "../EvaluationResult/TraitEvaluation.ts"
 import { PositionRange, Threshold, WorkspacePath } from "../schema/index.ts"
 import { Trait } from "../Trait/index.ts"
 import type { Report } from "./Report.ts"
@@ -53,4 +55,28 @@ export const inconclusive = (report: Report): Readonly<Record<WorkspacePath, Inc
       }
     ]
   })
+}
+
+/** Count how a later evaluation settled the segments that were inconclusive before. */
+export const settled = (groups: Readonly<Record<WorkspacePath, Inconclusive>>, evaluation: Evaluation) => {
+  let resolved = 0
+  let violations = 0
+  let unverified = 0
+  for (const [traitPath, group] of Record.toEntries(groups)) {
+    for (const { path, location } of group.segments) {
+      const assessment = TraitEvaluation.assessment(evaluation.files[path]?.traits[traitPath])
+      const segment = Array.findFirst(assessment?.segments ?? [], (item) =>
+        PositionRange.equivalence(location, item.location)
+      )
+      if (segment._tag === "None") {
+        unverified++
+        continue
+      }
+      const outcome = verdict(evaluation.threshold, segment.value)
+      if (outcome._tag === "Inconclusive") continue
+      resolved++
+      if (outcome._tag === "Violation") violations++
+    }
+  }
+  return { resolved, violations, unverified }
 }
