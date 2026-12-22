@@ -3,14 +3,14 @@ name: Deploy Telemetry
 on:
   push:
     branches: [main]
-    paths: ["telemetry.traits.ts/**", ".github/workflows/deploy-telemetry.yml"]
+    paths: ["packages/apps/telemetry.traits.sh/**", ".github/workflows/deploy-telemetry.yml"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: traits-telemetry-prod
+  group: telemetry.traits.sh-prod
 
 jobs:
   deploy:
@@ -25,9 +25,9 @@ jobs:
           cache: pnpm
           node-version-file: .node-version
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec tsc -b telemetry.traits.ts/tsconfig.json
+      - run: pnpm exec tsc -b packages/apps/telemetry.traits.sh/tsconfig.json
       - run: pnpm exec alchemy deploy --stage prod --yes
-        working-directory: telemetry.traits.ts
+        working-directory: packages/apps/telemetry.traits.sh
         env:
           AXIOM_TOKEN: ${{ secrets.AXIOM_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}

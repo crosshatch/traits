@@ -9,6 +9,6 @@
     "types": ["node", "vite-plus/client"]
   },
   "exclude": ["dist", "node_modules"],
-  "extends": "../tsconfig.base.json",
-  "include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts"]
+  "extends": "../../../tsconfig.base.json",
+  "include": ["*.ts", "package.json", "src/**/*.ts", "src/**/*.tsx"]
 }

@@ -3,10 +3,11 @@ import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as Alchemy from "alchemy"
 import { Effect, Layer } from "effect"
 
+import PackageJson from "./package.json" with { type: "json" }
 import RelayWorker from "./RelayWorker.ts"
 
 export default Alchemy.Stack(
-  "traits-telemetry",
+  PackageJson.name,
   {
     providers: Layer.mergeAll(Axiom.providers(), Cloudflare.providers()),
     state: Cloudflare.state()

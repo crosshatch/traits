@@ -1,8 +1,8 @@
 packages:
   - packages/traits
   - packages/@traits/opencode
-  - telemetry.traits.ts
-  - traits.sh
+  - packages/apps/telemetry.traits.sh
+  - packages/apps/traits.sh
 
 allowBuilds:
   "@parcel/watcher": false

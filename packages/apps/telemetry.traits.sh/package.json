@@ -1,5 +1,5 @@
 {
-  "name": "telemetry.traits.ts",
+  "name": "telemetry.traits.sh",
   "private": true,
   "type": "module",
   "dependencies": {

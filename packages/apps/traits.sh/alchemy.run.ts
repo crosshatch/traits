@@ -4,8 +4,10 @@ import * as Alchemy from "alchemy"
 import * as Output from "alchemy/Output"
 import { Effect, Layer, Match, Predicate, String } from "effect"
 
+import PackageJson from "./package.json" with { type: "json" }
+
 export default Alchemy.Stack(
-  "traits.sh",
+  PackageJson.name,
   {
     providers: Layer.merge(Cloudflare.providers(), GitHub.providers()),
     state: Cloudflare.state()
