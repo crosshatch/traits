@@ -1,8 +1,9 @@
-import { Cause, Context, Effect, FileSystem, Layer, Path, pipe, Schema as S } from "effect"
+import { Cause, Context, Effect, FileSystem, Function, Layer, Path, pipe, Schema as S } from "effect"
 import { CliError } from "effect/cli"
 
 import { GitRoot } from "../Git/GitRoot.ts"
-import { Input, WorkspacePath } from "../schema/index.ts"
+import { GlobPatterns, Input, WorkspacePath } from "../schema/index.ts"
+import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import * as WorkspaceFiles from "../WorkspaceFiles.ts"
 
 export class InputResolver extends Context.Service<
@@ -27,6 +28,17 @@ export class InputResolutionError extends S.TaggedError<InputResolutionError>()(
   }
 }
 
+const selected = Effect.gen(function* () {
+  const workspace = yield* WorkspaceFiles.WorkspaceFiles
+  const { include } = yield* CurrentTraitsConfig
+  return yield* workspace.select({
+    filter: include === undefined ? Function.constTrue : GlobPatterns.covering(include)
+  })
+})
+
+/** The sorted paths of the files to check: those Git lists, narrowed by include and exclude. */
+export const select = selected.pipe(Effect.provideServiceEffect(WorkspaceFiles.WorkspaceFiles, WorkspaceFiles.make))
+
 /** Resolves the files the configuration selects, with what each holds on disk. */
 export const layerFromFs = Layer.effect(
   InputResolver,
@@ -34,7 +46,7 @@ export const layerFromFs = Layer.effect(
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const { root } = yield* GitRoot
-    const { files } = yield* WorkspaceFiles.WorkspaceFiles
+    const files = yield* selected
     return {
       paths: Effect.succeed(files),
       read: Effect.fn("InputResolver.read")(

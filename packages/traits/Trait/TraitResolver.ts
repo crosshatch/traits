@@ -1,13 +1,15 @@
-import { Array, Cause, Context, Effect, FileSystem, Layer, Path, Schema as S } from "effect"
+import { Array, Cause, Context, Effect, FileSystem, Layer, Path, PathFilter, Schema as S } from "effect"
 import { CliError } from "effect/cli"
 import { Digest } from "effect/crypto"
 
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as Input from "../Input/index.ts"
+import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import * as ContextUtil from "../util/ContextUtil.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
 import * as WorkspaceFiles from "../WorkspaceFiles.ts"
 import { Trait, TraitFrontmatter } from "./Trait.ts"
+import * as TraitLocation from "./TraitLocation.ts"
 
 const parse = Frontmatter.parse(TraitFrontmatter)
 
@@ -58,12 +60,32 @@ export const read = Effect.fn("TraitResolver.read")(
   (effect, file) => Effect.mapError(effect, (cause) => TraitResolutionError.make({ path: file, cause }))
 )
 
+const discovered = Effect.gen(function* () {
+  const workspace = yield* WorkspaceFiles.WorkspaceFiles
+  const { whitelist } = yield* CurrentTraitsConfig
+  const { root } = yield* GitRoot
+  const fs = yield* FileSystem.FileSystem
+  const whitelisted = yield* Array.isReadonlyArrayNonEmpty(whitelist)
+    ? fs.glob(
+        PathFilter.select(
+          Array.flatMap(whitelist, (pattern) => [pattern, `${pattern}/**`]),
+          { dot: true }
+        ),
+        { root }
+      )
+    : Effect.succeed(Array.empty<string>())
+  return yield* workspace.select({ filter: TraitLocation.isFile, extra: whitelisted })
+})
+
+/** The sorted paths of the trait files: those Git lists and those whitelist adds, apart from the excluded ones. */
+export const discover = discovered.pipe(Effect.provideServiceEffect(WorkspaceFiles.WorkspaceFiles, WorkspaceFiles.make))
+
 /** Resolves the traits written as Markdown files discovered in the repository or added by whitelist: Markdown under the top-level traits/ tree, directly inside *traits directories, or named *.trait.md anywhere. */
 export const layerFromFs = Layer.effect(
   TraitResolver,
   Effect.gen(function* () {
     const services = yield* ContextUtil.pick(FileSystem.FileSystem, Path.Path, Digest.Digest, GitRoot)
-    const { traitFiles } = yield* WorkspaceFiles.WorkspaceFiles
+    const traitFiles = yield* discovered
     return {
       traits: Effect.forEach(traitFiles, read, { concurrency: 16 }).pipe(Effect.provide(services))
     }

@@ -13,9 +13,8 @@ import * as Evolution from "../Evolution/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as Preflight from "../Preflight/index.ts"
 import { FileAccessError, ProcessError } from "../schema/index.ts"
-import { TraitDraft } from "../Trait/index.ts"
+import * as Trait from "../Trait/index.ts"
 import { TraitsSession } from "../TraitsSession.ts"
-import * as WorkspaceFiles from "../WorkspaceFiles.ts"
 import { reflectionInstructions } from "./instructions.ts"
 
 export const dependencies = [
@@ -34,7 +33,7 @@ export const Reflect = Tool.make("reflect", {
   parameters: Evolution.ScreenInput,
   success: S.Struct({
     warning: S.String.pipe(S.optionalKey),
-    draft: TraitDraft.pipe(S.optionalKey),
+    draft: Trait.TraitDraft.pipe(S.optionalKey),
     instructions: S.String.pipe(S.optionalKey),
     skipped: S.Literal("unanswered").pipe(S.optionalKey)
   }),
@@ -67,7 +66,7 @@ export const layer = toolkit.toLayer({
       const warnings = warning === undefined ? {} : { warning }
       if (decision === "unanswered") return { ...warnings, skipped: decision }
       if (decision === "skip") return warnings
-      const { traitFiles } = yield* WorkspaceFiles.list
+      const traitFiles = yield* Trait.discover
       const draft = yield* Evolution.derive(value.insight, traitFiles)
       return {
         ...warnings,

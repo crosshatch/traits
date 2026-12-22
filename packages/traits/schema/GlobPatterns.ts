@@ -1,4 +1,4 @@
-import { Array, Glob, Schema as S } from "effect"
+import { Array, Function, Glob, pipe, Schema as S, String } from "effect"
 
 import { isNonBlankPattern } from "./checks.ts"
 
@@ -24,4 +24,16 @@ export const matcher = (patterns: GlobPatterns) => {
     cache.getOrInsertComputed(pattern, (source) => Glob.make(source, { dot: true }))
   )
   return (path: string) => Array.some(globs, (glob) => Glob.match(glob, path))
+}
+
+/** Whether a path, or a directory above it, matches any one of the patterns. No patterns cover nothing. */
+export const covering = (patterns: ReadonlyArray<GlobPattern>) => {
+  if (!Array.isReadonlyArrayNonEmpty(patterns)) {
+    return Function.constFalse
+  }
+  const matches = matcher(patterns)
+  return (path: string) => {
+    const names = pipe(path, String.split("/"))
+    return Array.some(names, (_, index) => matches(pipe(names, Array.take(index + 1), Array.join("/"))))
+  }
 }

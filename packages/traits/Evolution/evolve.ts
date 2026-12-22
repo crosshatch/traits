@@ -9,7 +9,6 @@ import * as Trait from "../Trait/index.ts"
 import * as AtomicFile from "../util/AtomicFile.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
-import * as WorkspaceFiles from "../WorkspaceFiles.ts"
 import { Journal } from "./Journal.ts"
 
 export type EvolveInput = typeof EvolveInput.Type
@@ -36,7 +35,7 @@ export const evolve = Effect.fn("Evolution.evolve")(
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const { root } = yield* GitRoot
-    const { traitFiles } = yield* WorkspaceFiles.list
+    const traitFiles = yield* Trait.discover
     const discovered = new Set(traitFiles)
     const parse = Frontmatter.parse(Trait.TraitFrontmatter)
     const originals = yield* Effect.forEach(
@@ -146,8 +145,8 @@ export const evolve = Effect.fn("Evolution.evolve")(
         Exit.isFailure(exit) ? fs.remove(target).pipe(Effect.orDie) : Effect.void
       )
     }
-    const updated = yield* WorkspaceFiles.list
-    const visible = new Set(updated.traitFiles)
+    const updated = yield* Trait.discover
+    const visible = new Set(updated)
     for (const { file } of replacements) {
       if (!visible.has(file))
         return yield* EvolutionError.make({ message: `Replacement is ignored or excluded: ${file}.` })

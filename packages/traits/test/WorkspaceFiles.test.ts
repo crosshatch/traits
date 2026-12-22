@@ -7,11 +7,12 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import * as Input from "../Input/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
-import * as WorkspaceFiles from "../WorkspaceFiles.ts"
 import * as TempRepo from "./TempRepo.ts"
 
 const list = (root: string, selection?: Parameters<typeof TempRepo.layer>[1]) =>
-  WorkspaceFiles.list.pipe(Effect.provide(TempRepo.layer(root, selection)))
+  Effect.all({ files: Input.select, traitFiles: Trait.discover }, { concurrency: 1 }).pipe(
+    Effect.provide(TempRepo.layer(root, selection))
+  )
 
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("WorkspaceFiles", (it) => {
   it.effect("selects what Git would track, narrowed by include and exclude, and adds whitelisted traits", () =>

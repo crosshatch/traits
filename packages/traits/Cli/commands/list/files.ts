@@ -1,7 +1,7 @@
 import { Effect } from "effect"
 import { Command } from "effect/cli"
 
-import * as WorkspaceFiles from "../../../WorkspaceFiles.ts"
+import * as Input from "../../../Input/index.ts"
 import * as Display from "../../Display.ts"
 import * as FileTree from "../../FileTree.ts"
 
@@ -9,7 +9,7 @@ export const files = Command.make("files").pipe(
   Command.withDescription("Show files selected for evaluation as a tree."),
   Command.withHandler(
     Effect.fn("Cli.List.Files")(function* () {
-      const { files } = yield* WorkspaceFiles.list
+      const files = yield* Input.select
       yield* Display.log(FileTree.renderSection("Files", files))
     })
   )
