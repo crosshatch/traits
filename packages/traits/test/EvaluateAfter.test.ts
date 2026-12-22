@@ -695,6 +695,11 @@ describe("evaluate --after", () => {
           ".env": "OPENAI_API_KEY=test",
           "traits/example.md": "---\nname: example\npurpose: Example\nassertion: Avoid bad.\n---\n"
         })
+        yield* Evolution.Journal.Journal.use((journal) => journal.enable).pipe(
+          Effect.provide(
+            Evolution.Journal.layerFromFs.pipe(Layer.provide([TestDatabase.lockAt(root), TempRepo.layer(root)]))
+          )
+        )
         const repeat = loop === "--loop" || loop === "--loop=2"
         const scores = Match.value({ sourceOnly, both }).pipe(
           Match.when({ sourceOnly: true }, () => [0, 0]),

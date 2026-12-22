@@ -98,7 +98,9 @@ const setup = Effect.fnUntraced(function* (
     protocols: [McpProtocol.v2025_11_25]
   }).pipe(Effect.provide(services))
 
-  return { fs, path, root, services, client, journal: Context.get(services, Journal.Journal) }
+  const journal = Context.get(services, Journal.Journal)
+  yield* journal.enable
+  return { fs, path, root, services, client, journal }
 })
 
 const promptSession = Mcp.AllowancePrompts.AllowancePrompts.pipe(Effect.provide(Mcp.AllowancePrompts.layer))

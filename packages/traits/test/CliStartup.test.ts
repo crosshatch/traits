@@ -225,6 +225,33 @@ describe("command startup", () => {
     })
   )
 
+  it.effect("keeps the journal off until enabled and deletes it only once confirmed", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const files = { "traits.journal": "", ".gitignore": configured[".gitignore"] }
+      const status = yield* start({ args: ["journal", "status"], canPrompt: false })
+      assert.isTrue(Exit.isSuccess(status.result))
+      assert.include(status.lines, "The journal is off. Turn it on with `traits journal enable`.")
+      const enabled = yield* start({ args: ["journal", "enable"], canPrompt: false })
+      assert.isTrue(Exit.isSuccess(enabled.result))
+      assert.include(enabled.lines, "The journal is on. Commit traits.journal with the trait files it records.")
+      const absent = yield* start({ args: ["journal", "disable"], canPrompt: false })
+      assert.isTrue(Exit.isSuccess(absent.result))
+      assert.include(absent.lines, "The journal is already off.")
+      const unconfirmed = yield* start({ args: ["journal", "disable"], canPrompt: false, files })
+      Runtime.defaultTeardown(unconfirmed.result, (code) => assert.strictEqual(code, 3))
+      assert.include(Array.join(unconfirmed.lines, "\n"), "--yes")
+      const kept = yield* fs.exists(path.join(unconfirmed.root, "traits.journal"))
+      assert.isTrue(kept)
+      const confirmed = yield* start({ args: ["journal", "disable", "--yes"], canPrompt: false, files })
+      assert.isTrue(Exit.isSuccess(confirmed.result))
+      assert.include(confirmed.lines, "The journal is off. Deleted traits.journal.")
+      const remains = yield* fs.exists(path.join(confirmed.root, "traits.journal"))
+      assert.isFalse(remains)
+    }).pipe(Effect.provide(NodeServices.layer))
+  )
+
   it.effect("allows explicit missing-price policy changes with or without a weekly limit", () =>
     Effect.gen(function* () {
       const policy = yield* start({ args: ["allowance", "set", "--unpriced", "warn"], canPrompt: false })

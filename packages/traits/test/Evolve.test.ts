@@ -18,6 +18,7 @@ const setup = Effect.gen(function* () {
     Journal.layerFromFs.pipe(Layer.provideMerge(Layer.merge(TempRepo.layer(root), TestDatabase.lockAt(root))))
   )
   const journal = Context.get(services, Journal.Journal)
+  yield* journal.enable
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const reached = yield* Deferred.make<void>()

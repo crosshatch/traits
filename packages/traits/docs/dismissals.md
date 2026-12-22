@@ -108,8 +108,8 @@ mode.
   examples grouped by trait. For uncertain applicability it can clarify the
   subject. For uncertain adherence it can clarify the assertion. Each changed
   trait needs a reason. Traits validates each proposal, records the change in
-  `traits.journal` and reruns evaluation with the remaining allowance. A clearer
-  trait can reveal a violation.
+  `traits.journal` when the journal is on and reruns evaluation with the
+  remaining allowance. A clearer trait can reveal a violation.
 
 Combine both flags to fix source files first, then refine traits using the
 verified results. Each pass skips its agent when there is nothing to address.

@@ -49,8 +49,9 @@ After an evaluation, you can
 through the CLI or MCP.
 
 Traits checks local setup automatically at MCP startup and before evaluation.
-Setup checks run before allowance prompts and never call a model or run an agent.
-Listing files or traits and managing allowance work without provider credentials.
+Setup checks run before allowance prompts and never call a model or run an
+agent. Listing files or traits and managing allowance work without provider
+credentials.
 
 ## Decision model allowance
 
@@ -244,21 +245,21 @@ Each reported charge counts against the shared allowance.
 ```
 
 Screening looks for guidance that applies to future decisions. Requiring a
-destination when adding a trait describes feature behavior. Deciding whether
-a rule belongs in a shared or project collection is a recurring judgment.
-Only the latter warrants a proposal.
+destination when adding a trait describes feature behavior. Deciding whether a
+rule belongs in a shared or project collection is a recurring judgment. Only the
+latter warrants a proposal.
 
 Routine and uncertain interactions return `{}`. An unanswered decision returns
 `{ "skipped": "unanswered" }`. When the model selects derivation with at least
 65% confidence, `reflect` runs the configured agent with read access to draft
-one trait. Agent usage is billed separately from the decision model allowance.
-A missing agent or an invalid reply produces a tool error before any proposal
-is shown.
+one trait. Agent usage is billed separately from the decision model allowance. A
+missing agent or an invalid reply produces a tool error before any proposal is
+shown.
 
 The drafting agent receives the summary, schema, collection choices and drafting
 instructions. It can read the repository. Traits does not send the conversation.
-The agent drafts one minimal, self-contained rule at the scope supported by
-the feedback. A review location is usually an example. A request to use a
+The agent drafts one minimal, self-contained rule at the scope supported by the
+feedback. A review location is usually an example. A request to use a
 pattern-matching API on a switch in a server module can also guide similar
 branching in a parser. If the reviewer specifies “only in server handlers,” keep
 that restriction. An explicitly one-off edit does not establish a convention.
@@ -273,15 +274,14 @@ that restriction. An explicitly one-off edit does not establish a convention.
 }
 ```
 
-`reflect` returns a validated draft to the calling agent. Before asking you,
-the agent checks the draft against the conversation, corrects scope and
-exceptions, and drops unsupported suggestions. It passes the complete reviewed
-draft to `proposeTrait`, which requests approval without running another model
-or writing files. Check **Adopt this trait** and submit to approve it. The
-client then passes the approved evolution unchanged to `evolve` and calls
-`evaluate` when available. Declining,
-cancelling or leaving the box unchecked ends the proposal. If the form fails,
-the client reports the failure and stops.
+`reflect` returns a validated draft to the calling agent. Before asking you, the
+agent checks the draft against the conversation, corrects scope and exceptions,
+and drops unsupported suggestions. It passes the complete reviewed draft to
+`proposeTrait`, which requests approval without running another model or writing
+files. Check **Adopt this trait** and submit to approve it. The client then
+passes the approved evolution unchanged to `evolve` and calls `evaluate` when
+available. Declining, cancelling or leaving the box unchecked ends the proposal.
+If the form fails, the client reports the failure and stops.
 
 By default (`"elicitation": "auto"`), Traits uses MCP forms for adoption and
 allowances when supported. Otherwise it asks the agent to use its interactive
@@ -291,8 +291,8 @@ must get explicit approval before calling `evolve`. Derivation does not resolve
 overlap with existing traits or change files.
 
 The server lists `reflect` only in funded parent sessions. A parent can still
-use `proposeTrait` if screening used up the allowance. Child agents cannot
-call either tool. Declining an allowance prompt also hides `evaluate` across
+use `proposeTrait` if screening used up the allowance. Child agents cannot call
+either tool. Declining an allowance prompt also hides `evaluate` across
 worktrees and restarts. Ask your agent to resume Traits using `setAllowance`.
 The server watches the shared SQLite file and schedules a wake-up when expiring
 usage will restore funding. It notifies connected clients when the visible tools
@@ -340,6 +340,23 @@ collection such as `traits/style`, or `"."` to explicitly create
 Omit `directory` to keep existing names in place and put renamed or split
 outputs beside the first input. To move a trait, include its existing file path
 in `before` and its complete definition with the destination in `after`.
+
+### Journal
+
+Traits can record each change made through `evolve` or `--fix-inconclusives` in
+`traits.journal`. The journal is off until you turn it on:
+
+```sh
+traits journal enable    # start recording
+traits journal status    # say whether it is on
+traits journal disable   # stop recording and delete traits.journal
+```
+
+The setting is saved in the main working tree's `traits.sqlite`, so the
+worktrees of a repository share it and each clone opts in separately.
+`traits journal disable` deletes `traits.journal` from the current checkout
+after asking for confirmation. Pass `--yes` to confirm where there is no prompt
+to answer. Only what was committed can be recovered, from Git.
 
 Commit `traits.journal` with the changed Markdown. The journal stores each
 version of a trait file with its original Markdown. Each evolution records the

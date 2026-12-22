@@ -17,7 +17,7 @@ import * as JsonString from "../util/JsonString.ts"
 import * as TempRepo from "./TempRepo.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 
-const setup = Effect.gen(function* () {
+const disabled = Effect.gen(function* () {
   const root = yield* TempRepo.make({})
   const services = yield* Layer.build(
     Journal.layerFromFs.pipe(Layer.provide([TempRepo.layer(root), TestDatabase.lockAt(root)]))
@@ -26,8 +26,15 @@ const setup = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const file = path.join(root, Journal.filename)
-  return { journal, read: fs.readFileString(file), write: (text: string) => fs.writeFileString(file, text) }
+  return {
+    journal,
+    exists: fs.exists(file),
+    read: fs.readFileString(file),
+    write: (text: string) => fs.writeFileString(file, text)
+  }
 })
+
+const setup = Effect.tap(disabled, ({ journal }) => journal.enable)
 
 const document = (name: string, purpose = "Explain.") => ({
   path: `traits/${name}.md`,
@@ -42,6 +49,37 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Journal", (it)
     assert.isFalse(valid({ ...entry, reason: String.repeat("x", 2_001) }))
     assert.isFalse(valid({ ...entry, reason: "  " }))
   })
+
+  it.effect("records nothing until enabled and deletes the journal when disabled", () =>
+    Effect.gen(function* () {
+      const { journal, exists, read } = yield* disabled
+      const append = (name: string) =>
+        journal.append({ before: [], after: [document(name)], reason: Reason.make(name) })
+      const initial = yield* journal.enabled
+      assert.isFalse(initial)
+      yield* append("ignored")
+      const ignored = yield* exists
+      assert.isFalse(ignored)
+      yield* journal.enable
+      const enabled = yield* journal.enabled
+      assert.isTrue(enabled)
+      yield* append("recorded")
+      const lineage = yield* journal.read
+      assert.deepEqual(
+        Array.map(Array.fromIterable(lineage.evolutions.values()), ({ reason }) => reason),
+        ["recorded"]
+      )
+      const text = yield* read
+      assert.include(text, "recorded")
+      yield* journal.disable
+      const stopped = yield* journal.enabled
+      assert.isFalse(stopped)
+      yield* append("dropped")
+      const deleted = yield* exists
+      assert.isFalse(deleted)
+      yield* journal.disable
+    })
+  )
 
   it.effect("reads fresh lineage and serializes concurrent appends", () =>
     Effect.gen(function* () {
