@@ -2,7 +2,6 @@ import { Console, Data, Effect, Option, pipe, Schema as S, String } from "effect
 import { Prompt } from "effect/cli"
 
 import * as Allowance from "../Allowance/index.ts"
-import * as AllowanceStore from "../AllowanceStore/index.ts"
 import { Money } from "../schema/index.ts"
 import * as CliUtil from "./CliUtil.ts"
 import * as Display from "./Display.ts"
@@ -16,7 +15,7 @@ export const ensure = Effect.fnUntraced(function* (
   flag: Money.UsdLimit | undefined,
   unpriced?: Allowance.UnpricedPolicy
 ) {
-  const allowance = yield* AllowanceStore.AllowanceStore
+  const allowance = yield* Allowance.AllowanceStore.AllowanceStore
   const current = yield* allowance.status
   if (flag !== undefined || current.limit !== undefined) {
     if (unpriced !== undefined) yield* allowance.configure({ expected: current, unpriced, limit: flag })
@@ -37,7 +36,7 @@ export const ensure = Effect.fnUntraced(function* (
 /** Retry unfunded checks if funding became available or the user raised the limit. */
 export const raise = Effect.gen(function* () {
   if (!(yield* CliUtil.canPrompt)) return false
-  const allowance = yield* AllowanceStore.AllowanceStore
+  const allowance = yield* Allowance.AllowanceStore.AllowanceStore
   const { limit, available, blockedByPrice } = yield* allowance.status
   if (blockedByPrice) return false
   if (available !== 0) return true

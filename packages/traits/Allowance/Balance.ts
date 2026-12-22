@@ -2,7 +2,7 @@ import { Effect } from "effect"
 
 import { Money } from "../schema/index.ts"
 import type { DecisionSpend } from "./DecisionSpend.ts"
-import { type UnpricedPolicy, unpricedWarning } from "./index.ts"
+import { type UnpricedPolicy, unpricedWarning } from "./UnpricedPolicy.ts"
 
 export interface Settings {
   readonly limit: Money.UsdLimit | undefined

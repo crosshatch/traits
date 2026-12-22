@@ -1,14 +1,13 @@
 import { Console, Effect } from "effect"
 import { Command } from "effect/cli"
 
-import { unpricedWarning } from "../../../Allowance/index.ts"
-import { AllowanceStore } from "../../../AllowanceStore/index.ts"
+import { AllowanceStore, unpricedWarning } from "../../../Allowance/index.ts"
 
 export const clearUnpriced = Command.make(
   "clear-unpriced",
   {},
   Effect.fnUntraced(function* () {
-    const allowance = yield* AllowanceStore
+    const allowance = yield* AllowanceStore.AllowanceStore
     const pending = yield* allowance.pendingUnpriced
     const cleared = yield* pending.clear
     yield* Console.log(

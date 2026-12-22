@@ -1,6 +1,6 @@
 import { Layer } from "effect"
 
-import * as AllowanceStore from "../AllowanceStore/index.ts"
+import { AllowanceStore } from "../Allowance/index.ts"
 import * as AssessmentStore from "../AssessmentStore.ts"
 import * as Database from "../Database/index.ts"
 import { Journal } from "../Evolution/index.ts"

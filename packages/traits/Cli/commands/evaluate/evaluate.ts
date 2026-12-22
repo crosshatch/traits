@@ -2,7 +2,7 @@ import { Effect, Layer, Match, Predicate, Result, Runtime, Schema as S } from "e
 import { CliError, Command, Flag } from "effect/cli"
 
 import * as Agent from "../../../Agent/index.ts"
-import * as AllowanceStore from "../../../AllowanceStore/index.ts"
+import { AllowanceStore } from "../../../Allowance/index.ts"
 import * as Evaluation from "../../../Evaluation/index.ts"
 import * as Preflight from "../../../Preflight/index.ts"
 import * as Comparison from "../../../Report/Comparison.ts"

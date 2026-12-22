@@ -1,7 +1,7 @@
 import { NodeServices } from "@effect/platform-node"
 import { Effect, FileSystem, Layer } from "effect"
 
-import * as AllowanceStore from "../AllowanceStore/index.ts"
+import { AllowanceStore } from "../Allowance/index.ts"
 import * as Database from "../Database/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import type { Money } from "../schema/index.ts"

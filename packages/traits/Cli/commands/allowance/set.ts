@@ -1,8 +1,7 @@
 import { Console, Effect, Option } from "effect"
 import { Command, Flag } from "effect/cli"
 
-import { AllowanceError, AllowanceErrorReason } from "../../../Allowance/index.ts"
-import { AllowanceStore } from "../../../AllowanceStore/index.ts"
+import { AllowanceError, AllowanceErrorReason, AllowanceStore } from "../../../Allowance/index.ts"
 import { Money } from "../../../schema/index.ts"
 import * as AllowanceSetup from "../../AllowanceSetup.ts"
 import { unpriced } from "../../Flags.ts"
@@ -21,7 +20,7 @@ export const set = Command.make(
     )
   },
   Effect.fnUntraced(function* ({ usd: limit, unpriced }) {
-    const allowance = yield* AllowanceStore
+    const allowance = yield* AllowanceStore.AllowanceStore
     const current = yield* allowance.status
     if (unpriced !== undefined) {
       yield* allowance.configure({ expected: current, unpriced, limit })

@@ -3,9 +3,13 @@ import { assert, layer } from "@effect/vitest"
 import { Effect, FileSystem, Layer, Queue, Stream } from "effect"
 import { TestClock } from "effect/testing"
 
-import * as DecisionSpend from "../Allowance/DecisionSpend.ts"
-import { AllowanceErrorReason, AllowanceWindow } from "../Allowance/index.ts"
-import * as AllowanceStore from "../AllowanceStore/index.ts"
+import {
+  AllowanceChangedError,
+  AllowanceErrorReason,
+  AllowanceStore,
+  AllowanceWindow,
+  DecisionSpend
+} from "../Allowance/index.ts"
 import * as Database from "../Database/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import { TokenCount, Money } from "../schema/index.ts"
@@ -116,7 +120,7 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
         Effect.provide(storeAt(root, main)),
         Effect.flip
       )
-      assert.instanceOf(stale, AllowanceStore.AllowanceChangedError)
+      assert.instanceOf(stale, AllowanceChangedError)
       const resumed = yield* status.pipe(Effect.provide(storeAt(root, main)))
       assert.isFalse(resumed.paused)
       assert.strictEqual(resumed.limit, 100)
@@ -133,7 +137,7 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
       yield* allowance.set(initial, Money.Unlimited)
       yield* allowance.pause(Money.Unlimited)
       const stale = yield* Effect.flip(allowance.resume(initial))
-      assert.instanceOf(stale, AllowanceStore.AllowanceChangedError)
+      assert.instanceOf(stale, AllowanceChangedError)
       const paused = yield* allowance.status
       assert.isTrue(paused.paused)
       yield* allowance.resume(Money.Unlimited)
@@ -156,7 +160,7 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
       const blocked = yield* Effect.flip(allowance.assertAvailable)
       assert.strictEqual(blocked.reason._tag, "Exhausted")
       const stale = yield* Effect.flip(allowance.set(undefined, Money.Unlimited))
-      assert.instanceOf(stale, AllowanceStore.AllowanceChangedError)
+      assert.instanceOf(stale, AllowanceChangedError)
       yield* allowance.set(zero, Money.Unlimited)
       yield* allowance.assertAvailable
     }).pipe(Effect.provide(store))
@@ -282,7 +286,7 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
         const before = yield* allowance.status
         yield* allowance.pause(limit)
         const stale = yield* Effect.flip(allowance.configure({ expected: before, unpriced: "warn" }))
-        assert.instanceOf(stale, AllowanceStore.AllowanceChangedError)
+        assert.instanceOf(stale, AllowanceChangedError)
         const after = yield* allowance.status
         assert.isTrue(after.paused)
         assert.strictEqual(after.unpriced, before.unpriced)
@@ -307,7 +311,7 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
       assert.include(balance.warning ?? "", "Actual charges may exceed")
       yield* other.assertAvailable
       const stale = yield* Effect.flip(allowance.configure({ expected: blocked, unpriced: "block" }))
-      assert.instanceOf(stale, AllowanceStore.AllowanceChangedError)
+      assert.instanceOf(stale, AllowanceChangedError)
       yield* allowance.record(used(Money.Usd.make(0.75)))
       const exhausted = yield* Effect.flip(other.assertAvailable)
       assert.strictEqual(exhausted.reason._tag, "Exhausted")
@@ -381,13 +385,13 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
     Effect.gen(function* () {
       const allowance = yield* AllowanceStore.AllowanceStore
       const missing = yield* Effect.flip(allowance.set(Money.Usd.make(100), Money.Usd.make(200)))
-      assert.instanceOf(missing, AllowanceStore.AllowanceChangedError)
+      assert.instanceOf(missing, AllowanceChangedError)
       yield* allowance.set(undefined, Money.Usd.make(100))
       const staleInitial = yield* Effect.flip(allowance.set(undefined, Money.Usd.make(500)))
-      assert.instanceOf(staleInitial, AllowanceStore.AllowanceChangedError)
+      assert.instanceOf(staleInitial, AllowanceChangedError)
       yield* allowance.set(Money.Usd.make(100), Money.Usd.make(50))
       const staleRaise = yield* Effect.flip(allowance.set(Money.Usd.make(100), Money.Usd.make(200)))
-      assert.instanceOf(staleRaise, AllowanceStore.AllowanceChangedError)
+      assert.instanceOf(staleRaise, AllowanceChangedError)
       const saved = yield* allowance.status
       assert.strictEqual(saved.limit, 50)
     }).pipe(Effect.provide(store))

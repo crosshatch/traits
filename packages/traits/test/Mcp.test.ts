@@ -25,9 +25,13 @@ import { ChildProcess } from "effect/process"
 import { TestClock } from "effect/testing"
 
 import { Agent } from "../Agent/index.ts"
-import { DecisionSpend } from "../Allowance/DecisionSpend.ts"
-import * as Allowance from "../Allowance/index.ts"
-import * as AllowanceStore from "../AllowanceStore/index.ts"
+import {
+  AllowanceError,
+  AllowanceErrorReason,
+  AllowanceStore,
+  DecisionSpend,
+  unpricedWarning
+} from "../Allowance/index.ts"
 import * as IncompleteAssessmentReason from "../Assessment/IncompleteAssessmentReason.ts"
 import * as AssessmentStore from "../AssessmentStore.ts"
 import * as Database from "../Database/index.ts"
@@ -122,7 +126,7 @@ const formClient = (elicit: McpSchema.McpReverseClient["elicit"], clientId = 1) 
 
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (it) => {
   it("limits each tool to its declared failure types", () => {
-    const funding = Allowance.AllowanceError.make({ reason: Allowance.AllowanceErrorReason.cases.Exhausted.make({}) })
+    const funding = AllowanceError.make({ reason: AllowanceErrorReason.cases.Exhausted.make({}) })
     for (const tool of [Mcp.Reflect.Reflect, Mcp.Evaluate.Evaluate, Mcp.SetAllowance.SetAllowance]) {
       const accepts = S.is(tool.failureSchema)
       assert.isTrue(accepts(funding))
@@ -657,7 +661,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         name: "reflect",
         arguments: { insight: "Use JSDoc for type documentation." }
       })
-      assert.deepEqual(warned.structuredContent, { skipped: "unanswered", warning: Allowance.unpricedWarning })
+      assert.deepEqual(warned.structuredContent, { skipped: "unanswered", warning: unpricedWarning })
     })
   )
 
@@ -1142,7 +1146,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       )
       const client = formClient(() => Effect.die("Unexpected funding prompt"))
       const error = yield* ensureAvailable.pipe(Effect.provide(client), Effect.flip)
-      assert.instanceOf(error, Allowance.AllowanceError)
+      assert.instanceOf(error, AllowanceError)
       assert.strictEqual(error.reason._tag, "Exhausted")
       const status = yield* resume.pipe(Effect.provide(client))
       assert.strictEqual(status._tag, "Inherited")
@@ -1353,7 +1357,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("offers the native missing-price form on explicit resume instead of requesting a top-up", () =>
     Effect.gen(function* () {
       const allowance = yield* AllowanceStore.AllowanceStore
-      yield* allowance.record(DecisionSpend.make({ requests: 1, unpricedRequests: 1 }))
+      yield* allowance.record(DecisionSpend.DecisionSpend.make({ requests: 1, unpricedRequests: 1 }))
       const session = yield* promptSession
       const client = formClient(({ message }) => {
         assert.include(message, "Clear acknowledges")
@@ -1362,7 +1366,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const result = yield* session.resume.pipe(Effect.provide(client))
       assert.deepEqual(
         result,
-        AllowancePrompts.AllowanceOutcome.cases.UnpricedCleared.make({ count: 1, warning: Allowance.unpricedWarning })
+        AllowancePrompts.AllowanceOutcome.cases.UnpricedCleared.make({ count: 1, warning: unpricedWarning })
       )
       yield* allowance.assertAvailable
       const balance = yield* allowance.status
@@ -1411,12 +1415,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const changed = yield* answer(stale, "warn")
       assert.isTrue(changed.isError)
       const clear = yield* ask()
-      yield* allowance.record(DecisionSpend.make({ requests: 1, unpricedRequests: 1 }))
+      yield* allowance.record(DecisionSpend.DecisionSpend.make({ requests: 1, unpricedRequests: 1 }))
       const cleared = yield* answer(clear, "clear")
       assert.deepEqual(cleared.structuredContent, {
         status: AllowancePrompts.AllowanceOutcome.cases.UnpricedCleared.make({
           count: 1,
-          warning: Allowance.unpricedWarning
+          warning: unpricedWarning
         })
       })
       const blocked = yield* allowance.status
@@ -1436,7 +1440,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         "reflect"
       )
       const result = yield* client.callTool({ name: "evaluate", arguments: {} })
-      assert.deepEqual(result.structuredContent, { warning: Allowance.unpricedWarning })
+      assert.deepEqual(result.structuredContent, { warning: unpricedWarning })
     })
   )
 
@@ -1479,7 +1483,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       })
       const { resume } = yield* promptSession
       const error = yield* resume.pipe(Effect.provide(client), Effect.flip)
-      assert.instanceOf(error, Allowance.AllowanceError)
+      assert.instanceOf(error, AllowanceError)
       assert.strictEqual(error.reason._tag, "TooLarge")
       assert.strictEqual(Runtime.getErrorExitCode(error), 3)
       const { limit } = yield* allowance.status
@@ -1557,9 +1561,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const check = automatic.pipe(Effect.provide(client))
       const first = yield* Effect.flip(check)
       const second = yield* Effect.flip(check)
-      assert.instanceOf(first, Allowance.AllowanceError)
+      assert.instanceOf(first, AllowanceError)
       assert.strictEqual(first.reason._tag, "Exhausted")
-      assert.instanceOf(second, Allowance.AllowanceError)
+      assert.instanceOf(second, AllowanceError)
       assert.strictEqual(second.reason._tag, "Exhausted")
       const allowance = yield* AllowanceStore.AllowanceStore
       yield* allowance.set(undefined, Money.Usd.make(500))

@@ -12,18 +12,18 @@ import {
   Struct
 } from "effect"
 
-import * as Balance from "../Allowance/Balance.ts"
-import * as DecisionSpend from "../Allowance/DecisionSpend.ts"
-import { AllowanceError, AllowanceErrorReason, AllowanceWindow, type UnpricedPolicy } from "../Allowance/index.ts"
 import * as Database from "../Database/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import { Money } from "../schema/index.ts"
 import { T } from "../Tables/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 import { AllowanceChangedError } from "./AllowanceChangedError.ts"
+import { AllowanceError, AllowanceErrorReason } from "./AllowanceError.ts"
+import { AllowanceWindow } from "./AllowanceWindow.ts"
+import * as Balance from "./Balance.ts"
 import { watchChanges } from "./changes.ts"
-
-export type { Balance } from "../Allowance/Balance.ts"
+import * as DecisionSpend from "./DecisionSpend.ts"
+import type { UnpricedPolicy } from "./UnpricedPolicy.ts"
 
 const invalidData = (issue: SchemaIssue.Issue) =>
   Database.DatabaseError.make({
@@ -77,7 +77,7 @@ export class AllowanceStore extends Context.Service<
     /** Record one completed model request against this session and the shared allowance. */
     readonly record: (spend: DecisionSpend.DecisionSpend) => Effect.Effect<void, Database.DatabaseError>
   }
->()("traits/AllowanceStore/AllowanceStore") {}
+>()("traits/Allowance/AllowanceStore") {}
 
 /** Worktrees share the main checkout's allowance. The GitHub Action supplies an isolated directory per run. */
 export const layer = Effect.gen(function* () {

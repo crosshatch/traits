@@ -22,7 +22,7 @@ import {
 import { CliError, TerminalCapabilities } from "effect/cli"
 import { Digest, SecureRandom } from "effect/crypto"
 
-import * as AllowanceStore from "../AllowanceStore/index.ts"
+import { AllowanceChangedError, AllowanceStore } from "../Allowance/index.ts"
 import * as AllowanceSetup from "../Cli/AllowanceSetup.ts"
 import * as Cli from "../Cli/Cli.ts"
 import { TokenCount, Money } from "../schema/index.ts"
@@ -302,7 +302,7 @@ describe("command startup", () => {
         Effect.updateService(AllowanceStore.AllowanceStore, (store) => ({ ...store, status: Effect.succeed(stale) })),
         Effect.flip
       )
-      assert.instanceOf(error, AllowanceStore.AllowanceChangedError)
+      assert.instanceOf(error, AllowanceChangedError)
       assert.strictEqual(Runtime.getErrorExitCode(error), 3)
       assert.include(CliError.getUserMessage(error), "traits allowance status")
       const current = yield* allowance.status

@@ -2,8 +2,15 @@ import { Context, Data, Effect, Layer, Option, Ref, Schema as S, Semaphore } fro
 import { McpSchema } from "effect/ai"
 import { SecureRandom } from "effect/crypto"
 
-import { AllowanceError, AllowanceErrorReason, UnpricedPolicy, unpricedWarning } from "../Allowance/index.ts"
-import { AllowanceChangedError, AllowanceStore, type Balance, type PendingUnpriced } from "../AllowanceStore/index.ts"
+import {
+  AllowanceChangedError,
+  AllowanceError,
+  AllowanceErrorReason,
+  AllowanceStore,
+  type Balance,
+  UnpricedPolicy,
+  unpricedWarning
+} from "../Allowance/index.ts"
 import type { DatabaseError } from "../Database/index.ts"
 import { Money } from "../schema/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
@@ -38,14 +45,14 @@ export const AllowanceOutcome = S.TaggedUnion({
 
 type PromptSubject = Data.TaggedEnum<{
   readonly Amount: {}
-  readonly Unpriced: { readonly pending: PendingUnpriced }
+  readonly Unpriced: { readonly pending: AllowanceStore.PendingUnpriced }
 }>
 const PromptSubject = Data.taggedEnum<PromptSubject>()
 
 /** Who was asked, about what, and the allowance they were shown. */
 interface PromptContext {
   readonly clientId: number
-  readonly balance: Balance
+  readonly balance: Balance.Balance
   readonly subject: PromptSubject
 }
 
@@ -93,7 +100,7 @@ export class AllowancePrompts extends Context.Service<
 >()("traits/Mcp/AllowancePrompts") {}
 
 export const layer = Effect.gen(function* () {
-  const allowance = yield* AllowanceStore
+  const allowance = yield* AllowanceStore.AllowanceStore
   const { inherited } = yield* TraitsSession.TraitsSession
   const prompts = yield* Semaphore.make(1)
   const cancelled = yield* Ref.make(false)
@@ -135,7 +142,7 @@ export const layer = Effect.gen(function* () {
     value,
     unpriced
   }: {
-    readonly balance: Balance
+    readonly balance: Balance.Balance
     readonly value: Money.UsdLimit | "decline" | "cancel"
     readonly unpriced?: UnpricedPolicy | undefined
   }) {
@@ -156,7 +163,7 @@ export const layer = Effect.gen(function* () {
       .pipe(Effect.catchTags({ AllowanceChangedError: () => Effect.void }), Effect.andThen(latestOutcome))
   })
 
-  const unchanged = (previous: Balance, current: Balance) =>
+  const unchanged = (previous: Balance.Balance, current: Balance.Balance) =>
     previous.limit === current.limit && previous.paused === current.paused && previous.unpriced === current.unpriced
 
   const delegate = Effect.fnUntraced(function* ({
@@ -171,7 +178,7 @@ export const layer = Effect.gen(function* () {
     return request
   })
 
-  const prompt = Effect.fn("AllowancePrompts.prompt")(function* (balance: Balance) {
+  const prompt = Effect.fn("AllowancePrompts.prompt")(function* (balance: Balance.Balance) {
     const { clientId } = yield* McpSchema.McpServerClient
     const asked = yield* openAmount(clientId)
     if (Option.isSome(asked) && unchanged(asked.value.context.balance, balance)) return asked.value.request
@@ -197,8 +204,8 @@ export const layer = Effect.gen(function* () {
     pending,
     unpriced
   }: {
-    readonly balance: Balance
-    readonly pending: PendingUnpriced
+    readonly balance: Balance.Balance
+    readonly pending: AllowanceStore.PendingUnpriced
     readonly unpriced: UnpricedPolicy | "clear"
   }) {
     if (unpriced === "clear") {
@@ -210,7 +217,7 @@ export const layer = Effect.gen(function* () {
     return AllowanceOutcome.cases.PolicySet.make({ unpriced })
   })
 
-  const promptUnpriced = Effect.fn("AllowancePrompts.promptUnpriced")(function* (balance: Balance) {
+  const promptUnpriced = Effect.fn("AllowancePrompts.promptUnpriced")(function* (balance: Balance.Balance) {
     const { clientId } = yield* McpSchema.McpServerClient
     yield* Ref.set(open, Option.none())
     const pending = yield* allowance.pendingUnpriced

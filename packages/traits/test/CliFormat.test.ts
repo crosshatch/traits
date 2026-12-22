@@ -3,7 +3,7 @@ import { stripVTControlCharacters } from "node:util"
 import { assert, describe, it } from "@effect/vitest"
 import { Array, String } from "effect"
 
-import * as DecisionSpend from "../Allowance/DecisionSpend.ts"
+import { DecisionSpend } from "../Allowance/index.ts"
 import * as Display from "../Cli/Display.ts"
 import * as Progress from "../Cli/Progress.ts"
 import { Offset, TokenCount, Money, WorkspacePath } from "../schema/index.ts"

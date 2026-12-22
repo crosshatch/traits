@@ -1,7 +1,7 @@
 import { lte } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
-import { AllowanceWindow } from "../Allowance/index.ts"
+import { AllowanceWindow } from "../Allowance/AllowanceWindow.ts"
 import { T } from "../Tables/index.ts"
 import type { Database } from "./Database.ts"
 

@@ -1,8 +1,7 @@
 import { Effect, FileSystem, Match, Path, Predicate, Schema as S } from "effect"
 import { McpSchema, Tool, Toolkit } from "effect/ai"
 
-import { AllowanceError } from "../Allowance/index.ts"
-import { AllowanceChangedError } from "../AllowanceStore/index.ts"
+import { AllowanceChangedError, AllowanceError } from "../Allowance/index.ts"
 import { DatabaseError } from "../Database/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import { FileAccessError } from "../schema/index.ts"

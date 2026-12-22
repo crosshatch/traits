@@ -1,11 +1,11 @@
 import { gt, gte, max, or, sql, type SQL } from "drizzle-orm"
 import { Clock, Deferred, Effect, FileSystem, Path, Predicate, Stream } from "effect"
 
-import type { Balance } from "../Allowance/Balance.ts"
-import { AllowanceWindow } from "../Allowance/index.ts"
 import * as Database from "../Database/index.ts"
 import { Money } from "../schema/index.ts"
 import { T } from "../Tables/index.ts"
+import { AllowanceWindow } from "./AllowanceWindow.ts"
+import type { Balance } from "./Balance.ts"
 
 export const watchChanges = Effect.fnUntraced(function* ({
   directory,

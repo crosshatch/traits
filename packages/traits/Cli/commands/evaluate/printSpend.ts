@@ -1,8 +1,7 @@
 import { Effect, Match, Number } from "effect"
 
 import { Agent } from "../../../Agent/index.ts"
-import * as DecisionSpend from "../../../Allowance/DecisionSpend.ts"
-import * as AllowanceStore from "../../../AllowanceStore/index.ts"
+import { AllowanceStore, DecisionSpend } from "../../../Allowance/index.ts"
 import { Money } from "../../../schema/index.ts"
 import * as Display from "../../Display.ts"
 import { Verbose } from "../../Flags.ts"

@@ -1,9 +1,7 @@
 import { Array, Effect, pipe, Record, Result, type Schema as S, SchemaIssue, Stream } from "effect"
 import { type AiError, Decision, DecisionModel } from "effect/ai"
 
-import * as DecisionSpend from "../Allowance/DecisionSpend.ts"
-import type { AllowanceError } from "../Allowance/index.ts"
-import * as AllowanceStore from "../AllowanceStore/index.ts"
+import { type AllowanceError, AllowanceStore, DecisionSpend } from "../Allowance/index.ts"
 import type { DatabaseError } from "../Database/index.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
 import { TelemetryConstants } from "../Telemetry/index.ts"

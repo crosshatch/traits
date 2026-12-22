@@ -1,7 +1,7 @@
 import { Console, Effect } from "effect"
 import { Command } from "effect/cli"
 
-import * as AllowanceStore from "../../../AllowanceStore/index.ts"
+import { AllowanceStore } from "../../../Allowance/index.ts"
 import * as JsonString from "../../../util/JsonString.ts"
 
 export const status = Command.make(

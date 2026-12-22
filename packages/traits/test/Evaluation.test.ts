@@ -18,8 +18,7 @@ import { AiError, DecisionModel } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
 
 import { Agent, AgentError, AgentErrorReason } from "../Agent/index.ts"
-import { AllowanceError, AllowanceErrorReason } from "../Allowance/index.ts"
-import { AllowanceStore } from "../AllowanceStore/index.ts"
+import { AllowanceError, AllowanceErrorReason, AllowanceStore } from "../Allowance/index.ts"
 import * as Assessment from "../Assessment/index.ts"
 import { PreludeFailureReason } from "../Assessment/PreludeFailureReason.ts"
 import { DatabaseError, DatabaseErrorReason } from "../Database/index.ts"
@@ -331,7 +330,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         DatabaseError.make({ reason: DatabaseErrorReason.cases.NotRegularFile.make({ path: "traits.sqlite" }) })
       ]) {
         const failure = yield* evaluate().pipe(
-          Effect.updateService(AllowanceStore, (store) => ({ ...store, assertAvailable: error })),
+          Effect.updateService(AllowanceStore.AllowanceStore, (store) => ({ ...store, assertAvailable: error })),
           Effect.provide(TempAllowance.layer()),
           Effect.flip
         )

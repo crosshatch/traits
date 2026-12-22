@@ -1,6 +1,6 @@
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
-import { UnpricedPolicy } from "../Allowance/index.ts"
+import { UnpricedPolicy } from "../Allowance/UnpricedPolicy.ts"
 
 /** The one row holds the allowance of this checkout. */
 export type allowances = typeof allowances

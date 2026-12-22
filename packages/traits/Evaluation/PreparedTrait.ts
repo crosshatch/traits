@@ -1,8 +1,7 @@
 import { Effect, Result, type Schema as S, String } from "effect"
 
 import { Agent } from "../Agent/index.ts"
-import type { AllowanceError } from "../Allowance/index.ts"
-import { AllowanceStore } from "../AllowanceStore/index.ts"
+import { type AllowanceError, AllowanceStore } from "../Allowance/index.ts"
 import { IncompleteAssessmentReason } from "../Assessment/IncompleteAssessmentReason.ts"
 import * as PreludeFailureReason from "../Assessment/PreludeFailureReason.ts"
 import type { DatabaseError } from "../Database/index.ts"
@@ -23,13 +22,13 @@ export const make = Effect.fn("PreparedTrait.make")(
   ): Effect.fn.Return<
     Result.Result<PreparedTrait, IncompleteAssessmentReason>,
     AllowanceError | DatabaseError | S.SchemaError,
-    Agent | AllowanceStore
+    Agent | AllowanceStore.AllowanceStore
   > {
     const trait = resolved.content
     if (trait.prelude === undefined) {
       return Result.succeed({ resolved })
     }
-    const allowance = yield* AllowanceStore
+    const allowance = yield* AllowanceStore.AllowanceStore
     yield* allowance.assertAvailable
     const agent = yield* Agent
     const path = yield* JsonString.stringifyUnknownEffect(input.path)

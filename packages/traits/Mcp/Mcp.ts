@@ -1,7 +1,7 @@
 import { Effect, Layer, Semaphore } from "effect"
 import { type McpSchema, McpServer, type Tool, Toolkit } from "effect/ai"
 
-import { AllowanceStore } from "../AllowanceStore/index.ts"
+import { AllowanceStore } from "../Allowance/index.ts"
 import * as Findings from "../Review/Findings.ts"
 import { TraitsSession } from "../TraitsSession.ts"
 import * as ContextUtil from "../util/ContextUtil.ts"
@@ -53,7 +53,7 @@ export const layer = toolkit.pipe(
     Layer.unwrap(
       Effect.gen(function* () {
         const { availability } = yield* AllowancePrompts.AllowancePrompts
-        const { changes } = yield* AllowanceStore
+        const { changes } = yield* AllowanceStore.AllowanceStore
         const { inherited } = yield* TraitsSession
         return toolVisibility({
           toolkit,

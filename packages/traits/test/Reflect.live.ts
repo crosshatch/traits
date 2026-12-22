@@ -5,7 +5,7 @@ import { Console, Effect, Layer } from "effect"
 import { Digest } from "effect/crypto"
 import { FetchHttpClient } from "effect/http"
 
-import * as AllowanceStore from "../AllowanceStore/index.ts"
+import { AllowanceStore } from "../Allowance/index.ts"
 import * as Project from "../Cli/Project.ts"
 import { screen } from "../Evolution/index.ts"
 import * as Preflight from "../Preflight/index.ts"
