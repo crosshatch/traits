@@ -31,6 +31,8 @@ import * as Registry from "./Registry.ts"
 import * as TempAllowance from "./TempAllowance.ts"
 import * as TempRepo from "./TempRepo.ts"
 
+const unlimitedWarning = "Warning: Weekly allowance is unlimited. Set a limit with `traits allowance set --usd 5`."
+
 const terminal = (input: Queue.Queue<Terminal.UserInput, Cause.Done>, record: (text: string) => void) =>
   Terminal.make({
     columns: Effect.succeed(100),
@@ -155,8 +157,26 @@ describe("command startup", () => {
     Effect.gen(function* () {
       const { lines, result } = yield* start(["allowance", "set", "--usd", "-1"], false)
       assert.isTrue(Exit.isSuccess(result))
-      assert.deepEqual(Array.drop(lines, 1), ["Weekly allowance set to -1 (unlimited)."])
+      assert.deepEqual(Array.drop(lines, 1), [unlimitedWarning])
     })
+  )
+
+  it.effect("warns on stderr for each unlimited run until a finite limit replaces it", () =>
+    Effect.gen(function* () {
+      const warnings: Array<string> = []
+      const ensure = (limit?: Money.UsdLimit) =>
+        AllowanceSetup.ensure(limit).pipe(
+          Effect.provideService(Console.Console, {
+            ...console,
+            error: (text: string) => warnings.push(String.trim(stripVTControlCharacters(text)))
+          })
+        )
+      yield* ensure(Money.Unlimited)
+      assert.deepEqual(warnings, [unlimitedWarning])
+      yield* ensure()
+      yield* ensure(Money.Usd.make(5))
+      assert.deepEqual(warnings, [unlimitedWarning, unlimitedWarning])
+    }).pipe(Effect.provide([TempAllowance.layer(), NodeServices.layer]))
   )
 
   it("reads USD amounts and -1 without treating overflow as unlimited", () => {

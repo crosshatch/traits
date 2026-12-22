@@ -5,6 +5,11 @@ import * as Allowance from "../Allowance/index.ts"
 import * as AllowanceStore from "../AllowanceStore/index.ts"
 import { Money } from "../schema/index.ts"
 import * as CliUtil from "./CliUtil.ts"
+import * as Display from "./Display.ts"
+
+export const warnUnlimited = Display.diagnostic(
+  `${Display.styleStderr("yellowBright", "Warning:")} Weekly allowance is unlimited. Set a limit with \`traits allowance set --usd 5\`.`
+)
 
 /** Saves the allowance given by the flag. Without one, asks for an allowance the first time the checkout is evaluated. */
 export const ensure = Effect.fnUntraced(function* (
@@ -14,17 +19,19 @@ export const ensure = Effect.fnUntraced(function* (
   const allowance = yield* AllowanceStore.AllowanceStore
   const current = yield* allowance.status
   if (flag !== undefined || current.limit !== undefined) {
-    if (unpriced !== undefined) return yield* allowance.configure(current, unpriced, flag)
-    if (flag !== undefined) yield* allowance.set(current.limit, flag)
+    if (unpriced !== undefined) yield* allowance.configure(current, unpriced, flag)
+    else if (flag !== undefined) yield* allowance.set(current.limit, flag)
+    if ((flag ?? current.limit) === Money.Unlimited) yield* warnUnlimited
     return
   }
   if (!(yield* CliUtil.canPrompt))
     return yield* Allowance.AllowanceError.make({ reason: Allowance.AllowanceErrorReason.cases.NotSet.make({}) })
   const answer = yield* prompt(Allowance.label, false)
-  if (Option.isSome(answer))
-    yield* allowance
-      .configure(current, unpriced ?? current.unpriced, answer.value)
-      .pipe(Effect.catchTag("AllowanceChangedError", () => Effect.void))
+  if (Option.isNone(answer)) return
+  yield* allowance
+    .configure(current, unpriced ?? current.unpriced, answer.value)
+    .pipe(Effect.catchTag("AllowanceChangedError", () => Effect.void))
+  if ((yield* allowance.status).limit === Money.Unlimited) yield* warnUnlimited
 })
 
 /** Retry unfunded checks if funding became available or the user raised the limit. */
@@ -42,6 +49,7 @@ export const raise = Effect.gen(function* () {
   if (Option.isNone(answer) || (answer.value !== Money.Unlimited && answer.value <= current)) return false
   yield* allowance.set(limit, answer.value).pipe(Effect.catchTag("AllowanceChangedError", () => Effect.void))
   const latest = yield* allowance.status
+  if (latest.limit === Money.Unlimited) yield* warnUnlimited
   return latest.available !== 0
 })
 

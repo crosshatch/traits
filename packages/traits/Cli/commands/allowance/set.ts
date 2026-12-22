@@ -4,6 +4,7 @@ import { Command, Flag } from "effect/cli"
 import { AllowanceError, AllowanceErrorReason } from "../../../Allowance/index.ts"
 import { AllowanceStore } from "../../../AllowanceStore/index.ts"
 import { Money } from "../../../schema/index.ts"
+import * as AllowanceSetup from "../../AllowanceSetup.ts"
 import { unpriced } from "../../Flags.ts"
 
 export const set = Command.make(
@@ -31,12 +32,8 @@ export const set = Command.make(
       )
     } else if (limit !== undefined) yield* allowance.set(current.limit, limit)
     else return yield* AllowanceError.make({ reason: AllowanceErrorReason.cases.MissingSetting.make({}) })
-    if (limit !== undefined)
-      yield* Console.log(
-        limit === Money.Unlimited
-          ? "Weekly allowance set to -1 (unlimited)."
-          : `Weekly allowance set to ${Money.format(limit)}.`
-      )
+    if (limit === Money.Unlimited) yield* AllowanceSetup.warnUnlimited
+    else if (limit !== undefined) yield* Console.log(`Weekly allowance set to ${Money.format(limit)}.`)
   })
 ).pipe(
   Command.withShortDescription(
