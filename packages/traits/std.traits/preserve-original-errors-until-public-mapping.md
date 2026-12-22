@@ -6,4 +6,10 @@ assertion: Keep the original error in the Result and assign the public reason wh
 purpose: Avoid redundant conversions and retain the original cause until the caller needs a public reason.
 ---
 
-For example, cache an input read failure as InputResolutionError and assign Unreadable when rejecting a dismissal. Keep pinning failures in the Effect error channel.
+```diff
+-const read = yield* inputs.read(path).pipe(Effect.mapError(() => "Unreadable" as const), Effect.result)
++const read = yield* Effect.result(inputs.read(path))
+ // ...
+-if (Result.isFailure(read)) return reject(id, read.failure)
++if (Result.isFailure(read)) return reject(id, "Unreadable")
+```

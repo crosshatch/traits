@@ -35,6 +35,9 @@ export const UsdFromNanodollars = S.Int.check(
 
 export const fromNanodollarsEffect = SchemaParser.decodeEffect(UsdFromNanodollars)
 
+/** A USD spending limit as SQLite stores it: -1 for unlimited, otherwise nanodollars. */
+export const UsdLimitFromNanodollars = S.Union([S.Literal(Unlimited), UsdFromNanodollars])
+
 /** Round reported charges to the storage precision. Only an explicit zero is free. */
 export const reportedCost = (cost: number | undefined) => {
   if (cost === undefined || !Number.isFinite(cost) || cost < 0) return Effect.undefined

@@ -6,13 +6,13 @@ assertion: Yield the service tag inside the helper. When the caller selects an i
 purpose: Keep helper signatures limited to domain inputs and handle dependencies through Effect's context. Callers can still choose a non-ambient instance without passing services through parameters.
 ---
 
-```ts
-const watchChanges = Effect.fnUntraced(function* (directory: string, status: Effect.Effect<Balance, Database.DatabaseError>, pending: SQL) {
-  const db = yield* Database.Database
-  // ...
-})
+```diff
+-const watchChanges = Effect.fnUntraced(function* (db: Database.Database["Service"], directory: string) {
++const watchChanges = Effect.fnUntraced(function* (directory: string) {
++  const db = yield* Database.Database
+   // ...
+ })
 
-const changes = yield* watchChanges(directory, status, pending).pipe(
-  Effect.provideService(Database.Database, db)
-)
+-const changes = yield* watchChanges(db, directory)
++const changes = yield* watchChanges(directory).pipe(Effect.provideService(Database.Database, db))
 ```

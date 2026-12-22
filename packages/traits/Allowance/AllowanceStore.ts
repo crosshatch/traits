@@ -30,9 +30,7 @@ const invalidData = (issue: SchemaIssue.Issue) =>
     reason: Database.DatabaseErrorReason.cases.InvalidData.make({ cause: new S.SchemaError(issue) })
   })
 
-const decodeLimit = SchemaParser.decodeEffect(
-  S.Union([S.Literal(Money.Unlimited), Money.UsdFromNanodollars]).pipe(S.NullishOr)
-)
+const decodeLimit = SchemaParser.decodeEffect(Money.UsdLimitFromNanodollars.pipe(S.NullishOr))
 const StoredSpend = DecisionSpend.DecisionSpend.mapFields(Struct.assign({ cost: Money.UsdFromNanodollars }))
 const decodeSpend = SchemaParser.decodeEffect(StoredSpend)
 

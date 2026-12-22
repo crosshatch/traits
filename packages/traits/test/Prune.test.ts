@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Array, Effect, FileSystem, Layer, Record } from "effect"
+import { Array, Effect, FileSystem, Layer, Record, String, Struct } from "effect"
 import { DecisionModel } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
 
@@ -19,7 +19,7 @@ import * as TestDatabase from "./TestDatabase.ts"
 import * as TestScores from "./TestScores.ts"
 
 const trait = "---\nname: example\npurpose: Example\nassertion: Check this.\n---\n"
-const earlier = "0".repeat(64)
+const earlier = String.repeat("0", 64)
 
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", (it) => {
   it.effect("deletes only what evaluation of the checkout cannot find, and nothing on a dry run", () =>
@@ -39,7 +39,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         } satisfies TestDatabase.SavedAssessment
         const earlierFile = { ...current, fileDigest: earlier }
         const earlierTrait = { ...current, traitDigest: earlier }
-        const partial = { ...current, fileDigest: "1".repeat(64), complete: false as const }
+        const partial = { ...current, fileDigest: String.repeat("1", 64), complete: false as const }
         yield* TestDatabase.seed([
           current,
           earlierFile,
@@ -51,11 +51,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
           { ...current, path: "gone.ts", traitPath: "traits/gone.md", model: "openai/other" }
         ])
         const prune = (dryRun: boolean) => Database.Prune.assessments({ dryRun }).pipe(Evaluation.fromFs)
-        const saved = Effect.map(
-          TestDatabase.assessments,
-          Array.map(({ assessment: _, ...row }) => row)
-        )
-        const key = ({ assessment: _, ...row }: TestDatabase.SavedAssessment) => row
+        const key = Struct.omit<TestDatabase.SavedAssessment, ["assessment"]>(["assessment"])
+        const saved = Effect.map(TestDatabase.assessments, Array.map(key))
         const all = yield* saved
         assert.lengthOf(all, 8)
 
@@ -80,7 +77,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         assert.deepEqual(again, { file: 0, trait: 0, model: 0, superseded: 0, kept: 1 })
         const kept = yield* saved
         assert.deepEqual(kept, [key(current)])
-      }).pipe(Effect.provide(Layer.mergeAll(TempRepo.layer(root), TestDatabase.layerAt(root))))
+      }).pipe(Effect.provide([TempRepo.layer(root), TestDatabase.layerAt(root)]))
     })
   )
 
@@ -106,7 +103,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         assert.deepEqual(pruned, { file: 400, trait: 0, model: 0, superseded: 799, kept: 1 })
         const left = yield* db.select({ fileDigest: T.assessments.fileDigest }).from(T.assessments)
         assert.deepEqual(left, [{ fileDigest: file.digest }])
-      }).pipe(Effect.provide(Layer.mergeAll(TempRepo.layer(root), TestDatabase.layerAt(root))))
+      }).pipe(Effect.provide([TempRepo.layer(root), TestDatabase.layerAt(root)]))
     })
   )
 
@@ -118,7 +115,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         "a.ts": "const a = 1\n",
         "b.ts": "const b = 2\n",
         "traits/example.md": trait,
-        "traits/other.md": trait.replace("example", "other")
+        "traits/other.md": String.replace(trait, "example", "other")
       })
       let questions = 0
       const evaluate = Evaluation.evaluateFromFs.pipe(
@@ -165,9 +162,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         assert.notDeepEqual(first.files, second.files)
       }).pipe(
         Effect.provide(
-          Layer.mergeAll(TestDatabase.storeAt(root), TempAllowance.layer(Money.Usd.make(100)), DefaultSegmenter.layer)
+          Layer.mergeAll(
+            TestDatabase.storeAt(root),
+            TempAllowance.layer(Money.Usd.make(100)),
+            DefaultSegmenter.layer
+          ).pipe(Layer.provideMerge(TempRepo.layer(root)))
         ),
-        Effect.provide(TempRepo.layer(root)),
         Effect.provideService(Agent, TestAgent.unexpected)
       )
     })
