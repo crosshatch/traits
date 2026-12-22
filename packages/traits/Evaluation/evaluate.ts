@@ -1,7 +1,6 @@
 import { Array, Effect, Function, Option, Predicate, Record, Ref, Result, Stream } from "effect"
 
-import type * as Assessment from "../Assessment/Assessment.ts"
-import { IncompleteAssessmentReason } from "../Assessment/IncompleteAssessmentReason.ts"
+import { type Assessment, IncompleteAssessmentReason } from "../Assessment/index.ts"
 import * as AssessmentStore from "../AssessmentStore.ts"
 import type { DecisionModelError } from "../Decision/DecisionModelError.ts"
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
@@ -79,7 +78,7 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
     const file = yield* Input.pin(input)
     const pending: Array<{
       readonly resolved: Input.ResolvedFile<Trait.Trait>
-      readonly partial: Assessment.Assessment | undefined
+      readonly partial: Assessment | undefined
     }> = []
     const target = { model, file }
     const applicable = Array.flatMap(matched, ({ resolved, matchesContent }) => {
@@ -147,7 +146,7 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
             if (Option.isSome(prior)) {
               progress?.skip(count)
               evaluations[resolved.file.path] = TraitEvaluation.TraitEvaluation.cases.Incomplete.make({
-                reason: IncompleteAssessmentReason.cases.ModelUnavailable.make({}),
+                reason: IncompleteAssessmentReason.IncompleteAssessmentReason.cases.ModelUnavailable.make({}),
                 ...(partial && { partial })
               })
               continue

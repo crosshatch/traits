@@ -2,7 +2,7 @@ import { Array, Record, Schema as S } from "effect"
 
 import { type Evaluation, EvaluationContext } from "../EvaluationResult/Evaluation.ts"
 import { TraitEvaluation } from "../EvaluationResult/TraitEvaluation.ts"
-import { type Report, ReportResults } from "../Report/Report.ts"
+import { type Report, ReportResults } from "../Report/index.ts"
 import { FilePin, PositionRange, WorkspacePath } from "../schema/index.ts"
 
 const Exclusion = S.Struct({

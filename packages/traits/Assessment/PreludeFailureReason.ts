@@ -1,7 +1,7 @@
 import { type Cause, Schema as S } from "effect"
 
-import { type AgentError, AgentErrorReason } from "../Agent/AgentError.ts"
-import { AgentPermission } from "../TraitsConfig/AgentConfig.ts"
+import { type AgentError, AgentErrorReason } from "../Agent/index.ts"
+import { AgentPermission } from "../TraitsConfig/index.ts"
 
 /** Report only structured facts. Commands, diagnostics and error messages can contain private input. */
 export type PreludeFailureReason = typeof PreludeFailureReason.Type

@@ -3,7 +3,7 @@ import { Decision } from "effect/ai"
 
 import type { IncompleteAssessmentReason } from "../../Assessment/IncompleteAssessmentReason.ts"
 import { Probability } from "../../schema/index.ts"
-import { TraitCriteria } from "../../Trait/Trait.ts"
+import { TraitCriteria } from "../../Trait/index.ts"
 import type { PreparedTrait } from "../PreparedTrait.ts"
 
 /** Pack-local indices keep provider question IDs short regardless of trait path length. */

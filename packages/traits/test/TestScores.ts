@@ -1,4 +1,4 @@
-import { scoresFromProbabilities } from "../Assessment/SegmentAssessment.ts"
+import { scoresFromProbabilities } from "../Assessment/index.ts"
 
 /** Construct the three-way model output for a test's desired score pair. */
 export const make = (applicability: number, adherence = 0) =>

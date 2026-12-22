@@ -5,8 +5,6 @@ import * as Agent from "../../../Agent/index.ts"
 import { AllowanceStore } from "../../../Allowance/index.ts"
 import * as Evaluation from "../../../Evaluation/index.ts"
 import * as Preflight from "../../../Preflight/index.ts"
-import * as Comparison from "../../../Report/Comparison.ts"
-import * as FindingIdGenerator from "../../../Report/FindingIdGenerator.ts"
 import * as Report from "../../../Report/index.ts"
 import { TelemetryConstants } from "../../../Telemetry/index.ts"
 import * as Format from "../../../util/Format.ts"
@@ -71,7 +69,7 @@ const run = Effect.fnUntraced(
     let report: Report.Report
     do {
       before = yield* Evaluation.evaluateFromFs().pipe(Progress.checks)
-      const initial = yield* Report.make(before).pipe(Effect.provide(FindingIdGenerator.layer))
+      const initial = yield* Report.make(before).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       const { violations } = Report.counts(initial)
       yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsViolationsBefore, violations)
       if (initial === undefined) return yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsViolationsAfter, 0)
@@ -109,7 +107,7 @@ const run = Effect.fnUntraced(
         const revised = refinement.success
         if (revised !== undefined) {
           verified = revised
-          remaining = yield* Report.make(revised).pipe(Effect.provide(FindingIdGenerator.layer))
+          remaining = yield* Report.make(revised).pipe(Effect.provide(Report.FindingIdGenerator.layer))
         }
         yield* printReport(remaining)
         yield* printSummary(remaining, summary)
@@ -117,7 +115,7 @@ const run = Effect.fnUntraced(
           const display = yield* Display.stdout
           yield* Display.log(Display.style({ display, color: "green", text: "No findings remain." }), true)
         } else {
-          added = Comparison.make({ before: previous, after: remaining }).new
+          added = Report.Comparison.make({ before: previous, after: remaining }).new
         }
       }
       const { violations } = Report.counts(remaining)

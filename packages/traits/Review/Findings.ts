@@ -1,9 +1,7 @@
 import { Array, Context, Effect, Layer } from "effect"
 
-import type { PinnedAssessment } from "../Assessment/Assessment.ts"
-import type { Dismissal } from "../Assessment/Dismissal.ts"
+import type { Dismissal, PinnedAssessment } from "../Assessment/index.ts"
 import type { Evaluation } from "../EvaluationResult/Evaluation.ts"
-import * as FindingIdGenerator from "../Report/FindingIdGenerator.ts"
 import * as Report from "../Report/index.ts"
 import * as Snapshot from "./Snapshot.ts"
 
@@ -20,7 +18,7 @@ export class Findings extends Context.Service<
 export const layer = Layer.effect(
   Findings,
   Effect.gen(function* () {
-    const nextId = yield* FindingIdGenerator.FindingIdGenerator
+    const nextId = yield* Report.FindingIdGenerator.FindingIdGenerator
     let current = new Map<Report.FindingId, PinnedAssessment<Report.Violation> | "NotDismissible">()
     let snapshot: Snapshot.Snapshot | undefined
     const publish = Effect.fnUntraced(
@@ -30,7 +28,7 @@ export const layer = Layer.effect(
         current = Report.indexFindings({ report, evaluation, ineligible: "NotDismissible" })
         return report
       },
-      Effect.provideService(FindingIdGenerator.FindingIdGenerator, nextId)
+      Effect.provideService(Report.FindingIdGenerator.FindingIdGenerator, nextId)
     )
     return {
       publish,
@@ -50,4 +48,4 @@ export const layer = Layer.effect(
       }
     }
   })
-).pipe(Layer.provide(FindingIdGenerator.layer))
+).pipe(Layer.provide(Report.FindingIdGenerator.layer))

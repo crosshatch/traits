@@ -1,7 +1,6 @@
 import { Array, Match, Schema as S } from "effect"
 
-import { Assessment } from "../Assessment/Assessment.ts"
-import { IncompleteAssessmentReason } from "../Assessment/IncompleteAssessmentReason.ts"
+import { Assessment, IncompleteAssessmentReason } from "../Assessment/index.ts"
 import type { Trait } from "../Trait/index.ts"
 import type { SegmentResult } from "./SegmentResult.ts"
 
@@ -13,7 +12,7 @@ export const TraitEvaluation = S.TaggedUnion({
   /** Every segment was assessed. */
   Assessed: { assessment: Assessment },
   /** The assessment could not finish. Segments assessed before it stopped keep their findings. */
-  Incomplete: { reason: IncompleteAssessmentReason, partial: Assessment.pipe(S.optionalKey) }
+  Incomplete: { reason: IncompleteAssessmentReason.IncompleteAssessmentReason, partial: Assessment.pipe(S.optionalKey) }
 })
 
 export const isDismissible = (outcome: TraitEvaluation | undefined, trait: Trait) =>
@@ -33,7 +32,8 @@ export const fromSegmentResults = (results: ReadonlyArray<SegmentResult>): Trait
   const assessment = Array.isArrayNonEmpty(successes) ? { segments: successes } : undefined
   return Array.isArrayNonEmpty(failures) || assessment === undefined
     ? TraitEvaluation.cases.Incomplete.make({
-        reason: failures[0] ?? IncompleteAssessmentReason.cases.InvalidModelResponse.make({}),
+        reason:
+          failures[0] ?? IncompleteAssessmentReason.IncompleteAssessmentReason.cases.InvalidModelResponse.make({}),
         ...(assessment && { partial: assessment })
       })
     : TraitEvaluation.cases.Assessed.make({ assessment })

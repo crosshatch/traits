@@ -1,3 +1,7 @@
 export * from "./acceptDismissals.ts"
+export * from "./dismiss.ts"
+export * from "./DismissalExtractionError.ts"
 export * from "./dismissalsFromReply.ts"
+export * as Findings from "./Findings.ts"
+export * as Snapshot from "./Snapshot.ts"
 export * from "./toPrompt.ts"

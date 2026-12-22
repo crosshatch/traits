@@ -1,6 +1,6 @@
 import { Effect, Stream, String } from "effect"
 
-import * as TraitLocation from "../../Trait/TraitLocation.ts"
+import { TraitLocation } from "../../Trait/index.ts"
 import { SegmentationPolicy } from "../SegmentationPolicy.ts"
 import * as SegmentStream from "../SegmentStream/SegmentStream.ts"
 import type { SegmentStreamFactory } from "../SegmentStreamFactory.ts"

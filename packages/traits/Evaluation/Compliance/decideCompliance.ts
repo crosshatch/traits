@@ -1,6 +1,6 @@
 import { Array, Match, Record, Result, Schema as S, Stream } from "effect"
 
-import * as IncompleteAssessmentReason from "../../Assessment/IncompleteAssessmentReason.ts"
+import { IncompleteAssessmentReason } from "../../Assessment/index.ts"
 import * as Batches from "../../Decision/Batches.ts"
 import { PositionRange, WorkspacePath } from "../../schema/index.ts"
 import * as Segment from "../../Segmentation/Segment.ts"

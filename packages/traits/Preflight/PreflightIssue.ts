@@ -1,6 +1,6 @@
 import { Array, Schema as S } from "effect"
 
-import { DatabaseError } from "../Database/DatabaseError.ts"
+import { DatabaseError } from "../Database/index.ts"
 import { TraitResolutionError } from "../Trait/index.ts"
 import { TraitsConfig } from "../TraitsConfig/index.ts"
 import * as CauseUtil from "../util/CauseUtil.ts"

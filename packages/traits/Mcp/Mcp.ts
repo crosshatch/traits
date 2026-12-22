@@ -2,7 +2,7 @@ import { Effect, Layer, Semaphore } from "effect"
 import { type McpSchema, McpServer, type Tool, Toolkit } from "effect/ai"
 
 import { AllowanceStore } from "../Allowance/index.ts"
-import * as Findings from "../Review/Findings.ts"
+import { Findings } from "../Review/index.ts"
 import { TraitsSession } from "../TraitsSession.ts"
 import * as ContextUtil from "../util/ContextUtil.ts"
 import * as AllowancePrompts from "./AllowancePrompts.ts"

@@ -1,9 +1,8 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Cause, Effect, pipe, PlatformError, Schema as S } from "effect"
 
-import { AgentError, AgentErrorReason } from "../Agent/AgentError.ts"
-import * as Incomplete from "../Assessment/IncompleteAssessmentReason.ts"
-import * as PreludeFailureReason from "../Assessment/PreludeFailureReason.ts"
+import { AgentError, AgentErrorReason } from "../Agent/index.ts"
+import { IncompleteAssessmentReason as Incomplete, PreludeFailureReason } from "../Assessment/index.ts"
 
 describe("prelude failure reports", () => {
   it.effect("reports platform tags and exit codes without exposing private process details", () =>

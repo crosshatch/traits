@@ -1,8 +1,12 @@
 import { Array, Effect, pipe, Record, Schema as S, Struct } from "effect"
 
-import * as IncompleteAssessmentReason from "../Assessment/IncompleteAssessmentReason.ts"
-import type { Dismissal, PinnedAssessment } from "../Assessment/index.ts"
-import { type SegmentScores, verdict } from "../Assessment/SegmentAssessment.ts"
+import {
+  type Dismissal,
+  IncompleteAssessmentReason,
+  type PinnedAssessment,
+  type SegmentScores,
+  verdict
+} from "../Assessment/index.ts"
 import { dismissible, type Evaluation } from "../EvaluationResult/Evaluation.ts"
 import * as TraitEvaluation from "../EvaluationResult/TraitEvaluation.ts"
 import { PositionRange, WorkspacePath } from "../schema/index.ts"

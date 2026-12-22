@@ -1,6 +1,6 @@
 import { Array, Effect, pipe, Schema as S } from "effect"
 
-import { SegmentScores } from "../Assessment/SegmentAssessment.ts"
+import { SegmentScores } from "../Assessment/index.ts"
 import { PositionRange, Threshold, WorkspacePath } from "../schema/index.ts"
 import type { Report } from "./Report.ts"
 import { Verdict } from "./Verdict.ts"

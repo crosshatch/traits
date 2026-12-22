@@ -1,6 +1,6 @@
 import { integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
 
-import type { DecisionModelProvider } from "../TraitsConfig/ModelConfig.ts"
+import type { DecisionModelProvider } from "../TraitsConfig/index.ts"
 
 /** A decision model that has assessed something. */
 export type models = typeof models

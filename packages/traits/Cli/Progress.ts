@@ -2,7 +2,7 @@ import { Array, Clock, Effect, Exit, String } from "effect"
 import { CliOutput } from "effect/cli"
 
 import { Agent, AgentStderr } from "../Agent/index.ts"
-import { type Check, CheckProgress } from "../Evaluation/CheckProgress.ts"
+import { type Check, CheckProgress } from "../Evaluation/index.ts"
 import * as Segment from "../Segmentation/Segment.ts"
 import * as Display from "./Display.ts"
 import * as FileChecks from "./FileChecks.ts"

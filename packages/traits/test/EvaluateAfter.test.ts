@@ -32,7 +32,6 @@ import { printReport } from "../Cli/commands/evaluate/printReport.ts"
 import { Verbose } from "../Cli/Flags.ts"
 import { Evaluation } from "../EvaluationResult/Evaluation.ts"
 import * as Evolution from "../Evolution/index.ts"
-import * as FindingIdGenerator from "../Report/FindingIdGenerator.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
 import { Threshold, Digest, Reason, Money } from "../schema/index.ts"
@@ -85,7 +84,7 @@ const afterServices = Layer.mergeAll(
 const incomplete = {
   path: "other.ts",
   trait: "traits/different-filename.md",
-  reason: IncompleteAssessmentReason.cases.AllowanceExhausted.make({})
+  reason: IncompleteAssessmentReason.IncompleteAssessmentReason.cases.AllowanceExhausted.make({})
 } as const
 const report = pipe(
   {
@@ -240,9 +239,9 @@ describe("evaluate --after", () => {
           content: { ...content, prelude: "Find callers." }
         }))
       }
-      const source = yield* Report.make(dynamic).pipe(Effect.provide(FindingIdGenerator.layer))
+      const source = yield* Report.make(dynamic).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(source)
-      assert.isTrue(Array.every(Report.violations(source), ({ violation }) => !violation.dismissible))
+      assert.isTrue(Array.every(Report.Finding.violations(source), ({ violation }) => !violation.dismissible))
       const root = yield* TempRepo.make({})
       const skipped = yield* After.run({ mode: "confirm", before: dynamic, report: source }).pipe(
         Effect.provide(TempRepo.layer(root))
@@ -269,10 +268,10 @@ describe("evaluate --after", () => {
         },
         S.decodeUnknownEffect(Evaluation)
       )
-      const findings = yield* Report.make(mixed).pipe(Effect.provide(FindingIdGenerator.layer))
+      const findings = yield* Report.make(mixed).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(findings)
       assert.deepEqual(
-        Array.map(Report.violations(findings), ({ violation }) => [violation.id, violation.dismissible]),
+        Array.map(Report.Finding.violations(findings), ({ violation }) => [violation.id, violation.dismissible]),
         [
           [1, false],
           [2, true]

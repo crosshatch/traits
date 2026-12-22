@@ -1,8 +1,7 @@
 import { Effect, Schema as S } from "effect"
 import { Tool, Toolkit } from "effect/ai"
 
-import { Findings } from "../Review/Findings.ts"
-import * as Snapshot from "../Review/Snapshot.ts"
+import { Findings, Snapshot } from "../Review/index.ts"
 
 export const InspectResult = S.Struct({
   snapshot: Snapshot.Snapshot.pipe(S.optionalKey)
@@ -22,7 +21,7 @@ export const toolkit = Toolkit.make(Inspect)
 
 export const layer = toolkit.toLayer(
   Effect.gen(function* () {
-    const session = yield* Findings
+    const session = yield* Findings.Findings
     return {
       inspect: Effect.fn("Mcp.inspect")(function* (filter) {
         const snapshot = session.snapshot()

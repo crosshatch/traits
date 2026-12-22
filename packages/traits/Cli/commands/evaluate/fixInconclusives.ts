@@ -1,6 +1,6 @@
 import { Array, Effect, Record } from "effect"
 
-import * as SegmentAssessment from "../../../Assessment/SegmentAssessment.ts"
+import { verdict } from "../../../Assessment/index.ts"
 import * as Evaluation from "../../../Evaluation/index.ts"
 import * as TraitEvaluation from "../../../EvaluationResult/TraitEvaluation.ts"
 import * as Evolution from "../../../Evolution/index.ts"
@@ -44,7 +44,7 @@ export const fixInconclusives = Effect.fn("Cli.Evaluate.fixInconclusives")(funct
         unverified++
         continue
       }
-      const outcome = SegmentAssessment.verdict(evaluation.threshold, segment.value)
+      const outcome = verdict(evaluation.threshold, segment.value)
       if (outcome._tag === "Inconclusive") continue
       resolved++
       if (outcome._tag === "Violation") violations++

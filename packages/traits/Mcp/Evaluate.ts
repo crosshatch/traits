@@ -14,7 +14,7 @@ import { GitRoot } from "../Git/GitRoot.ts"
 import { InputResolutionError } from "../Input/index.ts"
 import * as Preflight from "../Preflight/index.ts"
 import * as Report from "../Report/index.ts"
-import { Findings } from "../Review/Findings.ts"
+import { Findings } from "../Review/index.ts"
 import { FileAccessError, ProcessError, WorkspacePath } from "../schema/index.ts"
 import { SegmentationError } from "../Segmentation/SegmentationError.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
@@ -30,7 +30,7 @@ export const EvaluateResult = S.Struct({
     files: Report.ReviewInput.fields.files,
     guidance: Report.Report.fields.guidance,
     inconclusive: S.Record(WorkspacePath, Report.Inconclusive).check(S.isMinProperties(1)).pipe(S.optionalKey),
-    findings: S.NonEmptyArray(Report.Finding).pipe(S.optionalKey)
+    findings: S.NonEmptyArray(Report.Finding.Finding).pipe(S.optionalKey)
   })
     .annotateKey({
       description:
@@ -87,7 +87,7 @@ export const toolkit = Toolkit.make(Evaluate)
 
 export const layer = toolkit.toLayer(
   Effect.gen(function* () {
-    const findings = yield* Findings
+    const findings = yield* Findings.Findings
     const prompts = yield* AllowancePrompts
     return {
       evaluate: Effect.fn("Mcp.evaluate")(

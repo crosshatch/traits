@@ -32,21 +32,17 @@ import {
   DecisionSpend,
   unpricedWarning
 } from "../Allowance/index.ts"
-import * as IncompleteAssessmentReason from "../Assessment/IncompleteAssessmentReason.ts"
+import { IncompleteAssessmentReason } from "../Assessment/index.ts"
 import * as AssessmentStore from "../AssessmentStore.ts"
 import * as Database from "../Database/index.ts"
 import { Evaluation } from "../EvaluationResult/Evaluation.ts"
 import { derive, InvalidProposalError, Journal, Lineage } from "../Evolution/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
-import * as AllowancePrompts from "../Mcp/AllowancePrompts.ts"
-import * as Elicitation from "../Mcp/Elicitation.ts"
-import * as TraitAdoption from "../Mcp/Elicitations/TraitAdoption.ts"
 import * as Mcp from "../Mcp/index.ts"
-import { toolVisibility } from "../Mcp/toolVisibility.ts"
 import PackageJson from "../package.json" with { type: "json" }
 import * as ProjectLock from "../ProjectLock/index.ts"
 import * as Report from "../Report/index.ts"
-import * as Findings from "../Review/Findings.ts"
+import { Findings } from "../Review/index.ts"
 import { Digest, Reason, TokenCount, Money } from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import { TraitDraft } from "../Trait/index.ts"
@@ -105,7 +101,7 @@ const setup = Effect.fnUntraced(function* (
   return { fs, path, root, services, client, journal: Context.get(services, Journal.Journal) }
 })
 
-const promptSession = AllowancePrompts.AllowancePrompts.pipe(Effect.provide(AllowancePrompts.layer))
+const promptSession = Mcp.AllowancePrompts.AllowancePrompts.pipe(Effect.provide(Mcp.AllowancePrompts.layer))
 
 const formClient = (elicit: McpSchema.McpReverseClient["elicit"], clientId = 1) => {
   const clientInfo = McpSchema.Implementation.make({ name: "test", version: "1" })
@@ -215,7 +211,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const toolkit = Toolkit.make(Tool.make("consume", { success: S.Int }), Tool.make("status", { success: S.Int }))
       const state = Effect.sync(() => remaining)
       const server = McpServer.toolkit(toolkit).pipe(
-        Layer.provide(toolVisibility({ toolkit, state, rules: { consume: (count) => count > 0 } })),
+        Layer.provide(Mcp.toolVisibility({ toolkit, state, rules: { consume: (count) => count > 0 } })),
         Layer.provide(
           toolkit.toLayer({
             consume: () => Effect.sync(() => --remaining),
@@ -357,15 +353,15 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         return result.structuredContent
       })
       const cancelled = yield* answer("cancel")
-      assert.deepEqual(cancelled, { status: AllowancePrompts.AllowanceOutcome.cases.Cancelled.make({}) })
+      assert.deepEqual(cancelled, { status: Mcp.AllowancePrompts.AllowanceOutcome.cases.Cancelled.make({}) })
       const afterCancel = yield* allowance.status
       assert.isFalse(afterCancel.paused)
       const declined = yield* answer("decline")
-      assert.deepEqual(declined, { status: AllowancePrompts.AllowanceOutcome.cases.Declined.make({}) })
+      assert.deepEqual(declined, { status: Mcp.AllowancePrompts.AllowanceOutcome.cases.Declined.make({}) })
       const afterDecline = yield* allowance.status
       assert.isTrue(afterDecline.paused)
       const resumed = yield* answer(-1)
-      assert.deepEqual(resumed, { status: AllowancePrompts.AllowanceOutcome.cases.Available.make({}) })
+      assert.deepEqual(resumed, { status: Mcp.AllowancePrompts.AllowanceOutcome.cases.Available.make({}) })
       const afterResume = yield* allowance.status
       assert.strictEqual(afterResume.limit, -1)
     })
@@ -407,7 +403,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
 
   it.effect("delegates forms with nested fields before sending a native prompt", () =>
     Effect.gen(function* () {
-      const result = yield* Elicitation.make({
+      const result = yield* Mcp.Elicitation.make({
         message: "Choose a project.",
         schema: S.Struct({ project: S.Struct({ name: S.String }) }),
         instructions: "Ask for the project name."
@@ -416,7 +412,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual(result.prompt, { question: "Choose a project.", options: [] })
       assert.include(result.instructions, "verbatim")
       assert.include(result.instructions, "Ask for the project name.")
-      assert.include(Elicitation.text(result), "Choose a project.")
+      assert.include(Mcp.Elicitation.text(result), "Choose a project.")
     })
   )
 
@@ -437,7 +433,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const propose = (
         elicit: McpSchema.McpReverseClient["elicit"],
         selection?: Parameters<typeof TempRepo.layer>[1]
-      ) => TraitAdoption.propose(trait).pipe(Effect.provide([formClient(elicit), TempRepo.layer("/", selection)]))
+      ) => Mcp.TraitAdoption.propose(trait).pipe(Effect.provide([formClient(elicit), TempRepo.layer("/", selection)]))
       const review = yield* propose(() => Effect.die("Unexpected native prompt"), { elicitation: "client" })
       if (review._tag !== "Review") return assert.fail("Expected a review")
       assert.include(review.instructions, "native interactive question")
@@ -958,7 +954,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           TestAgent.make(() => Effect.succeed(reply))
         )
       )
-      const proposal = yield* TraitAdoption.propose(draft).pipe(
+      const proposal = yield* Mcp.TraitAdoption.propose(draft).pipe(
         Effect.provide(
           formClient(({ message }) => {
             assert.match(message, /Save in: style\.traits\/$/u)
@@ -990,7 +986,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           TestAgent.make(() => Effect.succeed(reply))
         )
       )
-      const proposal = yield* TraitAdoption.propose(draft).pipe(
+      const proposal = yield* Mcp.TraitAdoption.propose(draft).pipe(
         Effect.provide(
           formClient(({ message }) => {
             assert.match(message, /Save in: traits\/project\/ \(create\)$/u)
@@ -1196,7 +1192,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         })
       )
       const allowance = yield* AllowanceStore.AllowanceStore
-      const checks = ({ ensureAvailable }: typeof AllowancePrompts.AllowancePrompts.Service) =>
+      const checks = ({ ensureAvailable }: typeof Mcp.AllowancePrompts.AllowancePrompts.Service) =>
         ensureAvailable.pipe(
           Effect.isSuccess,
           Effect.replicateEffect(2, { concurrency: "unbounded" }),
@@ -1366,7 +1362,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const result = yield* session.resume.pipe(Effect.provide(client))
       assert.deepEqual(
         result,
-        AllowancePrompts.AllowanceOutcome.cases.UnpricedCleared.make({ count: 1, warning: unpricedWarning })
+        Mcp.AllowancePrompts.AllowanceOutcome.cases.UnpricedCleared.make({ count: 1, warning: unpricedWarning })
       )
       yield* allowance.assertAvailable
       const balance = yield* allowance.status
@@ -1418,7 +1414,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       yield* allowance.record(DecisionSpend.DecisionSpend.make({ requests: 1, unpricedRequests: 1 }))
       const cleared = yield* answer(clear, "clear")
       assert.deepEqual(cleared.structuredContent, {
-        status: AllowancePrompts.AllowanceOutcome.cases.UnpricedCleared.make({
+        status: Mcp.AllowancePrompts.AllowanceOutcome.cases.UnpricedCleared.make({
           count: 1,
           warning: unpricedWarning
         })
@@ -1430,7 +1426,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const id = yield* ask({ configureUnpriced: true })
       const enabled = yield* answer(id, "warn")
       assert.deepEqual(enabled.structuredContent, {
-        status: AllowancePrompts.AllowanceOutcome.cases.PolicySet.make({ unpriced: "warn" })
+        status: Mcp.AllowancePrompts.AllowanceOutcome.cases.PolicySet.make({ unpriced: "warn" })
       })
       const replay = yield* answer(id, "block")
       assert.isTrue(replay.isError)
@@ -1604,13 +1600,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         const answer = { requestId: prompt.requestId, value: 1 }
         const funded = yield* client.callTool({ name: "setAllowance", arguments: { answer } })
         assert.deepEqual(funded.structuredContent, {
-          status: AllowancePrompts.AllowanceOutcome.cases.Available.make({})
+          status: Mcp.AllowancePrompts.AllowanceOutcome.cases.Available.make({})
         })
         const replay = yield* client.callTool({ name: "setAllowance", arguments: { answer } })
         assert.isTrue(replay.isError)
         const resumed = yield* client.callTool({ name: "setAllowance", arguments: {} })
         assert.deepEqual(resumed.structuredContent, {
-          status: AllowancePrompts.AllowanceOutcome.cases.Available.make({})
+          status: Mcp.AllowancePrompts.AllowanceOutcome.cases.Available.make({})
         })
         const evaluated = yield* client.callTool({ name: "evaluate", arguments: {} })
         assert.isNotTrue(evaluated.isError)

@@ -1,6 +1,6 @@
 import { Effect, pipe, Result, Schema as S } from "effect"
 
-import { scoresFromProbabilities, SegmentScores } from "../../Assessment/SegmentAssessment.ts"
+import { scoresFromProbabilities, SegmentScores } from "../../Assessment/index.ts"
 import type { SegmentResult } from "../../EvaluationResult/SegmentResult.ts"
 import * as Segment from "../../Segmentation/Segment.ts"
 import type * as ComplianceDecision from "./ComplianceDecision.ts"

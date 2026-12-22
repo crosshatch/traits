@@ -7,7 +7,7 @@ import * as Database from "../Database/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
 import { T } from "../Tables/index.ts"
 import * as SegmentRow from "../Tables/SegmentRow.ts"
-import { DecisionModelFromString } from "../TraitsConfig/ModelConfig.ts"
+import { DecisionModelFromString } from "../TraitsConfig/index.ts"
 
 export const layerAt = (directory: string) =>
   Layer.effect(Database.Database, Database.openAt(directory)).pipe(Layer.provide(NodeServices.layer))

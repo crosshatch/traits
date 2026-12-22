@@ -1,7 +1,7 @@
 import { PlatformError, Runtime, Schema as S } from "effect"
 import { CliError } from "effect/cli"
 
-import { AgentPermission } from "../TraitsConfig/AgentConfig.ts"
+import { AgentPermission } from "../TraitsConfig/index.ts"
 
 export type AgentErrorReason = typeof AgentErrorReason.Type
 export const AgentErrorReason = S.TaggedUnion({

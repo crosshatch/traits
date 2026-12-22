@@ -1,6 +1,6 @@
 import { Array, Record, Schema as S } from "effect"
 
-import { IncompleteAssessmentReason } from "../Assessment/IncompleteAssessmentReason.ts"
+import { IncompleteAssessmentReason } from "../Assessment/index.ts"
 import { WorkspacePath } from "../schema/index.ts"
 import { TraitGuidance } from "../Trait/index.ts"
 import { violations } from "./Finding.ts"
@@ -11,7 +11,7 @@ import { Violation } from "./Violation.ts"
 export type IncompleteCheck = typeof IncompleteCheck.Type
 export const IncompleteCheck = S.Struct({
   trait: WorkspacePath,
-  reason: IncompleteAssessmentReason
+  reason: IncompleteAssessmentReason.IncompleteAssessmentReason
 })
 
 /** Everything to act on or know about one file. */

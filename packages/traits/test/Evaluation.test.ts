@@ -20,15 +20,11 @@ import { Digest as CryptoDigest } from "effect/crypto"
 import { Agent, AgentError, AgentErrorReason } from "../Agent/index.ts"
 import { AllowanceError, AllowanceErrorReason, AllowanceStore } from "../Allowance/index.ts"
 import * as Assessment from "../Assessment/index.ts"
-import { PreludeFailureReason } from "../Assessment/PreludeFailureReason.ts"
 import { DatabaseError, DatabaseErrorReason } from "../Database/index.ts"
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
-import { type Check, CheckProgress } from "../Evaluation/CheckProgress.ts"
-import { segmentResultFromOutcome } from "../Evaluation/Compliance/segmentResultFromOutcome.ts"
 import * as Evaluation from "../Evaluation/index.ts"
 import * as SegmentResult from "../EvaluationResult/SegmentResult.ts"
 import { Input, InputResolver } from "../Input/index.ts"
-import * as FindingIdGenerator from "../Report/FindingIdGenerator.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
 import {
@@ -340,12 +336,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       assert.deepEqual<unknown>(
         unfunded.files[input.path]?.traits["traits/dynamic.md"],
         Evaluation.TraitEvaluation.cases.Incomplete.make({
-          reason: Assessment.IncompleteAssessmentReason.cases.AllowanceExhausted.make({})
+          reason: Assessment.IncompleteAssessmentReason.IncompleteAssessmentReason.cases.AllowanceExhausted.make({})
         })
       )
       assert.isEmpty(prompts)
       for (const round of [1, 2]) {
-        const active = new Set<Check>()
+        const active = new Set<Evaluation.Check>()
         const packs: Array<number> = []
         let total = 0
         let done = 0
@@ -353,7 +349,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         const failure = round === 1 ? emptyReply : new Cause.TimeoutError("Timed out")
         const { files } = yield* evaluate(failure).pipe(
           Effect.provide(TempAllowance.layer(Money.Usd.make(10))),
-          Effect.provideService(CheckProgress, {
+          Effect.provideService(Evaluation.CheckProgress, {
             planned: (count) => {
               total = count
             },
@@ -382,11 +378,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         assert.deepEqual<unknown>(
           outcomes?.["traits/broken.md"],
           Evaluation.TraitEvaluation.cases.Incomplete.make({
-            reason: Assessment.IncompleteAssessmentReason.cases.PreludeFailed.make({
+            reason: Assessment.IncompleteAssessmentReason.IncompleteAssessmentReason.cases.PreludeFailed.make({
               reason:
                 round === 1
-                  ? PreludeFailureReason.cases.EmptyReply.make({})
-                  : PreludeFailureReason.cases.Timeout.make({})
+                  ? Assessment.PreludeFailureReason.PreludeFailureReason.cases.EmptyReply.make({})
+                  : Assessment.PreludeFailureReason.PreludeFailureReason.cases.Timeout.make({})
             })
           })
         )
@@ -468,7 +464,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       assert.deepEqual<unknown>(first.traits, [resolved, advisory])
       assert.deepEqual<unknown>(first.files["a.ts"]?.traits, {
         "traits/example.md": Evaluation.TraitEvaluation.cases.Incomplete.make({
-          reason: Assessment.IncompleteAssessmentReason.cases.UnknownError.make({})
+          reason: Assessment.IncompleteAssessmentReason.IncompleteAssessmentReason.cases.UnknownError.make({})
         })
       })
       assert.deepEqual<unknown>(first.files["b.ts"]?.traits, {
@@ -500,7 +496,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       const exhausted = yield* evaluate({ allowance: undefined, answer: violating })
       assert.deepEqual<unknown>(exhausted.files["a.ts"]?.traits, {
         "traits/example.md": Evaluation.TraitEvaluation.cases.Incomplete.make({
-          reason: Assessment.IncompleteAssessmentReason.cases.AllowanceExhausted.make({})
+          reason: Assessment.IncompleteAssessmentReason.IncompleteAssessmentReason.cases.AllowanceExhausted.make({})
         })
       })
       const assessed = yield* evaluate({ allowance: Money.Usd.make(1), answer: violating })
@@ -600,7 +596,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
         const current = [{ path: source, traitPath: "traits/example.md", model, fileDigest, traitDigest, assessment }]
         const after = yield* Effect.gen(function* () {
           yield* TestDatabase.seed(current)
-          const report = yield* Report.make(before).pipe(Effect.provide(FindingIdGenerator.layer))
+          const report = yield* Report.make(before).pipe(Effect.provide(Report.FindingIdGenerator.layer))
           assert.isDefined(report)
           const byId = Report.indexFindings({ report, evaluation: before })
           const candidates = Array.map(Array.fromIterable(byId), ([findingId, item]) => ({
@@ -693,7 +689,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       assert.isDefined(location)
       const reason = Reason.make("Encoded value")
       const candidates = Effect.fnUntraced(function* (snapshot: Evaluation.Evaluation) {
-        const report = yield* Report.make(snapshot).pipe(Effect.provide(FindingIdGenerator.layer))
+        const report = yield* Report.make(snapshot).pipe(Effect.provide(Report.FindingIdGenerator.layer))
         assert.isDefined(report)
         const byId = Report.indexFindings({ report, evaluation: snapshot })
         return Array.flatMap(Array.fromIterable(byId), ([findingId, item]) =>
@@ -865,7 +861,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("evaluati
       )
       const unassessed = {
         "traits/open.md": Evaluation.TraitEvaluation.cases.Incomplete.make({
-          reason: Assessment.IncompleteAssessmentReason.cases.UnknownError.make({})
+          reason: Assessment.IncompleteAssessmentReason.IncompleteAssessmentReason.cases.UnknownError.make({})
         })
       }
       assert.deepEqual<unknown>(files["a.ts"]?.traits, unassessed)
@@ -1035,7 +1031,7 @@ describe("segment results", () => {
         [1e-18, 0, 1, 1e-18, 1],
         [0.2, 0.3, 0.4999999, 0.5 / 0.9999999, 0.4]
       ] as const) {
-        const result = yield* segmentResultFromOutcome(
+        const result = yield* Evaluation.segmentResultFromOutcome(
           { input },
           Result.succeed({
             _tag: "Classify",
@@ -1065,7 +1061,7 @@ describe("segment results", () => {
         readonly violation: number
         readonly inapplicable: number
       }) =>
-        segmentResultFromOutcome(
+        Evaluation.segmentResultFromOutcome(
           { input },
           Result.succeed({
             _tag: "Classify",
@@ -1113,9 +1109,11 @@ describe("segment results", () => {
       const inapplicable = yield* read({ compliant: 0, violation: 0, inapplicable: 1 })
       const malformed = yield* Effect.flip(read({ compliant: Number.NaN, violation: 0.5, inapplicable: 0 }))
       assert.instanceOf(malformed, S.SchemaError)
-      const unreadable = yield* segmentResultFromOutcome(
+      const unreadable = yield* Evaluation.segmentResultFromOutcome(
         { input },
-        Result.fail(Assessment.IncompleteAssessmentReason.cases.InvalidModelResponse.make({}))
+        Result.fail(
+          Assessment.IncompleteAssessmentReason.IncompleteAssessmentReason.cases.InvalidModelResponse.make({})
+        )
       )
       const violation = {
         scores: {
@@ -1139,14 +1137,14 @@ describe("segment results", () => {
       assert.deepEqual<unknown>(
         Evaluation.fromSegmentResults([violated, SegmentResult.allowanceExhausted, unreadable]),
         Evaluation.TraitEvaluation.cases.Incomplete.make({
-          reason: Assessment.IncompleteAssessmentReason.cases.AllowanceExhausted.make({}),
+          reason: Assessment.IncompleteAssessmentReason.IncompleteAssessmentReason.cases.AllowanceExhausted.make({}),
           partial
         })
       )
       assert.deepEqual<unknown>(
         Evaluation.fromSegmentResults([]),
         Evaluation.TraitEvaluation.cases.Incomplete.make({
-          reason: Assessment.IncompleteAssessmentReason.cases.InvalidModelResponse.make({})
+          reason: Assessment.IncompleteAssessmentReason.IncompleteAssessmentReason.cases.InvalidModelResponse.make({})
         })
       )
     })

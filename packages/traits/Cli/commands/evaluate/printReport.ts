@@ -1,6 +1,6 @@
 import { Array, Console, Effect, Record } from "effect"
 
-import * as IncompleteAssessmentReason from "../../../Assessment/IncompleteAssessmentReason.ts"
+import { IncompleteAssessmentReason } from "../../../Assessment/index.ts"
 import * as Report from "../../../Report/index.ts"
 import * as Format from "../../../util/Format.ts"
 import * as Display from "../../Display.ts"

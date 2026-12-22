@@ -8,8 +8,7 @@ import { DatabaseError } from "../Database/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as Input from "../Input/index.ts"
 import * as Report from "../Report/index.ts"
-import { dismiss, DismissInput, RejectionReason } from "../Review/dismiss.ts"
-import { Findings } from "../Review/Findings.ts"
+import { dismiss, DismissInput, Findings, RejectionReason } from "../Review/index.ts"
 import { FileAccessError, ProcessError } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
 
@@ -51,7 +50,7 @@ export const Dismiss = Tool.make("dismiss", {
 export const toolkit = Toolkit.make(Dismiss)
 
 export const layer = toolkit.toLayer(
-  Findings.useSync((findings) => ({
-    dismiss: (input) => dismiss(input).pipe(Effect.provideService(Findings, findings))
+  Findings.Findings.useSync((findings) => ({
+    dismiss: (input) => dismiss(input).pipe(Effect.provideService(Findings.Findings, findings))
   }))
 )

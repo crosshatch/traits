@@ -2,8 +2,6 @@ import { Array, Effect, Result } from "effect"
 
 import { Agent } from "../../../Agent/index.ts"
 import * as Evaluation from "../../../Evaluation/index.ts"
-import * as Comparison from "../../../Report/Comparison.ts"
-import * as FindingIdGenerator from "../../../Report/FindingIdGenerator.ts"
 import * as Report from "../../../Report/index.ts"
 import * as Review from "../../../Review/index.ts"
 import { TelemetryConstants } from "../../../Telemetry/index.ts"
@@ -82,8 +80,8 @@ export const run = Effect.fn("Cli.evaluate.after")(function* ({
     current,
     Array.map(accepted, (item) => item.dismissal)
   )
-  const after = yield* Report.make(evaluation).pipe(Effect.provide(FindingIdGenerator.layer))
-  const comparison = Comparison.make({
+  const after = yield* Report.make(evaluation).pipe(Effect.provide(Report.FindingIdGenerator.layer))
+  const comparison = Report.Comparison.make({
     before: report,
     after,
     acceptedIds: new Set(Array.map(accepted, (item) => item.findingId))
@@ -99,7 +97,7 @@ export const run = Effect.fn("Cli.evaluate.after")(function* ({
     if (!verbose) yield* printSummary(after, "inconclusive")
   }
   const showSuccess = !Report.needsAttention(after) && mode === "fix" && Result.isSuccess(extraction)
-  yield* Display.diagnostic(Comparison.render(comparison, mode), !showSuccess)
+  yield* Display.diagnostic(Report.Comparison.render(comparison, mode), !showSuccess)
   if (Result.isFailure(extraction)) return yield* extraction.failure
   if (showSuccess) {
     const display = yield* Display.stdout

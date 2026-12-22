@@ -2,7 +2,7 @@ import { type Cause, Data, Runtime } from "effect"
 import type { AiError } from "effect/ai"
 import { CliError } from "effect/cli"
 
-import * as IncompleteAssessmentReason from "../../../Assessment/IncompleteAssessmentReason.ts"
+import { IncompleteAssessmentReason } from "../../../Assessment/index.ts"
 import * as Format from "../../../util/Format.ts"
 
 type EvaluationActivity = "Review" | "Fix" | "Refine"

@@ -1,10 +1,9 @@
 import { Array, Option, Record, Schema as S, Struct } from "effect"
 
-import { isDismissalValid, type PinnedAssessment } from "../Assessment/Assessment.ts"
-import type { Dismissal } from "../Assessment/Dismissal.ts"
+import { type Dismissal, isDismissalValid, type PinnedAssessment } from "../Assessment/index.ts"
 import { PositionRange, Threshold, WorkspacePath } from "../schema/index.ts"
 import { TraitFiles } from "../Trait/index.ts"
-import { DecisionModelFromString } from "../TraitsConfig/ModelConfig.ts"
+import { DecisionModelFromString } from "../TraitsConfig/index.ts"
 import { FileEvaluation } from "./FileEvaluation.ts"
 import { assessment, isDismissible } from "./TraitEvaluation.ts"
 

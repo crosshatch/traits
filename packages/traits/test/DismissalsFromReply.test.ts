@@ -6,9 +6,7 @@ import { CliError } from "effect/cli"
 import * as Allowance from "../Allowance/index.ts"
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
 import { Evaluation } from "../EvaluationResult/Evaluation.ts"
-import * as FindingIdGenerator from "../Report/FindingIdGenerator.ts"
 import * as Report from "../Report/index.ts"
-import { DismissalExtractionErrorReason } from "../Review/DismissalExtractionError.ts"
 import * as Review from "../Review/index.ts"
 import { Money } from "../schema/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
@@ -45,7 +43,7 @@ const findings = Effect.fnUntraced(function* (count: number) {
     },
     S.decodeUnknownEffect(Evaluation)
   )
-  const report = yield* Report.make(evaluation).pipe(Effect.provide(FindingIdGenerator.layer))
+  const report = yield* Report.make(evaluation).pipe(Effect.provide(Report.FindingIdGenerator.layer))
   assert.isDefined(report)
   return Report.indexFindings({ report: { ...report, findings: Array.take(report.findings, count) }, evaluation })
 })
@@ -111,7 +109,7 @@ describe("dismissal extraction", () => {
       )
       assert.deepInclude(error, {
         _tag: "DismissalExtractionError",
-        reason: DismissalExtractionErrorReason.cases.ReplyTooLarge.make({})
+        reason: Review.DismissalExtractionErrorReason.cases.ReplyTooLarge.make({})
       })
     }).pipe(Effect.provide([noExtraction(Money.Usd.make(1)), config]))
   )
@@ -161,7 +159,7 @@ describe("dismissal extraction", () => {
       const accepted = yield* review(reason)
       assert.strictEqual(accepted[0]?.dismissal.value.reason, reason)
       const error = yield* Effect.flip(review("#2 False positive. Same reason as #1."))
-      assert.deepInclude(error, { reason: DismissalExtractionErrorReason.cases.ConflictingIds.make({}) })
+      assert.deepInclude(error, { reason: Review.DismissalExtractionErrorReason.cases.ConflictingIds.make({}) })
       label = "none"
       for (const reply of [
         "#1: This one stays open. The literal may be decoder input.",
@@ -203,7 +201,7 @@ describe("dismissal extraction", () => {
       const ambiguous = yield* Effect.flip(review(1))
       assert.deepInclude(ambiguous, {
         _tag: "DismissalExtractionError",
-        reason: DismissalExtractionErrorReason.cases.AmbiguousEvidence.make({})
+        reason: Review.DismissalExtractionErrorReason.cases.AmbiguousEvidence.make({})
       })
       const uncertain = yield* review(0.5)
       assert.lengthOf(uncertain, 1)

@@ -1,8 +1,8 @@
 import { Record } from "effect"
 import { Decision } from "effect/ai"
 
-import type { PinnedAssessment } from "../Assessment/Assessment.ts"
-import type { Violation } from "../Report/Violation.ts"
+import type { PinnedAssessment } from "../Assessment/index.ts"
+import type { Violation } from "../Report/index.ts"
 
 /** Select evidence from the reply. The model cannot invent an explanation or change the source location. */
 export const make = ({ file: { path }, value }: PinnedAssessment<Violation>, lines: Readonly<Record<string, string>>) =>
