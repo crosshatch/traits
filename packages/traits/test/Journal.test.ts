@@ -5,7 +5,7 @@ import { Digest } from "effect/crypto"
 
 import * as Input from "../Input/index.ts"
 import { Reason } from "../schema/index.ts"
-import * as TraitsJournal from "../TraitsJournal/index.ts"
+import * as Journal from "../Journal/index.ts"
 import * as JsonString from "../util/JsonString.ts"
 import * as TempRepo from "./TempRepo.ts"
 import * as TestDatabase from "./TestDatabase.ts"
@@ -13,12 +13,12 @@ import * as TestDatabase from "./TestDatabase.ts"
 const setup = Effect.fnUntraced(function* () {
   const root = yield* TempRepo.make({})
   const services = yield* Layer.build(
-    TraitsJournal.layerFromFs.pipe(Layer.provide([TempRepo.layer(root), TestDatabase.lockAt(root)]))
+    Journal.layerFromFs.pipe(Layer.provide([TempRepo.layer(root), TestDatabase.lockAt(root)]))
   )
-  const journal = Context.get(services, TraitsJournal.TraitsJournal)
+  const journal = Context.get(services, Journal.Journal)
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const file = path.join(root, TraitsJournal.filename)
+  const file = path.join(root, Journal.filename)
   return { journal, read: fs.readFileString(file), write: (text: string) => fs.writeFileString(file, text) }
 })
 
@@ -27,9 +27,9 @@ const document = (name: string, purpose = "Explain.") => ({
   content: `---\nname: ${name}\npurpose: ${purpose}\n---\n`
 })
 
-layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("TraitsJournal", (it) => {
+layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Journal", (it) => {
   it("requires nonblank evolution reasons of at most 2,000 characters", () => {
-    const valid = S.is(TraitsJournal.Evolution(Input.FilePin))
+    const valid = S.is(Journal.Evolution(Input.FilePin))
     const entry = { before: [], after: [] }
     assert.isTrue(valid({ ...entry, reason: String.repeat("x", 2_000) }))
     assert.isFalse(valid({ ...entry, reason: String.repeat("x", 2_001) }))
@@ -51,7 +51,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("TraitsJournal"
         { concurrency: "unbounded" }
       )
       const lineage = yield* journal.read
-      assert.isTrue(pipe(lineage, S.is(TraitsJournal.Lineage)))
+      assert.isTrue(pipe(lineage, S.is(Journal.Lineage)))
       assert.deepEqual(
         pipe(
           Array.fromIterable(lineage.evolutions.values()),
@@ -90,17 +90,17 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("TraitsJournal"
       const middle = [left.path, right.path]
       for (const order of [forward, lineage]) {
         assert.deepEqual(
-          Array.map(TraitsJournal.parents(order, end), (pin) => pin.path),
+          Array.map(Journal.parents(order, end), (pin) => pin.path),
           middle
         )
         assert.deepEqual(
-          Array.map(TraitsJournal.children(order, start), (pin) => pin.path),
+          Array.map(Journal.children(order, start), (pin) => pin.path),
           middle
         )
       }
-      assert.deepEqual(TraitsJournal.parents(lineage, start), [])
-      assert.deepEqual(TraitsJournal.children(lineage, end), [])
-      assert.deepEqual(TraitsJournal.parents(lineage, { ...end, path: start.path }), [])
+      assert.deepEqual(Journal.parents(lineage, start), [])
+      assert.deepEqual(Journal.children(lineage, end), [])
+      assert.deepEqual(Journal.parents(lineage, { ...end, path: start.path }), [])
     })
   )
 
@@ -119,7 +119,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("TraitsJournal"
       const lineage = yield* journal.read
       const pin = yield* Input.pin(original)
       assert.deepEqual(
-        Array.map(TraitsJournal.children(lineage, pin), (child) => child.digest),
+        Array.map(Journal.children(lineage, pin), (child) => child.digest),
         expected
       )
     })
@@ -136,7 +136,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("TraitsJournal"
       const lines = pipe(text, String.trim, String.split("\n"))
       const entries = yield* Effect.forEach(
         lines,
-        (line) => pipe(line, JsonString.decode(TraitsJournal.TraitsJournalEntry)),
+        (line) => pipe(line, JsonString.decode(Journal.JournalEntry)),
         { concurrency: 1 }
       )
       assert.deepEqual(
@@ -149,8 +149,8 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("TraitsJournal"
       assert.strictEqual(evolutions.size, 2)
       const pin = yield* Input.pin(original)
       const other = yield* Input.pin(renamed)
-      assert.deepEqual(TraitsJournal.parents(lineage, pin), [other])
-      assert.deepEqual(TraitsJournal.children(lineage, pin), [other])
+      assert.deepEqual(Journal.parents(lineage, pin), [other])
+      assert.deepEqual(Journal.children(lineage, pin), [other])
       assert.deepEqual(
         Array.map(Array.fromIterable(evolutions.values()), ({ reason }) => reason),
         ["Rename.", "Restore."]
@@ -169,7 +169,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("TraitsJournal"
       const failure = Effect.fnUntraced(function* (broken: string) {
         yield* write(broken)
         const error = yield* Effect.flip(journal.read)
-        assert.instanceOf(error, TraitsJournal.JournalIntegrityError)
+        assert.instanceOf(error, Journal.JournalIntegrityError)
         return error
       })
       const incomplete = yield* failure(String.trim(text))
@@ -180,7 +180,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("TraitsJournal"
       const file = yield* Input.pin(item)
       assert.deepEqual(
         version.reason,
-        TraitsJournal.JournalIntegrityErrorReason.cases.TraitDigestMismatch.make({
+        Journal.JournalIntegrityErrorReason.cases.TraitDigestMismatch.make({
           path: item.path,
           expected: file.digest,
           actual: changed.digest
@@ -197,7 +197,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("TraitsJournal"
       const missing = yield* failure(pipe(text, String.split("\n"), Array.drop(1), Array.join("\n")))
       assert.deepEqual(
         missing.reason,
-        TraitsJournal.JournalIntegrityErrorReason.cases.MissingVersion.make({
+        Journal.JournalIntegrityErrorReason.cases.MissingVersion.make({
           pin: file
         })
       )
@@ -214,9 +214,9 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("TraitsJournal"
       const lineage = yield* journal.read
       const before = yield* Input.pin(original)
       const after = yield* Input.pin(moved)
-      assert.deepEqual(TraitsJournal.children(lineage, before), [after])
-      assert.deepEqual(TraitsJournal.parents(lineage, after), [before])
-      assert.deepEqual(TraitsJournal.children(lineage, after), [])
+      assert.deepEqual(Journal.children(lineage, before), [after])
+      assert.deepEqual(Journal.parents(lineage, after), [before])
+      assert.deepEqual(Journal.children(lineage, after), [])
     })
   )
 })

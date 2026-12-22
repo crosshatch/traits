@@ -33,6 +33,7 @@ import * as Database from "../Database/index.ts"
 import { Evaluation } from "../EvaluationResult/Evaluation.ts"
 import { derive, InvalidProposalError } from "../Evolution/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
+import * as Journal from "../Journal/index.ts"
 import * as AllowancePrompts from "../Mcp/AllowancePrompts.ts"
 import * as Elicitation from "../Mcp/Elicitation.ts"
 import * as TraitAdoption from "../Mcp/Elicitations/TraitAdoption.ts"
@@ -45,7 +46,6 @@ import * as Findings from "../Review/Findings.ts"
 import { Digest, Reason, TokenCount, Money } from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import { TraitDraft } from "../Trait/index.ts"
-import * as TraitsJournal from "../TraitsJournal/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 import * as UpdateNotice from "../UpdateNotice.ts"
 import * as JsonString from "../util/JsonString.ts"
@@ -87,7 +87,7 @@ const setup = Effect.fnUntraced(function* (
       Layer.succeed(UpdateNotice.UpdateNotice, Option.none()),
       http,
       ConfigProvider.layer(ConfigProvider.fromUnknown({ OPENAI_API_KEY: "key" })),
-      Layer.mergeAll(AssessmentStore.layer, TraitsJournal.layerFromFs, AllowanceStore.layer).pipe(
+      Layer.mergeAll(AssessmentStore.layer, Journal.layerFromFs, AllowanceStore.layer).pipe(
         Layer.provideMerge(ProjectLock.layer),
         Layer.provideMerge(TraitsSession.layer),
         Layer.provideMerge(Database.layer)
@@ -98,7 +98,7 @@ const setup = Effect.fnUntraced(function* (
     protocols: [McpProtocol.v2025_11_25]
   }).pipe(Effect.provide(services))
 
-  return { fs, path, root, services, client, journal: Context.get(services, TraitsJournal.TraitsJournal) }
+  return { fs, path, root, services, client, journal: Context.get(services, Journal.Journal) }
 })
 
 const promptSession = AllowancePrompts.AllowancePrompts.pipe(Effect.provide(AllowancePrompts.layer))
@@ -740,7 +740,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const { fs, path, root, client, journal: store } = yield* setup()
       yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
       yield* commit(root)
-      const journal = path.join(root, TraitsJournal.filename)
+      const journal = path.join(root, Journal.filename)
       const split = yield* client.callTool({
         name: "evolve",
         arguments: {
@@ -791,8 +791,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual(entries[1]?.before, Array.reverse(entries[0]!.after))
       yield* commit(root)
       const decoded = yield* store.read
-      assert.deepEqual(TraitsJournal.parents(decoded, entries[1]!.after[0]!), entries[0]!.after)
-      assert.deepEqual(TraitsJournal.children(decoded, entries[0]!.before[0]!), entries[0]!.after)
+      assert.deepEqual(Journal.parents(decoded, entries[1]!.after[0]!), entries[0]!.after)
+      assert.deepEqual(Journal.children(decoded, entries[0]!.before[0]!), entries[0]!.after)
       const removed = yield* client.callTool({
         name: "evolve",
         arguments: { before: ["traits/combined.md"], after: [], reason: "Remove obsolete check." }
@@ -838,8 +838,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual(entries[2]?.before, entries[1]?.after)
       assert.deepEqual(entries[1]?.before, entries[0]?.after)
       assert.include(HashMap.getUnsafe(versions, entries[2]!.before[0]!), "Third.")
-      assert.deepEqual(TraitsJournal.parents(lineage, entries[2]!.after[0]!), entries[2]!.before)
-      assert.deepEqual(TraitsJournal.children(lineage, entries[0]!.before[0]!), entries[0]!.after)
+      assert.deepEqual(Journal.parents(lineage, entries[2]!.after[0]!), entries[2]!.before)
+      assert.deepEqual(Journal.children(lineage, entries[0]!.before[0]!), entries[0]!.after)
       assert.deepEqual(
         Array.map(entries, ({ reason }) => reason),
         ["Second.", "Third.", "Fourth."]

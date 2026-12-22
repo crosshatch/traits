@@ -3,10 +3,10 @@ import { ChildProcess } from "effect/process"
 
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as Input from "../Input/index.ts"
+import { Journal } from "../Journal/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
 import { GitCommitHash, isTraitFilePath, Reason, WorkspacePath } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
-import { TraitsJournal } from "../TraitsJournal/index.ts"
 import * as AtomicFile from "../util/AtomicFile.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
@@ -167,7 +167,7 @@ export const evolve = Effect.fn("Evolution.evolve")(
       after: Array.map(replacements, ({ file, content }) => ({ path: file, content })),
       reason
     }
-    const journal = yield* TraitsJournal
+    const journal = yield* Journal
     return journal.append(change).pipe(Effect.as({ before, after: Array.map(replacements, ({ file }) => file) }))
   },
   (prepare) => Effect.uninterruptibleMask((restore) => restore(prepare).pipe(Effect.flatten, Effect.scoped)),

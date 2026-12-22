@@ -6,14 +6,14 @@ import { ChildProcessSpawner } from "effect/process"
 import { DatabaseError } from "../Database/index.ts"
 import * as Evolution from "../Evolution/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
+import { JournalIntegrityError, Journal } from "../Journal/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
 import { FileAccessError, ProcessError, WorkspacePath } from "../schema/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
-import { JournalIntegrityError, TraitsJournal } from "../TraitsJournal/index.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
 
 export const dependencies = [
-  TraitsJournal,
+  Journal,
   ProjectLock.ProjectLock,
   GitRoot,
   Digest.Digest,

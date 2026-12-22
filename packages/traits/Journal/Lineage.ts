@@ -3,8 +3,8 @@ import { Array, Effect, Equal, HashMap, HashSet, Option, Order, pipe, Schema as 
 import { Digest, FilePin } from "../schema/index.ts"
 import * as JsonString from "../util/JsonString.ts"
 import { RecordedEvolution } from "./Evolution.ts"
+import { JournalEntry } from "./JournalEntry.ts"
 import { JournalIntegrityError, JournalIntegrityErrorReason } from "./JournalIntegrityError.ts"
-import { TraitsJournalEntry } from "./TraitsJournalEntry.ts"
 
 // Share each evolution's pin arrays across its inputs and outputs, avoiding a cross product for many-to-many edits.
 export type AdjacencyIndex = typeof AdjacencyIndex.Type
@@ -28,7 +28,7 @@ export const fromString = Effect.fn("Lineage.fromString")(function* (text: strin
   if (!String.endsWith(text, "\n"))
     return yield* JournalIntegrityError.make({ reason: JournalIntegrityErrorReason.cases.IncompleteEntry.make({}) })
   for (const record of pipe(text, String.slice(0, -1), String.split("\n"))) {
-    const entry = yield* pipe(record, JsonString.decode(TraitsJournalEntry))
+    const entry = yield* pipe(record, JsonString.decode(JournalEntry))
     if (entry._tag === "Version") {
       const { file, content } = entry
       const actual = yield* FilePin.pin({ path: file.path, content })

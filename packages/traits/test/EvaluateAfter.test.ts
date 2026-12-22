@@ -33,13 +33,13 @@ import { printReport } from "../Cli/commands/evaluate/printReport.ts"
 import { Verbose } from "../Cli/Flags.ts"
 import { Evaluation } from "../EvaluationResult/Evaluation.ts"
 import * as Evolution from "../Evolution/index.ts"
+import * as Journal from "../Journal/index.ts"
 import * as FindingIdGenerator from "../Report/FindingIdGenerator.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
 import { Threshold, Digest, Reason, Money } from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as Trait from "../Trait/index.ts"
-import * as TraitsJournal from "../TraitsJournal/index.ts"
 import * as JsonString from "../util/JsonString.ts"
 import * as Registry from "./Registry.ts"
 import * as TempAllowance from "./TempAllowance.ts"
@@ -833,7 +833,7 @@ describe("evaluate --after", () => {
             })
           ),
           Effect.provide(
-            TraitsJournal.layerFromFs.pipe(Layer.provideMerge([TestDatabase.lockAt(root), TempRepo.layer(root)]))
+            Journal.layerFromFs.pipe(Layer.provideMerge([TestDatabase.lockAt(root), TempRepo.layer(root)]))
           ),
           Effect.flip
         )
@@ -943,9 +943,7 @@ describe("evaluate --after", () => {
           Agent.Agent,
           TestAgent.make(() => cause)
         ),
-        Effect.provide(
-          TraitsJournal.layerFromFs.pipe(Layer.provideMerge([TestDatabase.lockAt(root), TempRepo.layer(root)]))
-        )
+        Effect.provide(Journal.layerFromFs.pipe(Layer.provideMerge([TestDatabase.lockAt(root), TempRepo.layer(root)])))
       )
       for (const [error, activity, description] of [
         [review, "Review", "reviewing violations"],

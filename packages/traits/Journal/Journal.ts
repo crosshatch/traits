@@ -9,13 +9,13 @@ import { Digest, type FileAccessError } from "../schema/index.ts"
 import * as ContextUtil from "../util/ContextUtil.ts"
 import * as JsonString from "../util/JsonString.ts"
 import { type Evolution, RecordedEvolution } from "./Evolution.ts"
+import { JournalEntry } from "./JournalEntry.ts"
 import type { JournalIntegrityError } from "./JournalIntegrityError.ts"
 import * as Lineage from "./Lineage.ts"
-import { TraitsJournalEntry } from "./TraitsJournalEntry.ts"
 
 export const filename = "traits.journal"
 
-const appendEvolution = Effect.fn("TraitsJournal.appendEvolution")(function* (
+const appendEvolution = Effect.fn("Journal.appendEvolution")(function* (
   current: string,
   change: Evolution<Input.Input>
 ) {
@@ -27,8 +27,8 @@ const appendEvolution = Effect.fn("TraitsJournal.appendEvolution")(function* (
     if (HashMap.has(versions, file)) return file
     versions = HashMap.set(versions, file, input.content)
     const record = yield* pipe(
-      TraitsJournalEntry.cases.Version.make({ file, content: input.content }),
-      JsonString.encodeCompact(TraitsJournalEntry)
+      JournalEntry.cases.Version.make({ file, content: input.content }),
+      JsonString.encodeCompact(JournalEntry)
     )
     records.push(record)
     return file
@@ -40,22 +40,22 @@ const appendEvolution = Effect.fn("TraitsJournal.appendEvolution")(function* (
   const id = yield* pipe(evolution, Digest.fromJson(RecordedEvolution))
   if (lineage.evolutions.has(id)) return current
   const record = yield* pipe(
-    TraitsJournalEntry.cases.Evolution.make({ id, evolution }),
-    JsonString.encodeCompact(TraitsJournalEntry)
+    JournalEntry.cases.Evolution.make({ id, evolution }),
+    JsonString.encodeCompact(JournalEntry)
   )
   records.push(record)
   return `${current}${Array.join(records, "\n")}\n`
 })
 
-export class TraitsJournal extends Context.Service<
-  TraitsJournal,
+export class Journal extends Context.Service<
+  Journal,
   {
     readonly read: Effect.Effect<Lineage.Lineage, FileAccessError | JournalIntegrityError>
     readonly append: (
       change: Evolution<Input.Input>
     ) => Effect.Effect<void, FileAccessError | JournalIntegrityError | Database.DatabaseError>
   }
->()("traits/TraitsJournal/TraitsJournal") {}
+>()("traits/Journal/Journal") {}
 
 export const layerFromFs = Effect.gen(function* () {
   const { root } = yield* GitRoot
@@ -71,13 +71,13 @@ export const layerFromFs = Effect.gen(function* () {
     Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed("")),
     Effect.flatMap(Lineage.fromString),
     Effect.provide(context),
-    Effect.withSpan("TraitsJournal.read")
+    Effect.withSpan("Journal.read")
   )
-  const append = Effect.fn("TraitsJournal.append")(function* (change: Evolution<Input.Input>) {
+  const append = Effect.fn("Journal.append")(function* (change: Evolution<Input.Input>) {
     yield* pipe(
       (current: string | undefined) => appendEvolution(current ?? "", change),
       ProjectLock.updateFile(root, filename)
     )
   }, Effect.provide(context))
   return { read, append }
-}).pipe(Layer.effect(TraitsJournal))
+}).pipe(Layer.effect(Journal))

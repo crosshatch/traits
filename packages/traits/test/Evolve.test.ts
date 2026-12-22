@@ -4,8 +4,8 @@ import { Context, Deferred, Effect, Exit, Fiber, FileSystem, Layer, Path } from 
 import { Digest } from "effect/crypto"
 
 import { evolve } from "../Evolution/index.ts"
+import * as Journal from "../Journal/index.ts"
 import { Reason } from "../schema/index.ts"
-import * as TraitsJournal from "../TraitsJournal/index.ts"
 import * as TempRepo from "./TempRepo.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 
@@ -16,9 +16,9 @@ const removal = { before: [file], after: [], reason: Reason.make("Remove example
 const setup = Effect.fnUntraced(function* () {
   const root = yield* TempRepo.make({ [file]: original })
   const services = yield* Layer.build(
-    TraitsJournal.layerFromFs.pipe(Layer.provideMerge(Layer.merge(TempRepo.layer(root), TestDatabase.lockAt(root))))
+    Journal.layerFromFs.pipe(Layer.provideMerge(Layer.merge(TempRepo.layer(root), TestDatabase.lockAt(root))))
   )
-  const journal = Context.get(services, TraitsJournal.TraitsJournal)
+  const journal = Context.get(services, Journal.Journal)
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const reached = yield* Deferred.make<void>()
@@ -72,7 +72,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Evolution.evol
     Effect.gen(function* () {
       const { services, journal, fs, target, pause, cancel } = yield* setup()
       const fiber = yield* evolve(removal).pipe(
-        Effect.provideService(TraitsJournal.TraitsJournal, {
+        Effect.provideService(Journal.Journal, {
           ...journal,
           append: (change) => journal.append(change).pipe(Effect.andThen(pause))
         }),
