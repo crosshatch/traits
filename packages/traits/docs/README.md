@@ -252,17 +252,18 @@ the latter warrants a proposal.
 Routine and uncertain interactions return `{}`. An unanswered decision returns
 `{ "skipped": "unanswered" }`. When the model selects derivation with at least
 65% confidence, `reflect` runs the configured agent with read access to draft
-one trait. Agent usage is billed separately from the decision model allowance. A
-missing agent or an invalid reply produces a tool error before any proposal is
-shown.
+one trait per distinct practice, up to four. Agent usage is billed separately
+from the decision model allowance. A missing agent or an invalid reply produces
+a tool error before any proposal is shown.
 
 The drafting agent receives the summary, schema, collection choices and drafting
 instructions. It can read the repository. Traits does not send the conversation.
-The agent drafts one minimal, self-contained trait at the scope supported by the
-feedback. A review location is usually an example. A request to use a
-pattern-matching API on a switch in a server module can also guide similar
-branching in a parser. If the reviewer specifies “only in server handlers,” keep
-that restriction. An explicitly one-off edit does not establish a convention.
+The agent drafts one minimal, self-contained trait for each distinct practice at
+the scope supported by the feedback. Most feedback yields one. A review location
+is usually an example. A request to use a pattern-matching API on a switch in a
+server module can also guide similar branching in a parser. If the reviewer
+specifies “only in server handlers,” keep that restriction. An explicitly
+one-off edit does not establish a convention.
 
 ```json
 {
@@ -274,24 +275,28 @@ that restriction. An explicitly one-off edit does not establish a convention.
 }
 ```
 
-`reflect` returns a validated draft to the calling agent. Before asking you, the
-agent checks the draft against the conversation, corrects scope and exceptions,
-and drops unsupported suggestions. It passes the complete reviewed draft to
-`proposeTrait`, which requests approval without running another model or writing
-files. Check **Adopt this trait** and submit to approve it. The client then
-passes the approved evolution unchanged to `evolve` and calls `evaluate` when
-available. Declining, cancelling or leaving the box unchecked ends the proposal.
-If the form fails, the client reports the failure and stops.
+`reflect` returns the validated drafts to the calling agent. Before asking you,
+the agent checks each draft against the conversation, corrects scope and
+exceptions, and drops unsupported suggestions. It passes every complete reviewed
+draft to `proposeTraits` in one call, including drafts left pending by earlier
+messages. `proposeTraits` requests approval for up to four traits at once
+without running another model or writing files. The form has one checkbox per
+trait. Check the traits to adopt and submit. The client then passes each
+approved evolution unchanged to its own `evolve` call, so every trait keeps its
+own reason, and calls `evaluate` when available. Unchecked traits are dropped.
+Declining, cancelling or leaving every box unchecked ends the proposal. If the
+form fails, the client reports the failure and stops.
 
 By default (`"elicitation": "auto"`), Traits uses MCP forms for adoption and
 allowances when supported. Otherwise it asks the agent to use its interactive
-question UI or ask in chat. Set `"elicitation": "client"` in `traits.json` to
-always use the agent, including when a harness silently answers forms. The agent
-must get explicit approval before calling `evolve`. Derivation does not resolve
-overlap with existing traits or change files.
+question UI or ask in chat, with one Adopt or Skip question per trait. Set
+`"elicitation": "client"` in `traits.json` to always use the agent, including
+when a harness silently answers forms. The agent must get explicit approval
+before calling `evolve`. Derivation does not resolve overlap with existing
+traits or change files.
 
 The server lists `reflect` only in funded parent sessions. A parent can still
-use `proposeTrait` if screening used up the allowance. Child agents cannot call
+use `proposeTraits` if screening used up the allowance. Child agents cannot call
 either tool. Declining an allowance prompt also hides `evaluate` across
 worktrees and restarts. Ask your agent to resume Traits using `setAllowance`.
 The server watches the shared SQLite file and schedules a wake-up when expiring

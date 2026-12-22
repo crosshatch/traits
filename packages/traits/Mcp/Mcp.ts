@@ -10,7 +10,7 @@ import * as Dismiss from "./Dismiss.ts"
 import * as Evaluate from "./Evaluate.ts"
 import * as Evolve from "./Evolve.ts"
 import * as Inspect from "./Inspect.ts"
-import * as ProposeTrait from "./ProposeTrait.ts"
+import * as ProposeTraits from "./ProposeTraits.ts"
 import * as Reflect from "./Reflect.ts"
 import * as SetAllowance from "./SetAllowance.ts"
 import { toolVisibility } from "./toolVisibility.ts"
@@ -21,7 +21,7 @@ const toolkit = Toolkit.merge(
   Dismiss.toolkit,
   Evolve.toolkit,
   Reflect.toolkit,
-  ProposeTrait.toolkit,
+  ProposeTraits.toolkit,
   SetAllowance.toolkit
 )
 
@@ -60,7 +60,7 @@ export const layer = toolkit.pipe(
           state: availability,
           rules: {
             evaluate: (state) => state !== "paused",
-            proposeTrait: () => !inherited,
+            proposeTraits: () => !inherited,
             reflect: (state) => !inherited && state === "active"
           },
           changes
@@ -76,7 +76,7 @@ export const layer = toolkit.pipe(
       Dismiss.layer,
       Evolve.layer,
       Reflect.layer,
-      ProposeTrait.layer,
+      ProposeTraits.layer,
       SetAllowance.layer
     ).pipe(Layer.provide(Findings.layer))
   ),

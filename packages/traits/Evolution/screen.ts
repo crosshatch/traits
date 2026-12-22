@@ -7,9 +7,9 @@ import { TelemetryConstants } from "../Telemetry/index.ts"
 
 export type ScreenInput = typeof ScreenInput.Type
 export const ScreenInput = S.Struct({
-  insight: S.String.check(Checks.isNonBlankPattern, S.isMaxLength(1000)).annotateKey({
+  insight: S.String.check(Checks.isNonBlankPattern, S.isMaxLength(4_000)).annotateKey({
     description:
-      "A brief summary of the user's feedback, including any suggested practice, the alternative it replaces, and the user's stated rationale, scope and exceptions."
+      "A summary of the user's feedback covering every distinct practice it suggests, each with the alternative it replaces, the code or situation that prompted it, and the user's stated rationale, scope and exceptions. One short sentence for a routine message."
   })
 })
 

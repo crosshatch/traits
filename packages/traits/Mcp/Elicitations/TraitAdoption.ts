@@ -1,28 +1,31 @@
-import { Array, Effect, FileSystem, Path, Predicate, Schema as S } from "effect"
+import { Array, Effect, FileSystem, Path, Predicate, Record, Schema as S } from "effect"
 
 import * as Evolution from "../../Evolution/index.ts"
 import { GitRoot } from "../../Git/GitRoot.ts"
 import type { TraitDraft } from "../../Trait/index.ts"
 import * as Elicitation from "../Elicitation.ts"
 
-const approved = "Call evolve with the exact evolution, then evaluate if available."
+const save = "Call evolve separately with each exact evolution, then evaluate once if available."
 
-export type TraitAdoptionOutcome = typeof TraitAdoptionOutcome.Type
-export const TraitAdoptionOutcome = S.TaggedUnion({
-  Approved: { evolution: Evolution.EvolveInput, instructions: S.String },
-  Review: { evolution: Evolution.EvolveInput, prompt: Elicitation.Prompt, instructions: S.String },
-  Dismissed: { instructions: S.String },
-  Failed: { instructions: S.String }
+export type TraitAdoptionStatus = typeof TraitAdoptionStatus.Type
+export const TraitAdoptionStatus = S.TaggedUnion({
+  Approved: { evolutions: S.Array(Evolution.EvolveInput) },
+  Review: { proposals: S.Array(S.Struct({ prompt: Elicitation.Prompt, evolution: Evolution.EvolveInput })) },
+  Dismissed: {},
+  Failed: {}
 })
 
-export const propose = Effect.fn("TraitAdoption.propose")(function* (candidate: TraitDraft) {
+export type TraitAdoptionOutcome = typeof TraitAdoptionOutcome.Type
+export const TraitAdoptionOutcome = S.Struct({ status: TraitAdoptionStatus, instructions: S.String })
+
+const describe = Effect.fn("TraitAdoption.describe")(function* (candidate: TraitDraft) {
   const { root } = yield* GitRoot
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const found = yield* fs.exists(path.join(root, candidate.directory)).pipe(Effect.orElseSucceed(() => false))
   const destination =
     candidate.directory === "." ? "repository root" : `${candidate.directory}/${found ? "" : " (create)"}`
-  const message = Array.join(
+  return Array.join(
     Array.filter(
       [
         `Adopt the trait “${candidate.name}”?`,
@@ -36,27 +39,59 @@ export const propose = Effect.fn("TraitAdoption.propose")(function* (candidate: 
     ),
     "\n\n"
   )
+})
+
+export const propose = Effect.fn("TraitAdoption.propose")(function* (candidates: Evolution.TraitDrafts) {
+  const proposals = yield* Effect.forEach(
+    candidates,
+    Effect.fnUntraced(function* (candidate) {
+      const question = yield* describe(candidate)
+      const evolution = { before: [], after: [candidate], reason: candidate.purpose }
+      const key = candidate.directory === "." ? candidate.name : `${candidate.directory}/${candidate.name}`
+      return { key, question, evolution }
+    }),
+    { concurrency: 1 }
+  )
   const result = yield* Elicitation.make({
-    message,
-    schema: S.Struct({ adopt: S.Boolean.annotate({ title: "Adopt this trait", default: false }) }),
+    message: Array.join(
+      Array.map(proposals, ({ question }) => question),
+      "\n\n---\n\n"
+    ),
+    schema: S.Struct(
+      Record.fromIterableWith(proposals, ({ key }) => [
+        key,
+        S.Boolean.annotate({ title: `Adopt ${key}`, default: false })
+      ])
+    ),
     options: [
-      { label: "Adopt", next: approved },
-      { label: "Skip", next: "Stop. Do not call evolve or ask again." }
-    ]
+      { label: "Adopt", next: "Call evolve with this proposal's exact evolution." },
+      { label: "Skip", next: "Do not call evolve for this proposal or ask about it again." }
+    ],
+    instructions: `Ask about every proposal, each as its own question, together in one dialog when your UI accepts several questions. Once all are answered, ${save}`
   }).pipe(Effect.catchTags({ ElicitationDeclined: () => Effect.undefined }))
   if (result === undefined)
-    return TraitAdoptionOutcome.cases.Failed.make({
+    return TraitAdoptionOutcome.make({
+      status: TraitAdoptionStatus.cases.Failed.make({}),
       instructions: "Report that the approval form failed. Do not call evolve."
     })
-  if (result.action !== "client" && (result.action !== "accept" || !result.content.adopt))
-    return TraitAdoptionOutcome.cases.Dismissed.make({ instructions: "Stop. Do not ask again or call evolve." })
-  const evolution = { before: [], after: [candidate], reason: candidate.purpose }
-  if (result.action === "client") {
-    const { prompt, instructions } = result
-    return TraitAdoptionOutcome.cases.Review.make({ evolution, prompt, instructions })
-  }
-  return TraitAdoptionOutcome.cases.Approved.make({
-    evolution,
-    instructions: `The user approved this trait. ${approved}`
+  if (result.action === "client")
+    return TraitAdoptionOutcome.make({
+      status: TraitAdoptionStatus.cases.Review.make({
+        proposals: Array.map(proposals, ({ question, evolution }) => ({
+          prompt: { question, options: result.prompt.options },
+          evolution
+        }))
+      }),
+      instructions: result.instructions
+    })
+  const adopted = result.action === "accept" ? Array.filter(proposals, ({ key }) => result.content[key] === true) : []
+  if (!Array.isArrayNonEmpty(adopted))
+    return TraitAdoptionOutcome.make({
+      status: TraitAdoptionStatus.cases.Dismissed.make({}),
+      instructions: "Stop. Do not ask again or call evolve."
+    })
+  return TraitAdoptionOutcome.make({
+    status: TraitAdoptionStatus.cases.Approved.make({ evolutions: Array.map(adopted, ({ evolution }) => evolution) }),
+    instructions: `The user approved only these traits. ${save} Do not ask again about any other proposed trait.`
   })
 })
