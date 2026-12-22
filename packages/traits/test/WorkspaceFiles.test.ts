@@ -2,11 +2,11 @@ import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { Effect, FileSystem, Layer, Number, Path, Ref } from "effect"
 import { Digest as CryptoDigest } from "effect/crypto"
-import { ChildProcessSpawner } from "effect/process"
+import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
-import * as GitRun from "../Git/GitRun.ts"
 import * as Input from "../Input/index.ts"
 import * as Trait from "../Trait/index.ts"
+import * as ProcessUtil from "../util/ProcessUtil.ts"
 import * as WorkspaceFiles from "../WorkspaceFiles.ts"
 import * as TempRepo from "./TempRepo.ts"
 
@@ -78,7 +78,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Workspac
       // Windows forbids tabs in filenames. Exercise Git's tab delimiter on systems that allow them.
       const filename = path.sep === "\\" ? "a b.ts" : "a\tb.ts"
       const root = yield* TempRepo.make({ [filename]: "", "deleted.trait.md": "" })
-      yield* GitRun.run(["-C", root, "add", "--force", "."])
+      yield* ChildProcess.make("git", ["-C", root, "add", "--force", "."]).pipe(ProcessUtil.run, ProcessUtil.checked)
       yield* fs.remove(path.join(root, "deleted.trait.md"))
       const listed = yield* list(root)
       assert.deepEqual(listed, { files: [filename], traitFiles: [] })
@@ -89,14 +89,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Workspac
     Effect.gen(function* () {
       const root = yield* TempRepo.make({ "vendor/traits/example.md": "", "vendor/a.ts": "" })
       // A gitlink is the superproject's index entry for a submodule.
-      yield* GitRun.run([
+      yield* ChildProcess.make("git", [
         "-C",
         root,
         "update-index",
         "--add",
         "--cacheinfo",
         "160000,1111111111111111111111111111111111111111,vendor"
-      ])
+      ]).pipe(ProcessUtil.run, ProcessUtil.checked)
       const listed = yield* list(root)
       assert.deepEqual(listed, { files: [], traitFiles: [] })
       const whitelisted = yield* list(root, { whitelist: ["vendor"] })

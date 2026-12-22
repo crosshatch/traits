@@ -1,8 +1,9 @@
 import { Array, Config, Console, Effect, FileSystem, Option, Path } from "effect"
 import { CliError, Command } from "effect/cli"
-import * as GitRun from "traits/Git/GitRun.ts"
+import { ChildProcess } from "effect/process"
 import { TraitsConfig } from "traits/TraitsConfig/index.ts"
 import * as JsonSchema from "traits/util/JsonSchema.ts"
+import * as ProcessUtil from "traits/util/ProcessUtil.ts"
 import { format } from "vite-plus/fmt"
 
 import config from "../vite.config.ts"
@@ -36,7 +37,7 @@ export const codegen = Command.make("codegen").pipe(
                 ["commit", "-m", "Update traits.schema.json"],
                 ["push", "origin", `HEAD:refs/heads/${pushTo.value}`]
               ],
-              GitRun.run,
+              (args) => ChildProcess.make("git", args).pipe(ProcessUtil.run, ProcessUtil.checked),
               { concurrency: 1, discard: true }
             )
             return yield* CliError.UserError.make({

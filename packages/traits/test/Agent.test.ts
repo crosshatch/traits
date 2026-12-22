@@ -2,47 +2,100 @@ import { stripVTControlCharacters } from "node:util"
 
 import { NodeServices } from "@effect/platform-node"
 import { assert, describe, it } from "@effect/vitest"
-import { Array, Console, Effect, FileSystem, pipe, Runtime, Schema as S, String } from "effect"
+import { Array, Cause, Console, Effect, FileSystem, Layer, pipe, Runtime, Schema as S, String, Tracer } from "effect"
 import { CliError } from "effect/cli"
 
-import * as Agent from "../Agent/Agent.ts"
+import * as Agent from "../Agent/index.ts"
+import { Verbose } from "../Cli/Flags.ts"
+import * as Progress from "../Cli/Progress.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
+import * as TestTracer from "./TestTracer.ts"
 
 const prompt = "Find 'callers'.\n$(echo literal)"
-const run = Effect.fnUntraced(
-  function* (agent: unknown) {
-    const fs = yield* FileSystem.FileSystem
-    const root = yield* fs.makeTempDirectoryScoped()
-    yield* fs.writeFileString(`${root}/marker`, "root")
-    const config = yield* pipe(
-      {
-        models: { decision: "openai/example" },
-        ...(agent === undefined ? {} : { agent })
-      },
-      S.decodeUnknownEffect(TraitsConfig.TraitsConfig)
-    )
-    return yield* Agent.Agent.use((service) => service.run({ permission: "read", prompt })).pipe(
-      Effect.provide(Agent.layer),
-      Effect.provideService(TraitsSession.TraitsSession, { id: "parent-run", inherited: false }),
-      Effect.provideService(GitRoot, { root, main: root }),
-      Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
-      Effect.result
-    )
-  },
-  Effect.scoped,
-  Effect.provide(NodeServices.layer)
-)
+const agentLayer = (agent: unknown) =>
+  Layer.unwrap(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const root = yield* fs.makeTempDirectoryScoped()
+      yield* fs.writeFileString(`${root}/marker`, "root")
+      const config = yield* pipe(
+        {
+          models: { decision: "openai/example" },
+          ...(agent === undefined ? {} : { agent })
+        },
+        S.decodeUnknownEffect(TraitsConfig.TraitsConfig)
+      )
+      return Agent.layer.pipe(
+        Layer.provide([
+          Layer.succeed(TraitsSession.TraitsSession, { id: "parent-run", inherited: false }),
+          Layer.succeed(GitRoot, { root, main: root }),
+          Layer.succeed(TraitsConfig.CurrentTraitsConfig, config)
+        ])
+      )
+    })
+  ).pipe(Layer.provide(NodeServices.layer))
+
+const run = Effect.fnUntraced(function* (agent: unknown, progress?: boolean) {
+  const invoke = Agent.Agent.use((service) => service.run({ permission: "read", prompt }))
+  return yield* Effect.gen(function* () {
+    const service = yield* Agent.Agent
+    const before = yield* service.wasSpawned
+    assert.isFalse(before)
+    const result = yield* Effect.result(progress === true ? invoke.pipe(Progress.checks) : invoke)
+    const spawned = yield* service.wasSpawned
+    return { result, spawned }
+  }).pipe(Effect.provide(agentLayer(agent)))
+})
 
 describe("agent process", () => {
+  it.effect("inherits stderr only for the verbose foreground agent", () =>
+    Effect.gen(function* () {
+      const read = Agent.Agent.use((service) => service.run({ permission: "read", prompt }))
+      const normal = yield* read.pipe(Progress.withAgentProgress, Effect.provideService(Verbose, false))
+      const verbose = yield* read.pipe(Progress.withAgentProgress, Effect.provideService(Verbose, true))
+      const background = yield* read.pipe(Progress.checks, Effect.provideService(Verbose, true))
+      const plain = yield* read
+      assert.strictEqual(normal, "pipe")
+      assert.strictEqual(verbose, "inherit")
+      assert.strictEqual(background, "pipe")
+      assert.strictEqual(plain, "pipe")
+    }).pipe(
+      Effect.provideService(Agent.Agent, {
+        displayName: () => "test",
+        wasSpawned: Effect.succeed(false),
+        run: () => Effect.service(Agent.AgentStderr)
+      })
+    )
+  )
+
+  it.effect("tracks each launch independently of session spending", () => {
+    const { tracer, attributes } = TestTracer.make()
+    return Effect.gen(function* () {
+      const service = yield* Agent.Agent
+      yield* service.run({ permission: "read", prompt })
+      assert.strictEqual(attributes("Agent.run")?.get("traits.agent.spawned"), true)
+      const denied = yield* Effect.flip(service.run({ permission: "edit", prompt }))
+      assert.instanceOf(denied, Agent.AgentError)
+      assert.strictEqual(denied.reason._tag, "NotConfigured")
+      assert.strictEqual(attributes("Agent.run")?.get("traits.agent.spawned"), false)
+      const spawned = yield* service.wasSpawned
+      assert.isTrue(spawned)
+    }).pipe(
+      Effect.provide(agentLayer({ command: process.execPath, args: ["-e", "console.log(1)"] })),
+      Effect.provideService(Tracer.Tracer, tracer)
+    )
+  })
+
   it.effect("passes the current Traits session to the child process", () =>
     Effect.gen(function* () {
-      const result = yield* run({
+      const { result, spawned } = yield* run({
         command: process.execPath,
         args: ["-e", "console.log(process.env.TRAITS_SESSION_ID)"],
         read: []
       })
+      assert.isTrue(spawned)
       assert.strictEqual(result._tag, "Success")
       if (result._tag === "Success") assert.strictEqual(result.success, "parent-run")
     })
@@ -51,7 +104,7 @@ describe("agent process", () => {
   it.effect("reads stdin in the project root and keeps diagnostics out of the reply", () =>
     Effect.gen(function* () {
       const messages: Array<string> = []
-      const result = yield* run({
+      const { result } = yield* run({
         command: process.execPath,
         args: [
           "-e",
@@ -65,7 +118,7 @@ describe("agent process", () => {
           error: (line: string) => messages.push(String.trimStart(stripVTControlCharacters(line)))
         })
       )
-      assert.deepEqual(messages, [`Agent (${process.execPath}) started`, "Agent finished"])
+      assert.isEmpty(messages)
       assert.strictEqual(result._tag, "Success")
       if (result._tag === "Success") assert.strictEqual(result.success, `root read ${prompt}`)
     })
@@ -73,7 +126,7 @@ describe("agent process", () => {
 
   it.effect("substitutes only a standalone prompt argument and closes stdin", () =>
     Effect.gen(function* () {
-      const result = yield* run({
+      const { result } = yield* run({
         command: process.execPath,
         args: [
           "-e",
@@ -90,7 +143,7 @@ describe("agent process", () => {
   it.effect("captures multiline agent replies without interpreting events", () =>
     Effect.gen(function* () {
       const output = '  {"type":"result","result":"unchanged"}\r\nΔ\n'
-      const result = yield* run({
+      const { result } = yield* run({
         command: process.execPath,
         args: ["-e", "process.stdout.write(process.argv[1])", output]
       })
@@ -102,10 +155,13 @@ describe("agent process", () => {
   it.effect("shows only the tail of failed agent diagnostics", () =>
     Effect.gen(function* () {
       const messages: Array<string> = []
-      const result = yield* run({
-        command: process.execPath,
-        args: ["-e", "console.error('omitted' + 'x'.repeat(5000) + 'failure'); process.exitCode = 1"]
-      }).pipe(
+      const { result } = yield* run(
+        {
+          command: process.execPath,
+          args: ["-e", "console.error('omitted' + 'x'.repeat(5000) + 'failure'); process.exitCode = 1"]
+        },
+        true
+      ).pipe(
         Effect.provideService(Console.Console, {
           ...console,
           error: (line: string) => messages.push(line)
@@ -114,6 +170,7 @@ describe("agent process", () => {
       assert.strictEqual(result._tag, "Failure")
       if (result._tag === "Failure") {
         assert.strictEqual(result.failure.message, "Agent exited with code 1.")
+        assert.instanceOf(result.failure, Agent.AgentError)
         const { reason } = result.failure
         assert.strictEqual(reason._tag, "NonZeroExit")
         if (reason._tag === "NonZeroExit") assert.strictEqual(reason.exitCode, 1)
@@ -121,6 +178,19 @@ describe("agent process", () => {
       const output = Array.join(messages, "\n")
       assert.include(output, "failure")
       assert.notInclude(output, "omitted")
+    })
+  )
+
+  it.live("treats an infinite timeout as no deadline", () =>
+    Effect.gen(function* () {
+      const { tracer, attributes } = TestTracer.make()
+      const { result } = yield* run({
+        command: process.execPath,
+        args: ["-e", "console.log('done')"],
+        timeout: "Infinity"
+      }).pipe(Effect.provideService(Tracer.Tracer, tracer))
+      assert.strictEqual(result._tag, "Success")
+      assert.isFalse(attributes("Agent.run")?.has("traits.agent.timeout_ms"))
     })
   )
 
@@ -133,23 +203,34 @@ describe("agent process", () => {
         [{ command: process.execPath, args: ["-e", "console.log('  ')"] }, "EmptyReply"],
         [
           { command: process.execPath, args: ["-e", "setInterval(() => {}, 1000)"], timeout: "100 millis" },
-          "TimedOut"
+          "TimeoutError"
         ]
       ] as const) {
         const messages: Array<string> = []
-        const result = yield* run(config).pipe(
+        const { tracer, attributes } = TestTracer.make()
+        const { result, spawned } = yield* run(config, true).pipe(
+          Effect.provideService(Tracer.Tracer, tracer),
           Effect.provideService(Console.Console, {
             ...console,
             error: (line: string) => messages.push(String.trimStart(stripVTControlCharacters(line)))
           })
         )
+        assert.strictEqual(spawned, expectedReason !== "NotConfigured" && expectedReason !== "ProcessFailed")
+        const agent = attributes("Agent.run")
+        assert.strictEqual(agent?.get("traits.agent.permission"), "read")
+        assert.strictEqual(agent?.get("traits.agent.spawned"), spawned)
+        assert.strictEqual(agent?.get("traits.agent.timeout_ms"), expectedReason === "TimeoutError" ? 100 : undefined)
         assert.deepEqual(messages, config !== undefined ? [`Agent (${config.command}) started`, "Agent finished"] : [])
         assert.strictEqual(result._tag, "Failure")
         if (result._tag === "Failure") {
+          if (Cause.isTimeoutError(result.failure)) {
+            assert.strictEqual(result.failure._tag, expectedReason)
+            assert.include(result.failure.message, "100ms")
+            continue
+          }
           const { reason } = result.failure
           assert.strictEqual(reason._tag, expectedReason)
           if (reason._tag === "ProcessFailed") assert.strictEqual(reason.cause._tag, "PlatformError")
-          if (reason._tag === "TimedOut") assert.strictEqual(reason.cause._tag, "TimeoutError")
           assert.strictEqual(result.failure[Runtime.errorExitCode], 2)
           assert.strictEqual(CliError.getUserMessage(result.failure), result.failure.message)
         }

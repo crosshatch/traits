@@ -3,7 +3,7 @@ import { Plugin, Tool } from "@opencode/plugin/effect"
 import type { ToolHooks } from "@opencode/plugin/effect/tool"
 import { FileDiff } from "@opencode/schema/file-diff"
 import { AbsolutePath } from "@opencode/schema/schema"
-import { Array, type Data, Effect, FileSystem, Match, Option, Path, pipe, Schema as S } from "effect"
+import { Array, type Data, Effect, FileSystem, Match, Option, Path, pipe, Result, Schema as S } from "effect"
 
 /** What a guard has to say about a call it lets through. */
 export interface TraitsReport {
@@ -96,30 +96,30 @@ export const withNotes = (result: Tool.Result, notes: ReadonlyArray<string>): To
   }
 }
 
-/** What checking one written file found. */
-interface FileOutcome {
+interface FileViolation {
   readonly path: string
-  readonly violation?: TraitViolation | undefined
-  readonly context: ReadonlyArray<string>
+  readonly violation: TraitViolation
 }
 
-/** Lists violations by file, asking the model to rewrite. */
-const violationNote = (found: ReadonlyArray<FileOutcome>) =>
-  Array.join(
-    [
-      "Trait violations in the files this call wrote. Rewrite them to fix every violation; the result is checked again.",
-      ...Array.flatMap(found, ({ path, violation }) =>
-        violation === undefined ? [] : [`- ${path}: ${violation.reason}`]
-      )
-    ],
-    "\n"
-  )
+type FileOutcome = Result.Result<ReadonlyArray<string>, FileViolation>
 
-/** The notes checking a call's written files adds to its result: each check's context, then any violations. */
-const fileNotes = (outcomes: ReadonlyArray<FileOutcome>) => [
-  ...Array.flatMap(outcomes, (outcome) => outcome.context),
-  ...(Array.some(outcomes, (outcome) => outcome.violation !== undefined) ? [violationNote(outcomes)] : [])
-]
+/** List the context from successful checks before any violations. */
+const fileNotes = (outcomes: ReadonlyArray<FileOutcome>) => {
+  const [contexts, violations] = Array.separate(outcomes)
+  const notes = Array.flatten(contexts)
+  if (violations.length > 0) {
+    notes.push(
+      Array.join(
+        [
+          "Trait violations in the files this call wrote. Rewrite them to fix every violation; the result is checked again.",
+          ...Array.map(violations, ({ path, violation }) => `- ${path}: ${violation.reason}`)
+        ],
+        "\n"
+      )
+    )
+  }
+  return notes
+}
 
 /**
  * The traits plugin, checking tool calls and the files they write. Each call's result carries what was found for it; a
@@ -165,17 +165,18 @@ export const make = (check: Check) =>
         const shown = path.relative(directory, file) || file
         return fs.readFileString(file).pipe(
           Effect.flatMap((content) => check({ _tag: "Artifact", artifact: { path: file, content } })),
-          Effect.map((report) => ({ path: shown, context: report?.context ?? [] })),
-          Effect.catchTag("TraitViolation", (violation) => Effect.succeed({ path: shown, violation, context: [] })),
+          Effect.map((report) => Result.succeed(report?.context ?? [])),
+          Effect.catchTag("TraitViolation", (violation) => Effect.succeed(Result.fail({ path: shown, violation }))),
           Effect.catchCause((cause) =>
             Effect.logError("Trait check of a written file failed", file, cause).pipe(
-              Effect.as({
-                path: shown,
-                violation: TraitViolation.make({
-                  reason: "The trait check failed to run on this file"
-                }),
-                context: []
-              })
+              Effect.as(
+                Result.fail({
+                  path: shown,
+                  violation: TraitViolation.make({
+                    reason: "The trait check failed to run on this file"
+                  })
+                })
+              )
             )
           )
         )
@@ -206,11 +207,10 @@ export const make = (check: Check) =>
             Effect.catchCause((cause) =>
               Effect.logError("Trait check of written files failed", cause).pipe(
                 Effect.as([
-                  {
+                  Result.fail({
                     path: "(written files)",
-                    violation: TraitViolation.make({ reason: "The trait check failed to run" }),
-                    context: []
-                  }
+                    violation: TraitViolation.make({ reason: "The trait check failed to run" })
+                  })
                 ])
               )
             )

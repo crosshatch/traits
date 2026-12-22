@@ -1,8 +1,9 @@
 import { Effect, FileSystem, Layer, Path, pipe, Record, Schema as S } from "effect"
+import { ChildProcess } from "effect/process"
 
 import { GitRoot } from "../Git/GitRoot.ts"
-import * as GitRun from "../Git/GitRun.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
+import * as ProcessUtil from "../util/ProcessUtil.ts"
 
 export const write = Effect.fnUntraced(function* (root: string, file: string, content: string) {
   const fs = yield* FileSystem.FileSystem
@@ -15,7 +16,7 @@ export const write = Effect.fnUntraced(function* (root: string, file: string, co
 export const make = Effect.fnUntraced(function* (files: Record<string, string>) {
   const fs = yield* FileSystem.FileSystem
   const root = yield* fs.makeTempDirectoryScoped().pipe(Effect.flatMap(fs.realPath))
-  yield* GitRun.run(["-C", root, "init", "--quiet"])
+  yield* ChildProcess.make("git", ["-C", root, "init", "--quiet"]).pipe(ProcessUtil.run, ProcessUtil.checked)
   yield* Effect.forEach(Record.toEntries(files), ([file, content]) => write(root, file, content), {
     concurrency: 1,
     discard: true

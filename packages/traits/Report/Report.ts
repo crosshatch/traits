@@ -2,15 +2,18 @@ import { Array, Effect, pipe, Record, Schema as S, Struct } from "effect"
 
 import * as IncompleteAssessmentReason from "../Assessment/IncompleteAssessmentReason.ts"
 import type { Dismissal, PinnedAssessment } from "../Assessment/index.ts"
-import type { SegmentScores } from "../Assessment/SegmentAssessment.ts"
+import { type SegmentScores, verdict } from "../Assessment/SegmentAssessment.ts"
 import { dismissible, type Evaluation } from "../EvaluationResult/Evaluation.ts"
+import * as TraitEvaluation from "../EvaluationResult/TraitEvaluation.ts"
 import { PositionRangeFromString } from "../schema/PositionRange.ts"
 import { WorkspacePath } from "../schema/WorkspacePath.ts"
 import { TraitGuidance } from "../Trait/index.ts"
 import * as Format from "../util/Format.ts"
 import { IncompleteCheck } from "./FileFindings.ts"
 import * as Finding from "./Finding.ts"
+import { FindingIdGenerator } from "./FindingIdGenerator.ts"
 import { inconclusive } from "./Inconclusive.ts"
+import { Verdict } from "./Verdict.ts"
 import type { FindingId, Violation } from "./Violation.ts"
 
 export type ReportResults = typeof ReportResults.Type
@@ -30,6 +33,52 @@ export const Report = ReportResults.mapFields(
     message: "A report needs at least one finding or unfinished check."
   })
 )
+
+/** Collect every assessed segment, including passes and saved dismissals. */
+export const make = Effect.fnUntraced(function* ({
+  threshold,
+  traits,
+  files: results
+}: Evaluation): Effect.fn.Return<Report | undefined, never, FindingIdGenerator> {
+  const nextId = yield* FindingIdGenerator
+  const findings: Array<Finding.Finding> = []
+  const incomplete: Array<Report["incomplete"][number]> = []
+  const guidance: Record<WorkspacePath, TraitGuidance> = {}
+  for (const [path, file] of Record.toEntries(results)) {
+    if (file.digest === undefined) continue
+    for (const { file: source, content } of traits) {
+      const trait = source.path
+      const outcome = Record.has(file.traits, trait) ? file.traits[trait] : undefined
+      if (outcome === undefined || outcome._tag === "Excluded") {
+        continue
+      }
+      if (outcome._tag === "Incomplete") {
+        incomplete.push({ path, trait, reason: outcome.reason })
+      }
+      const assessment = TraitEvaluation.assessment(outcome)
+      if (assessment === undefined) {
+        continue
+      }
+      const dismissible = TraitEvaluation.isDismissible(outcome, content)
+      for (const segment of assessment.segments) {
+        const { location, scores } = segment
+        const result = verdict(threshold, segment)
+        findings.push({
+          path,
+          trait,
+          threshold,
+          scores,
+          ...(location && { location }),
+          verdict: result._tag === "Violation" ? Verdict.cases.Violation.make({ id: nextId(), dismissible }) : result
+        })
+        if ((result._tag === "Violation" || result._tag === "Inconclusive") && !Record.has(guidance, trait)) {
+          guidance[trait] = TraitGuidance.make(content)
+        }
+      }
+    }
+  }
+  return findings.length === 0 && incomplete.length === 0 ? undefined : { findings, incomplete, guidance }
+})
 
 export const hasInconclusive = (report: Report) =>
   Array.some(report.findings, ({ verdict }) => verdict._tag === "Inconclusive")

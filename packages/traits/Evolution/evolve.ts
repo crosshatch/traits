@@ -1,7 +1,7 @@
 import { Array, Effect, Equal, Exit, FileSystem, Path, pipe, Schema as S, String } from "effect"
+import { ChildProcess } from "effect/process"
 
 import { GitRoot } from "../Git/GitRoot.ts"
-import * as GitRun from "../Git/GitRun.ts"
 import * as Input from "../Input/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
 import { GitCommitHash } from "../schema/GitCommitHash.ts"
@@ -12,11 +12,12 @@ import * as Trait from "../Trait/index.ts"
 import { TraitsJournal } from "../TraitsJournal/index.ts"
 import * as AtomicFile from "../util/AtomicFile.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
+import * as ProcessUtil from "../util/ProcessUtil.ts"
 import * as WorkspaceFiles from "../WorkspaceFiles.ts"
 import { directories, isDestination } from "./TraitDirectory.ts"
 
-export type Evolution = typeof Evolution.Type
-export const Evolution = S.Struct({
+export type EvolveInput = typeof EvolveInput.Type
+export const EvolveInput = S.Struct({
   before: S.Array(WorkspacePath),
   after: S.Array(Trait.TraitReplacement),
   reason: Reason.annotateKey({
@@ -29,9 +30,9 @@ export class EvolutionError extends S.TaggedError<EvolutionError>()("EvolutionEr
 }) {}
 
 /** Replace a set of trait files together. Stage beside each target so links never cross devices. */
-export const evolve = Effect.fn("Traits.evolve")(
-  function* (input: Evolution, expected?: Input.FilePin) {
-    const { before, after, reason } = yield* pipe(input, S.decodeEffect(Evolution, { onExcessProperty: "error" }))
+export const evolve = Effect.fn("Evolution.evolve")(
+  function* (input: EvolveInput, expected?: Input.FilePin) {
+    const { before, after, reason } = yield* pipe(input, S.decodeEffect(EvolveInput, { onExcessProperty: "error" }))
     if (before.length + after.length === 0)
       return yield* EvolutionError.make({ message: "Provide at least one trait." })
     const selected = new Set(before)
@@ -156,7 +157,9 @@ export const evolve = Effect.fn("Traits.evolve")(
       if (!visible.has(file))
         return yield* EvolutionError.make({ message: `Replacement is ignored or excluded: ${file}.` })
     }
-    const head = yield* GitRun.run(["-C", root, "rev-parse", "--revs-only", "HEAD"]).pipe(
+    const head = yield* ChildProcess.make("git", ["-C", root, "rev-parse", "--revs-only", "HEAD"]).pipe(
+      ProcessUtil.run,
+      ProcessUtil.checked,
       Effect.map(String.trim),
       Effect.orElseSucceed(() => "")
     )
@@ -171,5 +174,5 @@ export const evolve = Effect.fn("Traits.evolve")(
     return journal.append(change).pipe(Effect.as({ before, after: Array.map(replacements, ({ file }) => file) }))
   },
   (prepare) => Effect.uninterruptibleMask((restore) => restore(prepare).pipe(Effect.flatten, Effect.scoped)),
-  ProjectLock.withLock("Traits.evolve")
+  ProjectLock.withLock("Evolution.evolve")
 )

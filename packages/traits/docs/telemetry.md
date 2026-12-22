@@ -32,12 +32,15 @@ whether it failed. Beyond that, only the following leaves your machine:
 | `traits.fix.pass`, `traits.violations.before`, `traits.violations.after`                                                                      | Pass number and violation counts before and after verification, when available.                           |
 | `traits.assessments.cached`, `traits.assessments.completed`, `traits.assessments.incomplete`                                                  | File and trait pairs evaluated. Completed includes fully cached pairs.                                    |
 | `traits.agent.name`, `traits.agent.exit_code`                                                                                                 | Built-in preset, `custom` or `unconfigured`, and process exit code when available. Never the command.     |
+| `traits.agent.permission`                                                                                                                     | Access requested for this invocation (`read` or `edit`).                                                  |
+| `traits.agent.spawned`                                                                                                                        | Whether this invocation started a subprocess, even if it later failed or timed out.                       |
+| `traits.agent.timeout_ms`                                                                                                                     | Configured execution time limit in milliseconds, omitted when no limit is set.                            |
 | `traits.dismissals.candidates`, `traits.dismissals.extracted`, `traits.dismissals.accepted`, `traits.dismissals.rejected`                     | Counts of eligible findings, proposed dismissals and their outcomes.                                      |
 | `decisions.count`, `decisions.requests`, `decisions.input_tokens`, `decisions.output_tokens`, `decisions.unpriced_requests`, `decisions.cost` | Collected batch totals for decisions, requests, tokens, requests without prices and reported cost in USD. |
 
 Everything else is removed before a trace is sent: error messages, stack traces,
 log lines, addresses of requests, and every attribute not listed above. So no
-paths, file contents, traits, configuration, prompts, generated text,
+paths, file contents, traits, configuration files, prompts, generated text,
 credentials or environment variables are reported.
 [`TelemetrySerialization.ts`](https://github.com/crosshatch/traits/blob/main/packages/traits/Telemetry/TelemetrySerialization.ts)
 is what decides.

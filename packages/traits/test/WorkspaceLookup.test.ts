@@ -1,11 +1,86 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { Config, ConfigProvider, Effect, FileSystem, Layer, Path, PlatformError } from "effect"
+import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import * as EnvFile from "../Cli/EnvFile.ts"
 import * as GitRoot from "../Git/GitRoot.ts"
+import { ProcessError } from "../schema/ProcessError.ts"
+import * as ProcessUtil from "../util/ProcessUtil.ts"
+import * as TempRepo from "./TempRepo.ts"
+
+const discover = Effect.fn("WorkspaceLookup.discover")(function* (cwd: string) {
+  const path = yield* Path.Path
+  return yield* GitRoot.GitRoot.pipe(
+    Effect.provide(GitRoot.layer),
+    Effect.provideService(Path.Path, { ...path, resolve: (...parts) => path.resolve(cwd, ...parts) })
+  )
+})
 
 layer(NodeServices.layer)("workspace lookup", (it) => {
+  it.effect("distinguishes a main checkout, a linked worktree and a worktree of a bare repository", () =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path
+      const main = yield* TempRepo.make({})
+      const git = (...args: Array<string>) =>
+        ChildProcess.make("git", ["-C", main, ...args]).pipe(ProcessUtil.run, ProcessUtil.checked)
+      const initial = yield* discover(main)
+      assert.deepEqual(initial, { root: main, main })
+      yield* git(
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.org",
+        "commit",
+        "--allow-empty",
+        "-qm",
+        "Initial"
+      )
+      const linked = path.join(main, "linked")
+      yield* git("worktree", "add", "--detach", linked)
+      const checkout = yield* discover(linked)
+      assert.deepEqual(checkout, { root: linked, main })
+      const bare = path.join(main, "bare.git")
+      const standalone = path.join(main, "standalone")
+      yield* git("clone", "--bare", main, bare)
+      yield* git("-C", bare, "worktree", "add", "--detach", standalone)
+      const withoutMain = yield* discover(standalone)
+      assert.deepEqual(withoutMain, { root: standalone, main: undefined })
+    })
+  )
+
+  it.effect("propagates Git and spawn errors and rejects malformed worktree listings", () =>
+    Effect.gen(function* () {
+      const root = yield* TempRepo.make({})
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+      const simulate = (script: string) =>
+        ChildProcessSpawner.make(() => spawner.spawn(ChildProcess.make(process.execPath, ["-e", script])))
+      const failed = yield* discover(root).pipe(
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, simulate("process.exitCode = 7")),
+        Effect.flip
+      )
+      assert.instanceOf(failed, ProcessError)
+      assert.strictEqual(failed.exitCode, 7)
+      const denied = PlatformError.systemError({ _tag: "PermissionDenied", module: "ChildProcess", method: "spawn" })
+      const spawnError = yield* discover(root).pipe(
+        Effect.provideService(
+          ChildProcessSpawner.ChildProcessSpawner,
+          ChildProcessSpawner.make(() => denied)
+        ),
+        Effect.flip
+      )
+      assert.strictEqual(spawnError, denied)
+      const malformed = yield* discover(root).pipe(
+        Effect.provideService(
+          ChildProcessSpawner.ChildProcessSpawner,
+          simulate("process.stdout.write('worktree /tmp')")
+        ),
+        Effect.flip
+      )
+      assert.instanceOf(malformed, GitRoot.InvalidWorktreeList)
+    })
+  )
+
   it.effect("uses the first dotenv file from the current directory, worktree or main checkout as a fallback", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem

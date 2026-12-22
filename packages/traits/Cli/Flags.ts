@@ -1,44 +1,10 @@
-import { flow, Option, Schema as S } from "effect"
+import { flow, Option } from "effect"
 import { Flag, GlobalFlag } from "effect/cli"
 
 import { UnpricedPolicy } from "../Allowance/index.ts"
 import { UsdLimitFromString } from "../schema/Usd.ts"
 
-const optional = flow(Flag.optional, Flag.map(Option.getOrUndefined))
-
-export const after = Flag.Literals("after", ["confirm"]).pipe(
-  Flag.withDescription("Review violations for false positives with read access. Cannot be combined with fix flags."),
-  optional
-)
-
-export const fixViolations = Flag.Boolean("fix-violations").pipe(
-  Flag.withDefault(false),
-  Flag.withDescription("Fix source violations, dismiss false positives and verify the edits.")
-)
-
-export const fixInconclusives = Flag.Boolean("fix-inconclusives").pipe(
-  Flag.withDefault(false),
-  Flag.withDescription("Clarify ambiguous trait wording and re-evaluate, after any violation fixes.")
-)
-
-export const loop = Flag.String("loop").pipe(
-  Flag.withOptionalValue("unlimited"),
-  Flag.withSchema(S.Union([S.Literal("unlimited"), S.NumberFromString.check(S.isInt(), S.isGreaterThan(0))])),
-  Flag.map((limit) => (limit === "unlimited" ? Infinity : limit)),
-  Flag.withMetavar("passes"),
-  Flag.withDescription(
-    "Repeat the selected fixes without a pass limit. Use --loop=N for up to N total passes. Requires --fix-violations or --fix-inconclusives."
-  ),
-  optional
-)
-
-export const base = Flag.String("base").pipe(
-  Flag.withMetavar("ref"),
-  Flag.withDescription(
-    "The branch or commit the work will be merged into, such as main. Check changes since this ref."
-  ),
-  optional
-)
+export const optional = flow(Flag.optional, Flag.map(Option.getOrUndefined))
 
 export const unpriced = Flag.Literals("unpriced", UnpricedPolicy.literals).pipe(
   Flag.withDescription(

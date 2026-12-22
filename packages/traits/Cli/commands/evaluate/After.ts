@@ -1,8 +1,9 @@
 import { Array, Effect, Result } from "effect"
 
-import { Agent } from "../../../Agent/Agent.ts"
+import { Agent } from "../../../Agent/index.ts"
 import * as Evaluation from "../../../Evaluation/index.ts"
 import * as Comparison from "../../../Report/Comparison.ts"
+import * as FindingIdGenerator from "../../../Report/FindingIdGenerator.ts"
 import * as Report from "../../../Report/index.ts"
 import * as Review from "../../../Review/index.ts"
 import { TelemetryConstants } from "../../../Telemetry/index.ts"
@@ -10,7 +11,7 @@ import * as Format from "../../../util/Format.ts"
 import * as Display from "../../Display.ts"
 import { Verbose } from "../../Flags.ts"
 import * as Progress from "../../Progress.ts"
-import { IncompleteEvaluation } from "./IncompleteEvaluation.ts"
+import { IncompleteEvaluation, IncompleteEvaluationReason } from "./IncompleteEvaluation.ts"
 import { printReport } from "./printReport.ts"
 import { printSummary } from "./printSummary.ts"
 
@@ -25,7 +26,6 @@ export const run = Effect.fn("Cli.evaluate.after")(function* (
   const count = mode === "confirm" ? byId.size : violations
   if (count === 0) return { evaluation: before, report }
   const verbose = yield* Verbose
-  const agent = yield* Agent
   const prompt = yield* Review.toPrompt(report, mode)
   const violationCount = Format.pluralize(count, "violation")
   if (mode === "fix") yield* Display.diagnostic(Display.styleStderr("bold", "Source fixes"))
@@ -35,14 +35,22 @@ export const run = Effect.fn("Cli.evaluate.after")(function* (
       : `Running fix agent for ${violationCount} across ${Format.pluralize(files, "file")}…`,
     true
   )
-  const reply = yield* agent.run({
-    permission: mode === "fix" ? "edit" : "read",
-    prompt,
-    verbose
-  })
+  const reply = yield* Agent.use((agent) => agent.run({ permission: mode === "fix" ? "edit" : "read", prompt })).pipe(
+    Progress.withAgentProgress,
+    Effect.catchTag(
+      "TimeoutError",
+      (cause) =>
+        new IncompleteEvaluation({
+          reason: IncompleteEvaluationReason.AgentTimeout({ cause, activity: mode === "fix" ? "Fix" : "Review" })
+        })
+    )
+  )
   yield* Display.endSection
   const extraction = yield* Review.dismissalsFromReply(byId, reply).pipe(
-    Effect.catchTag("AiError", (cause) => new IncompleteEvaluation({ cause })),
+    Effect.catchTag(
+      "AiError",
+      (cause) => new IncompleteEvaluation({ reason: IncompleteEvaluationReason.DismissalExtractionFailed({ cause }) })
+    ),
     Effect.result
   )
   // A failed extraction cannot clear a finding. Still verify edits the agent already made.
@@ -70,7 +78,7 @@ export const run = Effect.fn("Cli.evaluate.after")(function* (
     current,
     Array.map(accepted, (item) => item.dismissal)
   )
-  const after = yield* Report.standalone(evaluation)
+  const after = yield* Report.make(evaluation).pipe(Effect.provide(FindingIdGenerator.layer))
   const comparison = Comparison.make(report, after, new Set(Array.map(accepted, (item) => item.findingId)))
   // Verification can complete even when extraction failed and the pass must abort.
   yield* Effect.annotateCurrentSpan({

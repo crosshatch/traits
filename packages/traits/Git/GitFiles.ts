@@ -1,15 +1,18 @@
 import { Array, Effect, flow, Option, pipe, Result, String } from "effect"
+import { ChildProcess } from "effect/process"
 
+import * as ProcessUtil from "../util/ProcessUtil.ts"
 import { GitRoot } from "./GitRoot.ts"
-import * as GitRun from "./GitRun.ts"
-
-const entries = flow(String.split("\0"), Array.filter(String.isNonEmpty))
 
 /** The root-relative paths of the files Git tracks or would track in the repository, which leaves out the contents of submodules. With gitignore off, the files that .gitignore rules ignore are listed too. */
 export const list = Effect.fn("GitFiles.list")(function* ({ gitignore }: { readonly gitignore: boolean }) {
   const { root } = yield* GitRoot
   const run = (args: ReadonlyArray<string>) =>
-    GitRun.run(["-C", root, "ls-files", "-z", ...args]).pipe(Effect.map(entries))
+    ChildProcess.make("git", ["-C", root, "ls-files", "-z", ...args]).pipe(
+      ProcessUtil.run,
+      ProcessUtil.checked,
+      Effect.map(flow(String.split("\0"), Array.filter(String.isNonEmpty)))
+    )
   const { staged, untracked, deleted } = yield* Effect.all(
     {
       staged: run(["--stage"]),

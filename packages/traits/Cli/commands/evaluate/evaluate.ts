@@ -1,10 +1,10 @@
 import { Effect, Match, Predicate, Result, Runtime, Schema as S } from "effect"
-import { CliError, Command } from "effect/cli"
+import { CliError, Command, Flag } from "effect/cli"
 
 import * as AllowanceStore from "../../../AllowanceStore/index.ts"
 import * as Evaluation from "../../../Evaluation/index.ts"
-import * as Refinement from "../../../Refinement.ts"
 import * as Comparison from "../../../Report/Comparison.ts"
+import * as FindingIdGenerator from "../../../Report/FindingIdGenerator.ts"
 import * as Report from "../../../Report/index.ts"
 import { TelemetryConstants } from "../../../Telemetry/index.ts"
 import * as TraitsNodeServices from "../../../TraitsNodeServices.ts"
@@ -12,20 +12,11 @@ import * as Format from "../../../util/Format.ts"
 import * as AllowanceSetup from "../../AllowanceSetup.ts"
 import * as Display from "../../Display.ts"
 import * as EnvFile from "../../EnvFile.ts"
-import {
-  after,
-  allowance,
-  base,
-  dotenv,
-  fixInconclusives,
-  fixViolations,
-  loop,
-  unpriced,
-  Verbose
-} from "../../Flags.ts"
+import { allowance, dotenv, optional, unpriced, Verbose } from "../../Flags.ts"
 import * as Progress from "../../Progress.ts"
 import * as After from "./After.ts"
-import { IncompleteEvaluation } from "./IncompleteEvaluation.ts"
+import { fixInconclusives } from "./fixInconclusives.ts"
+import { IncompleteEvaluation, IncompleteEvaluationReason } from "./IncompleteEvaluation.ts"
 import { printReport } from "./printReport.ts"
 import { printSpend } from "./printSpend.ts"
 import { printSummary } from "./printSummary.ts"
@@ -44,14 +35,31 @@ export class LoopRequiresFix extends S.TaggedError<LoopRequiresFix>()("LoopRequi
 const sameEvaluation = S.toEquivalence(Evaluation.Evaluation)
 
 export const evaluate = Command.make("evaluate", {
-  after,
+  after: Flag.Literals("after", ["confirm"]).pipe(
+    Flag.withDescription("Review violations for false positives with read access. Cannot be combined with fix flags."),
+    optional
+  ),
   allowance,
   unpriced,
-  base,
   dotenv,
-  fixInconclusives,
-  fixViolations,
-  loop
+  fixInconclusives: Flag.Boolean("fix-inconclusives").pipe(
+    Flag.withDefault(false),
+    Flag.withDescription("Clarify ambiguous trait wording and re-evaluate, after any violation fixes.")
+  ),
+  fixViolations: Flag.Boolean("fix-violations").pipe(
+    Flag.withDefault(false),
+    Flag.withDescription("Fix source violations, dismiss false positives and verify the edits.")
+  ),
+  loop: Flag.String("loop").pipe(
+    Flag.withOptionalValue("unlimited"),
+    Flag.withSchema(S.Union([S.Literal("unlimited"), S.NumberFromString.check(S.isInt(), S.isGreaterThan(0))])),
+    Flag.map((limit) => (limit === "unlimited" ? Infinity : limit)),
+    Flag.withMetavar("passes"),
+    Flag.withDescription(
+      "Repeat the selected fixes without a pass limit. Use --loop=N for up to N total passes. Requires --fix-violations or --fix-inconclusives."
+    ),
+    optional
+  )
 }).pipe(
   Command.withShortDescription("Check files against traits and report violations."),
   Command.withDescription(
@@ -64,7 +72,7 @@ export const evaluate = Command.make("evaluate", {
         let report: Report.Report
         do {
           before = yield* Evaluation.evaluateFromFs().pipe(Progress.checks)
-          const initial = yield* Report.standalone(before)
+          const initial = yield* Report.make(before).pipe(Effect.provide(FindingIdGenerator.layer))
           const { violations } = Report.counts(initial)
           yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsViolationsBefore, violations)
           if (initial === undefined)
@@ -90,7 +98,7 @@ export const evaluate = Command.make("evaluate", {
           let added = 0
           if (args.fixInconclusives && remaining !== undefined && Report.hasInconclusive(remaining)) {
             const previous: Report.Report = remaining
-            const refinement = yield* Effect.result(Refinement.run(previous, verbose))
+            const refinement = yield* Effect.result(fixInconclusives(previous))
             if (Result.isFailure(refinement)) {
               if (!verbose) {
                 yield* printReport(previous)
@@ -101,7 +109,7 @@ export const evaluate = Command.make("evaluate", {
             const revised = refinement.success
             if (revised !== undefined) {
               verified = revised
-              remaining = yield* Report.standalone(revised)
+              remaining = yield* Report.make(revised).pipe(Effect.provide(FindingIdGenerator.layer))
             }
             yield* printReport(remaining)
             yield* printSummary(remaining, summary)
@@ -155,7 +163,10 @@ export const evaluate = Command.make("evaluate", {
               true
             )
           }
-          if (Report.hasIncomplete(remaining)) return yield* new IncompleteEvaluation({})
+          if (Report.hasIncomplete(remaining))
+            return yield* new IncompleteEvaluation({
+              reason: IncompleteEvaluationReason.IncompleteChecks({ count: remaining.incomplete.length })
+            })
           if (Report.hasViolations(remaining)) return yield* ViolationsFound.make({})
           return
         }

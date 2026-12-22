@@ -3,6 +3,7 @@ import type { AiError } from "effect/ai"
 
 import { NonNegativeInt } from "../schema/NonNegativeInt.ts"
 import * as Format from "../util/Format.ts"
+import * as PreludeFailureReason from "./PreludeFailureReason.ts"
 
 /** Operational causes identified locally, without requesting an explanation from the model. */
 export type IncompleteAssessmentReason = typeof IncompleteAssessmentReason.Type
@@ -11,7 +12,7 @@ export const IncompleteAssessmentReason = S.TaggedUnion({
   ModelUnavailable: {},
   ModelTimeout: {},
   InvalidModelResponse: {},
-  PreludeFailed: { message: S.String },
+  PreludeFailed: { reason: PreludeFailureReason.PreludeFailureReason },
   RateLimitError: { retryAfterSeconds: NonNegativeInt.pipe(S.optionalKey) },
   NetworkError: {},
   InternalProviderError: {},
@@ -60,6 +61,7 @@ export const render = (reason: IncompleteAssessmentReason): string =>
       ModelTimeout: () => "The decision model timed out.",
       StructuredOutputError: () => "The decision model's output did not match the requested schema.",
       InvalidOutputError: () => "The decision model returned unusable output.",
-      PreludeFailed: ({ message }) => `The agent could not complete the trait prelude. ${message}`
+      PreludeFailed: ({ reason }) =>
+        `The agent could not complete the trait prelude. ${PreludeFailureReason.render(reason)}`
     })
   )

@@ -8,7 +8,7 @@ import { FetchHttpClient } from "effect/http"
 import * as AllowanceStore from "../AllowanceStore/index.ts"
 import * as Cli from "../Cli/Cli.ts"
 import * as EnvFile from "../Cli/EnvFile.ts"
-import { screen } from "../Evolution/screen.ts"
+import { screen } from "../Evolution/index.ts"
 import * as Preflight from "../Preflight/index.ts"
 
 // Run explicitly with node packages/traits/test/Reflect.live.ts. Uses the configured model and allowance.

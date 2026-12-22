@@ -6,7 +6,7 @@ import * as Database from "../Database/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import { T } from "../Tables/index.ts"
 import * as TestDatabase from "./TestDatabase.ts"
-import { testScores } from "./TestScores.ts"
+import * as TestScores from "./TestScores.ts"
 
 layer(NodeServices.layer)("Database", (it) => {
   it.effect("refuses a traits.sqlite that is a symbolic link, leaving its target alone", () =>
@@ -151,7 +151,7 @@ layer(NodeServices.layer)("Database", (it) => {
         model: "openai/m",
         fileDigest: "f",
         traitDigest: "t",
-        assessment: { segments: [{ scores: testScores(1, 0.1) }] }
+        assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] }
       }
       const linked = <A, E>(rows: Effect.Effect<A, E, Database.Database>) =>
         rows.pipe(Effect.provide(Database.layer), Effect.provideService(GitRoot, { root: worktree, main }))

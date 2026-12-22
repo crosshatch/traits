@@ -1,6 +1,6 @@
-import { Effect, Match, Number, Ref } from "effect"
+import { Effect, Match, Number } from "effect"
 
-import { AgentSpawned } from "../../../Agent/Agent.ts"
+import { Agent } from "../../../Agent/index.ts"
 import * as DecisionSpend from "../../../Allowance/DecisionSpend.ts"
 import * as AllowanceStore from "../../../AllowanceStore/index.ts"
 import * as Usd from "../../../schema/Usd.ts"
@@ -12,8 +12,7 @@ export const printSpend = Effect.gen(function* () {
   const allowance = yield* AllowanceStore.AllowanceStore
   const spend = yield* allowance.sessionSpend
   const status = yield* allowance.status
-  const agentSpawned = yield* AgentSpawned
-  const spawned = yield* Ref.get(agentSpawned)
+  const spawned = yield* Agent.use((agent) => agent.wasSpawned)
   const weekly = Match.value(status).pipe(
     Match.when({ spend: { unpricedRequests: Number.isGreaterThan(0) } }, () => " · weekly cost incomplete"),
     Match.when({ limit: Usd.Unlimited }, ({ spend }) => ` · ${Usd.format(spend.cost)} used this week (unlimited)`),

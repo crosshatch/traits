@@ -1,7 +1,6 @@
 export type { Comparison } from "./Comparison.ts"
 export { Finding, violations } from "./Finding.ts"
 export { FindingIdGenerator } from "./FindingIdGenerator.ts"
-export * from "./fromEvaluation.ts"
 export * from "./FileFindings.ts"
 export * from "./Inconclusive.ts"
 export * from "./Report.ts"

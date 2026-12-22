@@ -9,7 +9,7 @@ type Range = readonly [start: number, end: number]
  * Splits a range of `content` into ranges that fit the token budget. A range that
  * already fits is returned whole. Otherwise it becomes overlapping windows.
  */
-export const makeSplitter = (
+export const make = (
   content: string,
   { maxTokens, overlapTokens }: typeof SegmentationPolicy.Service,
   { fits }: typeof TokenCounter.Service

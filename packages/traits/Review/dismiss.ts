@@ -1,4 +1,4 @@
-import { Array, Effect, Iterable, Schema as S } from "effect"
+import { Array, Effect, Iterable, Result, Schema as S } from "effect"
 
 import * as AssessmentStore from "../AssessmentStore.ts"
 import * as Input from "../Input/index.ts"
@@ -7,7 +7,7 @@ import type * as Hash from "../schema/Digest.ts"
 import { Reason } from "../schema/Reason.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
-import type { Findings } from "./Findings.ts"
+import { Findings } from "./Findings.ts"
 
 export type DismissInput = typeof DismissInput.Type
 export const DismissInput = S.Struct({
@@ -17,10 +17,8 @@ export const DismissInput = S.Struct({
 export type RejectionReason = typeof RejectionReason.Type
 export const RejectionReason = S.Literals(["Stale", "Duplicate", "NotDismissible", "Unreadable"])
 
-export const dismiss = Effect.fn("Review.dismiss")(function* (
-  { dismissals }: DismissInput,
-  findings: typeof Findings.Service
-) {
+export const dismiss = Effect.fn("Review.dismiss")(function* ({ dismissals }: DismissInput) {
+  const findings = yield* Findings
   const reasons = new Map<Report.FindingId, RejectionReason>()
   const groups = Map.groupBy(dismissals, ({ id }) => id)
   const publishedModel = findings.snapshot()?.evaluationContext.model
@@ -48,20 +46,24 @@ export const dismiss = Effect.fn("Review.dismiss")(function* (
       const resolved = yield* traits.traits
       const paths = new Set(selected)
       const versions = new Map(Array.map(resolved, ({ file }) => [file.path, file.digest] as const))
-      const digests = new Map<Input.FilePin["path"], Hash.Digest | undefined>()
+      const digests = new Map<Input.FilePin["path"], Result.Result<Hash.Digest, Input.InputResolutionError>>()
       const candidates: typeof items = []
       for (const item of items) {
         const { file, trait } = item.dismissal
         const { path } = file
         if (!paths.has(path) || versions.get(trait.path) !== trait.digest) continue
-        if (!digests.has(path)) {
-          const input = yield* inputs.read(path).pipe(Effect.catchTag("InputResolutionError", () => Effect.undefined))
-          const digest = input === undefined ? undefined : (yield* Input.pin(input)).digest
-          digests.set(path, digest)
+        let current = digests.get(path)
+        if (current === undefined) {
+          const input = yield* Effect.result(inputs.read(path))
+          if (Result.isFailure(input)) current = Result.fail(input.failure)
+          else {
+            const { digest } = yield* Input.pin(input.success)
+            current = Result.succeed(digest)
+          }
+          digests.set(path, current)
         }
-        const current = digests.get(path)
-        if (current === file.digest) candidates.push(item)
-        else if (current === undefined) reasons.set(item.id, "Unreadable")
+        if (Result.isFailure(current)) reasons.set(item.id, "Unreadable")
+        else if (current.success === file.digest) candidates.push(item)
       }
       if (candidates.length === 0) return
       const store = yield* AssessmentStore.AssessmentStore

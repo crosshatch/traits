@@ -14,8 +14,11 @@ guidance. Traits reuses the findings across excerpts and rechecks of that file,
 then gathers fresh evidence on the next evaluation.
 
 If the agent is missing, the command fails or times out, or the reply is blank,
-Traits marks the check incomplete with `PreludeFailed` and includes the agent
-failure message. Other traits can still run.
+Traits marks the check incomplete with `PreludeFailed` and records the failure
+kind in `reason.reason._tag`. Depending on the failure, the report includes
+the missing permission, platform error tag (`platformError`), or exit code.
+Timeouts are recorded as `Timeout`. The report omits the command, stderr,
+and raw error message. Other traits can still run.
 
 ## Configuring the agent
 

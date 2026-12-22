@@ -1,10 +1,10 @@
 import { Effect, FileSystem, Path, Schema as S } from "effect"
 import { McpSchema, Tool, Toolkit } from "effect/ai"
 
+import * as Evolution from "../Evolution/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import { FileAccessError } from "../schema/FileAccessError.ts"
 import { TraitDraft } from "../Trait/index.ts"
-import { Evolution } from "../Traits/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as TraitAdoption from "./Elicitations/TraitAdoption.ts"
 
@@ -14,7 +14,7 @@ export const ProposeTrait = Tool.make("proposeTrait", {
   parameters: TraitDraft,
   success: S.Struct({
     status: S.Literals(["approved", "review", "dismissed", "failed"]),
-    evolution: Evolution.pipe(S.optionalKey),
+    evolution: Evolution.EvolveInput.pipe(S.optionalKey),
     instructions: S.String
   }),
   failure: FileAccessError,

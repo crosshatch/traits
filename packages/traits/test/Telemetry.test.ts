@@ -6,7 +6,7 @@ import { Digest, SecureRandom } from "effect/crypto"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import { UserDirectories } from "effect/persistence"
 
-import { AgentError, AgentErrorReason } from "../Agent/AgentError.ts"
+import { AgentError, AgentErrorReason } from "../Agent/index.ts"
 import { status } from "../Cli/commands/telemetry/status.ts"
 import { DismissalExtractionError, DismissalExtractionErrorReason } from "../Review/DismissalExtractionError.ts"
 import * as Telemetry from "../Telemetry/index.ts"
@@ -79,6 +79,11 @@ layer(services)("Telemetry", (it) => {
               "traits.reflect.derive_probability": 0.64,
               "traits.reflect.decision": "skip",
               "traits.unlisted": "private",
+              "traits.agent.permission": "edit",
+              "traits.agent.spawned": false,
+              "traits.agent.timeout_ms": 120000,
+              "traits.agent.command": "private executable",
+              "traits.agent.prompt": "private prompt",
               "traits.stop_reason": "pass_limit",
               "decisions.cost": 0.25,
               "traits.fix.pass": 2
@@ -114,6 +119,11 @@ layer(services)("Telemetry", (it) => {
       assert.notInclude(bodies[0], "exception.stacktrace")
       assert.include(bodies[0], "pass_limit")
       assert.include(bodies[0], "traits.fix.pass")
+      assert.include(bodies[0], "traits.agent.permission")
+      assert.include(bodies[0], "traits.agent.spawned")
+      assert.include(bodies[0], "traits.agent.timeout_ms")
+      assert.notInclude(bodies[0], "traits.agent.command")
+      assert.notInclude(bodies[0], "traits.agent.prompt")
       assert.include(bodies[0], "decisions.cost")
       assert.include(bodies[0], "traits.reflect.label")
       assert.include(bodies[0], "traits.reflect.derive_probability")

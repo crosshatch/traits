@@ -3,8 +3,8 @@ import { assert, layer } from "@effect/vitest"
 import { Context, Deferred, Effect, Exit, Fiber, FileSystem, Layer, Path } from "effect"
 import { Digest } from "effect/crypto"
 
+import { evolve } from "../Evolution/index.ts"
 import { Reason } from "../schema/Reason.ts"
-import { evolve } from "../Traits/evolve.ts"
 import * as TraitsJournal from "../TraitsJournal/index.ts"
 import * as TempRepo from "./TempRepo.ts"
 import * as TestDatabase from "./TestDatabase.ts"
@@ -35,7 +35,7 @@ const setup = Effect.fnUntraced(function* () {
   return { services, journal, fs, target: path.join(root, file), pause, cancel }
 })
 
-layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Traits.evolve", (it) => {
+layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Evolution.evolve", (it) => {
   it.effect("restores the original when cancelled during backup verification", () =>
     Effect.gen(function* () {
       const { services, journal, fs, target, pause, cancel } = yield* setup()

@@ -1,17 +1,17 @@
-import { FileSystem, Path, Schema as S } from "effect"
+import { Effect, FileSystem, Path, Schema as S } from "effect"
 import { Tool, Toolkit } from "effect/ai"
 import { Digest } from "effect/crypto"
 import { ChildProcessSpawner } from "effect/process"
 
 import * as AssessmentStore from "../AssessmentStore.ts"
 import { DatabaseError } from "../Database/index.ts"
-import { GitError } from "../Git/GitError.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as Input from "../Input/index.ts"
 import * as Report from "../Report/index.ts"
 import { dismiss, DismissInput, RejectionReason } from "../Review/dismiss.ts"
 import { Findings } from "../Review/Findings.ts"
 import { FileAccessError } from "../schema/FileAccessError.ts"
+import { ProcessError } from "../schema/ProcessError.ts"
 import * as Trait from "../Trait/index.ts"
 
 export const dependencies = [
@@ -36,7 +36,13 @@ export const Dismiss = Tool.make("dismiss", {
       })
     )
   }),
-  failure: S.Union([DatabaseError, FileAccessError, GitError, Input.InputResolutionError, Trait.TraitResolutionError]),
+  failure: S.Union([
+    DatabaseError,
+    FileAccessError,
+    ProcessError,
+    Input.InputResolutionError,
+    Trait.TraitResolutionError
+  ]),
   dependencies
 })
   .annotate(Tool.Title, "Dismiss Findings")
@@ -45,4 +51,8 @@ export const Dismiss = Tool.make("dismiss", {
 
 export const toolkit = Toolkit.make(Dismiss)
 
-export const layer = toolkit.toLayer(Findings.useSync((findings) => ({ dismiss: (input) => dismiss(input, findings) })))
+export const layer = toolkit.toLayer(
+  Findings.useSync((findings) => ({
+    dismiss: (input) => dismiss(input).pipe(Effect.provideService(Findings, findings))
+  }))
+)

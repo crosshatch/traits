@@ -1,4 +1,4 @@
-import { and, count, eq, gt, isNull, lte, max, sql, type SQLWrapper } from "drizzle-orm"
+import { and, count, eq, gt, isNull, lte, max, sql, type SQL, type SQLWrapper } from "drizzle-orm"
 import {
   Clock,
   Config,
@@ -12,7 +12,7 @@ import {
   Struct
 } from "effect"
 
-import { type Balance, type Settings, make as makeBalance } from "../Allowance/Balance.ts"
+import * as Balance from "../Allowance/Balance.ts"
 import * as DecisionSpend from "../Allowance/DecisionSpend.ts"
 import { AllowanceError, AllowanceErrorReason, AllowanceWindow, type UnpricedPolicy } from "../Allowance/index.ts"
 import * as Database from "../Database/index.ts"
@@ -47,7 +47,7 @@ export class AllowanceStore extends Context.Service<
   AllowanceStore,
   {
     /** Read the current limit, spend over the last seven days, and remaining USD across worktrees. */
-    readonly status: Effect.Effect<Balance, Database.DatabaseError>
+    readonly status: Effect.Effect<Balance.Balance, Database.DatabaseError>
     /** Recheck availability when the shared store changes or a rolling limit replenishes. */
     readonly changes: Stream.Stream<void>
     /** Check the latest spend before starting work. Requests already in flight may still incur charges. */
@@ -65,7 +65,7 @@ export class AllowanceStore extends Context.Service<
     ) => Effect.Effect<void, AllowanceChangedError | Database.DatabaseError>
     /** A policy-only change preserves both the limit and the pause state. */
     readonly configure: (
-      expected: Settings,
+      expected: Balance.Settings,
       unpriced: UnpricedPolicy,
       limit?: UsdLimit
     ) => Effect.Effect<void, AllowanceChangedError | Database.DatabaseError>
@@ -127,7 +127,7 @@ export const layer = Effect.gen(function* () {
       .where(gt(T.usage.created, now - AllowanceWindow))
     const limit = yield* decodeLimit(saved?.nanodollars).pipe(Effect.mapError(invalidData))
     const spend = yield* readSpend(usage)
-    return yield* makeBalance(
+    return yield* Balance.make(
       { limit: limit ?? undefined, paused: saved?.paused ?? false, unpriced: saved?.unpriced ?? "block" },
       spend,
       usage?.pending ?? 0
@@ -135,17 +135,14 @@ export const layer = Effect.gen(function* () {
   }).pipe(db.$client.withTransaction, Database.attempt, Effect.withSpan("AllowanceStore.status"))
 
   const save = Effect.fnUntraced(function* (
-    expected: Pick<Settings, "limit"> | Settings,
+    expectedLimit: UsdLimit | undefined,
     {
       paused,
       limit,
       unpriced
-    }: { readonly paused: boolean; readonly limit?: UsdLimit; readonly unpriced?: UnpricedPolicy }
+    }: { readonly paused: boolean; readonly limit?: UsdLimit; readonly unpriced?: UnpricedPolicy },
+    unchanged?: SQL
   ) {
-    const unchanged =
-      "paused" in expected
-        ? and(eq(T.allowances.unpriced, expected.unpriced), eq(T.allowances.paused, expected.paused))
-        : undefined
     const values = {
       paused,
       ...(unpriced !== undefined && { unpriced }),
@@ -153,7 +150,7 @@ export const layer = Effect.gen(function* () {
       updated: yield* Clock.currentTimeMillis
     }
     const write =
-      expected.limit === undefined
+      expectedLimit === undefined
         ? db
             .insert(T.allowances)
             .values({ id: 1, ...values })
@@ -165,7 +162,7 @@ export const layer = Effect.gen(function* () {
         : db
             .update(T.allowances)
             .set(values)
-            .where(and(eq(T.allowances.id, 1), eq(T.allowances.nanodollars, toNanodollars(expected.limit)), unchanged))
+            .where(and(eq(T.allowances.id, 1), eq(T.allowances.nanodollars, toNanodollars(expectedLimit)), unchanged))
     const rows = yield* write.returning().pipe(Database.attempt)
     if (rows.length === 0) return yield* AllowanceChangedError.make({})
   })
@@ -190,11 +187,15 @@ export const layer = Effect.gen(function* () {
       const [row] = yield* db.select(totals).from(T.usage).where(eq(T.usage.session, id)).pipe(Database.attempt)
       return yield* readSpend(row)
     }).pipe(Effect.withSpan("AllowanceStore.sessionSpend")),
-    pause: Effect.fn("AllowanceStore.pause")((expected) => save({ limit: expected }, { paused: true })),
-    resume: Effect.fn("AllowanceStore.resume")((expected) => save({ limit: expected }, { paused: false })),
-    set: Effect.fn("AllowanceStore.set")((expected, limit) => save({ limit: expected }, { limit, paused: false })),
+    pause: Effect.fn("AllowanceStore.pause")((expected) => save(expected, { paused: true })),
+    resume: Effect.fn("AllowanceStore.resume")((expected) => save(expected, { paused: false })),
+    set: Effect.fn("AllowanceStore.set")((expected, limit) => save(expected, { limit, paused: false })),
     configure: Effect.fn("AllowanceStore.configure")((expected, unpriced, limit) =>
-      save(expected, limit === undefined ? { paused: expected.paused, unpriced } : { paused: false, limit, unpriced })
+      save(
+        expected.limit,
+        limit === undefined ? { paused: expected.paused, unpriced } : { paused: false, limit, unpriced },
+        and(eq(T.allowances.unpriced, expected.unpriced), eq(T.allowances.paused, expected.paused))
+      )
     ),
     record: Effect.fn("AllowanceStore.record")(function* ({ tokens, cost, unpricedRequests }) {
       const created = yield* Clock.currentTimeMillis

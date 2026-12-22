@@ -10,13 +10,13 @@ import * as AssessmentStore from "../AssessmentStore.ts"
 import { DatabaseError } from "../Database/index.ts"
 import { DecisionModelError } from "../Decision/DecisionModelError.ts"
 import * as Evaluation from "../Evaluation/index.ts"
-import { GitError } from "../Git/GitError.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import { InputResolutionError } from "../Input/index.ts"
 import { PreflightError } from "../Preflight/index.ts"
 import * as Report from "../Report/index.ts"
 import { Findings } from "../Review/Findings.ts"
 import { FileAccessError } from "../schema/FileAccessError.ts"
+import { ProcessError } from "../schema/ProcessError.ts"
 import { WorkspacePath } from "../schema/WorkspacePath.ts"
 import { SegmentationError } from "../Segmentation/SegmentationError.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
@@ -75,7 +75,7 @@ export const Evaluate = Tool.make("evaluate", {
     DecisionModelError,
     FileAccessError,
     PreflightError,
-    GitError,
+    ProcessError,
     InputResolutionError,
     SegmentationError,
     TraitResolutionError

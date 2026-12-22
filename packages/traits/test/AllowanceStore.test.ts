@@ -272,6 +272,22 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
     }).pipe(Effect.provide(store))
   )
 
+  it.effect("rejects stale policy changes after a pause with or without a funded limit", () =>
+    Effect.gen(function* () {
+      const allowance = yield* AllowanceStore.AllowanceStore
+      for (const limit of [undefined, Usd.make(1)]) {
+        if (limit !== undefined) yield* allowance.set(undefined, limit)
+        const before = yield* allowance.status
+        yield* allowance.pause(limit)
+        const stale = yield* Effect.flip(allowance.configure(before, "warn"))
+        assert.instanceOf(stale, AllowanceStore.AllowanceChangedError)
+        const after = yield* allowance.status
+        assert.isTrue(after.paused)
+        assert.strictEqual(after.unpriced, before.unpriced)
+      }
+    }).pipe(Effect.provide(store))
+  )
+
   it.effect("warns across worktrees without bypassing known costs, zero limits or explicit pauses", () =>
     Effect.gen(function* () {
       const allowance = yield* AllowanceStore.AllowanceStore

@@ -5,12 +5,13 @@ import { IncompleteAssessmentReason, SegmentAssessment } from "../Assessment/ind
 import { Evaluation } from "../EvaluationResult/Evaluation.ts"
 import * as Comparison from "../Report/Comparison.ts"
 import * as Finding from "../Report/Finding.ts"
+import * as FindingIdGenerator from "../Report/FindingIdGenerator.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
 import { Reason } from "../schema/Reason.ts"
 import { defaultThreshold as threshold } from "../schema/Threshold.ts"
 import * as JsonString from "../util/JsonString.ts"
-import { testScores } from "./TestScores.ts"
+import * as TestScores from "./TestScores.ts"
 
 const digest = String.repeat("a", 64)
 const example = {
@@ -41,22 +42,22 @@ describe("reporting", () => {
     const finding = { path: "file.ts", trait: "example", threshold, verdict: { _tag: "NotApplicable" } }
     const segment = { path: "file.ts", reason: "applicability" }
     for (const [scores, valid] of [
-      [testScores(0), true],
-      [{ ...testScores(0), adherence: 0.5 }, false],
-      [{ ...testScores(0), applicability: 0.5 }, false],
-      [testScores(0.5, 0), true]
+      [TestScores.make(0), true],
+      [{ ...TestScores.make(0), adherence: 0.5 }, false],
+      [{ ...TestScores.make(0), applicability: 0.5 }, false],
+      [TestScores.make(0.5, 0), true]
     ] as const) {
       assert.strictEqual(S.is(SegmentAssessment)({ scores }), valid)
       assert.strictEqual(S.is(Report.Finding)({ ...finding, scores }), valid)
       assert.strictEqual(S.is(Report.InconclusiveSegment)({ ...segment, scores }), valid)
     }
-    assert.isFalse(S.is(Report.InconclusiveSegment)({ ...segment, reason: "adherence", scores: testScores(0) }))
+    assert.isFalse(S.is(Report.InconclusiveSegment)({ ...segment, reason: "adherence", scores: TestScores.make(0) }))
   })
 
   it("requires explicit cutoffs when decoding violations and inconclusive groups", () => {
     const violation = { id: 1, dismissible: true, trait: "example", adherence: 0.1 }
     const group = {
-      segments: [{ path: "file.ts", reason: "adherence", scores: testScores(1, 0.5) }]
+      segments: [{ path: "file.ts", reason: "adherence", scores: TestScores.make(1, 0.5) }]
     }
     const decodeViolation = S.decodeUnknownExit(Report.Violation)
     const decodeGroup = S.decodeUnknownExit(Report.Inconclusive)
@@ -71,14 +72,14 @@ describe("reporting", () => {
   it.effect("keeps guidance and dismissal targets separate for same-named traits", () =>
     Effect.gen(function* () {
       const traits = [other, { ...example, content: { ...other.content, purpose: "Another rule." } }]
-      const assessed = { _tag: "Assessed", assessment: { segments: [{ scores: testScores(1, 0.1) }] } } as const
+      const assessed = { _tag: "Assessed", assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] } } as const
       const run = yield* S.decodeEffect(Evaluation)({
         model: "openai/example",
         threshold,
         traits,
         files: { "file.ts": { digest, traits: { "traits/example.md": assessed, "traits/other.md": assessed } } }
       })
-      const report = yield* Report.standalone(run)
+      const report = yield* Report.make(run).pipe(Effect.provide(FindingIdGenerator.layer))
       assert.isDefined(report)
       const review = Report.forReview(report)
       assert.strictEqual(review.guidance["traits/other.md"]?.purpose, "Other.")
@@ -103,15 +104,15 @@ describe("reporting", () => {
             traits: {
               "traits/example.md": {
                 _tag: "Assessed",
-                assessment: { segments: [{ scores: testScores(1, 0.5) }] }
+                assessment: { segments: [{ scores: TestScores.make(1, 0.5) }] }
               },
               "traits/other.md": {
                 _tag: "Assessed",
                 assessment: {
                   segments: [
-                    { location: "1:1-2:1", scores: testScores(1, 0.1) },
-                    { location: "2:1-3:1", scores: testScores(1, 0.1), dismissed: "Fixture" },
-                    { location: "3:1-4:1", scores: testScores(1, 0.9) }
+                    { location: "1:1-2:1", scores: TestScores.make(1, 0.1) },
+                    { location: "2:1-3:1", scores: TestScores.make(1, 0.1), dismissed: "Fixture" },
+                    { location: "3:1-4:1", scores: TestScores.make(1, 0.9) }
                   ]
                 }
               }
@@ -119,7 +120,7 @@ describe("reporting", () => {
           }
         }
       })
-      const report = yield* Report.standalone(run)
+      const report = yield* Report.make(run).pipe(Effect.provide(FindingIdGenerator.layer))
       assert.isDefined(report)
       assert.isFalse(S.is(Report.Report)({ ...report, findings: undefined }))
       assert.deepEqual(
@@ -131,7 +132,7 @@ describe("reporting", () => {
         "traits/example.md": {
           range: threshold,
           assertion: "Check this.",
-          segments: [{ path: "file.ts", scores: testScores(1, 0.5), reason: "adherence" }]
+          segments: [{ path: "file.ts", scores: TestScores.make(1, 0.5), reason: "adherence" }]
         }
       })
       const review = Report.forReview(report)
@@ -153,7 +154,7 @@ describe("reporting", () => {
       const violation = {
         path: "file.ts",
         trait: "example",
-        scores: testScores(1, 0.1),
+        scores: TestScores.make(1, 0.1),
         threshold,
         verdict: { _tag: "Violation", id: 1, dismissible: true }
       } as const
@@ -186,7 +187,7 @@ describe("reporting", () => {
           {
             path: violation.path,
             trait: violation.trait,
-            scores: testScores(1, 0.1),
+            scores: TestScores.make(1, 0.1),
             threshold,
             verdict: { _tag: "Dismissed", reason: evidence }
           }
@@ -220,9 +221,9 @@ describe("reporting", () => {
                   _tag: "Assessed",
                   assessment: {
                     segments: [
-                      { location: "1:1-2:1", scores: testScores(0.46, 0.1) },
-                      { location: "2:5-3:1", scores: testScores(0.49, 0.2) },
-                      { location: "3:1-4:1", scores: testScores(0.53, 0.3) }
+                      { location: "1:1-2:1", scores: TestScores.make(0.46, 0.1) },
+                      { location: "2:5-3:1", scores: TestScores.make(0.49, 0.2) },
+                      { location: "3:1-4:1", scores: TestScores.make(0.53, 0.3) }
                     ]
                   }
                 }
@@ -233,7 +234,7 @@ describe("reporting", () => {
               traits: {
                 "traits/example.md": {
                   _tag: "Assessed",
-                  assessment: { segments: [{ scores: testScores(0.95, 0.45) }] }
+                  assessment: { segments: [{ scores: TestScores.make(0.95, 0.45) }] }
                 }
               }
             }
@@ -241,7 +242,7 @@ describe("reporting", () => {
         },
         S.decodeEffect(Evaluation)
       )
-      const report = yield* Report.standalone(run)
+      const report = yield* Report.make(run).pipe(Effect.provide(FindingIdGenerator.layer))
       assert.isDefined(report)
       assert.deepEqual(report.findings[3]?.verdict, Report.Verdict.cases.Inconclusive.make({ reason: "adherence" }))
       assert.deepEqual(Report.forReview(report), { files: [], guidance: {} })
@@ -255,16 +256,16 @@ describe("reporting", () => {
               path: "first.ts",
               reason: "applicability",
               location: { start: { line: 1, column: 1 }, end: { line: 2, column: 1 } },
-              scores: testScores(0.46, 0.1)
+              scores: TestScores.make(0.46, 0.1)
             },
-            { path: "first.ts", reason: "applicability", location, scores: testScores(0.49, 0.2) },
+            { path: "first.ts", reason: "applicability", location, scores: TestScores.make(0.49, 0.2) },
             {
               path: "first.ts",
               reason: "applicability",
               location: { start: { line: 3, column: 1 }, end: { line: 4, column: 1 } },
-              scores: testScores(0.53, 0.3)
+              scores: TestScores.make(0.53, 0.3)
             },
-            { path: "second.ts", reason: "adherence", scores: testScores(0.95, 0.45) }
+            { path: "second.ts", reason: "adherence", scores: TestScores.make(0.95, 0.45) }
           ]
         }
       })
@@ -296,7 +297,7 @@ describe("reporting", () => {
                 "traits/example.md": {
                   _tag: "Assessed",
                   assessment: {
-                    segments: [{ scores: testScores(1, 0.9) }, { scores: testScores(0.1, 0.1) }]
+                    segments: [{ scores: TestScores.make(1, 0.9) }, { scores: TestScores.make(0.1, 0.1) }]
                   }
                 },
                 "traits/other.md": excluded
@@ -306,7 +307,7 @@ describe("reporting", () => {
         },
         S.decodeEffect(Evaluation)
       )
-      const report = yield* Report.standalone(run)
+      const report = yield* Report.make(run).pipe(Effect.provide(FindingIdGenerator.layer))
       assert.isDefined(report)
       assert.deepEqual(
         Array.map(report.findings, ({ verdict }) => verdict._tag),
@@ -332,15 +333,15 @@ describe("reporting", () => {
                   _tag: "Assessed",
                   assessment: {
                     segments: [
-                      { scores: testScores(1, 0.2) },
-                      { location: "2:5-3:1", scores: testScores(1, 0.44) },
-                      { scores: testScores(1, 0.8) }
+                      { scores: TestScores.make(1, 0.2) },
+                      { scores: TestScores.make(1, 0.8) },
+                      { location: "2:5-3:1", scores: TestScores.make(1, 0.44) }
                     ]
                   }
                 },
                 "traits/other.md": {
                   _tag: "Assessed",
-                  assessment: { segments: [{ scores: testScores(1, 0.7) }] }
+                  assessment: { segments: [{ scores: TestScores.make(1, 0.7) }] }
                 }
               }
             }
@@ -348,10 +349,10 @@ describe("reporting", () => {
         },
         S.decodeEffect(Evaluation)
       )
-      const report = yield* Report.standalone(run)
+      const report = yield* Report.make(run).pipe(Effect.provide(FindingIdGenerator.layer))
       assert.isDefined(report)
       assert.isFalse(Report.hasIncomplete(report))
-      const repeat = yield* Report.standalone(run)
+      const repeat = yield* Report.make(run).pipe(Effect.provide(FindingIdGenerator.layer))
       assert.deepEqual(
         Array.map(Report.violations(repeat), ({ violation }) => violation.id),
         [1, 2]
@@ -420,7 +421,7 @@ describe("reporting", () => {
                 "traits/example.md": {
                   _tag: "Incomplete",
                   reason,
-                  partial: { segments: [{ location: "2:5-3:1", scores: testScores(1, 0.1) }] }
+                  partial: { segments: [{ location: "2:5-3:1", scores: TestScores.make(1, 0.1) }] }
                 }
               }
             }
@@ -428,7 +429,7 @@ describe("reporting", () => {
         },
         S.decodeEffect(Evaluation)
       )
-      const report = yield* Report.standalone(run)
+      const report = yield* Report.make(run).pipe(Effect.provide(FindingIdGenerator.layer))
       assert.isDefined(report)
       assert.isTrue(Report.hasIncomplete(report))
       assert.isTrue(Report.hasUnfundedChecks(report))

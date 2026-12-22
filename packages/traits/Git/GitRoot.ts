@@ -1,7 +1,9 @@
-import { Context, String, pipe, Effect, FileSystem, Layer, Option, Path, Schema as S } from "effect"
+import { Context, String, Effect, FileSystem, Layer, Path, pipe, Schema as S } from "effect"
 import { CliError } from "effect/cli"
+import { ChildProcess } from "effect/process"
 
-import * as GitRun from "./GitRun.ts"
+import { GitCommitHash } from "../schema/GitCommitHash.ts"
+import * as ProcessUtil from "../util/ProcessUtil.ts"
 
 /** The Git repository or worktree the process works in. */
 export class GitRoot extends Context.Service<
@@ -26,6 +28,17 @@ export class GitRootError extends S.TaggedError<GitRootError>()("GitRootError", 
   }
 }
 
+export class InvalidWorktreeList extends S.TaggedError<InvalidWorktreeList>()("InvalidWorktreeList", {
+  root: S.String
+}) {
+  override get message() {
+    return `Git returned an invalid worktree listing for ${this.root}.`
+  }
+  override get [CliError.userMessage]() {
+    return this.message
+  }
+}
+
 /** The Git root containing the current working directory, so it works from any subdirectory. */
 export const layer = Effect.gen(function* () {
   const path = yield* Path.Path
@@ -39,12 +52,23 @@ export const layer = Effect.gen(function* () {
     }
     root = parent
   }
-  const listed = yield* GitRun.run(["-C", root, "worktree", "list", "--porcelain"]).pipe(Effect.option)
-  const main = Option.map(listed, (stdout) => {
-    const [first, second] = pipe(stdout, String.split("\n"))
-    return first === undefined || second === "bare" || !pipe(first, String.startsWith("worktree "))
-      ? undefined
-      : pipe(first, String.slice("worktree ".length))
-  }).pipe(Option.getOrUndefined)
+  // Git lists the main worktree first. NUL delimiters preserve paths containing newlines.
+  const stdout = yield* ChildProcess.make("git", ["-C", root, "worktree", "list", "--porcelain", "-z"]).pipe(
+    ProcessUtil.run,
+    ProcessUtil.checked
+  )
+  const [first, second] = String.split(stdout, "\0")
+  const main = String.slice(first, "worktree ".length)
+  if (!String.startsWith(first, "worktree ") || !path.isAbsolute(main)) {
+    return yield* InvalidWorktreeList.make({ root })
+  }
+  if (second === "bare") return { root, main: undefined }
+  if (
+    second === undefined ||
+    !String.startsWith(second, "HEAD ") ||
+    !pipe(String.slice(second, "HEAD ".length), S.is(GitCommitHash))
+  ) {
+    return yield* InvalidWorktreeList.make({ root })
+  }
   return { root, main }
 }).pipe(Layer.effect(GitRoot))

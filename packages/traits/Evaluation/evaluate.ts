@@ -25,8 +25,6 @@ import { CheckProgress } from "./CheckProgress.ts"
 import { evaluatePack } from "./evaluatePack.ts"
 import * as PreparedTrait from "./PreparedTrait.ts"
 
-const { Assessed, Excluded, Incomplete } = TraitEvaluation.TraitEvaluation.cases
-
 export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
   const config = yield* CurrentTraitsConfig
   const traitResolver = yield* Trait.TraitResolver
@@ -58,7 +56,7 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
   const rejection = yield* Ref.make(Option.none<DecisionModelError>())
   const paths = assessable.length === 0 ? [] : yield* inputResolver.paths
   // Unread files all share the same path exclusions.
-  const excludedByPath = Excluded.make({ by: "path" })
+  const excludedByPath = TraitEvaluation.TraitEvaluation.cases.Excluded.make({ by: "path" })
   const excluded: FileEvaluation = {
     traits: Record.fromIterableWith(assessable, ({ resolved }) => [resolved.file.path, excludedByPath])
   }
@@ -89,7 +87,7 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
     const target = { model, file }
     const applicable = Array.flatMap(matched, ({ resolved, matchesContent }) => {
       if (matchesContent(input.content)) return [resolved]
-      evaluations[resolved.file.path] = Excluded.make({ by: "content" })
+      evaluations[resolved.file.path] = TraitEvaluation.TraitEvaluation.cases.Excluded.make({ by: "content" })
       return []
     })
     // Trait examples and frontmatter must have been evaluated together when they fit.
@@ -101,7 +99,9 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
       const saved = cached(resolved)
       if (saved?.complete === true) {
         cachedAssessments++
-        evaluations[resolved.file.path] = Assessed.make({ assessment: saved.assessment })
+        evaluations[resolved.file.path] = TraitEvaluation.TraitEvaluation.cases.Assessed.make({
+          assessment: saved.assessment
+        })
       } else {
         pending.push({ resolved, partial: saved?.assessment })
       }
@@ -144,33 +144,22 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
             const prior = yield* Ref.get(rejection)
             if (Option.isSome(prior)) {
               progress?.skip(count)
-              evaluations[resolved.file.path] = Incomplete.make({
+              evaluations[resolved.file.path] = TraitEvaluation.TraitEvaluation.cases.Incomplete.make({
                 reason: IncompleteAssessmentReason.cases.ModelUnavailable.make({}),
                 ...(partial && { partial })
               })
               continue
             }
           }
-          const prepared = yield* Effect.result(PreparedTrait.make(resolved, input))
+          const prepared = yield* PreparedTrait.make(resolved, input).pipe(
+            Effect.tapError(() => Effect.sync(() => progress?.skip(count)))
+          )
           if (Result.isFailure(prepared)) {
             progress?.skip(count)
-            const error = prepared.failure
-            if (
-              error._tag === "SchemaError" ||
-              error._tag === "DatabaseError" ||
-              (error._tag === "AllowanceError" && error.reason._tag !== "Exhausted")
-            )
-              return yield* error
-            const reason =
-              error._tag === "AllowanceError"
-                ? IncompleteAssessmentReason.cases.AllowanceExhausted.make({})
-                : IncompleteAssessmentReason.cases.PreludeFailed.make({
-                    message:
-                      error.reason._tag === "ProcessFailed"
-                        ? `Agent process failed (${error.reason.cause.reason._tag}).`
-                        : error.message
-                  })
-            evaluations[resolved.file.path] = Incomplete.make({ reason, ...(partial && { partial }) })
+            evaluations[resolved.file.path] = TraitEvaluation.TraitEvaluation.cases.Incomplete.make({
+              reason: prepared.failure,
+              ...(partial && { partial })
+            })
           } else {
             ready.push({ item, prepared: prepared.success })
           }

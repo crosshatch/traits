@@ -15,7 +15,7 @@ import { T } from "../Tables/index.ts"
 import * as Trait from "../Trait/index.ts"
 import { DecisionModelFromString } from "../TraitsConfig/ModelConfig.ts"
 import * as TestDatabase from "./TestDatabase.ts"
-import { testScores } from "./TestScores.ts"
+import * as TestScores from "./TestScores.ts"
 import * as TestTrait from "./TestTrait.ts"
 
 const path = WorkspacePath.make("src/index.ts")
@@ -34,7 +34,7 @@ const fixtures = Effect.gen(function* () {
   const revised = yield* resolve({ assertion: "Check that." })
   const dynamic = yield* resolve({ name: "dynamic", prelude: "Find callers." })
   const fail = yield* pipe(
-    { segments: [{ scores: testScores(1, 0.9) }, { location: "1:2-2:3", scores: testScores(1, 0.4) }] },
+    { segments: [{ scores: TestScores.make(1, 0.9) }, { location: "1:2-2:3", scores: TestScores.make(1, 0.4) }] },
     S.decodeEffect(Assessment.Assessment)
   )
   const pinned = (location: Assessment.Dismissal["location"], reason = Reason.make("Encoded")) => ({
@@ -139,7 +139,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         assert.strictEqual(saved?.assessment.segments[0]?.dismissed, dismissal.value.reason)
 
         const changed = yield* pipe(
-          { segments: [{ location: "1:2-2:3", scores: testScores(1, 0.3) }] },
+          { segments: [{ location: "1:2-2:3", scores: TestScores.make(1, 0.3) }] },
           S.decodeEffect(Assessment.Assessment)
         )
         yield* store.record(target, [{ resolved: example, ...changed, complete: true }])
@@ -209,8 +209,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
       const assessment = yield* pipe(
         {
           segments: [
-            { location: "1:1-1:3", scores: testScores(1, 0.1) },
-            { location: "1:1-1:4", scores: testScores(1, 0.1) }
+            { location: "1:1-1:3", scores: TestScores.make(1, 0.1) },
+            { location: "1:1-1:4", scores: TestScores.make(1, 0.1) }
           ]
         },
         S.decodeEffect(Assessment.Assessment)
@@ -241,7 +241,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         const state = yield* TestDatabase.store
         const { target, example, pinned } = yield* fixtures
         const assessment = yield* pipe(
-          { segments: [{ location: "2:1-4:5", scores: testScores(0.6, 0.1) }] },
+          { segments: [{ location: "2:1-4:5", scores: TestScores.make(0.6, 0.1) }] },
           S.decodeEffect(Assessment.Assessment)
         )
         yield* Effect.gen(function* () {

@@ -6,27 +6,28 @@ import { CliError } from "effect/cli"
 import * as Allowance from "../Allowance/index.ts"
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
 import { Evaluation } from "../EvaluationResult/Evaluation.ts"
+import * as FindingIdGenerator from "../Report/FindingIdGenerator.ts"
 import * as Report from "../Report/index.ts"
 import { DismissalExtractionErrorReason } from "../Review/DismissalExtractionError.ts"
 import * as Review from "../Review/index.ts"
 import { Usd, type UsdLimit } from "../schema/Usd.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as TempAllowance from "./TempAllowance.ts"
-import { testScores } from "./TestScores.ts"
+import * as TestScores from "./TestScores.ts"
 
 const config = Layer.effect(
   TraitsConfig.CurrentTraitsConfig,
   pipe({ models: { decision: "openai/example" } }, S.decodeEffect(TraitsConfig.TraitsConfig), Effect.orDie)
 )
 
-const findings = Effect.gen(function* () {
+const findings = Effect.fnUntraced(function* (count: number) {
   const digest = String.repeat("a", 64)
   const file = {
     digest,
     traits: {
       "traits/example.md": {
         _tag: "Assessed",
-        assessment: { segments: [{ scores: testScores(1, 0.1) }] }
+        assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] }
       }
     }
   }
@@ -44,10 +45,9 @@ const findings = Effect.gen(function* () {
     },
     S.decodeUnknownEffect(Evaluation)
   )
-  const report = yield* Report.standalone(evaluation)
+  const report = yield* Report.make(evaluation).pipe(Effect.provide(FindingIdGenerator.layer))
   assert.isDefined(report)
-  return (count: number) =>
-    Report.indexFindings({ ...report, findings: Array.take(report.findings, count) }, evaluation)
+  return Report.indexFindings({ ...report, findings: Array.take(report.findings, count) }, evaluation)
 })
 const noExtraction = (amount?: UsdLimit) =>
   Layer.merge(
@@ -63,7 +63,7 @@ const noExtraction = (amount?: UsdLimit) =>
 describe("dismissal extraction", () => {
   it.effect("distinguishes provider failures during extraction", () =>
     Effect.gen(function* () {
-      const numbered = (yield* findings)(1)
+      const numbered = yield* findings(1)
       for (const reason of [
         AiError.RateLimitError.make({ retryAfter: Duration.hours(1) }),
         AiError.InvalidRequestError.make({}),
@@ -103,7 +103,7 @@ describe("dismissal extraction", () => {
 
   it.effect("rejects oversized requests before calling the model", () =>
     Effect.gen(function* () {
-      const source = (yield* findings)(1)
+      const source = yield* findings(1)
       const policy = yield* DecisionPolicy
       const error = yield* Review.dismissalsFromReply(source, "A short reply.").pipe(
         Effect.provideService(DecisionPolicy, { ...policy, maxRequestTokens: 20 }),
@@ -118,7 +118,7 @@ describe("dismissal extraction", () => {
 
   it.effect("leaves findings unchanged when extraction has no allowance", () =>
     Effect.gen(function* () {
-      const source = (yield* findings)(1)
+      const source = yield* findings(1)
       const result = yield* Review.dismissalsFromReply(source, "#1 is a false positive. Encoded value.").pipe(
         Effect.flip
       )
@@ -131,7 +131,7 @@ describe("dismissal extraction", () => {
 
   it.effect("checks the target ID on the line selected by the model", () =>
     Effect.gen(function* () {
-      const numbered = (yield* findings)(1)
+      const numbered = yield* findings(1)
       let label: "line1" | "none" = "line1"
       const requests: Array<unknown> = []
       const model = yield* DecisionModel.make({
@@ -178,7 +178,7 @@ describe("dismissal extraction", () => {
 
   it.effect("rejects reused evidence and leaves uncertain findings alone", () =>
     Effect.gen(function* () {
-      const numbered = (yield* findings)(2)
+      const numbered = yield* findings(2)
       const answer = (probability: number) => ({
         _tag: "Classify" as const,
         label: "line1",

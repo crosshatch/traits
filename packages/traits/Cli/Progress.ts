@@ -1,10 +1,12 @@
 import { Array, Clock, Effect, Exit, String } from "effect"
 import { CliOutput } from "effect/cli"
 
+import { Agent, AgentStderr } from "../Agent/index.ts"
 import { type Check, CheckProgress } from "../Evaluation/CheckProgress.ts"
 import * as Segment from "../Segmentation/Segment.ts"
 import * as Display from "./Display.ts"
 import * as FileChecks from "./FileChecks.ts"
+import { Verbose } from "./Flags.ts"
 
 const frames = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 const clear = "\r\u001B[2K"
@@ -29,7 +31,7 @@ export const frame = (name: string, ms: number, columns: number) => {
 }
 
 /** Only foreground agents with captured stderr own the terminal line. */
-export const track = Effect.fn("Progress.track")(function* <A, E, R>(
+const track = Effect.fn("Progress.track")(function* <A, E, R>(
   task: Effect.Effect<A, E, R>,
   name: string,
   inline: boolean
@@ -61,6 +63,30 @@ export const track = Effect.fn("Progress.track")(function* <A, E, R>(
       })
     )
   )
+})
+
+/** Background checks share the terminal and always capture stderr. */
+const trackAgent = (mode: "background" | "inline" | "verbose") =>
+  Effect.updateService(Agent, (agent) => ({
+    ...agent,
+    run: (request) => {
+      const name = agent.displayName(request.permission)
+      const task = agent.run(request)
+      if (name === undefined) return task
+      return track(task, name, mode === "inline").pipe(
+        Effect.provideService(AgentStderr, mode === "verbose" ? "inherit" : "pipe"),
+        Effect.tapErrorTag("AgentError", ({ reason }) =>
+          reason._tag === "NonZeroExit" && reason.diagnostics.length > 0
+            ? Display.diagnostic(reason.diagnostics)
+            : Effect.void
+        )
+      )
+    }
+  }))
+
+export const withAgentProgress = Effect.fnUntraced(function* <A, E, R>(task: Effect.Effect<A, E, R>) {
+  const verbose = yield* Verbose
+  return yield* task.pipe(trackAgent(verbose ? "verbose" : "inline"))
 })
 
 const fit = (text: string, width: number) => {
@@ -174,7 +200,8 @@ export const updateRows = (previous: ReadonlyArray<string>, next: ReadonlyArray<
   return output + up(height - Math.max(1, next.length))
 }
 
-export const checks = Effect.fn("Progress.checks")(function* <A, E, R>(task: Effect.Effect<A, E, R>) {
+export const checks = Effect.fn("Progress.checks")(function* <A, E, R>(checks: Effect.Effect<A, E, R>) {
+  const task = checks.pipe(trackAgent("background"))
   const display = yield* Display.stderr
   if (display.columns === undefined) return yield* task
   const active = new Set<Check>()

@@ -6,7 +6,7 @@ import type { Segment } from "../Segment.ts"
 import type { SegmentationError } from "../SegmentationError.ts"
 import { SegmentationPolicy } from "../SegmentationPolicy.ts"
 import { TokenCounter } from "../TokenCounter.ts"
-import { makeSplitter } from "./makeSplitter.ts"
+import * as Splitter from "./Splitter.ts"
 
 export type SegmentStream = Stream.Stream<Segment, SegmentationError>
 
@@ -17,7 +17,7 @@ export const fromBoundaries = Effect.fnUntraced(function* (input: Input, boundar
   const policy = yield* SegmentationPolicy
   const counter = yield* TokenCounter
   const offsets = boundaries((text) => counter.fits(text, policy.maxTokens))
-  return Stream.fromIteratorSucceed(segments(input, offsets, makeSplitter(input.content, policy, counter)), 1)
+  return Stream.fromIteratorSucceed(segments(input, offsets, Splitter.make(input.content, policy, counter)), 1)
 }, Stream.unwrap)
 
 export const fromInput = (input: Input) => fromBoundaries(input, () => [])
@@ -37,7 +37,7 @@ export const fromPattern = (input: Input, pattern: RegExp) => fromLines(input, (
 function* segments(
   input: Input,
   boundaries: Iterable<number>,
-  split: ReturnType<typeof makeSplitter>
+  split: ReturnType<typeof Splitter.make>
 ): Generator<Segment> {
   const { length } = input.content
 

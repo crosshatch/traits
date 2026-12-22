@@ -1,6 +1,6 @@
 import { Effect, pipe, Schema as S, String } from "effect"
 
-import { Agent } from "../Agent/Agent.ts"
+import { Agent } from "../Agent/index.ts"
 import { TraitDraft } from "../Trait/index.ts"
 import * as JsonSchema from "../util/JsonSchema.ts"
 import * as JsonString from "../util/JsonString.ts"
@@ -14,7 +14,7 @@ export class InvalidProposalError extends S.TaggedError<InvalidProposalError>()(
   }
 }
 
-export const derive = Effect.fn("Traits.derive")(function* (insight: string, files: ReadonlyArray<string>) {
+export const derive = Effect.fn("Evolution.derive")(function* (insight: string, files: ReadonlyArray<string>) {
   const choices = directories(files)
   const locations = yield* JsonString.stringifyUnknownEffect(choices)
   const agent = yield* Agent

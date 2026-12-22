@@ -2,6 +2,7 @@ import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import {
   Array,
+  Cause,
   ConfigProvider,
   Context,
   Effect,
@@ -19,9 +20,10 @@ import {
 } from "effect"
 import { McpProtocol, McpSchema, McpServer, McpTest, Tool, Toolkit } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
+import { ChildProcess } from "effect/process"
 import { TestClock } from "effect/testing"
 
-import { Agent } from "../Agent/Agent.ts"
+import { Agent } from "../Agent/index.ts"
 import { DecisionSpend } from "../Allowance/DecisionSpend.ts"
 import * as Allowance from "../Allowance/index.ts"
 import * as AllowanceStore from "../AllowanceStore/index.ts"
@@ -29,8 +31,8 @@ import * as IncompleteAssessmentReason from "../Assessment/IncompleteAssessmentR
 import * as AssessmentStore from "../AssessmentStore.ts"
 import * as Database from "../Database/index.ts"
 import { Evaluation } from "../EvaluationResult/Evaluation.ts"
+import { derive, InvalidProposalError } from "../Evolution/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
-import * as GitRun from "../Git/GitRun.ts"
 import * as AllowancePrompts from "../Mcp/AllowancePrompts.ts"
 import * as Elicitation from "../Mcp/Elicitation.ts"
 import * as TraitAdoption from "../Mcp/Elicitations/TraitAdoption.ts"
@@ -46,20 +48,21 @@ import { TokenCount } from "../schema/TokenCount.ts"
 import { Usd, Unlimited } from "../schema/Usd.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import { TraitDraft } from "../Trait/index.ts"
-import { derive, InvalidProposalError } from "../Traits/index.ts"
 import * as TraitsJournal from "../TraitsJournal/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 import * as UpdateNotice from "../UpdateNotice.ts"
 import * as JsonString from "../util/JsonString.ts"
+import * as ProcessUtil from "../util/ProcessUtil.ts"
 import * as Registry from "./Registry.ts"
 import * as TempAllowance from "./TempAllowance.ts"
 import * as TempRepo from "./TempRepo.ts"
+import * as TestAgent from "./TestAgent.ts"
 import * as TestDatabase from "./TestDatabase.ts"
-import { testScores } from "./TestScores.ts"
+import * as TestScores from "./TestScores.ts"
 
 const commit = Effect.fnUntraced(function* (root: string) {
-  yield* GitRun.run(["-C", root, "add", "--", "."])
-  yield* GitRun.run([
+  yield* ChildProcess.make("git", ["-C", root, "add", "--", "."]).pipe(ProcessUtil.run, ProcessUtil.checked)
+  yield* ChildProcess.make("git", [
     "-C",
     root,
     "-c",
@@ -69,7 +72,7 @@ const commit = Effect.fnUntraced(function* (root: string) {
     "commit",
     "-qm",
     "Snapshot"
-  ])
+  ]).pipe(ProcessUtil.run, ProcessUtil.checked)
 })
 
 const setup = Effect.fnUntraced(function* (
@@ -134,6 +137,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.isFalse(accepts(new Error("unexpected")))
     }
   })
+
+  it.effect("encodes reflection timeouts with their original message", () =>
+    Effect.gen(function* () {
+      const timeout = new Cause.TimeoutError("Operation timed out after '100ms'")
+      const encoded = yield* pipe(timeout, S.encodeEffect(S.toCodecJson(Mcp.Reflect.Reflect.failureSchema)))
+      assert.deepEqual<unknown>(encoded, { _tag: "TimeoutError", message: timeout.message })
+    })
+  )
 
   it.effect("reports missing configuration as a reflection tool error", () =>
     Effect.gen(function* () {
@@ -455,17 +466,18 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         '{"name":"a","purpose":"Test","directory":"../outside.traits"}'
       ]) {
         const error = yield* derive("Use Match.", []).pipe(
-          Effect.provideService(Agent, {
-            run: ({ permission }) => {
+          Effect.provideService(
+            Agent,
+            TestAgent.make(({ permission }) => {
               assert.strictEqual(permission, "read")
               return Effect.succeed(reply)
-            }
-          }),
+            })
+          ),
           Effect.flip
         )
         assert.instanceOf(error, InvalidProposalError)
         assert.instanceOf(error.cause, S.SchemaError)
-        assert.isTrue(S.is(Mcp.Reflect.Reflect.failureSchema)(error))
+        assert.isTrue(pipe(error, S.is(Mcp.Reflect.Reflect.failureSchema)))
       }
     })
   )
@@ -792,7 +804,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const updated = yield* store.read
       const deletion = Array.fromIterable(updated.evolutions.values())[2]!
       assert.deepEqual(deletion.before, entries[1]!.after)
-      const head = yield* GitRun.run(["-C", root, "rev-parse", "HEAD"])
+      const head = yield* ChildProcess.make("git", ["-C", root, "rev-parse", "HEAD"]).pipe(
+        ProcessUtil.run,
+        ProcessUtil.checked
+      )
       assert.strictEqual(deletion.gitHead, String.trim(head))
       assert.notStrictEqual(deletion.gitHead, entries[1]?.gitHead)
     })
@@ -803,7 +818,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const { root, client, journal } = yield* setup()
       yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
       yield* commit(root)
-      const git = (...args: Array<string>) => GitRun.run(["-C", root, ...args])
+      const git = (...args: Array<string>) =>
+        ChildProcess.make("git", ["-C", root, ...args]).pipe(ProcessUtil.run, ProcessUtil.checked)
       yield* git("switch", "-c", "revisions")
       for (const purpose of ["Second.", "Third.", "Fourth."]) {
         const result = yield* client.callTool({
@@ -894,7 +910,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const candidate = { name: "spacing", path: "**/*.ts", purpose: "Readability.", directory: "style.traits" }
       const reply = yield* JsonString.stringifyUnknownEffect(candidate)
       const draft = yield* derive("Use spaces.", ["traits/example.md", "style.traits/layout.md"]).pipe(
-        Effect.provideService(Agent, { run: () => Effect.succeed(reply) })
+        Effect.provideService(
+          Agent,
+          TestAgent.make(() => Effect.succeed(reply))
+        )
       )
       const proposal = yield* TraitAdoption.propose(draft).pipe(
         Effect.provide(
@@ -922,7 +941,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const candidate = { name: "accounting", purpose: "Preserve charges.", directory: "traits/project" }
       const reply = yield* JsonString.stringifyUnknownEffect(candidate)
       const draft = yield* derive("Preserve charges.", ["traits/std/style.md"]).pipe(
-        Effect.provideService(Agent, { run: () => Effect.succeed(reply) })
+        Effect.provideService(
+          Agent,
+          TestAgent.make(() => Effect.succeed(reply))
+        )
       )
       const proposal = yield* TraitAdoption.propose(draft).pipe(
         Effect.provide(
@@ -1651,7 +1673,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
               traits: {
                 "traits/example.md": {
                   _tag: "Assessed",
-                  assessment: { segments: [{ scores: testScores(1, 0.1) }] }
+                  assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] }
                 }
               }
             }
@@ -1677,7 +1699,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     const markdown = yield* fs.readFileString(path.join(root, "traits/example.md"))
     const version = yield* pipe(markdown, Hash.fromJson(S.String))
     const digest = yield* pipe("export {}", Hash.fromJson(S.String))
-    const database = Effect.provide(Context.pick(Database.Database)(services))
+    const database = Effect.provide(pipe(services, Context.pick(Database.Database)))
     const saved = TestDatabase.assessments.pipe(
       Effect.map((rows) => JSON.stringify(rows)),
       database
@@ -1691,7 +1713,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           model: "openai/gpt",
           fileDigest: digest,
           traitDigest: version,
-          assessment: { segments: [{ scores: testScores(applicability, adherence) }] }
+          assessment: { segments: [{ scores: TestScores.make(applicability, adherence) }] }
         }))
       ).pipe(database)
     return { fs, path, root, client, saved, evaluate, cache, database, digest, version }
@@ -1725,7 +1747,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           assessment: {
             segments: [
               { location: "1:1-1:4", scores: { applicability: 1, adherence: 0.9, probabilities } },
-              { location: "1:4-1:9", scores: testScores(0) }
+              { location: "1:4-1:9", scores: TestScores.make(0) }
             ]
           }
         }
@@ -1784,7 +1806,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           "traits/example.md": {
             assertion: "Check this.",
             range: [0.45, 0.55],
-            segments: [{ path: "a.ts", reason: "applicability", scores: testScores(0.5, 0.1) }]
+            segments: [{ path: "a.ts", reason: "applicability", scores: TestScores.make(0.5, 0.1) }]
           }
         })
         const config = path.join(root, "traits.json")
@@ -1816,7 +1838,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         "traits/example.md": {
           assertion: "Check this.",
           range: [0.45, 0.55],
-          segments: [{ path: "a.ts", reason: "adherence", scores: testScores(0.8, 0.49) }]
+          segments: [{ path: "a.ts", reason: "adherence", scores: TestScores.make(0.8, 0.49) }]
         }
       })
       yield* fs.writeFileString(
@@ -1885,12 +1907,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           Effect.map((result) => result.snapshot?.report.findings[0]?.verdict)
         )
       const violation = yield* inspect()
-      const { Dismissed, Violation } = Report.Verdict.cases
       const fixture = Reason.make("Encoded fixture")
-      assert.deepEqual(violation, Violation.make({ id: Report.FindingId.make(3), dismissible: true }))
+      assert.deepEqual(
+        violation,
+        Report.Verdict.cases.Violation.make({ id: Report.FindingId.make(3), dismissible: true })
+      )
       const accepted = yield* dismiss(3)
       const dismissed = yield* inspect()
-      assert.deepEqual(dismissed, Dismissed.make({ reason: fixture }))
+      assert.deepEqual(dismissed, Report.Verdict.cases.Dismissed.make({ reason: fixture }))
       assert.deepEqual(accepted.structuredContent, { accepted: [3], rejected: [] })
       const duplicate = yield* dismiss(3)
       assert.deepEqual(duplicate.structuredContent, {
@@ -1908,9 +1932,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         {
           path: "a.ts",
           trait: "traits/example.md",
-          scores: testScores(1, 0.1),
+          scores: TestScores.make(1, 0.1),
           threshold: [0.45, 0.55],
-          verdict: Dismissed.make({ reason: fixture })
+          verdict: Report.Verdict.cases.Dismissed.make({ reason: fixture })
         }
       ])
       assert.isEmpty(detail.report!.files)
