@@ -80,9 +80,7 @@ Effect.gen(function* () {
   if (file?.type !== "File") {
     process.exitCode = 1
     return yield* Console.error(
-      file === undefined
-        ? `::error::Expected ${TraitsConfig.filename} at the repository root.`
-        : `::error::Expected a regular file at ${TraitsConfig.filename}`
+      `::error::Expected ${file === undefined ? `${TraitsConfig.filename} at the repository root.` : `a regular file at ${TraitsConfig.filename}`}`
     )
   }
   const useAgent = confirm || model !== ""

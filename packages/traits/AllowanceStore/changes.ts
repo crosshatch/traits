@@ -7,11 +7,15 @@ import * as Database from "../Database/index.ts"
 import { Money } from "../schema/index.ts"
 import { T } from "../Tables/index.ts"
 
-export const watchChanges = Effect.fnUntraced(function* (
-  directory: string,
-  status: Effect.Effect<Balance, Database.DatabaseError>,
-  pending: SQL
-) {
+export const watchChanges = Effect.fnUntraced(function* ({
+  directory,
+  status,
+  pending
+}: {
+  readonly directory: string
+  readonly status: Effect.Effect<Balance, Database.DatabaseError>
+  readonly pending: SQL
+}) {
   const db = yield* Database.Database
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path

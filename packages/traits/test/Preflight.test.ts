@@ -77,8 +77,8 @@ layer(
       }
       yield* fs.remove(path.join(root, "traits/a.md"))
       yield* fs.remove(path.join(root, "traits/b.md"))
-      yield* TempRepo.write(root, ".gitignore", "/traits.sqlite\n/traits.sqlite-*\n")
-      yield* TempRepo.write(root, "agent", "#!/bin/sh\ntouch invoked\n")
+      yield* TempRepo.write({ root, file: ".gitignore", content: "/traits.sqlite\n/traits.sqlite-*\n" })
+      yield* TempRepo.write({ root, file: "agent", content: "#!/bin/sh\ntouch invoked\n" })
       yield* fs.chmod(path.join(root, "agent"), 0o755)
       const environment = Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ OPENAI_API_KEY: "key" })))
       const repaired = yield* check.pipe(environment)

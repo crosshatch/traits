@@ -219,7 +219,7 @@ describe("evaluate --after", () => {
       const encoded = yield* pipe(String.split(prompt, "\n\n")[1] ?? "", JsonString.decode(Report.ReviewInput))
       assert.deepEqual(encoded, Report.forReview(source))
       const before = yield* snapshot
-      const item = Report.indexFindings(source, before).get(Report.FindingId.make(2))
+      const item = Report.indexFindings({ report: source, evaluation: before }).get(Report.FindingId.make(2))
       assert.isDefined(item)
       const dismissal = Report.pinDismissal(item, Reason.make("Encoded value"))
       assert.strictEqual(dismissal.file.path, "b.ts")
@@ -279,7 +279,7 @@ describe("evaluate --after", () => {
           [2, true]
         ]
       )
-      assert.deepEqual(Array.fromIterable(Report.indexFindings(findings, mixed).keys()), [2])
+      assert.deepEqual(Array.fromIterable(Report.indexFindings({ report: findings, evaluation: mixed }).keys()), [2])
     }).pipe(Effect.scoped, Effect.provideService(Agent.Agent, TestAgent.unexpected), Effect.provide(afterServices))
   )
 
@@ -503,7 +503,7 @@ describe("evaluate --after", () => {
           assert.lengthOf(Array.filter(output, String.includes("Definitions")), 1)
           assert.include(Array.join(output, "\n"), "Subject:")
           assert.include(Array.join(output, "\n"), "Assertion:")
-          assert.include(Array.join(output, "\n"), mode === "fix" ? "review assertion" : "review subject")
+          assert.include(Array.join(output, "\n"), `review ${mode === "fix" ? "assertion" : "subject"}`)
           const edited = yield* fs.exists(path.join(root, "edits"))
           assert.isFalse(edited)
           assert.isFalse(Array.some(messages, String.includes("Checking 1 violation")))
@@ -605,7 +605,15 @@ describe("evaluate --after", () => {
         ".env": "OPENAI_API_KEY=test",
         "traits.json": config
       })
-      const answer = (name: string, choice: string, labels: Array<string>) => ({
+      const answer = ({
+        name,
+        choice,
+        labels
+      }: {
+        readonly name: string
+        readonly choice: string
+        readonly labels: Array<string>
+      }) => ({
         type: "choice",
         name,
         choice,
@@ -614,12 +622,12 @@ describe("evaluate --after", () => {
       })
       const verdicts = ["violation", "compliant", "not-applicable"]
       const lines = ["line1", "none"]
-      const violation = answer("s0_t0", "violation", verdicts)
-      const dismissal = answer("finding1", "line1", lines)
+      const violation = answer({ name: "s0_t0", choice: "violation", labels: verdicts })
+      const dismissal = answer({ name: "finding1", choice: "line1", labels: lines })
       const responses = [
-        [violation, answer("s1_t0", "violation", verdicts)],
-        [dismissal, answer("finding2", "none", lines)],
-        [violation, answer("s1_t0", "compliant", verdicts)],
+        [violation, answer({ name: "s1_t0", choice: "violation", labels: verdicts })],
+        [dismissal, answer({ name: "finding2", choice: "none", labels: lines })],
+        [violation, answer({ name: "s1_t0", choice: "compliant", labels: verdicts })],
         [dismissal]
       ]
       let requests = 0
@@ -777,7 +785,7 @@ describe("evaluate --after", () => {
         )
         if (loop === "--loop=1") assert.include(transcript, "Fix pass limit reached (1)")
         if (repeat) {
-          assert.include(transcript, loop === "--loop" ? "Fix pass 2…" : "Fix pass 2 of 2…")
+          assert.include(transcript, `Fix pass 2${loop === "--loop" ? "" : " of 2"}…`)
           assert.include(transcript, "No violations remain.")
           assert.notInclude(transcript, "Run traits evaluate")
         } else if (finalScore === 0) {

@@ -42,4 +42,4 @@ export const render = (paths: Iterable<string>) => {
 
 /** Draws the paths as a tree under a heading that gives the title and how many paths there are. */
 export const renderSection = (title: string, paths: ReadonlyArray<string>) =>
-  Array.isReadonlyArrayNonEmpty(paths) ? `${title} (${paths.length})\n${render(paths)}` : `${title} (0)`
+  `${title} (${paths.length})${Array.isReadonlyArrayNonEmpty(paths) ? `\n${render(paths)}` : ""}`

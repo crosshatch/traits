@@ -1,4 +1,4 @@
-import { Cause, Effect, Match, pipe, Schema as S, String } from "effect"
+import { Cause, Effect, pipe, Schema as S, String } from "effect"
 import { CliError } from "effect/cli"
 import * as Yaml from "yaml"
 
@@ -28,17 +28,8 @@ export class InvalidYamlError extends S.TaggedError<InvalidYamlError>()("Invalid
   cause: S.Defect()
 }) {
   override get message() {
-    const where = Match.value({ line: this.line, column: this.column }).pipe(
-      Match.when(
-        ({ line }) => line === undefined,
-        () => ""
-      ),
-      Match.when(
-        ({ column }) => column === undefined,
-        ({ line }) => ` at line ${line}`
-      ),
-      Match.orElse(({ line, column }) => ` at line ${line}, column ${column}`)
-    )
+    const column = this.column === undefined ? "" : `, column ${this.column}`
+    const where = this.line === undefined ? "" : ` at line ${this.line}${column}`
     const reason =
       this.cause instanceof Yaml.YAMLParseError
         ? pipe(this.cause.message, String.replace(/ at line \d+, column \d+:[\s\S]*$/u, ""))

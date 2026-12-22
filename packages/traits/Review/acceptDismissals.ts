@@ -7,7 +7,15 @@ import { sameDecisionModel, type DecisionModel } from "../TraitsConfig/index.ts"
 import type { Proposal } from "./dismissalsFromReply.ts"
 
 export const acceptDismissals = Effect.fn("Review.acceptDismissals")(
-  function* (model: DecisionModel, proposals: ReadonlyArray<Proposal>, current: Evaluation.Evaluation) {
+  function* ({
+    model,
+    proposals,
+    current
+  }: {
+    readonly model: DecisionModel
+    readonly proposals: ReadonlyArray<Proposal>
+    readonly current: Evaluation.Evaluation
+  }) {
     if (proposals.length === 0 || !sameDecisionModel(model, current.model)) return []
     const eligible = Evaluation.dismissible(current)
     const candidates = Array.filter(proposals, ({ dismissal: { file, trait } }) => {
@@ -16,9 +24,9 @@ export const acceptDismissals = Effect.fn("Review.acceptDismissals")(
     })
     if (candidates.length === 0) return []
     const store = yield* AssessmentStore
-    return yield* store.dismiss(model, current.threshold, candidates)
+    return yield* store.dismiss({ model, threshold: current.threshold, candidates })
   },
-  (effect, _, proposals) =>
+  (effect, { proposals }) =>
     Effect.tap(effect, (accepted) =>
       Effect.annotateCurrentSpan({
         [TelemetryConstants.TraitsDismissalsAccepted]: accepted.length,

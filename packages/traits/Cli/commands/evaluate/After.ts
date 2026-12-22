@@ -27,7 +27,7 @@ export const run = Effect.fn("Cli.evaluate.after")(function* ({
   readonly fixInconclusives?: boolean
 }) {
   const { violations, files } = Report.counts(report)
-  const byId = Report.indexFindings(report, before)
+  const byId = Report.indexFindings({ report, evaluation: before })
   const count = mode === "confirm" ? byId.size : violations
   if (count === 0) return { evaluation: before, report }
   const verbose = yield* Verbose
@@ -77,13 +77,17 @@ export const run = Effect.fn("Cli.evaluate.after")(function* ({
           )
         )
       : before
-  const accepted = yield* Review.acceptDismissals(before.model, proposals, current)
+  const accepted = yield* Review.acceptDismissals({ model: before.model, proposals, current })
   const evaluation = Evaluation.withDismissals(
     current,
     Array.map(accepted, (item) => item.dismissal)
   )
   const after = yield* Report.make(evaluation).pipe(Effect.provide(FindingIdGenerator.layer))
-  const comparison = Comparison.make(report, after, new Set(Array.map(accepted, (item) => item.findingId)))
+  const comparison = Comparison.make({
+    before: report,
+    after,
+    acceptedIds: new Set(Array.map(accepted, (item) => item.findingId))
+  })
   // Verification can complete even when extraction failed and the pass must abort.
   yield* Effect.annotateCurrentSpan({
     [TelemetryConstants.TraitsViolationsBefore]: comparison.reported,
@@ -99,7 +103,7 @@ export const run = Effect.fn("Cli.evaluate.after")(function* ({
   if (Result.isFailure(extraction)) return yield* extraction.failure
   if (showSuccess) {
     const display = yield* Display.stdout
-    yield* Display.log(Display.style(display, "green", "No violations remain."), true)
+    yield* Display.log(Display.style({ display, color: "green", text: "No violations remain." }), true)
   }
   return { evaluation, report: after }
 })

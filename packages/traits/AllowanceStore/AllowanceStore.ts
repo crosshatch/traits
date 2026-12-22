@@ -66,11 +66,11 @@ export class AllowanceStore extends Context.Service<
       limit: Money.UsdLimit
     ) => Effect.Effect<void, AllowanceChangedError | Database.DatabaseError>
     /** A policy-only change preserves both the limit and the pause state. */
-    readonly configure: (
-      expected: Balance.Settings,
-      unpriced: UnpricedPolicy,
-      limit?: Money.UsdLimit
-    ) => Effect.Effect<void, AllowanceChangedError | Database.DatabaseError>
+    readonly configure: (params: {
+      readonly expected: Balance.Settings
+      readonly unpriced: UnpricedPolicy
+      readonly limit?: Money.UsdLimit | undefined
+    }) => Effect.Effect<void, AllowanceChangedError | Database.DatabaseError>
     readonly pendingUnpriced: Effect.Effect<PendingUnpriced, Database.DatabaseError>
     /** Decision model usage for this session, including child processes that inherited its ID. */
     readonly sessionSpend: Effect.Effect<DecisionSpend.DecisionSpend, Database.DatabaseError>
@@ -129,22 +129,26 @@ export const layer = Effect.gen(function* () {
       .where(gt(T.usage.created, now - AllowanceWindow))
     const limit = yield* decodeLimit(saved?.nanodollars).pipe(Effect.mapError(invalidData))
     const spend = yield* readSpend(usage)
-    return yield* Balance.make(
-      { limit: limit ?? undefined, paused: saved?.paused ?? false, unpriced: saved?.unpriced ?? "block" },
+    return yield* Balance.make({
+      settings: { limit: limit ?? undefined, paused: saved?.paused ?? false, unpriced: saved?.unpriced ?? "block" },
       spend,
-      usage?.pending ?? 0
-    ).pipe(Effect.mapError(invalidData))
+      pending: usage?.pending ?? 0
+    }).pipe(Effect.mapError(invalidData))
   }).pipe(db.$client.withTransaction, Database.attempt, Effect.withSpan("AllowanceStore.status"))
 
-  const save = Effect.fnUntraced(function* (
-    expectedLimit: Money.UsdLimit | undefined,
-    {
-      paused,
-      limit,
-      unpriced
-    }: { readonly paused: boolean; readonly limit?: Money.UsdLimit; readonly unpriced?: UnpricedPolicy },
-    unchanged?: SQL
-  ) {
+  const save = Effect.fnUntraced(function* ({
+    expectedLimit,
+    paused,
+    limit,
+    unpriced,
+    unchanged
+  }: {
+    readonly expectedLimit: Money.UsdLimit | undefined
+    readonly paused: boolean
+    readonly limit?: Money.UsdLimit | undefined
+    readonly unpriced?: UnpricedPolicy
+    readonly unchanged?: SQL | undefined
+  }) {
     const values = {
       paused,
       ...(unpriced !== undefined && { unpriced }),
@@ -171,7 +175,7 @@ export const layer = Effect.gen(function* () {
     if (rows.length === 0) return yield* AllowanceChangedError.make({})
   })
 
-  const changes = yield* watchChanges(directory, status, pending).pipe(Effect.provideService(Database.Database, db))
+  const changes = yield* watchChanges({ directory, status, pending }).pipe(Effect.provideService(Database.Database, db))
   return AllowanceStore.of({
     status,
     pendingUnpriced,
@@ -191,15 +195,17 @@ export const layer = Effect.gen(function* () {
       const [row] = yield* db.select(totals).from(T.usage).where(eq(T.usage.session, id)).pipe(Database.attempt)
       return yield* readSpend(row)
     }).pipe(Effect.withSpan("AllowanceStore.sessionSpend")),
-    pause: Effect.fn("AllowanceStore.pause")((expected) => save(expected, { paused: true })),
-    resume: Effect.fn("AllowanceStore.resume")((expected) => save(expected, { paused: false })),
-    set: Effect.fn("AllowanceStore.set")((expected, limit) => save(expected, { limit, paused: false })),
-    configure: Effect.fn("AllowanceStore.configure")((expected, unpriced, limit) =>
-      save(
-        expected.limit,
-        limit === undefined ? { paused: expected.paused, unpriced } : { paused: false, limit, unpriced },
-        and(eq(T.allowances.unpriced, expected.unpriced), eq(T.allowances.paused, expected.paused))
-      )
+    pause: Effect.fn("AllowanceStore.pause")((expectedLimit) => save({ expectedLimit, paused: true })),
+    resume: Effect.fn("AllowanceStore.resume")((expectedLimit) => save({ expectedLimit, paused: false })),
+    set: Effect.fn("AllowanceStore.set")((expectedLimit, limit) => save({ expectedLimit, limit, paused: false })),
+    configure: Effect.fn("AllowanceStore.configure")(({ expected, unpriced, limit }) =>
+      save({
+        expectedLimit: expected.limit,
+        paused: limit === undefined && expected.paused,
+        limit,
+        unpriced,
+        unchanged: and(eq(T.allowances.unpriced, expected.unpriced), eq(T.allowances.paused, expected.paused))
+      })
     ),
     record: Effect.fn("AllowanceStore.record")(function* ({ tokens, cost, unpricedRequests }) {
       const created = yield* Clock.currentTimeMillis

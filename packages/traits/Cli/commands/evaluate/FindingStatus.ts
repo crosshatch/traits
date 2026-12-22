@@ -23,16 +23,24 @@ const statuses = {
 
 export const render = (status: FindingStatus, display: Display.Display) => {
   const { label, color } = statuses[status]
-  return Display.style(display, color, label)
+  return Display.style({ display, color, text: label })
 }
 
 export const renderDefinitions = (shown: ReadonlyArray<FindingStatus>, display: Display.Display) => {
   if (shown.length === 0) return ""
   const unique = new Set(shown)
   const entries = Array.filter(Record.toEntries(statuses), ([status]) => unique.has(status))
-  const body = Table.render(entries, display, [
-    { cell: ([, { label }]) => String.capitalize(String.replace(label, "-", " ")) },
-    { cell: ([, { definition }]) => definition }
-  ])
-  return Display.style(display, "dim", `${Display.indent(display, "Definitions")}\n\n${body}`)
+  const body = Table.render({
+    rows: entries,
+    display,
+    columns: [
+      { cell: ([, { label }]) => String.capitalize(String.replace(label, "-", " ")) },
+      { cell: ([, { definition }]) => definition }
+    ]
+  })
+  return Display.style({
+    display,
+    color: "dim",
+    text: `${Display.indent({ display, text: "Definitions" })}\n\n${body}`
+  })
 }

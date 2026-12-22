@@ -58,14 +58,21 @@ export const fromString = Effect.fn("Lineage.fromString")(function* (text: strin
         })
       }
     }
-    for (const file of after) parents = link(parents, file, before)
-    for (const file of before) children = link(children, file, after)
+    for (const file of after) parents = link({ index: parents, file, group: before })
+    for (const file of before) children = link({ index: children, file, group: after })
   }
   return { versions, evolutions, parents, children }
 })
 
-const link = (index: AdjacencyIndex, file: FilePin.FilePin, group: ReadonlyArray<FilePin.FilePin>) =>
-  HashMap.modifyAt(index, file, (groups) => Option.some([...(Option.getOrUndefined(groups) ?? []), group]))
+const link = ({
+  index,
+  file,
+  group
+}: {
+  readonly index: AdjacencyIndex
+  readonly file: FilePin.FilePin
+  readonly group: ReadonlyArray<FilePin.FilePin>
+}) => HashMap.modifyAt(index, file, (groups) => Option.some([...(Option.getOrUndefined(groups) ?? []), group]))
 
 const pinOrder = Order.combine(
   Order.mapInput(String.Order, (pin: FilePin.FilePin) => pin.path),

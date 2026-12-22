@@ -226,6 +226,6 @@ export const make = (check: Check) =>
 
 /** Until the trait check lands: marks each moment the plugin is asked to check, in the server log and the result. */
 export default make((params) => {
-  const marker = params._tag === "Tool" ? `traits:tool ${params.event.tool}` : `traits:artifact ${params.artifact.path}`
+  const marker = `traits:${params._tag === "Tool" ? `tool ${params.event.tool}` : `artifact ${params.artifact.path}`}`
   return Effect.logInfo(marker).pipe(Effect.as({ context: [marker] }))
 })

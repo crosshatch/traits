@@ -20,7 +20,7 @@ export const status = Command.make("status").pipe(
         return yield* Display.log(`Telemetry is off. Could not load ${telemetrySettingsPath}. ${reason}`)
       }
       yield* Display.log(
-        settings.success.enabled ? "Telemetry is on." : `Telemetry is off, as saved in ${telemetrySettingsPath}.`
+        `Telemetry is ${settings.success.enabled ? "on" : `off, as saved in ${telemetrySettingsPath}`}.`
       )
     })
   )

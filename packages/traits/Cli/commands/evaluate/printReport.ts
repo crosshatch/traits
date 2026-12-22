@@ -46,7 +46,7 @@ export const printReport = Effect.fnUntraced(function* (report: Report.Report | 
     }
   }
   if (rows.length === 0) return
-  yield* Console.log(`${FindingsTable.render(rows, display, FindingStatus.render)}\n`)
+  yield* Console.log(`${FindingsTable.render({ rows, display, renderStatus: FindingStatus.render })}\n`)
   const definitions = FindingStatus.renderDefinitions(
     Array.map(rows, ({ status }) => status),
     display

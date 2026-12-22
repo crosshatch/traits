@@ -17,7 +17,15 @@ export interface Comparison {
 }
 
 /** Count dismissals accepted in this review by ID. Otherwise match by path, trait and exact range. */
-export const make = (before: Report, after: Report | undefined, acceptedIds?: ReadonlySet<FindingId>): Comparison => {
+export const make = ({
+  before,
+  after,
+  acceptedIds
+}: {
+  readonly before: Report
+  readonly after: Report | undefined
+  readonly acceptedIds?: ReadonlySet<FindingId> | undefined
+}): Comparison => {
   const previous = Array.filter(before.findings, ({ verdict }) => verdict._tag === "Violation")
   const current = Array.filter(after?.findings ?? [], ({ verdict }) => verdict._tag === "Violation")
   const accepted = Array.filter(after?.findings ?? [], ({ verdict }) => verdict._tag === "Dismissed")

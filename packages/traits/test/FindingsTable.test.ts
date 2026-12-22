@@ -15,7 +15,11 @@ const rows: ReadonlyArray<Table.Row<string>> = [
 ]
 
 const render = (items: ReadonlyArray<Table.Row<string>>, display: Display.Display) =>
-  Table.render(items, display, (status, output) => Display.style(output, "cyan", status))
+  Table.render({
+    rows: items,
+    display,
+    renderStatus: (status, output) => Display.style({ display: output, color: "cyan", text: status })
+  })
 
 describe("findings table", () => {
   it("groups statuses by file and sorts numeric source ranges before trait paths", () => {

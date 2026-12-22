@@ -4,7 +4,7 @@ import { ThemeToggle } from "./ThemeToggle.tsx"
 export const ActionBar = (props: { readonly docked?: boolean | undefined }) => {
   const Tag = props.docked === true ? "footer" : "header"
   return (
-    <Tag className={props.docked === true ? "masthead docked-header" : "masthead"}>
+    <Tag className={`masthead${props.docked === true ? " docked-header" : ""}`}>
       <a className="brand" href="#top" aria-label="Traits, back to top">
         <img className="emblem" src="/traits-mark.svg" width="48" height="48" alt="" />
         <span>TRAITS</span>

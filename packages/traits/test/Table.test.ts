@@ -12,12 +12,12 @@ const columns: ReadonlyArray<Table.Column<string>> = [
 
 describe("table layout", () => {
   it("keeps as many columns together as fit and preserves the others in order", () => {
-    const result = Table.render(["demo"], { columns: 13, color: false }, columns)
+    const result = Table.render({ rows: ["demo"], display: { columns: 13, color: false }, columns })
     assert.deepEqual(String.split(result, "\n"), ["  demo  12", "    read", "    tool --check"])
   })
 
   it("keeps the first cell even if it exceeds the available width", () => {
-    const result = Table.render(["long name"], { columns: 3, color: false }, columns)
+    const result = Table.render({ rows: ["long name"], display: { columns: 3, color: false }, columns })
     assert.deepEqual(String.split(result, "\n"), ["  long name", "    12", "    read", "    tool --check"])
   })
 })

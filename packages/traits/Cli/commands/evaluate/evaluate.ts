@@ -115,9 +115,9 @@ const run = Effect.fnUntraced(
         yield* printSummary(remaining, summary)
         if (!Report.needsAttention(remaining)) {
           const display = yield* Display.stdout
-          yield* Display.log(Display.style(display, "green", "No findings remain."), true)
+          yield* Display.log(Display.style({ display, color: "green", text: "No findings remain." }), true)
         } else {
-          added = Comparison.make(previous, remaining).new
+          added = Comparison.make({ before: previous, after: remaining }).new
         }
       }
       const { violations } = Report.counts(remaining)

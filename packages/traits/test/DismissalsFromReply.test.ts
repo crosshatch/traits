@@ -47,7 +47,7 @@ const findings = Effect.fnUntraced(function* (count: number) {
   )
   const report = yield* Report.make(evaluation).pipe(Effect.provide(FindingIdGenerator.layer))
   assert.isDefined(report)
-  return Report.indexFindings({ ...report, findings: Array.take(report.findings, count) }, evaluation)
+  return Report.indexFindings({ report: { ...report, findings: Array.take(report.findings, count) }, evaluation })
 })
 const noExtraction = (amount?: Money.UsdLimit) =>
   Layer.merge(

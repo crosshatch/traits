@@ -22,8 +22,15 @@ export const stdout = Effect.gen(function* () {
   return { columns: process.stdout.columns, color: canColor }
 }).pipe(Effect.orElseSucceed(() => plain))
 
-export const style = (display: Display, color: Parameters<typeof styleText>[0], text: string) =>
-  display.color ? styleText(color, text, { validateStream: false }) : text
+export const style = ({
+  display,
+  color,
+  text
+}: {
+  readonly display: Display
+  readonly color: Parameters<typeof styleText>[0]
+  readonly text: string
+}) => (display.color ? styleText(color, text, { validateStream: false }) : text)
 
 /** stderr may still be a terminal when the report is redirected, or vice versa. */
 export const styleStderr = (color: Parameters<typeof styleText>[0], text: string) =>
@@ -32,16 +39,32 @@ export const styleStderr = (color: Parameters<typeof styleText>[0], text: string
 const margin = "  "
 
 /** Keep blank lines empty and leave redirected text flush left. */
-export const indent = (display: Display, text: string, nested = false): string =>
+export const indent = ({
+  display,
+  text,
+  nested = false
+}: {
+  readonly display: Display
+  readonly text: string
+  readonly nested?: boolean
+}): string =>
   display.columns === undefined ? text : String.replace(text, /^(?=.)/gmu, nested ? String.repeat(margin, 2) : margin)
 
-const format = (display: Display, text: string, endSection: boolean) => {
-  const block = indent(display, text)
+const format = ({
+  display,
+  text,
+  endSection
+}: {
+  readonly display: Display
+  readonly text: string
+  readonly endSection: boolean
+}) => {
+  const block = indent({ display, text })
   return endSection && display.columns !== undefined ? `${block}\n` : block
 }
 
 export const log = (text: string, endSection = false) =>
-  Effect.flatMap(stdout, (display) => Console.log(format(display, text, endSection)))
+  Effect.flatMap(stdout, (display) => Console.log(format({ display, text, endSection })))
 
 export const stderr = Effect.gen(function* () {
   if (!process.stderr.isTTY) return plain
@@ -61,7 +84,7 @@ export const diagnostic = Effect.fnUntraced(function* (text: string, endSection?
   const display = yield* stderr
   const clear = yield* clearProgress
   yield* clear
-  yield* Console.error(format(display, text, endSection ?? false))
+  yield* Console.error(format({ display, text, endSection: endSection ?? false }))
 })
 
 export const updateWarning = Effect.gen(function* () {

@@ -19,11 +19,15 @@ const characterCounter: typeof TokenCounter.Service = {
   count: (value) => value.length
 }
 
-const assertRanges = (
-  parts: ReadonlyArray<Segment.Segment>,
-  input: Input,
-  ranges: ReadonlyArray<readonly [number, number]>
-) => {
+const assertRanges = ({
+  parts,
+  input,
+  ranges
+}: {
+  readonly parts: ReadonlyArray<Segment.Segment>
+  readonly input: Input
+  readonly ranges: ReadonlyArray<readonly [number, number]>
+}) => {
   for (const part of parts) assert.strictEqual(part.input, input)
   assert.deepEqual(
     Array.map(parts, (part) => {
@@ -54,11 +58,15 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
         const first = yield* stream.pipe(Stream.take(1), Stream.runCollect)
         const direct = yield* Stream.runCollect(stream)
         const dispatched = yield* collect(input)
-        assertRanges(direct, input, [
-          [1, 1],
-          [2, 2],
-          [3, 3]
-        ])
+        assertRanges({
+          parts: direct,
+          input,
+          ranges: [
+            [1, 1],
+            [2, 2],
+            [3, 3]
+          ]
+        })
         assert.deepEqual(first, [direct[0]])
         assert.deepEqual(direct, dispatched)
       }
@@ -78,10 +86,14 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
         const whole = yield* parts(content.length)
         assert.deepEqual(whole, [{ input }])
         const split = yield* parts(content.length - 1)
-        assertRanges(split, input, [
-          [1, 5],
-          [6, 9]
-        ])
+        assertRanges({
+          parts: split,
+          input,
+          ranges: [
+            [1, 5],
+            [6, 9]
+          ]
+        })
       }
     })
   )
@@ -121,11 +133,15 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
         content: "work('🌲'); next() // trailing\r\n/** Example */\r\nexport const App = () => <div />\r\n"
       }
       const parts = yield* collect(input)
-      assertRanges(parts, input, [
-        [1, 1],
-        [1, 1],
-        [2, 3]
-      ])
+      assertRanges({
+        parts,
+        input,
+        ranges: [
+          [1, 1],
+          [1, 1],
+          [2, 3]
+        ]
+      })
       assert.deepEqual<unknown>(Array.map(parts, Segment.location), [
         { start: { line: 1, column: 1 }, end: { line: 1, column: 13 } },
         { start: { line: 1, column: 13 }, end: { line: 2, column: 1 } },
@@ -146,12 +162,16 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
         content: "---\ntitle: Intro\n---\n# Start\n\nBody\n\nNext\n~~~\n# inside\n\n~~~\n# End"
       }
       const parts = yield* collect(input)
-      assertRanges(parts, input, [
-        [1, 7],
-        [8, 8],
-        [9, 12],
-        [13, 13]
-      ])
+      assertRanges({
+        parts,
+        input,
+        ranges: [
+          [1, 7],
+          [8, 8],
+          [9, 12],
+          [13, 13]
+        ]
+      })
     })
   )
 
@@ -159,18 +179,26 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
     Effect.gen(function* () {
       const json = { path: "config.json", content: '{"a":1,"b":2}' }
       const entries = yield* collect(json)
-      assertRanges(entries, json, [
-        [1, 1],
-        [1, 1]
-      ])
+      assertRanges({
+        parts: entries,
+        input: json,
+        ranges: [
+          [1, 1],
+          [1, 1]
+        ]
+      })
       assert.deepEqual(Array.map(entries, Segment.content), ['{"a":1,', '"b":2}'])
       const input = { path: "docs.yaml", content: String.repeat("---\r\nbody: |\r\n  text\r\n", 3) }
       const parts = yield* collect(input)
-      assertRanges(parts, input, [
-        [1, 3],
-        [4, 6],
-        [7, 9]
-      ])
+      assertRanges({
+        parts,
+        input,
+        ranges: [
+          [1, 3],
+          [4, 6],
+          [7, 9]
+        ]
+      })
     })
   )
 
@@ -189,10 +217,14 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
       ] as const) {
         const input = { path, content: `first:\n\n${marker}` }
         const parts = yield* collect(input)
-        assertRanges(parts, input, [
-          [1, 2],
-          [3, 3]
-        ])
+        assertRanges({
+          parts,
+          input,
+          ranges: [
+            [1, 2],
+            [3, 3]
+          ]
+        })
       }
     })
   )

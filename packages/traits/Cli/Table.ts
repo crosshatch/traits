@@ -9,12 +9,17 @@ export interface Column<A> {
 }
 
 /** Align styled cells by visible width. Move overflowing cells to indented lines without truncation. */
-export const render = <A>(
-  rows: ReadonlyArray<A>,
-  display: Display.Display,
-  columns: ReadonlyArray<Column<A>>,
-  details?: ((row: A) => ReadonlyArray<string> | undefined) | undefined
-): string => {
+export const render = <A>({
+  rows,
+  display,
+  columns,
+  details
+}: {
+  readonly rows: ReadonlyArray<A>
+  readonly display: Display.Display
+  readonly columns: ReadonlyArray<Column<A>>
+  readonly details?: ((row: A) => ReadonlyArray<string> | undefined) | undefined
+}): string => {
   if (rows.length === 0 || columns.length === 0) return ""
   const headers = Array.map(columns, (column) => column.header ?? "")
   const widths = Array.map(headers, CliOutput.displayWidth)
@@ -46,15 +51,17 @@ export const render = <A>(
     )
   const lines: Array<string> = []
   if (!stacked && Array.some(columns, (column) => column.header !== undefined)) {
-    lines.push(Display.style(display, "dim", Display.indent(display, line(headers))))
+    lines.push(Display.style({ display, color: "dim", text: Display.indent({ display, text: line(headers) }) }))
     if (display.columns !== undefined)
-      lines.push(Display.style(display, "dim", Display.indent(display, String.repeat("─", total - 2))))
+      lines.push(
+        Display.style({ display, color: "dim", text: Display.indent({ display, text: String.repeat("─", total - 2) }) })
+      )
   }
   for (const row of body) {
     if (stacked && lines.length > 0) lines.push("")
-    lines.push(Display.indent(display, line(Array.take(row.cells, inline))))
-    for (const cell of Array.drop(row.cells, inline)) lines.push(`  ${Display.indent(display, cell)}`)
-    for (const detail of row.details ?? []) lines.push(`  ${Display.indent(display, detail)}`)
+    lines.push(Display.indent({ display, text: line(Array.take(row.cells, inline)) }))
+    for (const cell of Array.drop(row.cells, inline)) lines.push(`  ${Display.indent({ display, text: cell })}`)
+    for (const detail of row.details ?? []) lines.push(`  ${Display.indent({ display, text: detail })}`)
   }
   return Array.join(lines, "\n")
 }

@@ -49,9 +49,11 @@ export const render = (reason: IncompleteAssessmentReason): string =>
       NetworkError: () => "The request to the decision model failed. Check the network connection and provider URL.",
       InternalProviderError: () => "The decision model's provider encountered an internal error. Try again later.",
       RateLimitError: ({ retryAfterSeconds }) =>
-        retryAfterSeconds === undefined
-          ? "The decision model's provider is limiting the rate of requests. Lower concurrency in traits.json if this persists."
-          : `The decision model's provider rate-limited the request. Retry in ${Format.pluralize(retryAfterSeconds, "second")}.`,
+        `The decision model's provider ${
+          retryAfterSeconds === undefined
+            ? "is limiting the rate of requests. Lower concurrency in traits.json if this persists."
+            : `rate-limited the request. Retry in ${Format.pluralize(retryAfterSeconds, "second")}.`
+        }`,
       ContentPolicyError: () => "The provider rejected the request under its content policy.",
       InvalidUserInputError: () => "The provider rejected the input. Check the file and trait before retrying.",
       UnsupportedSchemaError: () => "The decision model does not support the requested response schema.",

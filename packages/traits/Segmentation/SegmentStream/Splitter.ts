@@ -9,25 +9,41 @@ type Range = readonly [start: number, end: number]
  * Splits a range of `content` into ranges that fit the token budget. A range that
  * already fits is returned whole. Otherwise it becomes overlapping windows.
  */
-export const make = (
-  content: string,
-  { maxTokens, overlapTokens }: typeof SegmentationPolicy.Service,
-  { fits }: typeof TokenCounter.Service
-) => {
+export const make = ({
+  content,
+  policy: { maxTokens, overlapTokens },
+  counter: { fits }
+}: {
+  readonly content: string
+  readonly policy: typeof SegmentationPolicy.Service
+  readonly counter: typeof TokenCounter.Service
+}) => {
   const windowSize = (start: number, end: number) =>
-    fitLength(end - start, maxTokens, (n) => {
-      const to = start + n
-      return fits(String.slice(content, start, splitsPair(content, to) ? to - 1 : to), maxTokens)
+    fitLength({
+      length: end - start,
+      limit: maxTokens,
+      fits: (n) => {
+        const to = start + n
+        return fits(String.slice(content, start, splitsPair(content, to) ? to - 1 : to), maxTokens)
+      }
     })
 
   return function* (start: number, end: number): Generator<Range> {
     // Probe incrementally so even a single enormous unit can be consumed lazily.
     const size = windowSize(start, end)
     if (size === end - start) yield [start, end]
-    else yield* windows(start, end, size)
+    else yield* windows({ start, end, firstSize: size })
   }
 
-  function* windows(start: number, end: number, firstSize: number): Generator<Range> {
+  function* windows({
+    start,
+    end,
+    firstSize
+  }: {
+    readonly start: number
+    readonly end: number
+    readonly firstSize: number
+  }): Generator<Range> {
     let cursor = start
     let previousEnd = start
     while (cursor < end) {
@@ -54,9 +70,13 @@ export const make = (
       yield [from, stop]
       if (stop === end) return
       previousEnd = stop
-      const overlap = fitLength(stop - from - 1, overlapTokens, (n) => {
-        const at = stop - n
-        return fits(String.slice(content, splitsPair(content, at) ? at + 1 : at, stop), overlapTokens)
+      const overlap = fitLength({
+        length: stop - from - 1,
+        limit: overlapTokens,
+        fits: (n) => {
+          const at = stop - n
+          return fits(String.slice(content, splitsPair(content, at) ? at + 1 : at, stop), overlapTokens)
+        }
       })
       cursor = stop - overlap
       if (splitsPair(content, cursor)) cursor++
@@ -69,7 +89,15 @@ const splitsPair = (text: string, at: number) =>
   (text[at - 1] === "\r" && text[at] === "\n") || Option.getOrElse(String.codePointAt(text, at - 1), () => 0) > 0xffff
 
 // Tokenization changes at slice boundaries. Only return a length that actually fits.
-const fitLength = (length: number, limit: number, fits: (size: number) => boolean) => {
+const fitLength = ({
+  length,
+  limit,
+  fits
+}: {
+  readonly length: number
+  readonly limit: number
+  readonly fits: (size: number) => boolean
+}) => {
   let low = 0
   let high = Math.min(length, limit * 4)
   while (high > low && fits(high)) {

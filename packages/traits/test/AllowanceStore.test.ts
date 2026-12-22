@@ -281,7 +281,7 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
         if (limit !== undefined) yield* allowance.set(undefined, limit)
         const before = yield* allowance.status
         yield* allowance.pause(limit)
-        const stale = yield* Effect.flip(allowance.configure(before, "warn"))
+        const stale = yield* Effect.flip(allowance.configure({ expected: before, unpriced: "warn" }))
         assert.instanceOf(stale, AllowanceStore.AllowanceChangedError)
         const after = yield* allowance.status
         assert.isTrue(after.paused)
@@ -300,13 +300,13 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
       const blocked = yield* allowance.status
       assert.strictEqual(blocked.unpriced, "block")
       assert.isTrue(blocked.blockedByPrice)
-      yield* allowance.configure(blocked, "warn")
+      yield* allowance.configure({ expected: blocked, unpriced: "warn" })
       const other = yield* AllowanceStore.AllowanceStore.pipe(Effect.provide(Layer.fresh(session)))
       const balance = yield* other.status
       assert.strictEqual(balance.available, 0.75)
       assert.include(balance.warning ?? "", "Actual charges may exceed")
       yield* other.assertAvailable
-      const stale = yield* Effect.flip(allowance.configure(blocked, "block"))
+      const stale = yield* Effect.flip(allowance.configure({ expected: blocked, unpriced: "block" }))
       assert.instanceOf(stale, AllowanceStore.AllowanceChangedError)
       yield* allowance.record(used(Money.Usd.make(0.75)))
       const exhausted = yield* Effect.flip(other.assertAvailable)
@@ -317,7 +317,7 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
       assert.strictEqual(zero.available, 0)
       yield* allowance.pause(zero.limit)
       const paused = yield* allowance.status
-      yield* allowance.configure(paused, "block")
+      yield* allowance.configure({ expected: paused, unpriced: "block" })
       const restored = yield* allowance.status
       assert.isTrue(restored.paused)
       assert.isTrue(restored.blockedByPrice)
@@ -359,7 +359,7 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
     Effect.gen(function* () {
       const allowance = yield* AllowanceStore.AllowanceStore
       const initial = yield* allowance.status
-      yield* allowance.configure(initial, "warn", Money.Usd.make(1))
+      yield* allowance.configure({ expected: initial, unpriced: "warn", limit: Money.Usd.make(1) })
       yield* allowance.record(used(Money.Usd.make(1)))
       yield* TestClock.adjust(1000)
       yield* allowance.record({ ...used(Money.Usd.make(0)), unpricedRequests: 1 })

@@ -27,7 +27,7 @@ export const layer = Layer.effect(
       function* (evaluation: Evaluation) {
         const report = yield* Report.make(evaluation)
         snapshot = Snapshot.fromEvaluation(evaluation, report)
-        current = Report.indexFindings(report, evaluation, "NotDismissible")
+        current = Report.indexFindings({ report, evaluation, ineligible: "NotDismissible" })
         return report
       },
       Effect.provideService(FindingIdGenerator.FindingIdGenerator, nextId)

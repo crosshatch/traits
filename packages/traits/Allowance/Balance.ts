@@ -18,7 +18,15 @@ export interface Balance extends Settings {
   readonly warning: string | undefined
 }
 
-export const make = Effect.fnUntraced(function* (settings: Settings, spend: DecisionSpend, pending: number) {
+export const make = Effect.fnUntraced(function* ({
+  settings,
+  spend,
+  pending
+}: {
+  readonly settings: Settings
+  readonly spend: DecisionSpend
+  readonly pending: number
+}) {
   const { limit, unpriced } = settings
   const missingPrice = limit !== undefined && limit !== Money.Unlimited && spend.unpricedRequests > 0
   const blockedByPrice = missingPrice && unpriced !== "warn" && pending > 0

@@ -7,6 +7,7 @@ import { AllowanceChangedError, AllowanceStore, type Balance, type PendingUnpric
 import type { DatabaseError } from "../Database/index.ts"
 import { Money } from "../schema/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
+import * as Elicitation from "./Elicitation.ts"
 import * as AllowanceInit from "./Elicitations/AllowanceInit.ts"
 import * as AllowanceTopOff from "./Elicitations/AllowanceTopOff.ts"
 import * as Unpriced from "./Elicitations/Unpriced.ts"
@@ -111,11 +112,15 @@ export const layer = Effect.gen(function* () {
     open?.clientId === clientId && open.subject === "amount" ? open.request : undefined
   )
 
-  const applyAnswer = Effect.fnUntraced(function* (
-    balance: Balance,
-    value: Money.UsdLimit | "decline" | "cancel",
-    unpriced?: UnpricedPolicy
-  ) {
+  const applyAnswer = Effect.fnUntraced(function* ({
+    balance,
+    value,
+    unpriced
+  }: {
+    readonly balance: Balance
+    readonly value: Money.UsdLimit | "decline" | "cancel"
+    readonly unpriced?: UnpricedPolicy | undefined
+  }) {
     const { limit } = balance
     if (value === "cancel") {
       yield* Ref.set(cancelled, true)
@@ -125,13 +130,25 @@ export const layer = Effect.gen(function* () {
     const amount = yield* Money.increase(limit, value).pipe(
       Effect.mapError(() => AllowanceError.make({ reason: AllowanceErrorReason.cases.TooLarge.make({}) }))
     )
-    return yield* outcomeAfter(allowance.configure(balance, unpriced ?? balance.unpriced, amount))
+    return yield* outcomeAfter(
+      allowance.configure({ expected: balance, unpriced: unpriced ?? balance.unpriced, limit: amount })
+    )
   })
 
   const unchanged = (previous: Balance, current: Balance) =>
     previous.limit === current.limit && previous.paused === current.paused && previous.unpriced === current.unpriced
 
-  const delegate = (clientId: number, balance: Balance, subject: "amount" | PendingUnpriced, instructions: string) => {
+  const delegate = ({
+    clientId,
+    balance,
+    subject,
+    instructions
+  }: {
+    readonly clientId: number
+    readonly balance: Balance
+    readonly subject: "amount" | PendingUnpriced
+    readonly instructions: string
+  }) => {
     const request = AllowanceOutcome.cases.InputRequired.make({ requestId: SecureRandom.uuidV4Unsafe(), instructions })
     open = { clientId, balance, subject, request }
     return request
@@ -146,31 +163,35 @@ export const layer = Effect.gen(function* () {
     const result = yield* limit === undefined ? AllowanceInit.request : AllowanceTopOff.request
     if (result.action !== "client")
       return yield* result.action === "accept"
-        ? applyAnswer(balance, result.value, result.unpriced)
-        : applyAnswer(balance, result.action)
+        ? applyAnswer({ balance, value: result.value, unpriced: result.unpriced })
+        : applyAnswer({ balance, value: result.action })
     const details =
       limit === undefined
         ? ""
         : `\nCurrent weekly limit: ${Money.format(limit)} USD. Submit only the increase. -1 removes the limit.`
-    return delegate(
+    return delegate({
       clientId,
       balance,
-      "amount",
-      `${result.instructions}${details}\nCurrent missing-price policy: ${unpriced}.`
-    )
+      subject: "amount",
+      instructions: `${Elicitation.text(result)}${details}\nCurrent missing-price policy: ${unpriced}.`
+    })
   })
 
-  const applyUnpricedChoice = Effect.fnUntraced(function* (
-    balance: Balance,
-    pending: PendingUnpriced,
-    unpriced: UnpricedPolicy | "clear"
-  ) {
+  const applyUnpricedChoice = Effect.fnUntraced(function* ({
+    balance,
+    pending,
+    unpriced
+  }: {
+    readonly balance: Balance
+    readonly pending: PendingUnpriced
+    readonly unpriced: UnpricedPolicy | "clear"
+  }) {
     if (unpriced === "clear") {
       if (pending.count === 0) return yield* AllowanceChangedError.make({})
       const count = yield* pending.clear
       return AllowanceOutcome.cases.UnpricedCleared.make({ count, warning: unpricedWarning })
     }
-    yield* allowance.configure(balance, unpriced)
+    yield* allowance.configure({ expected: balance, unpriced })
     return AllowanceOutcome.cases.PolicySet.make({ unpriced })
   })
 
@@ -179,9 +200,10 @@ export const layer = Effect.gen(function* () {
     open = undefined
     const pending = yield* allowance.pendingUnpriced
     const result = yield* Unpriced.request(balance.unpriced, pending.count)
-    if (result.action === "client") return delegate(clientId, balance, pending, result.instructions)
+    if (result.action === "client")
+      return delegate({ clientId, balance, subject: pending, instructions: Elicitation.text(result) })
     if (result.action !== "accept") return AllowanceOutcome.cases.Cancelled.make({})
-    return yield* applyUnpricedChoice(balance, pending, result.content.unpriced)
+    return yield* applyUnpricedChoice({ balance, pending, unpriced: result.content.unpriced })
   })
 
   const configureUnpriced = inherited
@@ -201,13 +223,13 @@ export const layer = Effect.gen(function* () {
         return yield* AllowanceChangedError.make({})
       if (value === "block" || value === "warn" || value === "clear") {
         if (subject === "amount") return yield* AllowanceChangedError.make({})
-        return yield* applyUnpricedChoice(balance, subject, value)
+        return yield* applyUnpricedChoice({ balance, pending: subject, unpriced: value })
       }
       if (subject !== "amount" && (value === "decline" || value === "cancel"))
         return AllowanceOutcome.cases.Cancelled.make({})
       if (subject !== "amount" || latest.available !== 0 || latest.blockedByPrice)
         return yield* AllowanceChangedError.make({})
-      return yield* applyAnswer(balance, value, unpriced)
+      return yield* applyAnswer({ balance, value, unpriced })
     },
     (effect) => prompts.withPermit(effect)
   )

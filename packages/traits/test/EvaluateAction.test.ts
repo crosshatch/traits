@@ -100,7 +100,7 @@ layer(NodeServices.layer)("the GitHub Action's evaluate script", (it) => {
         yield* Database.Database.use((db) =>
           db.insert(T.locks).values({ key: "other", holder: "test", pid: process.pid })
         ).pipe(Effect.provide(TestDatabase.layerAt(cache)))
-        yield* TempRepo.write(repo, "a.ts", "changed\n")
+        yield* TempRepo.write({ root: repo, file: "a.ts", content: "changed\n" })
         const changed = yield* evaluate(true)
         assert.deepEqual<unknown>(changed, { exitCode: 1, requests: 1, reported: "changed=true\n" })
         const locks = yield* Database.Database.use((db) => db.$count(T.locks)).pipe(
@@ -115,7 +115,7 @@ layer(NodeServices.layer)("the GitHub Action's evaluate script", (it) => {
         ).pipe(Effect.provide(TestDatabase.layerAt(repo)))
         const local = yield* evaluate(true, { AGENT_MODEL: "example/model", OPENROUTER_API_KEY: "test" })
         assert.deepEqual<unknown>(local, { exitCode: 1, requests: 1, reported: "changed=true\n" })
-        yield* TempRepo.write(repo, "a.ts", "uncached\n")
+        yield* TempRepo.write({ root: repo, file: "a.ts", content: "uncached\n" })
         const disabled = yield* evaluate(false, { CACHE: "false" })
         assert.deepEqual<unknown>(disabled, { exitCode: 1, requests: 1, reported: "" })
         const localState = yield* Database.Database.use((db) =>

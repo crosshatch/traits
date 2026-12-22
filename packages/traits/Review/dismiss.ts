@@ -66,7 +66,7 @@ export const dismiss = Effect.fn("Review.dismiss")(function* ({ dismissals }: Di
       }
       if (candidates.length === 0) return
       const store = yield* AssessmentStore.AssessmentStore
-      const saved = yield* store.dismiss(model, config.threshold, candidates)
+      const saved = yield* store.dismiss({ model, threshold: config.threshold, candidates })
       for (const { id } of saved) {
         accepted.push(id)
         reasons.delete(id)

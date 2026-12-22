@@ -146,15 +146,15 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("checks preludes at startup and rechecks the workspace before asking for funding", () =>
     Effect.gen(function* () {
       const { client, services, root } = yield* setup()
-      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
-      yield* TempRepo.write(
+      yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
+      yield* TempRepo.write({
         root,
-        "traits/example.md",
-        "---\nname: example\npurpose: Check context.\nprelude: Gather context.\nassertion: Check this.\n---\n"
-      )
+        file: "traits/example.md",
+        content: "---\nname: example\npurpose: Check context.\nprelude: Gather context.\nassertion: Check this.\n---\n"
+      })
       const instructions = yield* Mcp.instructions.pipe(Effect.provide(services))
       assert.include(instructions, "Running preludes (traits/example.md) needs an agent with read access")
-      yield* TempRepo.write(root, "traits/example.md", "broken")
+      yield* TempRepo.write({ root, file: "traits/example.md", content: "broken" })
       const result = yield* client.callTool({ name: "evaluate", arguments: {} })
       assert.isTrue(result.isError)
       const [message] = result.content
@@ -211,7 +211,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const toolkit = Toolkit.make(Tool.make("consume", { success: S.Int }), Tool.make("status", { success: S.Int }))
       const state = Effect.sync(() => remaining)
       const server = McpServer.toolkit(toolkit).pipe(
-        Layer.provide(toolVisibility(toolkit, state, { consume: (count) => count > 0 })),
+        Layer.provide(toolVisibility({ toolkit, state, rules: { consume: (count) => count > 0 } })),
         Layer.provide(
           toolkit.toLayer({
             consume: () => Effect.sync(() => --remaining),
@@ -245,7 +245,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("hides paid tools when allowance reads fail and reports the error on explicit resume", () =>
     Effect.gen(function* () {
       const { client, services, root } = yield* setup()
-      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
+      yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
       const db = Context.get(services, Database.Database)
       yield* db.$client.unsafe("ALTER TABLE allowances RENAME TO unavailable")
       const { tools } = yield* client.listTools()
@@ -263,7 +263,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("hides paid tools after a decline, blocks stale calls and advertises them again on resume", () =>
     Effect.gen(function* () {
       const { client, services, root } = yield* setup()
-      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
+      yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
       const allowance = Context.get(services, AllowanceStore.AllowanceStore)
       yield* allowance.pause(undefined)
       const names = client.listTools().pipe(Effect.map(({ tools }) => Array.map(tools, ({ name }) => name)))
@@ -333,7 +333,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("applies delegated cancellation, decline and explicit resumption through setAllowance", () =>
     Effect.gen(function* () {
       const { root, client, services } = yield* setup()
-      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"},"elicitation":"client"}')
+      yield* TempRepo.write({
+        root,
+        file: "traits.json",
+        content: '{"models":{"decision":"openai/gpt"},"elicitation":"client"}'
+      })
       const allowance = Context.get(services, AllowanceStore.AllowanceStore)
       const answer = Effect.fnUntraced(function* (value: "cancel" | "decline" | -1) {
         const question = yield* client.callTool({ name: "setAllowance", arguments: {} })
@@ -405,8 +409,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         instructions: "Ask for the project name."
       }).pipe(Effect.provide(formClient(() => Effect.die("Unexpected native prompt"))))
       if (result.action !== "client") return assert.fail("Expected client delegation")
-      assert.include(result.instructions, "Choose a project.")
+      assert.deepEqual(result.prompt, { question: "Choose a project.", options: [] })
+      assert.include(result.instructions, "verbatim")
       assert.include(result.instructions, "Ask for the project name.")
+      assert.include(Elicitation.text(result), "Choose a project.")
     })
   )
 
@@ -424,29 +430,36 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         body: "Exclude generated types."
       }
       const trait = yield* pipe(candidate, S.decodeUnknownEffect(TraitDraft))
-      const propose = (elicit: McpSchema.McpReverseClient["elicit"]) =>
-        TraitAdoption.propose(trait).pipe(Effect.provide(formClient(elicit)))
-      const review = yield* propose(() => Effect.die("Unexpected native prompt")).pipe(
-        Effect.provide(TempRepo.layer("/", { elicitation: "client" }))
-      )
-      assert.strictEqual(review.status, "review")
+      const propose = (
+        elicit: McpSchema.McpReverseClient["elicit"],
+        selection?: Parameters<typeof TempRepo.layer>[1]
+      ) => TraitAdoption.propose(trait).pipe(Effect.provide([formClient(elicit), TempRepo.layer("/", selection)]))
+      const review = yield* propose(() => Effect.die("Unexpected native prompt"), { elicitation: "client" })
+      if (review._tag !== "Review") return assert.fail("Expected a review")
       assert.include(review.instructions, "native interactive question")
-      assert.include(review.instructions, candidate.assertion)
-      assert.include(review.instructions, "explicit approval")
+      assert.include(review.instructions, "verbatim")
+      assert.notInclude(review.instructions, candidate.assertion)
+      assert.strictEqual(
+        review.prompt.question,
+        "Adopt the trait “document-types”?\n\nApplies to: Public types\n\nRule: Document exported types.\n\nRuns an agent before each evaluation.\n\nSave in: traits/ (create)"
+      )
+      assert.deepEqual(
+        Array.map(review.prompt.options, ({ label }) => label),
+        ["Adopt", "Skip"]
+      )
+      assert.include(review.prompt.options[0]?.next ?? "", "Call evolve")
       const malformed = yield* propose(() =>
         Effect.succeed(McpSchema.ElicitAcceptResult.make({ action: "accept", content: {} }))
       )
-      assert.strictEqual(malformed.status, "failed")
-      assert.notProperty(malformed, "evolution")
+      assert.strictEqual(malformed._tag, "Failed")
       const approved = yield* propose((request) => {
-        for (const value of Array.flatMap(Record.values(candidate), (value) => Array.ensure(value)))
-          assert.include(request.message, value)
+        assert.strictEqual(request.message, review.prompt.question)
         if (!("requestedSchema" in request)) return Effect.die("Expected form elicitation")
         assert.deepEqual(request.requestedSchema.required, ["adopt"])
         assert.strictEqual(request.requestedSchema.properties.adopt?.default, false)
         return Effect.succeed(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { adopt: true } }))
       })
-      assert.strictEqual(approved.status, "approved")
+      if (approved._tag !== "Approved") return assert.fail("Expected approval")
       assert.include(approved.instructions, "Call evolve")
       assert.deepEqual<unknown>(approved.evolution, { before: [], after: [candidate], reason: candidate.purpose })
       for (const reply of [
@@ -455,8 +468,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         McpSchema.ElicitAcceptResult.make({ action: "accept", content: { adopt: false } })
       ]) {
         const result = yield* propose(() => Effect.succeed(reply))
-        assert.strictEqual(result.status, "dismissed")
-        assert.notProperty(result, "evolution")
+        assert.strictEqual(result._tag, "Dismissed")
       }
       const failed = yield* propose(
         () =>
@@ -465,8 +477,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
             cause: new Error("Connection lost")
           })
       )
-      assert.strictEqual(failed.status, "failed")
-      assert.notProperty(failed, "evolution")
+      assert.strictEqual(failed._tag, "Failed")
     })
   )
 
@@ -535,18 +546,18 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         purpose: "Help readers.",
         assertion: "Document type aliases."
       }
-      yield* TempRepo.write(
+      yield* TempRepo.write({
         root,
-        "traits.json",
-        '{"models":{"decision":"openai/gpt"},"agent":{"command":"node","read":["draft.cjs"]}}'
-      )
+        file: "traits.json",
+        content: '{"models":{"decision":"openai/gpt"},"agent":{"command":"node","read":["draft.cjs"]}}'
+      })
       const encoded = yield* JsonString.stringifyUnknownEffect(candidate)
       const draft = String.stripMargin(`
       | const fs = require("node:fs")
       | fs.writeFileSync("prompt", fs.readFileSync(0), { flag: "wx" })
       | console.log(JSON.stringify(${encoded}))
       `)
-      yield* TempRepo.write(root, "draft.cjs", draft)
+      yield* TempRepo.write({ root, file: "draft.cjs", content: draft })
       const instructions = yield* Mcp.instructions.pipe(Effect.provide(services))
       const reflect = (insight: string) => client.callTool({ name: "reflect", arguments: { insight } })
       const feedback = "The user asked for JSDoc on type aliases so hover shows domain documentation."
@@ -573,15 +584,15 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.include(result.instructions ?? "", "proposeTrait")
       const reviewed = { ...result.draft, assertion: "Document public type aliases." }
       const response = yield* client.callTool({ name: "proposeTrait", arguments: reviewed })
-      const review = yield* pipe(
+      const { status: review } = yield* pipe(
         response.structuredContent,
         S.decodeUnknownEffect(Mcp.ProposeTrait.ProposeTrait.successSchema)
       )
-      assert.strictEqual(review.status, "review")
-      assert.include(review.instructions, reviewed.assertion)
-      assert.notInclude(review.instructions, candidate.assertion)
-      assert.include(review.instructions, "explicit approval")
-      assert.include(review.instructions, "Save in: traits/")
+      if (review._tag !== "Review") return assert.fail("Expected a review")
+      assert.include(review.prompt.question, reviewed.assertion)
+      assert.notInclude(review.prompt.question, candidate.assertion)
+      assert.include(review.prompt.question, "Save in: traits/")
+      assert.include(review.prompt.options[0]?.next ?? "", "Call evolve")
       assert.deepEqual<unknown>(review.evolution, {
         before: [],
         after: [reviewed],
@@ -631,7 +642,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           })
         )
       )
-      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
+      yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
       const allowance = Context.get(services, AllowanceStore.AllowanceStore)
       yield* allowance.set(undefined, Money.Usd.make(100))
       const result = yield* client.callTool({
@@ -641,7 +652,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual(result.structuredContent, { skipped: "unanswered" })
       const balance = yield* allowance.status
       assert.strictEqual(balance.spend.unpricedRequests, 1)
-      yield* allowance.configure(balance, "warn")
+      yield* allowance.configure({ expected: balance, unpriced: "warn" })
       const warned = yield* client.callTool({
         name: "reflect",
         arguments: { insight: "Use JSDoc for type documentation." }
@@ -653,9 +664,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("evolves a metatrait and evaluates it only against selected trait definitions", () =>
     Effect.gen(function* () {
       const { root, client } = yield* setup()
-      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"},"include":["**/*.md"]}')
-      yield* TempRepo.write(root, "notes.md", "Check this.")
-      yield* TempRepo.write(root, "guide.trait.md", "---\nname: guide\npurpose: Check this.\n---\n")
+      yield* TempRepo.write({
+        root,
+        file: "traits.json",
+        content: '{"models":{"decision":"openai/gpt"},"include":["**/*.md"]}'
+      })
+      yield* TempRepo.write({ root, file: "notes.md", content: "Check this." })
+      yield* TempRepo.write({ root, file: "guide.trait.md", content: "---\nname: guide\npurpose: Check this.\n---\n" })
       const created = yield* client.callTool({
         name: "evolve",
         arguments: {
@@ -694,8 +709,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("keeps retained paths and places new traits beside the first input across directories", () =>
     Effect.gen(function* () {
       const { fs, path, root, client } = yield* setup()
-      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
-      yield* TempRepo.write(root, "src/check.trait.md", "---\nname: check\npurpose: Check.\n---\n")
+      yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
+      yield* TempRepo.write({ root, file: "src/check.trait.md", content: "---\nname: check\npurpose: Check.\n---\n" })
       const result = yield* client.callTool({
         name: "evolve",
         arguments: {
@@ -723,7 +738,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("edits only the selected file when two definitions share a name", () =>
     Effect.gen(function* () {
       const { fs, path, root, client } = yield* setup()
-      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
+      yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
       const original = path.join(root, "traits/example.md")
       const text = yield* fs.readFileString(original)
       const created = yield* client.callTool({
@@ -757,7 +772,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("splits and recombines named traits, preserving the retained path and Markdown body", () =>
     Effect.gen(function* () {
       const { fs, path, root, client, journal: store } = yield* setup()
-      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
+      yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
       yield* commit(root)
       const journal = path.join(root, Journal.filename)
       const split = yield* client.callTool({
@@ -832,7 +847,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("preserves each intermediate definition and reason through a squash merge", () =>
     Effect.gen(function* () {
       const { root, client, journal } = yield* setup()
-      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
+      yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
       yield* commit(root)
       const git = (...args: Array<string>) =>
         ChildProcess.make("git", ["-C", root, ...args]).pipe(ProcessUtil.run, ProcessUtil.checked)
@@ -869,7 +884,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("rejects ambiguous edits and rolls back ignored replacements without losing originals", () =>
     Effect.gen(function* () {
       const { fs, path, root, client } = yield* setup()
-      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"},"exclude":["traits/hidden.md"]}')
+      yield* TempRepo.write({
+        root,
+        file: "traits.json",
+        content: '{"models":{"decision":"openai/gpt"},"exclude":["traits/hidden.md"]}'
+      })
       const file = path.join(root, "traits/example.md")
       const original = yield* fs.readFileString(file)
       for (const [before, names] of [
@@ -900,8 +919,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("restores trait files when journal publication fails", () =>
     Effect.gen(function* () {
       const { fs, path, root, client } = yield* setup()
-      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
-      yield* TempRepo.write(root, "traits.journal", "broken")
+      yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
+      yield* TempRepo.write({ root, file: "traits.journal", content: "broken" })
       const file = path.join(root, "traits/example.md")
       const original = yield* fs.readFileString(file)
       const result = yield* client.callTool({
@@ -921,8 +940,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("keeps the agent's selected collection through adoption and save without changing the path filter", () =>
     Effect.gen(function* () {
       const { fs, path, root, client } = yield* setup()
-      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
-      yield* TempRepo.write(root, "style.traits/layout.md", "---\nname: layout\npurpose: Clarity.\n---\n")
+      yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
+      yield* TempRepo.write({
+        root,
+        file: "style.traits/layout.md",
+        content: "---\nname: layout\npurpose: Clarity.\n---\n"
+      })
       const candidate = { name: "spacing", path: "**/*.ts", purpose: "Readability.", directory: "style.traits" }
       const reply = yield* JsonString.stringifyUnknownEffect(candidate)
       const draft = yield* derive("Use spaces.", ["traits/example.md", "style.traits/layout.md"]).pipe(
@@ -934,12 +957,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const proposal = yield* TraitAdoption.propose(draft).pipe(
         Effect.provide(
           formClient(({ message }) => {
-            assert.include(message, "Save in: style.traits/")
+            assert.match(message, /Save in: style\.traits\/$/u)
             return Effect.succeed(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { adopt: true } }))
           })
-        )
+        ),
+        Effect.provideService(GitRoot, { root, main: undefined })
       )
-      assert.isDefined(proposal.evolution)
+      if (proposal._tag !== "Approved") return assert.fail("Expected approval")
       const saved = yield* client.callTool({ name: "evolve", arguments: proposal.evolution })
       assert.deepEqual(saved.structuredContent, { before: [], after: ["style.traits/spacing.md"] })
       const text = yield* fs.readFileString(path.join(root, "style.traits/spacing.md"))
@@ -951,8 +975,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("proposes a project collection without creating it until adoption", () =>
     Effect.gen(function* () {
       const { fs, path, root, client } = yield* setup()
-      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
-      yield* TempRepo.write(root, "traits/std/style.md", "---\nname: style\npurpose: Style.\n---\n")
+      yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
+      yield* TempRepo.write({ root, file: "traits/std/style.md", content: "---\nname: style\npurpose: Style.\n---\n" })
       const folder = path.join(root, "traits/project")
       const candidate = { name: "accounting", purpose: "Preserve charges.", directory: "traits/project" }
       const reply = yield* JsonString.stringifyUnknownEffect(candidate)
@@ -965,14 +989,15 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const proposal = yield* TraitAdoption.propose(draft).pipe(
         Effect.provide(
           formClient(({ message }) => {
-            assert.include(message, "traits/project/ (create if needed)")
+            assert.match(message, /Save in: traits\/project\/ \(create\)$/u)
             return Effect.succeed(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { adopt: true } }))
           })
-        )
+        ),
+        Effect.provideService(GitRoot, { root, main: undefined })
       )
       const before = yield* fs.exists(folder)
       assert.isFalse(before)
-      assert.isDefined(proposal.evolution)
+      if (proposal._tag !== "Approved") return assert.fail("Expected approval")
       const saved = yield* client.callTool({ name: "evolve", arguments: proposal.evolution })
       assert.deepEqual(saved.structuredContent, { before: [], after: ["traits/project/accounting.md"] })
       const next = yield* client.callTool({
@@ -996,11 +1021,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("rejects symlink parents and rolls back new excluded collections", () =>
     Effect.gen(function* () {
       const { fs, path, root, client } = yield* setup()
-      yield* TempRepo.write(
+      yield* TempRepo.write({
         root,
-        "traits.json",
-        '{"models":{"decision":"openai/gpt"},"exclude":["ignored.traits","traits/ignored"]}'
-      )
+        file: "traits.json",
+        content: '{"models":{"decision":"openai/gpt"},"exclude":["ignored.traits","traits/ignored"]}'
+      })
       const outside = yield* fs.makeTempDirectoryScoped()
       yield* fs.symlink(outside, path.join(root, "linked"))
       for (const directory of [
@@ -1029,9 +1054,17 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("honors explicit placement independently of path filters and journals moves", () =>
     Effect.gen(function* () {
       const { fs, path, root, client, journal } = yield* setup()
-      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
-      yield* TempRepo.write(root, "pkg/local.traits/style.md", "---\nname: style\npurpose: Style.\n---\n")
-      yield* TempRepo.write(root, "pkg/sub/team.traits/example.md", "---\nname: deep\npurpose: Team.\n---\n")
+      yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
+      yield* TempRepo.write({
+        root,
+        file: "pkg/local.traits/style.md",
+        content: "---\nname: style\npurpose: Style.\n---\n"
+      })
+      yield* TempRepo.write({
+        root,
+        file: "pkg/sub/team.traits/example.md",
+        content: "---\nname: deep\npurpose: Team.\n---\n"
+      })
       const saved = yield* client.callTool({
         name: "evolve",
         arguments: {
@@ -1074,7 +1107,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("requires an explicit destination even with one collection and accepts the root", () =>
     Effect.gen(function* () {
       const { fs, path, root, client, journal: store } = yield* setup()
-      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
+      yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
       const missing = yield* client.callTool({
         name: "evolve",
         arguments: { reason: "Create.", before: [], after: [{ name: "new", purpose: "Guidance." }] }
@@ -1340,11 +1373,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("requires a fresh policy question and returns a warning even on clean MCP checks", () =>
     Effect.gen(function* () {
       const { root, services, client } = yield* setup()
-      yield* TempRepo.write(
+      yield* TempRepo.write({
         root,
-        "traits.json",
-        '{"models":{"decision":"openai/gpt"},"elicitation":"client","include":["*.md"]}'
-      )
+        file: "traits.json",
+        content: '{"models":{"decision":"openai/gpt"},"elicitation":"client","include":["*.md"]}'
+      })
       const allowance = Context.get(services, AllowanceStore.AllowanceStore)
       yield* allowance.set(undefined, Money.Usd.make(1))
       yield* allowance.record({
@@ -1722,7 +1755,15 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       database
     )
     const evaluate = () => client.callTool({ name: "evaluate", arguments: {} })
-    const cache = (files: Array<string>, applicability = 1, adherence = 0.1) =>
+    const cache = ({
+      files,
+      applicability = 1,
+      adherence = 0.1
+    }: {
+      readonly files: Array<string>
+      readonly applicability?: number
+      readonly adherence?: number
+    }) =>
       TestDatabase.seed(
         Array.map(files, (path) => ({
           path,
@@ -1747,12 +1788,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       })
       const empty = yield* inspect({})
       assert.isUndefined(empty)
-      yield* TempRepo.write(root, "excluded.md", "skip")
-      yield* TempRepo.write(
+      yield* TempRepo.write({ root, file: "excluded.md", content: "skip" })
+      yield* TempRepo.write({
         root,
-        "traits/filtered.md",
-        "---\nname: example\npath: '**/*.ts'\ncontent: 'no-match'\nassertion: Check.\npurpose: Explain.\n---\n"
-      )
+        file: "traits/filtered.md",
+        content: "---\nname: example\npath: '**/*.ts'\ncontent: 'no-match'\nassertion: Check.\npurpose: Explain.\n---\n"
+      })
       const probabilities = { compliant: 0.9, violation: 0.1, "not-applicable": 0 }
       yield* TestDatabase.seed([
         {
@@ -1816,7 +1857,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     () =>
       Effect.gen(function* () {
         const { fs, path, root, client, evaluate, cache } = yield* setupDismissals
-        yield* cache(["a.ts"], 0.5)
+        yield* cache({ files: ["a.ts"], applicability: 0.5 })
         const first = yield* evaluate()
         const decoded = yield* pipe(first.structuredContent, S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult))
         assert.deepEqual<unknown>(decoded.report?.inconclusive, {
@@ -1847,7 +1888,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("reports uncertain adherence without a finding ID and reinterprets it from cache", () =>
     Effect.gen(function* () {
       const { fs, path, root, evaluate, cache } = yield* setupDismissals
-      yield* cache(["a.ts"], 0.8, 0.49)
+      yield* cache({ files: ["a.ts"], applicability: 0.8, adherence: 0.49 })
       const first = yield* evaluate()
       const decoded = yield* pipe(first.structuredContent, S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult))
       assert.deepEqual<unknown>(decoded.report?.files, [])
@@ -1871,7 +1912,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("rejects a finding after moving or reformatting its trait document", () =>
     Effect.gen(function* () {
       const { fs, path, root, client, evaluate, cache } = yield* setupDismissals
-      yield* cache(["a.ts"])
+      yield* cache({ files: ["a.ts"] })
       yield* evaluate()
       const dismiss = () =>
         client.callTool({ name: "dismiss", arguments: { dismissals: [{ id: 1, reason: "Encoded fixture" }] } })
@@ -1895,7 +1936,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("limits dismissals to current, unchanged findings and persists accepted evidence", () =>
     Effect.gen(function* () {
       const { fs, path, root, client, saved: stored, evaluate, cache } = yield* setupDismissals
-      yield* cache(["a.ts"])
+      yield* cache({ files: ["a.ts"] })
       const dismiss = (id: number) =>
         client.callTool({ name: "dismiss", arguments: { dismissals: [{ id, reason: "Encoded fixture" }] } })
       const first = yield* evaluate()
@@ -1961,7 +2002,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("keeps IDs after a failed evaluation and accepts a retry only once", () =>
     Effect.gen(function* () {
       const { fs, path, root, client, evaluate, cache } = yield* setupDismissals
-      yield* cache(["a.ts"])
+      yield* cache({ files: ["a.ts"] })
       yield* evaluate()
       const config = path.join(root, "traits.json")
       const original = yield* fs.readFileString(config)
@@ -1995,7 +2036,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const { fs, path, root, client, saved: stored, evaluate, cache } = yield* setupDismissals
       const files = ["a.ts", "b.ts", "c.ts", "d.ts", "e.ts", "f.ts"]
       for (const file of files) yield* fs.writeFileString(path.join(root, file), "export {}")
-      yield* cache(files)
+      yield* cache({ files })
       const batch = yield* evaluate()
       const { report } = yield* pipe(batch.structuredContent, S.decodeUnknownEffect(Mcp.Evaluate.EvaluateResult))
       assert.isDefined(report)
@@ -2003,7 +2044,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       yield* fs.writeFileString(path.join(root, "b.ts"), "changed")
       yield* fs.remove(path.join(root, "f.ts"))
       yield* fs.symlink("missing-target", path.join(root, "f.ts"))
-      yield* cache(files.slice(0, 4))
+      yield* cache({ files: files.slice(0, 4) })
       const mixed = yield* client.callTool({
         name: "dismiss",
         arguments: {

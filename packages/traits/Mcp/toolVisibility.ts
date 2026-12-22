@@ -5,12 +5,17 @@ import { McpServer, type Tool, type Toolkit } from "effect/ai"
  * Gate discovery and invocation together. Unspecified tools stay visible.
  * Recheck on external changes and after calls, including failed calls.
  */
-export const toolVisibility = <Tools extends Record<string, Tool.Any>, State>(
-  toolkit: Toolkit.Toolkit<Tools>,
-  state: Effect.Effect<State>,
-  rules: { readonly [Name in keyof NoInfer<Tools>]?: (state: NoInfer<State>) => boolean },
-  changes: Stream.Stream<void> = Stream.empty
-) => {
+export const toolVisibility = <Tools extends Record<string, Tool.Any>, State>({
+  toolkit,
+  state,
+  rules,
+  changes = Stream.empty
+}: {
+  readonly toolkit: Toolkit.Toolkit<Tools>
+  readonly state: Effect.Effect<State>
+  readonly rules: { readonly [Name in keyof NoInfer<Tools>]?: (state: NoInfer<State>) => boolean }
+  readonly changes?: Stream.Stream<void>
+}) => {
   const names = Record.keys(toolkit.tools)
   const visible = Effect.map(state, (value) => Array.filter(names, (name) => rules[name]?.(value) ?? true))
   const same = Array.makeEquivalence(String.Equivalence)

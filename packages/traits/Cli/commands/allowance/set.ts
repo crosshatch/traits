@@ -24,11 +24,9 @@ export const set = Command.make(
     const allowance = yield* AllowanceStore
     const current = yield* allowance.status
     if (unpriced !== undefined) {
-      yield* allowance.configure(current, unpriced, limit)
+      yield* allowance.configure({ expected: current, unpriced, limit })
       yield* Console.log(
-        unpriced === "warn"
-          ? "Unpriced policy set to warn. Only known charges count. Actual spending may exceed the limit."
-          : "Unpriced policy set to block."
+        `Unpriced policy set to ${unpriced}.${unpriced === "warn" ? " Only known charges count. Actual spending may exceed the limit." : ""}`
       )
     } else if (limit !== undefined) yield* allowance.set(current.limit, limit)
     else return yield* AllowanceError.make({ reason: AllowanceErrorReason.cases.MissingSetting.make({}) })

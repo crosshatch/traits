@@ -14,7 +14,7 @@ layer(NodeServices.layer)("which", (it) => {
       const root = yield* fs.makeTempDirectoryScoped()
       const command = "./agent $HOME 'quoted'"
       const file = path.join(root, command)
-      yield* TempRepo.write(root, command, "#!/bin/sh\nexit 1\n")
+      yield* TempRepo.write({ root, file: command, content: "#!/bin/sh\nexit 1\n" })
       yield* fs.chmod(file, 0o644)
       const disabled = yield* which(command, root)
       assert.deepEqual(disabled, Option.none())

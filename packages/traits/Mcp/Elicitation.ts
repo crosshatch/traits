@@ -1,7 +1,22 @@
-import { Effect, Option, pipe, Schema as S } from "effect"
+import { Array, Effect, Option, pipe, Predicate, Schema as S } from "effect"
 import { McpSchema } from "effect/ai"
 
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
+
+/** A question for the agent to relay when the client cannot show a native form. */
+export const Prompt = S.Struct({
+  question: S.String,
+  options: S.Array(S.Struct({ label: S.String, next: S.String }))
+})
+
+export type Prompt = typeof Prompt.Type
+
+const relay =
+  "Ask the user with your native interactive question UI, or in chat if unavailable. Use question verbatim as the whole question text. Do not paraphrase, shorten, restyle or add to it, and do not move any of it into option descriptions or previews."
+
+/** A single block for callers whose tool results carry instructions only. */
+export const text = ({ prompt, instructions }: { readonly prompt: Prompt; readonly instructions: string }) =>
+  `${instructions}\n\n${prompt.question}`
 
 /** Only delegate an unanswered form. A decline or cancellation must never trigger a second prompt. */
 export const make = Effect.fn("Elicitation.make")(function* <
@@ -9,15 +24,30 @@ export const make = Effect.fn("Elicitation.make")(function* <
 >({
   message,
   schema,
+  options = [],
   instructions
 }: {
   readonly message: string
   readonly schema: Form
-  readonly instructions: string
+  readonly options?: Prompt["options"]
+  readonly instructions?: string
 }) {
   const delegate = {
     action: "client" as const,
-    instructions: `Use your native interactive question UI to ask the user. If unavailable, ask in chat. Wait for their explicit answer.\n\n${message}\n\n${instructions}`
+    prompt: { question: message, options },
+    instructions: Array.join(
+      Array.filter(
+        [
+          relay,
+          options.length > 0
+            ? "Offer exactly the listed options by label. Wait for an explicit answer, then follow that option's next. Never infer an answer."
+            : "Wait for an explicit answer. Never infer one.",
+          instructions
+        ],
+        Predicate.isNotUndefined
+      ),
+      " "
+    )
   }
   const config = yield* Effect.serviceOption(CurrentTraitsConfig)
   if (Option.isSome(config) && config.value.elicitation === "client") return delegate

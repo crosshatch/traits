@@ -20,7 +20,15 @@ export const elapsed = (seconds: number) => {
 }
 
 /** Keep the timer visible even when the executable name would wrap the line. */
-export const frame = (name: string, ms: number, columns: number) => {
+export const frame = ({
+  name,
+  ms,
+  columns
+}: {
+  readonly name: string
+  readonly ms: number
+  readonly columns: number
+}) => {
   const spinner = frames[Math.floor(ms / 100) % frames.length]
   const time = elapsed(Math.floor(ms / 1000))
   for (const label of [`Agent (${name}) running · `, "Agent · ", ""]) {
@@ -31,11 +39,15 @@ export const frame = (name: string, ms: number, columns: number) => {
 }
 
 /** Only foreground agents with captured stderr own the terminal line. */
-const track = Effect.fn("Progress.track")(function* <A, E, R>(
-  task: Effect.Effect<A, E, R>,
-  name: string,
-  inline: boolean
-) {
+const track = Effect.fn("Progress.track")(function* <A, E, R>({
+  task,
+  name,
+  inline
+}: {
+  readonly task: Effect.Effect<A, E, R>
+  readonly name: string
+  readonly inline: boolean
+}) {
   const display = yield* Display.stderr
   if (!inline || display.columns === undefined) {
     yield* Display.diagnostic(Display.styleStderr("magenta", `Agent (${name}) started`))
@@ -44,8 +56,8 @@ const track = Effect.fn("Progress.track")(function* <A, E, R>(
   const start = yield* Clock.currentTimeNanos
   const milliseconds = Clock.currentTimeNanos.pipe(Effect.map((now) => Number((now - start) / 1_000_000n)))
   const draw = Effect.map(milliseconds, (ms) => {
-    const line = frame(name, ms, process.stderr.columns)
-    process.stderr.write(`${clear}${Display.indent(display, Display.styleStderr("magenta", line))}`)
+    const line = frame({ name, ms, columns: process.stderr.columns })
+    process.stderr.write(`${clear}${Display.indent({ display, text: Display.styleStderr("magenta", line) })}`)
   })
   return yield* Effect.gen(function* () {
     yield* draw
@@ -73,7 +85,7 @@ const trackAgent = (mode: "background" | "inline" | "verbose") =>
       const name = agent.displayName(request.permission)
       const task = agent.run(request)
       if (name === undefined) return task
-      return track(task, name, mode === "inline").pipe(
+      return track({ task, name, inline: mode === "inline" }).pipe(
         Effect.provideService(AgentStderr, mode === "verbose" ? "inherit" : "pipe"),
         Effect.tapErrorTag("AgentError", ({ reason }) =>
           reason._tag === "NonZeroExit" && reason.diagnostics.length > 0
@@ -117,7 +129,16 @@ interface LiveRow {
 }
 
 /** Leave room for active checks even if earlier files have many violations. */
-const visibleChecks = (active: ReadonlySet<Check>, recent: ReadonlyArray<Check>, height: number) => {
+const visibleChecks = ({
+  active,
+  recent,
+  height: available
+}: {
+  readonly active: ReadonlySet<Check>
+  readonly recent: ReadonlyArray<Check>
+  readonly height: number
+}) => {
+  let height = available
   const rows: Array<LiveRow> = []
   const files = new Set<string>()
   let running = 0
@@ -150,19 +171,27 @@ const visibleChecks = (active: ReadonlySet<Check>, recent: ReadonlyArray<Check>,
   return { files: FileChecks.byFile(rows), hidden: active.size - running }
 }
 
-export const checkFrame = (
-  done: number,
-  total: number,
-  active: ReadonlySet<Check>,
-  tick: number,
-  columns: number,
-  rows: number,
-  recent: ReadonlyArray<Check> = []
-) => {
+export const checkFrame = ({
+  done,
+  total,
+  active,
+  tick,
+  columns,
+  rows,
+  recent = []
+}: {
+  readonly done: number
+  readonly total: number
+  readonly active: ReadonlySet<Check>
+  readonly tick: number
+  readonly columns: number
+  readonly rows: number
+  readonly recent?: ReadonlyArray<Check>
+}) => {
   const width = columns - 3
   const count = `${done}/${total}`
   if (width < count.length || rows < 1) return ""
-  const { files, hidden } = visibleChecks(active, recent, width < 6 ? 0 : rows - 1)
+  const { files, hidden } = visibleChecks({ active, recent, height: width < 6 ? 0 : rows - 1 })
   const more = hidden > 0 ? ` · +${hidden} running` : ""
   const header = `${count} trait checks${more}`
   const lines = [Display.styleStderr("magenta", header.length <= width ? header : count)]
@@ -211,7 +240,7 @@ export const checks = Effect.fn("Progress.checks")(function* <A, E, R>(checks: E
   let tick = 0
   let previous: ReadonlyArray<string> = []
   const render = (frame: string) => {
-    const next = frame === "" ? [] : String.split(Display.indent(display, frame), "\n")
+    const next = frame === "" ? [] : String.split(Display.indent({ display, text: frame }), "\n")
     const output = updateRows(previous, next)
     if (output !== "") process.stderr.write(output)
     previous = next
@@ -219,7 +248,17 @@ export const checks = Effect.fn("Progress.checks")(function* <A, E, R>(checks: E
   const reset = Effect.sync(() => render(""))
   const draw = () => {
     if (total === 0) return
-    render(checkFrame(done, total, active, tick++, process.stderr.columns, process.stderr.rows, recent))
+    render(
+      checkFrame({
+        done,
+        total,
+        active,
+        tick: tick++,
+        columns: process.stderr.columns,
+        rows: process.stderr.rows,
+        recent
+      })
+    )
   }
   return yield* Effect.gen(function* () {
     yield* Effect.sleep("100 millis").pipe(Effect.andThen(Effect.sync(draw)), Effect.forever, Effect.forkScoped)

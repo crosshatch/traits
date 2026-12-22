@@ -19,7 +19,7 @@ export const ensure = Effect.fnUntraced(function* (
   const allowance = yield* AllowanceStore.AllowanceStore
   const current = yield* allowance.status
   if (flag !== undefined || current.limit !== undefined) {
-    if (unpriced !== undefined) yield* allowance.configure(current, unpriced, flag)
+    if (unpriced !== undefined) yield* allowance.configure({ expected: current, unpriced, limit: flag })
     else if (flag !== undefined) yield* allowance.set(current.limit, flag)
     if ((flag ?? current.limit) === Money.Unlimited) yield* warnUnlimited
     return
@@ -29,7 +29,7 @@ export const ensure = Effect.fnUntraced(function* (
   const answer = yield* prompt(Allowance.label, false)
   if (Option.isNone(answer)) return
   yield* allowance
-    .configure(current, unpriced ?? current.unpriced, answer.value)
+    .configure({ expected: current, unpriced: unpriced ?? current.unpriced, limit: answer.value })
     .pipe(Effect.catchTags({ AllowanceChangedError: () => Effect.void }))
   if ((yield* allowance.status).limit === Money.Unlimited) yield* warnUnlimited
 })

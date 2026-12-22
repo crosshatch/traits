@@ -44,11 +44,15 @@ const terminal = (input: Queue.Queue<Terminal.UserInput, Cause.Done>, record: (t
     display: (text) => Effect.sync(() => record(text))
   })
 
-const start = Effect.fnUntraced(function* (
-  args: ReadonlyArray<string>,
-  canPrompt: boolean,
-  files: Record<string, string> = {}
-) {
+const start = Effect.fnUntraced(function* ({
+  args,
+  canPrompt,
+  files = {}
+}: {
+  readonly args: ReadonlyArray<string>
+  readonly canPrompt: boolean
+  readonly files?: Record<string, string>
+}) {
   const path = yield* Path.Path
   const root = yield* TempRepo.make(files)
   const lines: Array<string> = []
@@ -116,7 +120,7 @@ const configured = {
 describe("command startup", () => {
   it.effect("reports missing configuration before any allowance prompt", () =>
     Effect.gen(function* () {
-      const { lines, result } = yield* start(["evaluate"], true)
+      const { lines, result } = yield* start({ args: ["evaluate"], canPrompt: true })
       Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 3))
       assert.include(Array.join(lines, "\n"), "traits.json")
       assert.notInclude(Array.join(lines, "\n"), "Weekly decision model allowance")
@@ -131,7 +135,7 @@ describe("command startup", () => {
         ["list", "traits"],
         ["evaluate", "--loop=2"]
       ]) {
-        const { root, result } = yield* start(args, false, configured)
+        const { root, result } = yield* start({ args, canPrompt: false, files: configured })
         assert.strictEqual(Exit.isSuccess(result), args[0] === "list")
         const created = yield* fs.exists(path.join(root, "traits.sqlite"))
         assert.isFalse(created)
@@ -141,9 +145,13 @@ describe("command startup", () => {
 
   it.effect("checks traits and requested agent permissions before funding evaluation", () =>
     Effect.gen(function* () {
-      const { lines, result } = yield* start(["evaluate", "--fix-violations"], true, {
-        ...configured,
-        "traits/broken.md": "missing frontmatter"
+      const { lines, result } = yield* start({
+        args: ["evaluate", "--fix-violations"],
+        canPrompt: true,
+        files: {
+          ...configured,
+          "traits/broken.md": "missing frontmatter"
+        }
       })
       Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 3))
       const output = Array.join(lines, "\n")
@@ -156,12 +164,12 @@ describe("command startup", () => {
   it.effect("keeps list and telemetry usable with broken storage and no credentials", () =>
     Effect.gen(function* () {
       const files = { "traits.sqlite": "broken", "traits.json": configured["traits.json"], "a.ts": "" }
-      const listed = yield* start(["list", "files"], false, files)
+      const listed = yield* start({ args: ["list", "files"], canPrompt: false, files })
       assert.isTrue(Exit.isSuccess(listed.result))
       assert.include(Array.join(listed.lines, "\n"), "a.ts")
-      const telemetry = yield* start(["telemetry", "status"], false, files)
+      const telemetry = yield* start({ args: ["telemetry", "status"], canPrompt: false, files })
       assert.isTrue(Exit.isSuccess(telemetry.result))
-      const allowance = yield* start(["allowance", "status"], false, files)
+      const allowance = yield* start({ args: ["allowance", "status"], canPrompt: false, files })
       Runtime.defaultTeardown(allowance.result, (code) => assert.strictEqual(code, 3))
       assert.include(Array.join(allowance.lines, "\n"), "Cannot access the Traits database")
     })
@@ -169,7 +177,7 @@ describe("command startup", () => {
 
   it.effect("exits with 1 when parsing fails before dispatch", () =>
     Effect.gen(function* () {
-      const { result } = yield* start(["unknown-command"], false)
+      const { result } = yield* start({ args: ["unknown-command"], canPrompt: false })
       assert.isTrue(Exit.isFailure(result))
       Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 1))
     })
@@ -177,7 +185,7 @@ describe("command startup", () => {
 
   it.effect("warns before the allowance prompt and exits without help on cancellation", () =>
     Effect.gen(function* () {
-      const { lines, result } = yield* start(["evaluate"], true, configured)
+      const { lines, result } = yield* start({ args: ["evaluate"], canPrompt: true, files: configured })
       Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 130))
       assert.isTrue(Exit.hasInterrupts(result))
       assert.include(lines[1]!, "Weekly decision model allowance (USD)")
@@ -187,7 +195,7 @@ describe("command startup", () => {
 
   it.effect("confirms the weekly allowance with a formatted USD amount", () =>
     Effect.gen(function* () {
-      const { lines, result } = yield* start(["allowance", "set", "--usd=2.50"], false)
+      const { lines, result } = yield* start({ args: ["allowance", "set", "--usd=2.50"], canPrompt: false })
       Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 0))
       assert.isTrue(Exit.isSuccess(result))
       assert.deepEqual(Array.drop(lines, 1), ["Weekly allowance set to $2.50."])
@@ -196,7 +204,7 @@ describe("command startup", () => {
 
   it.effect("does nothing when there are no missing prices to clear", () =>
     Effect.gen(function* () {
-      const { lines, result } = yield* start(["allowance", "clear-unpriced"], false)
+      const { lines, result } = yield* start({ args: ["allowance", "clear-unpriced"], canPrompt: false })
       assert.isTrue(Exit.isSuccess(result))
       assert.include(lines, "No missing prices to acknowledge.")
     })
@@ -204,22 +212,25 @@ describe("command startup", () => {
 
   it.effect("allows explicit missing-price policy changes with or without a weekly limit", () =>
     Effect.gen(function* () {
-      const policy = yield* start(["allowance", "set", "--unpriced", "warn"], false)
+      const policy = yield* start({ args: ["allowance", "set", "--unpriced", "warn"], canPrompt: false })
       assert.isTrue(Exit.isSuccess(policy.result))
       assert.include(Array.join(policy.lines, " "), "Actual spending may exceed")
-      const combined = yield* start(["allowance", "set", "--usd", "0.50", "--unpriced", "block"], false)
+      const combined = yield* start({
+        args: ["allowance", "set", "--usd", "0.50", "--unpriced", "block"],
+        canPrompt: false
+      })
       assert.isTrue(Exit.isSuccess(combined.result))
       assert.include(Array.join(combined.lines, " "), "$0.50")
-      const invalid = yield* start(["allowance", "set", "--unpriced", "ignore"], false)
+      const invalid = yield* start({ args: ["allowance", "set", "--unpriced", "ignore"], canPrompt: false })
       assert.isTrue(Exit.isFailure(invalid.result))
-      const empty = yield* start(["allowance", "set"], false)
+      const empty = yield* start({ args: ["allowance", "set"], canPrompt: false })
       assert.isTrue(Exit.isFailure(empty.result))
     })
   )
 
   it.effect("accepts an unlimited weekly allowance", () =>
     Effect.gen(function* () {
-      const { lines, result } = yield* start(["allowance", "set", "--usd", "-1"], false)
+      const { lines, result } = yield* start({ args: ["allowance", "set", "--usd", "-1"], canPrompt: false })
       assert.isTrue(Exit.isSuccess(result))
       assert.deepEqual(Array.drop(lines, 1), [unlimitedWarning])
     })
@@ -340,7 +351,7 @@ describe("command startup", () => {
 
   it.effect("still requires an allowance when prompting is disabled", () =>
     Effect.gen(function* () {
-      const { lines, result } = yield* start(["evaluate"], false, configured)
+      const { lines, result } = yield* start({ args: ["evaluate"], canPrompt: false, files: configured })
       assert.strictEqual(result._tag, "Failure")
       assert.isFalse(Exit.hasInterrupts(result))
       assert.include(Array.join(lines, "\n"), "No decision model allowance is set for this checkout.")
@@ -349,7 +360,7 @@ describe("command startup", () => {
 
   it.effect("exits with 3 when evaluation flags are invalid", () =>
     Effect.gen(function* () {
-      const { result } = yield* start(["evaluate", "--loop=2"], false)
+      const { result } = yield* start({ args: ["evaluate", "--loop=2"], canPrompt: false })
       assert.isTrue(Exit.isFailure(result))
       Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 3))
     })
@@ -357,7 +368,7 @@ describe("command startup", () => {
 
   it.effect("warns before nested commands produce output", () =>
     Effect.gen(function* () {
-      const { lines, result } = yield* start(["telemetry", "status"], true)
+      const { lines, result } = yield* start({ args: ["telemetry", "status"], canPrompt: true })
       assert.strictEqual(result._tag, "Success")
       assert.include(lines[1]!, "Telemetry is off")
     })

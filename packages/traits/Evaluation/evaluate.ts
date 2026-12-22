@@ -91,7 +91,12 @@ export const evaluate = Effect.fn("Evaluation.evaluate")(function* () {
     const traitSegments =
       traitPaths.has(path) && applicable.length > 0 ? yield* Stream.runCollect(segmenter.segment(input)) : undefined
     const traitLocations = traitSegments && Array.map(traitSegments, Segment.location)
-    const cached = yield* store.lookup(target, config.threshold, applicable, traitLocations)
+    const cached = yield* store.lookup({
+      target,
+      threshold: config.threshold,
+      traits: applicable,
+      locations: traitLocations
+    })
     for (const resolved of applicable) {
       const saved = cached(resolved)
       if (saved?.complete === true) {

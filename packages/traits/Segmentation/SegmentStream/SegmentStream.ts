@@ -17,7 +17,10 @@ export const fromBoundaries = Effect.fnUntraced(function* (input: Input, boundar
   const policy = yield* SegmentationPolicy
   const counter = yield* TokenCounter
   const offsets = boundaries((text) => counter.fits(text, policy.maxTokens))
-  return Stream.fromIteratorSucceed(segments(input, offsets, Splitter.make(input.content, policy, counter)), 1)
+  return Stream.fromIteratorSucceed(
+    segments({ input, boundaries: offsets, split: Splitter.make({ content: input.content, policy, counter }) }),
+    1
+  )
 }, Stream.unwrap)
 
 export const fromInput = (input: Input) => fromBoundaries(input, () => [])
@@ -34,11 +37,15 @@ export const fromLines = (input: Input, matches: (line: string, index: number) =
 
 export const fromPattern = (input: Input, pattern: RegExp) => fromLines(input, (line) => pattern.test(line))
 
-function* segments(
-  input: Input,
-  boundaries: Iterable<number>,
-  split: ReturnType<typeof Splitter.make>
-): Generator<Segment> {
+function* segments({
+  input,
+  boundaries,
+  split
+}: {
+  readonly input: Input
+  readonly boundaries: Iterable<number>
+  readonly split: ReturnType<typeof Splitter.make>
+}): Generator<Segment> {
   const { length } = input.content
 
   function* emit(from: number, to: number): Generator<Segment> {

@@ -11,7 +11,7 @@ export const enable = Command.make("enable").pipe(
     Effect.fn("Cli.Telemetry.Enable")(function* () {
       yield* Telemetry.TelemetrySettings.update((settings) => ({ ...settings, enabled: true }))
       const { doNotTrack } = yield* TraitsEnv.TraitsEnv
-      yield* Display.log(doNotTrack ? "Telemetry is on, but stays off while DO_NOT_TRACK is set." : "Telemetry is on.")
+      yield* Display.log(`Telemetry is on${doNotTrack ? ", but stays off while DO_NOT_TRACK is set" : ""}.`)
     })
   )
 )

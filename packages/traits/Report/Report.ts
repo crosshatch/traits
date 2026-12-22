@@ -96,7 +96,15 @@ export const pinDismissal = (
 })
 
 /** Skip ineligible IDs unless the caller needs to distinguish them from expired IDs. */
-export const indexFindings = <const A = never>(report: Report | undefined, evaluation: Evaluation, ineligible?: A) => {
+export const indexFindings = <const A = never>({
+  report,
+  evaluation,
+  ineligible
+}: {
+  readonly report: Report | undefined
+  readonly evaluation: Evaluation
+  readonly ineligible?: A
+}) => {
   const byId = new Map<FindingId, PinnedAssessment<Violation> | A>()
   if (report === undefined) return byId
   const eligible = dismissible(evaluation)
@@ -129,7 +137,7 @@ export const counts = (report: Report | undefined) => {
 }
 
 export const renderScores = ({ applicability, adherence }: SegmentScores) =>
-  adherence === undefined ? `applicability ${applicability}` : `applicability ${applicability}, adherence ${adherence}`
+  `applicability ${applicability}${adherence === undefined ? "" : `, adherence ${adherence}`}`
 
 /** Format findings and unfinished checks separately so an incomplete run cannot look clean. */
 export const render = Effect.fnUntraced(function* (report: Report) {

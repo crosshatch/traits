@@ -20,16 +20,22 @@ describe("count formatting", () => {
 
 describe("agent progress", () => {
   it("advances the spinner and keeps long waits readable", () => {
-    assert.strictEqual(Progress.frame("Claude Code", 0, 80), "⠋ Agent (Claude Code) running · 0s")
-    assert.strictEqual(Progress.frame("Claude Code", 100, 80), "⠙ Agent (Claude Code) running · 0s")
+    assert.strictEqual(
+      Progress.frame({ name: "Claude Code", ms: 0, columns: 80 }),
+      "⠋ Agent (Claude Code) running · 0s"
+    )
+    assert.strictEqual(
+      Progress.frame({ name: "Claude Code", ms: 100, columns: 80 }),
+      "⠙ Agent (Claude Code) running · 0s"
+    )
     assert.strictEqual(Progress.elapsed(59), "59s")
     assert.strictEqual(Progress.elapsed(61), "1m 01s")
     assert.strictEqual(Progress.elapsed(3723), "1h 02m 03s")
   })
 
   it("keeps the elapsed time on one line in narrow panes", () => {
-    assert.strictEqual(Progress.frame("Claude Code", 61000, 24), "⠋ Agent · 1m 01s")
-    assert.strictEqual(Progress.frame("Claude Code", 61000, 12), "⠋ 1m 01s")
+    assert.strictEqual(Progress.frame({ name: "Claude Code", ms: 61000, columns: 24 }), "⠋ Agent · 1m 01s")
+    assert.strictEqual(Progress.frame({ name: "Claude Code", ms: 61000, columns: 12 }), "⠋ 1m 01s")
   })
 })
 
@@ -59,12 +65,17 @@ describe("trait check progress", () => {
 
   it("keeps file headings stable and replaces completed violations inline", () => {
     const failed = { trait: WorkspacePath.make("alpha"), segment: { input: { path: "a.ts", content: "x" } } }
-    const frame = Progress.checkFrame(1, 3, active, 0, 80, 24, [failed])
+    const frame = Progress.checkFrame({ done: 1, total: 3, active, tick: 0, columns: 80, rows: 24, recent: [failed] })
     assert.strictEqual(
       stripVTControlCharacters(frame),
       "1/3 trait checks\n\na.ts\n  ✗  alpha\n\nsrc/a.ts\n  ⠋  whole file  second\n  ⠋  2:1–2:3     first"
     )
-    assert.strictEqual(stripVTControlCharacters(Progress.checkFrame(3, 3, new Set(), 2, 80, 24)), "3/3 trait checks")
+    assert.strictEqual(
+      stripVTControlCharacters(
+        Progress.checkFrame({ done: 3, total: 3, active: new Set(), tick: 2, columns: 80, rows: 24 })
+      ),
+      "3/3 trait checks"
+    )
   })
 
   it("makes room for other files and the latest violation when a file fills the display", () => {
@@ -73,7 +84,9 @@ describe("trait check progress", () => {
       { trait: WorkspacePath.make("another"), segment: { input: { path: "b.ts", content: "x" } } }
     ])
     const recent = [{ trait: WorkspacePath.make("failed"), segment: { input } }]
-    const frame = stripVTControlCharacters(Progress.checkFrame(1, 14, busy, 0, 80, 13, recent))
+    const frame = stripVTControlCharacters(
+      Progress.checkFrame({ done: 1, total: 14, active: busy, tick: 0, columns: 80, rows: 13, recent })
+    )
     assert.include(frame, "+6 running")
     assert.include(frame, "b.ts\n  ⠋  another")
     assert.include(frame, "✗  failed")
@@ -81,13 +94,16 @@ describe("trait check progress", () => {
   })
 
   it("keeps the counter visible and never leaves an orphaned file heading", () => {
-    assert.strictEqual(stripVTControlCharacters(Progress.checkFrame(1, 3, active, 0, 16, 1)), "1/3")
     assert.strictEqual(
-      stripVTControlCharacters(Progress.checkFrame(1, 3, active, 0, 80, 3)),
+      stripVTControlCharacters(Progress.checkFrame({ done: 1, total: 3, active, tick: 0, columns: 16, rows: 1 })),
+      "1/3"
+    )
+    assert.strictEqual(
+      stripVTControlCharacters(Progress.checkFrame({ done: 1, total: 3, active, tick: 0, columns: 80, rows: 3 })),
       "1/3 trait checks · +2 running"
     )
     assert.strictEqual(
-      stripVTControlCharacters(Progress.checkFrame(1, 3, active, 1, 16, 4)),
+      stripVTControlCharacters(Progress.checkFrame({ done: 1, total: 3, active, tick: 1, columns: 16, rows: 4 })),
       "1/3\n\nsrc/a.ts\n  ⠙  first"
     )
   })
@@ -97,9 +113,9 @@ describe("terminal margins", () => {
   it("indents nonempty lines independently of color and leaves pipes flush left", () => {
     const terminal = { columns: 80, color: false }
     const text = "first\n\nsecond\n"
-    assert.strictEqual(Display.indent(terminal, text), "  first\n\n  second\n")
-    assert.strictEqual(Display.indent(terminal, text, true), "    first\n\n    second\n")
-    assert.strictEqual(Display.indent({ columns: undefined, color: false }, text, true), text)
+    assert.strictEqual(Display.indent({ display: terminal, text }), "  first\n\n  second\n")
+    assert.strictEqual(Display.indent({ display: terminal, text, nested: true }), "    first\n\n    second\n")
+    assert.strictEqual(Display.indent({ display: { columns: undefined, color: false }, text, nested: true }), text)
   })
 })
 

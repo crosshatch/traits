@@ -40,23 +40,23 @@ export class AssessmentStore extends Context.Service<
   AssessmentStore,
   {
     /** Finds what the model has saved for a file at its current version, read under the threshold. */
-    readonly lookup: (
-      target: AssessmentTarget,
-      threshold: Threshold.Threshold,
-      traits: ReadonlyArray<ResolvedFile<Trait>>,
-      locations?: ReadonlyArray<PositionRange.PositionRange | undefined>
-    ) => Effect.Effect<(resolved: ResolvedFile<Trait>) => SavedAssessment | undefined, Database.DatabaseError>
+    readonly lookup: (params: {
+      readonly target: AssessmentTarget
+      readonly threshold: Threshold.Threshold
+      readonly traits: ReadonlyArray<ResolvedFile<Trait>>
+      readonly locations?: ReadonlyArray<PositionRange.PositionRange | undefined> | undefined
+    }) => Effect.Effect<(resolved: ResolvedFile<Trait>) => SavedAssessment | undefined, Database.DatabaseError>
     /** Saves newly assessed segments of a file, replacing whatever was saved at the same locations. */
     readonly record: (
       target: AssessmentTarget,
       updates: ReadonlyArray<TraitUpdate>
     ) => Effect.Effect<void, Database.DatabaseError>
     /** Marks dismissed segments in what is saved, and returns the dismissals that still applied. */
-    readonly dismiss: <A extends { readonly dismissal: Assessment.PinnedAssessment<Dismissal> }>(
-      model: DecisionModel,
-      threshold: Threshold.Threshold,
-      candidates: ReadonlyArray<A>
-    ) => Effect.Effect<Array<A>, Database.DatabaseError>
+    readonly dismiss: <A extends { readonly dismissal: Assessment.PinnedAssessment<Dismissal> }>(params: {
+      readonly model: DecisionModel
+      readonly threshold: Threshold.Threshold
+      readonly candidates: ReadonlyArray<A>
+    }) => Effect.Effect<Array<A>, Database.DatabaseError>
   }
 >()("traits/AssessmentStore") {}
 
@@ -112,12 +112,15 @@ export const layer = Effect.gen(function* () {
     })
 
   return AssessmentStore.of({
-    lookup: Effect.fn("AssessmentStore.lookup")(function* (
-      { model, file: { path, digest } },
+    lookup: Effect.fn("AssessmentStore.lookup")(function* ({
+      target: {
+        model,
+        file: { path, digest }
+      },
       threshold,
       traits,
       locations
-    ) {
+    }) {
       const pins = Array.flatMap(traits, ({ file, content }) =>
         content.prelude === undefined ? [[file.path, file.digest]] : []
       )
@@ -209,7 +212,7 @@ export const layer = Effect.gen(function* () {
       }).pipe(Database.transaction)
     }, provideDatabase),
     dismiss: Effect.fn("AssessmentStore.dismiss")(
-      (model, threshold, candidates) => {
+      ({ model, threshold, candidates }) => {
         const apply = applyDismissal(model, threshold)
         return Effect.filter(candidates, ({ dismissal }) => apply(dismissal), { concurrency: 1 })
       },

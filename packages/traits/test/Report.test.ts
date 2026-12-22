@@ -88,7 +88,7 @@ describe("reporting", () => {
       const review = Report.forReview(report)
       assert.strictEqual(review.guidance["traits/other.md"]?.purpose, "Other.")
       assert.strictEqual(review.guidance["traits/example.md"]?.purpose, "Another rule.")
-      const indexed = Report.indexFindings(report, run)
+      const indexed = Report.indexFindings({ report, evaluation: run })
       assert.deepEqual(
         Array.map(Array.fromIterable(indexed.values()), ({ trait }) => trait.path),
         ["traits/other.md", "traits/example.md"]
@@ -174,10 +174,10 @@ describe("reporting", () => {
         guidance: {}
       })
       const fixed = { reported: 1, fixed: 1, dismissed: 0, remaining: 0, new: 0, unverified: 0, incomplete: 0 }
-      assert.deepEqual(Comparison.make(before, undefined), fixed)
-      assert.deepEqual(Comparison.make(before, changed), { ...fixed, new: 1 })
-      assert.deepEqual(Comparison.make(before, before), { ...fixed, fixed: 0, remaining: 1 })
-      const partial = Comparison.make(before, unfinished)
+      assert.deepEqual(Comparison.make({ before, after: undefined }), fixed)
+      assert.deepEqual(Comparison.make({ before, after: changed }), { ...fixed, new: 1 })
+      assert.deepEqual(Comparison.make({ before, after: before }), { ...fixed, fixed: 0, remaining: 1 })
+      const partial = Comparison.make({ before, after: unfinished })
       assert.deepEqual(partial, { ...fixed, fixed: 0, unverified: 1, incomplete: 1 })
       assert.strictEqual(
         Comparison.render(partial, "fix"),
@@ -197,8 +197,8 @@ describe("reporting", () => {
           }
         ]
       })
-      const dismissed = Comparison.make(before, after)
-      assert.strictEqual(Comparison.make(after, after).dismissed, 0)
+      const dismissed = Comparison.make({ before, after })
+      assert.strictEqual(Comparison.make({ before: after, after }).dismissed, 0)
       const text = yield* Report.render(after)
       assert.strictEqual(text, "file.ts  dismissed  example")
       assert.isFalse(Report.needsAttention(after))

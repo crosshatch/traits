@@ -55,16 +55,16 @@ export const layer = toolkit.pipe(
         const { availability } = yield* AllowancePrompts.AllowancePrompts
         const { changes } = yield* AllowanceStore
         const { inherited } = yield* TraitsSession
-        return toolVisibility(
+        return toolVisibility({
           toolkit,
-          availability,
-          {
+          state: availability,
+          rules: {
             evaluate: (state) => state !== "paused",
             proposeTrait: () => !inherited,
             reflect: (state) => !inherited && state === "active"
           },
           changes
-        )
+        })
       })
     )
   ),
