@@ -6,8 +6,7 @@ import { Digest } from "effect/crypto"
 import { FetchHttpClient } from "effect/http"
 
 import * as AllowanceStore from "../AllowanceStore/index.ts"
-import * as Cli from "../Cli/Cli.ts"
-import * as EnvFile from "../Cli/EnvFile.ts"
+import * as Project from "../Cli/Project.ts"
 import { screen } from "../Evolution/index.ts"
 import * as Preflight from "../Preflight/index.ts"
 
@@ -67,9 +66,9 @@ Effect.gen(function* () {
   assert.deepEqual(failures, [], "Unexpected reflection decisions")
 }).pipe(
   Effect.provide(
-    Layer.mergeAll(Preflight.layer, AllowanceStore.layer).pipe(
-      Layer.provide(EnvFile.layer()),
-      Layer.provideMerge(Cli.layer),
+    Preflight.layer.pipe(
+      Layer.provideMerge(Project.services),
+      Layer.provide(Project.environment()),
       Layer.provideMerge(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer, Digest.layerWebCrypto))
     )
   ),

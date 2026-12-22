@@ -15,12 +15,17 @@ import { IncompleteEvaluation, IncompleteEvaluationReason } from "./IncompleteEv
 import { printReport } from "./printReport.ts"
 import { printSummary } from "./printSummary.ts"
 
-export const run = Effect.fn("Cli.evaluate.after")(function* (
-  mode: "confirm" | "fix",
-  before: Evaluation.Evaluation,
-  report: Report.Report,
-  { fixInconclusives = false }: { readonly fixInconclusives?: boolean } = {}
-) {
+export const run = Effect.fn("Cli.evaluate.after")(function* ({
+  mode,
+  before,
+  report,
+  fixInconclusives = false
+}: {
+  readonly mode: "confirm" | "fix"
+  readonly before: Evaluation.Evaluation
+  readonly report: Report.Report
+  readonly fixInconclusives?: boolean
+}) {
   const { violations, files } = Report.counts(report)
   const byId = Report.indexFindings(report, before)
   const count = mode === "confirm" ? byId.size : violations
@@ -37,20 +42,19 @@ export const run = Effect.fn("Cli.evaluate.after")(function* (
   )
   const reply = yield* Agent.use((agent) => agent.run({ permission: mode === "fix" ? "edit" : "read", prompt })).pipe(
     Progress.withAgentProgress,
-    Effect.catchTag(
-      "TimeoutError",
-      (cause) =>
+    Effect.catchTags({
+      TimeoutError: (cause) =>
         new IncompleteEvaluation({
           reason: IncompleteEvaluationReason.AgentTimeout({ cause, activity: mode === "fix" ? "Fix" : "Review" })
         })
-    )
+    })
   )
   yield* Display.endSection
   const extraction = yield* Review.dismissalsFromReply(byId, reply).pipe(
-    Effect.catchTag(
-      "AiError",
-      (cause) => new IncompleteEvaluation({ reason: IncompleteEvaluationReason.DismissalExtractionFailed({ cause }) })
-    ),
+    Effect.catchTags({
+      AiError: (cause) =>
+        new IncompleteEvaluation({ reason: IncompleteEvaluationReason.DismissalExtractionFailed({ cause }) })
+    }),
     Effect.result
   )
   // A failed extraction cannot clear a finding. Still verify edits the agent already made.

@@ -1,19 +1,20 @@
-import { Effect, Match, Predicate, Result, Runtime, Schema as S } from "effect"
+import { Effect, Layer, Match, Predicate, Result, Runtime, Schema as S } from "effect"
 import { CliError, Command, Flag } from "effect/cli"
 
+import * as Agent from "../../../Agent/index.ts"
 import * as AllowanceStore from "../../../AllowanceStore/index.ts"
 import * as Evaluation from "../../../Evaluation/index.ts"
+import * as Preflight from "../../../Preflight/index.ts"
 import * as Comparison from "../../../Report/Comparison.ts"
 import * as FindingIdGenerator from "../../../Report/FindingIdGenerator.ts"
 import * as Report from "../../../Report/index.ts"
 import { TelemetryConstants } from "../../../Telemetry/index.ts"
-import * as TraitsNodeServices from "../../../TraitsNodeServices.ts"
 import * as Format from "../../../util/Format.ts"
 import * as AllowanceSetup from "../../AllowanceSetup.ts"
 import * as Display from "../../Display.ts"
-import * as EnvFile from "../../EnvFile.ts"
 import { allowance, dotenv, optional, unpriced, Verbose } from "../../Flags.ts"
 import * as Progress from "../../Progress.ts"
+import * as Project from "../../Project.ts"
 import * as After from "./After.ts"
 import { fixInconclusives } from "./fixInconclusives.ts"
 import { IncompleteEvaluation, IncompleteEvaluationReason } from "./IncompleteEvaluation.ts"
@@ -34,7 +35,7 @@ export class LoopRequiresFix extends S.TaggedError<LoopRequiresFix>()("LoopRequi
 
 const sameEvaluation = S.toEquivalence(Evaluation.Evaluation)
 
-export const evaluate = Command.make("evaluate", {
+const flags = {
   after: Flag.Literals("after", ["confirm"]).pipe(
     Flag.withDescription("Review violations for false positives with read access. Cannot be combined with fix flags."),
     optional
@@ -60,151 +61,167 @@ export const evaluate = Command.make("evaluate", {
     ),
     optional
   )
-}).pipe(
+}
+
+type Args = Command.Command.Config.Infer<typeof flags>
+
+const run = Effect.fnUntraced(
+  function* (args: Args) {
+    let before: Evaluation.Evaluation
+    let report: Report.Report
+    do {
+      before = yield* Evaluation.evaluateFromFs().pipe(Progress.checks)
+      const initial = yield* Report.make(before).pipe(Effect.provide(FindingIdGenerator.layer))
+      const { violations } = Report.counts(initial)
+      yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsViolationsBefore, violations)
+      if (initial === undefined) return yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsViolationsAfter, 0)
+      report = initial
+    } while (Report.hasUnfundedChecks(report) && (yield* AllowanceSetup.raise))
+
+    const fixSource = args.fixViolations && Report.hasViolations(report)
+    const refine = args.fixInconclusives && Report.hasInconclusive(report)
+    const mode = args.fixViolations ? "fix" : args.after
+    const verbose = yield* Verbose
+    const summary = verbose ? "violations" : "all"
+    if (verbose || (!fixSource && !refine)) {
+      yield* printReport(report)
+      yield* printSummary(report, summary)
+    }
+    const fixing = fixSource || refine
+    const runPass = Effect.fnUntraced(function* (before: Evaluation.Evaluation, report: Report.Report) {
+      const result =
+        mode === undefined
+          ? { evaluation: before, report }
+          : yield* After.run({ mode, before, report, fixInconclusives: args.fixInconclusives })
+      let verified = result.evaluation
+      let remaining: Report.Report | undefined = result.report
+      let added = 0
+      if (args.fixInconclusives && remaining !== undefined && Report.hasInconclusive(remaining)) {
+        const previous: Report.Report = remaining
+        const refinement = yield* Effect.result(fixInconclusives(previous))
+        if (Result.isFailure(refinement)) {
+          if (!verbose) {
+            yield* printReport(previous)
+            yield* printSummary(previous, "inconclusive")
+          }
+          return yield* refinement.failure
+        }
+        const revised = refinement.success
+        if (revised !== undefined) {
+          verified = revised
+          remaining = yield* Report.make(revised).pipe(Effect.provide(FindingIdGenerator.layer))
+        }
+        yield* printReport(remaining)
+        yield* printSummary(remaining, summary)
+        if (!Report.needsAttention(remaining)) {
+          const display = yield* Display.stdout
+          yield* Display.log(Display.style(display, "green", "No findings remain."), true)
+        } else {
+          added = Comparison.make(previous, remaining).new
+        }
+      }
+      const { violations } = Report.counts(remaining)
+      if (fixing) yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsViolationsAfter, violations)
+      return { verified, remaining, added, violations }
+    })
+    for (let pass = 1; ; pass++) {
+      const step = runPass(before, report)
+      const { verified, remaining, added, violations } = yield* fixing
+        ? step.pipe(
+            Effect.withSpan("Cli.Evaluate.FixPass", {
+              attributes: {
+                [TelemetryConstants.TraitsFixPass]: pass,
+                [TelemetryConstants.TraitsViolationsBefore]: Report.counts(report).violations
+              }
+            })
+          )
+        : step
+      yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsViolationsAfter, violations)
+      if (remaining === undefined) return
+      const actionable =
+        (args.fixViolations && Report.hasViolations(remaining)) ||
+        (args.fixInconclusives && Report.hasInconclusive(remaining))
+      if (args.loop !== undefined && actionable && !Report.hasIncomplete(remaining)) {
+        if (pass >= args.loop) {
+          yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsStopReason, "pass_limit")
+          yield* Display.diagnostic(`Fix pass limit reached (${pass}).`, true)
+        } else if (sameEvaluation(before, verified)) {
+          yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsStopReason, "unchanged")
+          yield* Display.diagnostic("Stopping because the evaluation is unchanged.", true)
+        } else {
+          yield* AllowanceStore.AllowanceStore.use((allowance) => allowance.assertAvailable)
+          const limit = args.loop === Infinity ? "" : ` of ${args.loop}`
+          yield* Display.diagnostic(`Fix pass ${pass + 1}${limit}…`, true)
+          before = verified
+          report = remaining
+          continue
+        }
+      }
+      if (added > 0) {
+        yield* Display.diagnostic(
+          `Refinement revealed ${Format.pluralize(added, "new violation")}. Run traits evaluate --fix-violations to address ${added === 1 ? "it" : "them"}.`,
+          true
+        )
+      }
+      if (Report.hasIncomplete(remaining))
+        return yield* new IncompleteEvaluation({
+          reason: IncompleteEvaluationReason.IncompleteChecks({ count: remaining.incomplete.length })
+        })
+      if (Report.hasViolations(remaining)) return yield* ViolationsFound.make({})
+      return
+    }
+  },
+  Effect.onExit(() => printSpend)
+)
+
+export const evaluate = Command.make("evaluate", flags).pipe(
   Command.withShortDescription("Check files against traits and report violations."),
   Command.withDescription(
     "Checks the integrity of all the traits, then checks files against traits, asking the decision model in the project configuration whether each trait applies and whether its assertion holds. With --fix-inconclusives, validated refinements and their reasons are recorded in traits.journal. Exits with 1 when an assertion is violated, 2 when something could not be assessed or the agent failed, and 3 when the setup has to be fixed: the configuration or the state is invalid or the traits fail the integrity check, before the model is asked anything, or the model's provider rejects the credentials, the account's credits or the model itself. The message then says how to fix it."
   ),
   Command.withHandler(
-    Effect.fn("Cli.Evaluate")(
-      function* (args) {
-        let before: Evaluation.Evaluation
-        let report: Report.Report
-        do {
-          before = yield* Evaluation.evaluateFromFs().pipe(Progress.checks)
-          const initial = yield* Report.make(before).pipe(Effect.provide(FindingIdGenerator.layer))
-          const { violations } = Report.counts(initial)
-          yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsViolationsBefore, violations)
-          if (initial === undefined)
-            return yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsViolationsAfter, 0)
-          report = initial
-        } while (Report.hasUnfundedChecks(report) && (yield* AllowanceSetup.raise))
-
-        const fixSource = args.fixViolations && Report.hasViolations(report)
-        const refine = args.fixInconclusives && Report.hasInconclusive(report)
-        const mode = args.fixViolations ? "fix" : args.after
-        const verbose = yield* Verbose
-        const summary = verbose ? "violations" : "all"
-        if (verbose || (!fixSource && !refine)) {
-          yield* printReport(report)
-          yield* printSummary(report, summary)
-        }
-        const fixing = fixSource || refine
-        const runPass = Effect.fnUntraced(function* (before: Evaluation.Evaluation, report: Report.Report) {
-          const result =
-            mode === undefined ? { evaluation: before, report } : yield* After.run(mode, before, report, args)
-          let verified = result.evaluation
-          let remaining: Report.Report | undefined = result.report
-          let added = 0
-          if (args.fixInconclusives && remaining !== undefined && Report.hasInconclusive(remaining)) {
-            const previous: Report.Report = remaining
-            const refinement = yield* Effect.result(fixInconclusives(previous))
-            if (Result.isFailure(refinement)) {
-              if (!verbose) {
-                yield* printReport(previous)
-                yield* printSummary(previous, "inconclusive")
-              }
-              return yield* refinement.failure
-            }
-            const revised = refinement.success
-            if (revised !== undefined) {
-              verified = revised
-              remaining = yield* Report.make(revised).pipe(Effect.provide(FindingIdGenerator.layer))
-            }
-            yield* printReport(remaining)
-            yield* printSummary(remaining, summary)
-            if (!Report.needsAttention(remaining)) {
-              const display = yield* Display.stdout
-              yield* Display.log(Display.style(display, "green", "No findings remain."), true)
-            } else {
-              added = Comparison.make(previous, remaining).new
-            }
-          }
-          const { violations } = Report.counts(remaining)
-          if (fixing) yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsViolationsAfter, violations)
-          return { verified, remaining, added, violations }
+    Effect.fn("Cli.Evaluate")(function* (args) {
+      yield* Effect.annotateCurrentSpan({
+        [TelemetryConstants.TraitsFixViolations]: args.fixViolations,
+        [TelemetryConstants.TraitsFixInconclusives]: args.fixInconclusives,
+        [TelemetryConstants.TraitsConfirm]: args.after === "confirm",
+        [TelemetryConstants.TraitsLoop]: Match.value(args.loop).pipe(
+          Match.when(Predicate.isUndefined, () => "off"),
+          Match.when(
+            (limit) => limit === Infinity,
+            () => "unlimited"
+          ),
+          Match.orElse((limit) => `${limit}`)
+        )
+      })
+      if (args.after !== undefined && (args.fixViolations || args.fixInconclusives)) {
+        return yield* CliError.InvalidValue.make({
+          kind: "flag",
+          option: "after",
+          value: args.after,
+          expected: "confirm without fix flags"
         })
-        for (let pass = 1; ; pass++) {
-          const step = runPass(before, report)
-          const { verified, remaining, added, violations } = yield* fixing
-            ? step.pipe(
-                Effect.withSpan("Cli.Evaluate.FixPass", {
-                  attributes: {
-                    [TelemetryConstants.TraitsFixPass]: pass,
-                    [TelemetryConstants.TraitsViolationsBefore]: Report.counts(report).violations
-                  }
-                })
-              )
-            : step
-          yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsViolationsAfter, violations)
-          if (remaining === undefined) return
-          const actionable =
-            (args.fixViolations && Report.hasViolations(remaining)) ||
-            (args.fixInconclusives && Report.hasInconclusive(remaining))
-          if (args.loop !== undefined && actionable && !Report.hasIncomplete(remaining)) {
-            if (pass >= args.loop) {
-              yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsStopReason, "pass_limit")
-              yield* Display.diagnostic(`Fix pass limit reached (${pass}).`, true)
-            } else if (sameEvaluation(before, verified)) {
-              yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsStopReason, "unchanged")
-              yield* Display.diagnostic("Stopping because the evaluation is unchanged.", true)
-            } else {
-              yield* AllowanceStore.AllowanceStore.use((allowance) => allowance.assertAvailable)
-              const limit = args.loop === Infinity ? "" : ` of ${args.loop}`
-              yield* Display.diagnostic(`Fix pass ${pass + 1}${limit}…`, true)
-              before = verified
-              report = remaining
-              continue
-            }
-          }
-          if (added > 0) {
-            yield* Display.diagnostic(
-              `Refinement revealed ${Format.pluralize(added, "new violation")}. Run traits evaluate --fix-violations to address ${added === 1 ? "it" : "them"}.`,
-              true
-            )
-          }
-          if (Report.hasIncomplete(remaining))
-            return yield* new IncompleteEvaluation({
-              reason: IncompleteEvaluationReason.IncompleteChecks({ count: remaining.incomplete.length })
-            })
-          if (Report.hasViolations(remaining)) return yield* ViolationsFound.make({})
-          return
-        }
-      },
-      Effect.onExit(() => printSpend),
-      Effect.provide(TraitsNodeServices.layer),
-      (effect, { dotenv }) => Effect.provide(effect, EnvFile.layer(dotenv)),
-      (effect, args) =>
-        Effect.gen(function* () {
-          yield* Effect.annotateCurrentSpan({
-            [TelemetryConstants.TraitsFixViolations]: args.fixViolations,
-            [TelemetryConstants.TraitsFixInconclusives]: args.fixInconclusives,
-            [TelemetryConstants.TraitsConfirm]: args.after === "confirm",
-            [TelemetryConstants.TraitsLoop]: Match.value(args.loop).pipe(
-              Match.when(Predicate.isUndefined, () => "off"),
-              Match.when(
-                (limit) => limit === Infinity,
-                () => "unlimited"
-              ),
-              Match.orElse((limit) => `${limit}`)
-            )
-          })
-          if (args.after !== undefined && (args.fixViolations || args.fixInconclusives)) {
-            return yield* CliError.InvalidValue.make({
-              kind: "flag",
-              option: "after",
-              value: args.after,
-              expected: "confirm without fix flags"
-            })
-          }
-          if (args.loop !== undefined && !args.fixViolations && !args.fixInconclusives) {
-            return yield* LoopRequiresFix.make({})
-          }
-          yield* AllowanceSetup.ensure(args.allowance, args.unpriced)
-          return yield* effect
-        }),
-      Effect.provide(AllowanceStore.layer)
-    )
+      }
+      if (args.loop !== undefined && !args.fixViolations && !args.fixInconclusives) {
+        return yield* LoopRequiresFix.make({})
+      }
+      return yield* Display.setupWarnings.pipe(
+        Effect.andThen(AllowanceSetup.ensure(args.allowance, args.unpriced)),
+        Effect.andThen(run(args)),
+        Effect.provide(
+          Agent.layer.pipe(
+            Layer.provideMerge(Project.services),
+            Layer.provideMerge(Preflight.layer),
+            Layer.provideMerge(Project.environment(args.dotenv))
+          )
+        ),
+        Effect.provideService(Preflight.Needs, [
+          ...(args.after === undefined ? [] : [{ label: "Reviewing violations", permission: "read" } as const]),
+          ...(args.fixInconclusives ? [{ label: "Refining traits", permission: "read" } as const] : []),
+          ...(args.fixViolations ? [{ label: "Fixing violations", permission: "edit" } as const] : [])
+        ])
+      )
+    })
   ),
   Command.withGlobalFlags([Verbose])
 )

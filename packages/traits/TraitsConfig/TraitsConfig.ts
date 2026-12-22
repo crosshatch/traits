@@ -67,11 +67,17 @@ export class CurrentTraitsConfig extends Context.Service<CurrentTraitsConfig, Tr
 
 export const filename = "traits.json"
 
-export const load = Effect.gen(function* () {
+/** Where the configuration file belongs. */
+export const path = Effect.gen(function* () {
   const { root } = yield* GitRoot
-  const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const content = yield* fs.readFileString(path.join(root, filename))
+  return path.join(root, filename)
+})
+
+export const load = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem
+  const file = yield* path
+  const content = yield* fs.readFileString(file)
   return yield* pipe(content, JsonString.decode(TraitsConfig))
 }).pipe(Effect.withSpan("TraitsConfig.load"))
 

@@ -3,6 +3,7 @@ import { styleText } from "node:util"
 import { Config, Console, Context, Effect, Option, String } from "effect"
 import { TerminalCapabilities } from "effect/cli"
 
+import * as Preflight from "../Preflight/index.ts"
 import * as UpdateNotice from "../UpdateNotice.ts"
 import * as TruthyConfig from "../util/TruthyConfig.ts"
 
@@ -69,4 +70,11 @@ export const updateWarning = Effect.gen(function* () {
     const prefix = styleStderr("yellowBright", "Warning:")
     yield* diagnostic(`${prefix} ${notice.value}`, true)
   }
+})
+
+/** The warnings of the setup check that let the command run. */
+export const setupWarnings = Effect.gen(function* () {
+  const warnings = yield* Preflight.Warnings
+  const prefix = styleStderr("yellowBright", "Warning:")
+  for (const warning of warnings) yield* diagnostic(`${prefix} ${Preflight.describe(warning)}`)
 })

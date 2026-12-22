@@ -4,6 +4,7 @@ import { Digest } from "effect/crypto"
 
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as Input from "../Input/index.ts"
+import * as ContextUtil from "../util/ContextUtil.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
 import * as WorkspaceFiles from "../WorkspaceFiles.ts"
 import { Trait, TraitFrontmatter } from "./Trait.ts"
@@ -44,31 +45,26 @@ export class TraitResolutionError extends S.TaggedError<TraitResolutionError>()(
   }
 }
 
+/** Reads and parses one trait file, named by its workspace-relative path. */
+export const read = Effect.fn("TraitResolver.read")(
+  function* (file: string) {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const { root } = yield* GitRoot
+    const text = yield* fs.readFileString(path.join(root, file))
+    return yield* resolve({ path: file, content: text })
+  },
+  (effect, file) => Effect.mapError(effect, (cause) => TraitResolutionError.make({ path: file, cause }))
+)
+
 /** Resolves the traits written as Markdown files discovered in the repository or added by whitelist: Markdown under the top-level traits/ tree, directly inside *traits directories, or named *.trait.md anywhere. */
 export const layerFromFs = Layer.effect(
   TraitResolver,
   Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const digest = yield* Digest.Digest
-    const { root } = yield* GitRoot
+    const services = yield* ContextUtil.pick(FileSystem.FileSystem, Path.Path, Digest.Digest, GitRoot)
     const { traitFiles } = yield* WorkspaceFiles.WorkspaceFiles
     return {
-      traits: Effect.forEach(
-        traitFiles,
-        Effect.fn("TraitResolver.read")(
-          function* (file) {
-            const text = yield* fs.readFileString(path.join(root, file))
-            return yield* resolve({ path: file, content: text })
-          },
-          (effect, file) =>
-            effect.pipe(
-              Effect.provideService(Digest.Digest, digest),
-              Effect.mapError((cause) => TraitResolutionError.make({ path: file, cause }))
-            )
-        ),
-        { concurrency: 16 }
-      )
+      traits: Effect.forEach(traitFiles, read, { concurrency: 16 }).pipe(Effect.provide(services))
     }
   })
 ).pipe(Layer.provide(WorkspaceFiles.layer))

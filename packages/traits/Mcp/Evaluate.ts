@@ -1,9 +1,10 @@
-import { Array, Effect, FileSystem, Path, Record, Schema as S, String } from "effect"
+import { Array, Effect, FileSystem, Layer, Path, Record, Schema as S, String } from "effect"
 import { McpSchema, Tool, Toolkit } from "effect/ai"
 import { Digest } from "effect/crypto"
 import { HttpClient } from "effect/http"
 import { ChildProcessSpawner } from "effect/process"
 
+import * as Agent from "../Agent/index.ts"
 import { AllowanceError } from "../Allowance/index.ts"
 import * as AllowanceStore from "../AllowanceStore/index.ts"
 import * as AssessmentStore from "../AssessmentStore.ts"
@@ -12,14 +13,13 @@ import { DecisionModelError } from "../Decision/DecisionModelError.ts"
 import * as Evaluation from "../Evaluation/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import { InputResolutionError } from "../Input/index.ts"
-import { PreflightError } from "../Preflight/index.ts"
+import * as Preflight from "../Preflight/index.ts"
 import * as Report from "../Report/index.ts"
 import { Findings } from "../Review/Findings.ts"
 import { FileAccessError, ProcessError, WorkspacePath } from "../schema/index.ts"
 import { SegmentationError } from "../Segmentation/SegmentationError.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
 import { TraitGuidance, TraitResolutionError } from "../Trait/index.ts"
-import * as TraitsNodeServices from "../TraitsNodeServices.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 import { AllowanceOutcome, AllowancePrompts } from "./AllowancePrompts.ts"
 
@@ -72,7 +72,7 @@ export const Evaluate = Tool.make("evaluate", {
     DatabaseError,
     DecisionModelError,
     FileAccessError,
-    PreflightError,
+    Preflight.PreflightError,
     ProcessError,
     InputResolutionError,
     SegmentationError,
@@ -91,35 +91,41 @@ export const layer = toolkit.toLayer(
     const findings = yield* Findings
     const prompts = yield* AllowancePrompts
     return {
-      evaluate: Effect.fn("Mcp.evaluate")(function* ({ verbose = false }) {
-        const client = yield* McpSchema.McpServerClient
-        const evaluation = yield* Evaluation.evaluateFromFs().pipe(
-          Effect.updateService(AllowanceStore.AllowanceStore, (store) => ({
-            ...store,
-            assertAvailable: Effect.provideService(prompts.ensureAvailable, McpSchema.McpServerClient, client)
-          }))
-        )
-        const full = yield* findings.publish(evaluation)
-        const { warning } = yield* AllowanceStore.AllowanceStore.use((store) => store.status)
-        const warnings = warning === undefined ? {} : { warning }
-        if (full === undefined || (!verbose && !Report.needsAttention(full))) return warnings
-        const prompt = yield* prompts.pending
-        const inconclusive = Report.inconclusive(full)
-        const review = Report.forReview(full)
-        const guidance = verbose
-          ? Record.fromIterableWith(evaluation.traits, ({ file, content }) => [file.path, TraitGuidance.make(content)])
-          : review.guidance
-        return {
-          ...warnings,
-          ...(prompt && { prompt }),
-          report: {
-            files: review.files,
-            guidance,
-            ...(inconclusive && { inconclusive }),
-            ...(verbose && Array.isReadonlyArrayNonEmpty(full.findings) && { findings: full.findings })
+      evaluate: Effect.fn("Mcp.evaluate")(
+        function* ({ verbose = false }) {
+          const client = yield* McpSchema.McpServerClient
+          const evaluation = yield* Evaluation.evaluateFromFs().pipe(
+            Effect.updateService(AllowanceStore.AllowanceStore, (store) => ({
+              ...store,
+              assertAvailable: Effect.provideService(prompts.ensureAvailable, McpSchema.McpServerClient, client)
+            }))
+          )
+          const full = yield* findings.publish(evaluation)
+          const { warning } = yield* AllowanceStore.AllowanceStore.use((store) => store.status)
+          const warnings = warning === undefined ? {} : { warning }
+          if (full === undefined || (!verbose && !Report.needsAttention(full))) return warnings
+          const prompt = yield* prompts.pending
+          const inconclusive = Report.inconclusive(full)
+          const review = Report.forReview(full)
+          const guidance = verbose
+            ? Record.fromIterableWith(evaluation.traits, ({ file, content }) => [
+                file.path,
+                TraitGuidance.make(content)
+              ])
+            : review.guidance
+          return {
+            ...warnings,
+            ...(prompt && { prompt }),
+            report: {
+              files: review.files,
+              guidance,
+              ...(inconclusive && { inconclusive }),
+              ...(verbose && Array.isReadonlyArrayNonEmpty(full.findings) && { findings: full.findings })
+            }
           }
-        }
-      }, Effect.provide(TraitsNodeServices.layer))
+        },
+        Effect.provide(Agent.layer.pipe(Layer.provideMerge(Preflight.layer)))
+      )
     }
   })
 )

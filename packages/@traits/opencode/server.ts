@@ -166,7 +166,7 @@ export const make = (check: Check) =>
         return fs.readFileString(file).pipe(
           Effect.flatMap((content) => check({ _tag: "Artifact", artifact: { path: file, content } })),
           Effect.map((report) => Result.succeed(report?.context ?? [])),
-          Effect.catchTag("TraitViolation", (violation) => Effect.succeed(Result.fail({ path: shown, violation }))),
+          Effect.catchTags({ TraitViolation: (violation) => Effect.succeed(Result.fail({ path: shown, violation })) }),
           Effect.catchCause((cause) =>
             Effect.logError("Trait check of a written file failed", file, cause).pipe(
               Effect.as(

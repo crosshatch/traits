@@ -30,7 +30,7 @@ export const ensure = Effect.fnUntraced(function* (
   if (Option.isNone(answer)) return
   yield* allowance
     .configure(current, unpriced ?? current.unpriced, answer.value)
-    .pipe(Effect.catchTag("AllowanceChangedError", () => Effect.void))
+    .pipe(Effect.catchTags({ AllowanceChangedError: () => Effect.void }))
   if ((yield* allowance.status).limit === Money.Unlimited) yield* warnUnlimited
 })
 
@@ -47,7 +47,7 @@ export const raise = Effect.gen(function* () {
     true
   )
   if (Option.isNone(answer) || (answer.value !== Money.Unlimited && answer.value <= current)) return false
-  yield* allowance.set(limit, answer.value).pipe(Effect.catchTag("AllowanceChangedError", () => Effect.void))
+  yield* allowance.set(limit, answer.value).pipe(Effect.catchTags({ AllowanceChangedError: () => Effect.void }))
   const latest = yield* allowance.status
   if (latest.limit === Money.Unlimited) yield* warnUnlimited
   return latest.available !== 0
@@ -75,7 +75,4 @@ const prompt = (label: string, skippable: boolean) =>
         /^(?:-1?|\d*(?:\.\d{0,9})?)$/u.test(next) ? Action.NextFrame({ state: next }) : Action.Beep()
       )
     }
-  }).pipe(
-    Prompt.run,
-    Effect.catchTag("QuitError", () => Console.log("").pipe(Effect.andThen(Effect.interrupt)))
-  )
+  }).pipe(Prompt.run, Effect.catchTags({ QuitError: () => Console.log("").pipe(Effect.andThen(Effect.interrupt)) }))

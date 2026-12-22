@@ -24,7 +24,6 @@ import { Digest as CryptoDigest } from "effect/crypto"
 
 import * as Agent from "../Agent/index.ts"
 import { IncompleteAssessmentReason } from "../Assessment/index.ts"
-import * as Cli from "../Cli/Cli.ts"
 import * as After from "../Cli/commands/evaluate/After.ts"
 import { evaluate } from "../Cli/commands/evaluate/evaluate.ts"
 import { fixInconclusives } from "../Cli/commands/evaluate/fixInconclusives.ts"
@@ -246,7 +245,9 @@ describe("evaluate --after", () => {
       assert.isDefined(source)
       assert.isTrue(Array.every(Report.violations(source), ({ violation }) => !violation.dismissible))
       const root = yield* TempRepo.make({})
-      const skipped = yield* After.run("confirm", dynamic, source).pipe(Effect.provide(TempRepo.layer(root)))
+      const skipped = yield* After.run({ mode: "confirm", before: dynamic, report: source }).pipe(
+        Effect.provide(TempRepo.layer(root))
+      )
       assert.strictEqual(skipped.report, source)
       const mixed = yield* pipe(
         {
@@ -295,7 +296,7 @@ describe("evaluate --after", () => {
           edit: []
         }
       })
-      const remaining = yield* After.run("fix", before, findings).pipe(
+      const remaining = yield* After.run({ mode: "fix", before, report: findings }).pipe(
         Effect.provide(Agent.layer.pipe(Layer.provideMerge(workspace)))
       )
       const content = yield* fs.readFileString(`${root}/file.ts`)
@@ -316,7 +317,6 @@ describe("evaluate --after", () => {
         ["--loop=2"],
         Command.runWith(evaluate, { version: "test" }),
         Effect.provideService(Tracer.Tracer, tracer),
-        Effect.provide(Cli.layer),
         Effect.provideService(Path.Path, { ...path, resolve: (...parts) => path.resolve(root, ...parts) }),
         Effect.flip
       )
@@ -420,7 +420,6 @@ describe("evaluate --after", () => {
             [...flags, "--allowance", "-1", "--dotenv", path.join(root, ".env")],
             Command.runWith(evaluate, { version: "test" }),
             Effect.provideService(Tracer.Tracer, tracer),
-            Effect.provide(Cli.layer),
             Effect.provide([
               Registry.layer(() =>
                 Response.json({
@@ -630,7 +629,6 @@ describe("evaluate --after", () => {
         Command.runWith(evaluate, { version: "test" }),
         Effect.provideService(Tracer.Tracer, tracer),
         Effect.provide([
-          Cli.layer,
           Registry.layer(() =>
             Response.json({ answers: responses[requests++], usage: { input_tokens: 12, output_tokens: 3 } })
           )
@@ -716,7 +714,6 @@ describe("evaluate --after", () => {
           Command.runWith(evaluate, { version: "test" }),
           Effect.provideService(Tracer.Tracer, tracer),
           Effect.provide([
-            Cli.layer,
             Registry.layer(() => {
               const score = scores[requests++]!
               return Response.json({
@@ -874,7 +871,7 @@ describe("evaluate --after", () => {
         const model = yield* DecisionModel.make({
           decide: () => AiError.make({ module: "Test", method: "decide", reason })
         })
-        const failure = yield* After.run("fix", before, findings).pipe(
+        const failure = yield* After.run({ mode: "fix", before, report: findings }).pipe(
           Effect.provide([TempRepo.layer(root), TempAllowance.layer(Money.Usd.make(10))]),
           Effect.provideService(DecisionModel.DecisionModel, model),
           Effect.provideService(
@@ -908,7 +905,7 @@ describe("evaluate --after", () => {
       const before = yield* snapshot
       const findings = yield* report
       const messages: Array<string> = []
-      const failure = yield* After.run("fix", before, findings).pipe(
+      const failure = yield* After.run({ mode: "fix", before, report: findings }).pipe(
         Effect.provide(TempRepo.layer(root)),
         Effect.provideService(
           Agent.Agent,
@@ -933,8 +930,8 @@ describe("evaluate --after", () => {
       const cause = new Cause.TimeoutError("Operation timed out after '100ms'")
       const [review, fix, refine] = yield* Effect.all(
         [
-          Effect.flip(After.run("confirm", before, violations)),
-          Effect.flip(After.run("fix", before, violations)),
+          Effect.flip(After.run({ mode: "confirm", before, report: violations })),
+          Effect.flip(After.run({ mode: "fix", before, report: violations })),
           Effect.flip(fixInconclusives(uncertain))
         ],
         { concurrency: 1 }
@@ -975,7 +972,8 @@ describe("evaluate --after", () => {
       )
       const fs = yield* FileSystem.FileSystem
       const root = yield* TempRepo.make({})
-      const run = (input: Report.Report) => After.run("fix", before, input).pipe(Effect.provide(TempRepo.layer(root)))
+      const run = (input: Report.Report) =>
+        After.run({ mode: "fix", before, report: input }).pipe(Effect.provide(TempRepo.layer(root)))
       const skipped = yield* run(unfinished)
       assert.strictEqual(skipped.report, unfinished)
       const failure = yield* Effect.flip(run(findings))

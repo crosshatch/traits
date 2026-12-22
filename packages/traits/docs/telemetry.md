@@ -7,8 +7,8 @@ installations are active, which failures people run into and where time goes.
 
 A trace of each run: the steps Traits took, as
 [OpenTelemetry](https://opentelemetry.io) spans. A span holds the name of the
-step, such as `Cli.Evaluate` or `Preflight.run`, when it started and ended, and
-whether it failed. Beyond that, only the following leaves your machine:
+step, such as `Cli.Evaluate` or `Preflight.check`, when it started and ended,
+and whether it failed. Beyond that, only the following leaves your machine:
 
 | Attribute                                                                                                                                     | Meaning                                                                                                   |
 | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |

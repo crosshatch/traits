@@ -29,7 +29,7 @@ export const propose = Effect.fn("TraitAdoption.propose")(function* (candidate: 
     schema: S.Struct({ adopt: S.Boolean.annotate({ title: "Adopt this trait", default: false }) }),
     instructions:
       "Offer Adopt or Skip. Only after explicit approval call evolve with the exact evolution, then evaluate if available. Otherwise stop."
-  }).pipe(Effect.catchTag("ElicitationDeclined", () => Effect.undefined))
+  }).pipe(Effect.catchTags({ ElicitationDeclined: () => Effect.undefined }))
   if (result === undefined)
     return { status: "failed" as const, instructions: "Report that the approval form failed. Do not call evolve." }
   if (result.action !== "client" && (result.action !== "accept" || !result.content.adopt))

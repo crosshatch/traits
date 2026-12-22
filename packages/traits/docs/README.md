@@ -48,6 +48,10 @@ After an evaluation, you can
 [review violations and dismiss false positives](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/dismissals.md)
 through the CLI or MCP.
 
+Traits checks local setup automatically at MCP startup and before evaluation.
+Setup checks run before allowance prompts and never call a model or run an agent.
+Listing files or traits and managing allowance work without provider credentials.
+
 ## Decision model allowance
 
 The weekly allowance is in US dollars and shared across worktrees. Each

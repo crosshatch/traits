@@ -90,7 +90,7 @@ export const layer = Effect.gen(function* () {
 
   // Another worktree may have changed the limit while the form was open.
   const outcomeAfter = Effect.fnUntraced(function* (write: ReturnType<typeof allowance.set>) {
-    yield* write.pipe(Effect.catchTag("AllowanceChangedError", () => Effect.void))
+    yield* write.pipe(Effect.catchTags({ AllowanceChangedError: () => Effect.void }))
     const latest = yield* allowance.status
     if (latest.paused) return AllowanceOutcome.cases.Declined.make({})
     if (latest.available === 0) return AllowanceOutcome.cases.Exhausted.make({})

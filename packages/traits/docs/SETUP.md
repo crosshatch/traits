@@ -25,9 +25,8 @@ When you are the one following this page:
 - Add `/traits.sqlite` and `/traits.sqlite-*` to the root `.gitignore` to keep
   the local assessment data out of version control.
 - Finish by telling the user to restart the MCP server, since it reads its
-  command and its credentials only when it starts. Once it is running, call
-  `evaluate`: anything still wrong with the setup is reported there, with how to
-  fix it.
+  command and its credentials only when it starts. Report any setup errors or
+  warnings from the server’s startup instructions.
 
 ## A new project
 
@@ -403,6 +402,25 @@ added to the project for that harness works there too.
 
 ## Check that it works
 
+Restart the MCP server and check its startup instructions for errors or
+warnings. Traits checks configuration, credential presence, database access and
+required columns, Git ignore rules, trait files and agent capabilities. Setup
+checks use no allowance and cannot verify provider access or agent
+authentication. Restart after changing the server environment or repairing a
+broken database.
+
+CLI and MCP evaluation repeat these checks before asking for funding. Preludes,
+confirmation and trait refinement require read access. Source fixes require edit
+access. An unavailable optional agent or unignored database files produce
+warnings. CLI setup errors exit with code 3.
+
+To check file selection without evaluating, run `npx traits list files` or
+`npx traits list traits`. Both use project configuration and Git discovery.
+Neither requires a database or provider credentials. Allowance commands open
+the database. Telemetry commands work outside a Git checkout.
+
+## Run an evaluation
+
 Ask your agent to evaluate the project's traits. It calls the server's
 `evaluate` tool. Cached checks need no allowance. If the checkout has no
 allowance yet, the first prelude or model request asks how much the decision
@@ -424,8 +442,8 @@ resumes evaluation and reflection without raising the limit. You can also run
 - **The agent has no `evaluate` tool.** If `setAllowance` is listed, ask to
   resume Traits. Refresh the tool list or reconnect if your client still shows
   the old list. If no Traits tools appear, check the harness's server logs.
-- **The agent reports that Traits cannot run.** Check the reported configuration
-  or credential error. Restart the server after changing `.env`.
+- **The agent reports that Traits cannot evaluate.** Check the reported
+  configuration or credential error. Restart the server after changing `.env`.
 - **The weekly cost is incomplete.** Check `spend.unpricedRequests` in
   `npx traits allowance status`. A provider omitted a price. The default policy
   blocks further requests under a finite limit until missing prices expire or

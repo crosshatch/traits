@@ -22,13 +22,19 @@ const usage = String.stripMargin(`
 export const instructions = Effect.gen(function* () {
   const notice = yield* UpdateNotice.UpdateNotice
   const update = Option.map(notice, (message) => `Warning: ${message}`)
-  const problem = yield* Preflight.run.pipe(
-    Effect.as(Option.none<string>()),
-    Effect.catch(({ message }) =>
-      Effect.succeedSome(
-        `Traits cannot run until its setup is fixed. Tell the user now, before any other work, and fix what you can. evaluate checks the setup again on every call.\n\n${message}`
+  const { issues, warnings } = yield* Preflight.check
+  const blocked = Array.isReadonlyArrayNonEmpty(issues)
+    ? Option.some(
+        `Traits cannot evaluate until its setup is fixed. Tell the user now, before any other work, and fix what you can. Evaluation checks setup again. Restart the server after changing credentials or repairing the database.\n\n${Preflight.PreflightError.make({ issues }).message}`
       )
-    )
+    : Option.none()
+  return Array.join(
+    [
+      firstLine,
+      ...Array.getSomes([update, blocked]),
+      ...Array.map(warnings, (warning) => `Warning: ${Preflight.describe(warning)}`),
+      usage
+    ],
+    "\n\n"
   )
-  return Array.join([firstLine, ...Array.getSomes([update, problem]), usage], "\n\n")
 }).pipe(Effect.withSpan("Mcp.instructions"))

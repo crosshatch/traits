@@ -8,6 +8,7 @@ import {
   Console,
   Effect,
   Exit,
+  FileSystem,
   Option,
   Path,
   Queue,
@@ -43,9 +44,13 @@ const terminal = (input: Queue.Queue<Terminal.UserInput, Cause.Done>, record: (t
     display: (text) => Effect.sync(() => record(text))
   })
 
-const start = Effect.fnUntraced(function* (args: ReadonlyArray<string>, canPrompt: boolean) {
+const start = Effect.fnUntraced(function* (
+  args: ReadonlyArray<string>,
+  canPrompt: boolean,
+  files: Record<string, string> = {}
+) {
   const path = yield* Path.Path
-  const root = yield* TempRepo.make({})
+  const root = yield* TempRepo.make(files)
   const lines: Array<string> = []
   const record = (text: string) => {
     lines.push(String.trim(stripVTControlCharacters(text)))
@@ -99,10 +104,69 @@ const start = Effect.fnUntraced(function* (args: ReadonlyArray<string>, canPromp
   const invocation = Array.filter(spans, (span) => span.name === "Cli.run")
   assert.lengthOf(invocation, 1)
   assert.strictEqual(invocation[0]!.status._tag, "Ended")
-  return { lines, result }
+  return { lines, result, root }
 }, Effect.provide(NodeServices.layer))
 
+const configured = {
+  "traits.json": '{"models":{"decision":"openai/gpt"}}',
+  ".env": "OPENAI_API_KEY=test",
+  ".gitignore": "/traits.sqlite\n/traits.sqlite-*\n"
+}
+
 describe("command startup", () => {
+  it.effect("reports missing configuration before any allowance prompt", () =>
+    Effect.gen(function* () {
+      const { lines, result } = yield* start(["evaluate"], true)
+      Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 3))
+      assert.include(Array.join(lines, "\n"), "traits.json")
+      assert.notInclude(Array.join(lines, "\n"), "Weekly decision model allowance")
+    })
+  )
+
+  it.effect("does not initialize SQLite for listing or invalid flags", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      for (const args of [
+        ["list", "traits"],
+        ["evaluate", "--loop=2"]
+      ]) {
+        const { root, result } = yield* start(args, false, configured)
+        assert.strictEqual(Exit.isSuccess(result), args[0] === "list")
+        const created = yield* fs.exists(path.join(root, "traits.sqlite"))
+        assert.isFalse(created)
+      }
+    }).pipe(Effect.provide(NodeServices.layer))
+  )
+
+  it.effect("checks traits and requested agent permissions before funding evaluation", () =>
+    Effect.gen(function* () {
+      const { lines, result } = yield* start(["evaluate", "--fix-violations"], true, {
+        ...configured,
+        "traits/broken.md": "missing frontmatter"
+      })
+      Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 3))
+      const output = Array.join(lines, "\n")
+      assert.include(output, "traits/broken.md")
+      assert.include(output, "edit access")
+      assert.notInclude(output, "Weekly decision model allowance")
+    })
+  )
+
+  it.effect("keeps list and telemetry usable with broken storage and no credentials", () =>
+    Effect.gen(function* () {
+      const files = { "traits.sqlite": "broken", "traits.json": configured["traits.json"], "a.ts": "" }
+      const listed = yield* start(["list", "files"], false, files)
+      assert.isTrue(Exit.isSuccess(listed.result))
+      assert.include(Array.join(listed.lines, "\n"), "a.ts")
+      const telemetry = yield* start(["telemetry", "status"], false, files)
+      assert.isTrue(Exit.isSuccess(telemetry.result))
+      const allowance = yield* start(["allowance", "status"], false, files)
+      Runtime.defaultTeardown(allowance.result, (code) => assert.strictEqual(code, 3))
+      assert.include(Array.join(allowance.lines, "\n"), "Cannot access the Traits database")
+    })
+  )
+
   it.effect("exits with 1 when parsing fails before dispatch", () =>
     Effect.gen(function* () {
       const { result } = yield* start(["unknown-command"], false)
@@ -113,7 +177,7 @@ describe("command startup", () => {
 
   it.effect("warns before the allowance prompt and exits without help on cancellation", () =>
     Effect.gen(function* () {
-      const { lines, result } = yield* start(["evaluate"], true)
+      const { lines, result } = yield* start(["evaluate"], true, configured)
       Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 130))
       assert.isTrue(Exit.hasInterrupts(result))
       assert.include(lines[1]!, "Weekly decision model allowance (USD)")
@@ -276,7 +340,7 @@ describe("command startup", () => {
 
   it.effect("still requires an allowance when prompting is disabled", () =>
     Effect.gen(function* () {
-      const { lines, result } = yield* start(["evaluate"], false)
+      const { lines, result } = yield* start(["evaluate"], false, configured)
       assert.strictEqual(result._tag, "Failure")
       assert.isFalse(Exit.hasInterrupts(result))
       assert.include(Array.join(lines, "\n"), "No decision model allowance is set for this checkout.")

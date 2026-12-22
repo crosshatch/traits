@@ -1,8 +1,10 @@
 import { SqliteClient } from "@effect/sql-sqlite-node"
 import { pushSchema } from "drizzle-kit/payload/sqlite"
 import * as SqliteDrizzle from "drizzle-orm/effect-sqlite-node"
-import { Array, Context, Effect, FileSystem, Layer, Path, Schema as S } from "effect"
+import { getTableConfig } from "drizzle-orm/sqlite-core"
+import { Array, Context, Effect, FileSystem, Layer, Path, Record, Schema as S } from "effect"
 import { Reactivity } from "effect/reactivity"
+import { SqlSchema } from "effect/sql"
 
 import { GitRoot } from "../Git/GitRoot.ts"
 import { relations, T } from "../Tables/index.ts"
@@ -27,6 +29,13 @@ export const attempt = <A, E, R>(operation: Effect.Effect<A, E, R>) =>
 /** SQLite takes the write lock immediately. Keep model requests outside the transaction. */
 export const transaction = <A, E, R>(operation: Effect.Effect<A, E, R>) =>
   Database.use((db) => operation.pipe(db.$client.withTransaction, attempt))
+
+const columnsOf = SqlSchema.findAll({
+  Request: S.String,
+  Result: S.Struct({ name: S.String }),
+  execute: (table) =>
+    Effect.flatMap(SqliteClient.SqliteClient, (client) => client`SELECT name FROM pragma_table_info(${table})`)
+})
 
 const open = Effect.fnUntraced(function* (directory: string) {
   const fs = yield* FileSystem.FileSystem
@@ -63,6 +72,26 @@ const open = Effect.fnUntraced(function* (directory: string) {
           }).then((schema) => schema.apply()),
         catch: (cause) => DatabaseError.make({ reason: DatabaseErrorReason.cases.SchemaInitialization.make({ cause }) })
       })
+    } else {
+      const columns: Array<string> = []
+      for (const table of Record.values(T)) {
+        const config = getTableConfig(table)
+        const rows = yield* columnsOf(config.name).pipe(
+          Effect.catchTags({
+            SchemaError: (cause) =>
+              DatabaseError.make({ reason: DatabaseErrorReason.cases.InvalidData.make({ cause }) })
+          }),
+          Effect.provideService(SqliteClient.SqliteClient, client)
+        )
+        const existing = new Set(Array.map(rows, (row) => row.name))
+        for (const { name } of config.columns) {
+          if (!existing.has(name)) columns.push(`${config.name}.${name}`)
+        }
+      }
+      if (Array.isArrayNonEmpty(columns))
+        return yield* DatabaseError.make({
+          reason: DatabaseErrorReason.cases.MissingColumns.make({ path: file, columns })
+        })
     }
     yield* Prune.run(db)
   }).pipe(client.withTransaction)

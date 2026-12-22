@@ -34,7 +34,7 @@ export const make = Effect.fn("Elicitation.make")(function* <
   const { getClient } = yield* McpSchema.McpServerClient
   const client = yield* getClient
   const result = yield* client.elicit(request).pipe(
-    Effect.catchTag("McpReverseOperationUnsupported", () => Effect.succeed(delegate)),
+    Effect.catchTags({ McpReverseOperationUnsupported: () => Effect.succeed(delegate) }),
     Effect.mapError((cause) => McpSchema.ElicitationDeclined.make({ request, cause }))
   )
   if (result.action !== "accept") return result

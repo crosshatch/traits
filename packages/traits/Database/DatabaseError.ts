@@ -1,5 +1,5 @@
 import { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
-import { PlatformError, Runtime, Schema as S } from "effect"
+import { Array, Match, PlatformError, Runtime, Schema as S } from "effect"
 import { CliError } from "effect/cli"
 import { SqlError } from "effect/sql/SqlError"
 
@@ -7,6 +7,7 @@ import * as CauseUtil from "../util/CauseUtil.ts"
 
 export type DatabaseErrorReason = typeof DatabaseErrorReason.Type
 export const DatabaseErrorReason = S.TaggedUnion({
+  MissingColumns: { path: S.String, columns: S.NonEmptyArray(S.String) },
   NotRegularFile: { path: S.String },
   FileSystem: { cause: S.Union([S.instanceOf(PlatformError.PlatformError), S.instanceOf(PlatformError.BadArgument)]) },
   SchemaInitialization: { cause: S.Unknown },
@@ -20,10 +21,11 @@ export class DatabaseError extends S.TaggedError<DatabaseError>()("DatabaseError
   override readonly [Runtime.errorExitCode] = 3
 
   override get message() {
-    const detail =
-      this.reason._tag === "NotRegularFile"
-        ? "Expected a regular traits.sqlite file."
-        : CauseUtil.rootMessage(this.reason.cause)
+    const detail = Match.value(this.reason).pipe(
+      Match.tag("MissingColumns", ({ path, columns }) => `${path} lacks ${Array.join(columns, ", ")}`),
+      Match.tag("NotRegularFile", () => "Expected a regular traits.sqlite file."),
+      Match.orElse(({ cause }) => CauseUtil.rootMessage(cause))
+    )
     return `Cannot access the Traits database: ${detail}`
   }
 

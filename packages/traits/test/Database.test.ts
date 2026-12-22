@@ -57,19 +57,25 @@ layer(NodeServices.layer)("Database", (it) => {
     })
   )
 
-  it.effect("initializes an empty store without rewriting an existing schema on reopen", () =>
+  it.effect("refuses an existing store that lacks current columns, without rewriting it", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
       const directory = yield* fs.makeTempDirectoryScoped()
       yield* Effect.scoped(
         Effect.gen(function* () {
           const db = yield* Database.openAt(directory)
-          yield* db.$client.unsafe("DROP TABLE segments")
+          yield* db.$client.unsafe("ALTER TABLE segments DROP COLUMN dismissed")
         })
       )
-      const reopened = yield* Database.openAt(directory)
-      const tables = yield* reopened.$client.unsafe("SELECT name FROM sqlite_schema WHERE name = 'segments'")
-      assert.isEmpty(tables)
+      const file = path.join(directory, Database.filename)
+      const before = yield* fs.readFile(file)
+      const error = yield* Database.openAt(directory).pipe(Effect.scoped, Effect.flip)
+      if (error.reason._tag !== "MissingColumns") return assert.fail("Expected missing columns")
+      assert.deepEqual(error.reason.columns, ["segments.dismissed"])
+      assert.include(error.message, file)
+      const after = yield* fs.readFile(file)
+      assert.deepEqual(after, before)
     })
   )
 

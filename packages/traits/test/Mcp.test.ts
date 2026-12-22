@@ -143,6 +143,25 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     })
   )
 
+  it.effect("checks preludes at startup and rechecks the workspace before asking for funding", () =>
+    Effect.gen(function* () {
+      const { client, services, root } = yield* setup()
+      yield* TempRepo.write(root, "traits.json", '{"models":{"decision":"openai/gpt"}}')
+      yield* TempRepo.write(
+        root,
+        "traits/example.md",
+        "---\nname: example\npurpose: Check context.\nprelude: Gather context.\nassertion: Check this.\n---\n"
+      )
+      const instructions = yield* Mcp.instructions.pipe(Effect.provide(services))
+      assert.include(instructions, "Running preludes (traits/example.md) needs an agent with read access")
+      yield* TempRepo.write(root, "traits/example.md", "broken")
+      const result = yield* client.callTool({ name: "evaluate", arguments: {} })
+      assert.isTrue(result.isError)
+      const [message] = result.content
+      assert.include(message?.type === "text" ? message.text : "", "traits/example.md")
+    })
+  )
+
   it.effect("reports missing configuration as a reflection tool error", () =>
     Effect.gen(function* () {
       const { client, services, root, path } = yield* setup()
@@ -1522,7 +1541,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       Effect.gen(function* () {
         const { fs, path, root, services, client } = yield* setup()
         const broken = yield* Mcp.instructions.pipe(Effect.provide(services))
-        assert.include(broken, "Traits cannot run until its setup is fixed.")
+        assert.include(broken, "Traits cannot evaluate until its setup is fixed.")
         assert.include(broken, path.join(root, "traits.json"))
 
         const { tools } = yield* client.listTools()
@@ -1559,7 +1578,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         const evaluated = yield* client.callTool({ name: "evaluate", arguments: {} })
         assert.isNotTrue(evaluated.isError)
         const working = yield* Mcp.instructions.pipe(Effect.provide(services))
-        assert.notInclude(working, "Traits cannot run")
+        assert.notInclude(working, "Traits cannot evaluate")
         assert.include(working, "Never treat a recommendation as approval")
         assert.include(working, "call evolve with the reason, then evaluate")
         let lookups = 0
@@ -1567,12 +1586,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           lookups++
           return Response.json({ version: "999.0.0" })
         })
-        const [notice, outdated] = yield* Effect.all([UpdateNotice.UpdateNotice, Mcp.instructions], {
+        const read = Mcp.instructions
+        const [notice, outdated] = yield* Effect.all([UpdateNotice.UpdateNotice, read], {
           concurrency: 1
         }).pipe(Effect.provide(UpdateNotice.layer.pipe(Layer.provide(registry))), Effect.provide(services))
         assert.strictEqual(lookups, 1)
         assert.include(outdated, Option.getOrThrow(notice))
-        assert.notInclude(outdated, "Traits cannot run")
+        assert.notInclude(outdated, "Traits cannot evaluate")
         for (const guidance of [broken, working, outdated]) {
           assert.match(guidance, /^Call reflect first for every user message or review comment when available\.\n/u)
         }

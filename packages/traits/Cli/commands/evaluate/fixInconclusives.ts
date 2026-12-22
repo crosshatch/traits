@@ -19,11 +19,10 @@ export const fixInconclusives = Effect.fn("Cli.Evaluate.fixInconclusives")(funct
   yield* Display.diagnostic(`Refining ${Format.pluralize(count, "trait")} with inconclusive findings…`, true)
   const revised = yield* Evolution.refine(groups).pipe(
     Progress.withAgentProgress,
-    Effect.catchTag(
-      "TimeoutError",
-      (cause) =>
+    Effect.catchTags({
+      TimeoutError: (cause) =>
         new IncompleteEvaluation({ reason: IncompleteEvaluationReason.AgentTimeout({ cause, activity: "Refine" }) })
-    )
+    })
   )
   yield* Display.endSection
   if (revised === 0) {

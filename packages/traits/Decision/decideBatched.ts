@@ -97,12 +97,14 @@ export const streamBatches = Effect.fn("Decision.streamBatches")(function* <
     }).pipe(
       retryRateLimited,
       Stream.fromEffect,
-      Stream.catchTag("AiError", (error) => {
-        const rejected = DecisionModelError.fromAiError(error, config.models.decision)
-        if (rejected !== undefined) return Stream.fail(rejected)
-        if (error.reason._tag !== "InvalidRequestError" || entries.length === 1) return Stream.fail(error)
-        const halves = Array.splitAt(entries, Math.ceil(entries.length / 2))
-        return Stream.fromIterable(halves).pipe(Stream.flatMap(ask, { concurrency: "unbounded" }))
+      Stream.catchTags({
+        AiError: (error) => {
+          const rejected = DecisionModelError.fromAiError(error, config.models.decision)
+          if (rejected !== undefined) return Stream.fail(rejected)
+          if (error.reason._tag !== "InvalidRequestError" || entries.length === 1) return Stream.fail(error)
+          const halves = Array.splitAt(entries, Math.ceil(entries.length / 2))
+          return Stream.fromIterable(halves).pipe(Stream.flatMap(ask, { concurrency: "unbounded" }))
+        }
       })
     )
   }
