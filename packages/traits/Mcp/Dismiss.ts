@@ -9,8 +9,9 @@ import { GitRoot } from "../Git/GitRoot.ts"
 import * as Input from "../Input/index.ts"
 import * as Report from "../Report/index.ts"
 import { dismiss, DismissInput, Findings, RejectionReason } from "../Review/index.ts"
-import { FileAccessError, ProcessError } from "../schema/index.ts"
+import { FileAccessError } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
+import { ProcessError } from "../util/ProcessUtil.ts"
 
 export const dependencies = [
   AssessmentStore.AssessmentStore,

@@ -311,36 +311,39 @@ next tool call or list request.
 Clients decide when to invoke MCP tools, so automatic coverage depends on the
 client following the server instructions.
 
-Use `evolve` to change several traits in one operation. Give the existing
-workspace-relative trait file paths in `before`, complete replacement
+Use `evolve` to change several traits in one operation. In `evolution`, give the
+existing workspace-relative trait file paths in `before`, complete replacement
 definitions in `after`, and a `reason`.
 
 ```json
 {
-  "before": ["traits/direct-callbacks.md"],
-  "after": [
-    {
-      "name": "direct-callbacks",
-      "purpose": "Expose callback behavior without redundant wrappers.",
-      "subject": "Callbacks with compatible arguments.",
-      "assertion": "Pass the function directly when the wrapper only forwards its arguments."
-    }
-  ],
-  "reason": "Limit the trait to wrappers that preserve the argument list."
+  "evolution": {
+    "before": ["traits/direct-callbacks.md"],
+    "after": [
+      {
+        "name": "direct-callbacks",
+        "purpose": "Expose callback behavior without redundant wrappers.",
+        "subject": "Callbacks with compatible arguments.",
+        "assertion": "Pass the function directly when the wrapper only forwards its arguments."
+      }
+    ],
+    "reason": "Limit the trait to wrappers that preserve the argument list."
+  }
 }
 ```
 
-An empty `before` creates traits. An empty `after` removes them. The response
-lists both sets of paths. Traits in separate files can share a name. If multiple
-inputs share a name you want to keep, specify a `directory` for each replacement
-with that name. Each output must have a distinct path.
+Omit `before` to create traits or `after` to remove them. Supply at least one
+array and make each supplied array nonempty. The response lists both sets of
+paths. Traits in separate files can share a name. If multiple inputs share a
+name you want to keep, specify a `directory` for each replacement with that
+name. Each output must have a distinct path.
 
 Choose a directory by inspecting related traits and the repository’s ownership
 and package conventions. Markdown is discovered anywhere under the top-level
 `traits/` tree, directly inside directories ending in `traits`, and as
 `*.trait.md` anywhere. Set `meta: true` for traits about trait definitions.
 
-The agent proposes a destination before approval. When `before` is empty, each
+The agent proposes a destination before approval. When `before` is omitted, each
 `after` entry must include `directory`. Use a discovered directory, a dedicated
 collection such as `traits/style`, or `"."` to explicitly create
 `<name>.trait.md` at the repository root. Only `evolve` creates directories. The

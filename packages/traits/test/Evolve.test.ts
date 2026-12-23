@@ -1,9 +1,10 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Context, Deferred, Effect, Exit, Fiber, FileSystem, Layer, Path, String } from "effect"
+import { Context, Deferred, Effect, Exit, Fiber, FileSystem, Layer, Path, Schema as S, String } from "effect"
 import { Digest } from "effect/crypto"
+import { expectTypeOf } from "vite-plus/test"
 
-import { evolve, Journal } from "../Evolution/index.ts"
+import { evolve, EvolveInput, Journal } from "../Evolution/index.ts"
 import { Reason } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TempRepo from "./TempRepo.ts"
@@ -11,7 +12,7 @@ import * as TestDatabase from "./TestDatabase.ts"
 
 const file = "traits/example.md"
 const original = '---\nname: example\npath: "**/*.ts"\npurpose: Explain why.\nassertion: Check this.\n---\n'
-const removal = { before: [file], after: [], reason: Reason.make("Remove example.") }
+const removal: EvolveInput = { before: [file], reason: Reason.make("Remove example.") }
 
 const setup = Effect.gen(function* () {
   const root = yield* TempRepo.make({ [file]: original })
@@ -37,6 +38,20 @@ const setup = Effect.gen(function* () {
 })
 
 layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Evolution.evolve", (it) => {
+  it("accepts additions, removals and replacements but rejects an empty edit", () => {
+    expectTypeOf<{ readonly reason: Reason }>().not.toExtend<EvolveInput>()
+    expectTypeOf<{ readonly before: readonly []; readonly reason: Reason }>().not.toExtend<EvolveInput>()
+
+    const valid = S.is(EvolveInput)
+    const after = [{ name: "example", purpose: "Explain why.", directory: "." }]
+    assert.isTrue(valid({ reason: removal.reason, after }))
+    assert.isTrue(valid(removal))
+    assert.isTrue(valid({ ...removal, after }))
+    assert.isFalse(valid({ reason: removal.reason }))
+    assert.isFalse(valid({ ...removal, after: [] }))
+    assert.isFalse(valid({ ...removal, before: [], after }))
+  })
+
   it.effect("restores the original when cancelled during backup verification", () =>
     Effect.gen(function* () {
       const { services, journal, fs, target, pause, cancel } = yield* setup
@@ -73,7 +88,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Evolution.evol
     Effect.gen(function* () {
       const { services, fs, target } = yield* setup
       const expected = yield* Trait.resolve({ path: file, content: original })
-      const refinement = {
+      const refinement: EvolveInput = {
         before: [file],
         after: [{ ...expected.content, assertion: "Check that." }],
         reason: Reason.make("Clarify the assertion.")

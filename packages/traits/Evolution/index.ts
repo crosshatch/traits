@@ -1,5 +1,6 @@
 export * from "./derive.ts"
 export * from "./Evolution.ts"
+export * from "./EvolutionError.ts"
 export * from "./evolve.ts"
 export * as Journal from "./Journal.ts"
 export * from "./JournalEntry.ts"

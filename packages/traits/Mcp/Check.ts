@@ -15,11 +15,12 @@ import { InputResolutionError } from "../Input/index.ts"
 import * as Preflight from "../Preflight/index.ts"
 import * as Report from "../Report/index.ts"
 import { Findings } from "../Review/index.ts"
-import { FileAccessError, ProcessError, WorkspacePath } from "../schema/index.ts"
+import { FileAccessError, WorkspacePath } from "../schema/index.ts"
 import { SegmentationError } from "../Segmentation/SegmentationError.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
 import { TraitGuidance, TraitResolutionError } from "../Trait/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
+import { ProcessError } from "../util/ProcessUtil.ts"
 import { AllowanceOutcome, AllowancePrompts } from "./AllowancePrompts.ts"
 
 export type CheckReply = typeof CheckReply.Type

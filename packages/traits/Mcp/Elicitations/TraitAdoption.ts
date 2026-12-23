@@ -5,7 +5,8 @@ import { GitRoot } from "../../Git/GitRoot.ts"
 import type { TraitDraft } from "../../Trait/index.ts"
 import * as Elicitation from "../Elicitation.ts"
 
-const save = "Call evolve separately with each exact evolution, then check once if available."
+const save =
+  "Call evolve separately with each approved evolution unchanged in the evolution field, then check once if available."
 
 export type TraitAdoptionStatus = typeof TraitAdoptionStatus.Type
 export const TraitAdoptionStatus = S.TaggedUnion({
@@ -46,7 +47,7 @@ export const propose = Effect.fn("TraitAdoption.propose")(function* (candidates:
     candidates,
     Effect.fnUntraced(function* (candidate) {
       const question = yield* describe(candidate)
-      const evolution = { before: [], after: [candidate], reason: candidate.purpose }
+      const evolution: Evolution.EvolveInput = { after: [candidate], reason: candidate.purpose }
       const key = candidate.directory === "." ? candidate.name : `${candidate.directory}/${candidate.name}`
       return { key, question, evolution }
     }),

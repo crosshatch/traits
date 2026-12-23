@@ -5,7 +5,6 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import * as EnvFile from "../Cli/EnvFile.ts"
 import * as GitRoot from "../Git/GitRoot.ts"
-import { ProcessError } from "../schema/index.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
 import * as TempRepo from "./TempRepo.ts"
 
@@ -59,7 +58,7 @@ layer(NodeServices.layer)("workspace lookup", (it) => {
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, simulate("process.exitCode = 7")),
         Effect.flip
       )
-      assert.instanceOf(failed, ProcessError)
+      assert.instanceOf(failed, ProcessUtil.ProcessError)
       assert.strictEqual(failed.exitCode, 7)
       const denied = PlatformError.systemError({ _tag: "PermissionDenied", module: "ChildProcess", method: "spawn" })
       const spawnError = yield* discover(root).pipe(

@@ -1,7 +1,33 @@
-import { Array, Effect, Function, type PlatformError, Predicate, Redacted, Stream, String } from "effect"
+import {
+  Array,
+  Effect,
+  Function,
+  pipe,
+  type PlatformError,
+  Predicate,
+  Redacted,
+  Schema as S,
+  Stream,
+  String
+} from "effect"
+import { CliError } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
-import { ProcessError } from "../schema/index.ts"
+export class ProcessError extends S.TaggedError<ProcessError>()("ProcessError", {
+  executable: S.String,
+  args: S.Array(S.String),
+  exitCode: S.Int,
+  stderr: S.String
+}) {
+  override get message() {
+    const command = Array.join([this.executable, ...this.args], " ")
+    const detail = String.trim(this.stderr)
+    return `\`${command}\` exited with code ${this.exitCode}${String.isNonEmpty(detail) ? `: ${detail}` : ""}`
+  }
+  override get [CliError.userMessage]() {
+    return this.message
+  }
+}
 
 /** Whether a process with this ID exists on this machine, including one this process may not signal. */
 export const isAlive = (pid: number) => {
@@ -66,5 +92,11 @@ export const run: {
 
 /** Return raw stdout on success or fail with the command's exit status and stderr tail. */
 export const checked = Effect.flatMap(({ executable, args, stdout, stderr, exitCode }: ProcessResult) =>
-  exitCode === 0 ? Effect.succeed(stdout) : ProcessError.make({ executable, args, exitCode, stderr })
+  exitCode === 0
+    ? Effect.succeed(stdout)
+    : pipe(
+        { _tag: "ProcessError" as const, executable, args, exitCode, stderr },
+        S.decodeEffect(ProcessError),
+        Effect.flatten
+      )
 )

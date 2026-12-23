@@ -22,7 +22,7 @@ layer(
       const environment = (variables: Record<string, string>) =>
         Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(variables)))
       const failure = run.pipe(
-        Effect.catchTags({ PlatformError: Effect.die, ProcessError: Effect.die }),
+        Effect.catchTags({ PlatformError: Effect.die, ProcessError: Effect.die, SchemaError: Effect.die }),
         Effect.flip,
         environment({})
       )
@@ -92,7 +92,7 @@ layer(
         Effect.provideService(Preflight.Needs, [{ label: "Fixing violations", permission: "edit" }]),
         Effect.provideService(GitRoot, { root, main: undefined }),
         environment,
-        Effect.catchTags({ PlatformError: Effect.die, ProcessError: Effect.die }),
+        Effect.catchTags({ PlatformError: Effect.die, ProcessError: Effect.die, SchemaError: Effect.die }),
         Effect.flip
       )
       assert.deepEqual(tags(unsupported.issues), ["AgentUnsupported"])

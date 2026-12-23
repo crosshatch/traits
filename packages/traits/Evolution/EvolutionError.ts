@@ -1,0 +1,43 @@
+import { Schema as S } from "effect"
+
+import { WorkspaceDirectory, WorkspacePath } from "../schema/index.ts"
+
+export type EvolutionErrorReason = typeof EvolutionErrorReason.Type
+export const EvolutionErrorReason = S.TaggedUnion({
+  DuplicateBefore: {},
+  UnknownTrait: { path: WorkspacePath },
+  IrregularFile: { path: WorkspacePath },
+  ChangedBeforeRefinement: { path: WorkspacePath },
+  AmbiguousReplacement: { name: S.String },
+  MissingDirectory: { name: S.String },
+  InvalidDirectory: { directory: WorkspaceDirectory },
+  MissingParent: { directory: WorkspaceDirectory },
+  IrregularDirectory: { directory: WorkspaceDirectory },
+  DuplicateReplacement: { path: WorkspacePath },
+  AlreadyExists: { path: WorkspacePath },
+  ChangedWhileEditing: { path: WorkspacePath },
+  Unreachable: { path: WorkspacePath }
+})
+
+/** A set of trait files could not be replaced as asked. */
+export class EvolutionError extends S.TaggedError<EvolutionError>()("EvolutionError", {
+  reason: EvolutionErrorReason
+}) {
+  override get message() {
+    return EvolutionErrorReason.match(this.reason, {
+      DuplicateBefore: () => "Duplicate trait in before.",
+      UnknownTrait: ({ path }) => `Unknown trait: ${path}.`,
+      IrregularFile: ({ path }) => `Expected a regular workspace file: ${path}.`,
+      ChangedBeforeRefinement: ({ path }) => `Trait changed before refinement: ${path}.`,
+      AmbiguousReplacement: ({ name }) => `Specify a directory for ambiguous replacement: ${name}.`,
+      MissingDirectory: ({ name }) => `Specify a directory for new trait ${name}.`,
+      InvalidDirectory: ({ directory }) => `Invalid trait directory: ${directory}.`,
+      MissingParent: ({ directory }) => `Missing parent for trait directory: ${directory}.`,
+      IrregularDirectory: ({ directory }) => `Expected a regular trait directory: ${directory}.`,
+      DuplicateReplacement: ({ path }) => `Duplicate replacement: ${path}.`,
+      AlreadyExists: ({ path }) => `Trait already exists: ${path}.`,
+      ChangedWhileEditing: ({ path }) => `Trait changed while editing: ${path}.`,
+      Unreachable: ({ path }) => `Replacement is ignored or excluded: ${path}.`
+    })
+  }
+}
