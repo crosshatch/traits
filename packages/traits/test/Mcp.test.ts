@@ -515,6 +515,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
 
   it.effect("rejects malformed candidates before asking for approval", () =>
     Effect.gen(function* () {
+      const root = yield* TempRepo.make({})
       for (const reply of [
         "not JSON",
         "{}",
@@ -532,7 +533,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           ","
         )}]`
       ]) {
-        const error = yield* derive("Use Match.", []).pipe(
+        const error = yield* derive("Use Match.").pipe(
+          Effect.provide(TempRepo.layer(root)),
           Effect.provideService(
             Agent,
             TestAgent.make(({ permission }) => {
@@ -1015,7 +1017,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       })
       const candidate = { name: "spacing", path: "**/*.ts", purpose: "Readability.", directory: "style.traits" }
       const reply = yield* JsonString.stringifyUnknownEffect([candidate])
-      const drafts = yield* derive("Use spaces.", ["traits/example.md", "style.traits/layout.md"]).pipe(
+      const drafts = yield* derive("Use spaces.").pipe(
+        Effect.provide(TempRepo.layer(root)),
         Effect.provideService(
           Agent,
           TestAgent.make(() => Effect.succeed(reply))
@@ -1053,7 +1056,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const folder = path.join(root, "project.traits")
       const candidate = { name: "accounting", purpose: "Preserve charges.", directory: "project.traits" }
       const reply = yield* JsonString.stringifyUnknownEffect([candidate])
-      const drafts = yield* derive("Preserve charges.", ["std.traits/style.md"]).pipe(
+      const drafts = yield* derive("Preserve charges.").pipe(
+        Effect.provide(TempRepo.layer(root)),
         Effect.provideService(
           Agent,
           TestAgent.make(() => Effect.succeed(reply))

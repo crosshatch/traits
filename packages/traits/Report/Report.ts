@@ -46,7 +46,7 @@ export const make = Effect.fnUntraced(function* ({
   const nextId = yield* FindingIdGenerator
   const findings: Array<Finding.Finding> = []
   const incomplete: Array<Report["incomplete"][number]> = []
-  const guidance: Record<WorkspacePath, TraitGuidance> = {}
+  const guidanceByTrait = new Map<WorkspacePath, (typeof traits)[number]["content"]>()
   for (const [path, file] of Record.toEntries(results)) {
     if (file.digest === undefined) continue
     for (const { pin, content } of traits) {
@@ -74,13 +74,15 @@ export const make = Effect.fnUntraced(function* ({
           ...(location && { location }),
           verdict: result._tag === "Violation" ? Verdict.cases.Violation.make({ id: nextId(), dismissible }) : result
         })
-        if ((result._tag === "Violation" || result._tag === "Inconclusive") && !Record.has(guidance, trait)) {
-          guidance[trait] = TraitGuidance.make(content)
+        if ((result._tag === "Violation" || result._tag === "Inconclusive") && !guidanceByTrait.has(trait)) {
+          guidanceByTrait.set(trait, content)
         }
       }
     }
   }
-  return findings.length === 0 && incomplete.length === 0 ? undefined : { findings, incomplete, guidance }
+  if (findings.length === 0 && incomplete.length === 0) return undefined
+  const guidance = Record.fromIterableWith(guidanceByTrait, ([trait, content]) => [trait, TraitGuidance.make(content)])
+  return { findings, incomplete, guidance }
 })
 
 export const hasInconclusive = (report: Report) =>
@@ -99,7 +101,7 @@ export const pinDismissal = (
   value: { ...(location && { location }), reason }
 })
 
-/** Skip ineligible IDs unless the caller needs to distinguish them from expired IDs. */
+/** Index findings from the supplied check result's report, optionally retaining ineligible IDs. */
 export const indexFindings = <const A = never>({
   report,
   checkResult,
@@ -113,7 +115,7 @@ export const indexFindings = <const A = never>({
   if (report === undefined) return byId
   const eligible = dismissible(checkResult)
   for (const { path, violation } of Finding.violations(report)) {
-    const target = violation.dismissible ? eligible(path, violation.trait) : undefined
+    const target = eligible(path, violation.trait)
     if (target !== undefined) byId.set(violation.id, { ...target, value: violation })
     else if (ineligible !== undefined) byId.set(violation.id, ineligible)
   }

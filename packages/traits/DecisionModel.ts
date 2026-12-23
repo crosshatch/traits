@@ -17,15 +17,10 @@ export class CredentialsError extends S.TaggedError<CredentialsError>()("Credent
 const credentials: <K extends string>(names: Record<K, string>) => Effect.Effect<Record<K, string>, CredentialsError> =
   Effect.fnUntraced(function* (names: Record<string, string>) {
     const found = yield* Effect.all(
-      Record.map(names, (name) =>
-        Config.NonEmptyString(name).pipe(
-          Effect.mapError(() => name),
-          Effect.result
-        )
-      ),
+      Record.map(names, (name) => Effect.result(Config.NonEmptyString(name))),
       { concurrency: "unbounded" }
     )
-    const variables = Record.values(Record.getFailures(found))
+    const variables = Array.map(Record.keys(Record.getFailures(found)), (key) => names[key]!)
     if (Array.isReadonlyArrayNonEmpty(variables)) {
       return yield* CredentialsError.make({ variables })
     }

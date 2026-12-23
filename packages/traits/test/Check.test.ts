@@ -701,7 +701,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       assert.isDefined(file)
       const original = yield* assessment
       const finding = original.segments[1]!
-      const location = finding.location
+      const { location } = finding
       assert.isDefined(location)
       const reason = Reason.make("Encoded value")
       const candidates = Effect.fnUntraced(function* (snapshot: Check.CheckResult) {
@@ -748,7 +748,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const unchanged = yield* saved
       assert.deepEqual(unchanged, [file])
       const verified = yield* verify.pipe(provide())
-      const fileDigest = yield* Digest.Digest.makeEffect(file.fileDigest)
+      const fileDigest = yield* pipe(file.fileDigest, S.decodeUnknownEffect(Digest.Digest))
       assert.deepEqual(verified.accepted, [
         {
           findingId: verified.pending[0]!.findingId,
@@ -1128,9 +1128,7 @@ describe("segment results", () => {
       assert.instanceOf(malformed, S.SchemaError)
       const unreadable = yield* Check.segmentResultFromOutcome(
         { input },
-        Result.fail(
-          Assessment.IncompleteAssessmentReason.IncompleteAssessmentReason.cases.InvalidModelResponse.make({})
-        )
+        Result.fail({ _tag: "Unanswered", reason: "Missing", description: "Missing decision." })
       )
       const violation = {
         scores: {

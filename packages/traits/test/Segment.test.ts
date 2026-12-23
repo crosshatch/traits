@@ -66,8 +66,7 @@ describe("segment schema and accessors", () => {
       [4, 8, "b\rc\n", 2, 1, 4, 1],
       [2, 4, "\r\n", 1, 3, 2, 1]
     ] as const) {
-      const offsets = { start: Offset.make(start), end: Offset.make(end) }
-      const part = { input, offsets }
+      const part = { input, offsets: { start: Offset.make(start), end: Offset.make(end) } }
       assert.deepEqual<unknown>(Segment.location(part), {
         start: { line, column },
         end: { line: endLine, column: endColumn }

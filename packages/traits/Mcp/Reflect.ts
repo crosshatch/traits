@@ -13,7 +13,6 @@ import * as Evolution from "../Evolution/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as Preflight from "../Preflight/index.ts"
 import { FileAccessError } from "../schema/index.ts"
-import * as Trait from "../Trait/index.ts"
 import { TraitsSession } from "../TraitsSession.ts"
 import { ProcessError } from "../util/ProcessUtil.ts"
 import { reflectionInstructions } from "./instructions.ts"
@@ -67,8 +66,7 @@ export const layer = toolkit.toLayer({
       const warnings = warning === undefined ? {} : { warning }
       if (decision === "unanswered") return { ...warnings, skipped: decision }
       if (decision === "skip") return warnings
-      const traitFiles = yield* Trait.discover
-      const drafts = yield* Evolution.derive(value.insight, traitFiles)
+      const drafts = yield* Evolution.derive(value.insight)
       return {
         ...warnings,
         drafts,

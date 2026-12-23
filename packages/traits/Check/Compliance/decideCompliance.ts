@@ -1,6 +1,5 @@
-import { Array, Match, Record, Result, Schema as S, Stream } from "effect"
+import { Array, Record, Result, Schema as S, Stream } from "effect"
 
-import { IncompleteAssessmentReason } from "../../Assessment/index.ts"
 import * as Batches from "../../Decision/Batches.ts"
 import { PositionRange, WorkspacePath } from "../../schema/index.ts"
 import * as Segment from "../../Segmentation/Segment.ts"
@@ -23,7 +22,6 @@ const Source = S.Struct({
 
 /** Share source text across questions and emit each request's answers as it returns, placed by segment and trait. */
 export const decideCompliance = (pack: Question) => {
-  const unanswered = IncompleteAssessmentReason.IncompleteAssessmentReason.cases.InvalidModelResponse.make({})
   const sources = Array.map(pack.segments, (segment, id) => {
     const location = Segment.location(segment)
     return {
@@ -54,20 +52,13 @@ export const decideCompliance = (pack: Question) => {
     )
   }).pipe(
     Stream.map((batch) => ({
-      outcomes: Result.match(batch, {
-        onSuccess: Record.map(Result.mapError(() => unanswered)),
-        onFailure: ({ questions: names, error }) => {
-          const reason = Match.valueTags(error, {
-            AiError: ({ reason }) => IncompleteAssessmentReason.fromAiReason(reason),
-            DecisionSpendError: () => unanswered
-          })
-          return Record.fromIterableWith(names, (name) => [name, Result.fail(reason)])
-        }
-      })
+      outcomes: Result.getOrElse(batch, ({ questions, error }) =>
+        Record.fromIterableWith(questions, (name) => [name, Result.fail(error)])
+      )
     })),
     trackPack(pack),
     Stream.map(({ outcomes }) =>
-      Array.flatMap(Record.toEntries(outcomes), ([name, outcome]: [string, ComplianceDecision.ComplianceOutcome]) =>
+      Array.flatMap(Record.toEntries<string, ComplianceDecision.ComplianceOutcome>(outcomes), ([name, outcome]) =>
         Array.map(Array.fromNullishOr(questions.get(name)), (question) => ({ ...question, outcome }))
       )
     ),

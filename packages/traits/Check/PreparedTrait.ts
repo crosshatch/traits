@@ -2,8 +2,7 @@ import { Effect, Result, type Schema as S, String } from "effect"
 
 import { Agent } from "../Agent/index.ts"
 import { type AllowanceError, AllowanceStore } from "../Allowance/index.ts"
-import { IncompleteAssessmentReason } from "../Assessment/IncompleteAssessmentReason.ts"
-import * as PreludeFailureReason from "../Assessment/PreludeFailureReason.ts"
+import { IncompleteAssessmentReason, PreludeFailureReason } from "../Assessment/index.ts"
 import type { DatabaseError } from "../Database/index.ts"
 import type { Input, ResolvedFile } from "../Input/index.ts"
 import type { Trait } from "../Trait/index.ts"
@@ -20,7 +19,7 @@ export const make = Effect.fn("PreparedTrait.make")(
     resolved: ResolvedFile<Trait>,
     input: Input
   ): Effect.fn.Return<
-    Result.Result<PreparedTrait, IncompleteAssessmentReason>,
+    Result.Result<PreparedTrait, IncompleteAssessmentReason.IncompleteAssessmentReason>,
     AllowanceError | DatabaseError | S.SchemaError,
     Agent | AllowanceStore.AllowanceStore
   > {
@@ -46,12 +45,14 @@ export const make = Effect.fn("PreparedTrait.make")(
         onSuccess: (enrichment) => Result.succeed({ resolved, enrichment }),
         onFailure: (error) =>
           Result.fail(
-            IncompleteAssessmentReason.cases.PreludeFailed.make({ reason: PreludeFailureReason.fromError(error) })
+            IncompleteAssessmentReason.IncompleteAssessmentReason.cases.PreludeFailed.make({
+              reason: PreludeFailureReason.fromError(error)
+            })
           )
       })
     )
   },
   Effect.catchReason("AllowanceError", "Exhausted", () =>
-    Effect.succeed(Result.fail(IncompleteAssessmentReason.cases.AllowanceExhausted.make({})))
+    Effect.succeed(Result.fail(IncompleteAssessmentReason.IncompleteAssessmentReason.cases.AllowanceExhausted.make({})))
   )
 )
