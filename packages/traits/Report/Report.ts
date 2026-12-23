@@ -91,11 +91,12 @@ export const needsAttention = (report: Report | undefined): boolean =>
 
 /** The finding supplies the source coordinates. Only the explanation comes from the agent. */
 export const pinDismissal = (
-  { file, trait, value: { location } }: PinnedAssessment<Violation>,
+  { file, trait, assessmentKey, value: { location } }: PinnedAssessment<Violation>,
   reason: Dismissal["reason"]
 ): PinnedAssessment<Dismissal> => ({
   file,
   trait,
+  ...(assessmentKey && { assessmentKey }),
   value: { ...(location && { location }), reason }
 })
 
@@ -113,7 +114,7 @@ export const indexFindings = <const A = never>({
   if (report === undefined) return byId
   const eligible = dismissible(checkResult)
   for (const { path, violation } of Finding.violations(report)) {
-    const target = violation.dismissible ? eligible(path, violation.trait) : undefined
+    const target = violation.dismissible ? eligible(path, violation.trait, violation.location) : undefined
     if (target !== undefined) byId.set(violation.id, { ...target, value: violation })
     else if (ineligible !== undefined) byId.set(violation.id, ineligible)
   }

@@ -13,5 +13,11 @@ export const segmentResultFromOutcome = Effect.fnUntraced(function* (
   if (Result.isFailure(outcome)) return Result.fail(outcome.failure) satisfies SegmentResult
   const scores = yield* pipe(outcome.success.probabilities, scoresFromProbabilities, S.decodeEffect(SegmentScores))
   const location = Segment.location(segment)
-  return Result.succeed({ ...(location && { location }), scores }) satisfies SegmentResult
+  const { assessmentKey, dismissed } = outcome.success
+  return Result.succeed({
+    ...(location && { location }),
+    scores,
+    ...(assessmentKey && { assessmentKey }),
+    ...(dismissed && { dismissed })
+  }) satisfies SegmentResult
 })

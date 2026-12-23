@@ -182,6 +182,12 @@ checks.
   `nanodollars`, a non-null `paused` flag, `unpriced` and `updated`. If it
   already matches, skip the allowance table migration.
 
+If `retrievals` is missing, back up the database outside the repository and
+apply the generated `CREATE TABLE` statement and both `retrievals_by_*` indexes
+in a single transaction. Verify `PRAGMA integrity_check;` returns `ok` before
+committing. Preserve existing retrieval rows when upgrading. They hold the
+replay plans, answers and evidence-specific dismissals for experimental checks.
+
 Check `PRAGMA table_info(usage);` independently. If `acknowledged` is missing,
 save a verified SQLite backup outside the repository and run the following. All
 existing missing prices remain unacknowledged.

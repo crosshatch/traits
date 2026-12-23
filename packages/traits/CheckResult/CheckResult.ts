@@ -39,7 +39,7 @@ export const CheckResult = CheckContext.mapFields(
 /** Only completed assessments with stable evidence can be dismissed. */
 export const dismissible = (checkResult: CheckResult) => {
   const versions = new Map(Array.map(checkResult.traits, (resolved) => [resolved.pin.path, resolved] as const))
-  return (path: WorkspacePath, traitPath: WorkspacePath) => {
+  return (path: WorkspacePath, traitPath: WorkspacePath, location?: PositionRange.PositionRange) => {
     const source = checkResult.files[path]
     const resolved = versions.get(traitPath)
     if (
@@ -48,7 +48,16 @@ export const dismissible = (checkResult: CheckResult) => {
       !isDismissible(source.traits[resolved.pin.path], resolved.content)
     )
       return undefined
-    return { file: { path, digest: source.digest }, trait: resolved.pin }
+    const outcome = source.traits[resolved.pin.path]
+    if (outcome?._tag !== "Assessed") return undefined
+    const segment = Array.findFirst(outcome.assessment.segments, (item) =>
+      PositionRange.equals(location, item.location)
+    )
+    // Ordinary assessments defer location matching to the store. A keyed result must stay keyed.
+    if (Option.isNone(segment) && Array.some(outcome.assessment.segments, (item) => item.assessmentKey !== undefined))
+      return undefined
+    const assessmentKey = Option.getOrUndefined(segment)?.assessmentKey
+    return { file: { path, digest: source.digest }, trait: resolved.pin, ...(assessmentKey && { assessmentKey }) }
   }
 }
 
@@ -67,8 +76,10 @@ export const withDismissals = (
       const outcome = traits[traitPath]
       if (outcome?._tag !== "Assessed") continue
       const segments = Array.map(outcome.assessment.segments, (segment) => {
-        const dismissal = Array.findFirst(dismissals, ({ value }) =>
-          PositionRange.equals(value.location, segment.location)
+        const dismissal = Array.findFirst(
+          dismissals,
+          ({ value, assessmentKey }) =>
+            assessmentKey === segment.assessmentKey && PositionRange.equals(value.location, segment.location)
         ).pipe(Option.getOrUndefined)
         return dismissal === undefined ? segment : { ...segment, dismissed: dismissal.value.reason }
       })

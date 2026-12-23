@@ -2,7 +2,7 @@ import { Schema as S } from "effect"
 
 import { ComplianceProbabilities } from "../Check/Compliance/ComplianceDecision.ts"
 import { Verdict } from "../Report/Verdict.ts"
-import { Threshold, PositionRange, Probability, Reason } from "../schema/index.ts"
+import { Digest, Threshold, PositionRange, Probability, Reason } from "../schema/index.ts"
 
 export type SegmentScores = typeof SegmentScores.Type
 export const SegmentScores = S.Struct({
@@ -33,6 +33,7 @@ export const scoresFromProbabilities = (probabilities: ComplianceProbabilities) 
 export type SegmentAssessment = typeof SegmentAssessment.Type
 export const SegmentAssessment = S.Struct({
   scores: SegmentScores,
+  assessmentKey: Digest.Digest.pipe(S.optionalKey),
   /** Omitted when the segment covers the whole file. */
   location: PositionRange.PositionRangeFromString.pipe(S.optionalKey),
   /** The agent's explanation for accepting this segment despite its score. */

@@ -3,9 +3,11 @@ import type { Decision } from "effect/ai"
 
 import { IncompleteAssessmentReason } from "../../Assessment/IncompleteAssessmentReason.ts"
 import * as Replay from "../../Retrieval/Replay.ts"
+import type { RetrievalObservation } from "../../Retrieval/RetrievalObservation.ts"
 import type { RetrievalRequest } from "../../Retrieval/RetrievalRequest.ts"
 import { classify, type ClassificationInput, unanswered } from "./classify.ts"
 import * as ComplianceDecision from "./ComplianceDecision.ts"
+import type { ReplayEntry } from "./EvidenceCache.ts"
 import * as Routing from "./EvidenceRouting.ts"
 
 const unavailable = (reason: "Unsupported" | "Unresolved" | "Truncated") =>
@@ -24,7 +26,9 @@ const ask = Effect.fnUntraced(function* <Label extends string>(
 export const routeEvidence = Effect.fn("Check.routeEvidence")(function* (
   input: ClassificationInput,
   targets: ReadonlyMap<string, Routing.EvidenceTarget>,
-  initial: Readonly<Record<string, ComplianceDecision.ComplianceOutcome>>
+  initial: Readonly<Record<string, ComplianceDecision.ComplianceOutcome>>,
+  entries: ReadonlyMap<string, ReplayEntry>,
+  mandatory: ReadonlyMap<string, ReadonlyArray<RetrievalRequest>>
 ) {
   const routing = yield* Routing.EvidenceRouting
   if (routing === undefined) return initial
@@ -35,10 +39,10 @@ export const routeEvidence = Effect.fn("Check.routeEvidence")(function* (
   for (const [name, outcome] of Record.toEntries(initial)) {
     const target = targets.get(name)
     if (target === undefined || Result.isFailure(outcome)) continue
-    const required = routing.required?.(target.segment, target.prepared.resolved.pin.path)
+    const required = mandatory.get(name)
     const { "not-applicable": notApplicable } = outcome.success.probabilities
     if (required !== undefined && required.length > 0) plans.set(name, required)
-    else if (notApplicable < 0.95) demand[name] = Routing.demand(target)
+    else if (notApplicable < Routing.skipThreshold) demand[name] = Routing.demand(target)
   }
   const needs = yield* ask(input, demand)
   for (const name of Record.keys(demand)) {
@@ -60,11 +64,18 @@ export const routeEvidence = Effect.fn("Check.routeEvidence")(function* (
       else plans.set(name, [request])
     }
   }
-  const reassess: Record<string, ComplianceDecision.ComplianceDecision> = {}
+  const evidenceByName = new Map<string, ReadonlyArray<RetrievalObservation>>()
+  for (const [name, entry] of entries) {
+    if (entry.refreshed !== undefined) evidenceByName.set(name, entry.refreshed)
+  }
   for (const [name, plan] of plans) {
+    const observations = yield* routing.replay(plan)
+    evidenceByName.set(name, observations)
+  }
+  const reassess: Record<string, ComplianceDecision.ComplianceDecision> = {}
+  for (const [name, observations] of evidenceByName) {
     const target = targets.get(name)
     if (target === undefined) continue
-    const observations = yield* routing.replay(plan)
     const failure = Array.findFirst(
       Array.map(observations, ({ outcome }) => outcome),
       (outcome) => outcome._tag !== "Complete"
@@ -80,5 +91,11 @@ export const routeEvidence = Effect.fn("Check.routeEvidence")(function* (
   }
   const revised = yield* ask(input, reassess)
   for (const name of Record.keys(reassess)) outcomes[name] = revised[name] ?? Result.fail(unanswered)
+  for (const [name, outcome] of Record.toEntries(outcomes)) {
+    const entry = entries.get(name)
+    if (entry === undefined || Result.isFailure(outcome)) continue
+    const answer = yield* entry.save(evidenceByName.get(name) ?? [], outcome.success)
+    outcomes[name] = Result.succeed(answer)
+  }
   return outcomes
 })

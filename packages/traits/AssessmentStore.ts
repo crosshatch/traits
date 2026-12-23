@@ -4,6 +4,7 @@ import { Array, Context, Effect, Layer, Option, pipe } from "effect"
 import * as Assessment from "./Assessment/index.ts"
 import * as Database from "./Database/index.ts"
 import type { FilePin, ResolvedFile } from "./Input/index.ts"
+import * as ReplayStore from "./Retrieval/ReplayStore.ts"
 import type { Threshold } from "./schema/index.ts"
 import { SegmentRow, T } from "./Tables/index.ts"
 import type { Trait } from "./Trait/index.ts"
@@ -76,8 +77,17 @@ export const layer = Effect.gen(function* () {
     Effect.fnUntraced(function* ({
       file,
       trait,
+      assessmentKey,
       value: { location, reason }
     }: Assessment.PinnedAssessment<Assessment.Dismissal>) {
+      if (assessmentKey !== undefined)
+        return yield* ReplayStore.dismiss(
+          db,
+          { file, trait, model, ...(location && { location }) },
+          assessmentKey,
+          threshold,
+          reason
+        )
       const saved = yield* db.query.assessments.findFirst({
         where: {
           path: file.path,

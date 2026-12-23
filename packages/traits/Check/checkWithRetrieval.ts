@@ -5,7 +5,8 @@ import { InputResolver } from "../Input/index.ts"
 import * as Replay from "../Retrieval/Replay.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import { check } from "./check.ts"
-import { type EvidencePolicy, EvidenceRouting } from "./Compliance/EvidenceRouting.ts"
+import * as EvidenceCache from "./Compliance/EvidenceCache.ts"
+import { type EvidencePolicy, EvidenceRouting, type EvidenceSession } from "./Compliance/EvidenceRouting.ts"
 
 /** Experimental pass. Read each selected file at most once, sharing its contents between segmentation and retrieval. */
 export const checkWithRetrieval = Effect.fn("Check.checkWithRetrieval")(function* (policy: EvidencePolicy) {
@@ -14,7 +15,7 @@ export const checkWithRetrieval = Effect.fn("Check.checkWithRetrieval")(function
   const paths = yield* resolver.paths
   const inputs = yield* Cache.make({ capacity: Math.max(1, paths.length), lookup: resolver.read })
   const read = (path: string) => Cache.get(inputs, path)
-  const replay = yield* Effect.cached(
+  const snapshot = yield* Effect.cached(
     Effect.gen(function* () {
       const files = yield* Effect.forEach(
         paths,
@@ -27,16 +28,19 @@ export const checkWithRetrieval = Effect.fn("Check.checkWithRetrieval")(function
       return yield* Replay.make(new Map(files), policy.limits)
     })
   )
+  const replay: EvidenceSession["replay"] = (plan) => Effect.flatMap(snapshot, (run) => run(plan))
+  const open = yield* EvidenceCache.make(replay)
   return yield* check.pipe(
-    // The current store cannot validate external evidence. Keep this pass isolated until replay is persisted.
+    // Only the per-segment replay store can validate external evidence.
     Effect.provideService(AssessmentStore, {
       lookup: () => Effect.succeed(() => undefined),
       record: () => Effect.void,
       dismiss: () => Effect.succeed([])
     }),
     Effect.provideService(EvidenceRouting, {
+      open,
       required: policy.required,
-      replay: (plan) => Effect.flatMap(replay, (run) => run(plan))
+      replay
     }),
     Effect.provideService(InputResolver, { paths: Effect.succeed(paths), read })
   )

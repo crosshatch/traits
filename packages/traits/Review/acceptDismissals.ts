@@ -18,9 +18,14 @@ export const acceptDismissals = Effect.fn("Review.acceptDismissals")(
   }) {
     if (proposals.length === 0 || !sameDecisionModel(model, current.model)) return []
     const eligible = Check.dismissible(current)
-    const candidates = Array.filter(proposals, ({ dismissal: { file, trait } }) => {
-      const target = eligible(file.path, trait.path)
-      return target !== undefined && target.file.digest === file.digest && Equal.equals(target.trait, trait)
+    const candidates = Array.filter(proposals, ({ dismissal: { file, trait, assessmentKey, value } }) => {
+      const target = eligible(file.path, trait.path, value.location)
+      return (
+        target !== undefined &&
+        target.assessmentKey === assessmentKey &&
+        target.file.digest === file.digest &&
+        Equal.equals(target.trait, trait)
+      )
     })
     if (candidates.length === 0) return []
     const store = yield* AssessmentStore

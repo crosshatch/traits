@@ -1,6 +1,7 @@
 import { Context, type Effect, Option, type Schema as S, String } from "effect"
 import { Decision } from "effect/ai"
 
+import type { DatabaseError } from "../../Database/index.ts"
 import type * as Replay from "../../Retrieval/Replay.ts"
 import type { RetrievalObservation } from "../../Retrieval/RetrievalObservation.ts"
 import type { RetrievalRequest } from "../../Retrieval/RetrievalRequest.ts"
@@ -8,7 +9,10 @@ import type { WorkspacePath } from "../../schema/index.ts"
 import type * as Segment from "../../Segmentation/Segment.ts"
 import { TraitCriteria } from "../../Trait/index.ts"
 import type { PreparedTrait } from "../PreparedTrait.ts"
+import type { ClassificationInput } from "./classify.ts"
+import type { ReplayEntry } from "./EvidenceCache.ts"
 
+export const skipThreshold = 0.95
 export interface EvidencePolicy {
   readonly limits: Replay.ReplayLimits
   /** Mandatory requests take precedence over both the applicability shortcut and model routing. */
@@ -16,6 +20,11 @@ export interface EvidencePolicy {
 }
 
 export interface EvidenceSession {
+  readonly open: (
+    input: ClassificationInput,
+    target: EvidenceTarget,
+    mandatory: ReadonlyArray<RetrievalRequest>
+  ) => Effect.Effect<ReplayEntry, DatabaseError | S.SchemaError>
   readonly replay: (
     plan: ReadonlyArray<RetrievalRequest>
   ) => Effect.Effect<ReadonlyArray<RetrievalObservation>, S.SchemaError>
