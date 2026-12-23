@@ -1,0 +1,28 @@
+{
+  "name": "@traits/alchemy",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./ensureStore": "./ensureStore.ts",
+    "./LocalIdentity": "./LocalIdentity.ts",
+    "./Snapshot": "./Snapshot.ts",
+    "./Store": "./Store.ts",
+    "./repository": "./repository.ts"
+  },
+  "dependencies": {
+    "@alchemy.run/cloudflare": "catalog:",
+    "@alchemy.run/sql": "2.0.0-beta.88",
+    "alchemy": "catalog:",
+    "drizzle-orm": "catalog:",
+    "effect": "catalog:",
+    "jose": "6.3.0",
+    "traits": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261129.1",
+    "@types/node": "catalog:",
+    "drizzle-kit": "catalog:"
+  }
+}

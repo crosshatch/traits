@@ -206,14 +206,14 @@ confirmation. Agent costs are separate from the decision allowance.
 
 ### Reusing decisions
 
-After the check the action copies models, assessments and segments into a fresh
-`traits.sqlite` outside the checkout. Locks stay in the checkout. The action
-saves the file to GitHub Actions cache if it contains assessments and differs
-from the restored copy, even when checks report violations or finish incomplete.
-The next run restores the latest accessible copy before the check unless the
-checkout already has a database. The action restores the original workspace
-configuration on exit, removes the database it created and never commits
-changes.
+By default, after the check the action copies models, assessments and segments
+into a fresh `traits.sqlite` outside the checkout. Locks stay in the checkout.
+The action saves the file to GitHub Actions cache if it contains assessments and
+differs from the restored copy, even when checks report violations or finish
+incomplete. The next run restores the latest accessible copy before the check
+unless the checkout already has a database. The action restores the original
+workspace configuration on exit, removes the database it created and never
+commits changes.
 
 Unchanged files and traits reuse their decisions, including violations. Changes
 to the file, to the trait's subject, assertion, purpose or body, or to the
@@ -227,6 +227,150 @@ and eviction apply. A miss falls back to the checkout. Keep `cache-key` stable
 across commits (default `default`), or change it to start fresh. Set
 `cache: "false"` to disable remote storage, for example if file paths or
 dismissal explanations should stay private.
+
+### Sharing decisions through your Cloudflare account
+
+Set `store: cloudflare` to share assessments across trusted workflows and
+branches. Enable a workers.dev subdomain in your account. Set the
+`CLOUDFLARE_ACCOUNT_ID` Actions variable and a `CLOUDFLARE_API_TOKEN` secret
+with permission to deploy Workers and initialize Alchemy's Cloudflare state. Use
+the following job in a trusted workflow.
+
+```yaml
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: crosshatch/traits@<commit-sha>
+        with:
+          allowance: "2.50"
+          openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
+          store: cloudflare
+          cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+```
+
+To enable local login, also pass `github-app-client-id` with the public client
+ID of a GitHub App you control. Enable device flow on the app, give it read-only
+repository metadata access and install it on the repositories you want to share.
+Leave the client ID unset for Actions-only access.
+
+The first run deploys a Worker named `traits-store` and a SQLite-backed Durable
+Object namespace. Alchemy also stores deployment state in your account. Keep one
+trusted provisioning workflow on `store: cloudflare` with the same Cloudflare
+credentials and GitHub App client ID. It upgrades a managed Worker when the
+deployed revision is an earlier entry in the action's release history. It
+refuses newer, divergent, unmanaged or differently configured deployments.
+Serialize provisioning jobs for a given Worker. Jobs using only a URL check the
+owner and protocol and never deploy.
+
+Protocol 4 replaces the old named statements. For a protocol 3 Worker, upgrade
+once from its original stack before switching clients. From
+`packages/@traits/alchemy`, run `pnpm exec alchemy deploy --stage prod --yes`
+with the original Cloudflare credentials and numeric
+`GITHUB_REPOSITORY_OWNER_ID`. If local access was enabled, set
+`TRAITS_GITHUB_CLIENT_ID` to the original app client ID. The initial migration
+preserves existing assessment tables and rows. Custom stacks should keep their
+original resource IDs and authorization policy.
+
+Commit the following setting in `traits.json` alongside `models` to use the same
+store for the CLI, MCP and the action. Replace the example with your trusted
+Worker origin.
+
+```json
+{
+  "store": { "url": "https://traits-store.example.workers.dev" }
+}
+```
+
+From a checkout with a github.com HTTPS or SSH `origin`, run
+`traits login --store https://traits-store.example.workers.dev`. Verify the
+Worker and GitHub App before entering the code on GitHub. Git identifies the
+repository. GitHub verifies your identity and the Worker checks for write,
+maintain or admin access. Permission to push to a fork or access to a particular
+branch alone doesn't grant access to the upstream cache.
+
+The Worker redeems the device code. Traits saves an encrypted renewal credential
+under `~/.traits/sessions` for this origin and repository. Run login again after
+eight hours or if GitHub revokes the credential. Each new five-minute session
+requires another permission check. Local users with access can change decisions
+used by CI across all branches. Review `traits prune --dry-run` before using
+`traits prune --shared`, which deletes shared decisions based on this checkout.
+
+With `store.url` set, omit the action's store and Cloudflare inputs after
+deployment. Without that setting, jobs can also use
+`store: https://traits-store.<subdomain>.workers.dev` and omit both Cloudflare
+inputs. Keep `id-token: write`. The Worker verifies the GitHub OIDC token,
+checks the GitHub owner ID and routes by numeric repository ID. Repositories
+under that owner each get an independent database. The default deployment
+accepts `push`, `workflow_dispatch`, `schedule` and `merge_group` events. Only
+grant access to jobs that run trusted code. Any accepted workflow can write
+decisions that affect later checks in its repository. Pull request events are
+denied, including `pull_request_target`.
+
+For tighter access controls, deploy the resource from your own Alchemy stack in
+the workspace. For example, restrict writes and reads to a single repository and
+workflow on `main`.
+
+```ts
+import { TraitsStore } from "@traits/alchemy"
+import { Effect } from "effect"
+
+const resources = Effect.gen(function* () {
+  const store = yield* TraitsStore("Store", {
+    ownerId: "123456",
+    authorization: {
+      repositoryIds: ["789012"],
+      refs: ["refs/heads/main"],
+      workflowRefs: ["acme/project/.github/workflows/check.yml@refs/heads/main"]
+    }
+  })
+  return { url: store.url }
+})
+```
+
+Every configured list must match a signed claim. Missing claims and empty lists
+deny access. You can also restrict `environments`, `jobWorkflowRefs` and
+`jobWorkflowShas`. Setting `events` replaces the default event list. GitHub
+authenticates the job, so all steps in it must be trusted. The Worker selects
+the database from the verified repository ID. Both backends execute the same
+Drizzle queries in transactional batches. Clients send SQL with separate bound
+values. The Worker allows reads and restricts writes to the shared cache tables.
+Treat authorized clients as able to read, change or delete any decision in their
+repository. Schema changes and migration bookkeeping belong to the deployment.
+For custom stacks, pass `githubClientId` to enable local access. The
+`repositoryIds` restriction applies to both login methods. Workflow, event and
+ref restrictions apply only to Actions.
+
+Hosted action runs skip GitHub's cache and leave any checkout database
+untouched. The store starts empty and retains model IDs, paths, digests, segment
+positions, probabilities and dismissal reasons. It receives no file bodies or
+trait definitions. Allowance, usage and locks stay local to the checkout or in
+temporary storage for each action run. Simultaneous checks can still spend twice
+on the same cache miss. Monitor storage and usage in Cloudflare. There is no
+automatic pruning.
+
+#### Changing the hosted schema
+
+Edit the Drizzle tables in `packages/traits/Tables`. Export new shared tables
+from `packages/@traits/alchemy/schema.ts`. Run `pnpm tasks codegen`, review the
+generated SQL, and commit the migration directory and `releases.json`. For
+interactive rename prompts, run
+`pnpm --filter @traits/alchemy exec drizzle-kit generate` first. Keep applied
+migration files unchanged. CI checks for missing migrations and stale Worker
+revisions without deploying.
+
+Alchemy embeds the committed SQL in the Worker. Each repository's object applies
+pending files on activation, before serving queries. A failed file rolls back
+and retries on the next activation. Test upgrades against existing caches and
+keep schema changes compatible with clients still using the previous revision.
+Changes to queries alone can ship with the CLI without a Worker deployment.
 
 ## Editing traits through MCP
 
@@ -339,8 +483,8 @@ name you want to keep, specify a `directory` for each replacement with that
 name. Each output must have a distinct path.
 
 Choose a directory by inspecting related traits and the repository’s ownership
-and package conventions. Markdown is discovered directly inside
-directories ending in `traits`, and as `*.trait.md` anywhere.
+and package conventions. Markdown is discovered directly inside directories
+ending in `traits`, and as `*.trait.md` anywhere.
 
 The agent proposes a destination before approval. When `before` is omitted, each
 `after` entry must include `directory`. Use a discovered directory, a dedicated

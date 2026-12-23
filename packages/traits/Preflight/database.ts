@@ -1,4 +1,4 @@
-import { Array, Effect, Layer, Result, String } from "effect"
+import { Array, Effect, Layer, Option, Result, String } from "effect"
 import { ChildProcess } from "effect/process"
 
 import * as Database from "../Database/index.ts"
@@ -16,6 +16,8 @@ const ignored = Effect.gen(function* () {
 
 /** Whether the local database opens, and whether Git ignores its files. */
 export const database = Effect.gen(function* () {
+  const supplied = yield* Effect.serviceOption(Database.Database)
+  if (Option.isSome(supplied)) return { issues: [], warnings: [] }
   const opened = yield* Layer.build(Database.layer).pipe(Effect.scoped, Effect.result)
   const hidden = yield* ignored
   return {

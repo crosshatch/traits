@@ -1,10 +1,10 @@
 import { and, count, eq, gt, isNull, lte, max, sql, type SQL, type SQLWrapper } from "drizzle-orm"
 import {
   Clock,
-  Config,
   Context,
   Effect,
   Layer,
+  Option,
   Schema as S,
   type SchemaIssue,
   SchemaParser,
@@ -78,11 +78,24 @@ export class AllowanceStore extends Context.Service<
   }
 >()("traits/Allowance/AllowanceStore") {}
 
-/** Worktrees share the main checkout's allowance. The GitHub Action supplies an isolated directory per run. */
+/** Embedders can isolate spending from the checkout's assessment database. */
+export class Storage extends Context.Service<
+  Storage,
+  {
+    readonly directory: string
+    readonly db: typeof Database.Database.Service
+  }
+>()("traits/Allowance/AllowanceStore/Storage") {}
+
+/** By default, worktrees share the main checkout's allowance. */
 export const layer = Effect.gen(function* () {
   const { root, main } = yield* GitRoot
-  const directory = yield* Config.NonEmptyString("TRAITS_ACTION_ALLOWANCE_DIR").pipe(Config.withDefault(main ?? root))
-  const db = directory === root ? yield* Database.Database : yield* Database.openAt(directory)
+  const storage = yield* Effect.serviceOption(Storage)
+  const directory = Option.isSome(storage) ? storage.value.directory : (main ?? root)
+  const db = yield* Option.match(storage, {
+    onSome: ({ db }) => Effect.succeed(db),
+    onNone: () => (directory === root ? Database.Database : Database.openAt(directory))
+  })
   const { id } = yield* TraitsSession.TraitsSession
   const total = (column: SQLWrapper) => sql<number>`coalesce(sum(${column}), 0)`
   const totals = {

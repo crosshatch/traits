@@ -20,6 +20,20 @@ inputs:
   agent-model:
     description: OpenRouter model ID for OpenCode. Setting this also enables the agent for preludes.
     required: false
+  store:
+    description:
+      Use cloudflare to provision or upgrade a managed store, or supply an existing HTTPS store origin. Defaults to
+      store.url in traits.json, then local SQLite.
+    required: false
+  github-app-client-id:
+    description: Public GitHub App client ID for local device login on deployment and upgrades.
+    default: ""
+  cloudflare-account-id:
+    description: Cloudflare account for automatic store provisioning.
+    required: false
+  cloudflare-api-token:
+    description: Cloudflare credential for provisioning the store.
+    required: false
   cache:
     description: Restore and save completed decisions using GitHub Actions cache.
     default: "true"
@@ -43,13 +57,22 @@ runs:
       run:
         npx --yes "$(node -p 'require("./package.json").packageManager')" --filter "@traits/action..." install --prod
         --ignore-scripts --frozen-lockfile
+    - name: Resolve hosted store
+      id: store
+      shell: bash
+      env:
+        TRAITS_GITHUB_CLIENT_ID: ${{ inputs.github-app-client-id }}
+        STORE: ${{ inputs.store }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ inputs.cloudflare-account-id }}
+        CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-api-token }}
+      run: node "$GITHUB_ACTION_PATH/action/provision.ts"
     - name: Install OpenCode
       if: inputs.confirm == 'true' || inputs.agent-model != ''
       shell: bash
       run: npm install --prefix "$RUNNER_TEMP/traits-agent" @opencode/cli@2.6.4
     - name: Restore decisions
       id: restore
-      if: inputs.cache == 'true'
+      if: steps.store.outputs.url == '' && inputs.cache == 'true'
       uses: actions/cache/restore@v5
       with:
         path: ${{ runner.temp }}/traits/cache/traits.sqlite
@@ -64,12 +87,15 @@ runs:
         CONFIRM: ${{ inputs.confirm }}
         AGENT_MODEL: ${{ inputs.agent-model }}
         OPENROUTER_API_KEY: ${{ inputs.openrouter-api-key || env.OPENROUTER_API_KEY }}
+        TRAITS_ACTION_STORE_URL: ${{ steps.store.outputs.url }}
         CACHE: ${{ inputs.cache }}
         RESTORED: ${{ steps.restore.outputs.cache-matched-key != '' }}
       run: node "$GITHUB_ACTION_PATH/action/main.ts"
     # Violations and incomplete runs can still produce reusable decisions.
     - name: Save decisions
-      if: ${{ !cancelled() && inputs.cache == 'true' && steps.check.outputs.changed == 'true' }}
+      if:
+        ${{ !cancelled() && steps.store.outputs.url == '' && inputs.cache == 'true' && steps.check.outputs.changed ==
+        'true' }}
       uses: actions/cache/save@v5
       with:
         path: ${{ runner.temp }}/traits/cache/traits.sqlite

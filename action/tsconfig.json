@@ -2,5 +2,5 @@
   "exclude": ["node_modules"],
   "extends": "../tsconfig.base.json",
   "include": ["**/*.ts", "package.json"],
-  "references": [{ "path": "../packages/traits" }]
+  "references": [{ "path": "../packages/@traits/alchemy" }, { "path": "../packages/traits" }]
 }

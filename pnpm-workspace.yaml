@@ -1,6 +1,7 @@
 packages:
   - packages/traits
   - action
+  - packages/@traits/alchemy
   - packages/@traits/opencode
   - apps/telemetry.traits.sh
   - apps/traits.sh

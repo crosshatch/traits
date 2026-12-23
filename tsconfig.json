@@ -2,6 +2,7 @@
   "files": [],
   "references": [
     { "path": "./packages/traits" },
+    { "path": "./packages/@traits/alchemy" },
     { "path": "./action" },
     { "path": "./packages/@traits/opencode" },
     { "path": "./packages/@traits/opencode/test" },

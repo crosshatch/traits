@@ -1,11 +1,23 @@
-import { and, eq, gt, inArray, notExists } from "drizzle-orm"
-import { Array, Effect, Match, Option, Stream } from "effect"
+import { and, eq, gt, notExists, sql } from "drizzle-orm"
+import { Array, Effect, Match, Option, pipe, Stream, Schema as S } from "effect"
 
 import * as Input from "../../Input/index.ts"
 import { T } from "../../Tables/index.ts"
 import * as Trait from "../../Trait/index.ts"
 import { CurrentTraitsConfig } from "../../TraitsConfig/index.ts"
-import { attempt, Database } from "../Database.ts"
+import * as JsonString from "../../util/JsonString.ts"
+import * as Sqlite from "../Sqlite.ts"
+
+const Page = S.Array(
+  S.Struct({
+    id: S.Int,
+    path: S.String,
+    fileDigest: S.String,
+    traitPath: S.String,
+    criteriaDigest: S.String,
+    configured: S.Finite.pipe(S.NullOr)
+  })
+)
 
 /** Why no check can find a saved assessment. Superseded ones are of another version of a file or trait's criteria. */
 export type UnreachableAssessmentReason = "file" | "trait" | "model" | "superseded"
@@ -19,8 +31,13 @@ export const assessments = Effect.fn("Database.Prune.assessments")(function* ({
 }: {
   readonly dryRun: boolean
 }) {
-  const db = yield* Database
+  const { db, batch } = yield* Sqlite.resolve
   const { models } = yield* CurrentTraitsConfig
+  const a = T.assessments
+  const configured = db
+    .select({ id: T.models.id })
+    .from(T.models)
+    .where(and(eq(T.models.provider, models.decision.provider), eq(T.models.model, models.decision.model)))
   const inputs = yield* Input.InputResolver
   const traitResolver = yield* Trait.TraitResolver
   const paths = yield* inputs.paths
@@ -28,19 +45,26 @@ export const assessments = Effect.fn("Database.Prune.assessments")(function* ({
   const files = new Map<string, string>(Array.map(pins, ({ path, digest }) => [path, digest]))
   const resolved = yield* traitResolver.traits
   const traits = new Map<string, string>(Array.map(resolved, ({ pin }) => [pin.path, pin.digest]))
-  const [configured] = yield* db
-    .select({ id: T.models.id })
-    .from(T.models)
-    .where(and(eq(T.models.provider, models.decision.provider), eq(T.models.model, models.decision.model)))
   const counts: PrunedAssessmentCounts = { file: 0, trait: 0, model: 0, superseded: 0, kept: 0 }
   yield* Stream.paginate(0, (after) =>
-    db
-      .select()
-      .from(T.assessments)
-      .where(gt(T.assessments.id, after))
-      .orderBy(T.assessments.id)
-      .limit(500)
-      .pipe(Effect.map((rows) => [[rows], Option.map(Array.last(rows), ({ id }) => id)] as const))
+    batch([
+      db
+        .select({
+          id: a.id,
+          path: a.path,
+          fileDigest: a.fileDigest,
+          traitPath: a.traitPath,
+          criteriaDigest: a.criteriaDigest,
+          configured: sql`${a.model} = ${configured}`.as("configured")
+        })
+        .from(a)
+        .where(gt(a.id, after))
+        .orderBy(a.id)
+        .limit(500)
+    ]).pipe(
+      Effect.flatMap(([rows]) => pipe(rows, S.decodeUnknownEffect(Page), Effect.mapError(Sqlite.error))),
+      Effect.map((rows) => [[rows], Option.map(Array.last(rows), ({ id }) => id)] as const)
+    )
   ).pipe(
     Stream.runForEach(
       Effect.fnUntraced(function* (rows) {
@@ -53,7 +77,7 @@ export const assessments = Effect.fn("Database.Prune.assessments")(function* ({
             Match.when({ fileDigest: Match.undefined }, () => "file" as const),
             Match.when({ criteriaDigest: Match.undefined }, () => "trait" as const),
             Match.when(
-              () => row.model !== configured?.id,
+              () => row.configured !== 1,
               () => "model" as const
             ),
             Match.when({ fileDigest: row.fileDigest, criteriaDigest: row.criteriaDigest }, () => "kept" as const),
@@ -63,17 +87,15 @@ export const assessments = Effect.fn("Database.Prune.assessments")(function* ({
           if (outcome !== "kept") unreachable.push(row.id)
         }
         if (!dryRun && Array.isArrayNonEmpty(unreachable)) {
-          yield* db.delete(T.assessments).where(inArray(T.assessments.id, unreachable))
+          const ids = yield* JsonString.stringifyUnknownEffect(unreachable).pipe(Effect.mapError(Sqlite.error))
+          yield* batch([db.delete(a).where(sql`${a.id} in (select value from json_each(${ids}))`)])
         }
       })
     )
   )
-  if (!dryRun) {
-    yield* db
-      .delete(T.models)
-      .where(
-        notExists(db.select({ id: T.assessments.id }).from(T.assessments).where(eq(T.assessments.model, T.models.id)))
-      )
-  }
+  if (!dryRun)
+    yield* batch([
+      db.delete(T.models).where(notExists(db.select({ id: a.id }).from(a).where(eq(a.model, T.models.id))))
+    ])
   return counts
-}, attempt)
+})

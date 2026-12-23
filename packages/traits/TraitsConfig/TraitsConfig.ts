@@ -12,6 +12,13 @@ export const TraitsConfig = S.Struct({
   $schema: S.String.annotateKey({
     description: "The JSON Schema editors validate the file against, such as ./node_modules/traits/traits.schema.json."
   }).pipe(S.optionalKey),
+  store: S.Struct({
+    url: S.String.check(S.isPattern(/^https:\/\/[a-z0-9][a-z0-9.-]*(?::[0-9]+)?$/u)).annotateKey({
+      description: "Trusted HTTPS origin of the repository cache, without a trailing slash."
+    })
+  })
+    .annotateKey({ description: "Shared SQLite assessment cache. Assessments stay local when this setting is absent." })
+    .pipe(S.optionalKey),
   /** The models Traits asks, one for each role a model plays. */
   models: ModelConfig.annotateKey({ description: "The models Traits asks, one for each role a model plays." }),
   /** The agent preset or custom command for preludes, confirmation, trait drafting and fixes. */

@@ -7,14 +7,16 @@ import * as ProcessUtil from "traits/util/ProcessUtil.ts"
 import { format } from "vite-plus/fmt"
 
 import config from "../vite.config.ts"
+import { store } from "./store.ts"
 
 export const codegen = Command.make("codegen").pipe(
   Command.withDescription(
-    "Generate the JSON Schema that a traits.json names in its $schema field. In CI, write nothing and fail unless the file already holds it."
+    "Generate the Traits JSON Schema, hosted migrations and Worker release history. In CI, write nothing and fail unless the file already holds it."
   ),
   Command.withHandler(
     Effect.fn("tasks.codegen")(function* () {
       const ci = yield* Config.Boolean("CI").pipe(Config.withDefault(false))
+      yield* store(ci)
       const pushTo = yield* Config.NonEmptyString("PUSH_TO").pipe(Config.option)
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path

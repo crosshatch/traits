@@ -80,7 +80,8 @@ Effect.gen(function* () {
   const unpriced = yield* Config.String("UNPRICED").pipe(Config.withDefault("block"))
   const confirm = yield* Config.Boolean("CONFIRM")
   const model = yield* Config.String("AGENT_MODEL").pipe(Config.withDefault(""))
-  const cache = yield* Config.Boolean("CACHE")
+  const hosted = yield* Config.String("TRAITS_ACTION_STORE_URL").pipe(Config.withDefault(""))
+  const cache = hosted === "" && (yield* Config.Boolean("CACHE"))
   const restored = yield* Config.Boolean("RESTORED")
   const file = yield* stat(TraitsConfig.filename)
   if (file?.type !== "File") {
@@ -99,7 +100,7 @@ Effect.gen(function* () {
     return yield* Console.error("::error::OpenCode requires an OpenRouter API key")
   }
   const cached = path.join(runner, "traits", "cache", Database.filename)
-  if ((yield* stat(Database.filename)) === undefined) {
+  if (hosted === "" && (yield* stat(Database.filename)) === undefined) {
     for (const suffix of ["", "-journal", "-shm", "-wal"]) {
       const name = Database.filename + suffix
       if ((yield* stat(name)) === undefined) {
@@ -110,7 +111,7 @@ Effect.gen(function* () {
   }
   const directory = yield* fs.makeTempDirectoryScoped({ directory: runner, prefix: AtomicFile.prefix })
   const env = useAgent ? yield* configureAgent : {}
-  const cli = yield* path.fromFileUrl(new URL(import.meta.resolve("traits/Cli/main.ts")))
+  const cli = yield* path.fromFileUrl(new URL("check.ts", import.meta.url))
   const args = [cli, "check", "--allowance", allowance, "--unpriced", unpriced]
   if (confirm) args.push("--after", "confirm")
   const status = yield* spawner.exitCode(

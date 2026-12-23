@@ -10,6 +10,7 @@ import { T } from "traits/Tables/index.ts"
 import * as TempRepo from "traits/test/TempRepo.ts"
 import * as TestDatabase from "traits/test/TestDatabase.ts"
 import * as OfflineProvider from "traits/test/workers/OfflineProvider.ts"
+import * as ProcessUtil from "traits/util/ProcessUtil.ts"
 
 const action = fileURLToPath(new URL("../main.ts", import.meta.url))
 const provider = import.meta.resolve("traits/test/workers/OfflineProviderPreload.ts")
@@ -99,11 +100,80 @@ layer(NodeServices.layer)("the GitHub Action's check script", (it) => {
         const unchanged = yield* runCheck(true)
         assert.deepEqual<unknown>(unchanged, { exitCode: 1, requests: 0, reported: "" })
 
+        const hosted = {
+          NODE_OPTIONS: `--import=${new URL("HostedPreload.ts", import.meta.url).href}`,
+          TRAITS_ACTION_STORE_URL: "https://store.example",
+          ACTIONS_ID_TOKEN_REQUEST_URL: "https://oidc.example/token",
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: "test"
+        }
+        // Even with a cache available the first hosted run starts empty, and the next process reuses it.
+        const initial = yield* runCheck(true, hosted)
+        assert.deepEqual<unknown>(initial, { exitCode: 1, requests: 1, reported: "" })
+        const reused = yield* runCheck(false, hosted)
+        assert.deepEqual<unknown>(reused, { exitCode: 1, requests: 0, reported: "" })
+
+        const checkout = yield* TempRepo.make({
+          "traits.json":
+            '{"models":{"decision":"openai/example"},"include":["*.ts"],"store":{"url":"https://store.example"}}',
+          "traits/example.md": "---\nname: example\npurpose: Example\nassertion: Avoid bad.\n---\n",
+          "a.ts": "bad\n"
+        })
+        yield* ChildProcess.make("git", [
+          "-C",
+          checkout,
+          "remote",
+          "add",
+          "origin",
+          "git@github.com:acme/project.git"
+        ]).pipe(ProcessUtil.run, ProcessUtil.checked)
+        yield* fs.writeFileString(output, "")
+        yield* ChildProcess.make(process.execPath, [fileURLToPath(new URL("../provision.ts", import.meta.url))], {
+          cwd: checkout,
+          extendEnv: true,
+          env: {
+            ...hosted,
+            STORE: "",
+            TRAITS_ACTION_STORE_URL: "",
+            GITHUB_OUTPUT: output,
+            GITHUB_REPOSITORY_OWNER_ID: "42"
+          }
+        }).pipe(ProcessUtil.run, ProcessUtil.checked)
+        const resolved = yield* fs.readFileString(output)
+        assert.strictEqual(resolved, "url=https://store.example\n")
+        const cli = (...args: Array<string>) =>
+          ChildProcess.make(process.execPath, [fileURLToPath(import.meta.resolve("traits/Cli/main.ts")), ...args], {
+            cwd: checkout,
+            extendEnv: true,
+            env: {
+              HOME: runner,
+              RUNNER_TEMP: runner,
+              NODE_OPTIONS: hosted.NODE_OPTIONS,
+              DO_NOT_TRACK: "1",
+              CI: "true",
+              OPENAI_API_KEY: "test"
+            }
+          }).pipe(ProcessUtil.run)
+        const login = yield* cli("login", "--store", "https://store.example")
+        assert.strictEqual(Number(login.exitCode), 0, login.stderr)
+        const localReuse = yield* cli("check", "--allowance", "2")
+        assert.strictEqual(Number(localReuse.exitCode), 1, localReuse.stderr)
+        assert.isFalse(String.includes(localReuse.stderr, OfflineProvider.marker))
+        yield* TempRepo.write({ root: checkout, file: "a.ts", content: "changed\n" })
+        const localWrite = yield* cli("check", "--allowance", "2")
+        assert.strictEqual(Number(localWrite.exitCode), 1, localWrite.stderr)
+        assert.include(localWrite.stderr, OfflineProvider.marker)
+        const preview = yield* cli("prune", "--dry-run")
+        assert.strictEqual(Number(preview.exitCode), 0, preview.stderr)
+        const guarded = yield* cli("prune")
+        assert.include(guarded.stderr, "--shared")
+
         // A lock in the restored checkout must not survive the next cache save.
         yield* Database.Database.use((db) =>
           db.insert(T.locks).values({ key: "other", holder: "test", pid: process.pid })
         ).pipe(Effect.provide(TestDatabase.layerAt(cache)))
         yield* TempRepo.write({ root: repo, file: "a.ts", content: "changed\n" })
+        const ciReuse = yield* runCheck(false, hosted)
+        assert.deepEqual<unknown>(ciReuse, { exitCode: 1, requests: 0, reported: "" })
         const changed = yield* runCheck(true)
         assert.deepEqual<unknown>(changed, { exitCode: 1, requests: 1, reported: "changed=true\n" })
         const locks = yield* Database.Database.use((db) => db.$count(T.locks)).pipe(

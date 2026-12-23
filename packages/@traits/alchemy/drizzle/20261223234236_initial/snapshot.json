@@ -1,0 +1,308 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "id": "e91cba41-01d3-477e-95c5-0c48db73ebe4",
+  "prevIds": ["00000000-0000-0000-0000-000000000000"],
+  "ddl": [
+    {
+      "name": "models",
+      "entityType": "tables"
+    },
+    {
+      "name": "assessments",
+      "entityType": "tables"
+    },
+    {
+      "name": "segments",
+      "entityType": "tables"
+    },
+    {
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": true,
+      "default": null,
+      "generated": null,
+      "name": "id",
+      "entityType": "columns",
+      "table": "models"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "provider",
+      "entityType": "columns",
+      "table": "models"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "model",
+      "entityType": "columns",
+      "table": "models"
+    },
+    {
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": true,
+      "default": null,
+      "generated": null,
+      "name": "id",
+      "entityType": "columns",
+      "table": "assessments"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "path",
+      "entityType": "columns",
+      "table": "assessments"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "traitPath",
+      "entityType": "columns",
+      "table": "assessments"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "model",
+      "entityType": "columns",
+      "table": "assessments"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "fileDigest",
+      "entityType": "columns",
+      "table": "assessments"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "criteriaDigest",
+      "entityType": "columns",
+      "table": "assessments"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "complete",
+      "entityType": "columns",
+      "table": "assessments"
+    },
+    {
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": true,
+      "default": null,
+      "generated": null,
+      "name": "id",
+      "entityType": "columns",
+      "table": "segments"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "assessment",
+      "entityType": "columns",
+      "table": "segments"
+    },
+    {
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "startLine",
+      "entityType": "columns",
+      "table": "segments"
+    },
+    {
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "startColumn",
+      "entityType": "columns",
+      "table": "segments"
+    },
+    {
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "endLine",
+      "entityType": "columns",
+      "table": "segments"
+    },
+    {
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "endColumn",
+      "entityType": "columns",
+      "table": "segments"
+    },
+    {
+      "type": "real",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "compliantProbability",
+      "entityType": "columns",
+      "table": "segments"
+    },
+    {
+      "type": "real",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "violationProbability",
+      "entityType": "columns",
+      "table": "segments"
+    },
+    {
+      "type": "real",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "notApplicableProbability",
+      "entityType": "columns",
+      "table": "segments"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "dismissed",
+      "entityType": "columns",
+      "table": "segments"
+    },
+    {
+      "columns": ["model"],
+      "tableTo": "models",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "name": "fk_assessments_model_models_id_fk",
+      "entityType": "fks",
+      "table": "assessments"
+    },
+    {
+      "columns": ["assessment"],
+      "tableTo": "assessments",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "name": "fk_segments_assessment_assessments_id_fk",
+      "entityType": "fks",
+      "table": "segments"
+    },
+    {
+      "columns": ["id"],
+      "nameExplicit": false,
+      "name": "models_pk",
+      "table": "models",
+      "entityType": "pks"
+    },
+    {
+      "columns": ["id"],
+      "nameExplicit": false,
+      "name": "assessments_pk",
+      "table": "assessments",
+      "entityType": "pks"
+    },
+    {
+      "columns": ["id"],
+      "nameExplicit": false,
+      "name": "segments_pk",
+      "table": "segments",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        {
+          "value": "assessment",
+          "isExpression": false
+        },
+        {
+          "value": "startLine",
+          "isExpression": false
+        },
+        {
+          "value": "startColumn",
+          "isExpression": false
+        },
+        {
+          "value": "endLine",
+          "isExpression": false
+        },
+        {
+          "value": "endColumn",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "name": "segments_by_location",
+      "entityType": "indexes",
+      "table": "segments"
+    },
+    {
+      "columns": ["provider", "model"],
+      "nameExplicit": false,
+      "name": "models_provider_model_unique",
+      "entityType": "uniques",
+      "table": "models"
+    },
+    {
+      "columns": ["path", "traitPath", "model", "fileDigest", "criteriaDigest"],
+      "nameExplicit": false,
+      "name": "assessments_path_traitPath_model_fileDigest_criteriaDigest_unique",
+      "entityType": "uniques",
+      "table": "assessments"
+    }
+  ],
+  "renames": []
+}
