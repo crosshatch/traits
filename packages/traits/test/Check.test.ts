@@ -69,7 +69,7 @@ describe("check results", () => {
       assert.isFalse(
         accepts(Check.CheckResult)({
           model: "openai/example",
-          threshold: Threshold.defaultThreshold,
+          threshold: Threshold.standard,
           traits: [
             {
               pin: { path: "traits/example.md", digest },
@@ -101,7 +101,7 @@ describe("check results", () => {
       content: { name: "same", purpose: "Example" }
     })
     const valid = accepts(Check.CheckResult)
-    const run = { model: "openai/example", threshold: Threshold.defaultThreshold, files: {} }
+    const run = { model: "openai/example", threshold: Threshold.standard, files: {} }
     assert.isTrue(valid({ ...run, traits: [source("traits/a.md")] }))
     assert.isTrue(valid({ ...run, traits: [source("traits/a.md"), source("traits/b.md")] }))
   })
@@ -110,7 +110,7 @@ describe("check results", () => {
     const file = { path: "traits/shared.md", digest }
     const source = (name: string) => ({ pin: file, content: { name, purpose: "Example" } })
     const valid = accepts(Check.CheckResult)
-    const run = { model: "openai/example", threshold: Threshold.defaultThreshold, traits: [source("example")] }
+    const run = { model: "openai/example", threshold: Threshold.standard, traits: [source("example")] }
     const files = (key: string) => ({ "file.ts": { digest, traits: { [key]: { _tag: "Excluded", by: "content" } } } })
     assert.isTrue(valid({ ...run, files: files(file.path) }))
     assert.isFalse(valid({ ...run, files: files("example") }))
@@ -149,7 +149,7 @@ describe("check results", () => {
         files: { "file.ts": { digest, traits: { "traits/example.md": example } } }
       }
       assert.isTrue(valid({ ...run, threshold: [0.6, 0.7] }))
-      assert.isFalse(valid({ ...run, threshold: Threshold.defaultThreshold }))
+      assert.isFalse(valid({ ...run, threshold: Threshold.standard }))
     }
   })
 
@@ -186,12 +186,12 @@ describe("check results", () => {
       const json = yield* pipe(outcome, JsonString.encode(Check.TraitResult))
       const saved = yield* pipe(json, JsonString.decode(Check.TraitResult))
       assert.deepEqual<unknown>(saved, Check.TraitResult.cases.Assessed.make({ assessment }))
-      const violating = Array.filter(assessment.segments, Assessment.violates(Threshold.defaultThreshold))
+      const violating = Array.filter(assessment.segments, Assessment.violates(Threshold.standard))
       assert.deepEqual<unknown>(violating, [
         { location: { start: { line: 2, column: 1 }, end: { line: 4, column: 5 } }, scores: TestScores.make(1, 0.44) }
       ])
       assert.deepEqual<unknown>(
-        Array.map(assessment.segments, (segment) => Assessment.verdict(Threshold.defaultThreshold, segment)),
+        Array.map(assessment.segments, (segment) => Assessment.verdict(Threshold.standard, segment)),
         [
           Report.Verdict.cases.Inconclusive.make({ reason: "applicability" }),
           Report.Verdict.cases.Inconclusive.make({ reason: "adherence" }),
@@ -225,8 +225,8 @@ describe("shared cutoff pair", () => {
         [1, 0.55, Report.Verdict.cases.Compliant.make({})]
       ] as const) {
         const segment = yield* score({ scores: TestScores.make(applicability, adherence) })
-        assert.deepEqual<unknown>(Assessment.verdict(Threshold.defaultThreshold, segment), result)
-        assert.strictEqual(pipe(segment, Assessment.violates(Threshold.defaultThreshold)), result._tag === "Violation")
+        assert.deepEqual<unknown>(Assessment.verdict(Threshold.standard, segment), result)
+        assert.strictEqual(pipe(segment, Assessment.violates(Threshold.standard)), result._tag === "Violation")
         assert.strictEqual(
           pipe(segment, Assessment.violates(custom.threshold)),
           applicability >= 0.5 && adherence < 0.5
@@ -234,13 +234,13 @@ describe("shared cutoff pair", () => {
       }
       const dismissed = yield* score({ scores: TestScores.make(1, 0.1), dismissed: "Fixture" })
       assert.deepEqual(
-        Assessment.verdict(Threshold.defaultThreshold, dismissed),
+        Assessment.verdict(Threshold.standard, dismissed),
         Report.Verdict.cases.Dismissed.make({ reason: Reason.make("Fixture") })
       )
-      assert.isFalse(pipe(dismissed, Assessment.violates(Threshold.defaultThreshold)))
+      assert.isFalse(pipe(dismissed, Assessment.violates(Threshold.standard)))
       const unconditional = yield* score({ scores: TestScores.make(1, 0.5) })
       assert.deepEqual(
-        Assessment.verdict(Threshold.defaultThreshold, unconditional),
+        Assessment.verdict(Threshold.standard, unconditional),
         Report.Verdict.cases.Inconclusive.make({ reason: "adherence" })
       )
       assert.deepEqual(Assessment.verdict(custom.threshold, unconditional), Report.Verdict.cases.Compliant.make({}))
@@ -589,7 +589,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const before = yield* pipe(
         {
           model: "openai/example",
-          threshold: Threshold.defaultThreshold,
+          threshold: Threshold.standard,
           traits: [
             {
               pin: { path: "traits/example.md", digest },
@@ -709,7 +709,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         assert.isDefined(report)
         const byId = Report.indexFindings({ report, checkResult: snapshot })
         return Array.flatMap(Array.fromIterable(byId), ([findingId, item]) =>
-          PositionRange.equivalence(item.value.location, location)
+          PositionRange.equals(item.value.location, location)
             ? [{ dismissal: Report.pinDismissal(item, reason), findingId }]
             : []
         )
@@ -771,7 +771,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const partial = yield* pipe(
         {
           model: "openai/example",
-          threshold: Threshold.defaultThreshold,
+          threshold: Threshold.standard,
           traits: [resolved],
           files: {
             [input.path]: {
@@ -1098,7 +1098,7 @@ describe("segment results", () => {
       assert.isTrue(Result.isSuccess(lower))
       if (Result.isSuccess(lower))
         assert.deepEqual(
-          Assessment.verdict(Threshold.defaultThreshold, lower.success),
+          Assessment.verdict(Threshold.standard, lower.success),
           Report.Verdict.cases.Inconclusive.make({ reason: "applicability" })
         )
       const below = yield* read({ compliant: 0.025, violation: 0.225, inapplicable: 0.75 })

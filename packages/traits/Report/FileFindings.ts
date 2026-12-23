@@ -1,7 +1,7 @@
 import { Array, Record, Schema as S } from "effect"
 
 import { IncompleteAssessmentReason } from "../Assessment/index.ts"
-import { WorkspacePath } from "../schema/index.ts"
+import { atLeastOne, WorkspacePath } from "../schema/index.ts"
 import { TraitGuidance } from "../Trait/index.ts"
 import { violations } from "./Finding.ts"
 import type { Report } from "./Report.ts"
@@ -16,18 +16,13 @@ export const IncompleteCheck = S.Struct({
 
 /** Everything to act on or know about one file. */
 export type FileFindings = typeof FileFindings.Type
-export const FileFindings = S.Struct({
-  /** The file's path, relative to the workspace root. */
-  path: WorkspacePath,
-  violations: S.NonEmptyArray(Violation).pipe(S.optionalKey),
-  incomplete: S.NonEmptyArray(IncompleteCheck).pipe(S.optionalKey)
-})
-  .annotate({ description: "Everything to act on or know about one file." })
-  .check(
-    S.makeFilter(({ violations, incomplete }) => violations !== undefined || incomplete !== undefined, {
-      message: "A file needs at least one violation or incomplete check to be reported."
-    })
-  )
+export const FileFindings = atLeastOne(
+  { violations: S.NonEmptyArray(Violation), incomplete: S.NonEmptyArray(IncompleteCheck) },
+  {
+    /** The file's path, relative to the workspace root. */
+    path: WorkspacePath
+  }
+).annotate({ description: "Everything to act on or know about one file." })
 
 /** The agent needs only open violations, their guidance and unfinished checks. */
 export const ReviewInput = S.Struct({
@@ -38,24 +33,26 @@ export const ReviewInput = S.Struct({
 export const forReview = (report: Report): typeof ReviewInput.Type => {
   const files = new Map<
     WorkspacePath,
-    {
-      readonly incomplete?: Array.NonEmptyArray<IncompleteCheck>
-      readonly violations?: Array.NonEmptyArray<Violation>
-    }
+    { readonly violations: Array<Violation>; readonly incomplete: Array<IncompleteCheck> }
   >()
+  const file = (path: WorkspacePath) => files.getOrInsertComputed(path, () => ({ violations: [], incomplete: [] }))
   const guidance: Record<WorkspacePath, TraitGuidance> = {}
   for (const { path, ...check } of report.incomplete) {
-    const file = files.get(path)
-    if (file?.incomplete !== undefined) file.incomplete.push(check)
-    else files.set(path, { incomplete: [check] })
+    file(path).incomplete.push(check)
   }
   for (const { path, violation } of violations(report)) {
-    const file = files.get(path)
-    if (file?.violations !== undefined) file.violations.push(violation)
-    else files.set(path, { ...file, violations: [violation] })
+    file(path).violations.push(violation)
     if (Record.has(guidance, violation.trait)) continue
     const trait = report.guidance[violation.trait]
     if (trait !== undefined) guidance[violation.trait] = trait
   }
-  return { files: Array.fromIterable(files.entries().map(([path, group]) => ({ path, ...group }))), guidance }
+  return {
+    files: Array.flatMap(Array.fromIterable(files), ([path, { violations, incomplete }]): Array<FileFindings> => {
+      if (Array.isArrayNonEmpty(violations)) {
+        return [{ path, violations, ...(Array.isArrayNonEmpty(incomplete) && { incomplete }) }]
+      }
+      return Array.isArrayNonEmpty(incomplete) ? [{ path, incomplete }] : []
+    }),
+    guidance
+  }
 }

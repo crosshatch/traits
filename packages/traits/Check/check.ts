@@ -103,7 +103,7 @@ export const check = Effect.gen(function* () {
     const work = Array.map(pending, ({ resolved, partial }) => {
       const results: Array<SegmentResult | undefined> = Array.map(locations, (location) => {
         if (partial === undefined) return undefined
-        const match = Array.findFirst(partial.segments, (item) => PositionRange.equivalence(item.location, location))
+        const match = Array.findFirst(partial.segments, (item) => PositionRange.equals(item.location, location))
         return Option.isSome(match) ? Result.succeed(match.value) : undefined
       })
       const count = Array.filter(results, Predicate.isUndefined).length

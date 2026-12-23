@@ -35,7 +35,7 @@ export const make = ({
   let unverified = 0
   for (const { path, trait, location, verdict } of previous) {
     const matches = (other: Finding) =>
-      other.path === path && other.trait === trait && PositionRange.equivalence(other.location, location)
+      other.path === path && other.trait === trait && PositionRange.equals(other.location, location)
     if (
       acceptedIds === undefined
         ? Array.some(accepted, matches)

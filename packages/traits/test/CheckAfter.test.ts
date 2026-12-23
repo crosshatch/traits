@@ -59,7 +59,7 @@ const assessed = {
 const snapshot = pipe(
   {
     model: "openai/example",
-    threshold: Threshold.defaultThreshold,
+    threshold: Threshold.standard,
     traits: [
       {
         pin: { path: "traits/different-filename.md", digest },
@@ -94,7 +94,7 @@ const report = pipe(
         path: "file.ts",
         trait: "traits/different-filename.md",
         scores: TestScores.make(1, 0.1),
-        threshold: Threshold.defaultThreshold,
+        threshold: Threshold.standard,
         verdict: { _tag: "Violation", id: 1, dismissible: true }
       }
     ],
@@ -111,7 +111,7 @@ const uncertainReport = pipe(
       {
         path: "file.ts",
         trait: "traits/example.md",
-        threshold: Threshold.defaultThreshold,
+        threshold: Threshold.standard,
         scores: TestScores.make(0.5, 1),
         verdict: { _tag: "Inconclusive", reason: "applicability" }
       }
@@ -133,21 +133,21 @@ describe("check --after", () => {
               path: "file.ts",
               trait: "traits/different-filename.md",
               scores: TestScores.make(1, 0.1),
-              threshold: Threshold.defaultThreshold,
+              threshold: Threshold.standard,
               verdict: { _tag: "Dismissed", reason: "Already encoded." }
             },
             {
               path: "file.ts",
               trait: "another",
               scores: TestScores.make(1, 0.9),
-              threshold: Threshold.defaultThreshold,
+              threshold: Threshold.standard,
               verdict: { _tag: "Compliant" }
             },
             {
               path: "file.ts",
               trait: "other",
               scores: TestScores.make(0),
-              threshold: Threshold.defaultThreshold,
+              threshold: Threshold.standard,
               verdict: { _tag: "NotApplicable" }
             }
           ]
@@ -198,7 +198,7 @@ describe("check --after", () => {
       const violation = {
         trait: "traits/different-filename.md",
         scores: TestScores.make(1, 0.1),
-        threshold: Threshold.defaultThreshold
+        threshold: Threshold.standard
       }
       const location = { start: { line: 2, column: 1 }, end: { line: 3, column: 1 } }
       const { guidance } = yield* report
@@ -250,7 +250,7 @@ describe("check --after", () => {
       const mixed = yield* pipe(
         {
           model: "openai/example",
-          threshold: Threshold.defaultThreshold,
+          threshold: Threshold.standard,
           traits: before.traits,
           files: {
             "a.ts": {

@@ -27,7 +27,7 @@ export const TraitsConfig = S.Struct({
   threshold: Threshold.Threshold.annotateKey({
     description:
       "Shared cutoffs for applicability and adherence. Scores from the lower cutoff up to but excluding the upper cutoff are inconclusive. Equal cutoffs disable uncertainty. Defaults to [0.45, 0.55]."
-  }).pipe(S.withDecodingDefaultKey(Effect.succeed(Threshold.defaultThreshold))),
+  }).pipe(S.withDecodingDefaultKey(Effect.succeed(Threshold.standard))),
   /** How many files are checked at once. Defaults to 8. */
   concurrency: S.Int.check(S.isGreaterThan(0))
     .annotateKey({ description: "How many files are checked at once. Defaults to 8." })

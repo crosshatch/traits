@@ -29,6 +29,6 @@ export const PositionRangeFromString = PositionRangeParts.pipe(
   )
 )
 
-export const equivalence = S.toEquivalence(S.UndefinedOr(PositionRange))
+export const equals = S.toEquivalence(S.UndefinedOr(PositionRange))
 
 export const overlaps = (a: PositionRange, b: PositionRange) => before(a.start, b.end) && before(b.start, a.end)

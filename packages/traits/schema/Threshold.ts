@@ -11,8 +11,7 @@ export const Threshold = S.Tuple([Probability, Probability])
     })
   )
 
-export const defaultThreshold = Threshold.make([Probability.make(0.45), Probability.make(0.55)])
-export const equivalent = S.toEquivalence(Threshold)
+export const standard = Threshold.make([Probability.make(0.45), Probability.make(0.55)])
 
 // Allow for rounding in both the sum and division, e.g. 0.06 / (0.06 + 0.54) at 0.1.
 const below = (score: Probability, cutoff: Probability) => cutoff - score > 2 * Number.EPSILON * cutoff

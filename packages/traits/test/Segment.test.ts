@@ -6,11 +6,10 @@ import * as Segment from "../Segmentation/Segment.ts"
 
 describe("segment schema and accessors", () => {
   it("validates half-open offsets and checks them against the source", () => {
-    const valid = S.is(OffsetRange)
-    assert.isTrue(valid({ start: 0, end: 0 }))
-    assert.isFalse(valid({ start: -1, end: 1 }))
-    assert.isFalse(valid({ start: 1.5, end: 2 }))
-    assert.isFalse(valid({ start: 2, end: 1 }))
+    assert.isTrue(OffsetRange.is({ start: 0, end: 0 }))
+    assert.isFalse(OffsetRange.is({ start: -1, end: 1 }))
+    assert.isFalse(OffsetRange.is({ start: 1.5, end: 2 }))
+    assert.isFalse(OffsetRange.is({ start: 2, end: 1 }))
 
     const input = { path: "example", content: "abc" }
     const segment = S.is(Segment.Segment)
@@ -18,6 +17,17 @@ describe("segment schema and accessors", () => {
     assert.isTrue(segment({ input, offsets: { start: 1, end: 3 } }))
     assert.isFalse(segment({ input, offsets: { start: 1, end: 1 } }))
     assert.isFalse(segment({ input, offsets: { start: 0, end: 4 } }))
+  })
+
+  it("distinguishes containment from overlap for empty and adjacent offsets", () => {
+    const outer = OffsetRange.fromBounds(1, 5)!
+    const empty = OffsetRange.fromBounds(3, 3)!
+    assert.isUndefined(OffsetRange.fromBounds(5, 1))
+    assert.isTrue(OffsetRange.contains(outer, empty))
+    assert.isFalse(OffsetRange.overlaps(outer, empty))
+    assert.isFalse(OffsetRange.overlaps(empty, outer))
+    assert.isFalse(OffsetRange.overlaps(outer, OffsetRange.fromBounds(5, 7)!))
+    assert.isTrue(OffsetRange.overlaps(outer, OffsetRange.fromBounds(4, 7)!))
   })
 
   it("requires ordered, nonempty ranges with positive coordinates", () => {

@@ -7,7 +7,7 @@ export type Segment = typeof Segment.Type
 export const Segment = S.Struct({
   input: Input,
   /** Omitted when the segment covers the whole file. */
-  offsets: OffsetRange.pipe(S.optionalKey)
+  offsets: OffsetRange.OffsetRange.pipe(S.optionalKey)
 })
   .annotate({ description: "A nonempty part of an input file, or the whole file when no range is given." })
   .check(

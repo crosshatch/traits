@@ -68,7 +68,7 @@ export const withDismissals = (
       if (outcome?._tag !== "Assessed") continue
       const segments = Array.map(outcome.assessment.segments, (segment) => {
         const dismissal = Array.findFirst(dismissals, ({ value }) =>
-          PositionRange.equivalence(value.location, segment.location)
+          PositionRange.equals(value.location, segment.location)
         ).pipe(Option.getOrUndefined)
         return dismissal === undefined ? segment : { ...segment, dismissed: dismissal.value.reason }
       })

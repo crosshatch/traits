@@ -59,10 +59,10 @@ export const pack = Effect.fnUntraced(function* (segments: SegmentStream) {
   )
 }, Stream.unwrap)
 
-const range = ({ input, offsets }: Segment): OffsetRange =>
+const range = ({ input, offsets }: Segment): OffsetRange.OffsetRange =>
   offsets ?? { start: Offset.make(0), end: Offset.make(input.content.length) }
 
-const between = (input: Input, offsets: OffsetRange): Segment =>
+const between = (input: Input, offsets: OffsetRange.OffsetRange): Segment =>
   offsets.start === 0 && offsets.end === input.content.length ? { input } : { input, offsets }
 
 function* segments({

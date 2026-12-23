@@ -67,7 +67,7 @@ export const settled = (groups: Readonly<Record<WorkspacePath, Inconclusive>>, c
     for (const { path, location } of group.segments) {
       const assessment = TraitResult.assessment(checkResult.files[path]?.traits[traitPath])
       const segment = Array.findFirst(assessment?.segments ?? [], (item) =>
-        PositionRange.equivalence(location, item.location)
+        PositionRange.equals(location, item.location)
       )
       if (segment._tag === "None") {
         unverified++
