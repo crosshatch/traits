@@ -3,12 +3,8 @@ name: single-line-doc-comments
 path: "**/*.{ts,tsx}"
 content: ^\s*/\*\*\s*$
 subject: JSDoc comments on declarations such as functions, types and interfaces.
-assertion:
-  Each doc comment on a declaration fits on one line (`/** … */`) instead of
-  spreading across several lines.
-purpose:
-  Keep declaration docs short, so they say what the declaration is without
-  explaining it at length.
+assertion: Each doc comment on a declaration fits on one line (`/** … */`) instead of spreading across several lines.
+purpose: Keep declaration docs short, so they say what the declaration is without explaining it at length.
 ---
 
 ```diff

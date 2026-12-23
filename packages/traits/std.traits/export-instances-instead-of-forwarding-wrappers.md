@@ -3,13 +3,8 @@ name: export-instances-instead-of-forwarding-wrappers
 path:
   - "**/*.{ts,tsx,js,jsx,mts,cts}"
 content: =>\s*\w+\.\w+\(
-subject:
-  Module-level exports that wrap a method of an existing object or class
-  instance
-assertion:
-  When a wrapper only forwards its arguments to a method, export the instance
-  and call the method directly. Keep wrappers that add behavior, such as
-  validation or fallback handling.
+subject: Module-level exports that wrap a method of an existing object or class instance
+assertion: When a wrapper only forwards its arguments to a method, export the instance and call the method directly. Keep wrappers that add behavior, such as validation or fallback handling.
 purpose: Avoid an extra API layer that duplicates an existing method.
 ---
 

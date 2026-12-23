@@ -158,7 +158,7 @@ const disabledRules = [
 
 export default defineConfig({
   fmt: {
-    ignorePatterns,
+    ignorePatterns: [...ignorePatterns, "**/*traits/*.md", "**/*.trait.md"],
     overrides: [
       {
         files: ["**/*.md"],
