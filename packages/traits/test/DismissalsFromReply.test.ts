@@ -35,7 +35,7 @@ const findings = Effect.fnUntraced(function* (count: number) {
       threshold: [0.45, 0.55],
       traits: [
         {
-          file: { path: "traits/example.md", digest },
+          pin: { path: "traits/example.md", digest },
           content: { name: "example", purpose: "Example", assertion: "Check." }
         }
       ],

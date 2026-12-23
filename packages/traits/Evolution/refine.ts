@@ -30,7 +30,7 @@ export const refine = Effect.fn("Evolution.refine")(function* (groups: Readonly<
     JsonString.decode(Proposals),
     Effect.mapError(() => RefinementError.make({ reason: RefinementErrorReason.cases.InvalidRefinements.make({}) }))
   )
-  const previous = new Map(Array.map(before, (item) => [item.file.path, item] as const))
+  const previous = new Map(Array.map(before, (item) => [item.pin.path, item] as const))
   const changes = []
   for (const { trait: traitPath, reason, ...edits } of proposals) {
     const original = previous.get(traitPath)
@@ -48,10 +48,10 @@ export const refine = Effect.fn("Evolution.refine")(function* (groups: Readonly<
     previous.delete(traitPath)
     const trait = { ...original.content, ...edits }
     if (trait.subject === original.content.subject && trait.assertion === original.content.assertion) continue
-    changes.push({ reason, trait, file: original.file })
+    changes.push({ reason, trait, original })
   }
-  for (const { reason, trait, file } of changes) {
-    yield* evolve({ before: [file.path], after: [trait], reason }, file)
+  for (const { reason, trait, original } of changes) {
+    yield* evolve({ before: [original.pin.path], after: [trait], reason }, original)
   }
   return changes.length
 })

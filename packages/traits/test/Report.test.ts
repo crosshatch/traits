@@ -11,7 +11,7 @@ import * as TestScores from "./TestScores.ts"
 
 const digest = String.repeat("a", 64)
 const example = {
-  file: { path: "traits/example.md", digest },
+  pin: { path: "traits/example.md", digest },
   content: {
     name: "example",
     purpose: "Explain why.",
@@ -21,7 +21,7 @@ const example = {
   }
 }
 const other = {
-  file: { path: "traits/other.md", digest },
+  pin: { path: "traits/other.md", digest },
   content: { name: "other", purpose: "Other.", assertion: "Check that." }
 }
 const excluded = { _tag: "Excluded", by: "content" } as const

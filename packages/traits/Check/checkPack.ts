@@ -20,7 +20,7 @@ export const checkPack = Effect.fn("Check.checkPack")(function* ({
 }) {
   const outstanding = Array.map(
     pack.segments,
-    () => new Set(Array.map(pack.traits, ({ resolved }) => resolved.file.path))
+    () => new Set(Array.map(pack.traits, ({ resolved }) => resolved.pin.path))
   )
   const rest = (result: SegmentResult.SegmentResult) =>
     Stream.sync(() =>

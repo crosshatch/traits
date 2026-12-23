@@ -40,8 +40,7 @@ export const decideCompliance = (pack: Question) => {
     Array.flatMap(sources, ({ id }) =>
       Array.map(
         pack.traits,
-        ({ resolved }, index) =>
-          [ComplianceDecision.key(id, index), { segment: id, trait: resolved.file.path }] as const
+        ({ resolved }, index) => [ComplianceDecision.key(id, index), { segment: id, trait: resolved.pin.path }] as const
       )
     )
   )

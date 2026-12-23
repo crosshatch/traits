@@ -1,4 +1,4 @@
-import { Array, Effect, Equal, Exit, FileSystem, Path, pipe, Schema as S, String } from "effect"
+import { Array, Effect, Exit, FileSystem, Option, Path, pipe, Schema as S, String } from "effect"
 import { ChildProcess } from "effect/process"
 
 import { GitRoot } from "../Git/GitRoot.ts"
@@ -20,13 +20,15 @@ export const EvolveInput = S.Struct({
   })
 })
 
+const sameTrait = S.toEquivalence(Input.ResolvedFile(Trait.Trait))
+
 export class EvolutionError extends S.TaggedError<EvolutionError>()("EvolutionError", {
   message: S.String
 }) {}
 
 /** Replace a set of trait files together. Stage beside each target so links never cross devices. */
 export const evolve = Effect.fn("Evolution.evolve")(
-  function* (input: EvolveInput, expected?: Input.FilePin) {
+  function* (input: EvolveInput, expected?: Input.ResolvedFile<Trait.Trait>) {
     const { before, after, reason } = yield* pipe(input, S.decodeEffect(EvolveInput, { onExcessProperty: "error" }))
     if (before.length + after.length === 0)
       return yield* EvolutionError.make({ message: "Provide at least one trait." })
@@ -55,8 +57,8 @@ export const evolve = Effect.fn("Evolution.evolve")(
         const content = yield* fs.readFileString(target)
         const source = { path: file, content }
         if (expected !== undefined) {
-          const current = yield* Input.pin(source)
-          if (!Equal.equals(expected, current))
+          const current = yield* Effect.option(Trait.resolve(source))
+          if (!Option.exists(current, (current) => sameTrait(expected, current)))
             return yield* EvolutionError.make({ message: `Trait changed before refinement: ${file}.` })
         }
         const { frontmatter } = yield* parse(source)

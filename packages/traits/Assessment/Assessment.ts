@@ -5,7 +5,7 @@ import type { FilePin, Threshold } from "../schema/index.ts"
 import type { Dismissal } from "./Dismissal.ts"
 import { SegmentAssessment, verdict } from "./SegmentAssessment.ts"
 
-/** A violation or dismissal tied to the exact source and trait versions assessed together. */
+/** A violation or dismissal tied to the exact versions of the source and of the trait's criteria assessed together. */
 export interface PinnedAssessment<T extends Violation | Dismissal> {
   readonly file: FilePin.FilePin
   readonly trait: FilePin.FilePin

@@ -44,7 +44,7 @@ export const dismiss = Effect.fn("Review.dismiss")(function* ({ dismissals }: Di
       const selected = yield* inputs.paths
       const resolved = yield* traits.traits
       const paths = new Set(selected)
-      const versions = new Map(Array.map(resolved, ({ file }) => [file.path, file.digest] as const))
+      const versions = new Map(Array.map(resolved, ({ pin }) => [pin.path, pin.digest] as const))
       const digests = new Map<Input.FilePin["path"], Result.Result<Digest.Digest, Input.InputResolutionError>>()
       const candidates: typeof items = []
       for (const item of items) {

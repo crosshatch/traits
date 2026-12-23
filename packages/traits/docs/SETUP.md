@@ -170,6 +170,9 @@ statements that would reconcile them. Use these for any difference not covered
 below. Keep the rows of `models`, `assessments` and `segments`, which hold past
 checks.
 
+- If `assessments` has `traitDigest`, follow
+  [Rename the trait digest of assessments](#rename-the-trait-digest-of-assessments)
+  below.
 - If `segments` stores `applicability` and `adherence`, follow
   [Reset the assessment store](#reset-the-assessment-store) below. A fresh store
   includes the current allowance schema.
@@ -239,6 +242,30 @@ token count into dollars using a guessed price.
    `PRAGMA integrity_check;` returns `ok`. Commit only after verification. Roll
    back on mismatch. Restart all clients with the updated version and confirm
    the result with `npx traits allowance status`.
+
+### Rename the trait digest of assessments
+
+Each assessment is saved under a digest of the trait's subject, assertion and
+purpose, where an earlier store holds a digest of the trait file. No earlier
+assessment matches the new digest. The first check asks the decision model about
+every file again, and earlier dismissals no longer apply. Tell the user before
+starting.
+
+Save a verified SQLite `.backup` outside the repository, then run the following
+in one connection.
+
+```sql
+BEGIN IMMEDIATE;
+ALTER TABLE assessments RENAME COLUMN traitDigest TO criteriaDigest;
+PRAGMA integrity_check;
+```
+
+Check that `assessments` holds as many rows as in the backup and that the
+integrity check returned `ok`. Run `COMMIT;` on success or `ROLLBACK;` on a
+mismatch. No check reads the earlier rows. `npx traits prune` deletes them.
+
+If the GitHub Action restores decisions saved by an earlier release, change its
+`cache-key` input to a fresh value such as `criteria`. Restart all clients.
 
 ### Reset the assessment store
 

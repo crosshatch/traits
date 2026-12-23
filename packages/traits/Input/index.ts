@@ -7,4 +7,4 @@ export type FilePin = Pin.FilePin
 export const { FilePin, pin } = Pin
 
 export type ResolvedFile<T> = Resolved.ResolvedFile<T>
-export const { ResolvedFile, resolve } = Resolved
+export const { ResolvedFile } = Resolved

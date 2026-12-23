@@ -40,7 +40,7 @@ export const trackPack =
         const pending = new Map<string, Check>()
         Array.forEach(pack.segments, (segment, id) => {
           Array.forEach(pack.traits, ({ resolved }, index) => {
-            pending.set(ComplianceDecision.key(id, index), { segment, trait: resolved.file.path })
+            pending.set(ComplianceDecision.key(id, index), { segment, trait: resolved.pin.path })
           })
         })
         const finish = Effect.fnUntraced(function* ({ outcomes }: A) {

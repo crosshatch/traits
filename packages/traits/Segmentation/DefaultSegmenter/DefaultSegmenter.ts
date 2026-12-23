@@ -10,6 +10,7 @@ import { patch } from "./patch.ts"
 import { typescript } from "./typescript.ts"
 import { yaml } from "./yaml.ts"
 
+/** Cuts each kind of file at the boundaries of its own units, then joins the units up to the token budget. */
 export const layer = Layer.succeed(Segmenter, {
   segment: (input) =>
     Stream.suspend(() => {
@@ -24,5 +25,5 @@ export const layer = Layer.succeed(Segmenter, {
       if (/\.(?:editorconfig|gitmodules|ini|toml)$/u.test(path)) return ini(input)
       if (String.endsWith(path, ".patch")) return patch(input)
       return SegmentStream.fromInput(input)
-    })
+    }).pipe(SegmentStream.pack)
 })

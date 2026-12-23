@@ -57,7 +57,10 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
         const stream = factory(input)
         const first = yield* stream.pipe(Stream.take(1), Stream.runCollect)
         const direct = yield* Stream.runCollect(stream)
-        const dispatched = yield* collect(input)
+        const dispatched = yield* collect(input).pipe(
+          Effect.provideService(TokenCounter, characterCounter),
+          Effect.provideService(SegmentationPolicy, { maxTokens: line.length + 1, overlapTokens: 0 })
+        )
         assertRanges({
           parts: direct,
           input,
@@ -73,10 +76,10 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
     })
   )
 
-  it.effect("keeps a trait together up to the budget and falls back to Markdown boundaries above it", () =>
+  it.effect("keeps a file together up to the budget and cuts it at its own boundaries above it", () =>
     Effect.gen(function* () {
       const content = "---\nname: example\n---\nTrait.\n\n```diff\n-old\n+new\n```"
-      for (const path of ["traits/std/example.md", "pkg/team.traits/example.md", "src/a.ts.trait.md"]) {
+      for (const path of ["traits/std/example.md", "pkg/team.traits/example.md", "src/a.ts.trait.md", "guide.md"]) {
         const input = { path, content }
         const parts = (maxTokens: number) =>
           collect(input).pipe(
@@ -132,7 +135,7 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
         path: "component.tsx",
         content: "work('🌲'); next() // trailing\r\n/** Example */\r\nexport const App = () => <div />\r\n"
       }
-      const parts = yield* collect(input)
+      const parts = yield* Stream.runCollect(DefaultSegmenter.typescript(input))
       assertRanges({
         parts,
         input,
@@ -161,7 +164,7 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
         path: "guide.md",
         content: "---\ntitle: Intro\n---\n# Start\n\nBody\n\nNext\n~~~\n# inside\n\n~~~\n# End"
       }
-      const parts = yield* collect(input)
+      const parts = yield* Stream.runCollect(DefaultSegmenter.markdown(input))
       assertRanges({
         parts,
         input,
@@ -178,7 +181,7 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
   it.effect("preserves JSON delimiters and YAML document markers", () =>
     Effect.gen(function* () {
       const json = { path: "config.json", content: '{"a":1,"b":2}' }
-      const entries = yield* collect(json)
+      const entries = yield* Stream.runCollect(DefaultSegmenter.yaml(json))
       assertRanges({
         parts: entries,
         input: json,
@@ -189,7 +192,7 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
       })
       assert.deepEqual(Array.map(entries, Segment.content), ['{"a":1,', '"b":2}'])
       const input = { path: "docs.yaml", content: String.repeat("---\r\nbody: |\r\n  text\r\n", 3) }
-      const parts = yield* collect(input)
+      const parts = yield* Stream.runCollect(DefaultSegmenter.yaml(input))
       assertRanges({
         parts,
         input,
@@ -215,8 +218,15 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
         ["workflow.yml", "jobs:"],
         ["config.yaml", "packages:"]
       ] as const) {
-        const input = { path, content: `first:\n\n${marker}` }
-        const parts = yield* collect(input)
+        const first = "first:\n\n"
+        const input = { path, content: `${first}${marker}` }
+        const parts = yield* collect(input).pipe(
+          Effect.provideService(TokenCounter, characterCounter),
+          Effect.provideService(SegmentationPolicy, {
+            maxTokens: Math.max(first.length, marker.length),
+            overlapTokens: 0
+          })
+        )
         assertRanges({
           parts,
           input,
@@ -231,11 +241,17 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
 
   it.effect("uses nested semantic boundaries before overlapping windows", () =>
     Effect.gen(function* () {
-      for (const input of [
-        { path: "example.ts", content: "function f() {\n  first()\n  second()\n  third()\n}" },
-        { path: "config.yaml", content: "jobs:\n  first: some value\n  second: some value\n  third: some value" }
-      ]) {
-        const parts = yield* collect(input).pipe(
+      for (const [factory, input] of [
+        [
+          DefaultSegmenter.typescript,
+          { path: "example.ts", content: "function f() {\n  first()\n  second()\n  third()\n}" }
+        ],
+        [
+          DefaultSegmenter.yaml,
+          { path: "config.yaml", content: "jobs:\n  first: some value\n  second: some value\n  third: some value" }
+        ]
+      ] as const) {
+        const parts = yield* Stream.runCollect(factory(input)).pipe(
           Effect.provideService(SegmentationPolicy, { maxTokens: 28, overlapTokens: 4 }),
           Effect.provideService(TokenCounter, characterCounter)
         )
@@ -253,7 +269,7 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
         ["broken.yaml", "key: ["],
         ["plain", ""]
       ] as const) {
-        const input = { path, content: `${prefix}${String.repeat("🌲 hello ", 1100)}` }
+        const input = { path, content: `${prefix}${String.repeat("🌲 hello ", 4400)}` }
         const parts = yield* collect(input)
         assert.isAbove(parts.length, 1)
         let end = 0

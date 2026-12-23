@@ -243,11 +243,20 @@ Traits saves the explanation alongside the score in `traits.sqlite` for
 cacheable assessments. Only completed assessments without preludes can receive
 dismissals.
 
-A dismissal applies only while the checked file and the trait document both
-match their original paths and contents and the decision model stays the same.
-Traits stores the configured `provider/model` string with each saved decision.
-Changing either part stops every saved decision from applying, including
-dismissals. A change behind the same provider alias goes undetected.
+A segment is the whole file when the file fits in about 4,000 tokens. A larger
+file is cut at the boundaries of its own units, such as top-level statements,
+Markdown blocks or configuration sections, and consecutive units are joined up
+to that size. A finding reports that something within its segment violates the
+trait, and a dismissal passes everything in that segment. Dismiss a finding only
+after confirming that nothing in its location, or in the whole file when it has
+no location, violates the trait.
+
+A dismissal applies only while the checked file matches its original path and
+contents, the trait keeps its path, subject, assertion and purpose, and the
+decision model stays the same. Editing a trait's body, name or filters keeps its
+dismissals. Traits stores the configured `provider/model` string with each saved
+decision. Changing either part stops every saved decision from applying,
+including dismissals. A change behind the same provider alias goes undetected.
 
 Threshold changes reuse saved probabilities without calling the model. Traits
 applies a dismissal only while the same segment would still violate the trait.

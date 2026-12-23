@@ -45,6 +45,7 @@ import * as Report from "../Report/index.ts"
 import { Findings } from "../Review/index.ts"
 import { Digest, Reason, TokenCount, Money } from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
+import * as Trait from "../Trait/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 import * as UpdateNotice from "../UpdateNotice.ts"
 import * as JsonString from "../util/JsonString.ts"
@@ -1765,7 +1766,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           threshold: [0.45, 0.55],
           traits: [
             {
-              file: { path: "traits/example.md", digest },
+              pin: { path: "traits/example.md", digest },
               content: { name: "example", purpose: "Example", assertion: "Check.", prelude: "Read first." }
             }
           ],
@@ -1799,7 +1800,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     const { fs, path, root, client, services } = yield* setup()
     yield* fs.writeFileString(path.join(root, "traits.json"), `{"models":{"decision":"openai/gpt"}}`)
     const markdown = yield* fs.readFileString(path.join(root, "traits/example.md"))
-    const version = yield* pipe(markdown, Digest.fromJson(S.String))
+    const trait = yield* Trait.resolve({ path: "traits/example.md", content: markdown })
     const digest = yield* pipe("export {}", Digest.fromJson(S.String))
     const database = Effect.provide(pipe(services, Context.pick(Database.Database)))
     const saved = TestDatabase.assessments.pipe(
@@ -1822,16 +1823,16 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           traitPath: "traits/example.md",
           model: "openai/gpt",
           fileDigest: digest,
-          traitDigest: version,
+          criteriaDigest: trait.pin.digest,
           assessment: { segments: [{ scores: TestScores.make(applicability, adherence) }] }
         }))
       ).pipe(database)
-    return { fs, path, root, client, saved, runCheck, cache, database, digest, version }
+    return { fs, path, root, client, saved, runCheck, cache, database, digest, trait }
   })
 
   it.effect("inspects a passing snapshot by path, trait and half-open range without new work", () =>
     Effect.gen(function* () {
-      const { fs, path, root, client, database, digest, version } = yield* setupDismissals
+      const { fs, path, root, client, database, digest, trait } = yield* setupDismissals
       const inspect = Effect.fnUntraced(function* (args: Record<string, unknown>) {
         const result = yield* client.callTool({ name: "inspect", arguments: args })
         assert.isFalse(result.isError === true)
@@ -1853,7 +1854,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           traitPath: "traits/example.md",
           model: "openai/gpt",
           fileDigest: digest,
-          traitDigest: version,
+          criteriaDigest: trait.pin.digest,
           assessment: {
             segments: [
               { location: "1:1-1:4", scores: { applicability: 1, adherence: 0.9, probabilities } },
@@ -1893,7 +1894,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual(selected?.excluded, [])
       assert.deepEqual(selected?.files, snapshot.files)
       assert.lengthOf(selected!.checkContext.traits, 1)
-      assert.strictEqual(selected?.checkContext.traits[0]?.file.digest, version)
+      assert.deepEqual(selected?.checkContext.traits[0], trait)
       const skipped = yield* inspect({ path: "excluded.md", trait: "traits/example.md" })
       assert.deepEqual<unknown>(skipped?.excluded, [{ path: "excluded.md", trait: "traits/example.md", by: "path" }])
       assert.isEmpty(skipped!.files)
@@ -1961,7 +1962,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     })
   )
 
-  it.effect("rejects a finding after moving or reformatting its trait document", () =>
+  it.effect("rejects a finding after its trait moves or its criteria change, and keeps it through other edits", () =>
     Effect.gen(function* () {
       const { fs, path, root, client, runCheck, cache } = yield* setupDismissals
       yield* cache({ files: ["a.ts"] })
@@ -1976,12 +1977,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const renamed = yield* dismiss()
       assert.deepEqual(renamed.structuredContent, stale)
       yield* fs.rename(moved, file)
-      yield* fs.writeFileString(file, `${content}\n`)
-      const reformatted = yield* dismiss()
-      assert.deepEqual(reformatted.structuredContent, stale)
-      yield* fs.writeFileString(file, content)
-      const restored = yield* dismiss()
-      assert.deepEqual(restored.structuredContent, { accepted: [1], rejected: [] })
+      yield* fs.writeFileString(file, String.replace(content, "Check this.", "Check that."))
+      const reworded = yield* dismiss()
+      assert.deepEqual(reworded.structuredContent, stale)
+      yield* fs.writeFileString(file, `${content}\nExamples.\n`)
+      const illustrated = yield* dismiss()
+      assert.deepEqual(illustrated.structuredContent, { accepted: [1], rejected: [] })
     })
   )
 

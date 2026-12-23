@@ -131,9 +131,11 @@ worktree with no database of its own starts with a copy of the main working
 tree's decisions, so unchanged files are not asked about again. After that, each
 worktree keeps its own decisions.
 
-Traits identifies both the checked file and the trait document by workspace path
-and content digest. Moving a trait or changing only its Markdown formatting
-invalidates reuse.
+Traits identifies the checked file by workspace path and content digest. It
+identifies the trait by workspace path and by a digest of its subject, assertion
+and purpose, which are all the decision model judges by. Moving a trait or
+rewording any of the three invalidates reuse. Editing its body, name or filters
+does not.
 
 Add `/traits.sqlite` and `/traits.sqlite-*` to `.gitignore`. SQLite can create a
 temporary rollback journal during writes and removes it on commit.
@@ -151,8 +153,8 @@ traits prune             # delete it
 `traits prune` keeps exactly what a check of the current checkout and
 `traits.json` would reuse. It deletes the assessments of files that are no
 longer checked, of traits that no longer exist, of decision models other than
-the configured one and of earlier versions of files and traits. Dismissals are
-deleted with their assessments.
+the configured one and of earlier versions of files and of traits' criteria.
+Dismissals are deleted with their assessments.
 
 Returning to a deleted version, such as by switching branches or reverting, asks
 the decision model again. A linked worktree keeps its own database, so pruning
@@ -213,9 +215,10 @@ configuration on exit, removes the database it created and never commits
 changes.
 
 Unchanged files and traits reuse their decisions, including violations. Changes
-to the file, trait definition or decision model invalidate affected decisions.
-Incomplete checks and traits with preludes run again. The `state-restored`
-output reports a cache restore, even if individual decisions need refreshing.
+to the file, to the trait's subject, assertion or purpose, or to the decision
+model invalidate affected decisions. Incomplete checks and traits with preludes
+run again. The `state-restored` output reports a cache restore, even if
+individual decisions need refreshing.
 
 GitHub's
 [cache access rules](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#restrictions-for-accessing-a-cache)

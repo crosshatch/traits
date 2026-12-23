@@ -62,7 +62,7 @@ const snapshot = pipe(
     threshold: Threshold.defaultThreshold,
     traits: [
       {
-        file: { path: "traits/different-filename.md", digest },
+        pin: { path: "traits/different-filename.md", digest },
         content: { name: "example", purpose: "Explain why.", assertion: "Check this." }
       }
     ],
@@ -234,9 +234,9 @@ describe("check --after", () => {
       const before = yield* snapshot
       const dynamic = {
         ...before,
-        traits: Array.map(before.traits, ({ file, content }) => ({
-          file,
-          content: { ...content, prelude: "Find callers." }
+        traits: Array.map(before.traits, (resolved) => ({
+          ...resolved,
+          content: { ...resolved.content, prelude: "Find callers." }
         }))
       }
       const source = yield* Report.make(dynamic).pipe(Effect.provide(Report.FindingIdGenerator.layer))
@@ -345,14 +345,14 @@ describe("check --after", () => {
       )
       const frontmatter = yield* JsonString.stringifyUnknownEffect(trait)
       const markdown = `---\n${frontmatter}\n---\n`
-      const version = yield* pipe(markdown, Digest.fromJson(S.String))
+      const resolved = yield* Trait.resolve({ path: "traits/example.md", content: markdown })
       const digest = yield* pipe("bad", Digest.fromJson(S.String))
       const snapshot = (applicability: number, adherence = 0.1) => ({
         path: "file.ts",
         traitPath: "traits/example.md",
         model: "openai/example",
         fileDigest: digest,
-        traitDigest: version,
+        criteriaDigest: resolved.pin.digest,
         assessment: { segments: [{ scores: TestScores.make(applicability, adherence) }] }
       })
       const state = snapshot(1)

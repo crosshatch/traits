@@ -1,29 +1,33 @@
-import { Array, Cause, Context, Effect, FileSystem, Layer, Path, PathFilter, Schema as S } from "effect"
+import { Array, Cause, Context, Effect, FileSystem, Layer, Path, PathFilter, pipe, Schema as S } from "effect"
 import { CliError } from "effect/cli"
-import { Digest } from "effect/crypto"
+import { Digest as CryptoDigest } from "effect/crypto"
 
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as Input from "../Input/index.ts"
+import { Digest } from "../schema/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import * as ContextUtil from "../util/ContextUtil.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
 import * as WorkspaceFiles from "../WorkspaceFiles.ts"
-import { Trait, TraitFrontmatter } from "./Trait.ts"
+import { Trait, TraitCriteria, TraitFrontmatter } from "./Trait.ts"
 import * as TraitLocation from "./TraitLocation.ts"
 
 const parse = Frontmatter.parse(TraitFrontmatter)
 
-export const resolve = Input.resolve(
-  Effect.fn("Trait.parse")(function* (input: Input.Input) {
-    const { frontmatter, body } = yield* parse(input)
-    return yield* Trait.makeEffect(body === "" ? frontmatter : { ...frontmatter, body })
-  })
-)
+/** A trait is pinned by its criteria, which are all the decision model judges by. Other edits leave its pin unchanged. */
+export const resolve = Effect.fn("Trait.resolve")(function* (input: Input.Input) {
+  const { frontmatter, body } = yield* parse(input)
+  const content = yield* Trait.makeEffect(body === "" ? frontmatter : { ...frontmatter, body })
+  const criteria = yield* TraitCriteria.makeEffect(content)
+  const digest = yield* pipe(criteria, Digest.fromJson(TraitCriteria))
+  const pin = yield* pipe({ path: input.path, digest }, S.decodeEffect(Input.FilePin))
+  return { pin, content } satisfies Input.ResolvedFile<Trait>
+})
 
 export const TraitFiles = Trait.pipe(Input.ResolvedFile, S.Array).check(
   S.makeFilter(
     (traits) =>
-      new Set(Array.map(traits, ({ file }) => file.path)).size === traits.length ||
+      new Set(Array.map(traits, ({ pin }) => pin.path)).size === traits.length ||
       "Each trait file must have a unique path."
   )
 )
@@ -84,7 +88,7 @@ export const discover = discovered.pipe(Effect.provideServiceEffect(WorkspaceFil
 export const layerFromFs = Layer.effect(
   TraitResolver,
   Effect.gen(function* () {
-    const services = yield* ContextUtil.pick(FileSystem.FileSystem, Path.Path, Digest.Digest, GitRoot)
+    const services = yield* ContextUtil.pick(FileSystem.FileSystem, Path.Path, CryptoDigest.Digest, GitRoot)
     const traitFiles = yield* discovered
     return {
       traits: Effect.forEach(traitFiles, read, { concurrency: 16 }).pipe(Effect.provide(services))

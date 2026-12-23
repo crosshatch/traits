@@ -31,7 +31,7 @@ export const check = Effect.gen(function* () {
   const counter = yield* TokenCounter
   const model = config.models.decision
   const traits = yield* traitResolver.traits
-  const traitPaths = new Set(Array.map(traits, ({ file }) => file.path))
+  const traitPaths = new Set(Array.map(traits, ({ pin }) => pin.path))
   const assessable: Array<{
     readonly resolved: Input.ResolvedFile<Trait.Trait>
     readonly matchesPath: (path: WorkspacePath) => boolean
@@ -54,7 +54,7 @@ export const check = Effect.gen(function* () {
   // Unread files all share the same path exclusions.
   const excludedByPath = TraitResult.TraitResult.cases.Excluded.make({ by: "path" })
   const excluded: FileResult = {
-    traits: Record.fromIterableWith(assessable, ({ resolved }) => [resolved.file.path, excludedByPath])
+    traits: Record.fromIterableWith(assessable, ({ resolved }) => [resolved.pin.path, excludedByPath])
   }
   // Count file/trait pairs, including pairs completed entirely from cache.
   let cachedAssessments = 0
@@ -68,7 +68,7 @@ export const check = Effect.gen(function* () {
       if ((candidate.resolved.content.meta !== true || traitPaths.has(path)) && candidate.matchesPath(path)) {
         matched.push(candidate)
       } else {
-        traitResults[candidate.resolved.file.path] = excludedByPath
+        traitResults[candidate.resolved.pin.path] = excludedByPath
       }
     }
     if (!Array.isArrayNonEmpty(matched)) {
@@ -83,34 +83,23 @@ export const check = Effect.gen(function* () {
     const target = { model, file }
     const applicable = Array.flatMap(matched, ({ resolved, matchesContent }) => {
       if (matchesContent(input.content)) return [resolved]
-      traitResults[resolved.file.path] = TraitResult.TraitResult.cases.Excluded.make({ by: "content" })
+      traitResults[resolved.pin.path] = TraitResult.TraitResult.cases.Excluded.make({ by: "content" })
       return []
     })
-    // Trait examples and frontmatter must have been checked together when they fit.
-    const traitSegments =
-      traitPaths.has(path) && applicable.length > 0 ? yield* Stream.runCollect(segmenter.segment(input)) : undefined
-    const traitLocations = traitSegments && Array.map(traitSegments, Segment.location)
-    const cached = yield* store.lookup({
-      target,
-      threshold: config.threshold,
-      traits: applicable,
-      locations: traitLocations
-    })
+    const cached = yield* store.lookup({ target, threshold: config.threshold, traits: applicable })
     for (const resolved of applicable) {
       const saved = cached(resolved)
       if (saved?.complete === true) {
         cachedAssessments++
-        traitResults[resolved.file.path] = TraitResult.TraitResult.cases.Assessed.make({
+        traitResults[resolved.pin.path] = TraitResult.TraitResult.cases.Assessed.make({
           assessment: saved.assessment
         })
       } else {
         pending.push({ resolved, partial: saved?.assessment })
       }
     }
-    const segments = Array.isArrayNonEmpty(pending)
-      ? (traitSegments ?? (yield* Stream.runCollect(segmenter.segment(input))))
-      : []
-    const locations = traitLocations ?? Array.map(segments, Segment.location)
+    const segments = Array.isArrayNonEmpty(pending) ? yield* Stream.runCollect(segmenter.segment(input)) : []
+    const locations = Array.map(segments, Segment.location)
     const work = Array.map(pending, ({ resolved, partial }) => {
       const results: Array<SegmentResult | undefined> = Array.map(locations, (location) => {
         if (partial === undefined) return undefined
@@ -145,7 +134,7 @@ export const check = Effect.gen(function* () {
             const prior = yield* Ref.get(rejection)
             if (Option.isSome(prior)) {
               progress?.skip(count)
-              traitResults[resolved.file.path] = TraitResult.TraitResult.cases.Incomplete.make({
+              traitResults[resolved.pin.path] = TraitResult.TraitResult.cases.Incomplete.make({
                 reason: IncompleteAssessmentReason.IncompleteAssessmentReason.cases.ModelUnavailable.make({}),
                 ...(partial && { partial })
               })
@@ -157,7 +146,7 @@ export const check = Effect.gen(function* () {
           )
           if (Result.isFailure(prepared)) {
             progress?.skip(count)
-            traitResults[resolved.file.path] = TraitResult.TraitResult.cases.Incomplete.make({
+            traitResults[resolved.pin.path] = TraitResult.TraitResult.cases.Incomplete.make({
               reason: prepared.failure,
               ...(partial && { partial })
             })
@@ -182,7 +171,7 @@ export const check = Effect.gen(function* () {
                 target,
                 Array.map(asking, ({ item: { resolved, results } }) => {
                   const fresh = Array.flatMap(assessed, ({ segment, trait, result }) => {
-                    if (trait !== resolved.file.path) return []
+                    if (trait !== resolved.pin.path) return []
                     results[start + segment] = result
                     return Result.isSuccess(result) ? [result.success] : []
                   })
@@ -200,7 +189,7 @@ export const check = Effect.gen(function* () {
           item: { resolved, results }
         } of ready) {
           const outcome = TraitResult.fromSegmentResults(Array.filter(results, Predicate.isNotUndefined))
-          traitResults[resolved.file.path] = outcome
+          traitResults[resolved.pin.path] = outcome
           if (outcome._tag === "Assessed") completedFromPending++
         }
       }

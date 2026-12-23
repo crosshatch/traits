@@ -7,7 +7,7 @@ import * as Trait from "../../Trait/index.ts"
 import { CurrentTraitsConfig } from "../../TraitsConfig/index.ts"
 import { attempt, Database } from "../Database.ts"
 
-/** Why no check of this checkout can find a saved assessment. Superseded ones are of another version of a file or trait. */
+/** Why no check can find a saved assessment. Superseded ones are of another version of a file or trait's criteria. */
 export type UnreachableAssessmentReason = "file" | "trait" | "model" | "superseded"
 
 /** How many saved assessments were unreachable for each reason, and how many were kept. */
@@ -16,7 +16,7 @@ export type PrunedAssessmentCounts = Record<UnreachableAssessmentReason | "kept"
 /**
  * Deletes every saved assessment that a check of this checkout would not find, with its segments, then the
  * models left with none. What is kept is of the configured model and the current version of a checked file and of a
- * trait. A dry run only counts them.
+ * trait's criteria. A dry run only counts them.
  */
 export const assessments = Effect.fn("Database.Prune.assessments")(function* ({
   dryRun
@@ -31,7 +31,7 @@ export const assessments = Effect.fn("Database.Prune.assessments")(function* ({
   const pins = yield* Effect.forEach(paths, (path) => Effect.flatMap(inputs.read(path), Input.pin), { concurrency: 16 })
   const files = new Map<string, string>(Array.map(pins, ({ path, digest }) => [path, digest]))
   const resolved = yield* traitResolver.traits
-  const traits = new Map<string, string>(Array.map(resolved, ({ file }) => [file.path, file.digest]))
+  const traits = new Map<string, string>(Array.map(resolved, ({ pin }) => [pin.path, pin.digest]))
   const [configured] = yield* db
     .select({ id: T.models.id })
     .from(T.models)
@@ -52,15 +52,15 @@ export const assessments = Effect.fn("Database.Prune.assessments")(function* ({
         for (const row of rows) {
           const outcome = Match.value({
             fileDigest: files.get(row.path),
-            traitDigest: traits.get(row.traitPath)
+            criteriaDigest: traits.get(row.traitPath)
           }).pipe(
             Match.when({ fileDigest: Match.undefined }, () => "file" as const),
-            Match.when({ traitDigest: Match.undefined }, () => "trait" as const),
+            Match.when({ criteriaDigest: Match.undefined }, () => "trait" as const),
             Match.when(
               () => row.model !== configured?.id,
               () => "model" as const
             ),
-            Match.when({ fileDigest: row.fileDigest, traitDigest: row.traitDigest }, () => "kept" as const),
+            Match.when({ fileDigest: row.fileDigest, criteriaDigest: row.criteriaDigest }, () => "kept" as const),
             Match.orElse(() => "superseded" as const)
           )
           counts[outcome]++

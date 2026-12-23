@@ -39,10 +39,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitRes
       const b = resolved.at(0)
       const a = resolved.at(3)
       assert.strictEqual(a?.content.body, "Body text.")
-      assert.strictEqual(a?.file.path, "traits/a.md")
+      assert.strictEqual(a?.pin.path, "traits/a.md")
       const reformatted = yield* Trait.resolve({ path: "traits/a.md", content: trait("a", "Body text.") })
       assert.deepEqual(a?.content, reformatted.content)
-      assert.notStrictEqual(a?.file.digest, reformatted.file.digest)
+      assert.deepEqual(a?.pin, reformatted.pin)
       assert.isFalse(b && "body" in b.content)
     })
   )
@@ -52,7 +52,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitRes
       const root = yield* TempRepo.make({ "traits/a.md": trait("same"), "traits/b.md": trait("same") })
       const resolved = yield* collect(root)
       assert.deepEqual(
-        Array.map(resolved, ({ file }) => file.path),
+        Array.map(resolved, ({ pin }) => pin.path),
         ["traits/a.md", "traits/b.md"]
       )
     })

@@ -9,23 +9,27 @@ why.
 **The eval system described here no longer exists.** It was built to produce
 these results and then removed, with its command, its code, its tables and all
 69 cases. This report is the record of it. Where the text says what the system
-does, read it as what the system did. The engine it measured is unchanged, and
-so is the rename of `traits evaluate` to `traits check` made in the same work.
+does, read it as what the system did. The engine it measured has since changed
+in the ways [What was built afterwards](#what-was-built-afterwards) records. The
+rename of `traits evaluate` to `traits check` made in the same work stands.
 
 Three words are used throughout. A _case_ is a labelled example for one trait.
 An _eval_ is a run of the cases. A _check_ is what `traits check` does to real
 files.
 
-The report has two parts. The first, up to [Recommendations](#recommendations),
-says what was found. The second, from [Resuming this work](#resuming-this-work),
-holds what someone needs to build the system again and do it better: what was
-built, what was decided and why, what a new design has to respect, how each
-experiment was run and what every case did in every run.
+The report has three parts. The first, up to
+[Recommendations](#recommendations), says what was found. The second,
+[Proposed design](#proposed-design), is a design for the replacement. It was
+written after the system was removed and has not been built. The third, from
+[Resuming this work](#resuming-this-work), holds what someone needs to build the
+system again and do it better: what was built, what was decided and why, what a
+new design has to respect, how each experiment was run and what every case did
+in every run.
 
 ## Summary
 
 - **Segment size matters more than anything else tried.** Asking about one
-  statement at a time, as the engine does now, gave the most false positives and
+  statement at a time, as the engine did then, gave the most false positives and
   the most inconclusive answers. Asking about a whole file gave the fewest, at
   under a third of the cost.
 - **Small segments fail by losing context.** Most false positives at statement
@@ -44,6 +48,15 @@ experiment was run and what every case did in every run.
 - **The eval system as built was not fit for a trait ecosystem.** The cases were
   written by hand from one codebase, covered 14 of 67 traits, did not ship with
   the traits, and gated nothing.
+- **The first engine recommendation is built.** Files are now assessed whole up
+  to 4,000 tokens and in packed pieces above that. A fresh check of this
+  repository asked a ninth of the questions and raised 165 findings where the
+  earlier engine had raised 237. See
+  [What was built afterwards](#what-was-built-afterwards).
+- **A replacement is designed and not built.** Each trait would carry labelled
+  examples, starting with the diffs already in trait bodies. `traits check`
+  would run them and report a trait that misjudges its own examples. See
+  [Proposed design](#proposed-design).
 
 ## What an eval measures
 
@@ -90,8 +103,9 @@ reviewed the labels one by one.
 
 ## How the current engine does
 
-The engine today cuts source at statement boundaries, with segments of at most
-1,024 tokens, and packs up to four segments into one request.
+The engine measured here cut source at statement boundaries, with segments of at
+most 1,024 tokens, and packed up to four segments into one request.
+[What was built afterwards](#what-was-built-afterwards) says how it has changed.
 
 | Measure                   | Result   |
 | ------------------------- | -------- |
@@ -298,6 +312,9 @@ For the engine:
 3. Build the second stage for real if findings need a location more precise than
    the file or chunk.
 
+The first of these is built.
+[What was built afterwards](#what-was-built-afterwards) has the result.
+
 For the eval system, in order:
 
 1. **Harvest cases from use.** Turn a dismissal into a `compliant` or
@@ -317,6 +334,379 @@ For the eval system, in order:
 With the second change, a run history in `traits.sqlite` stops being what says
 whether a trait is good. It remains useful for experiments on the engine, like
 the ones in this report.
+
+## What was built afterwards
+
+On 22 December 2026, after everything above was measured, the first engine
+recommendation was built with the two changes it depends on. Nothing of the eval
+system was built, and neither were the reworded criteria or the second stage.
+
+- **Segments are packed.** Each file type is still cut at its own boundaries.
+  Consecutive units are then joined for as long as they fit `maxTokens`, which
+  is now 4,000. A file that fits is one segment with no position. `pack` in
+  `Segmentation/SegmentStream/SegmentStream.ts` does the joining and the default
+  segmenter applies it. This is
+  [the chunking segmenter](#the-chunking-segmenter) of the experiments, with an
+  overlap of 128 tokens.
+- **Saved assessments are keyed by the criteria.** The key holds a digest of the
+  trait's subject, assertion and purpose in place of the digest of the trait
+  file, so editing a body keeps the trait's assessments and dismissals. No
+  earlier assessment matches the new digest, which is what stopped the packed
+  engine from reusing answers about single statements. The key still does not
+  know the engine. An engine version in the key was considered and left out, so
+  as not to introduce versioning before it is needed.
+- **The instructions say what a dismissal covers.** The `check` and `dismiss`
+  tools and the review prompt say that a dismissal passes the finding's whole
+  location, or the whole file when it has none, and that the reviewer must first
+  confirm that nothing there violates the trait.
+
+### A fresh check of this repository
+
+The whole repository was checked again with the new engine and compared with
+what the earlier engine had saved for the same commit. Both used 67 traits and
+`openrouter/google/gemini-decision-2`.
+
+| Measure                         | Per statement, 1,024 tokens | Packed, 4,000 tokens |
+| ------------------------------- | --------------------------- | -------------------- |
+| File and trait pairs assessed   | 10,974                      | 11,009               |
+| Segments asked about            | 103,225                     | 11,753               |
+| Findings before any dismissal   | 237                         | 165                  |
+| Findings that name a whole file | Not counted                 | 139                  |
+| Inconclusive segments           | 327                         | 96                   |
+| Cost of checking everything     | Not measured                | $0.33                |
+
+Of the 237 earlier findings, 211 had been dismissed as false positives and 26
+were open. The table below follows each file and trait pair from one engine to
+the other.
+
+| Earlier engine                | Pairs  | Flagged again | Not flagged |
+| ----------------------------- | ------ | ------------- | ----------- |
+| Open finding                  | 21     | 17            | 4           |
+| Only dismissed findings       | 183    | 89            | 94          |
+| No finding, or not yet a pair | 10,805 | 51            | 10,754      |
+
+- **Half of the dismissed false positives did not return.** 94 of 183 pairs are
+  clean without a dismissal.
+- **Some of the 51 new findings are real and could not have been found before.**
+  Nine `inline-single-use-constants` findings were read. At least three are
+  right, such as `disabledRules` in `vite.config.ts` and `flags` in
+  `schema/RegexPatterns.ts`, each a literal referenced once. One statement
+  cannot show how often a name is used. Others are wrong, such as
+  `Trait/TraitLocation.ts`, where the only literal constant is used twice. The
+  rest of the 51 were not read.
+- **Four open findings were not raised again.** Nobody has checked whether they
+  were real.
+- **A finding now rarely says where.** 139 of 165 name only the file, as
+  [Segmentation experiments](#segmentation-experiments) predicted.
+- **Every earlier dismissal stopped applying,** because the key changed. The 165
+  findings need review once more. The earlier assessments and their dismissal
+  reasons are still in `traits.sqlite`, where no check reads them, until
+  `traits prune` deletes them.
+
+Read these as one run. About 30 files were edited between the two checks, by the
+change itself, and nobody has labelled the 165 findings.
+
+## Proposed design
+
+This design came from reading the engine's code on 22 December 2026, after the
+eval system was removed. None of it is built. No model was asked anything to
+produce it, so every claim about how the model would behave is a guess until the
+first step in [Order of work](#order-of-work) is run.
+
+It covers the eval system only. The engine recommendations above stand as they
+are. It keeps the eval-system recommendations and changes their order: it starts
+with the examples already in trait bodies and delays the harvest.
+
+In one sentence: each trait carries labelled examples, and `traits check` runs
+them and reports a trait that misjudges its own examples as a finding on the
+trait file.
+
+### Why metatraits are not enough
+
+A metatrait checks trait definitions, so it is tempting to measure traits with
+metatraits and build nothing new. That does not work:
+
+- **A metatrait reads a trait. An eval runs it.** A metatrait asks the decision
+  model whether a trait's text meets a standard. Whether a trait works is a
+  question of behaviour: with this wording, this segmentation and this model,
+  does the engine flag this code? The largest effects in this report, segment
+  size and missing context, cannot be seen in a trait's text.
+
+Two things carry over from metatraits:
+
+- **Where results appear.** Trait files are already check targets, and the MCP
+  `check` tool already tells agents to act on metatrait findings in them. A
+  trait that fails its cases should be reported in the same place.
+- **Policy about cases.** "Every trait with an assertion has an example" is a
+  good metatrait. A metatrait can require that the evidence exists. The eval
+  says whether the evidence holds.
+
+A metatrait with a prelude that tells an agent to run the eval was also
+considered. It puts an agent and a model between a command and its exit code,
+which adds cost and chance to a result that needs neither.
+
+### What the decision model receives
+
+[Decisions already made](#decisions-already-made) once said that an example in a
+trait's body cannot test the trait, because the body is sent to the model. That
+was wrong:
+
+- `Check/Compliance/ComplianceDecision.ts` builds each question from
+  `TraitCriteria`, which holds only the subject, the assertion and the purpose.
+- The body is part of `TraitGuidance`, which goes to the agent that reviews or
+  fixes findings and to the MCP client.
+- `test/Trait.test.ts` asserts both.
+
+An example in the body can therefore test how the trait judges code. It cannot
+fairly test how an agent rewrites code, because that agent is shown the example.
+
+The examples already exist. On 22 December 2026:
+
+| Collection | Traits | With a fenced diff in the body |
+| ---------- | ------ | ------------------------------ |
+| Standard   | 54     | 40                             |
+| Project    | 13     | 6                              |
+| Total      | 67     | 46, holding 52 diffs           |
+
+Every one of the 67 traits has an assertion and none has a prelude, so none is
+barred from having cases.
+
+### Cases
+
+A case is still a labelled example for one trait. It would have two homes.
+
+**A fenced diff in the trait's body.** The lines marked `-` and the unchanged
+lines form the content before. The lines marked `+` and the unchanged lines form
+the content after. The content before must be flagged at the removed lines. The
+content after must not be flagged.
+
+- The example is assessed as a file. Its path is taken from the trait's `path`
+  filter, such as `example.ts` for `**/*.{ts,tsx}`. When the path matters to the
+  trait, the fence names it, as in ` ```diff path=Cli/commands/check/check.ts `.
+- A body example cannot be marked as a known failure. An example that the trait
+  misjudges is fixed, along with the wording, or moved to a case file.
+- Whether every diff runs, or only those that name a path, is undecided. See
+  [Decisions still to make](#decisions-still-to-make).
+
+**A file in `<trait>.cases/`**, for what does not belong in a body: whole files,
+content with nothing to flag, known failures, and examples kept away from the
+agent that fixes.
+
+```yaml
+path: src/list.ts
+expect: violation
+at:
+  - "items.map((item) => render(item))"
+content: |
+  import { render } from "./render.ts"
+
+  export const list = (items: ReadonlyArray<string>) =>
+    items.map((item) => render(item))
+fixed: |
+  import { render } from "./render.ts"
+
+  export const list = (items: ReadonlyArray<string>) => items.map(render)
+failing: Missed when the call sits in a 300-line file.
+```
+
+- `path`, `content` and `at` are as they were. A case still names content, not
+  segments.
+- `expect` is `violation` or `clean`. `clean` means that no violation is
+  reported. Nobody has to choose between `compliant` and `not-applicable`, which
+  is the choice behind the one label that was changed after seeing results.
+  Applicability stays visible in the scores.
+- `fixed` is new and optional. It is the rewrite that is wanted, and it must
+  itself be clean. A case with `fixed` tests the trait twice, on two contents
+  that differ only by the violation.
+- `failing` is new and optional. It marks a known failure and says why. A marked
+  case that passes is reported, so that stale markers are removed.
+
+A `violation` case passes when a violation is reported at every excerpt and
+nowhere else. A `clean` case fails only when a violation is reported. An
+inconclusive segment fails neither kind and shows as a small margin.
+
+Case files stay YAML. A Markdown case under the top-level `traits/` tree would
+be discovered as a trait.
+
+### Running cases
+
+`traits check` would run the cases of every trait file it checks.
+
+- **A case is one more pair of content and trait.** It goes through the same
+  segmenter, criteria and allowance as a file, and the trait's `path` and
+  `content` filters see it. It is assessed against its own trait only. A
+  metatrait's case is trait text that sits at no discovered trait path, so the
+  restriction that `meta` places on targets has to be waived for cases.
+- **Results are saved in the existing tables.** An assessment is keyed by the
+  digest of the case and the digest of the trait. An unchanged case under an
+  unchanged trait asks nothing, and a reworded trait runs its own cases again.
+- **A failing case is a finding on the trait file**, with a verdict of its own
+  and exit code 1. Its guidance is to revise the trait or correct the label. It
+  must never lead to an edit of source files. The instruction never to weaken a
+  trait to silence a finding still holds, because the case says in which
+  direction the trait may move.
+
+What follows from that:
+
+- Continuous integration needs no baseline and no saved state.
+- An agent sees a regression in the check it already runs after `evolve`.
+- The check that verifies `--fix-inconclusives` catches a refinement that breaks
+  an example. Today the refinement prompt asks for examples to be preserved and
+  nothing checks it.
+
+`traits eval [trait…]` would be the same run for the named traits, or for all of
+them, with a report for each trait: recall, false positives, the smallest margin
+from the cutoffs, known failures, and whether the trait lacks a `violation` case
+or a `clean` case. It differs from a check in two ways:
+
+- It covers traits added by `whitelist`, which a check does not treat as
+  targets. A project can then see how the traits it installed behave under its
+  own decision model.
+- A failing case of a trait that the project does not own is reported and does
+  not change the exit code.
+
+Two limits remain. A case is assessed against its own trait alone, so cases
+still do not exercise several traits packed into one request. The saved
+assessments do not know the engine, so an experiment on the engine has to bypass
+them, as the removed system did with a store that reads and writes nothing.
+
+### Departures from decisions already made
+
+[Decisions already made](#decisions-already-made) asks for a reason for each
+departure.
+
+| Earlier decision                                  | Proposed                              | Reason                                                                                                                     |
+| ------------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Cases sit only beside their trait                 | Body diffs are cases too              | The body is not sent to the decision model. The examples exist, were approved when the trait was adopted and already ship. |
+| `expect` uses the model's three labels            | Two labels, `violation` and `clean`   | What a project experiences is findings. The third label asked people for a choice that the results then overturned.        |
+| An eval never reads or fills the assessment cache | Cases are saved and reused like files | Reuse is what makes running cases on every check affordable. It needs no new table.                                        |
+| Runs are saved in tables of their own             | No run history                        | A contract needs no baseline. An engine experiment can compare the output of two runs.                                     |
+| A failing case does not fail the command          | An unmarked failing case exits with 1 | Recommendation 2.                                                                                                          |
+
+The other decisions stand: a case names content and not segments, results keep
+probabilities and not verdicts, cases go through the same code as a check, each
+case is assessed against its own trait alone, and "check" and "eval" stay
+different words. A check would also eval the traits it checks.
+
+### Tuning traits
+
+Tuning would use the loop that exists:
+
+1. A failing case, a count of dismissals or an inconclusive finding points at a
+   trait.
+2. An agent revises the wording through `evolve` and adds the example that
+   prompted the change as a case.
+3. The next check runs the trait's cases again and assesses the project's files
+   against the new wording.
+
+**The dismissals saved in SQLite cannot be the labels.** A dismissal is keyed by
+the digest of the file and the digest of the trait. Rewording a trait makes
+every dismissal of it stop applying, so the evidence disappears at the moment it
+is needed. A label has to outlive both versions. That is what a case is.
+
+**A case made from a dismissal starts as a known failure.** The trait flagged
+content that the label calls clean. The case is marked `failing` until the
+wording is tuned, and from then on it has to keep passing. Read this way, every
+dismissal is a report of a fault in a trait.
+
+**No automatic harvest in the first version.** This delays recommendation 1, for
+two reasons:
+
+- A harvested case that means anything needs the whole file, because context
+  changes verdicts. One copy of a file for each dismissal would fill a project
+  with copies of its own source.
+- What a dismissal covers when a segment is a whole file is not settled. A
+  harvest built on today's segments would be built twice.
+
+Until then an agent would mine one trait at a time: read its dismissals and
+their reasons, reduce them to a few small `clean` cases and propose the wording
+that passes them.
+
+The backlog on 22 December 2026:
+
+| Dismissed segments                             | Count                           |
+| ---------------------------------------------- | ------------------------------- |
+| Saved                                          | 1,535, across 82 traits         |
+| Whose file version is still current            | 290                             |
+| Whose trait version is still current           | 1,021                           |
+| Whose file and trait versions are both current | 211, in 113 files and 37 traits |
+
+The 211 can become cases without a search through version control. Those of them
+with a position are 11 lines long at the median and 94 at the 90th percentile.
+The five traits with the most dismissals hold 657 of the 1,535.
+
+### Scoring rewrites
+
+This is not in the first version. `traits eval --fix` would take each
+`violation` case that has `fixed` and:
+
+1. Write the case's `content` at its `path` in a scratch checkout.
+2. Run the configured agent with the prompt that `traits check --fix-violations`
+   uses.
+3. Require the result to be clean under the trait.
+4. Show the result beside `fixed`. How to compare the two is open.
+
+It costs an agent run for each case, so it would run on request and not as part
+of a check. Only case files are a fair test here, because the agent that fixes
+is shown the body's examples.
+
+### Shipping cases
+
+- Add `std.traits/**/*.yaml` to `files` in `package.json`. Body examples already
+  ship, inside the trait files.
+- A project that installs traits runs `traits eval` to see how they behave under
+  its own model.
+- A case is also the form of a report about a shared trait. A project that finds
+  a trait flagging good code under its model can send the case file.
+- Where a project keeps the cases it writes for a trait it installed is still
+  open. A field in the case file that names the trait would let such a case sit
+  in any `.cases` directory. That has not been designed.
+
+### Alternatives set aside
+
+- **Scoring traits from the dismissals in SQLite.** It is free and shows which
+  traits are noisy. It cannot measure a change to a trait, for the reason under
+  [Tuning traits](#tuning-traits), and it says nothing about missed violations,
+  because a violation is gone once it is fixed.
+- **A patch file as a case.** A unified diff holds a path, both contents and the
+  position of the violation. Content with nothing to flag has no natural form as
+  a patch, and a known-failure marker has nowhere to go. Body examples keep the
+  diff form and case files keep YAML.
+- **Cases that point at project files** in place of a copy: a path, an excerpt
+  and a label. They cost nothing to run, because a check already assesses the
+  file. They would also make a dismissal a file, which survives edits elsewhere
+  in the source and travels through version control. This is set aside, not
+  rejected. It depends on what a dismissal covers under larger segments, and
+  such a case cannot ship with a trait.
+- **Harvesting only the dismissed segment.** It is small, 11 lines at the
+  median. Assessed alone it is not what the model was asked about, and it drops
+  the context that decides many verdicts.
+
+### Order of work
+
+1. Score the 52 body diffs with a temporary script. It should cost a few cents,
+   going by the cost of a run of 69 cases. It shows whether examples of a few
+   lines are judged reliably, and gives a first number for 46 traits.
+2. Run body examples in `traits check`.
+3. Add case files and `traits eval`, and publish the case files.
+4. Mine the five traits with the most dismissals.
+5. Add the rewrite eval.
+
+One change to the engine would help throughout. Key saved assessments by what
+the model receives, which is the subject, the assertion and the purpose, and not
+by the digest of the whole trait file. Adding an example to a body would then
+keep the trait's saved assessments and dismissals. This is now built.
+
+### Decisions still to make
+
+1. Should `traits check` run cases, or only `traits eval`? The design says
+   check, which gives the gate in continuous integration and the agent's loop
+   with nothing new. The cost is that a failing case fails a project's check.
+2. Should every body diff run, or only those that name a path? Step 1 of
+   [Order of work](#order-of-work) decides. If most of the 52 are judged
+   correctly, run them all.
+3. Should every dismissal be harvested, or none until segmentation is settled?
+   The design says none.
 
 ## Resuming this work
 
@@ -447,8 +837,9 @@ The standard traits had large cases only.
 
 ### The engine
 
-The engine is as it was, and these paths exist. Each experiment replaced one or
-more of these parts for the length of a run:
+These paths exist, and the values are those the experiments ran against. Since
+then segments are packed and `maxTokens` is 4,000. Each experiment replaced one
+or more of these parts for the length of a run:
 
 | Part                                       | Where                                                         | Current value                                                                               |
 | ------------------------------------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -474,9 +865,10 @@ Each of these was chosen on purpose in the system that was built. Depart from
 one only with a reason.
 
 - **Cases sit beside their trait**, in `<trait>.cases/`, one YAML file each. A
-  trait that moves or is published can take its cases along. An example in the
-  trait's body cannot also test the trait, because the body is sent to the
-  model.
+  trait that moves or is published can take its cases along. Examples in the
+  trait's body were ruled out as cases on the belief that the body is sent to
+  the decision model. That belief was wrong. See
+  [What the decision model receives](#what-the-decision-model-receives).
 - **A case names content, not segments.** `at` holds excerpts of the content. A
   violating segment finds an expected violation when the two overlap. The same
   case can therefore score any way of cutting the file.
@@ -513,13 +905,16 @@ recommendation.
   finding's location is the location of the segment that was asked about, so
   segment size is the precision of every finding.
 - **A dismissal belongs to a segment.** With whole-file segments, one dismissal
-  would silence a trait for the whole file. Larger segments need a decision
-  about what a dismissal covers before they ship.
+  would silence a trait for the whole file. Larger segments needed a decision
+  about what a dismissal covers. It is made: a dismissal covers the whole
+  segment, and the reviewer is told to confirm that nothing in it violates the
+  trait.
 - **The assessment cache does not know the engine.** Its key is the path, the
   trait path, the model, the file digest and the trait digest. Change
   segmentation or the criteria, and every saved assessment still looks current.
   Any change to the engine needs either an engine fingerprint in the key or a
-  cleared cache.
+  cleared cache. Its trait digest has since been narrowed to the criteria. It
+  still does not know the engine.
 - **A dismissal does not keep the file content.** The database holds the path,
   both digests, the segment's position and the reason. Turning an old dismissal
   into a case needs the file at that version, from the working tree or from
@@ -540,6 +935,21 @@ recommendation.
 - **Repeatability was shown for one model.** Requiring identical answers from
   run to run is safe for `openrouter/google/gemini-decision-2` and unknown
   elsewhere.
+
+A later reading of the code added these:
+
+- **The decision model never sees a trait's body.** It receives the subject, the
+  assertion and the purpose. See
+  [What the decision model receives](#what-the-decision-model-receives).
+- **The trait digest covers the whole trait file.** Editing only the body, a
+  filter or the formatting makes every saved assessment and dismissal of that
+  trait stop applying, although the question put to the model is unchanged.
+- **A trait added by `whitelist` is not a check target.** Metatraits do not
+  check it, and neither would anything else that runs as part of a check.
+- **Markdown anywhere under the top-level `traits/` tree is discovered as a
+  trait.** A case file there cannot be Markdown.
+- **Refinement is asked to preserve known examples, and nothing checks that it
+  did.** The request is in the prompt of `Evolution/refine.ts`.
 
 ### Starting points for each recommendation
 
@@ -574,7 +984,8 @@ a time. That variant brought the false positives back, 17 against 2.
 A harvested case should record where it came from and why, for example
 `source: dismissal` and the dismissal's reason. The backlog is large: 1,513
 dismissed segments, of which only those whose file version still exists can be
-recovered.
+recovered. [Tuning traits](#tuning-traits) has a later count of how many those
+are, and the reasons the proposed design delays the harvest.
 
 **Cases as a contract.** This needs three changes:
 
@@ -621,6 +1032,11 @@ matches it, as a check would.
 6. One case fails in every run. Is the trait at fault or the case? See
    [Results for each case](#results-for-each-case).
 7. Once cases are a contract, is saved run history still worth its tables?
+
+[Proposed design](#proposed-design) answers question 4 with a `clean` label and
+question 7 with no saved history. It answers the first half of question 1 by
+publishing case files and leaves the second half open. It adds three questions
+of its own under [Decisions still to make](#decisions-still-to-make).
 
 ## How the experiments were run
 

@@ -30,17 +30,17 @@ export const fromString = Effect.fn("Lineage.fromString")(function* (text: strin
   for (const record of pipe(text, String.slice(0, -1), String.split("\n"))) {
     const entry = yield* pipe(record, JsonString.decode(JournalEntry))
     if (entry._tag === "Version") {
-      const { file, content } = entry
-      const actual = yield* FilePin.pin({ path: file.path, content })
-      if (actual.digest !== file.digest)
+      const { pin, content } = entry
+      const actual = yield* FilePin.pin({ path: pin.path, content })
+      if (actual.digest !== pin.digest)
         return yield* JournalIntegrityError.make({
           reason: JournalIntegrityErrorReason.cases.TraitDigestMismatch.make({
-            path: file.path,
-            expected: file.digest,
+            path: pin.path,
+            expected: pin.digest,
             actual: actual.digest
           })
         })
-      versions = HashMap.set(versions, file, content)
+      versions = HashMap.set(versions, pin, content)
     } else {
       const id = yield* pipe(entry.evolution, Digest.fromJson(RecordedEvolution))
       if (id !== entry.id)

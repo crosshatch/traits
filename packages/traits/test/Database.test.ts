@@ -152,7 +152,7 @@ layer(NodeServices.layer)("Database", (it) => {
             traitPath: "traits/example.md",
             model: model.id,
             fileDigest: "f",
-            traitDigest: "t",
+            criteriaDigest: "t",
             complete: true
           })
           .returning()
@@ -202,7 +202,7 @@ layer(NodeServices.layer)("Database", (it) => {
         traitPath: "traits/example.md",
         model: "openai/m",
         fileDigest: "f",
-        traitDigest: "t",
+        criteriaDigest: "t",
         assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] }
       }
       const linked = <A, E>(rows: Effect.Effect<A, E, Database.Database>) =>

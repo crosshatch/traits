@@ -22,15 +22,15 @@ const appendEvolution = Effect.fn("Journal.appendEvolution")(function* (current:
   const records: Array<string> = []
   let versions = lineage.versions
   const recordVersion = Effect.fnUntraced(function* (input: Input.Input) {
-    const file = yield* Input.pin(input)
-    if (HashMap.has(versions, file)) return file
-    versions = HashMap.set(versions, file, input.content)
+    const pin = yield* Input.pin(input)
+    if (HashMap.has(versions, pin)) return pin
+    versions = HashMap.set(versions, pin, input.content)
     const record = yield* pipe(
-      JournalEntry.cases.Version.make({ file, content: input.content }),
+      JournalEntry.cases.Version.make({ pin, content: input.content }),
       JsonString.encodeCompact(JournalEntry)
     )
     records.push(record)
-    return file
+    return pin
   })
   const before = yield* Effect.forEach(change.before, recordVersion, { concurrency: 1 })
   const after = yield* Effect.forEach(change.after, recordVersion, { concurrency: 1 })

@@ -23,7 +23,7 @@ export const CheckResult = CheckContext.mapFields(
   })
 ).check(
   S.makeFilter(({ threshold, files, traits }) => {
-    const paths = new Set(Array.map(traits, ({ file }) => file.path))
+    const paths = new Set(Array.map(traits, ({ pin }) => pin.path))
     for (const file of Record.values(files)) {
       for (const [path, outcome] of Record.toEntries(file.traits)) {
         if (!paths.has(path)) return `Unknown trait path: ${path}.`
@@ -38,17 +38,17 @@ export const CheckResult = CheckContext.mapFields(
 
 /** Only completed assessments with stable evidence can be dismissed. */
 export const dismissible = (checkResult: CheckResult) => {
-  const versions = new Map(Array.map(checkResult.traits, (resolved) => [resolved.file.path, resolved] as const))
+  const versions = new Map(Array.map(checkResult.traits, (resolved) => [resolved.pin.path, resolved] as const))
   return (path: WorkspacePath, traitPath: WorkspacePath) => {
     const source = checkResult.files[path]
     const resolved = versions.get(traitPath)
     if (
       source?.digest === undefined ||
       resolved === undefined ||
-      !isDismissible(source.traits[resolved.file.path], resolved.content)
+      !isDismissible(source.traits[resolved.pin.path], resolved.content)
     )
       return undefined
-    return { file: { path, digest: source.digest }, trait: resolved.file }
+    return { file: { path, digest: source.digest }, trait: resolved.pin }
   }
 }
 

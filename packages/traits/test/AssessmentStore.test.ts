@@ -36,14 +36,14 @@ const fixtures = Effect.gen(function* () {
   )
   const pinned = (location: Assessment.Dismissal["location"], reason = Reason.make("Encoded")) => ({
     file: { path, digest },
-    trait: example.file,
+    trait: example.pin,
     value: { ...(location === undefined ? {} : { location }), reason }
   })
   return { pinned, target: { model, file: { path, digest } }, other, changed, example, revised, dynamic, fail }
 })
 
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("AssessmentStore", (it) => {
-  it.effect("finds a saved assessment only for the same model, file and trait versions", () =>
+  it.effect("finds a saved assessment only for the same model, file and trait criteria", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const root = yield* fs.makeTempDirectoryScoped()
@@ -52,36 +52,20 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         const store = yield* AssessmentStore.AssessmentStore
         const empty = yield* store.lookup({ target, threshold: Threshold.defaultThreshold, traits: [example] })
         assert.isUndefined(empty(example))
-        const [document, excerpt] = fail.segments
-        assert.isDefined(excerpt)
-        yield* store.record(target, [{ resolved: example, segments: [excerpt], complete: true }])
-        const missing = yield* store.lookup({
-          target,
-          threshold: Threshold.defaultThreshold,
-          traits: [example],
-          locations: [undefined]
-        })
-        assert.isUndefined(missing(example))
         yield* store.record(target, [
-          { resolved: example, segments: [document], complete: true },
+          { resolved: example, ...fail, complete: true },
           { resolved: dynamic, ...fail, complete: true }
         ])
         const saved = yield* store.lookup({ target, threshold: Threshold.defaultThreshold, traits: [example] })
         assert.deepEqual(saved(example), { assessment: fail, complete: true })
-        const whole = yield* store.lookup({
+        const illustrated = yield* resolve({ body: "Examples.", path: ["src/**"] })
+        assert.deepEqual(illustrated.pin, example.pin)
+        const sameCriteria = yield* store.lookup({
           target,
           threshold: Threshold.defaultThreshold,
-          traits: [example],
-          locations: [undefined]
+          traits: [illustrated]
         })
-        assert.deepEqual(whole(example), { assessment: { segments: [document] }, complete: true })
-        const ranged = yield* store.lookup({
-          target,
-          threshold: Threshold.defaultThreshold,
-          traits: [example],
-          locations: [excerpt.location]
-        })
-        assert.deepEqual(ranged(example), { assessment: { segments: [excerpt] }, complete: true })
+        assert.deepEqual(sameCriteria(illustrated), { assessment: fail, complete: true })
         const changedFile = yield* store.lookup({
           target: { ...target, file: { path, digest: changed } },
           threshold: Threshold.defaultThreshold,
@@ -90,7 +74,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         assert.isUndefined(changedFile(example))
         const revisedTrait = yield* store.lookup({ target, threshold: Threshold.defaultThreshold, traits: [revised] })
         assert.isUndefined(revisedTrait(revised))
-        const moved = { ...example, file: { ...example.file, path: "other/example.trait.md" } }
+        const moved = { ...example, pin: { ...example.pin, path: "other/example.trait.md" } }
         const movedTrait = yield* store.lookup({ target, threshold: Threshold.defaultThreshold, traits: [moved] })
         assert.isUndefined(movedTrait(moved))
         const dynamicTrait = yield* store.lookup({ target, threshold: Threshold.defaultThreshold, traits: [dynamic] })
@@ -138,7 +122,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
           { resolved: example, ...update },
           { resolved: revised, ...update }
         ])
-        const moved = { ...example, file: { ...example.file, path: "other/example.trait.md" } }
+        const moved = { ...example, pin: { ...example.pin, path: "other/example.trait.md" } }
         const lookup = yield* store.lookup({ target, threshold: Threshold.defaultThreshold, traits: [revised, moved] })
         assert.isUndefined(lookup(example))
         assert.isUndefined(lookup(moved))

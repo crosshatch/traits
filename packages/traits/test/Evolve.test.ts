@@ -1,10 +1,11 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Context, Deferred, Effect, Exit, Fiber, FileSystem, Layer, Path } from "effect"
+import { Context, Deferred, Effect, Exit, Fiber, FileSystem, Layer, Path, String } from "effect"
 import { Digest } from "effect/crypto"
 
 import { evolve, Journal } from "../Evolution/index.ts"
 import { Reason } from "../schema/index.ts"
+import * as Trait from "../Trait/index.ts"
 import * as TempRepo from "./TempRepo.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 
@@ -65,6 +66,25 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Evolution.evol
       assert.strictEqual(restored, original)
       const history = yield* journal.read
       assert.strictEqual(history.evolutions.size, 0)
+    })
+  )
+
+  it.effect("applies a refinement only while the trait is as it was read, apart from its formatting", () =>
+    Effect.gen(function* () {
+      const { services, fs, target } = yield* setup
+      const expected = yield* Trait.resolve({ path: file, content: original })
+      const refinement = {
+        before: [file],
+        after: [{ ...expected.content, assertion: "Check that." }],
+        reason: Reason.make("Clarify the assertion.")
+      }
+      yield* fs.writeFileString(target, `${original}\nExamples.\n`)
+      const error = yield* evolve(refinement, expected).pipe(Effect.provide(services), Effect.flip)
+      assert.strictEqual(error.message, `Trait changed before refinement: ${file}.`)
+      yield* fs.writeFileString(target, String.replace(original, '"**/*.ts"', "'**/*.ts'"))
+      yield* evolve(refinement, expected).pipe(Effect.provide(services))
+      const refined = yield* fs.readFileString(target)
+      assert.include(refined, "Check that.")
     })
   )
 

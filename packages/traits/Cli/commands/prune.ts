@@ -16,7 +16,7 @@ export const prune = Command.make("prune", {
 }).pipe(
   Command.withShortDescription("Delete the saved assessments that checking this checkout would not reuse."),
   Command.withDescription(
-    "Deletes every saved assessment that a check of the current checkout would not reuse: those of files that are no longer checked, of traits that no longer exist, of decision models other than the configured one and of earlier versions of files and traits. Nothing else deletes saved assessments. Returning to a deleted version, such as by switching branches or reverting, asks the decision model again."
+    "Deletes every saved assessment that a check of the current checkout would not reuse: those of files that are no longer checked, of traits that no longer exist, of decision models other than the configured one and of earlier versions of files and of traits' criteria. Nothing else deletes saved assessments. Returning to a deleted version, such as by switching branches or reverting, asks the decision model again."
   ),
   Command.withHandler(
     Effect.fn("Cli.Prune")(function* ({ dryRun }) {
@@ -25,7 +25,7 @@ export const prune = Command.make("prune", {
         { count: unreachable.file, label: "file no longer checked" },
         { count: unreachable.trait, label: "trait no longer present" },
         { count: unreachable.model, label: "decision model no longer configured" },
-        { count: unreachable.superseded, label: "earlier version of a file or trait" }
+        { count: unreachable.superseded, label: "earlier version of a file or a trait's criteria" }
       ]
       const deleted = Array.reduce(reasons, 0, (total, { count }) => total + count)
       const total = Format.pluralize(deleted + kept, "saved assessment")

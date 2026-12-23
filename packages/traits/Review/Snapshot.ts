@@ -24,7 +24,7 @@ export const fromCheckResult = (checkResult: CheckResult, report: Report | undef
   const excluded: Array<typeof Exclusion.Type> = []
   for (const [path, file] of Record.toEntries(checkResult.files)) {
     if (file.digest !== undefined) files.push({ path, digest: file.digest })
-    for (const { file: source } of checkResult.traits) {
+    for (const { pin: source } of checkResult.traits) {
       const outcome = file.traits[source.path]
       if (outcome?._tag === "Excluded") excluded.push({ path, trait: source.path, by: outcome.by })
     }
@@ -57,7 +57,7 @@ export const filter = (snapshot: Snapshot, { path, trait, location }: SnapshotFi
         ? checkContext
         : {
             ...checkContext,
-            traits: Array.filter(checkContext.traits, ({ file }) => file.path === trait)
+            traits: Array.filter(checkContext.traits, ({ pin }) => pin.path === trait)
           },
     files: path === undefined ? files : Array.filter(files, (file) => file.path === path),
     report: {

@@ -4,5 +4,5 @@ export class SegmentationPolicy extends Context.Reference<{
   readonly maxTokens: number
   readonly overlapTokens: number
 }>("traits/Segmentation/SegmentationPolicy", {
-  defaultValue: () => ({ maxTokens: 1024, overlapTokens: 128 })
+  defaultValue: () => ({ maxTokens: 4000, overlapTokens: 128 })
 }) {}

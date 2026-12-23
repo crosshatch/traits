@@ -1,7 +1,7 @@
-import { Effect, Stream, String } from "effect"
+import { Effect, Option, Stream, String } from "effect"
 
 import type { Input } from "../../Input/index.ts"
-import { Offset } from "../../schema/index.ts"
+import { Offset, type OffsetRange } from "../../schema/index.ts"
 import type { Segment } from "../Segment.ts"
 import type { SegmentationError } from "../SegmentationError.ts"
 import { SegmentationPolicy } from "../SegmentationPolicy.ts"
@@ -37,6 +37,34 @@ export const fromLines = (input: Input, matches: (line: string, index: number) =
 
 export const fromPattern = (input: Input, pattern: RegExp) => fromLines(input, (line) => pattern.test(line))
 
+/** Joins consecutive segments that do not overlap for as long as they fit the token budget together. */
+export const pack = Effect.fnUntraced(function* (segments: SegmentStream) {
+  const policy = yield* SegmentationPolicy
+  const counter = yield* TokenCounter
+  return segments.pipe(
+    Stream.mapAccum(
+      Option.none<Segment>,
+      (packed, next) => {
+        if (Option.isNone(packed)) return [Option.some(next), []]
+        const { input } = next
+        const { start, end } = range(packed.value)
+        const following = range(next)
+        return end === following.start &&
+          counter.fits(String.slice(input.content, start, following.end), policy.maxTokens)
+          ? [Option.some(between(input, { start, end: following.end })), []]
+          : [Option.some(next), [packed.value]]
+      },
+      { onHalt: Option.toArray }
+    )
+  )
+}, Stream.unwrap)
+
+const range = ({ input, offsets }: Segment): OffsetRange =>
+  offsets ?? { start: Offset.make(0), end: Offset.make(input.content.length) }
+
+const between = (input: Input, offsets: OffsetRange): Segment =>
+  offsets.start === 0 && offsets.end === input.content.length ? { input } : { input, offsets }
+
 function* segments({
   input,
   boundaries,
@@ -50,9 +78,7 @@ function* segments({
 
   function* emit(from: number, to: number): Generator<Segment> {
     for (const [start, end] of split(from, to))
-      yield start === 0 && end === length
-        ? { input }
-        : { input, offsets: { start: Offset.make(start), end: Offset.make(end) } }
+      yield between(input, { start: Offset.make(start), end: Offset.make(end) })
   }
 
   let start = 0

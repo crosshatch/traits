@@ -62,3 +62,45 @@ describe("segment stream windowing", () => {
     })
   )
 })
+
+describe("segment stream packing", () => {
+  const counter = { fits: (value: string, limit: number) => value.length <= limit, count: String.length }
+  const packed = (stream: SegmentStream.SegmentStream, maxTokens: number) =>
+    stream.pipe(
+      SegmentStream.pack,
+      Stream.runCollect,
+      Effect.provideService(SegmentationPolicy, { maxTokens, overlapTokens: 2 }),
+      Effect.provideService(TokenCounter, counter)
+    )
+
+  it.effect("joins consecutive segments while they fit and makes one segment of a file that fits", () =>
+    Effect.gen(function* () {
+      const input = { path: "text", content: "aa\nbb\ncc\ndd\nee" }
+      const lines = SegmentStream.fromLines(input, () => true)
+      const apart = yield* packed(lines, 4)
+      assert.deepEqual(Array.map(apart, Segment.content), ["aa\n", "bb\n", "cc\n", "dd\n", "ee"])
+      const pairs = yield* packed(lines, 6)
+      assert.deepEqual(Array.map(pairs, Segment.content), ["aa\nbb\n", "cc\ndd\n", "ee"])
+      assert.deepEqual<unknown>(Array.map(pairs, Segment.location), [
+        { start: { line: 1, column: 1 }, end: { line: 3, column: 1 } },
+        { start: { line: 3, column: 1 }, end: { line: 5, column: 1 } },
+        { start: { line: 5, column: 1 }, end: { line: 5, column: 3 } }
+      ])
+      const whole = yield* packed(lines, input.content.length)
+      assert.deepEqual(whole, [{ input }])
+      const none = yield* packed(Stream.empty, 6)
+      assert.isEmpty(none)
+    })
+  )
+
+  it.effect("leaves the overlapping windows of an oversize unit apart and joins what follows the last one", () =>
+    Effect.gen(function* () {
+      const input = { path: "text", content: "abcdefghij\nk\n" }
+      const parts = yield* packed(
+        SegmentStream.fromLines(input, () => true),
+        6
+      )
+      assert.deepEqual(Array.map(parts, Segment.content), ["abcdef", "efghij", "ij\nk\n"])
+    })
+  )
+})

@@ -4,7 +4,7 @@ import { Array, Context, Effect, Layer, Option, pipe } from "effect"
 import * as Assessment from "./Assessment/index.ts"
 import * as Database from "./Database/index.ts"
 import type { FilePin, ResolvedFile } from "./Input/index.ts"
-import { PositionRange, type Threshold } from "./schema/index.ts"
+import type { Threshold } from "./schema/index.ts"
 import { SegmentRow, T } from "./Tables/index.ts"
 import type { Trait } from "./Trait/index.ts"
 import type { DecisionModel } from "./TraitsConfig/ModelConfig.ts"
@@ -21,7 +21,7 @@ interface SavedAssessment {
 }
 
 export interface TraitUpdate {
-  /** The trait definition used for this assessment and the pin identifying its source version. */
+  /** The trait definition used for this assessment and the pin identifying the version of its criteria. */
   readonly resolved: ResolvedFile<Trait>
   /** New results replace saved segments at the same locations. A final write may leave this empty. */
   readonly segments: ReadonlyArray<Assessment.SegmentAssessment>
@@ -41,7 +41,6 @@ export class AssessmentStore extends Context.Service<
       readonly target: AssessmentTarget
       readonly threshold: Threshold.Threshold
       readonly traits: ReadonlyArray<ResolvedFile<Trait>>
-      readonly locations?: ReadonlyArray<PositionRange.PositionRange | undefined> | undefined
     }) => Effect.Effect<(resolved: ResolvedFile<Trait>) => SavedAssessment | undefined, Database.DatabaseError>
     /** Saves newly assessed segments of a file, replacing whatever was saved at the same locations. */
     readonly record: (
@@ -88,7 +87,7 @@ export const layer = Effect.gen(function* () {
           complete: true,
           traitPath: trait.path,
           fileDigest: file.digest,
-          traitDigest: trait.digest,
+          criteriaDigest: trait.digest,
           by: model
         },
         columns: {},
@@ -119,11 +118,10 @@ export const layer = Effect.gen(function* () {
         file: { path, digest }
       },
       threshold,
-      traits,
-      locations
+      traits
     }) {
-      const pins = Array.flatMap(traits, ({ file, content }) =>
-        content.prelude === undefined ? [[file.path, file.digest]] : []
+      const pins = Array.flatMap(traits, ({ pin, content }) =>
+        content.prelude === undefined ? [[pin.path, pin.digest]] : []
       )
       if (pins.length === 0) return () => undefined
       const rows = yield* db.query.assessments
@@ -132,24 +130,18 @@ export const layer = Effect.gen(function* () {
             path,
             fileDigest: digest,
             by: model,
-            RAW: (row) => sql`(${row.traitPath}, ${row.traitDigest}) IN ${pins}`
+            RAW: (row) => sql`(${row.traitPath}, ${row.criteriaDigest}) IN ${pins}`
           },
-          columns: { traitPath: true, traitDigest: true, complete: true },
+          columns: { traitPath: true, criteriaDigest: true, complete: true },
           with: { segments: { orderBy: { startLine: "asc", startColumn: "asc" } } }
         })
         .pipe(Database.attempt)
-      return ({ content, file }: ResolvedFile<Trait>) => {
+      return ({ content, pin }: ResolvedFile<Trait>) => {
         if (content.prelude !== undefined) return undefined
-        const row = Array.findFirst(rows, (row) => row.traitPath === file.path && row.traitDigest === file.digest)
+        const row = Array.findFirst(rows, (row) => row.traitPath === pin.path && row.criteriaDigest === pin.digest)
         if (Option.isNone(row)) return undefined
-        const saved = readSegments(row.value.segments, threshold)
-        if (saved === undefined) return undefined
-        if (locations === undefined) return { complete: row.value.complete, assessment: { segments: saved } }
-        const segments = Array.filter(saved, (segment) =>
-          Array.some(locations, (location) => PositionRange.equivalence(location, segment.location))
-        )
-        if (!Array.isArrayNonEmpty(segments)) return undefined
-        return { complete: row.value.complete && segments.length === locations.length, assessment: { segments } }
+        const segments = readSegments(row.value.segments, threshold)
+        return segments && { complete: row.value.complete, assessment: { segments } }
       }
     }),
     record: Effect.fn("AssessmentStore.record")(function* ({ model, file: { path, digest } }, updates) {
@@ -170,14 +162,14 @@ export const layer = Effect.gen(function* () {
           Effect.fnUntraced(function* ({ resolved, segments, complete }) {
             const [row] = yield* db
               .insert(T.assessments)
-              .values({ ...saved, traitPath: resolved.file.path, traitDigest: resolved.file.digest, complete })
+              .values({ ...saved, traitPath: resolved.pin.path, criteriaDigest: resolved.pin.digest, complete })
               .onConflictDoUpdate({
                 target: [
                   T.assessments.path,
                   T.assessments.traitPath,
                   T.assessments.model,
                   T.assessments.fileDigest,
-                  T.assessments.traitDigest
+                  T.assessments.criteriaDigest
                 ],
                 // A partial save never takes away what another process has already completed.
                 set: complete ? { complete } : { path }

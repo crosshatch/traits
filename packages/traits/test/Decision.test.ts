@@ -82,7 +82,7 @@ const criteria = { compliant: null, violation: null, "not-applicable": null }
 
 const trait = (path: string) => ({
   resolved: {
-    file: { path, digest: Digest.Digest.make(String.repeat("a", 64)) },
+    pin: { path, digest: Digest.Digest.make(String.repeat("a", 64)) },
     content: Trait.Trait.make({
       name: Trait.TraitName.make("same"),
       assertion: "Holds.",
