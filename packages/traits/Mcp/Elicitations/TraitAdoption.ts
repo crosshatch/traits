@@ -30,7 +30,6 @@ const describe = Effect.fn("TraitAdoption.describe")(function* (candidate: Trait
     Array.filter(
       [
         `Adopt the trait “${candidate.name}”?`,
-        candidate.meta && "Scope: trait definitions only",
         candidate.subject && `Applies to: ${candidate.subject}`,
         candidate.assertion === undefined ? `Guidance only: ${candidate.purpose}` : `Assertion: ${candidate.assertion}`,
         candidate.prelude && "Runs an agent before each check.",

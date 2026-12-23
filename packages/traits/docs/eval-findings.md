@@ -535,8 +535,7 @@ be discovered as a trait.
 - **A case is one more pair of content and trait.** It goes through the same
   segmenter, criteria and allowance as a file, and the trait's `path` and
   `content` filters see it. It is assessed against its own trait only. A
-  metatrait's case is trait text that sits at no discovered trait path, so the
-  restriction that `meta` places on targets has to be waived for cases.
+  metatrait's case needs a path that matches its trait file patterns.
 - **Results are saved in the existing tables.** An assessment is keyed by the
   digest of the case and the digest of the trait. An unchanged case under an
   unchanged trait asks nothing, and a reworded trait runs its own cases again.

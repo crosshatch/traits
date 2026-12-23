@@ -13,7 +13,6 @@ describe("trait variants", () => {
     const frontmatter: Trait.TraitFrontmatter = {
       name,
       ...criteria,
-      meta: true,
       path: [GlobPatterns.GlobPattern.make("*.ts")],
       content: [RegexPatterns.RegexPattern.make("callback")],
       prelude: "List callers."
@@ -34,15 +33,6 @@ describe("trait variants", () => {
     assert.deepEqual(Trait.TraitGuidance.make(proposal), { ...criteria, body })
     assert.deepEqual(Trait.TraitCriteria.make(proposal), { ...criteria, body })
     assert.deepEqual(Trait.TraitRevision.make(proposal), { trait: proposal.trait, ...wording, reason })
-  })
-
-  it("accepts only true or an omitted meta field", () => {
-    const valid = S.is(Trait.TraitFrontmatter)
-    const trait = { name: "example", purpose: "Example" }
-    assert.isTrue(valid(trait))
-    assert.isTrue(valid({ ...trait, meta: true }))
-    assert.isFalse(valid({ ...trait, meta: false }))
-    assert.isFalse(valid({ ...trait, meta: "true" }))
   })
 
   it("accepts an optional nonblank prelude string and rejects lists", () => {

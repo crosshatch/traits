@@ -155,7 +155,7 @@
       "type": "array",
       "allOf": [
         {
-          "description": "Project-relative globs that add trait files from locations such as ignored directories or Git submodules. Traits recognizes Markdown anywhere under the top-level traits/ directory, directly inside directories whose names end in traits, and in *.trait.md files anywhere. These globs do not add check targets."
+          "description": "Project-relative globs that add trait files from locations such as ignored directories or Git submodules. Traits recognizes Markdown directly inside directories whose names end in traits, and in *.trait.md files anywhere. These globs do not add check targets."
         }
       ],
       "items": {

@@ -3,31 +3,29 @@ import { Array, PathFilter, pipe, String } from "effect"
 import * as GitFiles from "../Git/GitFiles.ts"
 import type { WorkspaceDirectory, WorkspacePath } from "../schema/index.ts"
 
-const collectionPatterns = ["traits/**", "**/*traits"]
+const traitDirectoryPattern = "**/*traits"
 
-const collectionFilter = PathFilter.select(collectionPatterns, { dot: true })
+const traitDirectoryFilter = PathFilter.select([traitDirectoryPattern], { dot: true })
 
-const fileFilter = PathFilter.select(
-  [...Array.map(collectionPatterns, (pattern) => `${pattern}/*.md`), "**/*.trait.md"],
-  { dot: true }
-)
+const fileFilter = PathFilter.select([`${traitDirectoryPattern}/*.md`, "**/*.trait.md"], { dot: true })
 
-/** Whether a workspace-relative path is that of a file that holds a trait: Markdown under the top-level traits/ tree, directly inside *traits directories, or named *.trait.md anywhere. */
+/** Whether a workspace-relative path is that of a file that holds a trait: Markdown directly inside *traits directories, or named *.trait.md anywhere. */
 export const isFile = (path: WorkspacePath) => !PathFilter.excludes(fileFilter, path)
 
-/** Whether every Markdown file directly inside a workspace-relative directory holds a trait: the top-level traits/ tree or any *traits directory. */
-export const isCollection = (directory: WorkspaceDirectory) => !PathFilter.excludes(collectionFilter, directory)
+/** Whether every Markdown file directly inside a workspace-relative directory holds a trait: any directory whose name ends in traits. */
+export const isTraitDirectory = (directory: WorkspaceDirectory) => !PathFilter.excludes(traitDirectoryFilter, directory)
 
 /** The directories that already hold traits. Discovered paths use Git separators on every platform. */
-export const collections = (traitFiles: ReadonlyArray<WorkspacePath>): ReadonlyArray<WorkspaceDirectory> =>
+export const directoriesWithTraits = (traitFiles: ReadonlyArray<WorkspacePath>): ReadonlyArray<WorkspaceDirectory> =>
   pipe(traitFiles, Array.filter(String.includes("/")), Array.map(String.replace(/\/[^/]+$/u, "")), Array.dedupe)
 
-/** Only dedicated collections can be created. Never write into Git internals. */
+/** Only directories whose names end in traits can be created. Never write into Git internals. */
 export const accepts = ({
   directory,
-  collections
+  existingDirectories
 }: {
   readonly directory: WorkspaceDirectory
-  readonly collections: ReadonlyArray<WorkspaceDirectory>
+  readonly existingDirectories: ReadonlyArray<WorkspaceDirectory>
 }) =>
-  !GitFiles.isInternal(directory) && (directory === "." || collections.includes(directory) || isCollection(directory))
+  !GitFiles.isInternal(directory) &&
+  (directory === "." || existingDirectories.includes(directory) || isTraitDirectory(directory))

@@ -72,7 +72,7 @@ export const evolve = Effect.fn("Evolution.evolve")(
     )
     const first = originals[0]?.source.path
     const retained = Map.groupBy(originals, ({ name }) => name)
-    const collections = Trait.TraitLocation.collections(traitFiles)
+    const existingDirectories = Trait.TraitLocation.directoriesWithTraits(traitFiles)
     const destinations = new Set<WorkspacePath>()
     const replacements = yield* Effect.forEach(
       after,
@@ -91,7 +91,7 @@ export const evolve = Effect.fn("Evolution.evolve")(
         } else if (destination === ".") {
           file = `${name}.trait.md`
         } else {
-          if (!Trait.TraitLocation.accepts({ directory: destination, collections }))
+          if (!Trait.TraitLocation.accepts({ directory: destination, existingDirectories }))
             return yield* EvolutionError.make({
               reason: EvolutionErrorReason.cases.InvalidDirectory.make({ directory: destination })
             })
@@ -113,7 +113,7 @@ export const evolve = Effect.fn("Evolution.evolve")(
                 reason: EvolutionErrorReason.cases.IrregularDirectory.make({ directory: destination })
               })
           }
-          file = `${destination}/${name}${Trait.TraitLocation.isCollection(destination) ? ".md" : ".trait.md"}`
+          file = `${destination}/${name}${Trait.TraitLocation.isTraitDirectory(destination) ? ".md" : ".trait.md"}`
         }
         if (destinations.has(file))
           return yield* EvolutionError.make({

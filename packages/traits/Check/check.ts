@@ -31,7 +31,6 @@ export const check = Effect.gen(function* () {
   const counter = yield* TokenCounter
   const model = config.models.decision
   const traits = yield* traitResolver.traits
-  const traitPaths = new Set(Array.map(traits, ({ pin }) => pin.path))
   const assessable: Array<{
     readonly resolved: Input.ResolvedFile<Trait.Trait>
     readonly matchesPath: (path: WorkspacePath) => boolean
@@ -65,7 +64,7 @@ export const check = Effect.gen(function* () {
     const traitResults: Record<WorkspacePath, TraitResult.TraitResult> = {}
     const matched: typeof assessable = []
     for (const candidate of assessable) {
-      if ((candidate.resolved.content.meta !== true || traitPaths.has(path)) && candidate.matchesPath(path)) {
+      if (candidate.matchesPath(path)) {
         matched.push(candidate)
       } else {
         traitResults[candidate.resolved.pin.path] = excludedByPath

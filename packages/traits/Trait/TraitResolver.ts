@@ -84,7 +84,7 @@ const discovered = Effect.gen(function* () {
 /** The sorted paths of the trait files: those Git lists and those whitelist adds, apart from the excluded ones. */
 export const discover = discovered.pipe(Effect.provideServiceEffect(WorkspaceFiles.WorkspaceFiles, WorkspaceFiles.make))
 
-/** Resolves the traits written as Markdown files discovered in the repository or added by whitelist: Markdown under the top-level traits/ tree, directly inside *traits directories, or named *.trait.md anywhere. */
+/** Resolves the traits written as Markdown files discovered in the repository or added by whitelist: Markdown directly inside *traits directories, or named *.trait.md anywhere. */
 export const layerFromFs = Layer.effect(
   TraitResolver,
   Effect.gen(function* () {

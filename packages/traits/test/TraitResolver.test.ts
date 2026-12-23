@@ -34,7 +34,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitRes
       const resolved = yield* collect(root)
       assert.deepEqual(
         Array.map(resolved, ({ content }) => content.name),
-        Array.map(["b", "d", "c", "a", "f", "e"], (name) => Trait.TraitName.make(name))
+        Array.map(["b", "d", "c", "a"], (name) => Trait.TraitName.make(name))
       )
       const b = resolved.at(0)
       const a = resolved.at(3)

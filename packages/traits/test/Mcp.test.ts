@@ -649,8 +649,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.include(prompt, "minimal, self-contained")
       assert.include(prompt, "explicit limits")
       assert.include(prompt, "repository conventions")
-      assert.notInclude(prompt, "traits/project")
-      assert.notInclude(prompt, "traits/std")
+      assert.notInclude(prompt, "project.traits")
+      assert.notInclude(prompt, "std.traits")
       assert.include(prompt, "one fenced diff per comparison")
       assert.include(prompt, '"assertion"')
       const uncertain = yield* reflect("Maybe change this?")
@@ -733,7 +733,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
               {
                 name: "specific",
                 directory: "traits",
-                meta: true,
+                path: ["**/*traits/*.md", "**/*.trait.md"],
                 content: "Check this[.]",
                 assertion: "Give a specific example.",
                 purpose: "Make guidance actionable."
@@ -749,7 +749,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const inspected = yield* client.callTool({ name: "inspect", arguments: { trait: "traits/specific.md" } })
       const { snapshot } = yield* pipe(inspected.structuredContent, S.decodeUnknownEffect(Mcp.Inspect.InspectResult))
       assert.isDefined(snapshot)
-      assert.isTrue(snapshot.checkContext.traits[0]?.content.meta)
+      assert.deepEqual<unknown>(snapshot.checkContext.traits[0]?.content.path, ["**/*traits/*.md", "**/*.trait.md"])
       assert.deepEqual<unknown>(snapshot.excluded, [
         { path: "notes.md", trait: "traits/specific.md", by: "path" },
         { path: "traits/specific.md", trait: "traits/specific.md", by: "content" }
@@ -802,12 +802,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         name: "evolve",
         arguments: {
           evolution: {
-            after: [{ name: "example", directory: "traits/local", purpose: "Local." }],
+            after: [{ name: "example", directory: "local.traits", purpose: "Local." }],
             reason: "Add local guidance."
           }
         }
       })
-      const local = "traits/local/example.md"
+      const local = "local.traits/example.md"
       assert.deepEqual(created.structuredContent, { before: [], after: [local] })
       const replacement = { name: "example", purpose: "Revised." }
       const ambiguous = yield* client.callTool({
@@ -1049,11 +1049,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     Effect.gen(function* () {
       const { fs, path, root, client } = yield* setup()
       yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
-      yield* TempRepo.write({ root, file: "traits/std/style.md", content: "---\nname: style\npurpose: Style.\n---\n" })
-      const folder = path.join(root, "traits/project")
-      const candidate = { name: "accounting", purpose: "Preserve charges.", directory: "traits/project" }
+      yield* TempRepo.write({ root, file: "std.traits/style.md", content: "---\nname: style\npurpose: Style.\n---\n" })
+      const folder = path.join(root, "project.traits")
+      const candidate = { name: "accounting", purpose: "Preserve charges.", directory: "project.traits" }
       const reply = yield* JsonString.stringifyUnknownEffect([candidate])
-      const drafts = yield* derive("Preserve charges.", ["traits/std/style.md"]).pipe(
+      const drafts = yield* derive("Preserve charges.", ["std.traits/style.md"]).pipe(
         Effect.provideService(
           Agent,
           TestAgent.make(() => Effect.succeed(reply))
@@ -1062,7 +1062,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const proposal = yield* Mcp.TraitAdoption.propose(drafts).pipe(
         Effect.provide(
           formClient(({ message }) => {
-            assert.match(message, /Save in: traits\/project\/ \(create\)$/u)
+            assert.match(message, /Save in: project\.traits\/ \(create\)$/u)
             return Effect.succeed(
               McpSchema.ElicitAcceptResult.make({
                 action: "accept",
@@ -1078,14 +1078,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const evolution = proposal.status._tag === "Approved" ? proposal.status.evolutions[0] : undefined
       if (evolution === undefined) return assert.fail("Expected approval")
       const saved = yield* client.callTool({ name: "evolve", arguments: { evolution } })
-      assert.deepEqual(saved.structuredContent, { before: [], after: ["traits/project/accounting.md"] })
+      assert.deepEqual(saved.structuredContent, { before: [], after: ["project.traits/accounting.md"] })
       const next = yield* client.callTool({
         name: "evolve",
         arguments: {
           evolution: {
             after: [
-              { name: "billing", purpose: "Billing.", directory: "traits/project" },
-              { name: "general", purpose: "Portable.", directory: "traits/std" }
+              { name: "billing", purpose: "Billing.", directory: "project.traits" },
+              { name: "general", purpose: "Portable.", directory: "std.traits" }
             ],
             reason: "Add traits."
           }
@@ -1093,7 +1093,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       })
       assert.deepEqual(next.structuredContent, {
         before: [],
-        after: ["traits/project/billing.md", "traits/std/general.md"]
+        after: ["project.traits/billing.md", "std.traits/general.md"]
       })
     })
   )
@@ -1155,7 +1155,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
               { name: "global", purpose: "Shared.", directory: "traits" },
               { name: "local", path: "pkg/sub/**/*.ts", purpose: "Local.", directory: "pkg/local.traits" },
               { name: "nested", path: "pkg/sub/**/*.ts", purpose: "Nested.", directory: "pkg/sub/team.traits" },
-              { name: "short", meta: true, purpose: "Brief.", directory: "traits" }
+              { name: "short", purpose: "Brief.", directory: "traits" }
             ]
           }
         }

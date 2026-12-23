@@ -7,7 +7,7 @@
 [![discord](https://img.shields.io/badge/discord-join-6D5BD0?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/CSXCRUKjh9)
 
 Traits turns feedback into preferences your agent can use across tasks and
-sessions. For example, save this trait in `traits/std/direct-callbacks.md`.
+sessions. For example, save this trait in `std.traits/direct-callbacks.md`.
 
 ```markdown
 ---
@@ -24,15 +24,15 @@ Your agent proposes traits, asks you to approve each one, and checks its work
 against them through MCP. The files live in your project, so you can edit,
 review, and share them with your team.
 
-A **metatrait** checks trait definitions. Set `meta: true` in its frontmatter to
-restrict it to discovered trait files, including its own definition and other
-metatraits. Workspace selection and the trait's `path` and `content` filters
-still apply. Omit `meta` to keep the usual file scope.
+A **metatrait** checks trait definitions. Use its `path` filter to match trait
+files. The patterns below cover the standard discovery locations.
 
 ```markdown
 ---
 name: concise-comparisons
-meta: true
+path:
+  - "**/*traits/*.md"
+  - "**/*.trait.md"
 subject: Trait examples that contrast two versions of code.
 assertion:
   Show each comparison in one fenced diff with minimal unchanged context.
@@ -272,7 +272,7 @@ one-off edit does not establish a convention.
 ```json
 {
   "name": "document-type-aliases",
-  "directory": "traits/style",
+  "directory": "style.traits",
   "subject": "Domain comments on type aliases paired with a value of the same name.",
   "assertion": "Attach the comment as JSDoc above the type alias.",
   "purpose": "Show the domain explanation when readers hover over the type."
@@ -339,13 +339,12 @@ name you want to keep, specify a `directory` for each replacement with that
 name. Each output must have a distinct path.
 
 Choose a directory by inspecting related traits and the repository’s ownership
-and package conventions. Markdown is discovered anywhere under the top-level
-`traits/` tree, directly inside directories ending in `traits`, and as
-`*.trait.md` anywhere. Set `meta: true` for traits about trait definitions.
+and package conventions. Markdown is discovered directly inside
+directories ending in `traits`, and as `*.trait.md` anywhere.
 
 The agent proposes a destination before approval. When `before` is omitted, each
 `after` entry must include `directory`. Use a discovered directory, a dedicated
-collection such as `traits/style`, or `"."` to explicitly create
+collection such as `style.traits`, or `"."` to explicitly create
 `<name>.trait.md` at the repository root. Only `evolve` creates directories. The
 `path` filter selects check targets independently of placement.
 

@@ -21,12 +21,6 @@ const Directory = WorkspaceDirectory.annotateKey({
 const Definition = V.Struct({
   /** A descriptive kebab-case trait name starting with a letter, without a redundant trait- prefix. */
   name: TraitName.pipe(V.FieldOnly(["trait", "draft", "replacement", "frontmatter"])),
-  /** Restrict this metatrait to trait definitions. */
-  meta: S.Literal(true)
-    .annotateKey({
-      description: "True for metatraits that check trait definitions. Absent for ordinary traits."
-    })
-    .pipe(S.optionalKey, V.FieldOnly(["trait", "draft", "replacement", "frontmatter"])),
   /** Glob patterns for the files the trait applies to, relative to the workspace root. */
   path: GlobPatterns.GlobPatterns.annotateKey({
     description: "Glob patterns for the files the trait applies to, relative to the workspace root."
@@ -84,8 +78,7 @@ export const TraitReplacement = V.extract(Definition, "replacement")
 
 export type TraitFrontmatter = typeof TraitFrontmatter.Type
 export const TraitFrontmatter = V.extract(Definition, "frontmatter").annotate({
-  description:
-    "The trait's name and purpose, with optional metatrait scope, file filters, subject, assertion, and prelude."
+  description: "The trait's name and purpose, with optional file filters, subject, assertion, and prelude."
 })
 
 export type TraitGuidance = typeof TraitGuidance.Type
