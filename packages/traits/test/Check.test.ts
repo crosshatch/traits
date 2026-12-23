@@ -21,7 +21,6 @@ import { Agent, AgentError, AgentErrorReason } from "../Agent/index.ts"
 import { AllowanceError, AllowanceErrorReason, AllowanceStore } from "../Allowance/index.ts"
 import * as Assessment from "../Assessment/index.ts"
 import * as Check from "../Check/index.ts"
-import * as SegmentResult from "../CheckResult/SegmentResult.ts"
 import { DatabaseError, DatabaseErrorReason } from "../Database/index.ts"
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
 import { Input, InputResolver } from "../Input/index.ts"
@@ -1142,7 +1141,7 @@ describe("segment results", () => {
       }
       assert.deepEqual<unknown>(violated, Result.succeed(violation))
       assert.deepEqual<unknown>(inapplicable, Result.succeed(absent))
-      assert.deepEqual<unknown>(unreadable, SegmentResult.invalid)
+      assert.deepEqual<unknown>(unreadable, Check.SegmentResult.invalid)
       const assessment = yield* pipe({ segments: [violation, absent] }, S.decodeEffect(Assessment.Assessment))
       const partial = yield* pipe({ segments: [violation] }, S.decodeEffect(Assessment.Assessment))
       assert.deepEqual<unknown>(
@@ -1150,7 +1149,7 @@ describe("segment results", () => {
         Check.TraitResult.cases.Assessed.make({ assessment })
       )
       assert.deepEqual<unknown>(
-        Check.fromSegmentResults([violated, SegmentResult.allowanceExhausted, unreadable]),
+        Check.fromSegmentResults([violated, Check.SegmentResult.allowanceExhausted, unreadable]),
         Check.TraitResult.cases.Incomplete.make({
           reason: Assessment.IncompleteAssessmentReason.IncompleteAssessmentReason.cases.AllowanceExhausted.make({}),
           partial

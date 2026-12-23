@@ -2,10 +2,6 @@ import { Array, Effect, Function, Option, Predicate, Record, Ref, Result, Stream
 
 import { type Assessment, IncompleteAssessmentReason } from "../Assessment/index.ts"
 import * as AssessmentStore from "../AssessmentStore.ts"
-import type { CheckResult } from "../CheckResult/CheckResult.ts"
-import type { FileResult } from "../CheckResult/FileResult.ts"
-import type { SegmentResult } from "../CheckResult/SegmentResult.ts"
-import * as TraitResult from "../CheckResult/TraitResult.ts"
 import type { DecisionModelError } from "../Decision/DecisionModelError.ts"
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
 import * as Input from "../Input/index.ts"
@@ -19,6 +15,10 @@ import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import { chunksByWeight } from "../util/chunksByWeight.ts"
 import { checkPack } from "./checkPack.ts"
 import { CheckProgress } from "./CheckProgress.ts"
+import type { CheckResult } from "./CheckResult/CheckResult.ts"
+import type { FileResult } from "./CheckResult/FileResult.ts"
+import type { SegmentResult } from "./CheckResult/SegmentResult.ts"
+import * as TraitResult from "./CheckResult/TraitResult.ts"
 import * as PreparedTrait from "./PreparedTrait.ts"
 
 export const check = Effect.gen(function* () {

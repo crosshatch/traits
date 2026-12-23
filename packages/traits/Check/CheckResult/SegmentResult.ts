@@ -1,6 +1,6 @@
 import { Result } from "effect"
 
-import { IncompleteAssessmentReason, type SegmentAssessment } from "../Assessment/index.ts"
+import { IncompleteAssessmentReason, type SegmentAssessment } from "../../Assessment/index.ts"
 /** How one trait fared against one segment: the model's assessment, or why there is none. */
 export type SegmentResult = Result.Result<SegmentAssessment, IncompleteAssessmentReason.IncompleteAssessmentReason>
 

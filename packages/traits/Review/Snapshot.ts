@@ -1,25 +1,24 @@
 import { Array, Record, Schema as S } from "effect"
 
-import { type CheckResult, CheckContext } from "../CheckResult/CheckResult.ts"
-import { TraitResult } from "../CheckResult/TraitResult.ts"
+import * as Check from "../Check/index.ts"
 import { type Report, ReportResults } from "../Report/index.ts"
 import { FilePin, PositionRange, WorkspacePath } from "../schema/index.ts"
 
 const Exclusion = S.Struct({
   path: WorkspacePath,
   trait: WorkspacePath,
-  by: TraitResult.cases.Excluded.fields.by
+  by: Check.TraitResult.cases.Excluded.fields.by
 })
 
 export type Snapshot = typeof Snapshot.Type
 export const Snapshot = S.Struct({
-  checkContext: CheckContext,
+  checkContext: Check.CheckContext,
   files: S.Array(FilePin.FilePin),
   report: ReportResults,
   excluded: S.Array(Exclusion)
 })
 
-export const fromCheckResult = (checkResult: CheckResult, report: Report | undefined): Snapshot => {
+export const fromCheckResult = (checkResult: Check.CheckResult, report: Report | undefined): Snapshot => {
   const files: Array<FilePin.FilePin> = []
   const excluded: Array<typeof Exclusion.Type> = []
   for (const [path, file] of Record.toEntries(checkResult.files)) {
@@ -30,7 +29,7 @@ export const fromCheckResult = (checkResult: CheckResult, report: Report | undef
     }
   }
   return {
-    checkContext: CheckContext.make(checkResult),
+    checkContext: Check.CheckContext.make(checkResult),
     files,
     report: { findings: report?.findings ?? [], incomplete: report?.incomplete ?? [] },
     excluded

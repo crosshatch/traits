@@ -4,7 +4,7 @@ import { AiError, DecisionModel } from "effect/ai"
 import { CliError } from "effect/cli"
 
 import * as Allowance from "../Allowance/index.ts"
-import { CheckResult } from "../CheckResult/CheckResult.ts"
+import * as Check from "../Check/index.ts"
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
@@ -41,7 +41,7 @@ const findings = Effect.fnUntraced(function* (count: number) {
       ],
       files: { "file.ts": file, "another.ts": file }
     },
-    S.decodeUnknownEffect(CheckResult)
+    S.decodeUnknownEffect(Check.CheckResult)
   )
   const report = yield* Report.make(checkResult).pipe(Effect.provide(Report.FindingIdGenerator.layer))
   assert.isDefined(report)

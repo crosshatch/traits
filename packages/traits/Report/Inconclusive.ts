@@ -1,8 +1,7 @@
 import { Array, Record, Schema as S } from "effect"
 
 import { SegmentScores, verdict } from "../Assessment/index.ts"
-import type { CheckResult } from "../CheckResult/CheckResult.ts"
-import * as TraitResult from "../CheckResult/TraitResult.ts"
+import * as Check from "../Check/index.ts"
 import { PositionRange, Threshold, WorkspacePath } from "../schema/index.ts"
 import { Trait } from "../Trait/index.ts"
 import type { Report } from "./Report.ts"
@@ -59,13 +58,13 @@ export const inconclusive = (report: Report): Readonly<Record<WorkspacePath, Inc
 }
 
 /** Count how a later check settled the segments that were inconclusive before. */
-export const settled = (groups: Readonly<Record<WorkspacePath, Inconclusive>>, checkResult: CheckResult) => {
+export const settled = (groups: Readonly<Record<WorkspacePath, Inconclusive>>, checkResult: Check.CheckResult) => {
   let resolved = 0
   let violations = 0
   let unverified = 0
   for (const [traitPath, group] of Record.toEntries(groups)) {
     for (const { path, location } of group.segments) {
-      const assessment = TraitResult.assessment(checkResult.files[path]?.traits[traitPath])
+      const assessment = Check.assessment(checkResult.files[path]?.traits[traitPath])
       const segment = Array.findFirst(assessment?.segments ?? [], (item) =>
         PositionRange.equals(location, item.location)
       )

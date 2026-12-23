@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Array, Effect, Exit, pipe, Schema as S, String } from "effect"
 
 import { IncompleteAssessmentReason, SegmentAssessment } from "../Assessment/index.ts"
-import { CheckResult } from "../CheckResult/CheckResult.ts"
+import * as Check from "../Check/index.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
 import { Threshold, Reason } from "../schema/index.ts"
@@ -74,7 +74,7 @@ describe("reporting", () => {
     Effect.gen(function* () {
       const traits = [other, { ...example, content: { ...other.content, purpose: "Another trait." } }]
       const assessed = { _tag: "Assessed", assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] } } as const
-      const run = yield* S.decodeEffect(CheckResult)({
+      const run = yield* S.decodeEffect(Check.CheckResult)({
         model: "openai/example",
         threshold: Threshold.standard,
         traits,
@@ -95,7 +95,7 @@ describe("reporting", () => {
 
   it.effect("keeps every verdict while limiting review to open violations", () =>
     Effect.gen(function* () {
-      const run = yield* S.decodeEffect(CheckResult)({
+      const run = yield* S.decodeEffect(Check.CheckResult)({
         model: "openai/example",
         threshold: Threshold.standard,
         traits: [example, other],
@@ -241,7 +241,7 @@ describe("reporting", () => {
             }
           }
         },
-        S.decodeEffect(CheckResult)
+        S.decodeEffect(Check.CheckResult)
       )
       const report = yield* Report.make(run).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(report)
@@ -306,7 +306,7 @@ describe("reporting", () => {
             }
           }
         },
-        S.decodeEffect(CheckResult)
+        S.decodeEffect(Check.CheckResult)
       )
       const report = yield* Report.make(run).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(report)
@@ -348,7 +348,7 @@ describe("reporting", () => {
             }
           }
         },
-        S.decodeEffect(CheckResult)
+        S.decodeEffect(Check.CheckResult)
       )
       const report = yield* Report.make(run).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(report)
@@ -441,7 +441,7 @@ describe("reporting", () => {
             }
           }
         },
-        S.decodeEffect(CheckResult)
+        S.decodeEffect(Check.CheckResult)
       )
       const report = yield* Report.make(run).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(report)

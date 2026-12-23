@@ -1,8 +1,8 @@
 import { Effect, pipe, Result, Schema as S } from "effect"
 
 import { IncompleteAssessmentReason, scoresFromProbabilities, SegmentScores } from "../../Assessment/index.ts"
-import type { SegmentResult } from "../../CheckResult/SegmentResult.ts"
 import * as Segment from "../../Segmentation/Segment.ts"
+import type { SegmentResult } from "../CheckResult/SegmentResult.ts"
 import type * as ComplianceDecision from "./ComplianceDecision.ts"
 
 /** Reads the model's answer about a segment, or why it has none. Keep both scores whenever conditional adherence is defined. */

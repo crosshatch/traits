@@ -24,7 +24,7 @@ import { Digest as CryptoDigest } from "effect/crypto"
 
 import * as Agent from "../Agent/index.ts"
 import { IncompleteAssessmentReason } from "../Assessment/index.ts"
-import { CheckResult } from "../CheckResult/CheckResult.ts"
+import * as Check from "../Check/index.ts"
 import * as After from "../Cli/commands/check/After.ts"
 import { check } from "../Cli/commands/check/check.ts"
 import { fixInconclusives } from "../Cli/commands/check/fixInconclusives.ts"
@@ -68,7 +68,7 @@ const snapshot = pipe(
     ],
     files: { "file.ts": assessed, "a.ts": assessed, "b.ts": assessed }
   },
-  S.decodeUnknownEffect(CheckResult)
+  S.decodeUnknownEffect(Check.CheckResult)
 )
 
 const afterServices = Layer.mergeAll(
@@ -266,7 +266,7 @@ describe("check --after", () => {
             "b.ts": assessed
           }
         },
-        S.decodeUnknownEffect(CheckResult)
+        S.decodeUnknownEffect(Check.CheckResult)
       )
       const findings = yield* Report.make(mixed).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(findings)

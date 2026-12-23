@@ -34,7 +34,7 @@ import {
 } from "../Allowance/index.ts"
 import { IncompleteAssessmentReason } from "../Assessment/index.ts"
 import * as AssessmentStore from "../AssessmentStore.ts"
-import { CheckResult } from "../CheckResult/CheckResult.ts"
+import * as Check from "../Check/index.ts"
 import * as Database from "../Database/index.ts"
 import { derive, InvalidProposalError, Journal, Lineage, TraitDrafts } from "../Evolution/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
@@ -1814,7 +1814,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
             }
           }
         },
-        S.decodeEffect(CheckResult)
+        S.decodeEffect(Check.CheckResult)
       )
       const first = (yield* findings.publish(checkResult))?.findings[0]?.verdict
       assert(first?._tag === "Violation")

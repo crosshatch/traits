@@ -1,6 +1,6 @@
 import { Record, Schema as S } from "effect"
 
-import { Digest, WorkspacePath } from "../schema/index.ts"
+import { Digest, WorkspacePath } from "../../schema/index.ts"
 import { TraitResult } from "./TraitResult.ts"
 
 export type FileResult = typeof FileResult.Type

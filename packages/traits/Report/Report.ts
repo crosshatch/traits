@@ -7,8 +7,7 @@ import {
   type SegmentScores,
   verdict
 } from "../Assessment/index.ts"
-import { dismissible, type CheckResult } from "../CheckResult/CheckResult.ts"
-import * as TraitResult from "../CheckResult/TraitResult.ts"
+import * as Check from "../Check/index.ts"
 import { PositionRange, WorkspacePath } from "../schema/index.ts"
 import { TraitGuidance } from "../Trait/index.ts"
 import * as Format from "../util/Format.ts"
@@ -42,7 +41,7 @@ export const make = Effect.fnUntraced(function* ({
   threshold,
   traits,
   files: results
-}: CheckResult): Effect.fn.Return<Report | undefined, never, FindingIdGenerator> {
+}: Check.CheckResult): Effect.fn.Return<Report | undefined, never, FindingIdGenerator> {
   const nextId = yield* FindingIdGenerator
   const findings: Array<Finding.Finding> = []
   const incomplete: Array<Report["incomplete"][number]> = []
@@ -58,11 +57,11 @@ export const make = Effect.fnUntraced(function* ({
       if (outcome._tag === "Incomplete") {
         incomplete.push({ path, trait, reason: outcome.reason })
       }
-      const assessment = TraitResult.assessment(outcome)
+      const assessment = Check.assessment(outcome)
       if (assessment === undefined) {
         continue
       }
-      const dismissible = TraitResult.isDismissible(outcome, content)
+      const dismissible = Check.isDismissible(outcome, content)
       for (const segment of assessment.segments) {
         const { location, scores } = segment
         const result = verdict(threshold, segment)
@@ -108,12 +107,12 @@ export const indexFindings = <const A = never>({
   ineligible
 }: {
   readonly report: Report | undefined
-  readonly checkResult: CheckResult
+  readonly checkResult: Check.CheckResult
   readonly ineligible?: A
 }) => {
   const byId = new Map<FindingId, PinnedAssessment<Violation> | A>()
   if (report === undefined) return byId
-  const eligible = dismissible(checkResult)
+  const eligible = Check.dismissible(checkResult)
   for (const { path, violation } of Finding.violations(report)) {
     const target = eligible(path, violation.trait)
     if (target !== undefined) byId.set(violation.id, { ...target, value: violation })

@@ -1,7 +1,7 @@
 import { Array, Match, Schema as S } from "effect"
 
-import { Assessment, IncompleteAssessmentReason } from "../Assessment/index.ts"
-import type { Trait } from "../Trait/index.ts"
+import { Assessment, IncompleteAssessmentReason } from "../../Assessment/index.ts"
+import type { Trait } from "../../Trait/index.ts"
 import type { SegmentResult } from "./SegmentResult.ts"
 
 /** The outcome of checking one trait against one file. */

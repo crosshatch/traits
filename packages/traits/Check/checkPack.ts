@@ -1,8 +1,8 @@
 import { Array, Effect, Option, Ref, Stream } from "effect"
 
-import * as SegmentResult from "../CheckResult/SegmentResult.ts"
 import type { DecisionModelError } from "../Decision/DecisionModelError.ts"
 import { CheckProgress } from "./CheckProgress.ts"
+import * as SegmentResult from "./CheckResult/SegmentResult.ts"
 import * as Compliance from "./Compliance/decideCompliance.ts"
 import { segmentResultFromOutcome } from "./Compliance/segmentResultFromOutcome.ts"
 
