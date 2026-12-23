@@ -1,29 +1,20 @@
-import { Array, Match, Record, Result, Schema as S, Stream } from "effect"
+import { Array, Effect, Record, Stream } from "effect"
 
-import { IncompleteAssessmentReason } from "../../Assessment/index.ts"
-import * as Batches from "../../Decision/Batches.ts"
-import { PositionRange, WorkspacePath } from "../../schema/index.ts"
 import * as Segment from "../../Segmentation/Segment.ts"
 import { trackPack } from "../CheckProgress.ts"
 import type { PreparedTrait } from "../PreparedTrait.ts"
+import { classify } from "./classify.ts"
 import * as ComplianceDecision from "./ComplianceDecision.ts"
+import type { EvidenceTarget } from "./EvidenceRouting.ts"
+import { routeEvidence } from "./routeEvidence.ts"
 
 export interface Question {
   readonly segments: Array.NonEmptyReadonlyArray<Segment.Segment>
   readonly traits: Array.NonEmptyReadonlyArray<PreparedTrait>
 }
 
-const Source = S.Struct({
-  id: S.Int,
-  path: WorkspacePath,
-  /** Omitted when the excerpt is the whole file. */
-  location: PositionRange.PositionRange.pipe(S.optionalKey),
-  text: S.String
-})
-
 /** Share source text across questions and emit each request's answers as it returns, placed by segment and trait. */
 export const decideCompliance = (pack: Question) => {
-  const unanswered = IncompleteAssessmentReason.IncompleteAssessmentReason.cases.InvalidModelResponse.make({})
   const sources = Array.map(pack.segments, (segment, id) => {
     const location = Segment.location(segment)
     return {
@@ -33,42 +24,29 @@ export const decideCompliance = (pack: Question) => {
       text: Segment.content(segment)
     }
   })
-  const questions = new Map<string, { readonly segment: number; readonly trait: WorkspacePath }>(
-    Array.flatMap(sources, ({ id }) =>
-      Array.map(
-        pack.traits,
-        ({ resolved }, index) => [ComplianceDecision.key(id, index), { segment: id, trait: resolved.pin.path }] as const
-      )
-    )
-  )
-  return Batches.stream({
-    input: S.Struct({ sources: S.NonEmptyArray(Source) }),
-    value: { sources },
-    decisions: Record.fromEntries(
-      Array.flatMap(sources, ({ id }) =>
-        Array.map(
-          pack.traits,
-          (prepared, index) => [ComplianceDecision.key(id, index), ComplianceDecision.make(prepared, id)] as const
-        )
-      )
-    )
-  }).pipe(
-    Stream.map((batch) => ({
-      outcomes: Result.match(batch, {
-        onSuccess: Record.map(Result.mapError(() => unanswered)),
-        onFailure: ({ questions: names, error }) => {
-          const reason = Match.valueTags(error, {
-            AiError: ({ reason }) => IncompleteAssessmentReason.fromAiReason(reason),
-            DecisionSpendError: () => unanswered
-          })
-          return Record.fromIterableWith(names, (name) => [name, Result.fail(reason)])
-        }
-      })
-    })),
+  const targets = new Map<string, EvidenceTarget>()
+  for (const [id, segment] of pack.segments.entries()) {
+    for (const [index, prepared] of pack.traits.entries()) {
+      targets.set(ComplianceDecision.key(id, index), { id, segment, prepared })
+    }
+  }
+  const input = { sources }
+  const decisions = Record.fromIterableWith(targets, ([name, { prepared, id }]) => [
+    name,
+    ComplianceDecision.make(prepared, id)
+  ])
+  return classify(input, decisions).pipe(
+    Stream.mapEffect((initial) =>
+      routeEvidence(input, targets, initial).pipe(Effect.map((outcomes) => ({ outcomes })))
+    ),
     trackPack(pack),
     Stream.map(({ outcomes }) =>
       Array.flatMap(Record.toEntries(outcomes), ([name, outcome]: [string, ComplianceDecision.ComplianceOutcome]) =>
-        Array.map(Array.fromNullishOr(questions.get(name)), (question) => ({ ...question, outcome }))
+        Array.map(Array.fromNullishOr(targets.get(name)), ({ id, prepared }) => ({
+          segment: id,
+          trait: prepared.resolved.pin.path,
+          outcome
+        }))
       )
     ),
     Stream.withSpan("Check.decideCompliance")

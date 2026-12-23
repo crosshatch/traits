@@ -1,0 +1,43 @@
+import { Cache, Effect, Option } from "effect"
+
+import { AssessmentStore } from "../AssessmentStore.ts"
+import { InputResolver } from "../Input/index.ts"
+import * as Replay from "../Retrieval/Replay.ts"
+import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
+import { check } from "./check.ts"
+import { type EvidencePolicy, EvidenceRouting } from "./Compliance/EvidenceRouting.ts"
+
+/** Experimental pass. Read each selected file at most once, sharing its contents between segmentation and retrieval. */
+export const checkWithRetrieval = Effect.fn("Check.checkWithRetrieval")(function* (policy: EvidencePolicy) {
+  const resolver = yield* InputResolver
+  const { concurrency } = yield* CurrentTraitsConfig
+  const paths = yield* resolver.paths
+  const inputs = yield* Cache.make({ capacity: Math.max(1, paths.length), lookup: resolver.read })
+  const read = (path: string) => Cache.get(inputs, path)
+  const replay = yield* Effect.cached(
+    Effect.gen(function* () {
+      const files = yield* Effect.forEach(
+        paths,
+        Effect.fnUntraced(function* (path) {
+          const input = yield* Effect.option(read(path))
+          return [path, Option.getOrUndefined(input)?.content] as const
+        }),
+        { concurrency }
+      )
+      return yield* Replay.make(new Map(files), policy.limits)
+    })
+  )
+  return yield* check.pipe(
+    // The current store cannot validate external evidence. Keep this pass isolated until replay is persisted.
+    Effect.provideService(AssessmentStore, {
+      lookup: () => Effect.succeed(() => undefined),
+      record: () => Effect.void,
+      dismiss: () => Effect.succeed([])
+    }),
+    Effect.provideService(EvidenceRouting, {
+      required: policy.required,
+      replay: (plan) => Effect.flatMap(replay, (run) => run(plan))
+    }),
+    Effect.provideService(InputResolver, { paths: Effect.succeed(paths), read })
+  )
+})

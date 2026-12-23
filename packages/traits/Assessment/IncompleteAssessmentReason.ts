@@ -11,6 +11,8 @@ export const IncompleteAssessmentReason = S.TaggedUnion({
   ModelUnavailable: {},
   ModelTimeout: {},
   InvalidModelResponse: {},
+  AmbiguousTrait: {},
+  EvidenceUnavailable: { reason: S.Literals(["Unsupported", "Unresolved", "Truncated"]) },
   PreludeFailed: { reason: PreludeFailureReason.PreludeFailureReason },
   RateLimitError: { retryAfterSeconds: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.optionalKey) },
   NetworkError: {},
@@ -60,6 +62,13 @@ export const render = (reason: IncompleteAssessmentReason): string =>
       ModelTimeout: () => "The decision model timed out.",
       StructuredOutputError: () => "The decision model's output did not match the requested schema.",
       InvalidOutputError: () => "The decision model returned unusable output.",
+      AmbiguousTrait: () => "The trait wording is ambiguous even with additional evidence.",
+      EvidenceUnavailable: ({ reason }) =>
+        ({
+          Unsupported: "The available retrieval strategies cannot establish the required fact.",
+          Unresolved: "The required workspace evidence could not be resolved.",
+          Truncated: "The required workspace evidence exceeded a retrieval limit."
+        })[reason],
       PreludeFailed: ({ reason }) =>
         `The agent could not complete the trait prelude. ${PreludeFailureReason.render(reason)}`
     })
