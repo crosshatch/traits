@@ -21,9 +21,9 @@ import { AllowanceChangedError } from "./AllowanceChangedError.ts"
 import { AllowanceError } from "./AllowanceError.ts"
 import { AllowanceWindow } from "./AllowanceWindow.ts"
 import * as Balance from "./Balance.ts"
-import { watchChanges } from "./changes.ts"
 import * as DecisionSpend from "./DecisionSpend.ts"
 import type { UnpricedPolicy } from "./UnpricedPolicy.ts"
+import { watchChanges } from "./watchChanges.ts"
 
 const invalidData = (issue: SchemaIssue.Issue) =>
   Database.DatabaseError.make({

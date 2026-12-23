@@ -13,10 +13,10 @@ const fileFilter = PathFilter.select(
 )
 
 /** Whether a workspace-relative path is that of a file that holds a trait: Markdown under the top-level traits/ tree, directly inside *traits directories, or named *.trait.md anywhere. */
-export const isFile = (path: string) => !PathFilter.excludes(fileFilter, path)
+export const isFile = (path: WorkspacePath) => !PathFilter.excludes(fileFilter, path)
 
 /** Whether every Markdown file directly inside a workspace-relative directory holds a trait: the top-level traits/ tree or any *traits directory. */
-export const isCollection = (directory: string) => !PathFilter.excludes(collectionFilter, directory)
+export const isCollection = (directory: WorkspaceDirectory) => !PathFilter.excludes(collectionFilter, directory)
 
 /** The directories that already hold traits. Discovered paths use Git separators on every platform. */
 export const collections = (traitFiles: ReadonlyArray<WorkspacePath>): ReadonlyArray<WorkspaceDirectory> =>

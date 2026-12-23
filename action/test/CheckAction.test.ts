@@ -69,10 +69,11 @@ layer(NodeServices.layer)("the GitHub Action's check script", (it) => {
           assert.sameMembers(databaseFiles(left), databaseFiles(before))
           const restoredConfig = yield* fs.readFileString(path.join(repo, "traits.json"))
           assert.strictEqual(restoredConfig, config)
+          const reported = yield* fs.readFileString(output)
           return {
             exitCode,
             requests: Array.filter(String.split(stderr, "\n"), String.includes(OfflineProvider.marker)).length,
-            reported: yield* fs.readFileString(output)
+            reported
           }
         }, Effect.scoped)
 
@@ -82,13 +83,16 @@ layer(NodeServices.layer)("the GitHub Action's check script", (it) => {
         assert.sameMembers(cached, ["traits.sqlite"])
         const counts = yield* Effect.gen(function* () {
           const db = yield* Database.Database
-          return [
-            yield* db.$count(T.assessments),
-            yield* db.$count(T.segments),
-            yield* db.$count(T.locks),
-            yield* db.$count(T.allowances),
-            yield* db.$count(T.usage)
-          ]
+          return yield* Effect.all(
+            [
+              db.$count(T.assessments),
+              db.$count(T.segments),
+              db.$count(T.locks),
+              db.$count(T.allowances),
+              db.$count(T.usage)
+            ],
+            { concurrency: 1 }
+          )
         }).pipe(Effect.provide(TestDatabase.layerAt(cache)))
         assert.deepEqual(counts, [1, 1, 0, 0, 0])
 

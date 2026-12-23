@@ -3,13 +3,16 @@ import { McpSchema } from "effect/ai"
 
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 
+/** An answer the user may pick, with what the agent does next when they pick it. */
+type PromptOption = typeof PromptOption.Type
+const PromptOption = S.Struct({ label: S.String, next: S.String })
+
 /** A question for the agent to relay when the client cannot show a native form. */
+export type Prompt = typeof Prompt.Type
 export const Prompt = S.Struct({
   question: S.String,
-  options: S.Array(S.Struct({ label: S.String, next: S.String }))
+  options: S.Array(PromptOption)
 })
-
-export type Prompt = typeof Prompt.Type
 
 /** A single block for callers whose tool results carry instructions only. */
 export const text = ({ prompt, instructions }: { readonly prompt: Prompt; readonly instructions: string }) =>
@@ -26,7 +29,7 @@ export const make = Effect.fn("Elicitation.make")(function* <
 }: {
   readonly message: string
   readonly schema: Form
-  readonly options?: Prompt["options"]
+  readonly options?: ReadonlyArray<PromptOption>
   readonly instructions?: string
 }) {
   const delegate = {

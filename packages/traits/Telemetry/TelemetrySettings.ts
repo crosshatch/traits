@@ -29,10 +29,9 @@ export const update = Effect.fn("TelemetrySettings.update")(function* (
   const content = yield* fs
     .readFileString(telemetrySettingsPath)
     .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined))
-  const settings =
-    content === undefined
-      ? { id: yield* uuidV4(), enabled: true }
-      : yield* pipe(content, JsonString.decode(TelemetrySettings))
+  const settings = yield* content === undefined
+    ? Effect.map(uuidV4(), (id) => ({ id, enabled: true }))
+    : pipe(content, JsonString.decode(TelemetrySettings))
   const next = f(settings)
   yield* pipe(next, JsonString.encode(TelemetrySettings), Effect.flatMap(AtomicFile.write(telemetrySettingsPath)))
   return next
