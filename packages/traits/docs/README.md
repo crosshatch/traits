@@ -132,10 +132,11 @@ tree's decisions, so unchanged files are not asked about again. After that, each
 worktree keeps its own decisions.
 
 Traits identifies the checked file by workspace path and content digest. It
-identifies the trait by workspace path and by a digest of its subject, assertion
-and purpose, which are all the decision model judges by. Moving a trait or
-rewording any of the three invalidates reuse. Editing its body, name or filters
-does not.
+identifies the trait by workspace path and by a digest of its subject,
+assertion, purpose and optional Markdown body. The decision model sees all four,
+including examples in the body. Moving a trait or editing any of those fields
+invalidates reuse. Changes to the name or filters alone preserve saved
+decisions.
 
 Add `/traits.sqlite` and `/traits.sqlite-*` to `.gitignore`. SQLite can create a
 temporary rollback journal during writes and removes it on commit.
@@ -215,9 +216,9 @@ configuration on exit, removes the database it created and never commits
 changes.
 
 Unchanged files and traits reuse their decisions, including violations. Changes
-to the file, to the trait's subject, assertion or purpose, or to the decision
-model invalidate affected decisions. Incomplete checks and traits with preludes
-run again. The `state-restored` output reports a cache restore, even if
+to the file, to the trait's subject, assertion, purpose or body, or to the
+decision model invalidate affected decisions. Incomplete checks and traits with
+preludes run again. The `state-restored` output reports a cache restore, even if
 individual decisions need refreshing.
 
 GitHub's

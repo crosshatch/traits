@@ -14,7 +14,7 @@ export const assessments = sqliteTable(
       .notNull()
       .references(() => models.id, { onDelete: "cascade" }),
     fileDigest: text().notNull(),
-    /** Identifies the trait's subject, assertion and purpose, which are all the model judges by. */
+    /** Identifies the trait's subject, assertion, purpose and optional body. */
     criteriaDigest: text().notNull(),
     /** Whether every segment of the file has been saved. */
     complete: integer({ mode: "boolean" }).notNull()

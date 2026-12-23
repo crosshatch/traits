@@ -58,14 +58,17 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         ])
         const saved = yield* store.lookup({ target, threshold: Threshold.defaultThreshold, traits: [example] })
         assert.deepEqual(saved(example), { assessment: fail, complete: true })
-        const illustrated = yield* resolve({ body: "Examples.", path: ["src/**"] })
-        assert.deepEqual(illustrated.pin, example.pin)
+        const filtered = yield* resolve({ path: ["src/**"] })
+        assert.deepEqual(filtered.pin, example.pin)
+        const illustrated = yield* resolve({ body: "Examples." })
+        assert.notDeepEqual(illustrated.pin, example.pin)
         const sameCriteria = yield* store.lookup({
           target,
           threshold: Threshold.defaultThreshold,
-          traits: [illustrated]
+          traits: [filtered, illustrated]
         })
-        assert.deepEqual(sameCriteria(illustrated), { assessment: fail, complete: true })
+        assert.deepEqual(sameCriteria(filtered), { assessment: fail, complete: true })
+        assert.isUndefined(sameCriteria(illustrated))
         const changedFile = yield* store.lookup({
           target: { ...target, file: { path, digest: changed } },
           threshold: Threshold.defaultThreshold,

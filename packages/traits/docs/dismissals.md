@@ -252,8 +252,8 @@ after confirming that nothing in its location, or in the whole file when it has
 no location, violates the trait.
 
 A dismissal applies only while the checked file matches its original path and
-contents, the trait keeps its path, subject, assertion and purpose, and the
-decision model stays the same. Editing a trait's body, name or filters keeps its
+contents, the trait keeps its path, subject, assertion, purpose and body, and
+the decision model stays the same. Editing a trait's name or filters keeps its
 dismissals. Traits stores the configured `provider/model` string with each saved
 decision. Changing either part stops every saved decision from applying,
 including dismissals. A change behind the same provider alias goes undetected.

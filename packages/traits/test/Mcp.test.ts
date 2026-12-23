@@ -1982,7 +1982,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual(reworded.structuredContent, stale)
       yield* fs.writeFileString(file, `${content}\nExamples.\n`)
       const illustrated = yield* dismiss()
-      assert.deepEqual(illustrated.structuredContent, { accepted: [1], rejected: [] })
+      assert.deepEqual(illustrated.structuredContent, stale)
+      yield* fs.writeFileString(file, String.replace(content, "name: example", "name: renamed"))
+      const renamedTrait = yield* dismiss()
+      assert.deepEqual(renamedTrait.structuredContent, { accepted: [1], rejected: [] })
     })
   )
 

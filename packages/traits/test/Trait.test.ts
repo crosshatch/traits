@@ -32,7 +32,7 @@ describe("trait variants", () => {
     assert.deepEqual(Trait.Trait.make(proposal), trait)
     assert.deepEqual(Trait.TraitFrontmatter.make(proposal), frontmatter)
     assert.deepEqual(Trait.TraitGuidance.make(proposal), { ...criteria, body })
-    assert.deepEqual(Trait.TraitCriteria.make(proposal), criteria)
+    assert.deepEqual(Trait.TraitCriteria.make(proposal), { ...criteria, body })
     assert.deepEqual(Trait.TraitRevision.make(proposal), { trait: proposal.trait, ...wording, reason })
   })
 

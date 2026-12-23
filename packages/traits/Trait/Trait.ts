@@ -62,7 +62,7 @@ const Definition = V.Struct({
     .annotate({
       description: "Arbitrary context to include in the trait check, such as good/bad example diffs."
     })
-    .pipe(S.optionalKey, V.FieldOnly(["trait", "draft", "replacement", "guidance"])),
+    .pipe(S.optionalKey, V.FieldOnly(["trait", "draft", "replacement", "guidance", "criteria"])),
   trait: V.Field({ revision: WorkspacePath }),
   reason: Reason.pipe(V.FieldOnly(["revision"])),
   directory: V.Field({ draft: Directory, replacement: Directory.pipe(S.optionalKey) })

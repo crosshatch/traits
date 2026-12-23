@@ -245,11 +245,11 @@ token count into dollars using a guessed price.
 
 ### Rename the trait digest of assessments
 
-Each assessment is saved under a digest of the trait's subject, assertion and
-purpose, where an earlier store holds a digest of the trait file. No earlier
-assessment matches the new digest. The first check asks the decision model about
-every file again, and earlier dismissals no longer apply. Tell the user before
-starting.
+Each assessment is saved under a digest of the trait's subject, assertion,
+purpose and optional body. The older store used a digest of the entire trait
+file. Assessments from that store no longer match. The first check asks the
+decision model about every file again, and earlier dismissals no longer apply.
+Tell the user before starting.
 
 Save a verified SQLite `.backup` outside the repository, then run the following
 in one connection.
