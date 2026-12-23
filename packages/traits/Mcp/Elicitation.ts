@@ -11,9 +11,6 @@ export const Prompt = S.Struct({
 
 export type Prompt = typeof Prompt.Type
 
-const relay =
-  "Ask the user with your native interactive question UI, or in chat if unavailable. Use question verbatim as the whole question text. Do not paraphrase, shorten, restyle or add to it, and do not move any of it into option descriptions or previews."
-
 /** A single block for callers whose tool results carry instructions only. */
 export const text = ({ prompt, instructions }: { readonly prompt: Prompt; readonly instructions: string }) =>
   `${instructions}\n\n${prompt.question}`
@@ -38,7 +35,7 @@ export const make = Effect.fn("Elicitation.make")(function* <
     instructions: Array.join(
       Array.filter(
         [
-          relay,
+          "Ask the user with your native interactive question UI, or in chat if unavailable. Use question verbatim as the whole question text. Do not paraphrase, shorten, restyle or add to it, and do not move any of it into option descriptions or previews.",
           options.length > 0
             ? "Offer exactly the listed options by label. Wait for an explicit answer, then follow that option's next. Never infer an answer."
             : "Wait for an explicit answer. Never infer one.",

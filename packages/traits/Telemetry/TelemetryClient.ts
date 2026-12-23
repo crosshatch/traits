@@ -10,11 +10,7 @@ export const OptedOut = Context.Reference("traits/Telemetry/TelemetryClient/Opte
   defaultValue: () => MutableRef.make(false)
 })
 
-/**
- * The client the exporter posts with. It sends only while the saved settings still say telemetry is on, so that
- * turning it off reaches a process that is already running, such as an MCP server. It saves nothing itself. The process that turned it off still sends, to report that
- * it did. In debug, it prints what it would send and sends nothing.
- */
+/** The exporter's client, which sends only while the saved settings keep telemetry on or this process turned it off, and only prints in debug. */
 export const layer = Layer.effect(
   HttpClient.HttpClient,
   Effect.gen(function* () {

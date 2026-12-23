@@ -28,23 +28,20 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
       yield* Effect.gen(function* () {
         const db = yield* Database.Database
         const file = yield* Input.pin({ path: "a.ts", content: "a" })
-        const { pin: pinned } = yield* Trait.read("traits/example.md")
+        const { pin } = yield* Trait.read("traits/example.md")
         const current = {
           path: "a.ts",
           traitPath: "traits/example.md",
           model: "openai/gpt",
           fileDigest: file.digest,
-          criteriaDigest: pinned.digest,
+          criteriaDigest: pin.digest,
           assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] }
         } satisfies TestDatabase.SavedAssessment
-        const earlierFile = { ...current, fileDigest: earlier }
-        const earlierCriteria = { ...current, criteriaDigest: earlier }
-        const partial = { ...current, fileDigest: String.repeat("1", 64), complete: false as const }
         yield* TestDatabase.seed([
           current,
-          earlierFile,
-          earlierCriteria,
-          partial,
+          { ...current, fileDigest: earlier },
+          { ...current, criteriaDigest: earlier },
+          { ...current, fileDigest: String.repeat("1", 64), complete: false as const },
           { ...current, path: "gone.ts" },
           { ...current, traitPath: "traits/gone.md" },
           { ...current, model: "openai/other" },
@@ -87,7 +84,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
       yield* Effect.gen(function* () {
         const db = yield* Database.Database
         const file = yield* Input.pin({ path: "a.ts", content: "a" })
-        const { pin: pinned } = yield* Trait.read("traits/example.md")
+        const { pin } = yield* Trait.read("traits/example.md")
         const [model] = yield* db.insert(T.models).values({ provider: "openai", model: "gpt" }).returning()
         assert.isDefined(model)
         const row = (index: number) => ({
@@ -95,7 +92,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
           traitPath: "traits/example.md",
           model: model.id,
           fileDigest: index === 700 ? file.digest : `${index}`,
-          criteriaDigest: pinned.digest,
+          criteriaDigest: pin.digest,
           complete: true
         })
         yield* db.insert(T.assessments).values(Array.makeBy(1200, row))

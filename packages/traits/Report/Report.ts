@@ -49,8 +49,8 @@ export const make = Effect.fnUntraced(function* ({
   const guidance: Record<WorkspacePath, TraitGuidance> = {}
   for (const [path, file] of Record.toEntries(results)) {
     if (file.digest === undefined) continue
-    for (const { pin: source, content } of traits) {
-      const trait = source.path
+    for (const { pin, content } of traits) {
+      const trait = pin.path
       const outcome = Record.has(file.traits, trait) ? file.traits[trait] : undefined
       if (outcome === undefined || outcome._tag === "Excluded") {
         continue

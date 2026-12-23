@@ -205,12 +205,6 @@ export const check = Effect.gen(function* () {
     plans === undefined
       ? yield* Effect.forEach(paths, (path) => plan(path).pipe(Effect.flatMap(({ run }) => run)), options)
       : yield* Effect.forEach(plans, ({ run }) => run, options)
-  const checkResult = {
-    model,
-    threshold: config.threshold,
-    traits,
-    files: Record.fromEntries(files)
-  } satisfies CheckResult
   yield* Effect.annotateCurrentSpan({
     [TelemetryConstants.TraitsAssessmentsCached]: cachedAssessments,
     [TelemetryConstants.TraitsAssessmentsCompleted]: cachedAssessments + completedFromPending,
@@ -220,7 +214,12 @@ export const check = Effect.gen(function* () {
   if (Option.isSome(rejected)) {
     return yield* rejected.value
   }
-  return checkResult
+  return {
+    model,
+    threshold: config.threshold,
+    traits,
+    files: Record.fromEntries(files)
+  } satisfies CheckResult
 }).pipe(Effect.withSpan("Check.check"))
 
 /** Both resolvers share one workspace listing per pass. */

@@ -4,10 +4,7 @@ import * as TraitsConfig from "../TraitsConfig/index.ts"
 import { PreflightError } from "./PreflightError.ts"
 import { PreflightIssue } from "./PreflightIssue.ts"
 
-/**
- * Provides the configuration, failing with the issue that says why it could not be used. Enough on its own for commands
- * that need no decision model.
- */
+/** Provides the configuration, failing with the issue that says why it could not be used. */
 export const configuration = Layer.effect(
   TraitsConfig.CurrentTraitsConfig,
   Effect.gen(function* () {

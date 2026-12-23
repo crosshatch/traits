@@ -223,7 +223,7 @@ export const updateRows = (previous: ReadonlyArray<string>, next: ReadonlyArray<
   const cursor = Math.max(0, previous.length - 1)
   let output = up(cursor - first)
   for (let i = first; i < height; i++) {
-    output += i === first && first <= cursor ? "\r" : "\r\n"
+    output += `\r${i === first && first <= cursor ? "" : "\n"}`
     if (previous[i] !== next[i]) output += `${next[i] ?? ""}\u001B[K`
   }
   return output + up(height - Math.max(1, next.length))

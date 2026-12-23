@@ -1,9 +1,6 @@
 import { Array } from "effect"
 
-/**
- * Splits items into consecutive groups, each within the item count and the total weight.
- * An item heavier than the weight limit forms a group of its own.
- */
+/** Splits items into consecutive groups within the item count and total weight, with a group of its own for an overweight item. */
 export const chunksByWeight = <A>(
   items: Iterable<A>,
   options: {

@@ -46,10 +46,7 @@ const attributes = new Set([
   TelemetryConstants.GenAiUsageOutputTokens
 ])
 
-/**
- * Serializes traces as JSON once they are reduced to what may leave the machine. The attributes listed here survive, a
- * failure keeps the name of its error and loses its message and stack, and every other event and every link is dropped.
- */
+/** Serializes traces as JSON reduced to what may leave the machine: the listed attributes and the error name of a failure. */
 export const layer = Layer.effect(
   OtlpSerialization.OtlpSerialization,
   OtlpSerialization.OtlpSerialization.use((json) =>

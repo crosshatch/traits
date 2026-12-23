@@ -147,20 +147,16 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
           candidates: [{ dismissal }]
         })
         yield* store.record(target, [entry])
-        const saved = (yield* store.lookup({ target, threshold: Threshold.defaultThreshold, traits: [example] }))(
-          example
-        )
-        assert.strictEqual(saved?.assessment.segments[0]?.dismissed, dismissal.value.reason)
+        const saved = yield* store.lookup({ target, threshold: Threshold.defaultThreshold, traits: [example] })
+        assert.strictEqual(saved(example)?.assessment.segments[0]?.dismissed, dismissal.value.reason)
 
         const changed = yield* pipe(
           { segments: [{ location: "1:2-2:3", scores: TestScores.make(1, 0.3) }] },
           S.decodeEffect(Assessment.Assessment)
         )
         yield* store.record(target, [{ resolved: example, ...changed, complete: true }])
-        const updated = (yield* store.lookup({ target, threshold: Threshold.defaultThreshold, traits: [example] }))(
-          example
-        )
-        assert.deepEqual(updated?.assessment, changed)
+        const updated = yield* store.lookup({ target, threshold: Threshold.defaultThreshold, traits: [example] })
+        assert.deepEqual(updated(example)?.assessment, changed)
       }).pipe(Effect.provide(state))
     })
   )
@@ -285,10 +281,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
             const lookup = yield* store.lookup({ target, threshold: uncertain, traits: [example] })
             assert.deepEqual(lookup(example), { assessment, complete: true })
           }
-          const restored = (yield* store.lookup({ target, threshold: Threshold.defaultThreshold, traits: [example] }))(
-            example
-          )
-          assert.strictEqual(restored?.assessment.segments[0].dismissed, "Encoded")
+          const restored = yield* store.lookup({ target, threshold: Threshold.defaultThreshold, traits: [example] })
+          assert.strictEqual(restored(example)?.assessment.segments[0].dismissed, "Encoded")
         }).pipe(Effect.provide(state))
       })
   )

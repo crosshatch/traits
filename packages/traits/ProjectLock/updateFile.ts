@@ -3,10 +3,7 @@ import { Effect, FileSystem, Path } from "effect"
 import * as AtomicFile from "../util/AtomicFile.ts"
 import { withLock } from "./withLock.ts"
 
-/**
- * Replace the file with what the function makes of its content, which is undefined when the file is absent. The file is
- * locked from the read to the write, so concurrent updates run one at a time and each sees the one before it.
- */
+/** Replace the file with what the function makes of its content, undefined when absent, locking it from read to write. */
 export const updateFile = (directory: string, filename: string) =>
   Effect.fn("ProjectLock.updateFile")(function* <E, R>(
     f: (content: string | undefined) => Effect.Effect<string, E, R>

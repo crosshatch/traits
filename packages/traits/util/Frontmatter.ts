@@ -44,15 +44,13 @@ export class InvalidYamlError extends S.TaggedError<InvalidYamlError>()("Invalid
 
 const isLine = S.is(Line)
 const isColumn = S.is(Column)
-const OPENING = /^---(?:\r?\n|$)/u
-const FRONTMATTER = /^---\r?\n(?<yaml>(?:[^\n]*\n)*?)---(?:\r?\n|$)/u
 
 export const parse = <T extends S.Top>(schema: T) => {
   const decode = S.decodeUnknownEffect(S.toCodecJson(schema), { onExcessProperty: "error" })
   return Effect.fn("Frontmatter.parse")(function* (input: Input) {
-    const match = FRONTMATTER.exec(input.content)
+    const match = /^---\r?\n(?<yaml>(?:[^\n]*\n)*?)---(?:\r?\n|$)/u.exec(input.content)
     if (match === null) {
-      return yield* OPENING.test(input.content)
+      return yield* /^---(?:\r?\n|$)/u.test(input.content)
         ? UnterminatedFrontmatterError.make({ path: input.path })
         : MissingFrontmatterError.make({ path: input.path })
     }

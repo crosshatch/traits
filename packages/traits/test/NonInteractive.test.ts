@@ -23,8 +23,11 @@ const canPrompt = (env: Record<string, string>) =>
 describe("non-interactive terminals", () => {
   it.effect("never prompts in CI, even when the terminal could", () =>
     Effect.gen(function* () {
-      const environments = [{ CI: "true" }, { CI: "1" }, {}, { CI: "false" }, { CI: "0" }]
-      const results = yield* Effect.forEach(environments, canPrompt, { concurrency: "unbounded" })
+      const results = yield* Effect.forEach(
+        [{ CI: "true" }, { CI: "1" }, {}, { CI: "false" }, { CI: "0" }],
+        canPrompt,
+        { concurrency: "unbounded" }
+      )
       assert.deepEqual(results, [false, false, true, true, true])
     })
   )

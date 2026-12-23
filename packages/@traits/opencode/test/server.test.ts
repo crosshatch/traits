@@ -9,11 +9,7 @@ import { type Check, make, TraitViolationError } from "../server.ts"
 /** A value as JSON text, for asserting on what a result contains. */
 const toJson = (value: unknown) => pipe(value, S.encodeUnknownEffect(S.fromJsonString(S.Unknown)), Effect.orDie)
 
-/**
- * Runs `code` as a Code Mode automation in an embedded OpenCode host with the traits plugin installed around `check`,
- * alongside a `probe` tool that counts its runs. Automations need no model and go through the same tool hooks as a
- * model's calls. `results` holds each completed call's result as it left every hook, by tool.
- */
+/** Runs `code` as an automation in an OpenCode host with the traits plugin around `check` and a `probe` tool. */
 const run = Effect.fnUntraced(function* (check: Check, code: string) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path

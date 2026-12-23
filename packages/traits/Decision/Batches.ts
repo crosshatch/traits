@@ -48,10 +48,7 @@ const weigh = Effect.fnUntraced(function* <Input extends S.Constraint, D extends
   return { questions, remaining: policy.maxRequestTokens - inputTokens }
 })
 
-/**
- * Ask one funded request and record what it spent. A failure only the user can fix becomes a `DecisionModelError`, which
- * no other request would escape.
- */
+/** Ask one funded request and record what it spent. A failure only the user can fix becomes a `DecisionModelError`. */
 const send = Effect.fn("Batches.send")(
   function* <Input extends S.Constraint, D extends Decisions>(options: Options<Input, D>) {
     const allowance = yield* AllowanceStore.AllowanceStore
@@ -94,12 +91,7 @@ export const assertFits = Effect.fn("Batches.assertFits")(function* <Input exten
   if (Array.isArrayNonEmpty(oversized)) return yield* BatchOversizedError.make({ questions: oversized })
 })
 
-/**
- * Emit each funded request as it completes. A request that fails emits its failure with the questions it carried, so
- * the answers of other requests are kept. An invalid request of several questions is retried with one of them: if that
- * fails too the whole request has, and otherwise the rest are halved until the rejection is narrowed to single
- * questions.
- */
+/** Emit each funded request as it completes, or its failure with its questions. An invalid request is narrowed to single questions. */
 export const stream = Effect.fn("Batches.stream")(function* <Input extends S.Constraint, D extends Decisions>(
   options: Options<Input, D>
 ) {

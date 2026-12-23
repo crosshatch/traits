@@ -1,10 +1,7 @@
 import { Array, Effect, Record, Semaphore, Stream, String } from "effect"
 import { McpServer, type Tool, type Toolkit } from "effect/ai"
 
-/**
- * Gate discovery and invocation together. Unspecified tools stay visible.
- * Recheck on external changes and after calls, including failed calls.
- */
+/** Gate discovery and invocation together, rechecking on external changes and after calls. Unspecified tools stay visible. */
 export const toolVisibility = <Tools extends Record<string, Tool.Any>, State>({
   toolkit,
   state,

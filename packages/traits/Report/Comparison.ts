@@ -59,8 +59,5 @@ export const make = ({
 export const render = (result: Comparison, mode: "confirm" | "fix"): string => {
   const { reported, fixed, dismissed, remaining, unverified, incomplete } = result
   if (mode === "confirm") return `Reported: ${reported} · Dismissed: ${dismissed} · Remaining: ${remaining}`
-  const message = `Fixed: ${fixed}. Dismissed: ${dismissed}. Remaining: ${remaining}. New: ${result.new}. Unverified: ${unverified}.`
-  return incomplete === 0
-    ? message
-    : `${message} Verification incomplete (${Format.pluralize(incomplete, "unfinished check")}).`
+  return `Fixed: ${fixed}. Dismissed: ${dismissed}. Remaining: ${remaining}. New: ${result.new}. Unverified: ${unverified}.${incomplete === 0 ? "" : ` Verification incomplete (${Format.pluralize(incomplete, "unfinished check")}).`}`
 }

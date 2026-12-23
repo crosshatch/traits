@@ -8,7 +8,7 @@ purpose: Make each service operation understandable from its declaration, withou
 ---
 
 ```diff
- /** Whether evolutions are recorded. */
+ /** … */
  readonly enabled: Effect.Effect<boolean, DatabaseError>
 +/** Starts recording, continuing the journal of a checkout that already has one. */
  readonly enable: Effect.Effect<void, DatabaseError>

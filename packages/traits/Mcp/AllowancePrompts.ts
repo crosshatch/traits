@@ -62,10 +62,7 @@ interface OpenPrompt {
   readonly request: typeof AllowanceOutcome.cases.InputRequired.Type
 }
 
-/**
- * Explicit declines are shared across worktrees. Cancellation only pauses this session. Each tool call supplies its own client.
- * @effect-expect-leaking McpServerClient
- */
+/** Explicit declines are shared across worktrees. Cancellation only pauses this session. @effect-expect-leaking McpServerClient */
 export class AllowancePrompts extends Context.Service<
   AllowancePrompts,
   {

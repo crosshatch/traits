@@ -1,9 +1,6 @@
 import { Array, Console, Effect, FileSystem, Path } from "effect"
 import { Command, Flag } from "effect/cli"
 
-/** Never descend into nested worktrees or Git metadata. */
-const alwaysIgnore = ["**/.git", "**/.worktrees"]
-
 export const clean = Command.make("clean", {
   ignore: Flag.String("ignore").pipe(Flag.atLeast(0)),
   concurrency: Flag.Int("concurrency").pipe(
@@ -15,7 +12,10 @@ export const clean = Command.make("clean", {
 }).pipe(
   Command.withHandler(
     Effect.fn("tasks.clean")(function* (params) {
-      const patterns = Array.map(Array.appendAll(alwaysIgnore, params.ignore), (pattern) => `!${pattern}`)
+      const patterns = Array.map(
+        Array.appendAll(["**/.git", "**/.worktrees"], params.ignore),
+        (pattern) => `!${pattern}`
+      )
 
       const path = yield* Path.Path
       const fs = yield* FileSystem.FileSystem

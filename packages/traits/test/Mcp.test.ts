@@ -624,12 +624,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.include(result.instructions ?? "", "proposeTraits")
       const reviewed = { ...candidate, assertion: "Document public type aliases." }
       const response = yield* client.callTool({ name: "proposeTraits", arguments: { traits: [reviewed] } })
-      const { status: review } = yield* pipe(
+      const { status } = yield* pipe(
         response.structuredContent,
         S.decodeUnknownEffect(Mcp.ProposeTraits.ProposeTraits.successSchema)
       )
-      if (review._tag !== "Review") return assert.fail("Expected a review")
-      const [proposed, ...rest] = review.proposals
+      if (status._tag !== "Review") return assert.fail("Expected a review")
+      const [proposed, ...rest] = status.proposals
       if (proposed === undefined) return assert.fail("Expected a proposal")
       assert.lengthOf(rest, 0)
       const { prompt: asked, evolution } = proposed
@@ -1162,7 +1162,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
 
   it.effect("requires an explicit destination even with one collection and accepts the root", () =>
     Effect.gen(function* () {
-      const { fs, path, root, client, journal: store } = yield* setup()
+      const { fs, path, root, client, journal } = yield* setup()
       yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
       const missing = yield* client.callTool({
         name: "evolve",
@@ -1181,7 +1181,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual(removed.structuredContent, { before: ["new.trait.md"], after: [] })
       const exists = yield* fs.exists(path.join(root, "new.trait.md"))
       assert.isFalse(exists)
-      const { versions, evolutions } = yield* store.read
+      const { versions, evolutions } = yield* journal.read
       const entries = Array.fromIterable(evolutions.values())
       assert.strictEqual(HashMap.size(versions), 1)
       assert.deepEqual(entries[0]?.before, [])
@@ -1295,8 +1295,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
             : McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "1" } })
         )
       })
-      const { ensureAvailable: automatic, resume } = yield* promptSession
-      const check = automatic.pipe(Effect.provide(client))
+      const { ensureAvailable, resume } = yield* promptSession
+      const check = ensureAvailable.pipe(Effect.provide(client))
       yield* Effect.flip(check)
       const declined = yield* resume.pipe(Effect.provide(client))
       assert.strictEqual(declined._tag, "Declined")
@@ -1609,8 +1609,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         prompts++
         return Effect.succeed(McpSchema.ElicitDeclineResult.make({ action: "decline" }))
       })
-      const { ensureAvailable: automatic } = yield* promptSession
-      const check = automatic.pipe(Effect.provide(client))
+      const { ensureAvailable } = yield* promptSession
+      const check = ensureAvailable.pipe(Effect.provide(client))
       const first = yield* Effect.flip(check)
       const second = yield* Effect.flip(check)
       assert.instanceOf(first, AllowanceError)
@@ -1988,7 +1988,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
 
   it.effect("limits dismissals to current, unchanged findings and persists accepted evidence", () =>
     Effect.gen(function* () {
-      const { fs, path, root, client, saved: stored, runCheck, cache } = yield* setupDismissals
+      const { fs, path, root, client, saved, runCheck, cache } = yield* setupDismissals
       yield* cache({ files: ["a.ts"] })
       const dismiss = (id: number) =>
         client.callTool({ name: "dismiss", arguments: { dismissals: [{ id, reason: "Encoded fixture" }] } })
@@ -2032,9 +2032,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         accepted: [],
         rejected: [{ id: 3, reason: "Stale" }]
       })
-      const saved = yield* stored
-      assert.include(saved, '"dismissed":"Encoded fixture')
-      assert.include(saved, '"adherence":0.1')
+      const assessments = yield* saved
+      assert.include(assessments, '"dismissed":"Encoded fixture')
+      assert.include(assessments, '"adherence":0.1')
       const clean = yield* runCheck()
       assert.deepEqual(clean.structuredContent, {})
       const verbose = yield* client.callTool({ name: "check", arguments: { verbose: true } })
@@ -2086,7 +2086,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
 
   it.effect("saves valid dismissals together and rejects stale, repeated and unknown IDs", () =>
     Effect.gen(function* () {
-      const { fs, path, root, client, saved: stored, runCheck, cache } = yield* setupDismissals
+      const { fs, path, root, client, saved, runCheck, cache } = yield* setupDismissals
       const files = ["a.ts", "b.ts", "c.ts", "d.ts", "e.ts", "f.ts"]
       for (const file of files) yield* fs.writeFileString(path.join(root, file), "export {}")
       yield* cache({ files })
@@ -2123,7 +2123,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           { id: 999, reason: "Stale" }
         ]
       })
-      const updated = yield* stored
+      const updated = yield* saved
       assert.include(updated, "First evidence")
       assert.include(updated, "Other evidence")
       assert.notInclude(updated, "Stale evidence")

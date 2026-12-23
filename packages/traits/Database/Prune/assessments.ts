@@ -13,11 +13,7 @@ export type UnreachableAssessmentReason = "file" | "trait" | "model" | "supersed
 /** How many saved assessments were unreachable for each reason, and how many were kept. */
 export type PrunedAssessmentCounts = Record<UnreachableAssessmentReason | "kept", number>
 
-/**
- * Deletes every saved assessment that a check of this checkout would not find, with its segments, then the
- * models left with none. What is kept is of the configured model and the current version of a checked file and of a
- * trait's criteria. A dry run only counts them.
- */
+/** Deletes the saved assessments no check of this checkout would find, then unused models. A dry run only counts. */
 export const assessments = Effect.fn("Database.Prune.assessments")(function* ({
   dryRun
 }: {

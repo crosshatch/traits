@@ -1,9 +1,6 @@
 import { Array, Config, ConfigProvider, Effect, FileSystem, Path, String } from "effect"
 
-/**
- * The file that spawning the command from the directory would run: the command itself when it names a directory,
- * otherwise its first match on the process PATH. None when there is no such executable file.
- */
+/** The executable file that spawning the command from the directory would run, found on the process PATH unless the command names a directory. */
 export const which = Effect.fn("which")(function* (command: string, cwd: string) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path

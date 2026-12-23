@@ -9,7 +9,6 @@ import { steps, type LifecycleStep } from "./LifecycleStep.ts"
 import { LifecycleVisual } from "./LifecycleVisual.tsx"
 import { TraitAnatomy } from "./TraitAnatomy.tsx"
 
-const stepNumerals = ["i", "ii", "iii", "iv", "v", "vi", "vii"] as const
 const activeAtom = Atom.make(0)
 const chapterAtom = Atom.make<string | undefined>(undefined)
 const observeChaptersAtom = Atom.make((ctx) => {
@@ -109,7 +108,7 @@ const StepTab = (props: { readonly step: LifecycleStep; readonly index: number }
       onClick={select}
     >
       <span className="step-number" aria-hidden="true">
-        {Array.getUnsafe(stepNumerals, props.index)}.
+        {Array.getUnsafe(["i", "ii", "iii", "iv", "v", "vi", "vii"], props.index)}.
       </span>
       <span>{props.step.title}</span>
     </a>

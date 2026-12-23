@@ -5,10 +5,7 @@ import * as TraitsEnv from "../TraitsEnv.ts"
 import * as AtomicFile from "../util/AtomicFile.ts"
 import * as JsonString from "../util/JsonString.ts"
 
-/**
- * What a machine remembers about telemetry between runs. Fields this version does not know are kept as they are, so
- * that versions of Traits sharing a machine can read and rewrite each other's settings.
- */
+/** What a machine remembers about telemetry between runs, keeping fields this version does not know for other versions of Traits. */
 export type TelemetrySettings = typeof TelemetrySettings.Type
 export const TelemetrySettings = S.StructWithRest(
   S.Struct({
@@ -20,10 +17,7 @@ export const TelemetrySettings = S.StructWithRest(
   [S.Record(S.String, S.Json)]
 )
 
-/**
- * Saves what the function makes of the saved settings, or of new ones when none are saved. The file is replaced whole,
- * so of two processes changing the settings at once, the later one's change stands.
- */
+/** Saves what the function makes of the saved settings, or of new ones when none are saved, replacing the file whole. */
 export const update = Effect.fn("TelemetrySettings.update")(function* (
   f: (settings: TelemetrySettings) => TelemetrySettings
 ) {

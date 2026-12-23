@@ -8,10 +8,7 @@ import * as TelemetryConstants from "./TelemetryConstants.ts"
 import * as TelemetrySerialization from "./TelemetrySerialization.ts"
 import * as TelemetrySettings from "./TelemetrySettings.ts"
 
-/**
- * Exports the spans of the run as redacted OpenTelemetry traces. Nothing is exported, nor collected, when DO_NOT_TRACK
- * is set, when the saved settings say so, and when settings can be neither read nor saved.
- */
+/** Exports the run's spans as redacted OpenTelemetry traces, unless DO_NOT_TRACK or the saved settings turn it off or no settings can be read or saved. */
 export const layer = Layer.unwrap(
   Effect.gen(function* () {
     const { ci, doNotTrack, homeSource } = yield* TraitsEnv.TraitsEnv

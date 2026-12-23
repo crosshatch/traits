@@ -1,3 +1,4 @@
+import { Match } from "effect"
 import { defineRule } from "vite-plus/lint/plugins"
 
 export const requireEffectAllExplicitConcurrency = defineRule({
@@ -23,11 +24,11 @@ export const requireEffectAllExplicitConcurrency = defineRule({
         property.computed ||
         property.kind !== "init" ||
         property.method ||
-        (property.key.type === "Identifier"
-          ? property.key.name
-          : property.key.type === "Literal"
-            ? property.key.value
-            : undefined) !== "concurrency" ||
+        Match.value(property.key).pipe(
+          Match.when({ type: "Identifier" }, (key) => key.name),
+          Match.when({ type: "Literal" }, (key) => key.value),
+          Match.orElse(() => undefined)
+        ) !== "concurrency" ||
         property.value.type !== "Literal" ||
         property.value.value !== "unbounded"
       ) {

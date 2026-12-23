@@ -29,10 +29,7 @@ export interface TraitUpdate {
   readonly complete: boolean
 }
 
-/**
- * The assessments saved in the checkout's database, segment by segment. A trait with a prelude is never saved, because
- * its evidence can change independently of both digests.
- */
+/** The assessments saved in the checkout's database, segment by segment, except those of traits with a prelude. */
 export class AssessmentStore extends Context.Service<
   AssessmentStore,
   {

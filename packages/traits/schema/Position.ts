@@ -22,10 +22,7 @@ export const PositionFromString = PositionParts.pipe(
   )
 )
 
-/**
- * Maps UTF-16 offsets in `source` to positions. Scans only as far as requested, and
- * keeps earlier lines available for lookups that arrive out of order.
- */
+/** Maps UTF-16 offsets in `source` to positions, scanning only as far as requested and keeping earlier lines for out-of-order lookups. */
 export type PositionLookup = (offset: Offset) => Position
 
 export const fromOffset = (source: string): PositionLookup => {

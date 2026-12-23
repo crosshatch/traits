@@ -6,10 +6,7 @@ import { model } from "./model.ts"
 import { PreflightError } from "./PreflightError.ts"
 import { Warnings } from "./Warnings.ts"
 
-/**
- * Provides the configuration, the decision model and the warnings once the setup passes the check. Fails with every
- * issue that has to be fixed.
- */
+/** Provides the configuration, the decision model and the warnings, or fails with every issue that has to be fixed. */
 export const layer = Effect.gen(function* () {
   const { issues, warnings } = yield* check
   if (Array.isReadonlyArrayNonEmpty(issues)) return yield* PreflightError.make({ issues })

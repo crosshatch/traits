@@ -6,11 +6,7 @@ import { CheckProgress } from "./CheckProgress.ts"
 import * as Compliance from "./Compliance/decideCompliance.ts"
 import { segmentResultFromOutcome } from "./Compliance/segmentResultFromOutcome.ts"
 
-/**
- * Emits each request's results as it returns, each placed by its segment's position in the pack and its trait. Every
- * check is emitted exactly once: when the pack stops early, the checks still outstanding are emitted last with the
- * reason. A provider rejection stops further requests across files.
- */
+/** Emits every check exactly once, as requests return, then the checks a stopped pack left outstanding. */
 export const checkPack = Effect.fn("Check.checkPack")(function* ({
   pack,
   rejection

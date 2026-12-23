@@ -54,8 +54,10 @@ const configureAgent = Effect.gen(function* () {
   const delimiter = path.sep === "\\" ? ";" : ":"
   const original = yield* fs.readFileString(TraitsConfig.filename)
   const settings = yield* pipe(original, JsonString.decode(S.JsonObject))
-  const agent = { command: "opencode", args: ["run", "--standalone", "--agent", "plan"], timeout: "5 minutes" }
-  const override = yield* JsonString.stringifyUnknownEffect({ ...settings, agent })
+  const override = yield* JsonString.stringifyUnknownEffect({
+    ...settings,
+    agent: { command: "opencode", args: ["run", "--standalone", "--agent", "plan"], timeout: "5 minutes" }
+  })
   yield* Effect.addFinalizer(() => fs.writeFileString(TraitsConfig.filename, original).pipe(Effect.orDie))
   yield* fs.writeFileString(TraitsConfig.filename, override)
   const content = yield* JsonString.stringifyUnknownEffect({

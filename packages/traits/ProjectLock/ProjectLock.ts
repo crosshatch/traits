@@ -10,20 +10,14 @@ import * as ProcessUtil from "../util/ProcessUtil.ts"
 export class ProjectLock extends Context.Service<
   ProjectLock,
   {
-    /**
-     * Waits for the lock on the key, then runs the effect while holding it. There is no limit on the wait. The lock is
-     * released when the effect ends, and a waiter takes it from a holder whose process has died.
-     */
+    /** Waits without limit for the lock on the key, then runs the effect while holding it. */
     readonly withLock: (
       key: string
     ) => <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E | Database.DatabaseError, R>
   }
 >()("traits/ProjectLock/ProjectLock") {}
 
-/**
- * Holds a lock as a row in the database that names the holder's process. A waiter takes the lock once that process has
- * died. The database is touched only briefly, so other work in it carries on while a lock is held.
- */
+/** Holds a lock as a database row naming the holder's process. A waiter takes the lock once that process has died. */
 export const layer = Effect.gen(function* () {
   const db = yield* Database.Database
   // The database cannot tell a waiter that a lock was released, so fibers of this process queue here, and are handed

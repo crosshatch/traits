@@ -20,5 +20,5 @@ export const fromJson = <T extends S.Constraint & { readonly EncodingServices: n
     const crypto = yield* CryptoDigest.Digest
     const json = yield* pipe(value, JsonString.encode(schema))
     const hex = yield* crypto.digestHex(CryptoDigest.sha256, new TextEncoder().encode(json))
-    return Digest.make(hex)
+    return yield* pipe(hex, S.decodeEffect(Digest))
   })

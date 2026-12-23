@@ -5,10 +5,7 @@ import { SqlError } from "effect/sql/SqlError"
 
 import * as CauseUtil from "../util/CauseUtil.ts"
 
-/**
- * How drizzle-kit would bring a store to the current schema. It derives nothing when it cannot tell a rename from a
- * removal and an addition.
- */
+/** How drizzle-kit would bring a store to the current schema, or why it could not derive the statements. */
 export type DatabaseSchemaPlan = typeof DatabaseSchemaPlan.Type
 export const DatabaseSchemaPlan = S.TaggedUnion({
   Statements: { statements: S.NonEmptyArray(S.String) },

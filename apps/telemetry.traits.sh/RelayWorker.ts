@@ -4,10 +4,7 @@ import * as Output from "alchemy/Output"
 import * as Telemetry from "alchemy/Telemetry"
 import { Effect, Redacted } from "effect"
 
-/**
- * Receives the traces that Traits reports and forwards them to Axiom with the ingest token, which therefore never
- * ships in the CLI. Only the body is forwarded, so Axiom never learns where a trace came from.
- */
+/** Receives the traces that Traits reports and forwards only their bodies to Axiom with the ingest token. */
 export default class RelayWorker extends Cloudflare.Worker<RelayWorker>()(
   "RelayWorker",
   { main: import.meta.url, domain: "telemetry.traits.sh" },

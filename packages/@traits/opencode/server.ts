@@ -35,10 +35,7 @@ export type CheckParams = Data.TaggedEnum<{
   }
 }>
 
-/**
- * Checks a tool call before it runs, where a violation stops the call, or a file a tool wrote, where a violation is
- * returned to the model with the call's result for it to rewrite. Context in either case is appended to the result.
- */
+/** Checks a tool call before it runs, or a file a tool wrote; context it returns is appended to the call's result. */
 export type Check = (params: CheckParams) => Effect.Effect<void | TraitsReport, TraitViolationError>
 
 /** A tool call that finished with a result. */
@@ -72,10 +69,7 @@ export const writtenPaths = (event: CompletedCall): ReadonlyArray<string> => {
 
 const text = (text: string): Tool.TextContent => ({ type: "text", text })
 
-/**
- * The result with `notes` after its content, which a model reads, and after a string output, which Code Mode returns in
- * place of the content.
- */
+/** The result with `notes` after its content and after a string output, which Code Mode returns instead. */
 export const withNotes = (result: Tool.Result, notes: ReadonlyArray<string>): Tool.Result => {
   const { content } = result
   const output: unknown = result.output
@@ -121,11 +115,7 @@ const fileNotes = (outcomes: ReadonlyArray<FileOutcome>) => {
   return notes
 }
 
-/**
- * The traits plugin, checking tool calls and the files they write. Each call's result carries what was found for it; a
- * model's Code Mode call also carries what was found for the calls its script made, since a script may drop their
- * results.
- */
+/** The traits plugin, which checks tool calls and the files they write and adds what it finds to each call's result. */
 export const make = (check: Check) =>
   Plugin.define({
     id: "traits",

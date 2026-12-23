@@ -5,10 +5,7 @@ import type { TokenCounter } from "../TokenCounter.ts"
 
 type Range = readonly [start: number, end: number]
 
-/**
- * Splits a range of `content` into ranges that fit the token budget. A range that
- * already fits is returned whole. Otherwise it becomes overlapping windows.
- */
+/** Splits a range of `content` into ranges that fit the token budget: the whole range when it fits, otherwise overlapping windows. */
 export type Splitter = (start: number, end: number) => Generator<Range>
 
 export const make = ({

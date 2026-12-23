@@ -21,10 +21,7 @@ const Source = S.Struct({
   text: S.String
 })
 
-/**
- * Share source text across questions, and emit each request's answers as it returns, each placed by its segment's
- * position in the pack and its trait.
- */
+/** Share source text across questions and emit each request's answers as it returns, placed by segment and trait. */
 export const decideCompliance = (pack: Question) => {
   const unanswered = IncompleteAssessmentReason.IncompleteAssessmentReason.cases.InvalidModelResponse.make({})
   const sources = Array.map(pack.segments, (segment, id) => {

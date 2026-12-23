@@ -3,9 +3,8 @@ import { Array, Schema as S } from "effect"
 import { isNonBlankPattern } from "./checks.ts"
 
 // Shared expressions must stay free of the stateful global and sticky flags.
-const flags = "mu"
 const cache = new Map<string, RegExp>()
-const compile = (source: string) => cache.getOrInsertComputed(source, (pattern) => new RegExp(pattern, flags))
+const compile = (source: string) => cache.getOrInsertComputed(source, (pattern) => new RegExp(pattern, "mu"))
 
 export type RegexPattern = typeof RegexPattern.Type
 export const RegexPattern = S.String.annotate({

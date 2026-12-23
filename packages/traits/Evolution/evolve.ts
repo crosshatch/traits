@@ -131,7 +131,7 @@ export const evolve = Effect.fn("Evolution.evolve")(
 
     // Keep originals until every replacement is installed and visible to the resolver.
     for (const {
-      source: { path: file, content: text }
+      source: { path: file, content }
     } of originals) {
       const target = path.join(root, file)
       const staging = yield* AtomicFile.staging(target)
@@ -140,7 +140,7 @@ export const evolve = Effect.fn("Evolution.evolve")(
         Exit.isFailure(exit) ? fs.rename(backup, target).pipe(Effect.orDie) : Effect.void
       )
       const current = yield* fs.readFileString(backup)
-      if (current !== text) return yield* EvolutionError.make({ message: `Trait changed while editing: ${file}.` })
+      if (current !== content) return yield* EvolutionError.make({ message: `Trait changed while editing: ${file}.` })
     }
     for (const { target, staged } of replacements) {
       yield* Effect.acquireRelease(fs.link(staged, target), (_, exit) =>

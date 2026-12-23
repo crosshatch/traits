@@ -14,9 +14,7 @@ Example: screening feedback for a reusable convention belongs in a top-level `Ev
 +// Evolution/screen.ts
 +export const ScreenInput = S.Struct({ insight: S.String })
 +export const screen = Effect.fn("Evolution.screen")(function* (value: typeof ScreenInput.Type) {
-```
-
-```diff
+ 
  // Mcp/Reflect.ts
 -  parameters: S.Struct({ insight: S.String }),
 +  parameters: Evolution.ScreenInput,

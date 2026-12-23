@@ -1,7 +1,5 @@
 import type { LifecycleStep } from "./LifecycleStep.ts"
 
-const caseGuardTrait = "Use built-in case guards when testing or filtering tagged unions."
-
 const visuals = {
   feedback: (
     <div className="visual-stack">
@@ -32,7 +30,7 @@ const visuals = {
       </div>
       <div className="visual-dialog-body">
         <strong>Remember this preference?</strong>
-        <p>{caseGuardTrait}</p>
+        <p>Use built-in case guards when testing or filtering tagged unions.</p>
         <span className="visual-footnote">Conflicts? Review the proposed changes before approving.</span>
         <div className="visual-choice visual-choice-selected">
           <span className="visual-radio">●</span>
@@ -141,22 +139,27 @@ const visuals = {
   )
 }
 
-const descriptions = {
-  feedback: "A user’s chat correction replaces a manual _tag comparison with Outcome.guards.Fail in a code diff.",
-  remember:
-    "An illustrative dialog proposes a case-guard trait and offers Approve, Edit, and Skip. Conflicting changes require review; approved traits are saved as project Markdown for future sessions. No real trait is being saved.",
-  review:
-    "New code is cross-referenced with three traits: the manual tag comparison needs review, Array.filter follows the Effect-utilities trait, and the React-state trait does not apply.",
-  correct:
-    "Before and after: a manual tag-filter predicate is replaced with Outcome.guards.Fail, followed by another trait review and project checks."
-}
-
 export const LifecycleVisual = (props: { readonly step: LifecycleStep; readonly index: number }) => (
   <figure className={`lifecycle-visual lifecycle-visual-${props.step.visual}`}>
     <figcaption>
       <span>{props.step.title}</span>
     </figcaption>
-    <div className="visual-stage" role="img" aria-label={descriptions[props.step.visual]}>
+    <div
+      className="visual-stage"
+      role="img"
+      aria-label={
+        {
+          feedback:
+            "A user’s chat correction replaces a manual _tag comparison with Outcome.guards.Fail in a code diff.",
+          remember:
+            "An illustrative dialog proposes a case-guard trait and offers Approve, Edit, and Skip. Conflicting changes require review; approved traits are saved as project Markdown for future sessions. No real trait is being saved.",
+          review:
+            "New code is cross-referenced with three traits: the manual tag comparison needs review, Array.filter follows the Effect-utilities trait, and the React-state trait does not apply.",
+          correct:
+            "Before and after: a manual tag-filter predicate is replaced with Outcome.guards.Fail, followed by another trait review and project checks."
+        }[props.step.visual]
+      }
+    >
       <div aria-hidden="true">{visuals[props.step.visual]}</div>
     </div>
   </figure>
