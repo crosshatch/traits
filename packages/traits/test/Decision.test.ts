@@ -3,9 +3,9 @@ import { Array, Deferred, Effect, Layer, Order, pipe, Record, Result, Schema as 
 import { AiError, Decision, DecisionModel } from "effect/ai"
 
 import { AllowanceStore, DecisionSpend } from "../Allowance/index.ts"
+import { type Check, CheckProgress, decideCompliance, trackPack } from "../Check/index.ts"
 import * as Batches from "../Decision/Batches.ts"
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
-import { type Check, CheckProgress, decideCompliance, trackPack } from "../Evaluation/index.ts"
 import { Digest, Reason, TokenCount, Money } from "../schema/index.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
 import * as Trait from "../Trait/index.ts"

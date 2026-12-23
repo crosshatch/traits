@@ -7,8 +7,8 @@ installations are active, which failures people run into and where time goes.
 
 A trace of each run: the steps Traits took, as
 [OpenTelemetry](https://opentelemetry.io) spans. A span holds the name of the
-step, such as `Cli.Evaluate` or `Preflight.check`, when it started and ended,
-and whether it failed. Beyond that, only the following leaves your machine:
+step, such as `Cli.Check` or `Preflight.check`, when it started and ended, and
+whether it failed. Beyond that, only the following leaves your machine:
 
 | Attribute                                                                                                                                     | Meaning                                                                                                                  |
 | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -26,11 +26,11 @@ and whether it failed. Beyond that, only the following leaves your machine:
 | `gen_ai.request.model`, `gen_ai.response.model`                                                                                               | The model asked for, and the model that answered.                                                                        |
 | `gen_ai.output.type`, `gen_ai.response.finish_reasons`                                                                                        | The kind of answer, and why the model stopped.                                                                           |
 | `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`                                                                                     | How many tokens the call used.                                                                                           |
-| `traits.fix_violations`, `traits.fix_inconclusives`, `traits.confirm`, `traits.loop`                                                          | Selected evaluation modes and loop limit (`off`, `unlimited` or a pass count).                                           |
+| `traits.fix_violations`, `traits.fix_inconclusives`, `traits.confirm`, `traits.loop`                                                          | Selected check modes and loop limit (`off`, `unlimited` or a pass count).                                                |
 | `traits.reflect.label`, `traits.reflect.derive_probability`, `traits.reflect.decision`                                                        | Model choice, probability of derivation and screening result (derive, skip or unanswered).                               |
-| `traits.stop_reason`                                                                                                                          | Why a fix loop stopped early (`pass_limit` or `unchanged`), recorded on `Cli.Evaluate`.                                  |
+| `traits.stop_reason`                                                                                                                          | Why a fix loop stopped early (`pass_limit` or `unchanged`), recorded on `Cli.Check`.                                     |
 | `traits.fix.pass`, `traits.violations.before`, `traits.violations.after`                                                                      | Pass number and violation counts before and after verification, when available.                                          |
-| `traits.assessments.cached`, `traits.assessments.completed`, `traits.assessments.incomplete`                                                  | File and trait pairs evaluated. Completed includes fully cached pairs.                                                   |
+| `traits.assessments.cached`, `traits.assessments.completed`, `traits.assessments.incomplete`                                                  | File and trait pairs checked. Completed includes fully cached pairs.                                                     |
 | `traits.agent.name`, `traits.agent.exit_code`                                                                                                 | Built-in preset, `custom` or `unconfigured`, and process exit code when available. Never the command.                    |
 | `traits.agent.permission`                                                                                                                     | Access requested for this invocation (`read` or `edit`).                                                                 |
 | `traits.agent.spawned`                                                                                                                        | Whether this invocation started a subprocess, even if it later failed or timed out.                                      |

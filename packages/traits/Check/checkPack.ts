@@ -1,7 +1,7 @@
 import { Array, Effect, Option, Ref, Stream } from "effect"
 
+import * as SegmentResult from "../CheckResult/SegmentResult.ts"
 import type { DecisionModelError } from "../Decision/DecisionModelError.ts"
-import * as SegmentResult from "../EvaluationResult/SegmentResult.ts"
 import { CheckProgress } from "./CheckProgress.ts"
 import * as Compliance from "./Compliance/decideCompliance.ts"
 import { segmentResultFromOutcome } from "./Compliance/segmentResultFromOutcome.ts"
@@ -11,7 +11,7 @@ import { segmentResultFromOutcome } from "./Compliance/segmentResultFromOutcome.
  * check is emitted exactly once: when the pack stops early, the checks still outstanding are emitted last with the
  * reason. A provider rejection stops further requests across files.
  */
-export const evaluatePack = Effect.fn("Evaluation.evaluatePack")(function* ({
+export const checkPack = Effect.fn("Check.checkPack")(function* ({
   pack,
   rejection
 }: {

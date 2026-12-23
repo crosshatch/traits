@@ -1,18 +1,19 @@
 import { Array, Record, Schema as S } from "effect"
 
 import { SegmentScores, verdict } from "../Assessment/index.ts"
-import type { Evaluation } from "../EvaluationResult/Evaluation.ts"
-import * as TraitEvaluation from "../EvaluationResult/TraitEvaluation.ts"
+import type { CheckResult } from "../CheckResult/CheckResult.ts"
+import * as TraitResult from "../CheckResult/TraitResult.ts"
 import { PositionRange, Threshold, WorkspacePath } from "../schema/index.ts"
 import { Trait } from "../Trait/index.ts"
 import type { Report } from "./Report.ts"
+import { Verdict } from "./Verdict.ts"
 
 export type InconclusiveSegment = typeof InconclusiveSegment.Type
 export const InconclusiveSegment = S.Struct({
   scores: SegmentScores,
   path: WorkspacePath,
   location: PositionRange.PositionRange.pipe(S.optionalKey),
-  reason: S.Literals(["applicability", "adherence"])
+  reason: Verdict.cases.Inconclusive.fields.reason
 })
   .annotate({ description: "A segment whose subject or assertion score falls between the cutoffs." })
   .check(
@@ -57,14 +58,14 @@ export const inconclusive = (report: Report): Readonly<Record<WorkspacePath, Inc
   })
 }
 
-/** Count how a later evaluation settled the segments that were inconclusive before. */
-export const settled = (groups: Readonly<Record<WorkspacePath, Inconclusive>>, evaluation: Evaluation) => {
+/** Count how a later check settled the segments that were inconclusive before. */
+export const settled = (groups: Readonly<Record<WorkspacePath, Inconclusive>>, checkResult: CheckResult) => {
   let resolved = 0
   let violations = 0
   let unverified = 0
   for (const [traitPath, group] of Record.toEntries(groups)) {
     for (const { path, location } of group.segments) {
-      const assessment = TraitEvaluation.assessment(evaluation.files[path]?.traits[traitPath])
+      const assessment = TraitResult.assessment(checkResult.files[path]?.traits[traitPath])
       const segment = Array.findFirst(assessment?.segments ?? [], (item) =>
         PositionRange.equivalence(location, item.location)
       )
@@ -72,7 +73,7 @@ export const settled = (groups: Readonly<Record<WorkspacePath, Inconclusive>>, e
         unverified++
         continue
       }
-      const outcome = verdict(evaluation.threshold, segment.value)
+      const outcome = verdict(checkResult.threshold, segment.value)
       if (outcome._tag === "Inconclusive") continue
       resolved++
       if (outcome._tag === "Violation") violations++

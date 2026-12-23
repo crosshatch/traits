@@ -16,7 +16,7 @@ const usage = String.stripMargin(`
 |
 | Describe the practice, alternative, rationale and limits supported by the feedback, with the reviewed code as an example. Review each returned draft against the conversation before calling proposeTraits. When several messages leave drafts pending, propose them together in one call before your final answer. Never treat a recommendation as approval.
 |
-| When available, call evaluate after project changes and before reporting completion. Follow evaluate’s guidance to resolve new violations, including metatrait findings, and recheck until no actionable findings remain. When the user authorizes a trait change, call evolve with the reason, then evaluate if available. Relay spending warnings to the user. Follow returned prompt instructions using your interactive question UI. Call setAllowance only to submit an explicit answer to a pending prompt or when explicitly asked to resume Traits or clear or configure missing prices. If a tool disappears, do not retry it.
+| When available, call check after project changes and before reporting completion. Follow check’s guidance to resolve new violations, including metatrait findings, and recheck until no actionable findings remain. When the user authorizes a trait change, call evolve with the reason, then check if available. Relay spending warnings to the user. Follow returned prompt instructions using your interactive question UI. Call setAllowance only to submit an explicit answer to a pending prompt or when explicitly asked to resume Traits or clear or configure missing prices. If a tool disappears, do not retry it.
 `)
 
 export const instructions = Effect.gen(function* () {
@@ -25,7 +25,7 @@ export const instructions = Effect.gen(function* () {
   const { issues, warnings } = yield* Preflight.check
   const blocked = Array.isReadonlyArrayNonEmpty(issues)
     ? Option.some(
-        `Traits cannot evaluate until its setup is fixed. Tell the user now, before any other work, and fix what you can. Evaluation checks setup again. Restart the server after changing credentials or repairing the database.\n\n${Preflight.PreflightError.make({ issues }).message}`
+        `Traits cannot check files until its setup is fixed. Tell the user now, before any other work, and fix what you can. Each check verifies setup again. Restart the server after changing credentials or repairing the database.\n\n${Preflight.PreflightError.make({ issues }).message}`
       )
     : Option.none()
   return Array.join(

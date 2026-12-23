@@ -4,9 +4,9 @@ import { Assessment, IncompleteAssessmentReason } from "../Assessment/index.ts"
 import type { Trait } from "../Trait/index.ts"
 import type { SegmentResult } from "./SegmentResult.ts"
 
-/** The outcome of evaluating one trait against one file. */
-export type TraitEvaluation = typeof TraitEvaluation.Type
-export const TraitEvaluation = S.TaggedUnion({
+/** The outcome of checking one trait against one file. */
+export type TraitResult = typeof TraitResult.Type
+export const TraitResult = S.TaggedUnion({
   /** A filter miss: the trait's path or content patterns rule the file out, which counts as a pass. */
   Excluded: { by: S.Literals(["path", "content"]) },
   /** Every segment was assessed. */
@@ -15,10 +15,10 @@ export const TraitEvaluation = S.TaggedUnion({
   Incomplete: { reason: IncompleteAssessmentReason.IncompleteAssessmentReason, partial: Assessment.pipe(S.optionalKey) }
 })
 
-export const isDismissible = (outcome: TraitEvaluation | undefined, trait: Trait) =>
+export const isDismissible = (outcome: TraitResult | undefined, trait: Trait) =>
   outcome?._tag === "Assessed" && trait.prelude === undefined
 
-export const assessment = (outcome: TraitEvaluation | undefined) =>
+export const assessment = (outcome: TraitResult | undefined) =>
   Match.value(outcome).pipe(
     Match.when({ _tag: "Assessed" }, ({ assessment }) => assessment),
     Match.when({ _tag: "Incomplete" }, ({ partial }) => partial),
@@ -26,15 +26,15 @@ export const assessment = (outcome: TraitEvaluation | undefined) =>
   )
 
 /** Folds a trait's results for every segment of a file: assessed when all succeeded, otherwise incomplete for the first reason. */
-export const fromSegmentResults = (results: ReadonlyArray<SegmentResult>): TraitEvaluation => {
+export const fromSegmentResults = (results: ReadonlyArray<SegmentResult>): TraitResult => {
   const failures = Array.getFailures(results)
   const successes = Array.getSuccesses(results)
   const assessment = Array.isArrayNonEmpty(successes) ? { segments: successes } : undefined
   return Array.isArrayNonEmpty(failures) || assessment === undefined
-    ? TraitEvaluation.cases.Incomplete.make({
+    ? TraitResult.cases.Incomplete.make({
         reason:
           failures[0] ?? IncompleteAssessmentReason.IncompleteAssessmentReason.cases.InvalidModelResponse.make({}),
         ...(assessment && { partial: assessment })
       })
-    : TraitEvaluation.cases.Assessed.make({ assessment })
+    : TraitResult.cases.Assessed.make({ assessment })
 }

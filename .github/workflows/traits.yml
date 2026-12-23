@@ -24,8 +24,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  evaluate:
-    name: traits evaluate
+  check:
+    name: traits check
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

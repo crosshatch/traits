@@ -5,8 +5,8 @@ import { DecisionModel } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
 
 import { Agent } from "../Agent/index.ts"
+import * as Check from "../Check/index.ts"
 import * as Database from "../Database/index.ts"
-import * as Evaluation from "../Evaluation/index.ts"
 import * as Input from "../Input/index.ts"
 import { Money } from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
@@ -22,7 +22,7 @@ const trait = "---\nname: example\npurpose: Example\nassertion: Check this.\n---
 const earlier = String.repeat("0", 64)
 
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", (it) => {
-  it.effect("deletes only what evaluation of the checkout cannot find, and nothing on a dry run", () =>
+  it.effect("deletes only what a check of the checkout cannot find, and nothing on a dry run", () =>
     Effect.gen(function* () {
       const root = yield* TempRepo.make({ "a.ts": "a", "traits/example.md": trait })
       yield* Effect.gen(function* () {
@@ -50,7 +50,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
           { ...current, model: "openai/other" },
           { ...current, path: "gone.ts", traitPath: "traits/gone.md", model: "openai/other" }
         ])
-        const prune = (dryRun: boolean) => Database.Prune.assessments({ dryRun }).pipe(Evaluation.fromFs)
+        const prune = (dryRun: boolean) => Database.Prune.assessments({ dryRun }).pipe(Check.fromFs)
         const key = Struct.omit<TestDatabase.SavedAssessment, ["assessment"]>(["assessment"])
         const saved = Effect.map(TestDatabase.assessments, Array.map(key))
         const all = yield* saved
@@ -99,7 +99,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
           complete: true
         })
         yield* db.insert(T.assessments).values(Array.makeBy(1200, row))
-        const pruned = yield* Database.Prune.assessments({ dryRun: false }).pipe(Evaluation.fromFs)
+        const pruned = yield* Database.Prune.assessments({ dryRun: false }).pipe(Check.fromFs)
         assert.deepEqual(pruned, { file: 400, trait: 0, model: 0, superseded: 799, kept: 1 })
         const left = yield* db.select({ fileDigest: T.assessments.fileDigest }).from(T.assessments)
         assert.deepEqual(left, [{ fileDigest: file.digest }])
@@ -107,7 +107,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
     })
   )
 
-  it.effect("leaves everything a following evaluation reuses, so it asks the model nothing", () =>
+  it.effect("leaves everything a following check reuses, so it asks the model nothing", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const root = yield* TempRepo.make({
@@ -118,7 +118,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         "traits/other.md": String.replace(trait, "example", "other")
       })
       let questions = 0
-      const evaluate = Evaluation.evaluateFromFs.pipe(
+      const runCheck = Check.checkFromFs.pipe(
         Effect.provide(
           Layer.effect(
             DecisionModel.DecisionModel,
@@ -141,22 +141,22 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
       )
       yield* Effect.gen(function* () {
         const db = yield* Database.Database
-        const first = yield* evaluate
+        const first = yield* runCheck
         const asked = questions
         assert.isAbove(asked, 0)
         yield* TempRepo.write({ root, file: "a.ts", content: "const a = 3\n" })
         yield* fs.remove(`${root}/traits/other.md`)
-        const second = yield* evaluate
+        const second = yield* runCheck
         const reasked = questions
         assert.isAbove(reasked, asked)
         const before = yield* db.$count(T.assessments)
-        const pruned = yield* Database.Prune.assessments({ dryRun: false }).pipe(Evaluation.fromFs)
+        const pruned = yield* Database.Prune.assessments({ dryRun: false }).pipe(Check.fromFs)
         assert.isAbove(pruned.trait, 0)
         assert.isAbove(pruned.superseded, 0)
         const after = yield* db.$count(T.assessments)
         assert.strictEqual(after, pruned.kept)
         assert.isBelow(after, before)
-        const third = yield* evaluate
+        const third = yield* runCheck
         assert.strictEqual(questions, reasked)
         assert.deepEqual(third, second)
         assert.notDeepEqual(first.files, second.files)

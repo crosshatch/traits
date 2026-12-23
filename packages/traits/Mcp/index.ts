@@ -1,7 +1,7 @@
 export * as AllowancePrompts from "./AllowancePrompts.ts"
 export * as Dismiss from "./Dismiss.ts"
 export * as Elicitation from "./Elicitation.ts"
-export * as Evaluate from "./Evaluate.ts"
+export * as Check from "./Check.ts"
 export * as Evolve from "./Evolve.ts"
 export * as Inspect from "./Inspect.ts"
 export * from "./instructions.ts"

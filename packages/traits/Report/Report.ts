@@ -7,8 +7,8 @@ import {
   type SegmentScores,
   verdict
 } from "../Assessment/index.ts"
-import { dismissible, type Evaluation } from "../EvaluationResult/Evaluation.ts"
-import * as TraitEvaluation from "../EvaluationResult/TraitEvaluation.ts"
+import { dismissible, type CheckResult } from "../CheckResult/CheckResult.ts"
+import * as TraitResult from "../CheckResult/TraitResult.ts"
 import { PositionRange, WorkspacePath } from "../schema/index.ts"
 import { TraitGuidance } from "../Trait/index.ts"
 import * as Format from "../util/Format.ts"
@@ -42,7 +42,7 @@ export const make = Effect.fnUntraced(function* ({
   threshold,
   traits,
   files: results
-}: Evaluation): Effect.fn.Return<Report | undefined, never, FindingIdGenerator> {
+}: CheckResult): Effect.fn.Return<Report | undefined, never, FindingIdGenerator> {
   const nextId = yield* FindingIdGenerator
   const findings: Array<Finding.Finding> = []
   const incomplete: Array<Report["incomplete"][number]> = []
@@ -58,11 +58,11 @@ export const make = Effect.fnUntraced(function* ({
       if (outcome._tag === "Incomplete") {
         incomplete.push({ path, trait, reason: outcome.reason })
       }
-      const assessment = TraitEvaluation.assessment(outcome)
+      const assessment = TraitResult.assessment(outcome)
       if (assessment === undefined) {
         continue
       }
-      const dismissible = TraitEvaluation.isDismissible(outcome, content)
+      const dismissible = TraitResult.isDismissible(outcome, content)
       for (const segment of assessment.segments) {
         const { location, scores } = segment
         const result = verdict(threshold, segment)
@@ -102,16 +102,16 @@ export const pinDismissal = (
 /** Skip ineligible IDs unless the caller needs to distinguish them from expired IDs. */
 export const indexFindings = <const A = never>({
   report,
-  evaluation,
+  checkResult,
   ineligible
 }: {
   readonly report: Report | undefined
-  readonly evaluation: Evaluation
+  readonly checkResult: CheckResult
   readonly ineligible?: A
 }) => {
   const byId = new Map<FindingId, PinnedAssessment<Violation> | A>()
   if (report === undefined) return byId
-  const eligible = dismissible(evaluation)
+  const eligible = dismissible(checkResult)
   for (const { path, violation } of Finding.violations(report)) {
     const target = violation.dismissible ? eligible(path, violation.trait) : undefined
     if (target !== undefined) byId.set(violation.id, { ...target, value: violation })

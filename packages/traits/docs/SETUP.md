@@ -76,8 +76,8 @@ When you are the one following this page:
 ## Coming from an earlier release
 
 Check scripts and hooks for `traits precommit`. Integrity checks now run as part
-of `traits evaluate`, which may also incur charges. Confirm that cost with the
-user before adding evaluation to a hook.
+of `traits check`, which may also incur charges. Confirm that cost with the user
+before adding a check to a hook.
 
 If the project already uses `traits.json`, validate it against the installed
 `traits.schema.json`. Preserve a numeric `threshold` by using it for both
@@ -168,7 +168,7 @@ When Traits refuses a store whose schema differs from the current one, its error
 names the file and shows the current schema, the schema of the file and the
 statements that would reconcile them. Use these for any difference not covered
 below. Keep the rows of `models`, `assessments` and `segments`, which hold past
-evaluations.
+checks.
 
 - If `segments` stores `applicability` and `adherence`, follow
   [Reset the assessment store](#reset-the-assessment-store) below. A fresh store
@@ -415,40 +415,40 @@ checks use no allowance and cannot verify provider access or agent
 authentication. Restart after changing the server environment or repairing a
 broken database.
 
-CLI and MCP evaluation repeat these checks before asking for funding. Preludes,
+CLI and MCP checks repeat these checks before asking for funding. Preludes,
 confirmation and trait refinement require read access. Source fixes require edit
 access. An unavailable optional agent or unignored database files produce
 warnings. CLI setup errors exit with code 3.
 
-To check file selection without evaluating, run `npx traits list files` or
+To check file selection without checking, run `npx traits list files` or
 `npx traits list traits`. Both use project configuration and Git discovery.
 Neither requires a database or provider credentials. Allowance commands open the
 database. Telemetry commands work outside a Git checkout.
 
-## Run an evaluation
+## Run a check
 
-Ask your agent to evaluate the project's traits. It calls the server's
-`evaluate` tool. Cached checks need no allowance. If the checkout has no
-allowance yet, the first prelude or model request asks how much the decision
-model may spend in USD in any seven days. It is saved for later sessions. If the
-week's allowance runs out, you can raise it to continue or decline to keep the
-results so far.
+Ask your agent to check the project against its traits. It calls the server's
+`check` tool. Cached checks need no allowance. If the checkout has no allowance
+yet, the first prelude or model request asks how much the decision model may
+spend in USD in any seven days. It is saved for later sessions. If the week's
+allowance runs out, you can raise it to continue or decline to keep the results
+so far.
 
-Declining either form hides `evaluate` and `reflect` across worktrees and server
+Declining either form hides `check` and `reflect` across worktrees and server
 restarts. Traits remembers the choice in the main checkout's `traits.sqlite`.
 Usage and the existing weekly limit are preserved. Cancelling the form without
 making a choice pauses prompting only in that server session.
 
 Ask your agent to “resume Traits.” The `setAllowance` tool remains available. It
 asks for a limit if funding is needed. If funds have become available, it
-resumes evaluation and reflection without raising the limit. You can also run
+resumes checking and reflection without raising the limit. You can also run
 `npx traits allowance set --usd 2.50` with your preferred limit. Run
 `npx traits allowance status` to check the `paused` flag.
 
-- **The agent has no `evaluate` tool.** If `setAllowance` is listed, ask to
-  resume Traits. Refresh the tool list or reconnect if your client still shows
-  the old list. If no Traits tools appear, check the harness's server logs.
-- **The agent reports that Traits cannot evaluate.** Check the reported
+- **The agent has no `check` tool.** If `setAllowance` is listed, ask to resume
+  Traits. Refresh the tool list or reconnect if your client still shows the old
+  list. If no Traits tools appear, check the harness's server logs.
+- **The agent reports that Traits cannot check files.** Check the reported
   configuration or credential error. Restart the server after changing `.env`.
 - **The weekly cost is incomplete.** Check `spend.unpricedRequests` in
   `npx traits allowance status`. A provider omitted a price. The default policy

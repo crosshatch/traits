@@ -9,5 +9,5 @@ assertion:
   fix. Replace incidental details such as unchanged description strings with
   short placeholders unless their content matters.
 purpose:
-  Reduce evaluation costs without making agents guess how to fix violations.
+  Reduce checking costs without making agents guess how to fix violations.
 ---

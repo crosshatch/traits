@@ -46,7 +46,7 @@ export class DecisionModelError extends S.TaggedError<DecisionModelError>()("Dec
     const names: Readonly<Record<string, string>> = DecisionModel.variables[provider]
     const variables = Array.join(Record.values(names), ", ")
     const fix = {
-      Credits: `The account that ${variables} belongs to has run out of credits with ${provider}, or has reached its spending limit there. This is the provider's own balance, separate from the Traits allowance, and neither you nor Traits can raise it. Tell the user now, and ask them to add credits or raise the limit with ${provider}. Nothing else has to change: evaluate again once they have.`,
+      Credits: `The account that ${variables} belongs to has run out of credits with ${provider}, or has reached its spending limit there. This is the provider's own balance, separate from the Traits allowance, and neither you nor Traits can raise it. Tell the user now, and ask them to add credits or raise the limit with ${provider}. Nothing else has to change: check again once they have.`,
       Credentials: `${provider} rejected the credentials read from ${variables}. Tell the user now, and ask them to replace the values in the environment Traits is started from, without sharing them with you, and to confirm that the credentials may use ${model}. If Traits runs as an MCP server, ask them to restart it afterwards, since the running server keeps the environment it was started with.`,
       Model: `${provider} found nothing to answer the request, which usually means it does not serve ${model}, the decision model named in ${TraitsConfig.filename}. Check the model ID against the provider's own list and correct models.decision, asking the user which model they want if you cannot tell.`
     }[this.problem]

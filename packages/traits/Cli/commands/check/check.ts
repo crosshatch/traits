@@ -3,7 +3,7 @@ import { CliError, Command, Flag } from "effect/cli"
 
 import * as Agent from "../../../Agent/index.ts"
 import { AllowanceStore } from "../../../Allowance/index.ts"
-import * as Evaluation from "../../../Evaluation/index.ts"
+import * as Check from "../../../Check/index.ts"
 import * as Preflight from "../../../Preflight/index.ts"
 import * as Report from "../../../Report/index.ts"
 import { Money } from "../../../schema/index.ts"
@@ -16,7 +16,7 @@ import * as Progress from "../../Progress.ts"
 import * as Project from "../../Project.ts"
 import * as After from "./After.ts"
 import { fixInconclusives } from "./fixInconclusives.ts"
-import { IncompleteEvaluationError, IncompleteEvaluationErrorReason } from "./IncompleteEvaluationError.ts"
+import { IncompleteCheckError, IncompleteCheckErrorReason } from "./IncompleteCheckError.ts"
 import { printReport } from "./printReport.ts"
 import { printSpend } from "./printSpend.ts"
 import { printSummary } from "./printSummary.ts"
@@ -32,7 +32,7 @@ export class LoopRequiresFixError extends S.TaggedError<LoopRequiresFixError>()(
   override readonly [Runtime.errorExitCode] = 3
 }
 
-const sameEvaluation = S.toEquivalence(Evaluation.Evaluation)
+const sameResult = S.toEquivalence(Check.CheckResult)
 
 const flags = {
   after: Flag.Literals("after", ["confirm"]).pipe(
@@ -51,7 +51,7 @@ const flags = {
   dotenv,
   fixInconclusives: Flag.Boolean("fix-inconclusives").pipe(
     Flag.withDefault(false),
-    Flag.withDescription("Clarify ambiguous trait wording and re-evaluate, after any violation fixes.")
+    Flag.withDescription("Clarify ambiguous trait wording and recheck, after any violation fixes.")
   ),
   fixViolations: Flag.Boolean("fix-violations").pipe(
     Flag.withDefault(false),
@@ -73,10 +73,10 @@ type Args = Command.Command.Config.Infer<typeof flags>
 
 const run = Effect.fnUntraced(
   function* (args: Args) {
-    let before: Evaluation.Evaluation
+    let before: Check.CheckResult
     let report: Report.Report
     do {
-      before = yield* Evaluation.evaluateFromFs.pipe(Progress.checks)
+      before = yield* Check.checkFromFs.pipe(Progress.checks)
       const initial = yield* Report.make(before).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       const { violations } = Report.counts(initial)
       yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsViolationsBefore, violations)
@@ -94,12 +94,12 @@ const run = Effect.fnUntraced(
       yield* printSummary(report, summary)
     }
     const fixing = fixSource || refine
-    const runPass = Effect.fnUntraced(function* (before: Evaluation.Evaluation, report: Report.Report) {
+    const runPass = Effect.fnUntraced(function* (before: Check.CheckResult, report: Report.Report) {
       const result =
         mode === undefined
-          ? { evaluation: before, report }
+          ? { checkResult: before, report }
           : yield* After.run({ mode, before, report, fixInconclusives: args.fixInconclusives })
-      let verified = result.evaluation
+      let verified = result.checkResult
       let remaining: Report.Report | undefined = result.report
       let added = 0
       if (args.fixInconclusives && remaining !== undefined && Report.hasInconclusive(remaining)) {
@@ -134,7 +134,7 @@ const run = Effect.fnUntraced(
       const step = runPass(before, report)
       const { verified, remaining, added, violations } = yield* fixing
         ? step.pipe(
-            Effect.withSpan("Cli.Evaluate.FixPass", {
+            Effect.withSpan("Cli.Check.FixPass", {
               attributes: {
                 [TelemetryConstants.TraitsFixPass]: pass,
                 [TelemetryConstants.TraitsViolationsBefore]: Report.counts(report).violations
@@ -151,9 +151,9 @@ const run = Effect.fnUntraced(
         if (pass >= args.loop) {
           yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsStopReason, "pass_limit")
           yield* Display.diagnostic(`Fix pass limit reached (${pass}).`, true)
-        } else if (sameEvaluation(before, verified)) {
+        } else if (sameResult(before, verified)) {
           yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsStopReason, "unchanged")
-          yield* Display.diagnostic("Stopping because the evaluation is unchanged.", true)
+          yield* Display.diagnostic("Stopping because the check result is unchanged.", true)
         } else {
           yield* AllowanceStore.AllowanceStore.use((allowance) => allowance.assertAvailable)
           const limit = args.loop === Infinity ? "" : ` of ${args.loop}`
@@ -165,13 +165,13 @@ const run = Effect.fnUntraced(
       }
       if (added > 0) {
         yield* Display.diagnostic(
-          `Refinement revealed ${Format.pluralize(added, "new violation")}. Run traits evaluate --fix-violations to address ${added === 1 ? "it" : "them"}.`,
+          `Refinement revealed ${Format.pluralize(added, "new violation")}. Run traits check --fix-violations to address ${added === 1 ? "it" : "them"}.`,
           true
         )
       }
       if (Report.hasIncomplete(remaining))
-        return yield* new IncompleteEvaluationError({
-          reason: IncompleteEvaluationErrorReason.IncompleteChecks({ count: remaining.incomplete.length })
+        return yield* new IncompleteCheckError({
+          reason: IncompleteCheckErrorReason.IncompleteChecks({ count: remaining.incomplete.length })
         })
       if (Report.hasViolations(remaining)) return yield* ViolationsFoundError.make({})
       return
@@ -180,13 +180,13 @@ const run = Effect.fnUntraced(
   Effect.onExit(() => printSpend)
 )
 
-export const evaluate = Command.make("evaluate", flags).pipe(
+export const check = Command.make("check", flags).pipe(
   Command.withShortDescription("Check files against traits and report violations."),
   Command.withDescription(
     "Checks the integrity of all the traits, then checks files against traits, asking the decision model in the project configuration whether each trait applies and whether its assertion holds. With --fix-inconclusives, validated refinements and their reasons are recorded in traits.journal when the journal is on. Exits with 1 when an assertion is violated, 2 when something could not be assessed or the agent failed, and 3 when the setup has to be fixed: the configuration or the state is invalid or the traits fail the integrity check, before the model is asked anything, or the model's provider rejects the credentials, the account's credits or the model itself. The message then says how to fix it."
   ),
   Command.withHandler(
-    Effect.fn("Cli.Evaluate")(function* (args) {
+    Effect.fn("Cli.Check")(function* (args) {
       yield* Effect.annotateCurrentSpan({
         [TelemetryConstants.TraitsFixViolations]: args.fixViolations,
         [TelemetryConstants.TraitsFixInconclusives]: args.fixInconclusives,

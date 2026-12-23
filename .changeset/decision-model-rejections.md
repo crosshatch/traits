@@ -2,7 +2,7 @@
 "traits": patch
 ---
 
-Evaluation now fails with a message saying what to fix when the decision model's
+A check now fails with a message saying what to fix when the decision model's
 provider turns every request away: the account is out of credits, the
 credentials are rejected, or the provider does not serve the configured model.
 The message names the environment variables or the configuration key involved,

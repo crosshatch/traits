@@ -60,7 +60,7 @@ const start = Effect.fnUntraced(function* ({
     lines.push(String.trim(stripVTControlCharacters(text)))
   }
   let lookups = 0
-  // Close input so evaluate stops at its first prompt.
+  // Close input so check stops at its first prompt.
   const input = yield* Queue.unbounded<Terminal.UserInput, Cause.Done>()
   yield* Queue.end(input)
   const spans: Array<Tracer.NativeSpan> = []
@@ -120,7 +120,7 @@ const configured = {
 describe("command startup", () => {
   it.effect("reports missing configuration before any allowance prompt", () =>
     Effect.gen(function* () {
-      const { lines, result } = yield* start({ args: ["evaluate"], canPrompt: true })
+      const { lines, result } = yield* start({ args: ["check"], canPrompt: true })
       Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 3))
       assert.include(Array.join(lines, "\n"), "traits.json")
       assert.notInclude(Array.join(lines, "\n"), "Weekly decision model allowance")
@@ -133,7 +133,7 @@ describe("command startup", () => {
       const path = yield* Path.Path
       for (const args of [
         ["list", "traits"],
-        ["evaluate", "--loop=2"]
+        ["check", "--loop=2"]
       ]) {
         const { root, result } = yield* start({ args, canPrompt: false, files: configured })
         assert.strictEqual(Exit.isSuccess(result), args[0] === "list")
@@ -143,10 +143,10 @@ describe("command startup", () => {
     }).pipe(Effect.provide(NodeServices.layer))
   )
 
-  it.effect("checks traits and requested agent permissions before funding evaluation", () =>
+  it.effect("checks traits and requested agent permissions before funding a check", () =>
     Effect.gen(function* () {
       const { lines, result } = yield* start({
-        args: ["evaluate", "--fix-violations"],
+        args: ["check", "--fix-violations"],
         canPrompt: true,
         files: {
           ...configured,
@@ -185,7 +185,7 @@ describe("command startup", () => {
 
   it.effect("warns before the allowance prompt and exits without help on cancellation", () =>
     Effect.gen(function* () {
-      const { lines, result } = yield* start({ args: ["evaluate"], canPrompt: true, files: configured })
+      const { lines, result } = yield* start({ args: ["check"], canPrompt: true, files: configured })
       Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 130))
       assert.isTrue(Exit.hasInterrupts(result))
       assert.include(lines[1]!, "Weekly decision model allowance (USD)")
@@ -393,16 +393,16 @@ describe("command startup", () => {
 
   it.effect("still requires an allowance when prompting is disabled", () =>
     Effect.gen(function* () {
-      const { lines, result } = yield* start({ args: ["evaluate"], canPrompt: false, files: configured })
+      const { lines, result } = yield* start({ args: ["check"], canPrompt: false, files: configured })
       assert.strictEqual(result._tag, "Failure")
       assert.isFalse(Exit.hasInterrupts(result))
       assert.include(Array.join(lines, "\n"), "No decision model allowance is set for this checkout.")
     })
   )
 
-  it.effect("exits with 3 when evaluation flags are invalid", () =>
+  it.effect("exits with 3 when check flags are invalid", () =>
     Effect.gen(function* () {
-      const { result } = yield* start({ args: ["evaluate", "--loop=2"], canPrompt: false })
+      const { result } = yield* start({ args: ["check", "--loop=2"], canPrompt: false })
       assert.isTrue(Exit.isFailure(result))
       Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 3))
     })

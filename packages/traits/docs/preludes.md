@@ -11,14 +11,14 @@ prelude: List the files that import this module and the exports they use.
 For each matching file, Traits runs the prelude before checking the trait's
 assertion. The decision model receives the findings alongside the trait's
 guidance. Traits reuses the findings across excerpts and rechecks of that file,
-then gathers fresh evidence on the next evaluation.
+then gathers fresh evidence on the next check.
 
 If the agent is missing, the command fails or times out, or the reply is blank,
 Traits marks the check incomplete with `PreludeFailed` and records the failure
-kind in `reason.reason._tag`. Depending on the failure, the report includes
-the missing permission, platform error tag (`platformError`), or exit code.
-Timeouts are recorded as `Timeout`. The report omits the command, stderr,
-and raw error message. Other traits can still run.
+kind in `reason.reason._tag`. Depending on the failure, the report includes the
+missing permission, platform error tag (`platformError`), or exit code. Timeouts
+are recorded as `Timeout`. The report omits the command, stderr, and raw error
+message. Other traits can still run.
 
 ## Configuring the agent
 
@@ -45,4 +45,4 @@ stdout only to the decision model.
 ```
 
 Preludes use only `read`. Omit `edit` to disable
-[post-evaluation fixes](dismissals.md).
+[post-check fixes](dismissals.md).

@@ -6,24 +6,24 @@ review findings through the CLI or submit verified dismissals directly through
 
 ## Inspecting assessments
 
-`traits evaluate` shows violations, dismissals, inconclusive findings and
+`traits check` shows violations, dismissals, inconclusive findings and
 unfinished checks. A dismissal remains visible on later runs while it applies.
 It counts as a pass and does not trigger another review.
 
-Use `traits evaluate --verbose` to see every assessed segment, including
-compliant segments and those where the subject does not apply. The output
-includes the original scores, the current cutoffs and each dismissal reason.
-Files excluded by a filter have no segment scores.
+Use `traits check --verbose` to see every assessed segment, including compliant
+segments and those where the subject does not apply. The output includes the
+original scores, the current cutoffs and each dismissal reason. Files excluded
+by a filter have no segment scores.
 
-The MCP `evaluate` tool keeps its default response compact. Pass
+The MCP `check` tool keeps its default response compact. Pass
 `{ "verbose": true }` to include `report.findings` even when the run passes.
 Each entry gives the path, trait, optional source range, scores, threshold and
 verdict. A `Dismissed` verdict includes the reason. Only a `Violation` verdict
 has an ID and a `dismissible` flag. Both modes publish a new set of IDs.
 
 Verbose MCP responses also include guidance for passing traits. To read the
-latest successful evaluation without issuing new IDs or spending allowance, call
-MCP `inspect`. For example, to check a particular trait on one file, use
+latest successful check without issuing new IDs or spending allowance, call MCP
+`inspect`. For example, to check a particular trait on one file, use
 
 ```json
 { "path": "src/example.ts", "trait": "traits/avoid-mutation.md" }
@@ -38,12 +38,12 @@ Both filters are optional. An optional `location` filter accepts a range such as
 selects overlapping segments and whole-file findings. Coordinates are one-based,
 columns count UTF-16 code units, and the end is exclusive.
 
-The response is `{}` before the first successful evaluation in this session.
-After that, `snapshot` contains the model, threshold, file pins, trait
-definitions and pins, findings, incomplete checks and filter exclusions. It
-reflects accepted dismissals. It does not reread files or check for edits. Call
-`evaluate` again after changes. Files skipped by every path filter have no
-digest because they were never read.
+The response is `{}` before the first successful check in this session. After
+that, `snapshot` contains the model, threshold, file pins, trait definitions and
+pins, findings, incomplete checks and filter exclusions. It reflects accepted
+dismissals. It does not reread files or check for edits. Call `check` again
+after changes. Files skipped by every path filter have no digest because they
+were never read.
 
 `scores.probabilities` preserves the model's `compliant`, `violation` and
 `not-applicable` probabilities. Traits derives applicability and adherence from
@@ -72,13 +72,13 @@ segment. If the subject match is inconclusive, the example gets the reason
 subject applies does Traits interpret adherence, the probability that the
 assertion holds given that the subject is present.
 
-By default, `traits evaluate` lists the trait and location of each inconclusive
+By default, `traits check` lists the trait and location of each inconclusive
 finding. Use `--verbose` to see the subject, assertion, threshold range and
 scores.
 
 MCP's `report.inconclusive` groups uncertain scores by trait. Each group
-includes the range, trait wording and every inconclusive segment in evaluation
-order. The length of the `segments` array gives the total count. Each segment
+includes the range, trait wording and every inconclusive segment in the order
+checked. The length of the `segments` array gives the total count. Each segment
 identifies the file. A missing location means the whole file. Each segment and
 each verbose finding includes `scores.applicability`. Traits omits
 `scores.adherence` only when applicability is zero.
@@ -91,25 +91,24 @@ a retry.
 
 ## Reviewing findings with the CLI
 
-By default, `traits evaluate` stops after reporting findings. To request a
-review, [configure an agent](preludes.md#configuring-the-agent) and choose a
-mode.
+By default, `traits check` stops after reporting findings. To request a review,
+[configure an agent](preludes.md#configuring-the-agent) and choose a mode.
 
-- `traits evaluate --after confirm` uses the agent's read arguments and applies
+- `traits check --after confirm` uses the agent's read arguments and applies
   dismissals without repeating compliance checks. Custom commands must enforce
   read-only access themselves.
-- `traits evaluate --fix-violations` allows edits and verifies them using the
-  remaining evaluation allowance. The CLI shows counts before editing and lists
+- `traits check --fix-violations` allows edits and verifies them using the
+  remaining check allowance. The CLI shows counts before editing and lists
   remaining violations, unfinished checks and inconclusive findings in the
   outcomes table after verification. Add `--verbose` to see the initial report
   and full inconclusive details.
-- `traits evaluate --fix-inconclusives` runs a separate read-only agent when
-  there are uncertain findings, even if there are no violations. It receives
-  examples grouped by trait. For uncertain applicability it can clarify the
-  subject. For uncertain adherence it can clarify the assertion. Each changed
-  trait needs a reason. Traits validates each proposal, records the change in
-  `traits.journal` when the journal is on and reruns evaluation with the
-  remaining allowance. A clearer trait can reveal a violation.
+- `traits check --fix-inconclusives` runs a separate read-only agent when there
+  are uncertain findings, even if there are no violations. It receives examples
+  grouped by trait. For uncertain applicability it can clarify the subject. For
+  uncertain adherence it can clarify the assertion. Each changed trait needs a
+  reason. Traits validates each proposal, records the change in `traits.journal`
+  when the journal is on and reruns the check with the remaining allowance. A
+  clearer trait can reveal a violation.
 
 Combine both flags to fix source files first, then refine traits using the
 verified results. Each pass skips its agent when there is nothing to address.
@@ -119,18 +118,17 @@ Review its changes even if validation fails. Traits does not roll back edits.
 
 ### Repeating fixes
 
-Use `traits evaluate --fix-violations --loop` to fix violations introduced by
+Use `traits check --fix-violations --loop` to fix violations introduced by
 earlier edits. Bare `--loop` has no pass limit. Use `--loop=N` to cap the total
 number of passes including the first, for example
-`traits evaluate --fix-violations --fix-inconclusives --loop=3`. Without
-`--loop`, the selected fixes run once.
+`traits check --fix-violations --fix-inconclusives --loop=3`. Without `--loop`,
+the selected fixes run once.
 
 Each pass runs only the selected fixes, in the same order, using the previous
-verification results. All passes share one evaluation allowance. The loop stops
-when no selected fix applies, the evaluation is unchanged, checks are
-incomplete, the allowance runs out, an error occurs or the pass limit is
-reached. Remaining violations still give exit code 1. Inconclusive findings
-alone still give 0.
+verification results. All passes share one check allowance. The loop stops when
+no selected fix applies, the check result is unchanged, checks are incomplete,
+the allowance runs out, an error occurs or the pass limit is reached. Remaining
+violations still give exit code 1. Inconclusive findings alone still give 0.
 
 The violation review agent receives the report grouped by file. Every violation
 receives an `id`, numbered from 1 across the review. Only violations from
@@ -166,7 +164,7 @@ Narrow terminals move overflowing columns to indented lines. Redirected output
 keeps the file headings and indentation without color. The agent’s explanation
 stays out of the terminal.
 
-During evaluation, interactive stderr shows the completed check count and up to
+During a check, interactive stderr shows the completed check count and up to
 eight checks grouped by file. A spinner marks a running check. A ✗ marks a
 recent violation, which review may later dismiss. The final report includes all
 remaining findings.
@@ -186,8 +184,8 @@ the target. Give each verdict its own line. For example,
 
 A dismissal applies only to the file version the agent reviewed. Editing any
 part of a file invalidates proposals for that file, even if the excerpt stays
-the same. Traits re-evaluates the edited file. With `--loop`, the agent can
-review remaining violations against the new version on a subsequent pass.
+the same. Traits rechecks the edited file. With `--loop`, the agent can review
+remaining violations against the new version on a subsequent pass.
 
 Traits sends the agent's stdout and the original findings to the decision model.
 For each finding, the model selects a line that explicitly dismisses it or
@@ -196,7 +194,7 @@ related findings from multiple verdicts on one line. Traits requires a
 probability above 50%, rejects reused lines, and checks that the first finding
 ID, if present, matches the target.
 
-Extraction shares the evaluation allowance and may batch large reports. If the
+Extraction shares the check allowance and may batch large reports. If the
 allowance runs out before extraction or the response is invalid, Traits saves no
 new dismissals and reports an incomplete run. A successful edit with empty
 stdout skips extraction.
@@ -204,8 +202,8 @@ stdout skips extraction.
 ## Recording dismissals through MCP
 
 Call `dismiss` once with the verified false positives marked `dismissible: true`
-in the latest `evaluate` response. Give each finding its own evidence. This
-makes no model call.
+in the latest `check` response. Give each finding its own evidence. This makes
+no model call.
 
 ```json
 {
@@ -227,17 +225,16 @@ Valid entries still apply when others are rejected.
 ```
 
 - `Stale` means the ID is unknown, expired or no longer matches a current
-  violation. Evaluate again and review the latest findings.
+  violation. Check again and review the latest findings.
 - `Duplicate` means the same ID appeared more than once. Submit it once.
 - `NotDismissible` means the finding cannot be dismissed. Skip it.
 - `Unreadable` means the file could not be read. Resolve file access before
-  evaluating again.
+  checking again.
 
 Every violation receives a unique ID within the MCP session. Each ID expires
-when its dismissal is accepted or the next evaluation succeeds. A failed
-evaluation leaves the previous IDs available. You can retry a rejected ID after
-correcting the problem, as long as the file and trait still match the original
-finding.
+when its dismissal is accepted or the next check succeeds. A failed check leaves
+the previous IDs available. You can retry a rejected ID after correcting the
+problem, as long as the file and trait still match the original finding.
 
 ## Saved dismissals
 

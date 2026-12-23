@@ -6,8 +6,8 @@ import { Findings } from "../Review/index.ts"
 import { TraitsSession } from "../TraitsSession.ts"
 import * as ContextUtil from "../util/ContextUtil.ts"
 import * as AllowancePrompts from "./AllowancePrompts.ts"
+import * as Check from "./Check.ts"
 import * as Dismiss from "./Dismiss.ts"
-import * as Evaluate from "./Evaluate.ts"
 import * as Evolve from "./Evolve.ts"
 import * as Inspect from "./Inspect.ts"
 import * as ProposeTraits from "./ProposeTraits.ts"
@@ -16,7 +16,7 @@ import * as SetAllowance from "./SetAllowance.ts"
 import { toolVisibility } from "./toolVisibility.ts"
 
 const toolkit = Toolkit.merge(
-  Evaluate.toolkit,
+  Check.toolkit,
   Inspect.toolkit,
   Dismiss.toolkit,
   Evolve.toolkit,
@@ -32,10 +32,10 @@ type Services = Exclude<
 
 const requests = McpServer.middleware<{ readonly provides: Services }>()(
   Effect.gen(function* () {
-    // Finding IDs refer to the latest evaluation, so a dismissal never runs beside one.
+    // Finding IDs refer to the latest check, so a dismissal never runs beside one.
     const lock = yield* Semaphore.make(1)
     const context = yield* ContextUtil.pick(
-      ...Evaluate.dependencies,
+      ...Check.dependencies,
       ...Dismiss.dependencies,
       ...Evolve.dependencies,
       ...Reflect.dependencies
@@ -59,7 +59,7 @@ export const layer = toolkit.pipe(
           toolkit,
           state: availability,
           rules: {
-            evaluate: (state) => state !== "paused",
+            check: (state) => state !== "paused",
             proposeTraits: () => !inherited,
             reflect: (state) => !inherited && state === "active"
           },
@@ -71,7 +71,7 @@ export const layer = toolkit.pipe(
   Layer.provide(requests.layer),
   Layer.provide(
     Layer.mergeAll(
-      Evaluate.layer,
+      Check.layer,
       Inspect.layer,
       Dismiss.layer,
       Evolve.layer,

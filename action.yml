@@ -1,4 +1,4 @@
-name: Evaluate Traits
+name: Check Traits
 description: Check a repository against its traits and reuse completed decisions across runs.
 inputs:
   allowance:
@@ -12,7 +12,7 @@ inputs:
     required: false
     default: block
   openrouter-api-key:
-    description: OpenRouter credential for evaluation or optional OpenCode review.
+    description: OpenRouter credential for checking or optional OpenCode review.
     required: false
   confirm:
     description: Ask OpenCode to review violations for false positives.
@@ -55,8 +55,8 @@ runs:
         path: ${{ runner.temp }}/traits/cache/traits.sqlite
         key: traits-${{ inputs.cache-key }}-${{ github.run_id }}-${{ github.run_attempt }}
         restore-keys: traits-${{ inputs.cache-key }}-
-    - name: Evaluate workspace
-      id: evaluate
+    - name: Check workspace
+      id: check
       shell: bash
       env:
         ALLOWANCE: ${{ inputs.allowance }}
@@ -69,7 +69,7 @@ runs:
       run: node "$GITHUB_ACTION_PATH/action/main.ts"
     # Violations and incomplete runs can still produce reusable decisions.
     - name: Save decisions
-      if: ${{ !cancelled() && inputs.cache == 'true' && steps.evaluate.outputs.changed == 'true' }}
+      if: ${{ !cancelled() && inputs.cache == 'true' && steps.check.outputs.changed == 'true' }}
       uses: actions/cache/save@v5
       with:
         path: ${{ runner.temp }}/traits/cache/traits.sqlite

@@ -75,6 +75,6 @@ export const decideCompliance = (pack: Question) => {
         Array.map(Array.fromNullishOr(questions.get(name)), (question) => ({ ...question, outcome }))
       )
     ),
-    Stream.withSpan("Evaluation.decideCompliance")
+    Stream.withSpan("Check.decideCompliance")
   )
 }

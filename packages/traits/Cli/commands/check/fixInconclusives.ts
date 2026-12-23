@@ -1,14 +1,14 @@
 import { Effect, Record } from "effect"
 
-import * as Evaluation from "../../../Evaluation/index.ts"
+import * as Check from "../../../Check/index.ts"
 import * as Evolution from "../../../Evolution/index.ts"
 import * as Report from "../../../Report/index.ts"
 import * as Format from "../../../util/Format.ts"
 import * as Display from "../../Display.ts"
 import * as Progress from "../../Progress.ts"
-import { IncompleteEvaluationError, IncompleteEvaluationErrorReason } from "./IncompleteEvaluationError.ts"
+import { IncompleteCheckError, IncompleteCheckErrorReason } from "./IncompleteCheckError.ts"
 
-export const fixInconclusives = Effect.fn("Cli.Evaluate.fixInconclusives")(function* (report: Report.Report) {
+export const fixInconclusives = Effect.fn("Cli.Check.fixInconclusives")(function* (report: Report.Report) {
   const groups = Report.inconclusive(report)
   if (groups === undefined) return undefined
   const count = Record.size(groups)
@@ -18,8 +18,8 @@ export const fixInconclusives = Effect.fn("Cli.Evaluate.fixInconclusives")(funct
     Progress.withAgentProgress,
     Effect.catchTags({
       TimeoutError: (cause) =>
-        new IncompleteEvaluationError({
-          reason: IncompleteEvaluationErrorReason.AgentTimeout({ cause, activity: "Refine" })
+        new IncompleteCheckError({
+          reason: IncompleteCheckErrorReason.AgentTimeout({ cause, activity: "Refine" })
         })
     })
   )
@@ -29,11 +29,11 @@ export const fixInconclusives = Effect.fn("Cli.Evaluate.fixInconclusives")(funct
     return undefined
   }
   yield* Display.diagnostic(`Verifying refinements (${Format.pluralize(revised, "trait")} revised)…`, true)
-  const evaluation = yield* Evaluation.evaluateFromFs.pipe(Progress.checks)
-  const { resolved, violations, unverified } = Report.settled(groups, evaluation)
+  const checkResult = yield* Check.checkFromFs.pipe(Progress.checks)
+  const { resolved, violations, unverified } = Report.settled(groups, checkResult)
   yield* Display.diagnostic(
     `Inconclusive findings resolved: ${resolved} · Violations among them: ${violations} · Unverified: ${unverified}`,
     true
   )
-  return evaluation
+  return checkResult
 })

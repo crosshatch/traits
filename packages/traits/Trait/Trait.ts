@@ -24,7 +24,7 @@ const Definition = V.Struct({
   /** Restrict this metatrait to trait definitions. */
   meta: S.Literal(true)
     .annotateKey({
-      description: "True for metatraits that evaluate trait definitions. Absent for ordinary traits."
+      description: "True for metatraits that check trait definitions. Absent for ordinary traits."
     })
     .pipe(S.optionalKey, V.FieldOnly(["trait", "draft", "replacement", "frontmatter"])),
   /** Glob patterns for the files the trait applies to, relative to the workspace root. */
@@ -60,7 +60,7 @@ const Definition = V.Struct({
     .pipe(S.optionalKey, V.FieldOnly(["trait", "draft", "replacement", "frontmatter"])),
   body: S.String.check(Checks.isNonBlankPattern, S.isMaxLength(1_000_000))
     .annotate({
-      description: "Arbitrary context to include in the trait evaluation, such as good/bad example diffs."
+      description: "Arbitrary context to include in the trait check, such as good/bad example diffs."
     })
     .pipe(S.optionalKey, V.FieldOnly(["trait", "draft", "replacement", "guidance"])),
   trait: V.Field({ revision: WorkspacePath }),

@@ -1,6 +1,6 @@
 import { Schema as S } from "effect"
 
-import { ComplianceProbabilities } from "../Evaluation/Compliance/ComplianceDecision.ts"
+import { ComplianceProbabilities } from "../Check/Compliance/ComplianceDecision.ts"
 import { Verdict } from "../Report/Verdict.ts"
 import { Threshold, PositionRange, Probability, Reason } from "../schema/index.ts"
 

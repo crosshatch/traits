@@ -2,8 +2,8 @@
 "traits": patch
 ---
 
-`evaluate` checks the integrity of the traits before asking the model anything,
-and `precommit` is removed. Every trait file must decode under its own name, a
+`check` checks the integrity of the traits before asking the model anything, and
+`precommit` is removed. Every trait file must decode under its own name, a
 retired trait's name stays reserved, lineages may name only traits that will
 exist once merged, and, with `--base`, a trait revised since the base must say
 why. It exits with 3 when they do not.

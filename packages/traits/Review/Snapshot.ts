@@ -1,36 +1,36 @@
 import { Array, Record, Schema as S } from "effect"
 
-import { type Evaluation, EvaluationContext } from "../EvaluationResult/Evaluation.ts"
-import { TraitEvaluation } from "../EvaluationResult/TraitEvaluation.ts"
+import { type CheckResult, CheckContext } from "../CheckResult/CheckResult.ts"
+import { TraitResult } from "../CheckResult/TraitResult.ts"
 import { type Report, ReportResults } from "../Report/index.ts"
 import { FilePin, PositionRange, WorkspacePath } from "../schema/index.ts"
 
 const Exclusion = S.Struct({
   path: WorkspacePath,
   trait: WorkspacePath,
-  by: TraitEvaluation.cases.Excluded.fields.by
+  by: TraitResult.cases.Excluded.fields.by
 })
 
 export type Snapshot = typeof Snapshot.Type
 export const Snapshot = S.Struct({
-  evaluationContext: EvaluationContext,
+  checkContext: CheckContext,
   files: S.Array(FilePin.FilePin),
   report: ReportResults,
   excluded: S.Array(Exclusion)
 })
 
-export const fromEvaluation = (evaluation: Evaluation, report: Report | undefined): Snapshot => {
+export const fromCheckResult = (checkResult: CheckResult, report: Report | undefined): Snapshot => {
   const files: Array<FilePin.FilePin> = []
   const excluded: Array<typeof Exclusion.Type> = []
-  for (const [path, file] of Record.toEntries(evaluation.files)) {
+  for (const [path, file] of Record.toEntries(checkResult.files)) {
     if (file.digest !== undefined) files.push({ path, digest: file.digest })
-    for (const { file: source } of evaluation.traits) {
+    for (const { file: source } of checkResult.traits) {
       const outcome = file.traits[source.path]
       if (outcome?._tag === "Excluded") excluded.push({ path, trait: source.path, by: outcome.by })
     }
   }
   return {
-    evaluationContext: EvaluationContext.make(evaluation),
+    checkContext: CheckContext.make(checkResult),
     files,
     report: { findings: report?.findings ?? [], incomplete: report?.incomplete ?? [] },
     excluded
@@ -46,18 +46,18 @@ export const SnapshotFilter = S.Struct({
 
 export const filter = (snapshot: Snapshot, { path, trait, location }: SnapshotFilter): Snapshot => {
   if (path === undefined && trait === undefined && location === undefined) return snapshot
-  const { evaluationContext, report, files, excluded } = snapshot
+  const { checkContext, report, files, excluded } = snapshot
   const matches = (item: SnapshotFilter) =>
     (path === undefined || item.path === path) &&
     (trait === undefined || item.trait === trait) &&
     (location === undefined || item.location === undefined || PositionRange.overlaps(item.location, location))
   return {
-    evaluationContext:
+    checkContext:
       trait === undefined
-        ? evaluationContext
+        ? checkContext
         : {
-            ...evaluationContext,
-            traits: Array.filter(evaluationContext.traits, ({ file }) => file.path === trait)
+            ...checkContext,
+            traits: Array.filter(checkContext.traits, ({ file }) => file.path === trait)
           },
     files: path === undefined ? files : Array.filter(files, (file) => file.path === path),
     report: {

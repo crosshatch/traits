@@ -7,16 +7,14 @@ import * as Trait from "../../Trait/index.ts"
 import { CurrentTraitsConfig } from "../../TraitsConfig/index.ts"
 import { attempt, Database } from "../Database.ts"
 
-/** Why no evaluation of this checkout can find a saved assessment. Superseded ones are of another version of a file or trait. */
+/** Why no check of this checkout can find a saved assessment. Superseded ones are of another version of a file or trait. */
 export type UnreachableAssessmentReason = "file" | "trait" | "model" | "superseded"
 
 /** How many saved assessments were unreachable for each reason, and how many were kept. */
 export type PrunedAssessmentCounts = Record<UnreachableAssessmentReason | "kept", number>
 
-const pageSize = 500
-
 /**
- * Deletes every saved assessment that an evaluation of this checkout would not find, with its segments, then the
+ * Deletes every saved assessment that a check of this checkout would not find, with its segments, then the
  * models left with none. What is kept is of the configured model and the current version of a checked file and of a
  * trait. A dry run only counts them.
  */
@@ -45,7 +43,7 @@ export const assessments = Effect.fn("Database.Prune.assessments")(function* ({
       .from(T.assessments)
       .where(gt(T.assessments.id, after))
       .orderBy(T.assessments.id)
-      .limit(pageSize)
+      .limit(500)
       .pipe(Effect.map((rows) => [[rows], Option.map(Array.last(rows), ({ id }) => id)] as const))
   ).pipe(
     Stream.runForEach(

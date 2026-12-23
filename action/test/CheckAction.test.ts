@@ -14,7 +14,7 @@ import * as OfflineProvider from "traits/test/workers/OfflineProvider.ts"
 const action = fileURLToPath(new URL("../main.ts", import.meta.url))
 const provider = import.meta.resolve("traits/test/workers/OfflineProviderPreload.ts")
 
-layer(NodeServices.layer)("the GitHub Action's evaluate script", (it) => {
+layer(NodeServices.layer)("the GitHub Action's check script", (it) => {
   it.effect(
     "caches only assessments outside the checkout, and asks again only for what changed",
     () =>
@@ -32,7 +32,7 @@ layer(NodeServices.layer)("the GitHub Action's evaluate script", (it) => {
           "a.ts": "bad\n"
         })
         /** Runs the script, and gives how it exited, how many model requests it made and what it reported. */
-        const evaluate = Effect.fnUntraced(function* (restored: boolean, env: Record<string, string> = {}) {
+        const runCheck = Effect.fnUntraced(function* (restored: boolean, env: Record<string, string> = {}) {
           const before = yield* fs.readDirectory(repo)
           yield* fs.writeFileString(output, "")
           const handle = yield* spawner.spawn(
@@ -76,7 +76,7 @@ layer(NodeServices.layer)("the GitHub Action's evaluate script", (it) => {
           }
         }, Effect.scoped)
 
-        const first = yield* evaluate(false)
+        const first = yield* runCheck(false)
         assert.deepEqual<unknown>(first, { exitCode: 1, requests: 1, reported: "changed=true\n" })
         const cached = yield* fs.readDirectory(cache)
         assert.sameMembers(cached, ["traits.sqlite"])
@@ -92,7 +92,7 @@ layer(NodeServices.layer)("the GitHub Action's evaluate script", (it) => {
         }).pipe(Effect.provide(TestDatabase.layerAt(cache)))
         assert.deepEqual(counts, [1, 1, 0, 0, 0])
 
-        const unchanged = yield* evaluate(true)
+        const unchanged = yield* runCheck(true)
         assert.deepEqual<unknown>(unchanged, { exitCode: 1, requests: 0, reported: "" })
 
         // A lock in the restored checkout must not survive the next cache save.
@@ -100,7 +100,7 @@ layer(NodeServices.layer)("the GitHub Action's evaluate script", (it) => {
           db.insert(T.locks).values({ key: "other", holder: "test", pid: process.pid })
         ).pipe(Effect.provide(TestDatabase.layerAt(cache)))
         yield* TempRepo.write({ root: repo, file: "a.ts", content: "changed\n" })
-        const changed = yield* evaluate(true)
+        const changed = yield* runCheck(true)
         assert.deepEqual<unknown>(changed, { exitCode: 1, requests: 1, reported: "changed=true\n" })
         const locks = yield* Database.Database.use((db) => db.$count(T.locks)).pipe(
           Effect.provide(TestDatabase.layerAt(cache))
@@ -112,10 +112,10 @@ layer(NodeServices.layer)("the GitHub Action's evaluate script", (it) => {
         yield* Database.Database.use((db) =>
           db.insert(T.allowances).values({ id: 1, nanodollars: 7_000_000_000, updated: 0 })
         ).pipe(Effect.provide(TestDatabase.layerAt(repo)))
-        const local = yield* evaluate(true, { AGENT_MODEL: "example/model", OPENROUTER_API_KEY: "test" })
+        const local = yield* runCheck(true, { AGENT_MODEL: "example/model", OPENROUTER_API_KEY: "test" })
         assert.deepEqual<unknown>(local, { exitCode: 1, requests: 1, reported: "changed=true\n" })
         yield* TempRepo.write({ root: repo, file: "a.ts", content: "uncached\n" })
-        const disabled = yield* evaluate(false, { CACHE: "false" })
+        const disabled = yield* runCheck(false, { CACHE: "false" })
         assert.deepEqual<unknown>(disabled, { exitCode: 1, requests: 1, reported: "" })
         const localState = yield* Database.Database.use((db) =>
           Effect.gen(function* () {

@@ -44,11 +44,11 @@ When a check needs context from other files, add a
 [prelude](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/preludes.md)
 to the trait.
 
-After an evaluation, you can
+After a check, you can
 [review violations and dismiss false positives](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/dismissals.md)
 through the CLI or MCP.
 
-Traits checks local setup automatically at MCP startup and before evaluation.
+Traits checks local setup automatically at MCP startup and before each check.
 Setup checks run before allowance prompts and never call a model or run an
 agent. Listing files or traits and managing allowance work without provider
 credentials.
@@ -61,7 +61,7 @@ leave the total seven days after they were recorded. The CLI asks for a limit on
 the first interactive run. MCP asks when a check needs funding.
 
 ```sh
-traits evaluate --allowance 2.50   # save a $2.50 weekly limit and evaluate
+traits check --allowance 2.50      # save a $2.50 weekly limit and check
 traits allowance status            # show the limit, usage and balance in USD
 traits allowance set --usd 5       # replace the weekly limit with $5
 ```
@@ -110,9 +110,9 @@ again. Clearing does not resume a paused allowance or raise the limit.
 
 The policy is shared across worktrees. Changing only the policy preserves the
 limit and pause state. Changing only the amount preserves the policy. The
-`evaluate` command also accepts `--unpriced`. The status JSON includes
-`unpriced`, `blockedByPrice` and `spend.unpricedRequests`. Unlimited mode (`-1`)
-continues regardless of missing prices.
+`check` command also accepts `--unpriced`. The status JSON includes `unpriced`,
+`blockedByPrice` and `spend.unpricedRequests`. Unlimited mode (`-1`) continues
+regardless of missing prices.
 
 When missing prices block spending, asking to resume Traits opens the
 missing-price prompt automatically through `setAllowance({})`. To change just
@@ -148,7 +148,7 @@ traits prune --dry-run   # print what would be deleted
 traits prune             # delete it
 ```
 
-`traits prune` keeps exactly what an evaluation of the current checkout and
+`traits prune` keeps exactly what a check of the current checkout and
 `traits.json` would reuse. It deletes the assessments of files that are no
 longer checked, of traits that no longer exist, of decision models other than
 the configured one and of earlier versions of files and traits. Dismissals are
@@ -173,7 +173,7 @@ on: workflow_dispatch
 permissions:
   contents: read
 jobs:
-  evaluate:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -203,11 +203,11 @@ confirmation. Agent costs are separate from the decision allowance.
 
 ### Reusing decisions
 
-After evaluation the action copies models, assessments and segments into a fresh
+After the check the action copies models, assessments and segments into a fresh
 `traits.sqlite` outside the checkout. Locks stay in the checkout. The action
 saves the file to GitHub Actions cache if it contains assessments and differs
 from the restored copy, even when checks report violations or finish incomplete.
-The next run restores the latest accessible copy before evaluation unless the
+The next run restores the latest accessible copy before the check unless the
 checkout already has a database. The action restores the original workspace
 configuration on exit, removes the database it created and never commits
 changes.
@@ -283,7 +283,7 @@ messages. `proposeTraits` requests approval for up to four traits at once
 without running another model or writing files. The form has one checkbox per
 trait. Check the traits to adopt and submit. The client then passes each
 approved evolution unchanged to its own `evolve` call, so every trait keeps its
-own reason, and calls `evaluate` when available. Unchecked traits are dropped.
+own reason, and calls `check` when available. Unchecked traits are dropped.
 Declining, cancelling or leaving every box unchecked ends the proposal. If the
 form fails, the client reports the failure and stops.
 
@@ -297,12 +297,12 @@ traits or change files.
 
 The server lists `reflect` only in funded parent sessions. A parent can still
 use `proposeTraits` if screening used up the allowance. Child agents cannot call
-either tool. Declining an allowance prompt also hides `evaluate` across
-worktrees and restarts. Ask your agent to resume Traits using `setAllowance`.
-The server watches the shared SQLite file and schedules a wake-up when expiring
-usage will restore funding. It notifies connected clients when the visible tools
-change. If file watching is unavailable, changes from another process are picked
-up on the next tool call or list request.
+either tool. Declining an allowance prompt also hides `check` across worktrees
+and restarts. Ask your agent to resume Traits using `setAllowance`. The server
+watches the shared SQLite file and schedules a wake-up when expiring usage will
+restore funding. It notifies connected clients when the visible tools change. If
+file watching is unavailable, changes from another process are picked up on the
+next tool call or list request.
 
 Clients decide when to invoke MCP tools, so automatic coverage depends on the
 client following the server instructions.
@@ -340,7 +340,7 @@ The agent proposes a destination before approval. When `before` is empty, each
 `after` entry must include `directory`. Use a discovered directory, a dedicated
 collection such as `traits/style`, or `"."` to explicitly create
 `<name>.trait.md` at the repository root. Only `evolve` creates directories. The
-`path` filter selects evaluation targets independently of placement.
+`path` filter selects check targets independently of placement.
 
 Omit `directory` to keep existing names in place and put renamed or split
 outputs beside the first input. To move a trait, include its existing file path

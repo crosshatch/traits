@@ -1,5 +1,5 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
-import { Console, Effect, Layer, pipe, Schema as S } from "effect"
+import { Console, Effect, Layer, pipe, Record, Schema as S } from "effect"
 
 import * as Database from "../../Database/index.ts"
 import { GitRoot } from "../../Git/GitRoot.ts"
@@ -19,7 +19,7 @@ const programs = {
 
 pipe(
   process.argv[2],
-  S.decodeUnknownEffect(S.Literals(["increment", "hang", "take"])),
+  S.decodeUnknownEffect(S.Literals(Record.keys(programs))),
   Effect.flatMap((mode) => programs[mode]),
   Effect.provide(
     ProjectLock.layer.pipe(

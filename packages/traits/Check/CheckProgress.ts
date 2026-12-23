@@ -13,7 +13,7 @@ export interface Check {
   readonly trait: WorkspacePath
 }
 
-/** One observer per evaluation pass. A check can settle without a request (e.g. a failed prelude). */
+/** One observer per check pass. A check can settle without a request (e.g. a failed prelude). */
 export class CheckProgress extends Context.Reference<
   | {
       readonly planned: (total: number) => void
@@ -22,7 +22,7 @@ export class CheckProgress extends Context.Reference<
       readonly skip: (count: number) => void
     }
   | undefined
->("traits/Evaluation/CheckProgress", { defaultValue: () => undefined }) {}
+>("traits/Check/CheckProgress", { defaultValue: () => undefined }) {}
 
 /** Retire checks as each request returns, then clear any left by failure or interruption. */
 export const trackPack =

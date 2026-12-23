@@ -4,22 +4,22 @@ import { type Dismissal, isDismissalValid, type PinnedAssessment } from "../Asse
 import { PositionRange, Threshold, WorkspacePath } from "../schema/index.ts"
 import { TraitFiles } from "../Trait/index.ts"
 import { DecisionModelFromString } from "../TraitsConfig/index.ts"
-import { FileEvaluation } from "./FileEvaluation.ts"
-import { assessment, isDismissible } from "./TraitEvaluation.ts"
+import { FileResult } from "./FileResult.ts"
+import { assessment, isDismissible } from "./TraitResult.ts"
 
-export type EvaluationContext = typeof EvaluationContext.Type
-export const EvaluationContext = S.Struct({
+export type CheckContext = typeof CheckContext.Type
+export const CheckContext = S.Struct({
   model: DecisionModelFromString,
   threshold: Threshold.Threshold,
   traits: TraitFiles
 })
 
 /** Each selected file's outcomes, including path exclusions for files that were never read. */
-export type Evaluation = typeof Evaluation.Type
-export const Evaluation = EvaluationContext.mapFields(
+export type CheckResult = typeof CheckResult.Type
+export const CheckResult = CheckContext.mapFields(
   Struct.assign({
     /** Keyed by workspace-relative input path. */
-    files: S.Record(WorkspacePath, FileEvaluation)
+    files: S.Record(WorkspacePath, FileResult)
   })
 ).check(
   S.makeFilter(({ threshold, files, traits }) => {
@@ -37,10 +37,10 @@ export const Evaluation = EvaluationContext.mapFields(
 )
 
 /** Only completed assessments with stable evidence can be dismissed. */
-export const dismissible = (evaluation: Evaluation) => {
-  const versions = new Map(Array.map(evaluation.traits, (resolved) => [resolved.file.path, resolved] as const))
+export const dismissible = (checkResult: CheckResult) => {
+  const versions = new Map(Array.map(checkResult.traits, (resolved) => [resolved.file.path, resolved] as const))
   return (path: WorkspacePath, traitPath: WorkspacePath) => {
-    const source = evaluation.files[path]
+    const source = checkResult.files[path]
     const resolved = versions.get(traitPath)
     if (
       source?.digest === undefined ||
@@ -54,11 +54,11 @@ export const dismissible = (evaluation: Evaluation) => {
 
 /** Reflect only the updates accepted by SQLite in this pass's snapshot. */
 export const withDismissals = (
-  evaluation: Evaluation,
+  checkResult: CheckResult,
   accepted: ReadonlyArray<PinnedAssessment<Dismissal>>
-): Evaluation => {
-  if (accepted.length === 0) return evaluation
-  const files = { ...evaluation.files }
+): CheckResult => {
+  if (accepted.length === 0) return checkResult
+  const files = { ...checkResult.files }
   for (const [path, items] of Map.groupBy(accepted, ({ file }) => file.path)) {
     const file = files[path]
     if (file === undefined) continue
@@ -76,5 +76,5 @@ export const withDismissals = (
     }
     files[path] = { ...file, traits }
   }
-  return { ...evaluation, files }
+  return { ...checkResult, files }
 }

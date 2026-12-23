@@ -15,7 +15,7 @@ resumed session. Record which events carry stable message IDs and revision IDs.
 Choose the first adapter based on these results. A host that can only observe
 tool calls cannot detect a turn with zero calls. Keep instruction-based behavior
 there and document the missing host capability. Do not infer message boundaries
-from file edits, elapsed time or `evaluate` calls.
+from file edits, elapsed time or `check` calls.
 
 ## 2. Observe before enforcing
 

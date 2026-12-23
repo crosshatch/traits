@@ -22,11 +22,11 @@ const cases = [
     "derive"
   ],
   [
-    "Reviewer asks whether an optional object-valued prompt can use ...(prompt && { prompt }) instead of ...(prompt !== undefined && { prompt }) in Evaluate's response.",
+    "Reviewer asks whether an optional object-valued prompt can use ...(prompt && { prompt }) instead of ...(prompt !== undefined && { prompt }) in Check's response.",
     "derive"
   ],
   [
-    "User approved using ...(prompt && { prompt }) and the same shorthand for inconclusive in the evaluation response. Both values are objects or undefined, so no valid falsy value can be dropped.",
+    "User approved using ...(prompt && { prompt }) and the same shorthand for inconclusive in the check response. Both values are objects or undefined, so no valid falsy value can be dropped.",
     "derive"
   ],
   [

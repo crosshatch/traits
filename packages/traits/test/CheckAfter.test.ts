@@ -24,16 +24,13 @@ import { Digest as CryptoDigest } from "effect/crypto"
 
 import * as Agent from "../Agent/index.ts"
 import { IncompleteAssessmentReason } from "../Assessment/index.ts"
-import * as After from "../Cli/commands/evaluate/After.ts"
-import { evaluate } from "../Cli/commands/evaluate/evaluate.ts"
-import { fixInconclusives } from "../Cli/commands/evaluate/fixInconclusives.ts"
-import {
-  IncompleteEvaluationError,
-  IncompleteEvaluationErrorReason
-} from "../Cli/commands/evaluate/IncompleteEvaluationError.ts"
-import { printReport } from "../Cli/commands/evaluate/printReport.ts"
+import { CheckResult } from "../CheckResult/CheckResult.ts"
+import * as After from "../Cli/commands/check/After.ts"
+import { check } from "../Cli/commands/check/check.ts"
+import { fixInconclusives } from "../Cli/commands/check/fixInconclusives.ts"
+import { IncompleteCheckError, IncompleteCheckErrorReason } from "../Cli/commands/check/IncompleteCheckError.ts"
+import { printReport } from "../Cli/commands/check/printReport.ts"
 import { Verbose } from "../Cli/Flags.ts"
-import { Evaluation } from "../EvaluationResult/Evaluation.ts"
 import * as Evolution from "../Evolution/index.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
@@ -71,7 +68,7 @@ const snapshot = pipe(
     ],
     files: { "file.ts": assessed, "a.ts": assessed, "b.ts": assessed }
   },
-  S.decodeUnknownEffect(Evaluation)
+  S.decodeUnknownEffect(CheckResult)
 )
 
 const afterServices = Layer.mergeAll(
@@ -123,7 +120,7 @@ const uncertainReport = pipe(
   S.decodeEffect(Report.Report)
 )
 
-describe("evaluate --after", () => {
+describe("check --after", () => {
   it.effect("prints relevant definitions directly below each table", () =>
     Effect.gen(function* () {
       const output: Array<string> = []
@@ -220,7 +217,7 @@ describe("evaluate --after", () => {
       const encoded = yield* pipe(String.split(prompt, "\n\n")[1] ?? "", JsonString.decode(Report.ReviewInput))
       assert.deepEqual(encoded, Report.forReview(source))
       const before = yield* snapshot
-      const item = Report.indexFindings({ report: source, evaluation: before }).get(Report.FindingId.make(2))
+      const item = Report.indexFindings({ report: source, checkResult: before }).get(Report.FindingId.make(2))
       assert.isDefined(item)
       const dismissal = Report.pinDismissal(item, Reason.make("Encoded value"))
       assert.strictEqual(dismissal.file.path, "b.ts")
@@ -269,7 +266,7 @@ describe("evaluate --after", () => {
             "b.ts": assessed
           }
         },
-        S.decodeUnknownEffect(Evaluation)
+        S.decodeUnknownEffect(CheckResult)
       )
       const findings = yield* Report.make(mixed).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(findings)
@@ -280,7 +277,7 @@ describe("evaluate --after", () => {
           [2, true]
         ]
       )
-      assert.deepEqual(Array.fromIterable(Report.indexFindings({ report: findings, evaluation: mixed }).keys()), [2])
+      assert.deepEqual(Array.fromIterable(Report.indexFindings({ report: findings, checkResult: mixed }).keys()), [2])
     }).pipe(Effect.scoped, Effect.provideService(Agent.Agent, TestAgent.unexpected), Effect.provide(afterServices))
   )
 
@@ -316,17 +313,17 @@ describe("evaluate --after", () => {
       const { tracer, attributes, spans } = TestTracer.make()
       const error = yield* pipe(
         ["--loop=2"],
-        Command.runWith(evaluate, { version: "test" }),
+        Command.runWith(check, { version: "test" }),
         Effect.provideService(Tracer.Tracer, tracer),
         Effect.provideService(Path.Path, { ...path, resolve: (...parts) => path.resolve(root, ...parts) }),
         Effect.flip
       )
       assert.strictEqual(error._tag, "LoopRequiresFixError")
-      const invocation = attributes("Cli.Evaluate")
+      const invocation = attributes("Cli.Check")
       assert.strictEqual(invocation?.get("traits.loop"), "2")
       assert.strictEqual(invocation?.get("traits.fix_violations"), false)
       assert.isFalse(invocation?.has("traits.stop_reason"))
-      assert.isFalse(Array.some(spans, (span) => span.name === "Evaluation.evaluate"))
+      assert.isFalse(Array.some(spans, (span) => span.name === "Check.check"))
     }).pipe(
       Effect.scoped,
       Effect.provide([
@@ -419,7 +416,7 @@ describe("evaluate --after", () => {
         const run = (...flags: Array<string>) =>
           pipe(
             [...flags, "--allowance", "-1", "--dotenv", path.join(root, ".env")],
-            Command.runWith(evaluate, { version: "test" }),
+            Command.runWith(check, { version: "test" }),
             Effect.provideService(Tracer.Tracer, tracer),
             Effect.provide([
               Registry.layer(() =>
@@ -460,7 +457,7 @@ describe("evaluate --after", () => {
           )
         const flags = mode === "fix" ? ["--fix-violations"] : ["--after", "confirm"]
         const result = yield* run(...flags)
-        assert.strictEqual(attributes("Cli.Evaluate")?.get("traits.fix_violations"), mode === "fix")
+        assert.strictEqual(attributes("Cli.Check")?.get("traits.fix_violations"), mode === "fix")
         if (!inconclusive) {
           assert.strictEqual(attributes("Agent.run")?.get("traits.agent.name"), "custom")
           assert.strictEqual(attributes("Agent.run")?.get("traits.agent.exit_code"), 0)
@@ -470,20 +467,20 @@ describe("evaluate --after", () => {
           assert.isFalse(attributes("Progress.track")?.has("traits.agent.exit_code") ?? false)
         }
         if (mode === "fix" && editedContent === "bad" && !inconclusive) {
-          assert.strictEqual(attributes("Evaluation.evaluate")?.get("traits.assessments.cached"), 1)
-          assert.strictEqual(attributes("Evaluation.evaluate")?.get("traits.assessments.completed"), 1)
-          assert.strictEqual(attributes("Cli.Evaluate.FixPass")?.get("traits.violations.before"), 1)
+          assert.strictEqual(attributes("Check.check")?.get("traits.assessments.cached"), 1)
+          assert.strictEqual(attributes("Check.check")?.get("traits.assessments.completed"), 1)
+          assert.strictEqual(attributes("Cli.Check.FixPass")?.get("traits.violations.before"), 1)
         }
         if (editedContent === "still bad") {
-          assert.strictEqual(attributes("Evaluation.evaluate")?.get("traits.assessments.incomplete"), 1)
-          assert.isFalse(attributes("Cli.Evaluate")?.has("traits.stop_reason"))
+          assert.strictEqual(attributes("Check.check")?.get("traits.assessments.incomplete"), 1)
+          assert.isFalse(attributes("Cli.Check")?.has("traits.stop_reason"))
         }
         if (evidence === dismissal && editedContent === "bad") {
           assert.strictEqual(attributes("Review.dismissalsFromReply")?.get("traits.dismissals.extracted"), 1)
           assert.strictEqual(attributes("Review.acceptDismissals")?.get("traits.dismissals.accepted"), 1)
-          assert.strictEqual(attributes("Cli.Evaluate")?.get("traits.violations.after"), 0)
+          assert.strictEqual(attributes("Cli.Check")?.get("traits.violations.after"), 0)
         }
-        if (evidence === conflicting) assert.isFalse(attributes("Cli.Evaluate")?.has("traits.stop_reason"))
+        if (evidence === conflicting) assert.isFalse(attributes("Cli.Check")?.has("traits.stop_reason"))
         assert.strictEqual(Array.some(messages, String.includes(" + unknown agent costs")), !inconclusive)
         if (inconclusive) {
           assert.strictEqual(result, 0)
@@ -523,9 +520,9 @@ describe("evaluate --after", () => {
           if (expected === 1) {
             output.length = 0
             const verboseResult = yield* run(...flags, "--verbose", "--loop")
-            assert.strictEqual(attributes("Cli.Evaluate")?.get("traits.stop_reason"), "unchanged")
-            assert.strictEqual(attributes("Cli.Evaluate.FixPass")?.get("traits.fix.pass"), 1)
-            assert.include(Array.join(messages, "\n"), "evaluation is unchanged")
+            assert.strictEqual(attributes("Cli.Check")?.get("traits.stop_reason"), "unchanged")
+            assert.strictEqual(attributes("Cli.Check.FixPass")?.get("traits.fix.pass"), 1)
+            assert.include(Array.join(messages, "\n"), "check result is unchanged")
             assert.strictEqual(verboseResult, 1)
             assert.lengthOf(Array.filter(output, String.includes("file.ts\n  violation  traits/example.md")), 2)
           }
@@ -635,7 +632,7 @@ describe("evaluate --after", () => {
       const { tracer, spans } = TestTracer.make()
       yield* pipe(
         ["--fix-violations", "--loop=2", "--allowance", "-1", "--dotenv", path.join(root, ".env")],
-        Command.runWith(evaluate, { version: "test" }),
+        Command.runWith(check, { version: "test" }),
         Effect.provideService(Tracer.Tracer, tracer),
         Effect.provide([
           Registry.layer(() =>
@@ -725,7 +722,7 @@ describe("evaluate --after", () => {
             "--dotenv",
             path.join(root, ".env")
           ],
-          Command.runWith(evaluate, { version: "test" }),
+          Command.runWith(check, { version: "test" }),
           Effect.provideService(Tracer.Tracer, tracer),
           Effect.provide([
             Registry.layer(() => {
@@ -756,15 +753,15 @@ describe("evaluate --after", () => {
           Effect.provideService(Path.Path, { ...path, resolve: (...parts) => path.resolve(root, ...parts) }),
           Effect.match({ onFailure: Runtime.getErrorExitCode, onSuccess: () => 0 })
         )
-        if (loop === "--loop=1") assert.strictEqual(attributes("Cli.Evaluate")?.get("traits.stop_reason"), "pass_limit")
+        if (loop === "--loop=1") assert.strictEqual(attributes("Cli.Check")?.get("traits.stop_reason"), "pass_limit")
         if (longRun) {
-          const passes = Array.filter(spans, (span) => span.name === "Cli.Evaluate.FixPass")
+          const passes = Array.filter(spans, (span) => span.name === "Cli.Check.FixPass")
           assert.deepEqual(
             Array.map(passes, (span) => span.attributes.get("traits.fix.pass")),
             [1, 2, 3, 4, 5, 6]
           )
-          assert.isFalse(attributes("Cli.Evaluate")?.has("traits.stop_reason"))
-          assert.strictEqual(attributes("Cli.Evaluate")?.get("traits.violations.after"), 0)
+          assert.isFalse(attributes("Cli.Check")?.has("traits.stop_reason"))
+          assert.strictEqual(attributes("Cli.Check")?.get("traits.violations.after"), 0)
         }
         const transcript = Array.join(messages, "\n")
         assert.strictEqual(result, repeat || finalScore === 1 ? 0 : 1, transcript)
@@ -793,12 +790,12 @@ describe("evaluate --after", () => {
         if (repeat) {
           assert.include(transcript, `Fix pass 2${loop === "--loop" ? "" : " of 2"}…`)
           assert.include(transcript, "No violations remain.")
-          assert.notInclude(transcript, "Run traits evaluate")
+          assert.notInclude(transcript, "Run traits check")
         } else if (finalScore === 0) {
-          assert.include(transcript, "Refinement revealed 1 new violation. Run traits evaluate --fix-violations")
+          assert.include(transcript, "Refinement revealed 1 new violation. Run traits check --fix-violations")
         } else {
           assert.include(transcript, "No findings remain.")
-          assert.notInclude(transcript, "Run traits evaluate")
+          assert.notInclude(transcript, "Run traits check")
         }
         assert.include(Array.join(messages, "\n"), "Inconclusive findings resolved: 1")
         const expected = Match.value({ repeat, both }).pipe(
@@ -865,8 +862,8 @@ describe("evaluate --after", () => {
       [1, "1 check could not be completed."],
       [2, "2 checks could not be completed."]
     ] as const) {
-      const error = new IncompleteEvaluationError({
-        reason: IncompleteEvaluationErrorReason.IncompleteChecks({ count })
+      const error = new IncompleteCheckError({
+        reason: IncompleteCheckErrorReason.IncompleteChecks({ count })
       })
       assert.strictEqual(CliError.getUserMessage(error), message)
       assert.strictEqual(Runtime.getErrorExitCode(error), 2)
@@ -879,8 +876,8 @@ describe("evaluate --after", () => {
       const before = yield* snapshot
       const findings = yield* report
       for (const [reason, tag, exitCode] of [
-        [AiError.RateLimitError.make({ retryAfter: Duration.hours(1) }), "IncompleteEvaluationError", 2],
-        [AiError.ContentPolicyError.make({ description: "private input" }), "IncompleteEvaluationError", 2],
+        [AiError.RateLimitError.make({ retryAfter: Duration.hours(1) }), "IncompleteCheckError", 2],
+        [AiError.ContentPolicyError.make({ description: "private input" }), "IncompleteCheckError", 2],
         [AiError.QuotaExhaustedError.make({}), "DecisionModelError", 3]
       ] as const) {
         const messages: Array<string> = []
@@ -899,7 +896,7 @@ describe("evaluate --after", () => {
         )
         assert.strictEqual(failure._tag, tag)
         assert.strictEqual(Runtime.getErrorExitCode(failure), exitCode)
-        if (failure._tag === "IncompleteEvaluationError") {
+        if (failure._tag === "IncompleteCheckError") {
           assert.strictEqual(failure.reason._tag, "DismissalExtractionFailed")
           if (failure.reason._tag === "DismissalExtractionFailed")
             assert.strictEqual(failure.reason.cause.reason, reason)
@@ -910,7 +907,7 @@ describe("evaluate --after", () => {
             "The provider rejected the request under its content policy."
           )
         }
-        assert.strictEqual(Array.some(messages, String.includes("Fixed:")), tag === "IncompleteEvaluationError")
+        assert.strictEqual(Array.some(messages, String.includes("Fixed:")), tag === "IncompleteCheckError")
       }
     }).pipe(Effect.scoped, Effect.provide(afterServices))
   )
@@ -965,7 +962,7 @@ describe("evaluate --after", () => {
         [fix, "Fix", "fixing source violations"],
         [refine, "Refine", "refining inconclusive traits"]
       ] as const) {
-        assert.instanceOf(error, IncompleteEvaluationError)
+        assert.instanceOf(error, IncompleteCheckError)
         assert.strictEqual(error.reason._tag, "AgentTimeout")
         if (error.reason._tag === "AgentTimeout") {
           assert.strictEqual(error.reason.activity, activity)

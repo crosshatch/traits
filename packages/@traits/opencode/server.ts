@@ -146,7 +146,7 @@ export const make = (check: Check) =>
               Effect.logError("Tool guard crashed", defect).pipe(
                 Effect.andThen(
                   Tool.Error.make({
-                    message: `The guard failed to evaluate this call`,
+                    message: `The guard failed to check this call`,
                     error: defect
                   })
                 )

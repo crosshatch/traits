@@ -1,7 +1,7 @@
 import { Array, Effect, Result } from "effect"
 
 import { Agent } from "../../../Agent/index.ts"
-import * as Evaluation from "../../../Evaluation/index.ts"
+import * as Check from "../../../Check/index.ts"
 import * as Report from "../../../Report/index.ts"
 import * as Review from "../../../Review/index.ts"
 import { TelemetryConstants } from "../../../Telemetry/index.ts"
@@ -9,25 +9,25 @@ import * as Format from "../../../util/Format.ts"
 import * as Display from "../../Display.ts"
 import { Verbose } from "../../Flags.ts"
 import * as Progress from "../../Progress.ts"
-import { IncompleteEvaluationError, IncompleteEvaluationErrorReason } from "./IncompleteEvaluationError.ts"
+import { IncompleteCheckError, IncompleteCheckErrorReason } from "./IncompleteCheckError.ts"
 import { printReport } from "./printReport.ts"
 import { printSummary } from "./printSummary.ts"
 
-export const run = Effect.fn("Cli.evaluate.after")(function* ({
+export const run = Effect.fn("Cli.Check.after")(function* ({
   mode,
   before,
   report,
   fixInconclusives = false
 }: {
   readonly mode: "confirm" | "fix"
-  readonly before: Evaluation.Evaluation
+  readonly before: Check.CheckResult
   readonly report: Report.Report
   readonly fixInconclusives?: boolean
 }) {
   const { violations, files } = Report.counts(report)
-  const byId = Report.indexFindings({ report, evaluation: before })
+  const byId = Report.indexFindings({ report, checkResult: before })
   const count = mode === "confirm" ? byId.size : violations
-  if (count === 0) return { evaluation: before, report }
+  if (count === 0) return { checkResult: before, report }
   const verbose = yield* Verbose
   const prompt = yield* Review.toPrompt(report, mode)
   const violationCount = Format.pluralize(count, "violation")
@@ -42,8 +42,8 @@ export const run = Effect.fn("Cli.evaluate.after")(function* ({
     Progress.withAgentProgress,
     Effect.catchTags({
       TimeoutError: (cause) =>
-        new IncompleteEvaluationError({
-          reason: IncompleteEvaluationErrorReason.AgentTimeout({ cause, activity: mode === "fix" ? "Fix" : "Review" })
+        new IncompleteCheckError({
+          reason: IncompleteCheckErrorReason.AgentTimeout({ cause, activity: mode === "fix" ? "Fix" : "Review" })
         })
     })
   )
@@ -51,7 +51,7 @@ export const run = Effect.fn("Cli.evaluate.after")(function* ({
   const extraction = yield* Review.dismissalsFromReply(byId, reply).pipe(
     Effect.catchTags({
       AiError: (cause) =>
-        new IncompleteEvaluationError({ reason: IncompleteEvaluationErrorReason.DismissalExtractionFailed({ cause }) })
+        new IncompleteCheckError({ reason: IncompleteCheckErrorReason.DismissalExtractionFailed({ cause }) })
     }),
     Effect.result
   )
@@ -68,7 +68,7 @@ export const run = Effect.fn("Cli.evaluate.after")(function* ({
   if (mode === "fix") yield* Display.diagnostic("Verifying fixes…", true)
   const current =
     mode === "fix"
-      ? yield* Evaluation.evaluateFromFs.pipe(
+      ? yield* Check.checkFromFs.pipe(
           Progress.checks,
           Effect.tapError(() =>
             Result.isFailure(extraction) ? Display.diagnostic(extraction.failure.message) : Effect.void
@@ -76,11 +76,11 @@ export const run = Effect.fn("Cli.evaluate.after")(function* ({
         )
       : before
   const accepted = yield* Review.acceptDismissals({ model: before.model, proposals, current })
-  const evaluation = Evaluation.withDismissals(
+  const checkResult = Check.withDismissals(
     current,
     Array.map(accepted, (item) => item.dismissal)
   )
-  const after = yield* Report.make(evaluation).pipe(Effect.provide(Report.FindingIdGenerator.layer))
+  const after = yield* Report.make(checkResult).pipe(Effect.provide(Report.FindingIdGenerator.layer))
   const comparison = Report.Comparison.make({
     before: report,
     after,
@@ -103,5 +103,5 @@ export const run = Effect.fn("Cli.evaluate.after")(function* ({
     const display = yield* Display.stdout
     yield* Display.log(Display.style({ display, color: "green", text: "No violations remain." }), true)
   }
-  return { evaluation, report: after }
+  return { checkResult, report: after }
 })

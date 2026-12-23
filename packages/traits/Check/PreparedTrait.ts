@@ -9,7 +9,7 @@ import type { Input, ResolvedFile } from "../Input/index.ts"
 import type { Trait } from "../Trait/index.ts"
 import * as JsonString from "../util/JsonString.ts"
 
-/** Evidence is specific to this file and evaluation. It never becomes part of the trait definition. */
+/** Evidence is specific to this file and check. It never becomes part of the trait definition. */
 export interface PreparedTrait {
   readonly resolved: ResolvedFile<Trait>
   readonly enrichment?: string
@@ -33,7 +33,7 @@ export const make = Effect.fn("PreparedTrait.make")(
     const agent = yield* Agent
     const path = yield* JsonString.stringifyUnknownEffect(input.path)
     const prompt = String.stripMargin(`
-    |Gather factual context for a subsequent code evaluation.
+    |Gather factual context for a subsequent code check.
     |Target file (relative to the project root): ${path}
     |
     |${String.replaceAll(trait.prelude, "\n", "\n|")}

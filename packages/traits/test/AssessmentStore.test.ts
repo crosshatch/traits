@@ -147,7 +147,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
     })
   )
 
-  it.effect("keeps a dismissal when a late evaluation reports the same scores", () =>
+  it.effect("keeps a dismissal when a late check reports the same scores", () =>
     Effect.gen(function* () {
       const state = yield* TestDatabase.store
       const { pinned, target, example, fail } = yield* fixtures

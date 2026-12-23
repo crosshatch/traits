@@ -4,7 +4,7 @@ import { Command } from "effect/cli"
 import PackageJson from "../package.json" with { type: "json" }
 import * as UpdateNotice from "../UpdateNotice.ts"
 import { allowance } from "./commands/allowance.ts"
-import { evaluate } from "./commands/evaluate/evaluate.ts"
+import { check } from "./commands/check/check.ts"
 import { journal } from "./commands/journal.ts"
 import { list } from "./commands/list.ts"
 import { mcp } from "./commands/mcp.ts"
@@ -16,7 +16,7 @@ import * as Display from "./Display.ts"
 export const run = Display.updateWarning.pipe(
   Effect.andThen(
     Command.make("traits").pipe(
-      Command.withSubcommands([allowance, evaluate, journal, list, mcp, prune, telemetry]),
+      Command.withSubcommands([allowance, check, journal, list, mcp, prune, telemetry]),
       Command.run({ version: PackageJson.version })
     )
   ),

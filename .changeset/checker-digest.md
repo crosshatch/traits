@@ -7,8 +7,8 @@ Use one `threshold` pair for applicability and adherence. The default is
 `[0.6, 0.6]` to preserve its behavior.
 
 CLI and MCP reports group inconclusive scores by trait. Each group lists every
-inconclusive segment in evaluation order. Each segment identifies whether to
-review the subject or the assertion. These scores do not fail the evaluation or
+inconclusive segment in the order checked. Each segment identifies whether to
+review the subject or the assertion. These scores do not fail the check or
 trigger reviews. MCP reports can have an empty `files` array with `inconclusive`
 groups. Each violation now carries the threshold pair.
 

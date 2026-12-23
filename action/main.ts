@@ -109,7 +109,7 @@ Effect.gen(function* () {
   const directory = yield* fs.makeTempDirectoryScoped({ directory: runner, prefix: AtomicFile.prefix })
   const env = useAgent ? yield* configureAgent : {}
   const cli = yield* path.fromFileUrl(new URL(import.meta.resolve("traits/Cli/main.ts")))
-  const args = [cli, "evaluate", "--allowance", allowance, "--unpriced", unpriced]
+  const args = [cli, "check", "--allowance", allowance, "--unpriced", unpriced]
   if (confirm) args.push("--after", "confirm")
   const status = yield* spawner.exitCode(
     ChildProcess.make(process.execPath, args, {

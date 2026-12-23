@@ -9,7 +9,7 @@ export const InspectResult = S.Struct({
 
 export const Inspect = Tool.make("inspect", {
   description:
-    "Read the last successful evaluate in this session, including passes, violations, accepted dismissals, incomplete checks and filter exclusions. No file reads, model calls or allowance use. Returns {} before the first successful evaluation. This snapshot may predate workspace edits. Filter by workspace-relative input path, trait file path or overlapping location (one-based, end exclusive). Whole-file results include every location. Files excluded by all path filters have no digest. Match report.findings to files by path and to evaluationContext.traits by file.path. scores.probabilities contains the original model probabilities. No textual model rationale is recorded.",
+    "Read the last successful check in this session, including passes, violations, accepted dismissals, incomplete checks and filter exclusions. No file reads, model calls or allowance use. Returns {} before the first successful check. This snapshot may predate workspace edits. Filter by workspace-relative input path, trait file path or overlapping location (one-based, end exclusive). Whole-file results include every location. Files excluded by all path filters have no digest. Match report.findings to files by path and to checkContext.traits by file.path. scores.probabilities contains the original model probabilities. No textual model rationale is recorded.",
   parameters: Snapshot.SnapshotFilter,
   success: InspectResult
 })

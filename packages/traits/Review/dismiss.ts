@@ -20,7 +20,7 @@ export const dismiss = Effect.fn("Review.dismiss")(function* ({ dismissals }: Di
   const findings = yield* Findings
   const reasons = new Map<Report.FindingId, RejectionReason>()
   const groups = Map.groupBy(dismissals, ({ id }) => id)
-  const publishedModel = findings.snapshot()?.evaluationContext.model
+  const publishedModel = findings.snapshot()?.checkContext.model
   const items = Array.flatMap(Array.fromIterable(groups), ([id, entries]) => {
     // Preserve request order. A finding is stale unless saved or rejected for a more specific reason.
     reasons.set(id, entries.length > 1 ? "Duplicate" : "Stale")

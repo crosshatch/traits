@@ -5,7 +5,7 @@ import { GitRoot } from "../../Git/GitRoot.ts"
 import type { TraitDraft } from "../../Trait/index.ts"
 import * as Elicitation from "../Elicitation.ts"
 
-const save = "Call evolve separately with each exact evolution, then evaluate once if available."
+const save = "Call evolve separately with each exact evolution, then check once if available."
 
 export type TraitAdoptionStatus = typeof TraitAdoptionStatus.Type
 export const TraitAdoptionStatus = S.TaggedUnion({
@@ -32,7 +32,7 @@ const describe = Effect.fn("TraitAdoption.describe")(function* (candidate: Trait
         candidate.meta && "Scope: trait definitions only",
         candidate.subject && `Applies to: ${candidate.subject}`,
         candidate.assertion === undefined ? `Guidance only: ${candidate.purpose}` : `Assertion: ${candidate.assertion}`,
-        candidate.prelude && "Runs an agent before each evaluation.",
+        candidate.prelude && "Runs an agent before each check.",
         `Save in: ${destination}`
       ],
       Predicate.isNotUndefined

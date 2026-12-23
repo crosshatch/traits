@@ -1,16 +1,16 @@
 import { Array, Context, Effect, Layer } from "effect"
 
 import type { Dismissal, PinnedAssessment } from "../Assessment/index.ts"
-import type { Evaluation } from "../EvaluationResult/Evaluation.ts"
+import type { CheckResult } from "../CheckResult/CheckResult.ts"
 import * as Report from "../Report/index.ts"
 import * as Snapshot from "./Snapshot.ts"
 
 export class Findings extends Context.Service<
   Findings,
   {
-    /** Builds the report for an evaluation and makes it the snapshot, replacing the finding IDs of the previous one. */
-    readonly publish: (evaluation: Evaluation) => Effect.Effect<Report.Report | undefined>
-    /** The latest published evaluation and its report, with the dismissals made since. Undefined before the first one. */
+    /** Builds the report for a check result and makes it the snapshot, replacing the finding IDs of the previous one. */
+    readonly publish: (checkResult: CheckResult) => Effect.Effect<Report.Report | undefined>
+    /** The latest published check result and its report, with the dismissals made since. Undefined before the first one. */
     readonly snapshot: () => Snapshot.Snapshot | undefined
     /** Looks up a violation of the latest report by ID. Undefined when the ID is unknown, expired or already dismissed. */
     readonly resolve: (id: Report.FindingId) => PinnedAssessment<Report.Violation> | "NotDismissible" | undefined
@@ -26,10 +26,10 @@ export const layer = Layer.effect(
     let current = new Map<Report.FindingId, PinnedAssessment<Report.Violation> | "NotDismissible">()
     let snapshot: Snapshot.Snapshot | undefined
     const publish = Effect.fnUntraced(
-      function* (evaluation: Evaluation) {
-        const report = yield* Report.make(evaluation)
-        snapshot = Snapshot.fromEvaluation(evaluation, report)
-        current = Report.indexFindings({ report, evaluation, ineligible: "NotDismissible" })
+      function* (checkResult: CheckResult) {
+        const report = yield* Report.make(checkResult)
+        snapshot = Snapshot.fromCheckResult(checkResult, report)
+        current = Report.indexFindings({ report, checkResult, ineligible: "NotDismissible" })
         return report
       },
       Effect.provideService(Report.FindingIdGenerator.FindingIdGenerator, nextId)

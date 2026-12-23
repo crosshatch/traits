@@ -2,12 +2,12 @@ import { Array, Effect, Function, Option, Predicate, Record, Ref, Result, Stream
 
 import { type Assessment, IncompleteAssessmentReason } from "../Assessment/index.ts"
 import * as AssessmentStore from "../AssessmentStore.ts"
+import type { CheckResult } from "../CheckResult/CheckResult.ts"
+import type { FileResult } from "../CheckResult/FileResult.ts"
+import type { SegmentResult } from "../CheckResult/SegmentResult.ts"
+import * as TraitResult from "../CheckResult/TraitResult.ts"
 import type { DecisionModelError } from "../Decision/DecisionModelError.ts"
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
-import type { Evaluation } from "../EvaluationResult/Evaluation.ts"
-import type { FileEvaluation } from "../EvaluationResult/FileEvaluation.ts"
-import type { SegmentResult } from "../EvaluationResult/SegmentResult.ts"
-import * as TraitEvaluation from "../EvaluationResult/TraitEvaluation.ts"
 import * as Input from "../Input/index.ts"
 import { GlobPatterns, PositionRange, RegexPatterns, type WorkspacePath } from "../schema/index.ts"
 import * as Segment from "../Segmentation/Segment.ts"
@@ -17,11 +17,11 @@ import { TelemetryConstants } from "../Telemetry/index.ts"
 import * as Trait from "../Trait/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import { chunksByWeight } from "../util/chunksByWeight.ts"
+import { checkPack } from "./checkPack.ts"
 import { CheckProgress } from "./CheckProgress.ts"
-import { evaluatePack } from "./evaluatePack.ts"
 import * as PreparedTrait from "./PreparedTrait.ts"
 
-export const evaluate = Effect.gen(function* () {
+export const check = Effect.gen(function* () {
   const config = yield* CurrentTraitsConfig
   const traitResolver = yield* Trait.TraitResolver
   const inputResolver = yield* Input.InputResolver
@@ -52,8 +52,8 @@ export const evaluate = Effect.gen(function* () {
   const rejection = yield* Ref.make(Option.none<DecisionModelError>())
   const paths = assessable.length === 0 ? [] : yield* inputResolver.paths
   // Unread files all share the same path exclusions.
-  const excludedByPath = TraitEvaluation.TraitEvaluation.cases.Excluded.make({ by: "path" })
-  const excluded: FileEvaluation = {
+  const excludedByPath = TraitResult.TraitResult.cases.Excluded.make({ by: "path" })
+  const excluded: FileResult = {
     traits: Record.fromIterableWith(assessable, ({ resolved }) => [resolved.file.path, excludedByPath])
   }
   // Count file/trait pairs, including pairs completed entirely from cache.
@@ -62,13 +62,13 @@ export const evaluate = Effect.gen(function* () {
   let completedFromPending = 0
   const progress = yield* CheckProgress
   const plan = Effect.fnUntraced(function* (path: WorkspacePath) {
-    const evaluations: Record<WorkspacePath, TraitEvaluation.TraitEvaluation> = {}
+    const traitResults: Record<WorkspacePath, TraitResult.TraitResult> = {}
     const matched: typeof assessable = []
     for (const candidate of assessable) {
       if ((candidate.resolved.content.meta !== true || traitPaths.has(path)) && candidate.matchesPath(path)) {
         matched.push(candidate)
       } else {
-        evaluations[candidate.resolved.file.path] = excludedByPath
+        traitResults[candidate.resolved.file.path] = excludedByPath
       }
     }
     if (!Array.isArrayNonEmpty(matched)) {
@@ -83,10 +83,10 @@ export const evaluate = Effect.gen(function* () {
     const target = { model, file }
     const applicable = Array.flatMap(matched, ({ resolved, matchesContent }) => {
       if (matchesContent(input.content)) return [resolved]
-      evaluations[resolved.file.path] = TraitEvaluation.TraitEvaluation.cases.Excluded.make({ by: "content" })
+      traitResults[resolved.file.path] = TraitResult.TraitResult.cases.Excluded.make({ by: "content" })
       return []
     })
-    // Trait examples and frontmatter must have been evaluated together when they fit.
+    // Trait examples and frontmatter must have been checked together when they fit.
     const traitSegments =
       traitPaths.has(path) && applicable.length > 0 ? yield* Stream.runCollect(segmenter.segment(input)) : undefined
     const traitLocations = traitSegments && Array.map(traitSegments, Segment.location)
@@ -100,7 +100,7 @@ export const evaluate = Effect.gen(function* () {
       const saved = cached(resolved)
       if (saved?.complete === true) {
         cachedAssessments++
-        evaluations[resolved.file.path] = TraitEvaluation.TraitEvaluation.cases.Assessed.make({
+        traitResults[resolved.file.path] = TraitResult.TraitResult.cases.Assessed.make({
           assessment: saved.assessment
         })
       } else {
@@ -145,7 +145,7 @@ export const evaluate = Effect.gen(function* () {
             const prior = yield* Ref.get(rejection)
             if (Option.isSome(prior)) {
               progress?.skip(count)
-              evaluations[resolved.file.path] = TraitEvaluation.TraitEvaluation.cases.Incomplete.make({
+              traitResults[resolved.file.path] = TraitResult.TraitResult.cases.Incomplete.make({
                 reason: IncompleteAssessmentReason.IncompleteAssessmentReason.cases.ModelUnavailable.make({}),
                 ...(partial && { partial })
               })
@@ -157,7 +157,7 @@ export const evaluate = Effect.gen(function* () {
           )
           if (Result.isFailure(prepared)) {
             progress?.skip(count)
-            evaluations[resolved.file.path] = TraitEvaluation.TraitEvaluation.cases.Incomplete.make({
+            traitResults[resolved.file.path] = TraitResult.TraitResult.cases.Incomplete.make({
               reason: prepared.failure,
               ...(partial && { partial })
             })
@@ -169,7 +169,7 @@ export const evaluate = Effect.gen(function* () {
           const start = pack[0].index
           const asking = Array.filter(ready, ({ item }) => item.results[start] === undefined)
           if (!Array.isArrayNonEmpty(asking)) continue
-          yield* evaluatePack({
+          yield* checkPack({
             pack: {
               segments: Array.map(pack, ({ segment }) => segment),
               traits: Array.map(asking, ({ prepared }) => prepared)
@@ -199,12 +199,12 @@ export const evaluate = Effect.gen(function* () {
         for (const {
           item: { resolved, results }
         } of ready) {
-          const outcome = TraitEvaluation.fromSegmentResults(Array.filter(results, Predicate.isNotUndefined))
-          evaluations[resolved.file.path] = outcome
+          const outcome = TraitResult.fromSegmentResults(Array.filter(results, Predicate.isNotUndefined))
+          traitResults[resolved.file.path] = outcome
           if (outcome._tag === "Assessed") completedFromPending++
         }
       }
-      return [path, { digest: file.digest, traits: evaluations }] as const
+      return [path, { digest: file.digest, traits: traitResults }] as const
     })
     return { count: Array.reduce(work, 0, (total, item) => total + item.count), run }
   })
@@ -216,12 +216,12 @@ export const evaluate = Effect.gen(function* () {
     plans === undefined
       ? yield* Effect.forEach(paths, (path) => plan(path).pipe(Effect.flatMap(({ run }) => run)), options)
       : yield* Effect.forEach(plans, ({ run }) => run, options)
-  const evaluation = {
+  const checkResult = {
     model,
     threshold: config.threshold,
     traits,
     files: Record.fromEntries(files)
-  } satisfies Evaluation
+  } satisfies CheckResult
   yield* Effect.annotateCurrentSpan({
     [TelemetryConstants.TraitsAssessmentsCached]: cachedAssessments,
     [TelemetryConstants.TraitsAssessmentsCompleted]: cachedAssessments + completedFromPending,
@@ -231,9 +231,9 @@ export const evaluate = Effect.gen(function* () {
   if (Option.isSome(rejected)) {
     return yield* rejected.value
   }
-  return evaluation
-}).pipe(Effect.withSpan("Evaluation.evaluate"))
+  return checkResult
+}).pipe(Effect.withSpan("Check.check"))
 
 /** Both resolvers share one workspace listing per pass. */
 export const fromFs = Effect.provide([Input.layerFromFs, Trait.layerFromFs])
-export const evaluateFromFs = evaluate.pipe(fromFs)
+export const checkFromFs = check.pipe(fromFs)

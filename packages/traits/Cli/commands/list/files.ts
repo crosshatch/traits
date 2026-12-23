@@ -6,7 +6,7 @@ import * as Display from "../../Display.ts"
 import * as FileTree from "../../FileTree.ts"
 
 export const files = Command.make("files").pipe(
-  Command.withDescription("Show files selected for evaluation as a tree."),
+  Command.withDescription("Show files selected for checking as a tree."),
   Command.withHandler(
     Effect.fn("Cli.List.Files")(function* () {
       const files = yield* Input.select

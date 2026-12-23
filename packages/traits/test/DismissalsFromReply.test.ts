@@ -4,8 +4,8 @@ import { AiError, DecisionModel } from "effect/ai"
 import { CliError } from "effect/cli"
 
 import * as Allowance from "../Allowance/index.ts"
+import { CheckResult } from "../CheckResult/CheckResult.ts"
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
-import { Evaluation } from "../EvaluationResult/Evaluation.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
 import { Money } from "../schema/index.ts"
@@ -29,7 +29,7 @@ const findings = Effect.fnUntraced(function* (count: number) {
       }
     }
   }
-  const evaluation = yield* pipe(
+  const checkResult = yield* pipe(
     {
       model: "openai/example",
       threshold: [0.45, 0.55],
@@ -41,11 +41,11 @@ const findings = Effect.fnUntraced(function* (count: number) {
       ],
       files: { "file.ts": file, "another.ts": file }
     },
-    S.decodeUnknownEffect(Evaluation)
+    S.decodeUnknownEffect(CheckResult)
   )
-  const report = yield* Report.make(evaluation).pipe(Effect.provide(Report.FindingIdGenerator.layer))
+  const report = yield* Report.make(checkResult).pipe(Effect.provide(Report.FindingIdGenerator.layer))
   assert.isDefined(report)
-  return Report.indexFindings({ report: { ...report, findings: Array.take(report.findings, count) }, evaluation })
+  return Report.indexFindings({ report: { ...report, findings: Array.take(report.findings, count) }, checkResult })
 })
 const noExtraction = (amount?: Money.UsdLimit) =>
   Layer.merge(

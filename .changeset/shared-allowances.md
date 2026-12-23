@@ -5,7 +5,7 @@
 Replace the per-run dollar budget with a rolling seven-day USD allowance for
 provider-reported decision model costs. The CLI and MCP share the limit and
 usage across worktrees in the main checkout's `traits.sqlite`. Set the limit
-with `traits evaluate --allowance 2.50` or `traits allowance set --usd 2.50`.
+with `traits check --allowance 2.50` or `traits allowance set --usd 2.50`.
 Inspect it with `traits allowance status`. Interactive runs can raise the saved
 limit when checks run out of funds. In-flight requests may exceed the limit.
 

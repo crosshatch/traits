@@ -23,7 +23,7 @@ export const dependencies = [
 
 export const Dismiss = Tool.make("dismiss", {
   description:
-    "Mark verified false positives from the latest evaluate report as passing. Only submit findings with dismissible set to true. Give each ID once with concrete evidence. Returns accepted IDs and rejected entries with an ID and reason. Re-evaluate stale findings and resolve unreadable files before retrying. Never dismiss a fix or an uncertain finding.",
+    "Mark verified false positives from the latest check report as passing. Only submit findings with dismissible set to true. Give each ID once with concrete evidence. Returns accepted IDs and rejected entries with an ID and reason. Recheck stale findings and resolve unreadable files before retrying. Never dismiss a fix or an uncertain finding.",
   parameters: DismissInput,
   success: S.Struct({
     accepted: S.Array(Report.FindingId),

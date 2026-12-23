@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Array, Effect, Exit, pipe, Schema as S, String } from "effect"
 
 import { IncompleteAssessmentReason, SegmentAssessment } from "../Assessment/index.ts"
-import { Evaluation } from "../EvaluationResult/Evaluation.ts"
+import { CheckResult } from "../CheckResult/CheckResult.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
 import { Threshold, Reason } from "../schema/index.ts"
@@ -74,7 +74,7 @@ describe("reporting", () => {
     Effect.gen(function* () {
       const traits = [other, { ...example, content: { ...other.content, purpose: "Another trait." } }]
       const assessed = { _tag: "Assessed", assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] } } as const
-      const run = yield* S.decodeEffect(Evaluation)({
+      const run = yield* S.decodeEffect(CheckResult)({
         model: "openai/example",
         threshold: Threshold.defaultThreshold,
         traits,
@@ -85,7 +85,7 @@ describe("reporting", () => {
       const review = Report.forReview(report)
       assert.strictEqual(review.guidance["traits/other.md"]?.purpose, "Other.")
       assert.strictEqual(review.guidance["traits/example.md"]?.purpose, "Another trait.")
-      const indexed = Report.indexFindings({ report, evaluation: run })
+      const indexed = Report.indexFindings({ report, checkResult: run })
       assert.deepEqual(
         Array.map(Array.fromIterable(indexed.values()), ({ trait }) => trait.path),
         ["traits/other.md", "traits/example.md"]
@@ -95,7 +95,7 @@ describe("reporting", () => {
 
   it.effect("keeps every verdict while limiting review to open violations", () =>
     Effect.gen(function* () {
-      const run = yield* S.decodeEffect(Evaluation)({
+      const run = yield* S.decodeEffect(CheckResult)({
         model: "openai/example",
         threshold: Threshold.defaultThreshold,
         traits: [example, other],
@@ -207,7 +207,7 @@ describe("reporting", () => {
     })
   )
 
-  it.effect("reports every inconclusive segment in evaluation order across files", () =>
+  it.effect("reports every inconclusive segment in the order checked across files", () =>
     Effect.gen(function* () {
       const run = yield* pipe(
         {
@@ -241,7 +241,7 @@ describe("reporting", () => {
             }
           }
         },
-        S.decodeEffect(Evaluation)
+        S.decodeEffect(CheckResult)
       )
       const report = yield* Report.make(run).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(report)
@@ -306,7 +306,7 @@ describe("reporting", () => {
             }
           }
         },
-        S.decodeEffect(Evaluation)
+        S.decodeEffect(CheckResult)
       )
       const report = yield* Report.make(run).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(report)
@@ -348,7 +348,7 @@ describe("reporting", () => {
             }
           }
         },
-        S.decodeEffect(Evaluation)
+        S.decodeEffect(CheckResult)
       )
       const report = yield* Report.make(run).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(report)
@@ -441,7 +441,7 @@ describe("reporting", () => {
             }
           }
         },
-        S.decodeEffect(Evaluation)
+        S.decodeEffect(CheckResult)
       )
       const report = yield* Report.make(run).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(report)
