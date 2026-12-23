@@ -462,6 +462,9 @@ importers:
       oxc-parser:
         specifier: 'catalog:'
         version: 0.163.0
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
       yaml:
         specifier: 'catalog:'
         version: 2.9.1

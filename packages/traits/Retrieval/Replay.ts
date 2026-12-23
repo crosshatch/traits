@@ -26,7 +26,8 @@ export const make = Effect.fn("Retrieval.Replay.make")(function* (
   const files = new Map(
     Array.map(Array.sort(snapshot.keys(), String.Order), (path) => [path, snapshot.get(path)] as const)
   )
-  const cache = yield* Cache.make({ capacity: 512, lookup: RequestResolver.make(files, limits.maxMatches) })
+  const lookup = yield* RequestResolver.make(files, limits.maxMatches)
+  const cache = yield* Cache.make({ capacity: 512, lookup })
   return Effect.fn("Retrieval.replay")(function* (plan: ReadonlyArray<RetrievalRequest>) {
     const observations: Array<RetrievalObservation> = []
     for (const request of plan) {

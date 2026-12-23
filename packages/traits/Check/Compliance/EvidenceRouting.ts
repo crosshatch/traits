@@ -66,7 +66,10 @@ const strategyCriteria = {
   surrounding: "The rest of this file surrounding the excerpt.",
   mentions:
     "Literal lines mentioning the file's base name in selected files. Cannot establish semantic consumers or their absence.",
-  unsupported: "None suffices, including when semantic resolution or multiple independent facts are needed."
+  declaration:
+    "TypeScript only. Defining statements of workspace functions called by identifier or dot access in the excerpt, following imports and re-exports. Does not trace nested callees.",
+  type: "TypeScript only. Inferred result types at workspace calls by identifier or dot access in this excerpt, including overload resolution. Cannot establish runtime behavior.",
+  unsupported: "None suffices, including when semantic consumers or several independent facts are needed."
 }
 export type EvidenceStrategy = Decision.Classify<keyof typeof strategyCriteria>
 export const strategy = (target: EvidenceTarget): EvidenceStrategy =>
@@ -85,6 +88,9 @@ export const request = (
   const dot = Option.getOrElse(String.lastIndexOf(path, "."), () => -1)
   const start = slash + 1
   switch (choice) {
+    case "declaration":
+    case "type":
+      return { strategy: choice, scope: { path }, parameters: segment.offsets ?? { start: 0, end: content.length } }
     case "imports":
     case "exports":
       return { strategy: choice, scope: { path }, parameters: {} }

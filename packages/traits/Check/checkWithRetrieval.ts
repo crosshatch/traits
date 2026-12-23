@@ -1,4 +1,4 @@
-import { Cache, Effect, Option } from "effect"
+import { Cache, Effect, Option, Scope } from "effect"
 
 import { AssessmentStore } from "../AssessmentStore.ts"
 import { InputResolver } from "../Input/index.ts"
@@ -15,6 +15,7 @@ export const checkWithRetrieval = Effect.fn("Check.checkWithRetrieval")(function
   const paths = yield* resolver.paths
   const inputs = yield* Cache.make({ capacity: Math.max(1, paths.length), lookup: resolver.read })
   const read = (path: string) => Cache.get(inputs, path)
+  const scope = yield* Effect.scope
   const snapshot = yield* Effect.cached(
     Effect.gen(function* () {
       const files = yield* Effect.forEach(
@@ -25,7 +26,7 @@ export const checkWithRetrieval = Effect.fn("Check.checkWithRetrieval")(function
         }),
         { concurrency }
       )
-      return yield* Replay.make(new Map(files), policy.limits)
+      return yield* Replay.make(new Map(files), policy.limits).pipe(Scope.provide(scope))
     })
   )
   const replay: EvidenceSession["replay"] = (plan) => Effect.flatMap(snapshot, (run) => run(plan))
@@ -44,4 +45,4 @@ export const checkWithRetrieval = Effect.fn("Check.checkWithRetrieval")(function
     }),
     Effect.provideService(InputResolver, { paths: Effect.succeed(paths), read })
   )
-})
+}, Effect.scoped)

@@ -25,7 +25,8 @@ const run = Effect.fnUntraced(function* (
   script: ReadonlyArray<Readonly<Record<string, string>>>,
   policy: EvidencePolicy = { limits },
   directory?: string,
-  entryText?: string
+  entryText?: string,
+  workspace?: ReadonlyMap<string, string>
 ) {
   const config = yield* S.decodeEffect(TraitsConfig.TraitsConfig)({ models: { decision: "openai/example" } })
   const traits = yield* Effect.forEach(
@@ -80,13 +81,14 @@ const run = Effect.fnUntraced(function* (
     Effect.provideService(Trait.TraitResolver, { traits: Effect.succeed(traits) }),
     Effect.provideService(Agent, TestAgent.unexpected),
     Effect.provideService(InputResolver, {
-      paths: Effect.succeed([path, "src/index.ts"]),
+      paths: Effect.succeed(workspace === undefined ? [path, "src/index.ts"] : Array.fromIterable(workspace.keys())),
       read: (file) => {
         reads.push(file)
         return Effect.succeed({
           path: file,
           content:
-            file === path ? "export const value = 1" : (entryText ?? 'export { value as renamed } from "./value"')
+            workspace?.get(file) ??
+            (file === path ? "export const value = 1" : (entryText ?? 'export { value as renamed } from "./value"'))
         })
       }
     }),
@@ -199,6 +201,37 @@ layer(Layer.mergeAll(TempAllowance.layer(Money.Unlimited), Digest.layerWebCrypto
         assert.deepEqual(repeated.results, changed.results)
         const stale = yield* dismiss
         assert.isEmpty(stale)
+      })
+    )
+
+    it.effect("refreshes compiler evidence before deciding whether to reassess", () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const directory = yield* fs.makeTempDirectoryScoped()
+        const workspace = new Map([
+          [path, 'import { normalize } from "./index.ts"\nexport const result = normalize("abc")'],
+          ["src/index.ts", 'export { parse as normalize } from "./parse.ts"'],
+          ["src/parse.ts", 'import { convert } from "./convert.ts"\nexport const parse = (x: string) => convert(x)'],
+          ["src/convert.ts", "export const convert = (x: string) => x.trim()"],
+          ["tsconfig.json", '{"compilerOptions":{"allowImportingTsExtensions":true,"noEmit":true,"strict":true}}']
+        ])
+        const first = yield* run(
+          [{ s0_t0: "compliant" }, { s0_t0: "workspace" }, { s0_t0: "type" }, { s0_t0: "compliant" }],
+          { limits },
+          directory,
+          undefined,
+          workspace
+        )
+        workspace.set("src/convert.ts", "export const convert = (x: string) => x.toUpperCase()")
+        const same = yield* run([], { limits }, directory, undefined, workspace)
+        assert.deepEqual(same.results, first.results)
+        workspace.set("src/convert.ts", "export const convert = (x: string) => Number(x)")
+        const changed = yield* run([{ s0_t0: "violation" }], { limits }, directory, undefined, workspace)
+        const { enrichment } = yield* S.decodeUnknownEffect(S.Struct({ enrichment: S.String }))(
+          changed.calls[0]?.decisions.s0_t0?.instructions
+        )
+        assert.include(enrichment, "number")
+        assert.notDeepEqual(changed.results, same.results)
       })
     )
 

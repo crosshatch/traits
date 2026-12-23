@@ -43,6 +43,7 @@
     "drizzle-orm": "catalog:",
     "gpt-tokenizer": "catalog:",
     "oxc-parser": "catalog:",
+    "typescript": "catalog:",
     "yaml": "catalog:"
   },
   "devDependencies": {

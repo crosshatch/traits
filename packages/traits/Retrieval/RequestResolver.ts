@@ -1,7 +1,7 @@
-import { Effect, Option, Schema as S, String } from "effect"
+import { Effect, Option, Schema as S, Scope, String } from "effect"
 import { parse } from "oxc-parser"
 
-import { Checks, GlobPatterns, Line, WorkspacePath } from "../schema/index.ts"
+import { Checks, GlobPatterns, Line, Offset, OffsetRange, WorkspacePath } from "../schema/index.ts"
 import * as JsonString from "../util/JsonString.ts"
 import { RetrievalOutcome } from "./RetrievalObservation.ts"
 import type { RetrievalRequest } from "./RetrievalRequest.ts"
@@ -23,8 +23,15 @@ const search = S.Struct({
   parameters: S.Struct({ literal: S.String.check(Checks.isNonBlankPattern, S.isPattern(/^[^\r\n]+$/u)) })
 })
 
+export type SemanticRequest = typeof SemanticRequest.Type
+export const SemanticRequest = S.Struct({
+  strategy: S.Literals(["declaration", "type"]),
+  scope: file,
+  parameters: S.Union([S.Struct({ offset: Offset }), OffsetRange.OffsetRange])
+})
+
 export type StrategyRequest = typeof StrategyRequest.Type
-export const StrategyRequest = S.Union([moduleRequest, excerpt, search])
+export const StrategyRequest = S.Union([moduleRequest, excerpt, search, SemanticRequest])
 const decode = S.decodeUnknownOption(StrategyRequest, { onExcessProperty: "error" })
 const unresolved = RetrievalOutcome.cases.Unresolved.make({})
 const unsupported = RetrievalOutcome.cases.Unsupported.make({})
@@ -62,8 +69,20 @@ const declarations = Effect.fnUntraced(function* (
 })
 
 /** The host supplies every eligible path. Undefined marks an unreadable file, which precludes an exhaustive search. */
-export const make = (files: ReadonlyMap<WorkspacePath, string | undefined>, maxMatches: number) =>
-  Effect.fn("Retrieval.RequestResolver.resolve")(function* (request: RetrievalRequest) {
+export const make = Effect.fn("Retrieval.RequestResolver.make")(function* (
+  files: ReadonlyMap<WorkspacePath, string | undefined>,
+  maxMatches: number
+) {
+  const scope = yield* Effect.scope
+  const compiler = yield* Effect.cached(
+    Effect.gen(function* () {
+      const Compiler = yield* Effect.promise(() => import("../Typescript/Compiler.ts"))
+      const { resolve } = yield* Effect.promise(() => import("../Typescript/resolve.ts"))
+      const api = yield* Compiler.make(files)
+      return { resolve, api }
+    }).pipe(Scope.provide(scope))
+  )
+  return Effect.fn("Retrieval.RequestResolver.resolve")(function* (request: RetrievalRequest) {
     const decoded = decode(request)
     if (Option.isNone(decoded)) return unsupported
     const query = decoded.value
@@ -91,5 +110,16 @@ export const make = (files: ReadonlyMap<WorkspacePath, string | undefined>, maxM
       if (end > lines.length) return unresolved
       return yield* complete("line-excerpt", lines.slice(start - 1, end))
     }
+    if (query.strategy === "declaration" || query.strategy === "type") {
+      if (!/\.(?:[cm]?ts|tsx)$/iu.test(path)) return unsupported
+      return yield* compiler.pipe(
+        Effect.flatMap(({ api, resolve }) => resolve(api, query, maxMatches)),
+        Effect.catchIf(
+          (error) => error === "Unresolved",
+          () => Effect.succeed(unresolved)
+        )
+      )
+    }
     return yield* declarations(path, content, query.strategy)
   })
+})
