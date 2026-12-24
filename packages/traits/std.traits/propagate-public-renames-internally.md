@@ -5,4 +5,4 @@ assertion: When a public name is renamed, the matching internal modules, files, 
 purpose: Keeping internal names in line with the public term keeps the codebase on one vocabulary, so contributors do not have to translate between old and new names.
 ---
 
-For example, renaming the `evaluate` command to `check` also renames `commands/evaluate/` to `commands/check/`, the `Evaluation` module to `Check` and the `evaluate` MCP tool to `check`.
+For example, renaming a `build` command to `compile` also renames `commands/build/` to `commands/compile/`, the `Build` module to `Compile` and the `build` tool to `compile`.

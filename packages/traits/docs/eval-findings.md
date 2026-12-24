@@ -11,7 +11,7 @@ these results and then removed, with its command, its code, its tables and all
 69 cases. This report is the record of it. Where the text says what the system
 does, read it as what the system did. The engine it measured has since changed
 in the ways [What was built afterwards](#what-was-built-afterwards) records. The
-rename of `traits evaluate` to `traits check` made in the same work stands.
+command's rename to `traits check`, made in the same work, stands.
 
 Three words are used throughout. A _case_ is a labelled example for one trait.
 An _eval_ is a run of the cases. A _check_ is what `traits check` does to real

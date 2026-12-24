@@ -1,6 +1,6 @@
 import { Schema as S } from "effect"
 
-import { scoresFromProbabilities, SegmentAssessment } from "../Assessment/SegmentAssessment.ts"
+import { scoresFromProbabilities, SegmentAssessment } from "../Assessment/index.ts"
 import type * as T from "./T.ts"
 
 const isSegment = S.is(SegmentAssessment)

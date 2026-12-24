@@ -16,9 +16,8 @@ const stat = Effect.fnUntraced(function* (file: string) {
   return yield* fs.lstat(file).pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined))
 })
 
-/** The SQLite client of the database in a directory. */
-export const clientAt = (directory: string) =>
-  Effect.gen(function* () {
+const client = Effect.fn("LocalDatabase.client")(
+  function* (directory: string) {
     const path = yield* Path.Path
     const file = path.join(directory, Database.filename)
     const existing = yield* stat(file)
@@ -29,13 +28,15 @@ export const clientAt = (directory: string) =>
     return yield* SqliteClient.make({ filename: file, disableWAL: true, busyTimeout: "5 seconds" }).pipe(
       Effect.provideServiceEffect(Reactivity.Reactivity, Reactivity.make)
     )
-  }).pipe(
-    Effect.catchIf(S.is(Database.DatabaseErrorReason.cases.FileSystem.fields.cause), (cause) =>
-      Database.DatabaseError.make({ reason: Database.DatabaseErrorReason.cases.FileSystem.make({ cause }) })
-    ),
-    Database.attempt,
-    Layer.effect(SqliteClient.SqliteClient)
-  )
+  },
+  Effect.catchIf(S.is(Database.DatabaseErrorReason.cases.FileSystem.fields.cause), (cause) =>
+    Database.DatabaseError.make({ reason: Database.DatabaseErrorReason.cases.FileSystem.make({ cause }) })
+  ),
+  Database.attempt
+)
+
+/** The SQLite client of the database in a directory. */
+export const clientAt = (directory: string) => Layer.effect(SqliteClient.SqliteClient, client(directory))
 
 const definitions = SqlSchema.findAll({
   Request: S.Void,
