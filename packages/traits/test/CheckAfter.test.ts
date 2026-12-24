@@ -40,6 +40,7 @@ import * as Review from "../Review/index.ts"
 import { Threshold, Digest, Reason, Money } from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as Trait from "../Trait/index.ts"
+import { TraitsConfig } from "../TraitsConfig/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 import * as JsonString from "../util/JsonString.ts"
 import * as Registry from "./Registry.ts"
@@ -56,6 +57,7 @@ const project = Layer.mergeAll(
   Layer.succeed(DatabaseProvider, LocalDatabase.layerFromGitRoot)
 )
 
+const encodeConfig = JsonString.encode(S.toEncoded(TraitsConfig))
 const digest = String.repeat("a", 64)
 const assessed = {
   digest,
@@ -355,7 +357,7 @@ describe("check --review", () => {
         { name: "example", purpose: "Example", subject: "Example files.", assertion: "Avoid bad.", content: "bad" },
         S.decodeEffect(Trait.Trait)
       )
-      const frontmatter = yield* JsonString.stringifyUnknownEffect(trait)
+      const frontmatter = yield* pipe(trait, JsonString.encode(Trait.Trait))
       const markdown = `---\n${frontmatter}\n---\n`
       const resolved = yield* Trait.resolve({ path: "traits/example.md", content: markdown })
       const digest = yield* pipe("bad", Digest.fromJson(S.String))
@@ -389,7 +391,7 @@ describe("check --review", () => {
         ["review", "bad", 1, conflicting],
         ["review", "bad", 2, ""]
       ] as const) {
-        const config = yield* JsonString.stringifyUnknownEffect({
+        const config = yield* encodeConfig({
           models: { decision: "openai/example" },
           include: ["file.ts"],
           agent: {
@@ -546,7 +548,7 @@ describe("check --review", () => {
         }
         if (evidence.length > 0) {
           assert.notInclude(Array.join(output, "\n"), evidence)
-          assert.strictEqual(String.includes(evidence)(Array.join(messages, "\n")), mode === "review")
+          assert.strictEqual(pipe(messages, Array.join("\n"), String.includes(evidence)), mode === "review")
         }
         assert.notInclude(Array.join(output, "\n"), "Encoded value")
         assert.strictEqual(result, expected)
@@ -603,7 +605,7 @@ describe("check --review", () => {
       |fs.writeFileSync("file.ts", source.replace("bad()", "fixed()"))
       |process.stdout.write("#1 False positive. Verified after edits. The decoder consumes this value.")
       `)
-      const config = yield* JsonString.stringifyUnknownEffect({
+      const config = yield* encodeConfig({
         models: { decision: "openai/example" },
         include: ["file.ts"],
         agent: { command: process.execPath, args: ["-e", script], edit: [] }
@@ -695,7 +697,7 @@ describe("check --review", () => {
         |  console.log(JSON.stringify([{ trait: "traits/example.md", assertion: "Avoid the literal bad.", reason: "Clarify literal matches." }]))
         |}
         `)
-        const config = yield* JsonString.stringifyUnknownEffect({
+        const config = yield* encodeConfig({
           models: { decision: "openai/example" },
           include: ["file.ts"],
           agent: { command: process.execPath, args: ["-e", script], edit: [] }
@@ -843,7 +845,7 @@ describe("check --review", () => {
             Agent.Agent,
             TestAgent.make(({ permission, prompt }) => {
               assert.strictEqual(permission, "read")
-              assert.include(prompt, '"reason":"applicability"')
+              assert.include(prompt, '"reason": "applicability"')
               return Effect.succeed(reply)
             })
           ),

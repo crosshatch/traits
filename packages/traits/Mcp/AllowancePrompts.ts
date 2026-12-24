@@ -1,4 +1,4 @@
-import { Context, Data, Effect, Layer, Option, Ref, Schema as S, Semaphore } from "effect"
+import { Context, Data, Effect, Layer, Option, Ref, Schema as S, Semaphore, pipe } from "effect"
 import { McpSchema } from "effect/ai"
 import { SecureRandom } from "effect/crypto"
 
@@ -115,7 +115,7 @@ const openAmount = Effect.fnUntraced(function* (clientId: number) {
   const asked = yield* Ref.get(open)
   return Option.filter(
     asked,
-    ({ context }) => context.clientId === clientId && PromptSubject.$is("Amount")(context.subject)
+    ({ context }) => context.clientId === clientId && pipe(context.subject, PromptSubject.$is("Amount"))
   )
 })
 
@@ -268,7 +268,7 @@ export const ensureAvailable = exclusive(
     if (current.state === "active") {
       yield* Ref.update(
         open,
-        Option.filter(({ context }) => !PromptSubject.$is("Amount")(context.subject))
+        Option.filter(({ context }) => !pipe(context.subject, PromptSubject.$is("Amount")))
       )
       return yield* Ref.set(cancelled, false)
     }

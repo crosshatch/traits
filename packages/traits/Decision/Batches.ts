@@ -1,4 +1,4 @@
-import { Array, Effect, pipe, Record, Result, type Schema as S, SchemaIssue, Stream } from "effect"
+import { Array, Effect, pipe, Record, Result, Schema as S, SchemaIssue, Stream } from "effect"
 import { type AiError, Decision, DecisionModel } from "effect/ai"
 
 import { type AllowanceError, AllowanceStore, DecisionSpend } from "../Allowance/index.ts"
@@ -7,12 +7,13 @@ import { TokenCounter } from "../Segmentation/TokenCounter.ts"
 import { TelemetryConstants } from "../Telemetry/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import { chunksByWeight } from "../util/chunksByWeight.ts"
-import * as JsonString from "../util/JsonString.ts"
 import { BatchOversizedError } from "./BatchOversizedError.ts"
 import { DecisionModelError } from "./DecisionModelError.ts"
 import { DecisionPolicy } from "./DecisionPolicy.ts"
 import { DecisionSpendError } from "./DecisionSpendError.ts"
 import { retryRateLimited } from "./retryRateLimited.ts"
+
+const encodeQuestion = S.encodeEffect(S.fromJsonString(S.Unknown))
 
 type Decisions = Readonly<Record<string, Exclude<Decision.Any, Decision.Locate>>>
 type Entry<D extends Decisions> = readonly [name: string, decision: D[string]]
@@ -34,12 +35,16 @@ const weigh = Effect.fnUntraced(function* <Input extends S.Constraint, D extends
 ) {
   const policy = yield* DecisionPolicy
   const counter = yield* TokenCounter
-  const inputTokens = yield* JsonString.stringifyUnknownEffect(options.value).pipe(Effect.map(counter.count))
+  const inputTokens = yield* pipe(
+    options.value,
+    S.encodeEffect(S.fromJsonString(S.toCodecJson(options.input))),
+    Effect.map(counter.count)
+  )
   const questions = yield* Effect.forEach(
     Record.keys(options.decisions),
     <K extends string>(name: K) => {
       const entry: Entry<D> = [name, options.decisions[name]]
-      return JsonString.stringifyUnknownEffect(Record.fromEntries([entry])).pipe(
+      return encodeQuestion(Record.fromEntries([entry])).pipe(
         Effect.map((json) => ({ entry, weight: counter.count(json) }))
       )
     },

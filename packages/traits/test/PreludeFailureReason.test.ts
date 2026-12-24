@@ -28,7 +28,7 @@ describe("prelude failure reports", () => {
       ] as const) {
         const preludeReason = PreludeFailureReason.fromError(AgentError.make({ reason }))
         const result = Incomplete.IncompleteAssessmentReason.cases.PreludeFailed.make({ reason: preludeReason })
-        const encoded = yield* S.encodeEffect(Incomplete.IncompleteAssessmentReason)(result)
+        const encoded = yield* pipe(result, S.encodeEffect(Incomplete.IncompleteAssessmentReason))
         assert.deepEqual(encoded, {
           _tag: "PreludeFailed",
           reason: expected

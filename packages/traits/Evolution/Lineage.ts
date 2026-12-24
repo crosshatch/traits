@@ -25,9 +25,9 @@ export const fromString = Effect.fn("Lineage.fromString")(function* (text: strin
   let parents: AdjacencyIndex = HashMap.empty()
   let children: AdjacencyIndex = HashMap.empty()
   if (text === "") return { versions, evolutions, parents, children }
-  if (!String.endsWith(text, "\n"))
+  if (!String.endsWith(text, "\n\n"))
     return yield* JournalIntegrityError.make({ reason: JournalIntegrityErrorReason.cases.IncompleteEntry.make({}) })
-  for (const record of pipe(text, String.slice(0, -1), String.split("\n"))) {
+  for (const record of pipe(text, String.slice(0, -2), String.split("\n\n"))) {
     const entry = yield* pipe(record, JsonString.decode(JournalEntry))
     if (entry._tag === "Version") {
       const { pin, content } = entry

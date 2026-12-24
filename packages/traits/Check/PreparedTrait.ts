@@ -1,10 +1,11 @@
-import { Effect, Result, type Schema as S, String } from "effect"
+import { Effect, pipe, Result, type Schema as S, String } from "effect"
 
 import { Agent } from "../Agent/index.ts"
 import { type AllowanceError, AllowanceStore } from "../Allowance/index.ts"
 import { IncompleteAssessmentReason, PreludeFailureReason } from "../Assessment/index.ts"
 import type { Database, DatabaseError } from "../Database/index.ts"
 import type { Input, ResolvedFile } from "../Input/index.ts"
+import { WorkspacePath } from "../schema/index.ts"
 import type { Trait } from "../Trait/index.ts"
 import * as JsonString from "../util/JsonString.ts"
 
@@ -29,7 +30,7 @@ export const make = Effect.fn("PreparedTrait.make")(
     }
     yield* Effect.flatten(AllowanceStore.AssertAvailable)
     const agent = yield* Agent
-    const path = yield* JsonString.stringifyUnknownEffect(input.path)
+    const path = yield* pipe(input.path, JsonString.encode(WorkspacePath))
     const prompt = String.stripMargin(`
     |Gather factual context for a subsequent code check.
     |Target file (relative to the project root): ${path}

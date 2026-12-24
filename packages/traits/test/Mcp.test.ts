@@ -59,6 +59,8 @@ import * as TestAgent from "./TestAgent.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 import * as TestScores from "./TestScores.ts"
 
+const encodeDrafts = JsonString.encode(S.toEncoded(TraitDrafts))
+
 const commit = Effect.fnUntraced(function* (root: string) {
   yield* ChildProcess.make("git", ["-C", root, "add", "--", "."]).pipe(ProcessUtil.run, ProcessUtil.checked)
   yield* ChildProcess.make("git", [
@@ -150,11 +152,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   })
 
   it("titles each tool with its verb and the object it acts on", () => {
-    for (const tool of Object.values(Mcp.toolkit.tools)) {
-      const verb = String.capitalize(tool.name.replace(/[A-Z].*$/, ""))
+    for (const tool of Record.values(Mcp.toolkit.tools)) {
+      const verb = pipe(tool.name, String.replace(/[A-Z].*$/u, ""), String.capitalize)
       assert.match(
         Context.getOrUndefined(tool.annotations, Tool.Title) ?? "",
-        new RegExp(`^${verb}(?: (?:for|from|of|on|to))?(?: [A-Z][a-z]+){1,2}$`),
+        new RegExp(`^${verb}(?: (?:for|from|of|on|to))?(?: [A-Z][a-z]+){1,2}$`, "u"),
         tool.name
       )
     }
@@ -609,7 +611,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         file: "traits.json",
         content: '{"models":{"decision":"openai/gpt"},"agent":{"command":"node","read":["draft.cjs"]}}'
       })
-      const encoded = yield* JsonString.stringifyUnknownEffect([candidate])
+      const encoded = yield* encodeDrafts([candidate])
       const draft = String.stripMargin(`
       | const fs = require("node:fs")
       | fs.writeFileSync("prompt", fs.readFileSync(0), { flag: "wx" })
@@ -662,7 +664,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
 
       const prompt = yield* fs.readFileString(path.join(root, "prompt"))
       assert.include(prompt, feedback)
-      assert.include(prompt, 'Available directories: ["traits"]')
+      assert.include(prompt, 'Available directories:\n [\n  "traits"\n]')
       assert.include(prompt, "minimal, self-contained")
       assert.include(prompt, "explicit limits")
       assert.include(prompt, "repository conventions")
@@ -1030,7 +1032,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         content: "---\nname: layout\npurpose: Clarity.\n---\n"
       })
       const candidate = { name: "spacing", path: "**/*.ts", purpose: "Readability.", directory: "style.traits" }
-      const reply = yield* JsonString.stringifyUnknownEffect([candidate])
+      const reply = yield* encodeDrafts([candidate])
       const drafts = yield* derive("Use spaces.").pipe(
         Effect.provide(TempRepo.layer(root)),
         Effect.provideService(
@@ -1069,7 +1071,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       yield* TempRepo.write({ root, file: "std.traits/style.md", content: "---\nname: style\npurpose: Style.\n---\n" })
       const folder = path.join(root, "project.traits")
       const candidate = { name: "accounting", purpose: "Preserve charges.", directory: "project.traits" }
-      const reply = yield* JsonString.stringifyUnknownEffect([candidate])
+      const reply = yield* encodeDrafts([candidate])
       const drafts = yield* derive("Preserve charges.").pipe(
         Effect.provide(TempRepo.layer(root)),
         Effect.provideService(

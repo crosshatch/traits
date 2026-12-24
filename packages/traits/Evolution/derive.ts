@@ -1,6 +1,7 @@
 import { Array, Effect, pipe, Schema as S, String } from "effect"
 
 import { Agent } from "../Agent/index.ts"
+import { WorkspaceDirectory } from "../schema/index.ts"
 import { discover, TraitDraft, TraitLocation } from "../Trait/index.ts"
 import * as JsonSchema from "../util/JsonSchema.ts"
 import * as JsonString from "../util/JsonString.ts"
@@ -17,6 +18,8 @@ export const TraitDrafts = S.Array(TraitDraft)
     )
   )
 
+const encodeDirectories = JsonString.encode(S.Array(WorkspaceDirectory))
+
 export class InvalidProposalError extends S.TaggedError<InvalidProposalError>()("InvalidProposalError", {
   cause: S.instanceOf(S.SchemaError)
 }) {
@@ -28,9 +31,9 @@ export class InvalidProposalError extends S.TaggedError<InvalidProposalError>()(
 export const derive = Effect.fn("Evolution.derive")(function* (insight: string) {
   const files = yield* discover
   const existingDirectories = TraitLocation.directoriesWithTraits(files)
-  const locations = yield* JsonString.stringifyUnknownEffect(existingDirectories)
+  const locations = yield* encodeDirectories(existingDirectories)
   const agent = yield* Agent
-  const feedback = yield* JsonString.stringifyUnknownEffect(insight)
+  const feedback = yield* pipe(insight, JsonString.encode(S.String))
   const reply = yield* agent.run({
     permission: "read",
     prompt: String.stripMargin(`
@@ -40,7 +43,8 @@ export const derive = Effect.fn("Evolution.derive")(function* (insight: string) 
     | For conventions about the contents of trait definitions, use path filters to target trait files (**/*traits/*.md and **/*.trait.md).
     | Inspect related traits and repository conventions. For each trait, choose an explicit directory by meaning, ownership and package scope. A path filter alone does not determine ownership.
     | Prefer a suitable existing collection. Otherwise propose a discoverable collection in a directory ending in traits. Use "." only for intentional root placement. Do not create directories yourself.
-    | Available directories: ${locations}
+    | Available directories:
+    | ${locations}
     | Put examples in the body. When contrasting bad and good code, use one fenced diff per comparison. Mark the original lines with - and the preferred lines with +. Do not restate the frontmatter in prose. Replace incidental details like unchanged description strings with short placeholders unless their content matters.
     |
     | Schema of each object:

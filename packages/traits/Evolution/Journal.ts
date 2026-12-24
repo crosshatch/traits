@@ -24,7 +24,7 @@ const appendEvolution = Effect.fn("Journal.appendEvolution")(function* (current:
     versions = HashMap.set(versions, pin, input.content)
     const record = yield* pipe(
       JournalEntry.cases.Version.make({ pin, content: input.content }),
-      JsonString.encodeCompact(JournalEntry)
+      JsonString.encode(JournalEntry)
     )
     records.push(record)
     return pin
@@ -35,12 +35,9 @@ const appendEvolution = Effect.fn("Journal.appendEvolution")(function* (current:
   const evolution = { ...change, before, after, timestamp }
   const id = yield* pipe(evolution, Digest.fromJson(RecordedEvolution))
   if (lineage.evolutions.has(id)) return current
-  const record = yield* pipe(
-    JournalEntry.cases.Evolution.make({ id, evolution }),
-    JsonString.encodeCompact(JournalEntry)
-  )
+  const record = yield* pipe(JournalEntry.cases.Evolution.make({ id, evolution }), JsonString.encode(JournalEntry))
   records.push(record)
-  return `${current}${Array.join(records, "\n")}\n`
+  return `${current}${Array.join(records, "\n\n")}\n\n`
 })
 
 const lock = "Journal"

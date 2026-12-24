@@ -17,7 +17,8 @@ import {
   Stdio,
   String,
   Terminal,
-  Tracer
+  Tracer,
+  pipe
 } from "effect"
 import { CliError, TerminalCapabilities } from "effect/cli"
 import { Digest, SecureRandom } from "effect/crypto"
@@ -280,7 +281,7 @@ describe("command startup", () => {
 
   it("reads USD amounts and -1 without treating overflow as unlimited", () => {
     for (const invalid of [-2, -0.5, 0.0000000001, Infinity, -Infinity, NaN, Number.MAX_SAFE_INTEGER + 1]) {
-      assert.isFalse(S.is(Money.UsdLimit)(invalid))
+      assert.isFalse(pipe(invalid, S.is(Money.UsdLimit)))
     }
     const decode = S.decodeOption(Money.UsdLimitFromString)
     const encode = S.encodeOption(Money.UsdLimitFromString)

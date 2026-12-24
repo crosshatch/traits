@@ -34,7 +34,7 @@ export class JournalIntegrityError extends S.TaggedError<JournalIntegrityError>(
 }) {
   override get message() {
     return JournalIntegrityErrorReason.match(this.reason, {
-      IncompleteEntry: () => "The last traits.journal entry is missing its final newline.",
+      IncompleteEntry: () => "The last traits.journal entry is missing its final blank line.",
       TraitDigestMismatch: ({ path, expected, actual }) =>
         `Invalid digest for trait ${path}. Expected ${expected}, computed ${actual}.`,
       EvolutionDigestMismatch: ({ expected, actual }) =>

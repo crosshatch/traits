@@ -125,8 +125,8 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Journal", (it)
       yield* Journal.append({ before: [right, left], after: [combined], reason: Reason.make("Merge") })
       const forward = yield* Journal.read
       const merged = yield* read
-      const reversed = pipe(merged, String.trim, String.split("\n"), Array.reverse, Array.join("\n"))
-      yield* write(`${reversed}\n`)
+      const reversed = pipe(merged, String.trim, String.split("\n\n"), Array.reverse, Array.join("\n\n"))
+      yield* write(`${reversed}\n\n`)
       const lineage = yield* Journal.read
       const { versions, evolutions } = lineage
       assert.strictEqual(HashMap.size(versions), 4)
@@ -179,7 +179,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Journal", (it)
       yield* Journal.append({ before: [original], after: [renamed], reason: Reason.make("Rename.") })
       yield* Journal.append({ before: [renamed], after: [original], reason: Reason.make("Restore.") })
       const text = yield* read
-      const lines = pipe(text, String.trim, String.split("\n"))
+      const lines = pipe(text, String.trim, String.split("\n\n"))
       const entries = yield* Effect.forEach(lines, (line) => pipe(line, JsonString.decode(JournalEntry)), {
         concurrency: 1
       })
@@ -218,7 +218,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Journal", (it)
       })
       const incomplete = yield* failure(String.trim(text))
       assert.strictEqual(incomplete.reason._tag, "IncompleteEntry")
-      assert.include(incomplete.message, "newline")
+      assert.include(incomplete.message, "blank line")
       const version = yield* failure(String.replace(text, "Explain.", "Different."))
       const changed = yield* Input.pin(document("example", "Different."))
       const file = yield* Input.pin(item)
@@ -238,7 +238,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Journal", (it)
         assert.notStrictEqual(evolution.reason.actual, id)
         assert.include(evolution.message, evolution.reason.actual)
       }
-      const missing = yield* failure(pipe(text, String.split("\n"), Array.drop(1), Array.join("\n")))
+      const missing = yield* failure(pipe(text, String.split("\n\n"), Array.drop(1), Array.join("\n\n")))
       assert.deepEqual(
         missing.reason,
         JournalIntegrityErrorReason.cases.MissingVersion.make({

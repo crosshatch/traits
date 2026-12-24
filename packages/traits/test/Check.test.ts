@@ -67,22 +67,25 @@ describe("check results", () => {
     for (const path of ["", ".", "..", "./a", "a/../b", "a//b", "a/", "/a", "C:/a", "a\\b"]) {
       assert.isFalse(valid(path))
       assert.isFalse(
-        accepts(Check.CheckResult)({
-          model: "openai/example",
-          threshold: Threshold.standard,
-          traits: [
-            {
-              pin: { path: "traits/example.md", digest },
-              content: { name: "example", purpose: "Example" }
-            }
-          ],
-          files: { [path]: { digest, traits: { "traits/example.md": excluded } } }
-        })
+        pipe(
+          {
+            model: "openai/example",
+            threshold: Threshold.standard,
+            traits: [
+              {
+                pin: { path: "traits/example.md", digest },
+                content: { name: "example", purpose: "Example" }
+              }
+            ],
+            files: { [path]: { digest, traits: { "traits/example.md": excluded } } }
+          },
+          accepts(Check.CheckResult)
+        )
       )
     }
-    assert.isTrue(accepts(Check.FileResult)({ digest, traits: { "traits/example.md": excluded } }))
-    assert.isFalse(accepts(Check.FileResult)({ digest, traits: { "../example.md": excluded } }))
-    assert.isFalse(accepts(Check.FileResult)({ digest, traits: {} }))
+    assert.isTrue(pipe({ digest, traits: { "traits/example.md": excluded } }, accepts(Check.FileResult)))
+    assert.isFalse(pipe({ digest, traits: { "../example.md": excluded } }, accepts(Check.FileResult)))
+    assert.isFalse(pipe({ digest, traits: {} }, accepts(Check.FileResult)))
   })
 
   it("omits the digest exactly when every trait excludes a file by path", () => {

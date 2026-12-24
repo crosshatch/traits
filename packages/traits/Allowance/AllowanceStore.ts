@@ -81,7 +81,9 @@ export const status = Effect.gen(function* () {
   const limit = yield* decodeLimit(saved?.nanodollars).pipe(Effect.mapError(Database.invalidData))
   const spend = yield* readSpend(usage)
   return yield* Balance.make({
-    settings: { limit: limit ?? undefined, paused: saved?.paused ?? false, unpriced: saved?.unpriced ?? "block" },
+    limit: limit ?? undefined,
+    paused: saved?.paused ?? false,
+    unpriced: saved?.unpriced ?? "block",
     spend,
     pending: usage?.pending ?? 0
   }).pipe(Effect.mapError(Database.invalidData))
@@ -168,7 +170,7 @@ export const configure = Effect.fn("AllowanceStore.configure")(
     unpriced,
     limit
   }: {
-    readonly expected: Balance.Settings
+    readonly expected: Balance.Balance
     readonly unpriced: UnpricedPolicy
     readonly limit?: Money.UsdLimit | undefined
   }) =>

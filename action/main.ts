@@ -65,10 +65,10 @@ const overrideAgent = Effect.fnUntraced(function* (preset: string) {
   const timeout = yield* Config.String("AGENT_TIMEOUT").pipe(Config.withDefault(""))
   const original = yield* fs.readFileString(TraitsConfig.filename)
   const settings = yield* pipe(original, JsonString.decode(S.JsonObject))
-  const override = yield* JsonString.stringifyUnknownEffect({
-    ...settings,
-    agent: { preset, args, ...(timeout !== "" && { timeout }) }
-  })
+  const override = yield* pipe(
+    { ...settings, agent: { preset, args, ...(timeout !== "" && { timeout }) } },
+    JsonString.encode(S.JsonObject)
+  )
   yield* Effect.addFinalizer(() => fs.writeFileString(TraitsConfig.filename, original).pipe(Effect.orDie))
   yield* fs.writeFileString(TraitsConfig.filename, override)
 })

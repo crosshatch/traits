@@ -30,8 +30,8 @@ const location = { start: { line: 2, column: 5 }, end: { line: 3, column: 1 } }
 describe("reporting", () => {
   it("allows empty results but requires a finding or unfinished check for a report", () => {
     const results = { findings: [], incomplete: [] }
-    assert.isTrue(S.is(Report.ReportResults)(results))
-    assert.isFalse(S.is(Report.Report)({ ...results, guidance: {} }))
+    assert.isTrue(pipe(results, S.is(Report.ReportResults)))
+    assert.isFalse(pipe({ ...results, guidance: {} }, S.is(Report.Report)))
   })
 
   it("preserves the score constraint in assessments, findings and uncertain segments", () => {
@@ -48,11 +48,13 @@ describe("reporting", () => {
       [{ ...TestScores.make(0), applicability: 0.5 }, false],
       [TestScores.make(0.5, 0), true]
     ] as const) {
-      assert.strictEqual(S.is(SegmentAssessment)({ scores }), valid)
-      assert.strictEqual(S.is(Report.Finding.Finding)({ ...finding, scores }), valid)
-      assert.strictEqual(S.is(Report.UncertainSegment)({ ...segment, scores }), valid)
+      assert.strictEqual(pipe({ scores }, S.is(SegmentAssessment)), valid)
+      assert.strictEqual(pipe({ ...finding, scores }, S.is(Report.Finding.Finding)), valid)
+      assert.strictEqual(pipe({ ...segment, scores }, S.is(Report.UncertainSegment)), valid)
     }
-    assert.isFalse(S.is(Report.UncertainSegment)({ ...segment, reason: "conformance", scores: TestScores.make(0) }))
+    assert.isFalse(
+      pipe({ ...segment, reason: "conformance", scores: TestScores.make(0) }, S.is(Report.UncertainSegment))
+    )
   })
 
   it("requires explicit cutoffs when decoding deviations and uncertain groups", () => {
@@ -74,12 +76,15 @@ describe("reporting", () => {
     Effect.gen(function* () {
       const traits = [other, { ...example, content: { ...other.content, purpose: "Another trait." } }]
       const assessed = { _tag: "Assessed", assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] } } as const
-      const run = yield* S.decodeEffect(Check.CheckResult)({
-        model: "openai/example",
-        threshold: Threshold.standard,
-        traits,
-        files: { "file.ts": { digest, traits: { "traits/example.md": assessed, "traits/other.md": assessed } } }
-      })
+      const run = yield* pipe(
+        {
+          model: "openai/example",
+          threshold: Threshold.standard,
+          traits,
+          files: { "file.ts": { digest, traits: { "traits/example.md": assessed, "traits/other.md": assessed } } }
+        },
+        S.decodeEffect(Check.CheckResult)
+      )
       const report = yield* Report.make(run).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(report)
       const review = Report.forReview(report)
@@ -95,35 +100,38 @@ describe("reporting", () => {
 
   it.effect("keeps every verdict while limiting review to open deviations", () =>
     Effect.gen(function* () {
-      const run = yield* S.decodeEffect(Check.CheckResult)({
-        model: "openai/example",
-        threshold: Threshold.standard,
-        traits: [example, other],
-        files: {
-          "file.ts": {
-            digest,
-            traits: {
-              "traits/example.md": {
-                _tag: "Assessed",
-                assessment: { segments: [{ scores: TestScores.make(1, 0.5) }] }
-              },
-              "traits/other.md": {
-                _tag: "Assessed",
-                assessment: {
-                  segments: [
-                    { location: "1:1-2:1", scores: TestScores.make(1, 0.1) },
-                    { location: "2:1-3:1", scores: TestScores.make(1, 0.1), dismissed: "Fixture" },
-                    { location: "3:1-4:1", scores: TestScores.make(1, 0.9) }
-                  ]
+      const run = yield* pipe(
+        {
+          model: "openai/example",
+          threshold: Threshold.standard,
+          traits: [example, other],
+          files: {
+            "file.ts": {
+              digest,
+              traits: {
+                "traits/example.md": {
+                  _tag: "Assessed",
+                  assessment: { segments: [{ scores: TestScores.make(1, 0.5) }] }
+                },
+                "traits/other.md": {
+                  _tag: "Assessed",
+                  assessment: {
+                    segments: [
+                      { location: "1:1-2:1", scores: TestScores.make(1, 0.1) },
+                      { location: "2:1-3:1", scores: TestScores.make(1, 0.1), dismissed: "Fixture" },
+                      { location: "3:1-4:1", scores: TestScores.make(1, 0.9) }
+                    ]
+                  }
                 }
               }
             }
           }
-        }
-      })
+        },
+        S.decodeEffect(Check.CheckResult)
+      )
       const report = yield* Report.make(run).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(report)
-      assert.isFalse(S.is(Report.Report)({ ...report, findings: undefined }))
+      assert.isFalse(pipe({ ...report, findings: undefined }, S.is(Report.Report)))
       assert.deepEqual(
         Array.map(report.findings, ({ verdict }) => verdict._tag),
         ["Uncertain", "Deviation", "Dismissed", "Conforming"]
@@ -270,7 +278,7 @@ describe("reporting", () => {
           ]
         }
       })
-      assert.isTrue(S.is(Report.Report)(report))
+      assert.isTrue(pipe(report, S.is(Report.Report)))
       assert.isFalse(Report.hasIncomplete(report))
       assert.isFalse(Report.hasDeviations(report))
       assert.isEmpty(Report.Finding.deviations(report))
@@ -407,11 +415,14 @@ describe("reporting", () => {
 
   it.effect("does not treat model timeouts as unfunded checks", () =>
     Effect.gen(function* () {
-      const report = yield* S.decodeEffect(Report.Report)({
-        findings: [],
-        incomplete: [{ path: "a.ts", check: { trait: "traits/example.md", reason: { _tag: "ModelTimeout" } } }],
-        guidance: {}
-      })
+      const report = yield* pipe(
+        {
+          findings: [],
+          incomplete: [{ path: "a.ts", check: { trait: "traits/example.md", reason: { _tag: "ModelTimeout" } } }],
+          guidance: {}
+        },
+        S.decodeEffect(Report.Report)
+      )
       assert.isFalse(Report.hasUnfundedChecks(report))
     })
   )
