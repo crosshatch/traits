@@ -73,7 +73,8 @@ export const layer = Layer.effect(
             AgentError.make({ reason: AgentErrorReason.cases.ProcessFailed.make({ command: config.command, cause }) })
           )
         )
-        const { stdout, stderr, exitCode } = yield* timeoutMs === undefined ? task : Effect.timeout(task, timeoutMs)
+        const { stdout, exit } = yield* timeoutMs === undefined ? task : Effect.timeout(task, timeoutMs)
+        const { stderr, exitCode } = exit
         yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsAgentExitCode, exitCode)
         if (exitCode !== 0) {
           return yield* AgentError.make({

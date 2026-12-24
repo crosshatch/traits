@@ -59,7 +59,7 @@ layer(NodeServices.layer)("workspace lookup", (it) => {
         Effect.flip
       )
       assert.instanceOf(failed, ProcessUtil.ProcessError)
-      assert.strictEqual(failed.exitCode, 7)
+      assert.strictEqual(failed.exit.exitCode, 7)
       const denied = PlatformError.systemError({ _tag: "PermissionDenied", module: "ChildProcess", method: "spawn" })
       const spawnError = yield* discover(root).pipe(
         Effect.provideService(

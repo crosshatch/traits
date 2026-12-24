@@ -13,16 +13,14 @@ import {
 import { CliError } from "effect/cli"
 import { type ChildProcess, ChildProcessSpawner } from "effect/process"
 
-export class ProcessError extends S.TaggedError<ProcessError>()("ProcessError", {
-  executable: S.String,
-  args: S.Array(S.String),
-  exitCode: S.Int,
-  stderr: S.String
-}) {
+import { ProcessExit } from "../schema/index.ts"
+
+export class ProcessError extends S.TaggedError<ProcessError>()("ProcessError", { exit: ProcessExit }) {
   override get message() {
-    const command = Array.join([this.executable, ...this.args], " ")
-    const detail = String.trim(this.stderr)
-    return `\`${command}\` exited with code ${this.exitCode}${String.isNonEmpty(detail) ? `: ${detail}` : ""}`
+    const { executable, args, exitCode, stderr } = this.exit
+    const command = Array.join([executable, ...args], " ")
+    const detail = String.trim(stderr)
+    return `\`${command}\` exited with code ${exitCode}${String.isNonEmpty(detail) ? `: ${detail}` : ""}`
   }
   override get [CliError.userMessage]() {
     return this.message
@@ -40,11 +38,8 @@ export const isAlive = (pid: number) => {
 }
 
 interface ProcessResult {
-  readonly executable: string
-  readonly args: ReadonlyArray<string>
+  readonly exit: ProcessExit
   readonly stdout: string
-  readonly stderr: string
-  readonly exitCode: ChildProcessSpawner.ExitCode
 }
 
 /** Drain both pipes concurrently, keeping the last 4096 characters of stderr after the caller's transform, which may tap it as it arrives. Mark sensitive arguments with Redacted.make. */
@@ -63,7 +58,7 @@ export const run = Effect.fnUntraced(function* (
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const handle = yield* spawner.spawn(command)
   if (onSpawn !== undefined) yield* onSpawn
-  const output = yield* Effect.all(
+  const { stdout, ...status } = yield* Effect.all(
     {
       stdout: handle.stdout.pipe(Stream.decodeText, Stream.mkString),
       stderr: handle.stderr.pipe(
@@ -79,19 +74,18 @@ export const run = Effect.fnUntraced(function* (
     { concurrency: "unbounded" }
   )
   return {
-    executable: command.command,
-    args: Array.map(command.args, (arg) => (Redacted.isRedacted(arg) ? "<redacted>" : arg)),
-    ...output
+    exit: {
+      executable: command.command,
+      args: Array.map(command.args, (arg) => (Redacted.isRedacted(arg) ? "<redacted>" : arg)),
+      ...status
+    },
+    stdout
   }
 }, Effect.scoped)
 
 /** Return raw stdout on success or fail with the command's exit status and stderr tail. */
-export const checked = Effect.flatMap(({ executable, args, stdout, stderr, exitCode }: ProcessResult) =>
-  exitCode === 0
+export const checked = Effect.flatMap(({ exit, stdout }: ProcessResult) =>
+  exit.exitCode === 0
     ? Effect.succeed(stdout)
-    : pipe(
-        { _tag: "ProcessError" as const, executable, args, exitCode, stderr },
-        S.decodeEffect(ProcessError),
-        Effect.flatten
-      )
+    : pipe({ _tag: "ProcessError" as const, exit }, S.decodeEffect(ProcessError), Effect.flatten)
 )
