@@ -1,8 +1,9 @@
 import { Array, Context, Effect, Layer } from "effect"
 
-import type { Dismissal, PinnedAssessment } from "../Assessment/index.ts"
+import type { PinnedAssessment } from "../Assessment/index.ts"
 import type * as Check from "../Check/index.ts"
 import * as Report from "../Report/index.ts"
+import type { Reason } from "../schema/index.ts"
 import * as Snapshot from "./Snapshot.ts"
 
 export class Findings extends Context.Service<
@@ -15,7 +16,7 @@ export class Findings extends Context.Service<
     /** Looks up a deviation of the latest report by ID. Undefined when the ID is unknown, expired or already dismissed. */
     readonly resolve: (id: Report.FindingId) => PinnedAssessment<Report.Deviation> | "NotDismissible" | undefined
     /** Marks these deviations as dismissed in the snapshot and retires their IDs. */
-    readonly dismiss: (reasons: ReadonlyMap<Report.FindingId, Dismissal["reason"]>) => void
+    readonly dismiss: (reasons: ReadonlyMap<Report.FindingId, Reason>) => void
   }
 >()("traits/Review/Findings") {}
 

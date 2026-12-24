@@ -21,7 +21,6 @@ const copyAtom = Atom.family((params: CopyInput) =>
 export interface CodeSampleProps {
   readonly title: string
   readonly code: string
-  readonly copyable?: boolean | undefined
 }
 
 const renderLine = (line: string, index: number) => (
@@ -43,11 +42,9 @@ export const CodeSample = (props: CodeSampleProps) => {
     <div className="code-sample">
       <div className="code-heading">
         <span>{props.title}</span>
-        {props.copyable !== false && (
-          <button type="button" onClick={copy} aria-label={`Copy ${props.title}`}>
-            {status}
-          </button>
-        )}
+        <button type="button" onClick={copy} aria-label={`Copy ${props.title}`}>
+          {status}
+        </button>
       </div>
       <pre>
         <code>{pipe(code, String.split("\n"), Array.map(renderLine))}</code>

@@ -8,8 +8,8 @@ import {
   verdict
 } from "../Assessment/index.ts"
 import * as Check from "../Check/index.ts"
-import { PositionRange, WorkspacePath } from "../schema/index.ts"
-import { TraitGuidance } from "../Trait/index.ts"
+import { PositionRange, type Reason, WorkspacePath } from "../schema/index.ts"
+import { type Trait, TraitGuidance } from "../Trait/index.ts"
 import * as Format from "../util/Format.ts"
 import type { FindingId, Deviation } from "./Deviation.ts"
 import { IncompleteCheck } from "./FileFindings.ts"
@@ -45,7 +45,7 @@ export const make = Effect.fnUntraced(function* ({
   const nextId = yield* FindingIdGenerator
   const findings: Array<Finding.Finding> = []
   const incomplete: Array<Report["incomplete"][number]> = []
-  const guidanceByTrait = new Map<WorkspacePath, (typeof traits)[number]["content"]>()
+  const guidanceByTrait = new Map<WorkspacePath, Trait>()
   for (const [path, file] of Record.toEntries(results)) {
     if (file.digest === undefined) continue
     for (const { pin, content } of traits) {
@@ -93,7 +93,7 @@ export const needsAttention = (report: Report | undefined): boolean =>
 /** The finding supplies the source coordinates. Only the explanation comes from the agent. */
 export const pinDismissal = (
   { file, trait, value: { location } }: PinnedAssessment<Deviation>,
-  reason: Dismissal["reason"]
+  reason: Reason
 ): PinnedAssessment<Dismissal> => ({
   file,
   trait,

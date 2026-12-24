@@ -3,8 +3,8 @@ name: module-functions-over-dependency-wrapping-services
 path: "**/*.{ts,tsx,mts,cts}"
 content: Context\.(Service|Tag)
 subject: Effect Context services whose layer only yields other services, such as Database, GitRoot or FileSystem, and values derived from them, then returns methods that close over them.
-assertion: "Define the operations as top-level exported functions, effects or streams that yield the services they need in their own bodies, not as a Context service whose layer captures those dependencies. Capturing a context to provide later, deriving a value from another service, or building an effect or stream that starts only when consumed is not state. Keep a service only when its layer holds state or a resource while provided, such as a cache, a running fiber or a scoped connection, or when production programs provide genuinely different implementations. Tests that swap in in-memory versions are no reason to keep one: they can provide in-memory versions of the underlying services."
-purpose: A service that only captures other services adds a tag, a layer and an interface that repeats the signatures, and every program must wire it in. It makes nothing swappable that the underlying services don't already make swappable.
+assertion: "Define the operations as top-level exported functions, effects or streams that yield the services they need. Keep a service only when its layer holds state or a resource while provided, such as a cache, a running fiber or a scoped connection, or when production programs provide different implementations. Capturing a context to provide later, deriving a value from another service, and building an effect or stream that starts only when consumed are not state. Tests that swap in in-memory versions are no reason to keep one: they can swap the underlying services."
+purpose: Such a service adds a tag, a layer and an interface for every program to wire in, and makes nothing swappable that the underlying services don't.
 ---
 
 ```diff

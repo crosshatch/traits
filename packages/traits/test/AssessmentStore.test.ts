@@ -7,7 +7,7 @@ import { Digest as CryptoDigest } from "effect/crypto"
 import * as Assessment from "../Assessment/index.ts"
 import * as AssessmentStore from "../AssessmentStore.ts"
 import { Database } from "../Database/index.ts"
-import { Threshold, Digest, Reason, WorkspacePath } from "../schema/index.ts"
+import { Threshold, Digest, type PositionRange, Reason, WorkspacePath } from "../schema/index.ts"
 import { T } from "../Tables/index.ts"
 import * as Trait from "../Trait/index.ts"
 import { DecisionModelFromString } from "../TraitsConfig/index.ts"
@@ -34,7 +34,7 @@ const fixtures = Effect.gen(function* () {
     { segments: [{ scores: TestScores.make(1, 0.9) }, { location: "1:2-2:3", scores: TestScores.make(1, 0.4) }] },
     S.decodeEffect(Assessment.Assessment)
   )
-  const pinned = (location: Assessment.Dismissal["location"], reason = Reason.make("Encoded")) => ({
+  const pinned = (location: PositionRange.PositionRange | undefined, reason = Reason.make("Encoded")) => ({
     file: { path, digest },
     trait: example.pin,
     value: { ...(location === undefined ? {} : { location }), reason }

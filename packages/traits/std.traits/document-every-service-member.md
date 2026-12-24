@@ -2,14 +2,14 @@
 name: document-every-service-member
 path: "**/*.{ts,tsx,mts,cts}"
 content: Context\.(Service|Tag|GenericTag)\b|Effect\.Service\b
-subject: Members of the shape declared for an Effect service, such as the type argument of Context.Service.
-assertion: Give each member its own /** ... */ doc comment directly above it, even when a neighbouring comment covers a closely related member.
-purpose: Make each service operation understandable from its declaration, without reading the implementation.
+subject: Members of an Effect service's declared shape, such as the type argument of Context.Service.
+assertion: Each member has its own /** ... */ doc comment directly above it, even when a neighbouring comment covers a closely related member.
+purpose: A service operation should be understandable from its declaration alone.
 ---
 
 ```diff
  /** … */
  readonly enabled: Effect.Effect<boolean, DatabaseError>
-+/** Starts recording, continuing the journal of a checkout that already has one. */
++/** … */
  readonly enable: Effect.Effect<void, DatabaseError>
 ```

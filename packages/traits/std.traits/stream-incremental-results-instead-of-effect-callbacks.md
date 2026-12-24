@@ -8,14 +8,14 @@ purpose: Let the caller decide what happens to each result, and keep the caller'
 ---
 
 ```diff
--export const evaluatePack = Effect.fn("Evaluation.evaluatePack")(function* ({ pack, onAssessed }: {
+-export const checkPack = Effect.fn("Check.checkPack")(function* ({ pack, onAssessed }: {
 -  readonly pack: Conformance.Question
 -  readonly onAssessed: (assessed: ReadonlyArray<Assessed>) => Effect.Effect<void, DatabaseError>
 -}) { /* … calls onAssessed per request, then returns every result again */ })
-+export const evaluatePack = Effect.fn("Evaluation.evaluatePack")(function* ({ pack }: {
++export const checkPack = Effect.fn("Check.checkPack")(function* ({ pack }: {
 +  readonly pack: Conformance.Question
 +}) { /* … returns a Stream<ReadonlyArray<Assessed>> */ }, Stream.unwrap)
 
--yield* evaluatePack({ pack, onAssessed: save })
-+yield* evaluatePack({ pack }).pipe(Stream.runForEach(save))
+-yield* checkPack({ pack, onAssessed: save })
++yield* checkPack({ pack }).pipe(Stream.runForEach(save))
 ```
