@@ -19,8 +19,9 @@ import { SegmentationError } from "../Segmentation/SegmentationError.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
 import { TraitGuidance, TraitResolutionError } from "../Trait/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
+import * as ContextUtil from "../util/ContextUtil.ts"
 import { ProcessError } from "../util/ProcessUtil.ts"
-import { AllowanceOutcome, AllowancePrompts } from "./AllowancePrompts.ts"
+import { AllowanceOutcome, ensureAvailable, pending, PromptSession } from "./AllowancePrompts.ts"
 
 export type CheckReply = typeof CheckReply.Type
 export const CheckReply = S.Struct({
@@ -88,22 +89,19 @@ export const toolkit = Toolkit.make(Check)
 export const layer = toolkit.toLayer(
   Effect.gen(function* () {
     const findings = yield* Findings.Findings
-    const prompts = yield* AllowancePrompts
+    const session = yield* ContextUtil.pick(PromptSession)
     return {
       check: Effect.fn("Mcp.check")(
         function* ({ verbose = false }) {
-          const client = yield* McpSchema.McpServerClient
+          const context = yield* ContextUtil.pick(McpSchema.McpServerClient, TraitsSession.TraitsSession, PromptSession)
           const checkResult = yield* check.pipe(
-            Effect.provideService(
-              AllowanceStore.AssertAvailable,
-              Effect.provideService(prompts.ensureAvailable, McpSchema.McpServerClient, client)
-            )
+            Effect.provideService(AllowanceStore.AssertAvailable, Effect.provide(ensureAvailable, context))
           )
           const full = yield* findings.publish(checkResult)
           const { warning } = yield* AllowanceStore.status
           const warnings = warning === undefined ? {} : { warning }
           if (full === undefined || (!verbose && !Report.needsAttention(full))) return warnings
-          const prompt = yield* prompts.pending
+          const prompt = yield* pending
           const uncertain = Report.uncertain(full)
           const review = Report.forReview(full)
           const guidance = verbose
@@ -120,7 +118,8 @@ export const layer = toolkit.toLayer(
             }
           }
         },
-        Effect.provide(Agent.layer.pipe(Layer.provideMerge(Preflight.layer)))
+        Effect.provide(Agent.layer.pipe(Layer.provideMerge(Preflight.layer))),
+        Effect.provide(session)
       )
     }
   })

@@ -4,6 +4,7 @@ import * as Check from "../Check/index.ts"
 import { type Report, ReportResults } from "../Report/index.ts"
 import { FilePin, PositionRange, WorkspacePath } from "../schema/index.ts"
 
+type Exclusion = typeof Exclusion.Type
 const Exclusion = S.Struct({
   path: WorkspacePath,
   trait: WorkspacePath,
@@ -20,7 +21,7 @@ export const Snapshot = S.Struct({
 
 export const fromCheckResult = (checkResult: Check.CheckResult, report: Report | undefined): Snapshot => {
   const files: Array<FilePin.FilePin> = []
-  const excluded: Array<typeof Exclusion.Type> = []
+  const excluded: Array<Exclusion> = []
   for (const [path, file] of Record.toEntries(checkResult.files)) {
     if (file.digest !== undefined) files.push({ path, digest: file.digest })
     for (const { pin: source } of checkResult.traits) {

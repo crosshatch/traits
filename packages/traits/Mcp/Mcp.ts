@@ -53,12 +53,16 @@ export const layer = toolkit.pipe(
   Layer.provide(
     Layer.unwrap(
       Effect.gen(function* () {
-        const { availability } = yield* AllowancePrompts.AllowancePrompts
-        const context = yield* ContextUtil.pick(Database, FileSystem.FileSystem)
+        const context = yield* ContextUtil.pick(
+          Database,
+          FileSystem.FileSystem,
+          TraitsSession,
+          AllowancePrompts.PromptSession
+        )
         const { inherited } = yield* TraitsSession
         return toolVisibility({
           toolkit,
-          state: availability,
+          state: AllowancePrompts.availability.pipe(Effect.provide(context)),
           rules: {
             check: (state) => state !== "paused",
             proposeTraits: () => !inherited,

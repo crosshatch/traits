@@ -25,12 +25,13 @@ export const FileFindings = atLeastOne(
 ).annotate({ description: "Everything to act on or know about one file." })
 
 /** The agent needs only open deviations, their guidance and unfinished checks. */
+export type ReviewInput = typeof ReviewInput.Type
 export const ReviewInput = S.Struct({
   files: S.Array(FileFindings),
   guidance: S.Record(WorkspacePath, TraitGuidance)
 })
 
-export const forReview = (report: Report): typeof ReviewInput.Type => {
+export const forReview = (report: Report): ReviewInput => {
   const files = new Map<
     WorkspacePath,
     { readonly deviations: Array<Deviation>; readonly incomplete: Array<IncompleteCheck> }

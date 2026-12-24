@@ -7,6 +7,7 @@ import {
   Context,
   Effect,
   FileSystem,
+  flow,
   HashMap,
   Layer,
   Option,
@@ -48,6 +49,7 @@ import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 import * as UpdateNotice from "../UpdateNotice.ts"
+import * as ContextUtil from "../util/ContextUtil.ts"
 import * as JsonString from "../util/JsonString.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
 import * as Registry from "./Registry.ts"
@@ -102,7 +104,18 @@ const setup = Effect.fnUntraced(function* (
   return { fs, path, root, services, client, readJournal: Journal.read.pipe(Effect.provide(services)) }
 })
 
-const promptSession = Mcp.AllowancePrompts.AllowancePrompts.pipe(Effect.provide(Mcp.AllowancePrompts.layer))
+const promptSession = Effect.gen(function* () {
+  const context = yield* ContextUtil.pick(Mcp.AllowancePrompts.PromptSession, TraitsSession.TraitsSession)
+  const { availability, pending, ensureAvailable, configureUnpriced, resume, submit } = Mcp.AllowancePrompts
+  return {
+    availability: Effect.provide(availability, context),
+    pending: Effect.provide(pending, context),
+    ensureAvailable: Effect.provide(ensureAvailable, context),
+    configureUnpriced: Effect.provide(configureUnpriced, context),
+    resume: Effect.provide(resume, context),
+    submit: flow(submit, Effect.provide(context))
+  }
+}).pipe(Effect.provide(Mcp.AllowancePrompts.layer))
 
 const formClient = (elicit: McpSchema.McpReverseClient["elicit"], clientId = 1) => {
   const clientInfo = McpSchema.Implementation.make({ name: "test", version: "1" })
@@ -1283,7 +1296,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
             : McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "1" } })
         })
       )
-      const checks = ({ ensureAvailable }: typeof Mcp.AllowancePrompts.AllowancePrompts.Service) =>
+      const checks = ({ ensureAvailable }: Effect.Success<typeof promptSession>) =>
         ensureAvailable.pipe(
           Effect.isSuccess,
           Effect.replicateEffect(2, { concurrency: "unbounded" }),
