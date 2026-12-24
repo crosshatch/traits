@@ -41,7 +41,7 @@ jobs:
       - name: Install OpenCode
         if: inputs.confirm
         run: |
-          npm install --prefix "$RUNNER_TEMP/opencode" @opencode/cli@2.6.4
+          npm install --prefix "$RUNNER_TEMP/opencode" @opencode/cli@2.6.7
           echo "$RUNNER_TEMP/opencode/node_modules/.bin" >> "$GITHUB_PATH"
       - uses: ./
         with:
