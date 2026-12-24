@@ -36,7 +36,7 @@ run and what every case did in every run.
   size came from segments that cannot show the evidence the trait needs, such as
   an import in one segment and its use in another.
 - **Whole files fail by losing location.** A whole-file answer is right more
-  often but says only that the file violates. It does not say where.
+  often but says only that the file deviates. It does not say where.
 - **Rewording the criteria removed uncertain answers** on large segments and
   made no difference on small ones.
 - **Assessing a file whole and then refining only what was flagged** kept the
@@ -67,15 +67,15 @@ run and what every case did in every run.
 ## What an eval measures
 
 A check cuts each file into segments and asks the decision model one question
-per segment and trait: is this segment compliant, a violation or not applicable?
+per segment and trait: is this segment compliant, a deviation or not applicable?
 The model answers with three probabilities. Traits turns those into a verdict
 with the `threshold` in `traits.json`.
 
 An eval asks the same question about a case and compares the answer with the
 label. A case fails when:
 
-- an expected violation is missed
-- a violation is reported where none is expected, a false positive
+- an expected deviation is missed
+- a deviation is reported where none is expected, a false positive
 - the subject is misjudged: a `compliant` case shows no subject, or a
   `not-applicable` case shows a compliant one
 
@@ -91,7 +91,7 @@ changes, fixes or preludes.
 | -------------------- | ------------------------------------------------- |
 | Cases                | 69                                                |
 | Traits covered       | 14 of 67: 10 project traits and 4 standard traits |
-| Expected violations  | 37, in 34 cases, 29 of which locate them          |
+| Expected deviations  | 37, in 34 cases, 29 of which locate them          |
 | Compliant cases      | 22                                                |
 | Not-applicable cases | 13                                                |
 | Small cases          | 44, with 4 to 74 lines and a median of 16         |
@@ -100,7 +100,7 @@ changes, fixes or preludes.
 | Largest case         | About 4,700 tokens                                |
 
 The small cases were written by hand as minimal examples. The large cases are
-real source files from this repository, some with a violation planted in them.
+real source files from this repository, some with a deviation planted in them.
 They exist because most small cases fit in a single chunk at every size tried,
 so they cannot tell one chunk size from another.
 
@@ -118,7 +118,7 @@ most 1,024 tokens, and packed up to four segments into one request.
 | Cases passing             | 59 of 69 |
 | Small cases passing       | 39 of 44 |
 | Large cases passing       | 20 of 25 |
-| Expected violations found | 33 of 37 |
+| Expected deviations found | 33 of 37 |
 | False positives           | 13       |
 | Uncertain segments        | 13       |
 | Segments assessed         | 918      |
@@ -132,9 +132,9 @@ The ten failures fall into three groups.
   `drizzle-row-modules-in-tables`, `inline-command-specific-cli-flags` and
   `namespace-reexports-for-multi-export-schema-modules`. Five of the six cases
   pass as soon as statements are grouped, which points to missing context.
-- **Missed violations, three cases.** A constant declared far from its one use,
+- **Missed deviations, three cases.** A constant declared far from its one use,
   and a `yield*` inside a call argument in a long test, were both missed.
-  Neither half is a violation alone. A third, in
+  Neither half is a deviation alone. A third, in
   `default-malformed-informational-usage-to-zero`, was missed with an uncertain
   answer.
 - **One case that every configuration fails.** An error class without the
@@ -145,7 +145,7 @@ The ten failures fall into three groups.
 
 Each row is one run over the same 69 cases. _Chunks_ joins neighbouring
 statements until the token budget is reached. _Located_ is the share of flagged
-lines that lie inside an expected excerpt, for violations that were found. A
+lines that lie inside an expected excerpt, for deviations that were found. A
 higher share means a more precise location.
 
 | Segmentation            | Passing | Small | Large | Found | False positives | Uncertain | Segments | Located | Cost   |
@@ -163,7 +163,7 @@ What this shows:
   256 tokens removed 11 of 13 false positives and fixed four of five failing
   small cases.
 - **Bigger is cheaper and no less accurate.** Whole files cost 29% of what
-  statements cost and found two more violations.
+  statements cost and found two more deviations.
 - **Location is poor everywhere.** Even at statement size only 7% of flagged
   lines were inside the expected excerpt. A statement here is often a whole
   function or test, so one flagged segment can still span a hundred lines.
@@ -176,7 +176,7 @@ The model is told what each label means. The current wording is:
 
 - compliant: "The subject is present in the target excerpt and it meets the
   assertion."
-- violation: "The target excerpt demonstrates a breach of the assertion."
+- deviation: "The target excerpt demonstrates a breach of the assertion."
 
 A large segment can hold several subjects, most of them compliant, which leaves
 the model unsure which label fits. A second wording says what to do in that
@@ -184,7 +184,7 @@ case:
 
 - compliant: "The subject is present in the target excerpt and every instance of
   it there meets the assertion."
-- violation: "At least one part of the target excerpt demonstrates a breach of
+- deviation: "At least one part of the target excerpt demonstrates a breach of
   the assertion, even when the rest of the excerpt meets it."
 
 | Segmentation           | Wording  | Passing | Found | False positives | Uncertain |
@@ -289,7 +289,7 @@ scoring does not yet suit a collection of traits that many projects install.
 
 1. **Cases come from the wrong source.** They are written by hand, while real
    use produces labelled examples for free. Every dismissal is a verified false
-   positive with a written reason, and every fixed violation is a verified
+   positive with a written reason, and every fixed deviation is a verified
    positive. None of that reaches the evals.
 2. **Coverage is thin and invisible.** 14 of 67 traits have cases, and nothing
    reports which traits are unmeasured.
@@ -324,7 +324,7 @@ The first of these is built.
 For the eval system, in order:
 
 1. **Harvest cases from use.** Turn a dismissal into a `compliant` or
-   `not-applicable` case and a fixed violation into a `violation` case, with a
+   `not-applicable` case and a fixed deviation into a `deviation` case, with a
    person confirming the label. This is the only source that grows as traits are
    used.
 2. **Make cases a contract.** Publish them with their traits. Require every case
@@ -365,7 +365,7 @@ system was built, and neither were the reworded criteria or the second stage.
 - **The instructions say what a dismissal covers.** The `check` and `dismiss`
   tools and the review prompt say that a dismissal passes the finding's whole
   location, or the whole file when it has none, and that the reviewer must first
-  confirm that nothing there violates the trait.
+  confirm that nothing there deviates from the trait.
 
 ### A fresh check of this repository
 
@@ -522,7 +522,7 @@ they are examples and not cases.
 
 ```yaml
 path: src/list.ts
-expect: violation
+expect: deviation
 at:
   - "items.map((item) => render(item))"
 content: |
@@ -539,18 +539,18 @@ failing: Missed when the call sits in a 300-line file.
 
 - `path`, `content` and `at` are as they were. A case still names content, not
   segments.
-- `expect` is `violation` or `clean`. `clean` means that no violation is
+- `expect` is `deviation` or `clean`. `clean` means that no deviation is
   reported. Nobody has to choose between `compliant` and `not-applicable`, which
   is the choice behind the one label that was changed after seeing results.
   Applicability stays visible in the scores.
 - `fixed` is new and optional. It is the rewrite that is wanted, and it must
   itself be clean. A case with `fixed` tests the trait twice, on two contents
-  that differ only by the violation.
+  that differ only by the deviation.
 - `failing` is new and optional. It marks a known failure and says why. A marked
   case that passes is reported, so that stale markers are removed.
 
-A `violation` case passes when a violation is reported at every excerpt and
-nowhere else. A `clean` case fails only when a violation is reported. An
+A `deviation` case passes when a deviation is reported at every excerpt and
+nowhere else. A `clean` case fails only when a deviation is reported. An
 uncertain segment fails neither kind and shows as a small margin.
 
 Case files stay YAML. A Markdown case under the top-level `traits/` tree would
@@ -583,7 +583,7 @@ What follows from that:
 
 `traits eval [trait…]` would be the same run for the named traits, or for all of
 them, with a report for each trait: recall, false positives, the smallest margin
-from the cutoffs, known failures, and whether the trait lacks a `violation` case
+from the cutoffs, known failures, and whether the trait lacks a `deviation` case
 or a `clean` case. It differs from a check in two ways:
 
 - It covers traits added by `whitelist`, which a check does not treat as
@@ -604,7 +604,7 @@ departure.
 
 | Earlier decision                                  | Proposed                              | Reason                                                                                                                              |
 | ------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `expect` uses the model's three labels            | Two labels, `violation` and `clean`   | What a project experiences is findings. The third label asked people for a choice that the results then overturned.                 |
+| `expect` uses the model's three labels            | Two labels, `deviation` and `clean`   | What a project experiences is findings. The third label asked people for a choice that the results then overturned.                 |
 | An eval never reads or fills the assessment cache | Cases are saved and reused like files | Reuse is what makes running cases on every check affordable. It needs no new table.                                                 |
 | Runs are saved in tables of their own             | No run history                        | A contract needs no baseline. An engine experiment keeps its runs in the repository. See [Engine experiments](#engine-experiments). |
 | A failing case does not fail the command          | An unmarked failing case exits with 1 | Recommendation 2.                                                                                                                   |
@@ -669,10 +669,10 @@ The five traits with the most dismissals hold 657 of the 1,535.
 ### Scoring rewrites
 
 This is not in the first version. `traits eval --fix` would take each
-`violation` case that has `fixed` and:
+`deviation` case that has `fixed` and:
 
 1. Write the case's `content` at its `path` in a scratch checkout.
-2. Run the configured agent with the prompt that `traits check --fix-violations`
+2. Run the configured agent with the prompt that `traits check --fix-deviations`
    uses.
 3. Require the result to be clean under the trait.
 4. Show the result beside `fixed`. How to compare the two is open.
@@ -696,10 +696,10 @@ is shown the body's examples.
 
 - **Scoring traits from the dismissals in SQLite.** It is free and shows which
   traits are noisy. It cannot measure a change to a trait, for the reason under
-  [Tuning traits](#tuning-traits), and it says nothing about missed violations,
-  because a violation is gone once it is fixed.
+  [Tuning traits](#tuning-traits), and it says nothing about missed deviations,
+  because a deviation is gone once it is fixed.
 - **A patch file as a case.** A unified diff holds a path, both contents and the
-  position of the violation. Content with nothing to flag has no natural form as
+  position of the deviation. Content with nothing to flag has no natural form as
   a patch, and a known-failure marker has nowhere to go. Body examples keep the
   diff form and case files keep YAML.
 - **Cases that point at project files** in place of a copy: a path, an excerpt
@@ -721,13 +721,13 @@ such a comparison be trusted and repeated.
 
 **Labels for findings in real files.**
 
-- A label names a file and trait pair and says whether the file violates the
-  trait, `violation` or `clean` as a case does, with the reason. Only pairs that
-  some configuration reports as a violation need one. An experiment lists its
-  findings that have no label yet, starting with those that only one
+- A label names a file and trait pair and says whether the file deviates from
+  the trait, `deviation` or `clean` as a case does, with the reason. Only pairs
+  that some configuration reports as a deviation need one. An experiment lists
+  its findings that have no label yet, starting with those that only one
   configuration reports.
 - A pair that people cannot agree on gets no label. It is listed with the
-  reason, and counts neither as a violation found nor as a false positive.
+  reason, and counts neither as a deviation found nor as a false positive.
 - [A fresh check of this repository](#a-fresh-check-of-this-repository) compared
   two engines on real files and ended with 165 findings that nobody labelled, 51
   of them new and mostly unread. With labels, it would have said which engine
@@ -758,9 +758,9 @@ such a comparison be trusted and repeated.
 
 **Comparing two configurations.** Runs keep probabilities, so two configurations
 can be compared without choosing a threshold: across the labelled pairs, how
-often a `violation` pair has a lower adherence than a `clean` pair. Counts under
+often a `deviation` pair has a lower adherence than a `clean` pair. Counts under
 one threshold favour the configuration whose probabilities happen to suit it.
-When verdicts are compared, compare violations found at an equal number of false
+When verdicts are compared, compare deviations found at an equal number of false
 positives.
 
 ### Order of work
@@ -807,7 +807,7 @@ trait and named after it. The cases of `traits/direct-callbacks.md` went in
 
 ```yaml
 path: src/list.ts
-expect: violation
+expect: deviation
 at:
   - "items.map((item) => render(item))"
 content: |
@@ -821,9 +821,9 @@ content: |
   trait's `path` filter and the choice of segmenter both saw it. No file had to
   exist there.
 - `content` is the file content to assess.
-- `expect` is `violation`, `compliant` or `not-applicable`.
-- `at` lists excerpts of the content that each hold one expected violation.
-  Without `at`, a violation anywhere in the content was expected.
+- `expect` is `deviation`, `compliant` or `not-applicable`.
+- `at` lists excerpts of the content that each hold one expected deviation.
+  Without `at`, a deviation anywhere in the content was expected.
 
 Unknown fields were rejected. Case files were left out of the files that
 `traits check` selects.
@@ -831,15 +831,15 @@ Unknown fields were rejected. Case files were left out of the files that
 **Scoring.** One case gave these numbers, under a threshold:
 
 - _segments_: segments the model assessed
-- _expected_: one for each excerpt in `at`, or one for a `violation` case
+- _expected_: one for each excerpt in `at`, or one for a `deviation` case
   without `at`
-- _missed_: expected violations that no violating segment overlaps
-- _false positives_: violating segments that overlap no expected violation
+- _missed_: expected deviations that no deviating segment overlaps
+- _false positives_: deviating segments that overlap no expected deviation
 - _uncertain_: segments whose applicability or adherence fell between the
   cutoffs
 - _subject misjudged_: a `compliant` case with no compliant segment and no
-  violating one, or a `not-applicable` case with a compliant segment
-- _flagged lines_: the lines of violating segments that overlap an excerpt
+  deviating one, or a `not-applicable` case with a compliant segment
+- _flagged lines_: the lines of deviating segments that overlap an excerpt
 - _labelled lines_: those of the flagged lines that lie inside an excerpt. The
   located share in this report is labelled lines over flagged lines.
 
@@ -899,7 +899,7 @@ Four changes outside those files were also removed:
 **The cases.** The 44 small cases were hand-written and are gone. The 25 large
 ones can be rebuilt from the table in [The large cases](#the-large-cases).
 
-| Trait                                                 | Collection | Violation | Compliant | Not applicable | Of which large |
+| Trait                                                 | Collection | Deviation | Compliant | Not applicable | Of which large |
 | ----------------------------------------------------- | ---------- | --------- | --------- | -------------- | -------------- |
 | `default-malformed-informational-usage-to-zero`       | Project    | 3         | 2         | 3              | 2              |
 | `domain-neutral-process-helpers-in-util`              | Project    | 1         | 1         | 1              | 0              |
@@ -934,12 +934,12 @@ or more of these parts for the length of a run:
 
 A verdict comes from two numbers. _Applicability_ is one minus the probability
 of `not-applicable`. _Adherence_ is the probability of `compliant` divided by
-the sum of the probabilities of `compliant` and `violation`. With the default
+the sum of the probabilities of `compliant` and `deviation`. With the default
 threshold of `[0.45, 0.55]`:
 
 1. Applicability under 0.45 means not applicable. Between the cutoffs it means
    uncertain.
-2. Otherwise adherence under 0.45 means a violation, between the cutoffs means
+2. Otherwise adherence under 0.45 means a deviation, between the cutoffs means
    uncertain, and above 0.55 means compliant.
 
 ### Decisions already made
@@ -954,11 +954,11 @@ one only with a reason.
   right since [the body was sent](#the-body-is-now-sent). See
   [What the decision model receives](#what-the-decision-model-receives).
 - **A case names content, not segments.** `at` holds excerpts of the content. A
-  violating segment finds an expected violation when the two overlap. The same
+  deviating segment finds an expected deviation when the two overlap. The same
   case can therefore score any way of cutting the file.
 - **`expect` uses the model's own three labels.** One schema, derived from the
   engine's `criteria`, served both.
-- **Only a `violation` case may have `at`**, and each excerpt must occur exactly
+- **Only a `deviation` case may have `at`**, and each excerpt must occur exactly
   once in the content. An excerpt that occurs twice has no single position.
 - **A run stores probabilities, not verdicts.** `traits eval --from` can then
   score an old run under another threshold without asking the model.
@@ -991,8 +991,8 @@ recommendation.
 - **A dismissal belongs to a segment.** With whole-file segments, one dismissal
   would silence a trait for the whole file. Larger segments needed a decision
   about what a dismissal covers. It is made: a dismissal covers the whole
-  segment, and the reviewer is told to confirm that nothing in it violates the
-  trait.
+  segment, and the reviewer is told to confirm that nothing in it deviates from
+  the trait.
 - **The assessment cache does not know the engine.** Its key is the path, the
   trait path, the model, the file digest and the trait digest. Change
   segmentation or the criteria, and every saved assessment still looks current.
@@ -1054,7 +1054,7 @@ without looking at how either wording scores them, then compare the wordings on
 those cases only.
 
 **Two stages.** The simulation kept the whole-file verdict unless a chunk inside
-a flagged file also violated. Keep that property: a second stage that finds
+a flagged file also deviated. Keep that property: a second stage that finds
 nothing must not clear the first. Do not make the second stage one statement at
 a time. That variant brought the false positives back, 17 against 2.
 
@@ -1063,8 +1063,8 @@ a time. That variant brought the false positives back, 17 against 2.
 - `Mcp/Dismiss.ts`, where an agent dismisses a finding with a reason. The file
   is on disk at that moment. The label is `compliant` or `not-applicable`, which
   someone has to choose. The reason usually says which.
-- `traits check --fix`, where a violation is fixed. The content before the fix
-  is a `violation` case with a known position. The content after is a
+- `traits check --fix`, where a deviation is fixed. The content before the fix
+  is a `deviation` case with a known position. The content after is a
   `compliant` case.
 
 A harvested case should record where it came from and why, for example
@@ -1087,12 +1087,12 @@ the number of cases.
 **Reports for each trait.** All of these can be computed from a saved run with
 no new questions, because the run holds every segment's probabilities:
 
-- _recall_: expected violations found, out of those expected
-- _precision_: violating segments that overlap an expected excerpt, out of all
-  violating segments
+- _recall_: expected deviations found, out of those expected
+- _precision_: deviating segments that overlap an expected excerpt, out of all
+  deviating segments
 - _margin_: for each case, the smallest distance between a deciding probability
   and the nearest cutoff
-- _coverage_: traits with no cases, with no `violation` case, or with no
+- _coverage_: traits with no cases, with no `deviation` case, or with no
   `compliant` case
 
 **Cheap repeat runs.** Selecting cases by trait is a filter on the cases that
@@ -1111,7 +1111,7 @@ matches it, as a check would.
 2. Should a failing case block a merge when the judge is a paid, remote model?
    What happens when the provider is down?
 3. How is a case scored with a model that is not repeatable?
-4. Should a dismissal become a case that expects "anything but a violation", so
+4. Should a dismissal become a case that expects "anything but a deviation", so
    that nobody has to choose between `compliant` and `not-applicable`?
 5. Is a located share of 7% at statement size a fault of segmentation or of the
    measure? A statement is often a whole function, and the measure counts lines.
@@ -1174,14 +1174,14 @@ No code asked the model twice. Two saved runs were combined:
 
 1. Take the whole-file run as the first stage and the run in chunks of 256
    tokens as the second.
-2. For each first-stage segment that violates, find the second-stage segments of
+2. For each first-stage segment that deviates, find the second-stage segments of
    the same case that overlap it.
 3. Replace the first-stage segment with those segments when at least one of them
-   violates. Otherwise keep the first-stage segment.
+   deviates. Otherwise keep the first-stage segment.
 4. Estimate the cost as the cost of the first run plus the second run's cost
    multiplied by the share of its segments that were used.
 
-A segment violates when its applicability is at least 0.55 and its adherence is
+A segment deviates when its applicability is at least 0.55 and its adherence is
 under 0.45. In a real second stage the model would see only flagged files, and
 could be told what the first stage found. Neither was tested.
 
@@ -1230,7 +1230,7 @@ files they came from.
 ## Results for each case
 
 The 53 cases not listed passed in all nine runs. In a cell, M is a missed
-violation, F a false positive and S a misjudged subject, each followed by a
+deviation, F a false positive and S a misjudged subject, each followed by a
 count when above one. An empty cell is a pass.
 
 The columns are the nine runs, in the order of the table in
@@ -1283,7 +1283,7 @@ cases. Their totals cannot be compared with the tables above, and the runs can
 no longer be scored. They are recorded for the patterns they show.
 
 Size, with four segments to a request. Each cell is cases passing of 69,
-violations found of 37, false positives and uncertain segments.
+deviations found of 37, false positives and uncertain segments.
 
 | Segmentation            | Segments | Cost   | Current wording | Reworded       |
 | ----------------------- | -------- | ------ | --------------- | -------------- |

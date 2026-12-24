@@ -45,7 +45,7 @@ When a check needs context from other files, add a
 to the trait.
 
 After a check, you can
-[review violations and dismiss false positives](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/dismissals.md)
+[review deviations and dismiss false positives](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/dismissals.md)
 through the CLI or MCP.
 
 Traits checks local setup automatically at MCP startup and before each check.
@@ -204,7 +204,7 @@ The decision model comes from `traits.json`. For other providers, pass the
 via the step's `env`. Only run with secrets on trusted code, since a project can
 configure agent commands.
 
-Set `confirm: "true"` to have the agent review violations for false positives.
+Set `confirm: "true"` to have the agent review deviations for false positives.
 The action installs no agent: install one in an earlier step, and set the
 `agent` input to a preset name to use a different one than `traits.json`
 configures. See
@@ -219,13 +219,13 @@ allowance, usage and locks. After the check the action copies models,
 assessments and segments into a fresh `traits.sqlite` outside the checkout. The
 action uploads the file as a workflow artifact named
 `traits-decisions-<cache-key>` if it contains assessments and differs from the
-restored copy, even when checks report violations or finish incomplete. The next
+restored copy, even when checks report deviations or finish incomplete. The next
 run on any branch or pull request restores the newest copy before the check
 unless the checkout already has a database. The action restores the original
 workspace configuration on exit, removes the database it created and never
 commits changes.
 
-Unchanged files and traits reuse their decisions, including violations. Changes
+Unchanged files and traits reuse their decisions, including deviations. Changes
 to the file, to the trait's subject, assertion, purpose or body, or to the
 decision model invalidate affected decisions. Incomplete checks and traits with
 preludes run again. The `state-restored` output reports a restore, even if

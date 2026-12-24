@@ -228,7 +228,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
     })
   )
 
-  it.effect("dismisses only the exact range when two violations start together", () =>
+  it.effect("dismisses only the exact range when two deviations start together", () =>
     Effect.gen(function* () {
       const state = yield* Layer.build(TestDatabase.temporary)
       const { pinned, target, example } = yield* fixtures

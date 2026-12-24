@@ -15,7 +15,7 @@ on:
         options: [block, warn]
         default: block
       confirm:
-        description: Review violations with the agent (additional cost outside the decision allowance)
+        description: Review deviations with the agent (additional cost outside the decision allowance)
         type: boolean
         default: false
 

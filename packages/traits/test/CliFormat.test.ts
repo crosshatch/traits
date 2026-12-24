@@ -64,7 +64,7 @@ describe("trait check progress", () => {
     assert.strictEqual(updateRows(["header", "x"], []), "\u001B[1A\r\u001B[K\r\n\u001B[K\u001B[1A")
   })
 
-  it("keeps file headings stable and replaces completed violations inline", () => {
+  it("keeps file headings stable and replaces completed deviations inline", () => {
     const failed = { trait: WorkspacePath.make("alpha"), segment: { input: { path: "a.ts", content: "x" } } }
     const frame = Progress.checkFrame({ done: 1, total: 3, active, tick: 0, columns: 80, rows: 24, recent: [failed] })
     assert.strictEqual(
@@ -79,7 +79,7 @@ describe("trait check progress", () => {
     )
   })
 
-  it("makes room for other files and the latest violation when a file fills the display", () => {
+  it("makes room for other files and the latest deviation when a file fills the display", () => {
     const busy = new Set([
       ...Array.makeBy(12, (i) => ({ trait: WorkspacePath.make(`check-${i}`), segment: { input } })),
       { trait: WorkspacePath.make("another"), segment: { input: { path: "b.ts", content: "x" } } }

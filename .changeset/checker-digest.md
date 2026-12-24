@@ -10,7 +10,7 @@ CLI and MCP reports group uncertain scores by trait. Each group lists every
 uncertain segment in the order checked. Each segment identifies whether to
 review the subject or the assertion. These scores do not fail the check or
 trigger reviews. MCP reports can have an empty `files` array with `uncertain`
-groups. Each violation now carries the threshold pair.
+groups. Each deviation now carries the threshold pair.
 
 Saved decisions now record the configured `provider/model` string. Changing
 either part invalidates cached assessments. Changing the threshold pair reuses

@@ -8,7 +8,7 @@ purpose: One definition keeps modules from drifting apart when a value is added,
 ---
 
 ```diff
- const criteria = { compliant: "...", violation: "...", "not-applicable": "..." }
--export const CaseExpectation = S.Literals(["violation", "compliant", "not-applicable"])
+ const criteria = { compliant: "...", deviation: "...", "not-applicable": "..." }
+-export const CaseExpectation = S.Literals(["deviation", "compliant", "not-applicable"])
 +export const ComplianceLabel = S.Literals(Record.keys(criteria))
 ```

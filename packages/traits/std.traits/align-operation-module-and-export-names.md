@@ -11,6 +11,6 @@ purpose: Make operations easy to locate and recognize without tracing aliases ac
 +import { check } from "./check.ts"
 ```
 
-Not a violation: a module named for a thing or an activity and consumed through a namespace import, whose export is the verb on it, such as AtomicFile.ts exporting `write` (`AtomicFile.write`). The module name and the export read together as the operation's name.
+Not a deviation: a module named for a thing or an activity and consumed through a namespace import, whose export is the verb on it, such as AtomicFile.ts exporting `write` (`AtomicFile.write`). The module name and the export read together as the operation's name.
 
-Violation: a module imported by name whose one export is unrelated to the file's name, such as Limits.ts exporting only `clampRate`; name the file clampRate.ts.
+Deviation: a module imported by name whose one export is unrelated to the file's name, such as Limits.ts exporting only `clampRate`; name the file clampRate.ts.

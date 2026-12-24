@@ -94,7 +94,7 @@
               "type": "array",
               "allOf": [
                 {
-                  "description": "Arguments for gathering context, confirming violations and proposing trait refinements without editing files. Only shared arguments apply when omitted."
+                  "description": "Arguments for gathering context, confirming deviations and proposing trait refinements without editing files. Only shared arguments apply when omitted."
                 }
               ],
               "items": {
@@ -105,7 +105,7 @@
               "type": "array",
               "allOf": [
                 {
-                  "description": "Arguments for fixing violations. An empty array uses only shared arguments. Omission disables editing."
+                  "description": "Arguments for fixing deviations. An empty array uses only shared arguments. Omission disables editing."
                 }
               ],
               "items": {
@@ -115,7 +115,7 @@
           },
           "required": ["command"],
           "additionalProperties": true,
-          "description": "A non-interactive agent that accepts a task prompt and writes replies to standard output. Traits uses stdout for prelude findings, proposed refinements and dismissal extraction during violation review."
+          "description": "A non-interactive agent that accepts a task prompt and writes replies to standard output. Traits uses stdout for prelude findings, proposed refinements and dismissal extraction during deviation review."
         }
       ],
       "allOf": [

@@ -97,7 +97,7 @@ layer(
       const unsupported = yield* Preflight.layer.pipe(
         Layer.build,
         Effect.scoped,
-        Effect.provideService(Preflight.Needs, [{ label: "Fixing violations", permission: "edit" }]),
+        Effect.provideService(Preflight.Needs, [{ label: "Fixing deviations", permission: "edit" }]),
         Effect.provideService(GitRoot, { root, main: undefined }),
         environment,
         Effect.catchTags({ PlatformError: Effect.die, ProcessError: Effect.die, SchemaError: Effect.die }),

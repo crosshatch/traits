@@ -115,10 +115,10 @@ const maxChecks = 8
 
 interface LiveRow {
   readonly row: FileChecks.Row
-  readonly violation: boolean
+  readonly deviation: boolean
 }
 
-/** Leave room for active checks even if earlier files have many violations. */
+/** Leave room for active checks even if earlier files have many deviations. */
 const visibleChecks = ({
   active,
   recent,
@@ -132,16 +132,16 @@ const visibleChecks = ({
   const rows: Array<LiveRow> = []
   const files = new Set<string>()
   let running = 0
-  const add = ({ segment, trait }: Check, violation: boolean) => {
+  const add = ({ segment, trait }: Check, deviation: boolean) => {
     const path = segment.input.path
     const cost = files.has(path) ? 1 : 3
     if (height < cost || rows.length === maxChecks) return
     files.add(path)
-    rows.push({ row: { path, location: Segment.location(segment), trait }, violation })
-    if (!violation) running++
+    rows.push({ row: { path, location: Segment.location(segment), trait }, deviation })
+    if (!deviation) running++
     height -= cost
   }
-  // Reserve space for a live check and the latest violation, then give each file a turn.
+  // Reserve space for a live check and the latest deviation, then give each file a turn.
   const first = active.values().next().value
   if (first !== undefined) add(first, false)
   if (recent[0] !== undefined) add(recent[0], true)
@@ -190,8 +190,8 @@ export const checkFrame = ({
     const ranges = Array.map(file.rows, ({ row }) => FileChecks.range(row))
     const size = Array.reduce(ranges, 0, (max, range) => Math.max(max, CliOutput.displayWidth(range)))
     const showRanges = width >= size + 12 && Array.some(file.rows, ({ row }) => row.location !== undefined)
-    Array.forEach(file.rows, ({ row, violation }, index) => {
-      const icon = violation ? Display.styleStderr("red", "✗") : spinner
+    Array.forEach(file.rows, ({ row, deviation }, index) => {
+      const icon = deviation ? Display.styleStderr("red", "✗") : spinner
       const range = showRanges ? `${Display.styleStderr("dim", String.padEnd(ranges[index]!, size))}  ` : ""
       const trait = Format.truncateMiddle(FileChecks.displayPath(row.trait), width - 5 - (showRanges ? size + 2 : 0))
       lines.push(`  ${icon}  ${range}${trait}`)
@@ -242,8 +242,8 @@ export const checks = Effect.fn("Progress.checks")(function* <A, E, R>(checks: E
         start: (checks) => {
           for (const check of checks) active.add(check)
         },
-        finish: (checks, violations) => {
-          if (violations.length > 0) recent = Array.take([...violations, ...recent], maxChecks)
+        finish: (checks, deviations) => {
+          if (deviations.length > 0) recent = Array.take([...deviations, ...recent], maxChecks)
           for (const check of checks) active.delete(check)
           done += checks.length
         },

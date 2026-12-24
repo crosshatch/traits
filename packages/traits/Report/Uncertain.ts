@@ -60,7 +60,7 @@ export const uncertain = (report: Report): Readonly<Record<WorkspacePath, Uncert
 /** Count how a later check settled the segments that were uncertain before. */
 export const settled = (groups: Readonly<Record<WorkspacePath, Uncertain>>, checkResult: Check.CheckResult) => {
   let resolved = 0
-  let violations = 0
+  let deviations = 0
   let unverified = 0
   for (const [traitPath, group] of Record.toEntries(groups)) {
     for (const { path, location } of group.segments) {
@@ -75,8 +75,8 @@ export const settled = (groups: Readonly<Record<WorkspacePath, Uncertain>>, chec
       const outcome = verdict(checkResult.threshold, segment.value)
       if (outcome._tag === "Uncertain") continue
       resolved++
-      if (outcome._tag === "Violation") violations++
+      if (outcome._tag === "Deviation") deviations++
     }
   }
-  return { resolved, violations, unverified }
+  return { resolved, deviations, unverified }
 }

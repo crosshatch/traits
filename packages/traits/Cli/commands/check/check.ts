@@ -21,14 +21,14 @@ import { printReport } from "./printReport.ts"
 import { printSpend } from "./printSpend.ts"
 import { printSummary } from "./printSummary.ts"
 
-/** The report has already been printed. This carries the exit code for a run that found violations. */
-export class ViolationsFoundError extends S.TaggedError<ViolationsFoundError>()("ViolationsFoundError", {}) {
-  override readonly [CliError.userMessage] = "Some assertions are violated."
+/** The report has already been printed. This carries the exit code for a run that found deviations. */
+export class DeviationsFoundError extends S.TaggedError<DeviationsFoundError>()("DeviationsFoundError", {}) {
+  override readonly [CliError.userMessage] = "Deviations were found."
   override readonly [Runtime.errorExitCode] = 1
 }
 
 export class LoopRequiresFixError extends S.TaggedError<LoopRequiresFixError>()("LoopRequiresFixError", {}) {
-  override readonly [CliError.userMessage] = "--loop requires --fix-violations or --fix-uncertain."
+  override readonly [CliError.userMessage] = "--loop requires --fix-deviations or --fix-uncertain."
   override readonly [Runtime.errorExitCode] = 3
 }
 
@@ -36,7 +36,7 @@ const sameResult = S.toEquivalence(Check.CheckResult)
 
 const flags = {
   after: Flag.Literals("after", ["confirm"]).pipe(
-    Flag.withDescription("Review violations for false positives with read access. Cannot be combined with fix flags."),
+    Flag.withDescription("Review deviations for false positives with read access. Cannot be combined with fix flags."),
     optional
   ),
   allowance: Flag.String("allowance").pipe(
@@ -51,11 +51,11 @@ const flags = {
   dotenv,
   fixUncertain: Flag.Boolean("fix-uncertain").pipe(
     Flag.withDefault(false),
-    Flag.withDescription("Clarify ambiguous trait wording and recheck, after any violation fixes.")
+    Flag.withDescription("Clarify ambiguous trait wording and recheck, after any deviation fixes.")
   ),
-  fixViolations: Flag.Boolean("fix-violations").pipe(
+  fixDeviations: Flag.Boolean("fix-deviations").pipe(
     Flag.withDefault(false),
-    Flag.withDescription("Fix source violations, dismiss false positives and verify the edits.")
+    Flag.withDescription("Fix source deviations, dismiss false positives and verify the edits.")
   ),
   loop: Flag.String("loop").pipe(
     Flag.withOptionalValue("unlimited"),
@@ -63,7 +63,7 @@ const flags = {
     Flag.map((limit) => (limit === "unlimited" ? Infinity : limit)),
     Flag.withMetavar("passes"),
     Flag.withDescription(
-      "Repeat the selected fixes without a pass limit. Use --loop=N for up to N total passes. Requires --fix-violations or --fix-uncertain."
+      "Repeat the selected fixes without a pass limit. Use --loop=N for up to N total passes. Requires --fix-deviations or --fix-uncertain."
     ),
     optional
   )
@@ -78,17 +78,17 @@ const run = Effect.fnUntraced(
     do {
       before = yield* Check.check.pipe(Progress.checks)
       const initial = yield* Report.make(before).pipe(Effect.provide(Report.FindingIdGenerator.layer))
-      const { violations } = Report.counts(initial)
-      yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsViolationsBefore, violations)
-      if (initial === undefined) return yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsViolationsAfter, 0)
+      const { deviations } = Report.counts(initial)
+      yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsDeviationsBefore, deviations)
+      if (initial === undefined) return yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsDeviationsAfter, 0)
       report = initial
     } while (Report.hasUnfundedChecks(report) && (yield* AllowanceSetup.raise))
 
-    const fixSource = args.fixViolations && Report.hasViolations(report)
+    const fixSource = args.fixDeviations && Report.hasDeviations(report)
     const refine = args.fixUncertain && Report.hasUncertain(report)
-    const mode = args.fixViolations ? "fix" : args.after
+    const mode = args.fixDeviations ? "fix" : args.after
     const verbose = yield* Verbose
-    const summary = verbose ? "violations" : "all"
+    const summary = verbose ? "deviations" : "all"
     if (verbose || (!fixSource && !refine)) {
       yield* printReport(report)
       yield* printSummary(report, summary)
@@ -126,26 +126,26 @@ const run = Effect.fnUntraced(
           added = Report.Comparison.make({ before: previous, after: remaining }).new
         }
       }
-      const { violations } = Report.counts(remaining)
-      if (fixing) yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsViolationsAfter, violations)
-      return { verified, remaining, added, violations }
+      const { deviations } = Report.counts(remaining)
+      if (fixing) yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsDeviationsAfter, deviations)
+      return { verified, remaining, added, deviations }
     })
     for (let pass = 1; ; pass++) {
       const step = runPass(before, report)
-      const { verified, remaining, added, violations } = yield* fixing
+      const { verified, remaining, added, deviations } = yield* fixing
         ? step.pipe(
             Effect.withSpan("Cli.Check.FixPass", {
               attributes: {
                 [TelemetryConstants.TraitsFixPass]: pass,
-                [TelemetryConstants.TraitsViolationsBefore]: Report.counts(report).violations
+                [TelemetryConstants.TraitsDeviationsBefore]: Report.counts(report).deviations
               }
             })
           )
         : step
-      yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsViolationsAfter, violations)
+      yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsDeviationsAfter, deviations)
       if (remaining === undefined) return
       const actionable =
-        (args.fixViolations && Report.hasViolations(remaining)) || (args.fixUncertain && Report.hasUncertain(remaining))
+        (args.fixDeviations && Report.hasDeviations(remaining)) || (args.fixUncertain && Report.hasUncertain(remaining))
       if (args.loop !== undefined && actionable && !Report.hasIncomplete(remaining)) {
         if (pass >= args.loop) {
           yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsStopReason, "pass_limit")
@@ -164,7 +164,7 @@ const run = Effect.fnUntraced(
       }
       if (added > 0) {
         yield* Display.diagnostic(
-          `Refinement revealed ${Format.pluralize(added, "new violation")}. Run traits check --fix-violations to address ${added === 1 ? "it" : "them"}.`,
+          `Refinement revealed ${Format.pluralize(added, "new deviation")}. Run traits check --fix-deviations to address ${added === 1 ? "it" : "them"}.`,
           true
         )
       }
@@ -172,7 +172,7 @@ const run = Effect.fnUntraced(
         return yield* new IncompleteCheckError({
           reason: IncompleteCheckErrorReason.IncompleteChecks({ count: remaining.incomplete.length })
         })
-      if (Report.hasViolations(remaining)) return yield* ViolationsFoundError.make({})
+      if (Report.hasDeviations(remaining)) return yield* DeviationsFoundError.make({})
       return
     }
   },
@@ -180,14 +180,14 @@ const run = Effect.fnUntraced(
 )
 
 export const check = Command.make("check", flags).pipe(
-  Command.withShortDescription("Check files against traits and report violations."),
+  Command.withShortDescription("Check files against traits and report deviations."),
   Command.withDescription(
-    "Checks the integrity of all the traits, then checks files against traits, asking the decision model in the project configuration whether each trait applies and whether its assertion holds. With --fix-uncertain, validated refinements and their reasons are recorded in traits.journal when the journal is on. Exits with 1 when an assertion is violated, 2 when something could not be assessed or the agent failed, and 3 when the setup has to be fixed: the configuration or the state is invalid or the traits fail the integrity check, before the model is asked anything, or the model's provider rejects the credentials, the account's credits or the model itself. The message then says how to fix it."
+    "Checks the integrity of all the traits, then checks files against traits, asking the decision model in the project configuration whether each trait applies and whether its assertion holds. With --fix-uncertain, validated refinements and their reasons are recorded in traits.journal when the journal is on. Exits with 1 when a deviation is found, 2 when something could not be assessed or the agent failed, and 3 when the setup has to be fixed: the configuration or the state is invalid or the traits fail the integrity check, before the model is asked anything, or the model's provider rejects the credentials, the account's credits or the model itself. The message then says how to fix it."
   ),
   Command.withHandler(
     Effect.fn("Cli.Check")(function* (args) {
       yield* Effect.annotateCurrentSpan({
-        [TelemetryConstants.TraitsFixViolations]: args.fixViolations,
+        [TelemetryConstants.TraitsFixDeviations]: args.fixDeviations,
         [TelemetryConstants.TraitsFixUncertain]: args.fixUncertain,
         [TelemetryConstants.TraitsConfirm]: args.after === "confirm",
         [TelemetryConstants.TraitsLoop]: Match.value(args.loop).pipe(
@@ -199,7 +199,7 @@ export const check = Command.make("check", flags).pipe(
           Match.orElse((limit) => `${limit}`)
         )
       })
-      if (args.after !== undefined && (args.fixViolations || args.fixUncertain)) {
+      if (args.after !== undefined && (args.fixDeviations || args.fixUncertain)) {
         return yield* CliError.InvalidValue.make({
           kind: "flag",
           option: "after",
@@ -207,7 +207,7 @@ export const check = Command.make("check", flags).pipe(
           expected: "confirm without fix flags"
         })
       }
-      if (args.loop !== undefined && !args.fixViolations && !args.fixUncertain) {
+      if (args.loop !== undefined && !args.fixDeviations && !args.fixUncertain) {
         return yield* LoopRequiresFixError.make({})
       }
       return yield* Display.setupWarnings.pipe(
@@ -221,9 +221,9 @@ export const check = Command.make("check", flags).pipe(
           )
         ),
         Effect.provideService(Preflight.Needs, [
-          ...(args.after === undefined ? [] : [{ label: "Reviewing violations", permission: "read" } as const]),
+          ...(args.after === undefined ? [] : [{ label: "Reviewing deviations", permission: "read" } as const]),
           ...(args.fixUncertain ? [{ label: "Refining traits", permission: "read" } as const] : []),
-          ...(args.fixViolations ? [{ label: "Fixing violations", permission: "edit" } as const] : [])
+          ...(args.fixDeviations ? [{ label: "Fixing deviations", permission: "edit" } as const] : [])
         ])
       )
     })

@@ -2,7 +2,7 @@ import { Array, Effect, Record, Result, Schema as S, String } from "effect"
 
 import type { Dismissal, PinnedAssessment } from "../Assessment/index.ts"
 import * as Batches from "../Decision/Batches.ts"
-import { type FindingId, type Violation, pinDismissal } from "../Report/index.ts"
+import { type FindingId, type Deviation, pinDismissal } from "../Report/index.ts"
 import { Reason } from "../schema/index.ts"
 import { TelemetryConstants } from "../Telemetry/index.ts"
 import * as DismissalEvidenceDecision from "./DismissalEvidenceDecision.ts"
@@ -14,7 +14,7 @@ export interface Proposal {
 }
 
 export const dismissalsFromReply = Effect.fn("Review.dismissalsFromReply")(
-  function* (findings: ReadonlyMap<FindingId, PinnedAssessment<Violation>>, reply: string) {
+  function* (findings: ReadonlyMap<FindingId, PinnedAssessment<Deviation>>, reply: string) {
     yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsDismissalsCandidates, findings.size)
     const dismissals: Array<Proposal> = []
     if (reply.length === 0 || findings.size === 0) return dismissals

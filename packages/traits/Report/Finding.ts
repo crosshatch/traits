@@ -16,13 +16,13 @@ export const Finding = S.Struct({
   verdict: Verdict
 })
 
-export const violations = (report: Report | undefined) =>
+export const deviations = (report: Report | undefined) =>
   Array.flatMap(report?.findings ?? [], ({ path, trait, location, scores: { adherence }, threshold, verdict }) =>
-    verdict._tag === "Violation" && adherence !== undefined
+    verdict._tag === "Deviation" && adherence !== undefined
       ? [
           {
             path,
-            violation: {
+            deviation: {
               id: verdict.id,
               dismissible: verdict.dismissible,
               trait,
@@ -37,7 +37,7 @@ export const violations = (report: Report | undefined) =>
 
 export const render = Effect.fnUntraced(function* (
   { path, trait, location }: Finding,
-  status: "dismissed" | "violation"
+  status: "dismissed" | "deviation"
 ) {
   const range =
     location === undefined ? undefined : yield* pipe(location, S.encodeEffect(PositionRange.PositionRangeFromString))

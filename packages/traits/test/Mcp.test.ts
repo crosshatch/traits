@@ -1797,11 +1797,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         S.decodeEffect(CheckResult)
       )
       const first = (yield* findings.publish(checkResult))?.findings[0]?.verdict
-      assert(first?._tag === "Violation")
+      assert(first?._tag === "Deviation")
       assert.isFalse(first.dismissible)
       assert.strictEqual(findings.resolve(first.id), "NotDismissible")
       const second = (yield* findings.publish(checkResult))?.findings[0]?.verdict
-      assert(second?._tag === "Violation")
+      assert(second?._tag === "Deviation")
       assert.strictEqual(second.id, first.id + 1)
       assert.isUndefined(findings.resolve(first.id))
       assert.strictEqual(findings.resolve(second.id), "NotDismissible")
@@ -1859,7 +1859,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         file: "traits/filtered.md",
         content: "---\nname: example\npath: '**/*.ts'\ncontent: 'no-match'\nassertion: Check.\npurpose: Explain.\n---\n"
       })
-      const probabilities = { compliant: 0.9, violation: 0.1, "not-applicable": 0 }
+      const probabilities = { compliant: 0.9, deviation: 0.1, "not-applicable": 0 }
       yield* TestDatabase.seed([
         {
           path: "a.ts",
@@ -1894,7 +1894,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual<unknown>(snapshot.report.findings[0]?.scores.probabilities, probabilities)
       assert.deepEqual<unknown>(snapshot.report.findings[1]?.scores.probabilities, {
         compliant: 0,
-        violation: 0,
+        deviation: 0,
         "not-applicable": 1
       })
       const selected = yield* inspect({
@@ -1937,7 +1937,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         yield* fs.writeFileString(config, `{"models":{"decision":"openai/gpt"},"threshold":[0.5,0.5]}`)
         const second = yield* runCheck()
         const changed = yield* pipe(second.structuredContent, S.decodeUnknownEffect(Mcp.Check.CheckReply))
-        assert.strictEqual(changed.report?.files[0]?.violations?.[0].id, 1)
+        assert.strictEqual(changed.report?.files[0]?.deviations?.[0].id, 1)
         yield* fs.writeFileString(config, original)
         const rejected = yield* client.callTool({
           name: "dismiss",
@@ -1970,7 +1970,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       )
       const next = yield* runCheck()
       const changed = yield* pipe(next.structuredContent, S.decodeUnknownEffect(Mcp.Check.CheckReply))
-      assert.strictEqual(changed.report?.files[0]?.violations?.[0].id, 1)
+      assert.strictEqual(changed.report?.files[0]?.deviations?.[0].id, 1)
     })
   )
 
@@ -2009,7 +2009,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         client.callTool({ name: "dismiss", arguments: { dismissals: [{ id, reason: "Encoded fixture" }] } })
       const first = yield* runCheck()
       const response = yield* pipe(first.structuredContent, S.decodeUnknownEffect(Mcp.Check.CheckReply))
-      assert.strictEqual(response.report?.files[0]?.violations?.[0].id, 1)
+      assert.strictEqual(response.report?.files[0]?.deviations?.[0].id, 1)
       yield* runCheck()
       const expired = yield* dismiss(1)
       assert.deepEqual(expired.structuredContent, {
@@ -2032,11 +2032,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           Effect.flatMap((result) => pipe(result.structuredContent, S.decodeUnknownEffect(Mcp.Inspect.InspectResult))),
           Effect.map((result) => result.snapshot?.report.findings[0]?.verdict)
         )
-      const violation = yield* inspect()
+      const deviation = yield* inspect()
       const fixture = Reason.make("Encoded fixture")
       assert.deepEqual(
-        violation,
-        Report.Verdict.cases.Violation.make({ id: Report.FindingId.make(3), dismissible: true })
+        deviation,
+        Report.Verdict.cases.Deviation.make({ id: Report.FindingId.make(3), dismissible: true })
       )
       const accepted = yield* dismiss(3)
       const dismissed = yield* inspect()
@@ -2108,7 +2108,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const batch = yield* runCheck()
       const { report } = yield* pipe(batch.structuredContent, S.decodeUnknownEffect(Mcp.Check.CheckReply))
       assert.isDefined(report)
-      const ids = Record.fromIterableWith(report.files, (file) => [file.path, file.violations?.[0].id] as const)
+      const ids = Record.fromIterableWith(report.files, (file) => [file.path, file.deviations?.[0].id] as const)
       yield* fs.writeFileString(path.join(root, "b.ts"), "changed")
       yield* fs.remove(path.join(root, "f.ts"))
       yield* fs.symlink("missing-target", path.join(root, "f.ts"))

@@ -186,8 +186,8 @@ describe("check results", () => {
       const json = yield* pipe(outcome, JsonString.encode(Check.TraitResult))
       const saved = yield* pipe(json, JsonString.decode(Check.TraitResult))
       assert.deepEqual<unknown>(saved, Check.TraitResult.cases.Assessed.make({ assessment }))
-      const violating = Array.filter(assessment.segments, Assessment.violates(Threshold.standard))
-      assert.deepEqual<unknown>(violating, [
+      const deviating = Array.filter(assessment.segments, Assessment.deviates(Threshold.standard))
+      assert.deepEqual<unknown>(deviating, [
         { location: { start: { line: 2, column: 1 }, end: { line: 4, column: 5 } }, scores: TestScores.make(1, 0.44) }
       ])
       assert.deepEqual<unknown>(
@@ -195,7 +195,7 @@ describe("check results", () => {
         [
           Report.Verdict.cases.Uncertain.make({ reason: "applicability" }),
           Report.Verdict.cases.Uncertain.make({ reason: "adherence" }),
-          { _tag: "Violation" }
+          { _tag: "Deviation" }
         ]
       )
     })
@@ -219,16 +219,16 @@ describe("shared cutoff pair", () => {
         [0.44, 0.5, Report.Verdict.cases.NotApplicable.make({})],
         [0.45, 0.1, Report.Verdict.cases.Uncertain.make({ reason: "applicability" })],
         [0.5, 0.5, Report.Verdict.cases.Uncertain.make({ reason: "applicability" })],
-        [0.55, 0.44, { _tag: "Violation" }],
+        [0.55, 0.44, { _tag: "Deviation" }],
         [0.55, 0.45, Report.Verdict.cases.Uncertain.make({ reason: "adherence" })],
         [0.9, 0.5, Report.Verdict.cases.Uncertain.make({ reason: "adherence" })],
         [1, 0.55, Report.Verdict.cases.Compliant.make({})]
       ] as const) {
         const segment = yield* score({ scores: TestScores.make(applicability, adherence) })
         assert.deepEqual<unknown>(Assessment.verdict(Threshold.standard, segment), result)
-        assert.strictEqual(pipe(segment, Assessment.violates(Threshold.standard)), result._tag === "Violation")
+        assert.strictEqual(pipe(segment, Assessment.deviates(Threshold.standard)), result._tag === "Deviation")
         assert.strictEqual(
-          pipe(segment, Assessment.violates(custom.threshold)),
+          pipe(segment, Assessment.deviates(custom.threshold)),
           applicability >= 0.5 && adherence < 0.5
         )
       }
@@ -237,7 +237,7 @@ describe("shared cutoff pair", () => {
         Assessment.verdict(Threshold.standard, dismissed),
         Report.Verdict.cases.Dismissed.make({ reason: Reason.make("Fixture") })
       )
-      assert.isFalse(pipe(dismissed, Assessment.violates(Threshold.standard)))
+      assert.isFalse(pipe(dismissed, Assessment.deviates(Threshold.standard)))
       const unconditional = yield* score({ scores: TestScores.make(1, 0.5) })
       assert.deepEqual(
         Assessment.verdict(Threshold.standard, unconditional),
@@ -323,7 +323,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
                     answers: Record.map(decisions, () => ({
                       _tag: "Classify" as const,
                       label: "compliant",
-                      probabilities: { compliant: 1, violation: 0, "not-applicable": 0 }
+                      probabilities: { compliant: 1, deviation: 0, "not-applicable": 0 }
                     })),
                     metadata: { openrouter: { cost: 1 } },
                     usage: { inputTokens: 1, outputTokens: 0 }
@@ -448,12 +448,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const state = yield* Layer.build(TempAllowance.layer())
       const saved = TestDatabase.assessments.pipe(Effect.provide(state))
       const unavailable = AiError.make({ module: "Test", method: "decide", reason: AiError.UnknownError.make({}) })
-      const violating = Effect.succeed({
+      const deviating = Effect.succeed({
         answers: {
           s0_t0: {
             _tag: "Classify" as const,
-            label: "violation",
-            probabilities: { compliant: 0.1, violation: 0.9, "not-applicable": 0 }
+            label: "deviation",
+            probabilities: { compliant: 0.1, deviation: 0.9, "not-applicable": 0 }
           }
         },
         metadata: { openrouter: { cost: 1 } },
@@ -465,7 +465,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         settings = config
       }: {
         readonly allowance: Money.UsdLimit | undefined
-        readonly answer: typeof unavailable | typeof violating
+        readonly answer: typeof unavailable | typeof deviating
         readonly settings?: typeof config
       }) =>
         TempAllowance.reset(allowance).pipe(
@@ -512,27 +512,27 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const untouched = yield* saved
       assert.isEmpty(untouched)
 
-      const exhausted = yield* runCheck({ allowance: undefined, answer: violating })
+      const exhausted = yield* runCheck({ allowance: undefined, answer: deviating })
       assert.deepEqual<unknown>(exhausted.files["a.ts"]?.traits, {
         "traits/example.md": Check.TraitResult.cases.Incomplete.make({
           reason: Assessment.IncompleteAssessmentReason.IncompleteAssessmentReason.cases.AllowanceExhausted.make({})
         })
       })
-      const assessed = yield* runCheck({ allowance: Money.Usd.make(1), answer: violating })
+      const assessed = yield* runCheck({ allowance: Money.Usd.make(1), answer: deviating })
       const failed = {
         segments: [
           {
             scores: {
               applicability: 1,
               adherence: 0.1,
-              probabilities: { compliant: 0.1, violation: 0.9, "not-applicable": 0 }
+              probabilities: { compliant: 0.1, deviation: 0.9, "not-applicable": 0 }
             }
           }
         ]
       } as const
-      const violated = yield* pipe(failed, S.decodeEffect(Assessment.Assessment))
+      const deviated = yield* pipe(failed, S.decodeEffect(Assessment.Assessment))
       assert.deepEqual<unknown>(assessed.files["a.ts"]?.traits, {
-        "traits/example.md": Check.TraitResult.cases.Assessed.make({ assessment: violated })
+        "traits/example.md": Check.TraitResult.cases.Assessed.make({ assessment: deviated })
       })
       const target = yield* pipe("target", Digest.fromJson(S.String))
       const row = {
@@ -692,8 +692,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
                     return Effect.succeed({
                       answers: Record.map(decisions, () => ({
                         _tag: "Classify" as const,
-                        label: "violation",
-                        probabilities: { compliant: 0, violation: 1, "not-applicable": 0 }
+                        label: "deviation",
+                        probabilities: { compliant: 0, deviation: 1, "not-applicable": 0 }
                       })),
                       metadata: { openrouter: { cost: 1 } },
                       usage: { inputTokens: 1, outputTokens: 0 }
@@ -776,7 +776,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       assert.deepEqual<unknown>(updated.segments[1], { ...finding, dismissed: "Encoded value" })
       const outcome = cached.files[input.path]?.traits[resolved.pin.path]
       assert.strictEqual(outcome?._tag, "Assessed")
-      assert.lengthOf(Array.filter(updated.segments, Assessment.violates(cached.threshold)), 1)
+      assert.lengthOf(Array.filter(updated.segments, Assessment.deviates(cached.threshold)), 1)
       const segment = yield* pipe(finding, S.encodeEffect(Assessment.SegmentAssessment))
       const partial = yield* pipe(
         {
@@ -953,7 +953,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
                       answers: Record.map(decisions, () => ({
                         _tag: "Classify" as const,
                         label: "compliant",
-                        probabilities: { compliant: 1, violation: 0, "not-applicable": 0 }
+                        probabilities: { compliant: 1, deviation: 0, "not-applicable": 0 }
                       })),
                       metadata: { openrouter: { cost: 1 } },
                       usage: { inputTokens: 1, outputTokens: 0 }
@@ -1029,7 +1029,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
                         answers: Record.map(decisions, () => ({
                           _tag: "Classify" as const,
                           label: "compliant",
-                          probabilities: { compliant: 1, violation: 0, "not-applicable": 0 }
+                          probabilities: { compliant: 1, deviation: 0, "not-applicable": 0 }
                         })),
                         metadata: { openrouter: { cost: 1 } },
                         usage: { inputTokens: 1, outputTokens: 0 }
@@ -1074,7 +1074,7 @@ describe("segment results", () => {
   it.effect("normalizes rounded distributions consistently for live and cached scores", () =>
     Effect.gen(function* () {
       const input = yield* pipe({ path: "a.ts", content: "target" }, S.decodeEffect(Input))
-      for (const [compliant, violation, absent, applicability, adherence] of [
+      for (const [compliant, deviation, absent, applicability, adherence] of [
         [0, 0, 1 - Number.EPSILON, 0, undefined],
         [1e-18, 0, 1, 1e-18, 1],
         [0.2, 0.3, 0.4999999, 0.5 / 0.9999999, 0.4]
@@ -1084,7 +1084,7 @@ describe("segment results", () => {
           Result.succeed({
             _tag: "Classify",
             label: "not-applicable",
-            probabilities: { compliant, violation, "not-applicable": absent }
+            probabilities: { compliant, deviation, "not-applicable": absent }
           })
         )
         if (Result.isFailure(result)) return assert.fail("Expected valid rounded probabilities")
@@ -1102,86 +1102,86 @@ describe("segment results", () => {
       const input = yield* pipe({ path: "a.ts", content: "target" }, S.decodeEffect(Input))
       const read = ({
         compliant,
-        violation,
+        deviation,
         inapplicable
       }: {
         readonly compliant: number
-        readonly violation: number
+        readonly deviation: number
         readonly inapplicable: number
       }) =>
         Check.segmentResultFromOutcome(
           { input },
           Result.succeed({
             _tag: "Classify",
-            label: "violation",
-            probabilities: { compliant, violation, "not-applicable": inapplicable }
+            label: "deviation",
+            probabilities: { compliant, deviation, "not-applicable": inapplicable }
           })
         )
-      const violated = yield* read({ compliant: 0.1, violation: 0.9, inapplicable: 0 })
-      const boundary = yield* read({ compliant: 0.06, violation: 0.54, inapplicable: 0.4 })
+      const deviated = yield* read({ compliant: 0.1, deviation: 0.9, inapplicable: 0 })
+      const boundary = yield* read({ compliant: 0.06, deviation: 0.54, inapplicable: 0.4 })
       if (Result.isFailure(boundary)) return assert.fail("Expected valid probabilities")
       const cutoff = yield* pipe([0.1, 0.5], S.decodeEffect(Threshold.Threshold))
       assert.deepEqual(
         Assessment.verdict(cutoff, boundary.success),
         Report.Verdict.cases.Uncertain.make({ reason: "adherence" })
       )
-      const lower = yield* read({ compliant: 0.05, violation: 0.4, inapplicable: 0.55 })
+      const lower = yield* read({ compliant: 0.05, deviation: 0.4, inapplicable: 0.55 })
       assert.isTrue(Result.isSuccess(lower))
       if (Result.isSuccess(lower))
         assert.deepEqual(
           Assessment.verdict(Threshold.standard, lower.success),
           Report.Verdict.cases.Uncertain.make({ reason: "applicability" })
         )
-      const below = yield* read({ compliant: 0.025, violation: 0.225, inapplicable: 0.75 })
+      const below = yield* read({ compliant: 0.025, deviation: 0.225, inapplicable: 0.75 })
       assert.deepEqual<unknown>(
         below,
         Result.succeed({
           scores: {
             applicability: 0.25,
             adherence: 0.1,
-            probabilities: { compliant: 0.025, violation: 0.225, "not-applicable": 0.75 }
+            probabilities: { compliant: 0.025, deviation: 0.225, "not-applicable": 0.75 }
           }
         })
       )
-      const uncertain = yield* read({ compliant: 0.05, violation: 0.45, inapplicable: 0.5 })
+      const uncertain = yield* read({ compliant: 0.05, deviation: 0.45, inapplicable: 0.5 })
       assert.deepEqual<unknown>(
         uncertain,
         Result.succeed({
           scores: {
             applicability: 0.5,
             adherence: 0.1,
-            probabilities: { compliant: 0.05, violation: 0.45, "not-applicable": 0.5 }
+            probabilities: { compliant: 0.05, deviation: 0.45, "not-applicable": 0.5 }
           }
         })
       )
-      const inapplicable = yield* read({ compliant: 0, violation: 0, inapplicable: 1 })
-      const malformed = yield* Effect.flip(read({ compliant: Number.NaN, violation: 0.5, inapplicable: 0 }))
+      const inapplicable = yield* read({ compliant: 0, deviation: 0, inapplicable: 1 })
+      const malformed = yield* Effect.flip(read({ compliant: Number.NaN, deviation: 0.5, inapplicable: 0 }))
       assert.instanceOf(malformed, S.SchemaError)
       const unreadable = yield* Check.segmentResultFromOutcome(
         { input },
         Result.fail({ _tag: "Unanswered", reason: "Missing", description: "Missing decision." })
       )
-      const violation = {
+      const deviation = {
         scores: {
           applicability: 1,
           adherence: 0.1,
-          probabilities: { compliant: 0.1, violation: 0.9, "not-applicable": 0 }
+          probabilities: { compliant: 0.1, deviation: 0.9, "not-applicable": 0 }
         }
       }
       const absent = {
-        scores: { applicability: 0, probabilities: { compliant: 0, violation: 0, "not-applicable": 1 } }
+        scores: { applicability: 0, probabilities: { compliant: 0, deviation: 0, "not-applicable": 1 } }
       }
-      assert.deepEqual<unknown>(violated, Result.succeed(violation))
+      assert.deepEqual<unknown>(deviated, Result.succeed(deviation))
       assert.deepEqual<unknown>(inapplicable, Result.succeed(absent))
       assert.deepEqual<unknown>(unreadable, Check.SegmentResult.invalid)
-      const assessment = yield* pipe({ segments: [violation, absent] }, S.decodeEffect(Assessment.Assessment))
-      const partial = yield* pipe({ segments: [violation] }, S.decodeEffect(Assessment.Assessment))
+      const assessment = yield* pipe({ segments: [deviation, absent] }, S.decodeEffect(Assessment.Assessment))
+      const partial = yield* pipe({ segments: [deviation] }, S.decodeEffect(Assessment.Assessment))
       assert.deepEqual<unknown>(
-        Check.fromSegmentResults([violated, inapplicable]),
+        Check.fromSegmentResults([deviated, inapplicable]),
         Check.TraitResult.cases.Assessed.make({ assessment })
       )
       assert.deepEqual<unknown>(
-        Check.fromSegmentResults([violated, Check.SegmentResult.allowanceExhausted, unreadable]),
+        Check.fromSegmentResults([deviated, Check.SegmentResult.allowanceExhausted, unreadable]),
         Check.TraitResult.cases.Incomplete.make({
           reason: Assessment.IncompleteAssessmentReason.IncompleteAssessmentReason.cases.AllowanceExhausted.make({}),
           partial

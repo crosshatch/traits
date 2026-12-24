@@ -30,9 +30,9 @@ export const fixUncertain = Effect.fn("Cli.Check.fixUncertain")(function* (repor
   }
   yield* Display.diagnostic(`Verifying refinements (${Format.pluralize(revised, "trait")} revised)…`, true)
   const checkResult = yield* Check.check.pipe(Progress.checks)
-  const { resolved, violations, unverified } = Report.settled(groups, checkResult)
+  const { resolved, deviations, unverified } = Report.settled(groups, checkResult)
   yield* Display.diagnostic(
-    `Uncertain findings resolved: ${resolved} · Violations among them: ${violations} · Unverified: ${unverified}`,
+    `Uncertain findings resolved: ${resolved} · Deviations among them: ${deviations} · Unverified: ${unverified}`,
     true
   )
   return checkResult

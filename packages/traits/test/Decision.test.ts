@@ -62,13 +62,13 @@ const layerModel = (requests: Array<Request>, rejects: (questions: ReadonlyArray
         return {
           answers: Record.fromEntries(
             Array.map(questions, (name) => {
-              const violation = Array.some(texts, String.includes(name)) ? 0.9 : 0
+              const deviation = Array.some(texts, String.includes(name)) ? 0.9 : 0
               return [
                 name,
                 {
                   _tag: "Classify" as const,
-                  label: violation > 0 ? "violation" : "compliant",
-                  probabilities: { compliant: 1 - violation, violation, "not-applicable": 0 }
+                  label: deviation > 0 ? "deviation" : "compliant",
+                  probabilities: { compliant: 1 - deviation, deviation, "not-applicable": 0 }
                 }
               ]
             })
@@ -80,7 +80,7 @@ const layerModel = (requests: Array<Request>, rejects: (questions: ReadonlyArray
     })
   )
 
-const criteria = { compliant: null, violation: null, "not-applicable": null }
+const criteria = { compliant: null, deviation: null, "not-applicable": null }
 
 const trait = (path: string) => ({
   resolved: {
@@ -315,7 +315,7 @@ describe("decision batching", () => {
       assert.deepEqual(
         Array.filter(names, (name) => {
           const outcome = outcomes[name]
-          return outcome !== undefined && Result.isSuccess(outcome) && outcome.success.label === "violation"
+          return outcome !== undefined && Result.isSuccess(outcome) && outcome.success.label === "deviation"
         }),
         ["c"]
       )
@@ -358,7 +358,7 @@ describe("decision batching", () => {
             answers: Record.map(decisions, () => ({
               _tag: "Classify" as const,
               label: "compliant",
-              probabilities: { compliant: 1, violation: 0, "not-applicable": 0 }
+              probabilities: { compliant: 1, deviation: 0, "not-applicable": 0 }
             })),
             metadata: { openrouter: { cost: 1 } },
             usage: { inputTokens: 1, outputTokens: 1 }
@@ -385,16 +385,16 @@ describe("decision batching", () => {
     Effect.gen(function* () {
       const active = new Set<Check>()
       const finished: Array<Array<string>> = []
-      const violations: Array<string> = []
+      const deviations: Array<string> = []
       const result = yield* Stream.make({
         outcomes: {
           s0_t1: Result.succeed({
-            label: "violation" as const,
-            probabilities: { compliant: 0, violation: 1, "not-applicable": 0 }
+            label: "deviation" as const,
+            probabilities: { compliant: 0, deviation: 1, "not-applicable": 0 }
           }),
           s0_t2: Result.succeed({
-            label: "violation" as const,
-            probabilities: { compliant: 0.49, violation: 0.51, "not-applicable": 0 }
+            label: "deviation" as const,
+            probabilities: { compliant: 0.49, deviation: 0.51, "not-applicable": 0 }
           })
         }
       }).pipe(
@@ -412,7 +412,7 @@ describe("decision batching", () => {
             for (const check of checks) active.add(check)
           },
           finish: (checks, failed) => {
-            violations.push(...Array.map(failed, (check) => check.trait))
+            deviations.push(...Array.map(failed, (check) => check.trait))
             for (const check of checks) assert.isTrue(active.delete(check))
             finished.push(Array.map(checks, (check) => check.trait))
           }
@@ -421,7 +421,7 @@ describe("decision batching", () => {
         Effect.result
       )
       assert.isTrue(Result.isFailure(result))
-      assert.deepEqual(violations, ["b.md"])
+      assert.deepEqual(deviations, ["b.md"])
       assert.deepEqual(finished, [["b.md", "c.md"], ["a.md"]])
       assert.strictEqual(active.size, 0)
     })
@@ -463,7 +463,7 @@ describe("decision batching", () => {
       assert.deepInclude(requests[0]!.evidence, { enrichment: "Evidence." })
       assert.deepEqual(
         Array.flatMap(answered, ({ segment, trait, outcome }) =>
-          Result.isSuccess(outcome) && outcome.success.label === "violation" ? [`${segment}:${trait}`] : []
+          Result.isSuccess(outcome) && outcome.success.label === "deviation" ? [`${segment}:${trait}`] : []
         ),
         [`1:${prefix}beta.md`]
       )

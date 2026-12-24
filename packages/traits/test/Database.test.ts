@@ -126,7 +126,7 @@ layer(NodeServices.layer)("Database", (it) => {
         const segment = (assessment: number) => ({
           assessment,
           compliantProbability: 1,
-          violationProbability: 0,
+          deviationProbability: 0,
           notApplicableProbability: 0
         })
         const orphan = yield* db

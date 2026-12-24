@@ -11,7 +11,7 @@ export const key = (source: number, trait: number) => `s${source}_t${trait}` as 
 
 const criteria = {
   compliant: "The subject is present in the target excerpt and it meets the assertion.",
-  violation: "The target excerpt demonstrates a breach of the assertion.",
+  deviation: "The target excerpt demonstrates a breach of the assertion.",
   "not-applicable": "The target excerpt contains no subject governed by the trait."
 }
 

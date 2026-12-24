@@ -1,6 +1,6 @@
 import { Array, Context, Effect, Record, Result, Stream } from "effect"
 
-import { violates } from "../Assessment/index.ts"
+import { deviates } from "../Assessment/index.ts"
 import type { WorkspacePath } from "../schema/index.ts"
 import type { Segment } from "../Segmentation/Segment.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
@@ -18,7 +18,7 @@ export class CheckProgress extends Context.Reference<
   | {
       readonly planned: (total: number) => void
       readonly start: (checks: ReadonlyArray<Check>) => void
-      readonly finish: (checks: ReadonlyArray<Check>, violations: ReadonlyArray<Check>) => void
+      readonly finish: (checks: ReadonlyArray<Check>, deviations: ReadonlyArray<Check>) => void
       readonly skip: (count: number) => void
     }
   | undefined
@@ -36,7 +36,7 @@ export const trackPack =
         if (progress === undefined) return batches
 
         const { threshold } = yield* CurrentTraitsConfig
-        const isViolation = violates(threshold)
+        const isDeviation = deviates(threshold)
         const pending = new Map<string, Check>()
         Array.forEach(pack.segments, (segment, id) => {
           Array.forEach(pack.traits, ({ resolved }, index) => {
@@ -45,16 +45,16 @@ export const trackPack =
         })
         const finish = Effect.fnUntraced(function* ({ outcomes }: A) {
           const checks: Array<Check> = []
-          const violations: Array<Check> = []
+          const deviations: Array<Check> = []
           for (const [name, outcome] of Record.toEntries(outcomes)) {
             const check = pending.get(name)
             if (check === undefined) continue
             const result = yield* segmentResultFromOutcome(check.segment, outcome)
-            if (Result.isSuccess(result) && isViolation(result.success)) violations.push(check)
+            if (Result.isSuccess(result) && isDeviation(result.success)) deviations.push(check)
             checks.push(check)
           }
           for (const name of Record.keys(outcomes)) pending.delete(name)
-          if (checks.length > 0) progress.finish(checks, violations)
+          if (checks.length > 0) progress.finish(checks, deviations)
         })
 
         progress.start(Array.fromIterable(pending.values()))

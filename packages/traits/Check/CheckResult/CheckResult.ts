@@ -29,7 +29,7 @@ export const CheckResult = CheckContext.mapFields(
         if (!paths.has(path)) return `Unknown trait path: ${path}.`
         const result = assessment(outcome)
         if (result !== undefined && Array.some(result.segments, (segment) => !isDismissalValid(threshold, segment)))
-          return "Only a violating segment can be dismissed."
+          return "Only a deviating segment can be dismissed."
       }
     }
     return true

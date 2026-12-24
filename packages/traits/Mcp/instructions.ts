@@ -16,7 +16,7 @@ const usage = String.stripMargin(`
 |
 | Describe the practice, alternative, rationale and limits supported by the feedback, with the reviewed code as an example. Review each returned draft against the conversation before calling proposeTraits. When several messages leave drafts pending, propose them together in one call before your final answer. Never treat a recommendation as approval.
 |
-| When available, call check after project changes and before reporting completion. Follow check’s guidance to resolve new violations, including metatrait findings, and recheck until no actionable findings remain. When the user authorizes a trait change, call evolve with the reason, then check if available. Relay spending warnings to the user. Follow returned prompt instructions using your interactive question UI. Call setAllowance only to submit an explicit answer to a pending prompt or when explicitly asked to resume Traits or clear or configure missing prices. If a tool disappears, do not retry it.
+| When available, call check after project changes and before reporting completion. Follow check’s guidance to resolve new deviations, including metatrait findings, and recheck until no actionable findings remain. When the user authorizes a trait change, call evolve with the reason, then check if available. Relay spending warnings to the user. Follow returned prompt instructions using your interactive question UI. Call setAllowance only to submit an explicit answer to a pending prompt or when explicitly asked to resume Traits or clear or configure missing prices. If a tool disappears, do not retry it.
 `)
 
 export const instructions = Effect.gen(function* () {

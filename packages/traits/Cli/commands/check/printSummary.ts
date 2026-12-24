@@ -6,16 +6,16 @@ import * as Display from "../../Display.ts"
 
 export const printSummary = Effect.fnUntraced(function* (
   report: Report.Report | undefined,
-  include: "all" | "violations" | "uncertain"
+  include: "all" | "deviations" | "uncertain"
 ) {
   if (report === undefined) return
   const lines: Array<string> = []
   if (include !== "uncertain") {
-    const { violations, files } = Report.counts(report)
-    if (violations > 0)
-      lines.push(`${Format.pluralize(violations, "violation")} across ${Format.pluralize(files, "file")}`)
+    const { deviations, files } = Report.counts(report)
+    if (deviations > 0)
+      lines.push(`${Format.pluralize(deviations, "deviation")} across ${Format.pluralize(files, "file")}`)
   }
-  if (include !== "violations") {
+  if (include !== "deviations") {
     const segments = Array.countBy(report.findings, ({ verdict }) => verdict._tag === "Uncertain")
     if (segments > 0) lines.push(`${Format.pluralize(segments, "uncertain finding")}.`)
   }

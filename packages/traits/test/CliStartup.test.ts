@@ -133,7 +133,7 @@ describe("command startup", () => {
   it.effect("checks traits and requested agent permissions before funding a check", () =>
     Effect.gen(function* () {
       const { lines, result } = yield* start({
-        args: ["check", "--fix-violations"],
+        args: ["check", "--fix-deviations"],
         canPrompt: true,
         files: {
           ...configured,

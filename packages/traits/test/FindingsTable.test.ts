@@ -11,7 +11,7 @@ const position = (line: number, column: number) => ({ line: Line.make(line), col
 const location = { start: position(2, 5), end: position(3, 1) }
 const rows: ReadonlyArray<Table.Row<string>> = [
   { status: "dismissed", row: { trait: "示例", path: "file.ts", location } },
-  { status: "violation", row: { trait: "example", path: "other.ts" } }
+  { status: "deviation", row: { trait: "example", path: "other.ts" } }
 ]
 
 const render = (items: ReadonlyArray<Table.Row<string>>, display: Display.Display) =>
@@ -26,7 +26,7 @@ describe("findings table", () => {
     const output = render(
       [
         {
-          status: "violation",
+          status: "deviation",
           row: { path: "file.ts", trait: "alpha", location: { start: position(10, 1), end: position(11, 2) } }
         },
         ...rows,
@@ -38,27 +38,27 @@ describe("findings table", () => {
       "file.ts",
       "  uncertain  2:5–3:1    beta",
       "  dismissed  2:5–3:1    示例",
-      "  violation  10:1–11:2  alpha",
+      "  deviation  10:1–11:2  alpha",
       "",
       "other.ts",
-      "  violation  example"
+      "  deviation  example"
     ])
   })
 
   it("keeps full trait paths on narrow displays and strips control characters", () => {
     const output = render(
       [
-        { status: "violation", row: { path: "a.ts", trait: "traits/local/example.md" } },
-        { status: "violation", row: { path: "a.ts", trait: "traits/another\nteam/example.md" } }
+        { status: "deviation", row: { path: "a.ts", trait: "traits/local/example.md" } },
+        { status: "deviation", row: { path: "a.ts", trait: "traits/another\nteam/example.md" } }
       ],
       { columns: 20, color: false }
     )
     assert.deepEqual(String.split(output, "\n"), [
       "  a.ts",
-      "    violation",
+      "    deviation",
       "      traits/another team/example.md",
       "",
-      "    violation",
+      "    deviation",
       "      traits/local/example.md"
     ])
   })
@@ -80,7 +80,7 @@ describe("findings table", () => {
       "      示例",
       "",
       "  other.ts",
-      "    violation",
+      "    deviation",
       "      example"
     ])
   })

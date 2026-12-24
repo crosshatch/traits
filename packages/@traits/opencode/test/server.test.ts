@@ -4,7 +4,7 @@ import { Plugin } from "@opencode/plugin/effect"
 import { AbsolutePath, Location, OpenCode } from "@opencode/sdk/effect"
 import { Array, DateTime, Effect, FileSystem, Option, Path, pipe, Schema as S, String } from "effect"
 
-import { type Check, make, TraitViolationError } from "../server.ts"
+import { type Check, make, TraitDeviationError } from "../server.ts"
 
 /** A value as JSON text, for asserting on what a result contains. */
 const toJson = (value: unknown) => pipe(value, S.encodeUnknownEffect(S.fromJsonString(S.Unknown)), Effect.orDie)
@@ -88,7 +88,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("plugin in an embedded 
     "stops a call its guard rejects before the tool runs",
     Effect.fn(function* () {
       const { info, runs } = yield* run(
-        (params) => (params._tag === "Tool" ? TraitViolationError.make({ reason: "probe is blocked" }) : Effect.void),
+        (params) => (params._tag === "Tool" ? TraitDeviationError.make({ reason: "probe is blocked" }) : Effect.void),
         callProbe
       )
       assert.strictEqual(runs, 0)
@@ -112,7 +112,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("plugin in an embedded 
   )
 
   it.effect(
-    "returns violations in a written file with the result, and none once an edit fixes them",
+    "returns deviations in a written file with the result, and none once an edit fixes them",
     Effect.fn(function* () {
       const checked: string[] = []
       const script = String.stripMargin(`
@@ -124,7 +124,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("plugin in an embedded 
         if (params._tag !== "Artifact") return Effect.void
         const { content } = params.artifact
         checked.push(content)
-        return usesVar(content) ? TraitViolationError.make({ reason: "use const, not var" }) : Effect.void
+        return usesVar(content) ? TraitDeviationError.make({ reason: "use const, not var" }) : Effect.void
       }, script)
       const state = info.state as { readonly bad: unknown; readonly good: unknown } | undefined
       const bad = yield* toJson(state?.bad ?? null)
@@ -132,7 +132,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("plugin in an embedded 
       assert.deepStrictEqual(checked, ["var a = 1\n", "const a = 1\n"], info.lastOutput)
       assert.match(bad, /src(?:\/|\\\\)a\.ts:/u)
       assert.include(bad, "use const, not var")
-      assert.notInclude(good, "Trait violations")
+      assert.notInclude(good, "Trait deviations")
     }),
     30_000
   )
@@ -149,7 +149,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("plugin in an embedded 
         if (params._tag !== "Artifact") return Effect.void
         if (pipe(params.artifact.path, String.endsWith("c.ts"))) return Effect.die("boom")
         return usesVar(params.artifact.content)
-          ? TraitViolationError.make({ reason: "use const, not var" })
+          ? TraitDeviationError.make({ reason: "use const, not var" })
           : Effect.void
       }, script)
       const patch = pipe(

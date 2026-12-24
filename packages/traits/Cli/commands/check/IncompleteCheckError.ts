@@ -27,8 +27,8 @@ export class IncompleteCheckError extends Data.TaggedError("IncompleteCheckError
       AgentTimeout: ({ cause, activity }) => {
         const description = (
           {
-            Review: "reviewing violations",
-            Fix: "fixing source violations",
+            Review: "reviewing deviations",
+            Fix: "fixing source deviations",
             Refine: "refining uncertain traits"
           } satisfies Record<CheckActivity, string>
         )[activity]

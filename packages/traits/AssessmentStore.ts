@@ -182,7 +182,7 @@ const applyDismissal = (model: DecisionModel, threshold: Threshold.Threshold) =>
     const row = saved?.segments[0]
     if (row === undefined) return false
     const segment = SegmentRow.toAssessment(row)
-    if (segment === undefined || !pipe(segment, Assessment.violates(threshold))) return false
+    if (segment === undefined || !pipe(segment, Assessment.deviates(threshold))) return false
     yield* db.update(T.segments).set({ dismissed: reason }).where(eq(T.segments.id, row.id))
     return true
   })

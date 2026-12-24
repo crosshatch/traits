@@ -2,9 +2,9 @@ import { Array } from "effect"
 
 import { PositionRange } from "../schema/index.ts"
 import * as Format from "../util/Format.ts"
+import type { FindingId } from "./Deviation.ts"
 import type { Finding } from "./Finding.ts"
 import type { Report } from "./Report.ts"
-import type { FindingId } from "./Violation.ts"
 
 export interface Comparison {
   readonly reported: number
@@ -26,8 +26,8 @@ export const make = ({
   readonly after: Report | undefined
   readonly acceptedIds?: ReadonlySet<FindingId> | undefined
 }): Comparison => {
-  const previous = Array.filter(before.findings, ({ verdict }) => verdict._tag === "Violation")
-  const current = Array.filter(after?.findings ?? [], ({ verdict }) => verdict._tag === "Violation")
+  const previous = Array.filter(before.findings, ({ verdict }) => verdict._tag === "Deviation")
+  const current = Array.filter(after?.findings ?? [], ({ verdict }) => verdict._tag === "Deviation")
   const accepted = Array.filter(after?.findings ?? [], ({ verdict }) => verdict._tag === "Dismissed")
   const incomplete = after?.incomplete ?? []
   let dismissed = 0
@@ -39,7 +39,7 @@ export const make = ({
     if (
       acceptedIds === undefined
         ? Array.some(accepted, matches)
-        : verdict._tag === "Violation" && acceptedIds.has(verdict.id)
+        : verdict._tag === "Deviation" && acceptedIds.has(verdict.id)
     )
       dismissed++
     else if (Array.some(current, matches)) remaining++

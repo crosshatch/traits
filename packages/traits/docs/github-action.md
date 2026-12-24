@@ -61,7 +61,7 @@ and the later copy wins.
 | `allowance`          | required           | Decision model spending limit in USD for one run, or `-1` for no limit. In-flight requests can exceed it. |
 | `unpriced`           | `block`            | What to do about missing prices. `warn` accepts charges beyond the limit.                                 |
 | `openrouter-api-key` | none               | OpenRouter credential for the decision model. The agent process inherits it.                              |
-| `confirm`            | `false`            | Ask the agent to review violations and dismiss false positives. It runs with its read arguments.          |
+| `confirm`            | `false`            | Ask the agent to review deviations and dismiss false positives. It runs with its read arguments.          |
 | `agent`              | none               | The agent preset for this run, such as `opencode`, in place of `agent` in `traits.json`.                  |
 | `agent-args`         | none               | Extra arguments for that preset, one per line. Applies only with `agent`.                                 |
 | `agent-timeout`      | none               | Maximum duration of one agent invocation, such as `15 minutes`. Applies only with `agent`.                |
@@ -85,15 +85,15 @@ The `state-restored` output is `true` when the run restored saved decisions.
 4. **Check.** It runs `traits check` with a database of its own outside the
    checkout. That database starts with the restored decisions, or with those of
    a `traits.sqlite` in the checkout when there is one. Unchanged files and
-   traits reuse their decisions, including violations and dismissals. Anything
+   traits reuse their decisions, including deviations and dismissals. Anything
    else goes to the decision model, within the run's allowance.
 5. **Review.** With `confirm: "true"`, [the reviewer](#the-reviewer) reads each
-   violation and dismisses the ones it judges false.
+   deviation and dismisses the ones it judges false.
 6. **Save.** The action copies models, assessments and segments into a fresh
    `traits.sqlite` and uploads it as the artifact when it holds assessments and
    differs from the restored copy. This happens even when the check reports
-   violations or finishes incomplete.
-7. **Exit.** The step fails when the check reports violations or cannot run. The
+   deviations or finishes incomplete.
+7. **Exit.** The step fails when the check reports deviations or cannot run. The
    action restores the workspace configuration, removes the database it created
    and never commits changes.
 
@@ -118,9 +118,9 @@ starts from nothing.
 
 ## The reviewer
 
-The decision model flags more than it should, so a check can report violations
+The decision model flags more than it should, so a check can report deviations
 that are not real. The reviewer is an agent that reads the source and decides
-which reported violations are false positives. It is off unless you set
+which reported deviations are false positives. It is off unless you set
 `confirm: "true"`.
 
 ### Choosing the agent
@@ -168,7 +168,7 @@ which saves nothing.
 1. Traits runs the agent that `traits.json` configures, or the one the `agent`
    input names. The action installs no agent and sets no model: see
    [Choosing the agent](#choosing-the-agent).
-2. After the check, every dismissible violation goes to the reviewer in one
+2. After the check, every dismissible deviation goes to the reviewer in one
    prompt, with the trait's guidance and the location of each finding.
 3. The reviewer runs read-only. It opens the cited files and traits, then writes
    a summary with one line for each finding: a false positive with its evidence,
@@ -176,12 +176,12 @@ which saves nothing.
 4. Traits prints that summary in the log and passes it to the decision model,
    which picks out the line that dismisses each finding. A finding is dismissed
    only when its line starts with that finding's ID, gives a false-positive
-   verdict and states concrete evidence. Anything else stays a violation.
+   verdict and states concrete evidence. Anything else stays a deviation.
 5. The dismissals are saved in the snapshot with the reviewer's evidence.
 
 ### What to expect
 
-- **Time.** One review of about 60 violations takes around five minutes. When
+- **Time.** One review of about 60 deviations takes around five minutes. When
   `agent-timeout` passes, Traits stops the reviewer and the run fails with no
   dismissals saved.
 - **Cost.** The reviewer's model usage is billed by the agent's own provider and
@@ -193,15 +193,15 @@ which saves nothing.
   findings marked, and a line such as
   `Reported: 57 · Dismissed: 43 · Remaining: 14`.
 - **Later runs.** A dismissal holds until its file or its trait's criteria
-  change. Only dismissals are saved, so the reviewer sees every violation it
+  change. Only dismissals are saved, so the reviewer sees every deviation it
   kept again on the next confirm run, along with new ones.
 - **Consistency.** The reviewer can judge the same finding differently from one
   run to the next. A finding it keeps today may be dismissed on a later run, and
   once dismissed it stays dismissed.
-- **Exit status.** The step still fails while any violation remains after the
+- **Exit status.** The step still fails while any deviation remains after the
   review.
 
-### When it keeps a violation
+### When it keeps a deviation
 
 Read its reason in the summary, then do one of these:
 
@@ -217,7 +217,7 @@ A run starts with no dismissals, because the ones made on a developer's machine
 live in that machine's `traits.sqlite`. Findings dismissed locally as false
 positives are therefore reported again in CI. To clear them:
 
-- Fix the violations that are real.
+- Fix the deviations that are real.
 - Run once with `confirm: "true"` so the reviewer dismisses false positives. The
   dismissals are saved with the snapshot, and later runs reuse them until the
   file or the trait's criteria change.

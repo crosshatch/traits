@@ -1,7 +1,7 @@
 /** Printed to stderr for each request the model is sent. */
 export const marker = "offline-provider-request"
 
-/** Answers every model request with one violation, without the network. */
+/** Answers every model request with one deviation, without the network. */
 export const fetch: typeof globalThis.fetch = (request) => {
   const { hostname } = new URL(request instanceof Request ? request.url : request)
   if (hostname === "registry.npmjs.org") return Promise.resolve(Response.json({ version: "0.0.1" }))
@@ -13,11 +13,11 @@ export const fetch: typeof globalThis.fetch = (request) => {
         {
           type: "choice",
           name: "s0_t0",
-          choice: "violation",
+          choice: "deviation",
           confidence: 1,
           probabilities: [
             { value: "compliant", probability: 0 },
-            { value: "violation", probability: 1 },
+            { value: "deviation", probability: 1 },
             { value: "not-applicable", probability: 0 }
           ]
         }

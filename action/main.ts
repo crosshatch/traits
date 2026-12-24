@@ -122,7 +122,7 @@ Effect.gen(function* () {
       stderr: 1
     })
   )
-  // Even a run that reports violations or stops early can produce reusable decisions.
+  // Even a run that reports deviations or stops early can produce reusable decisions.
   if (cache) yield* save({ run: directory, cache: cached })
   process.exitCode = status
 }).pipe(Effect.scoped, Effect.provide(NodeServices.layer), NodeRuntime.runMain)

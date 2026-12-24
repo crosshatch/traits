@@ -1,4 +1,4 @@
-# Reviewing violations and dismissing false positives
+# Reviewing deviations and dismissing false positives
 
 A dismissal records why a finding is a false positive. You can ask an agent to
 review findings through the CLI or submit verified dismissals directly through
@@ -6,7 +6,7 @@ review findings through the CLI or submit verified dismissals directly through
 
 ## Inspecting assessments
 
-`traits check` shows violations, dismissals, uncertain findings and unfinished
+`traits check` shows deviations, dismissals, uncertain findings and unfinished
 checks. A dismissal remains visible on later runs while it applies. It counts as
 a pass and does not trigger another review.
 
@@ -18,7 +18,7 @@ by a filter have no segment scores.
 The MCP `check` tool keeps its default response compact. Pass
 `{ "verbose": true }` to include `report.findings` even when the run passes.
 Each entry gives the path, trait, optional source range, scores, threshold and
-verdict. A `Dismissed` verdict includes the reason. Only a `Violation` verdict
+verdict. A `Dismissed` verdict includes the reason. Only a `Deviation` verdict
 has an ID and a `dismissible` flag. Both modes publish a new set of IDs.
 
 Verbose MCP responses also include guidance for passing traits. To read the
@@ -45,7 +45,7 @@ dismissals. It does not reread files or check for edits. Call `check` again
 after changes. Files skipped by every path filter have no digest because they
 were never read.
 
-`scores.probabilities` preserves the model's `compliant`, `violation` and
+`scores.probabilities` preserves the model's `compliant`, `deviation` and
 `not-applicable` probabilities. Traits derives applicability and adherence from
 those values for both new and cached decisions. The classifier does not generate
 a written explanation. A dismissal reason comes from the reviewer.
@@ -58,11 +58,11 @@ interval from 0 to 1. Equal cutoffs disable the uncertain range. To preserve a
 previous `"threshold": 0.6` setting, use `"threshold": [0.6, 0.6]`.
 
 Changing the pair reuses cached scores, and ignores dismissals for segments that
-no longer qualify as violations.
+no longer qualify as deviations.
 
 | Score                         | Applicability      | Adherence            |
 | ----------------------------- | ------------------ | -------------------- |
-| Below 0.45                    | Subject absent     | Violation            |
+| Below 0.45                    | Subject absent     | Deviation            |
 | 0.45 up to but excluding 0.55 | Review the subject | Review the assertion |
 | 0.55 or above                 | Subject present    | Compliant            |
 
@@ -96,45 +96,45 @@ By default, `traits check` stops after reporting findings. To request a review,
 
 - `traits check --after confirm` uses the agent's read arguments and applies
   dismissals without repeating compliance checks. It prints the agent's summary
-  to stderr, which shows why a violation was kept. Custom commands must enforce
+  to stderr, which shows why a deviation was kept. Custom commands must enforce
   read-only access themselves.
-- `traits check --fix-violations` allows edits and verifies them using the
+- `traits check --fix-deviations` allows edits and verifies them using the
   remaining check allowance. The CLI shows counts before editing and lists
-  remaining violations, unfinished checks and uncertain findings in the outcomes
+  remaining deviations, unfinished checks and uncertain findings in the outcomes
   table after verification. Add `--verbose` to see the initial report and full
   uncertain details.
 - `traits check --fix-uncertain` runs a separate read-only agent when there are
-  uncertain findings, even if there are no violations. It receives examples
+  uncertain findings, even if there are no deviations. It receives examples
   grouped by trait. For uncertain applicability it can clarify the subject. For
   uncertain adherence it can clarify the assertion. Each changed trait needs a
   reason. Traits validates each proposal, records the change in `traits.journal`
   when the journal is on and reruns the check with the remaining allowance. A
-  clearer trait can reveal a violation.
+  clearer trait can reveal a deviation.
 
 Combine both flags to fix source files first, then refine traits using the
 verified results. Each pass skips its agent when there is nothing to address.
 The two flags replace `--after fix`. Keep `--after confirm` separate for
-read-only review. The violation repair agent works directly in the workspace.
+read-only review. The deviation repair agent works directly in the workspace.
 Review its changes even if validation fails. Traits does not roll back edits.
 
 ### Repeating fixes
 
-Use `traits check --fix-violations --loop` to fix violations introduced by
+Use `traits check --fix-deviations --loop` to fix deviations introduced by
 earlier edits. Bare `--loop` has no pass limit. Use `--loop=N` to cap the total
 number of passes including the first, for example
-`traits check --fix-violations --fix-uncertain --loop=3`. Without `--loop`, the
+`traits check --fix-deviations --fix-uncertain --loop=3`. Without `--loop`, the
 selected fixes run once.
 
 Each pass runs only the selected fixes, in the same order, using the previous
 verification results. All passes share one check allowance. The loop stops when
 no selected fix applies, the check result is unchanged, checks are incomplete,
 the allowance runs out, an error occurs or the pass limit is reached. Remaining
-violations still give exit code 1. Uncertain findings alone still give 0.
+deviations still give exit code 1. Uncertain findings alone still give 0.
 
-The violation review agent receives the report grouped by file. Every violation
-receives an `id`, numbered from 1 across the review. Only violations from
+The deviation review agent receives the report grouped by file. Every deviation
+receives an `id`, numbered from 1 across the review. Only deviations from
 completed assessments without preludes have `dismissible: true`. The agent can
-still fix other violations. Confirmation skips the agent when there are no
+still fix other deviations. Confirmation skips the agent when there are no
 eligible findings.
 
 The fix summary tracks accepted dismissals by original finding ID. Other
@@ -144,7 +144,7 @@ during an incomplete check counts as unverified.
 
 ## How Traits reads agent output
 
-Violation review captures agent stdout for dismissal extraction. For refinement
+Deviation review captures agent stdout for dismissal extraction. For refinement
 the agent returns a JSON array on stdout. Each proposal includes `trait` (the
 trait file path), `reason` and the revised `subject` or `assertion` or both. An
 empty array leaves everything unchanged. The CLI lists accepted dismissals
@@ -154,10 +154,10 @@ For example:
 ```text
   file.ts
     dismissed  2:5–3:1    traits/example.md
-    violation  12:1–14:8  traits/prefer-constants.md
+    deviation  12:1–14:8  traits/prefer-constants.md
 
   other.ts
-    violation  4:1–4:8  traits/example.md
+    deviation  4:1–4:8  traits/example.md
 ```
 
 Each file lists findings in source order, then by trait path for the same range.
@@ -167,7 +167,7 @@ stays out of the terminal.
 
 During a check, interactive stderr shows the completed check count and up to
 eight checks grouped by file. A spinner marks a running check. A ✗ marks a
-recent violation, which review may later dismiss. The final report includes all
+recent deviation, which review may later dismiss. The final report includes all
 remaining findings.
 
 Traits shows a spinner and elapsed time on stderr during review and refinement.
@@ -203,7 +203,7 @@ other dismissals still apply.
 A dismissal applies only to the file version the agent reviewed. Editing any
 part of a file invalidates proposals for that file, even if the excerpt stays
 the same. Traits rechecks the edited file. With `--loop`, the agent can review
-remaining violations against the new version on a subsequent pass.
+remaining deviations against the new version on a subsequent pass.
 
 Traits sends the agent's stdout and the original findings to the decision model.
 For each finding, the model selects a line that explicitly dismisses it or
@@ -243,13 +243,13 @@ Valid entries still apply when others are rejected.
 ```
 
 - `Stale` means the ID is unknown, expired or no longer matches a current
-  violation. Check again and review the latest findings.
+  deviation. Check again and review the latest findings.
 - `Duplicate` means the same ID appeared more than once. Submit it once.
 - `NotDismissible` means the finding cannot be dismissed. Skip it.
 - `Unreadable` means the file could not be read. Resolve file access before
   checking again.
 
-Every violation receives a unique ID within the MCP session. Each ID expires
+Every deviation receives a unique ID within the MCP session. Each ID expires
 when its dismissal is accepted or the next check succeeds. A failed check leaves
 the previous IDs available. You can retry a rejected ID after correcting the
 problem, as long as the file and trait still match the original finding.
@@ -264,10 +264,10 @@ dismissals.
 A segment is the whole file when the file fits in about 4,000 tokens. A larger
 file is cut at the boundaries of its own units, such as top-level statements,
 Markdown blocks or configuration sections, and consecutive units are joined up
-to that size. A finding reports that something within its segment violates the
-trait, and a dismissal passes everything in that segment. Dismiss a finding only
-after confirming that nothing in its location, or in the whole file when it has
-no location, violates the trait.
+to that size. A finding reports that something within its segment deviates from
+the trait, and a dismissal passes everything in that segment. Dismiss a finding
+only after confirming that nothing in its location, or in the whole file when it
+has no location, deviates from the trait.
 
 A dismissal applies only while the checked file matches its original path and
 contents, the trait keeps its path, subject, assertion, purpose and body, and
@@ -277,8 +277,9 @@ decision. Changing either part stops every saved decision from applying,
 including dismissals. A change behind the same provider alias goes undetected.
 
 Threshold changes reuse saved probabilities without calling the model. Traits
-applies a dismissal only while the same segment would still violate the trait.
-Changing the allowance or concurrency preserves saved scores and dismissals.
+applies a dismissal only while the same segment would still deviate from the
+trait. Changing the allowance or concurrency preserves saved scores and
+dismissals.
 
 Even an edit elsewhere in the same file invalidates a previously saved
 dismissal. Changed files and traits are checked normally using the remaining

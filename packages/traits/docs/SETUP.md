@@ -176,7 +176,7 @@ checks.
 - If `segments` stores `applicability` and `adherence`, follow
   [Reset the assessment store](#reset-the-assessment-store) below. A fresh store
   includes the current allowance schema.
-- If `segments` has `compliantProbability`, `violationProbability` and
+- If `segments` has `compliantProbability`, `deviationProbability` and
   `notApplicableProbability`, keep the store. Check
   `PRAGMA table_info(allowances);`. The current table has `id`, nullable integer
   `nanodollars`, a non-null `paused` flag, `unpriced` and `updated`. If it

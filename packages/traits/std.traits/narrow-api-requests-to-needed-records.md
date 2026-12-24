@@ -12,4 +12,4 @@ purpose: Fetching records the code throws away wastes requests, bandwidth and ra
 +const latest = yield* listRuns.items({ owner, repo, status: "completed", per_page: 1 }).pipe(Stream.runHead)
 ```
 
-Not a violation: reading every record because the answer depends on all of them and the endpoint offers no parameter for it, such as finding the newest item in a list the API returns in no dependable order.
+Not a deviation: reading every record because the answer depends on all of them and the endpoint offers no parameter for it, such as finding the newest item in a list the API returns in no dependable order.

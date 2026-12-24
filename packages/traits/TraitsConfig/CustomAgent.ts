@@ -21,16 +21,16 @@ export const CustomAgent = S.Struct({
   read: S.Array(S.String)
     .annotateKey({
       description:
-        "Arguments for gathering context, confirming violations and proposing trait refinements without editing files. Only shared arguments apply when omitted."
+        "Arguments for gathering context, confirming deviations and proposing trait refinements without editing files. Only shared arguments apply when omitted."
     })
     .pipe(S.withDecodingDefaultKey(Effect.succeed([]))),
   edit: S.Array(S.String)
     .annotateKey({
       description:
-        "Arguments for fixing violations. An empty array uses only shared arguments. Omission disables editing."
+        "Arguments for fixing deviations. An empty array uses only shared arguments. Omission disables editing."
     })
     .pipe(S.optionalKey)
 }).annotate({
   description:
-    "A non-interactive agent that accepts a task prompt and writes replies to standard output. Traits uses stdout for prelude findings, proposed refinements and dismissal extraction during violation review."
+    "A non-interactive agent that accepts a task prompt and writes replies to standard output. Traits uses stdout for prelude findings, proposed refinements and dismissal extraction during deviation review."
 })
