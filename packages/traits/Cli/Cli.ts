@@ -11,6 +11,7 @@ import { journal } from "./commands/journal.ts"
 import { list } from "./commands/list.ts"
 import { mcp } from "./commands/mcp.ts"
 import { prune } from "./commands/prune.ts"
+import { pull } from "./commands/pull.ts"
 import { telemetry } from "./commands/telemetry.ts"
 import * as Display from "./Display.ts"
 
@@ -18,7 +19,7 @@ import * as Display from "./Display.ts"
 export const run = Display.updateWarning.pipe(
   Effect.andThen(
     Command.make("traits").pipe(
-      Command.withSubcommands([allowance, check, journal, list, mcp, prune, telemetry]),
+      Command.withSubcommands([allowance, check, journal, list, mcp, prune, pull, telemetry]),
       Command.provide(Layer.merge(GitRoot.layer, TraitsSession.layer)),
       Command.run({ version: PackageJson.version })
     )

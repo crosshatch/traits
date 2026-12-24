@@ -144,6 +144,25 @@ decisions.
 Add `/traits.sqlite` and `/traits.sqlite-*` to `.gitignore`. SQLite can create a
 temporary rollback journal during writes and removes it on commit.
 
+### Pulling decisions from the GitHub Action
+
+A fresh checkout has no saved decisions, so its first check pays for every file
+and trait even when [the GitHub Action](github-action.md) has already decided
+them. Add the action's decisions to the local database with:
+
+```sh
+traits pull                      # the action's default cache-key
+traits pull --cache-key nightly  # another cache-key
+```
+
+`traits pull` downloads the newest `traits-decisions-<cache-key>` artifact that
+a run of the repository itself uploaded and adds its assessments, with their
+dismissals, to `traits.sqlite`. Assessments already saved locally are kept as
+they are. It needs the [GitHub CLI](https://cli.github.com), `gh`, signed in
+with access to the repository, and takes the repository from the checkout's
+remotes. A check reuses a pulled decision only for the same file content, trait
+criteria and decision model.
+
 ### Pruning saved assessments
 
 Traits never deletes saved assessments on its own, so the database grows as

@@ -16,7 +16,6 @@ import {
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import * as Database from "traits/Database/index.ts"
 import * as Local from "traits/Local/index.ts"
-import { T } from "traits/Tables/index.ts"
 import * as TraitsConfig from "traits/TraitsConfig/index.ts"
 import * as AtomicFile from "traits/util/AtomicFile.ts"
 import * as JsonString from "traits/util/JsonString.ts"
@@ -47,10 +46,7 @@ const save = Effect.fnUntraced(function* ({ run, cache }: { readonly run: string
   if ((yield* stat(source))?.type !== "File") return
   const runner = yield* Config.NonEmptyString("RUNNER_TEMP")
   const scratch = yield* fs.makeTempDirectoryScoped({ directory: runner, prefix: AtomicFile.prefix })
-  const count = yield* Local.copyAssessments(source).pipe(
-    Effect.andThen(Database.Database.use((db) => db.$count(T.assessments))),
-    Effect.provide(Local.LocalDatabase.layerAt(scratch))
-  )
+  const count = yield* Local.copyAssessments(run).pipe(Effect.provide(Local.LocalDatabase.layerAt(scratch)))
   const snapshot = path.join(scratch, Database.filename)
   if (count === 0 || (yield* identical(snapshot, cache))) return
   yield* fs.makeDirectory(path.dirname(cache), { recursive: true })
@@ -106,9 +102,7 @@ Effect.gen(function* () {
     if (cache && restored) yield* fs.copyFile(cached, Database.filename)
   }
   const directory = yield* fs.makeTempDirectoryScoped({ directory: runner, prefix: AtomicFile.prefix })
-  yield* Local.copyAssessments(path.resolve(Database.filename)).pipe(
-    Effect.provide(Local.LocalDatabase.layerAt(directory))
-  )
+  yield* Local.copyAssessments(path.resolve()).pipe(Effect.provide(Local.LocalDatabase.layerAt(directory)))
   if (agent !== "") yield* overrideAgent(agent)
   const cli = yield* path.fromFileUrl(new URL(import.meta.resolve("traits/Cli/main.ts")))
   const args = [cli, "check", "--allowance", allowance, "--unpriced", unpriced]

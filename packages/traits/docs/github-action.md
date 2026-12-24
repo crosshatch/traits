@@ -116,6 +116,9 @@ branch or pull request uploaded it. Older snapshots stay until GitHub's
 removes them, 90 days by default. When every snapshot has expired the next run
 starts from nothing.
 
+To reuse the newest snapshot on your own machine, run `traits pull`. See
+[Pulling decisions from the GitHub Action](README.md#pulling-decisions-from-the-github-action).
+
 ## The reviewer
 
 The decision model flags more than it should, so a check can report deviations
