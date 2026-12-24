@@ -387,7 +387,7 @@ in `before` and its complete definition with the destination in `after`.
 
 ### Journal
 
-Traits can record each change made through `evolve` or `--fix-inconclusives` in
+Traits can record each change made through `evolve` or `--fix-uncertain` in
 `traits.journal`. The journal is off until you turn it on:
 
 ```sh

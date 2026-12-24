@@ -15,7 +15,7 @@ import * as Display from "../../Display.ts"
 import { dotenv, optional, unpriced, Verbose } from "../../Flags.ts"
 import * as Progress from "../../Progress.ts"
 import * as After from "./After.ts"
-import { fixInconclusives } from "./fixInconclusives.ts"
+import { fixUncertain } from "./fixUncertain.ts"
 import { IncompleteCheckError, IncompleteCheckErrorReason } from "./IncompleteCheckError.ts"
 import { printReport } from "./printReport.ts"
 import { printSpend } from "./printSpend.ts"
@@ -28,7 +28,7 @@ export class ViolationsFoundError extends S.TaggedError<ViolationsFoundError>()(
 }
 
 export class LoopRequiresFixError extends S.TaggedError<LoopRequiresFixError>()("LoopRequiresFixError", {}) {
-  override readonly [CliError.userMessage] = "--loop requires --fix-violations or --fix-inconclusives."
+  override readonly [CliError.userMessage] = "--loop requires --fix-violations or --fix-uncertain."
   override readonly [Runtime.errorExitCode] = 3
 }
 
@@ -49,7 +49,7 @@ const flags = {
   ),
   unpriced,
   dotenv,
-  fixInconclusives: Flag.Boolean("fix-inconclusives").pipe(
+  fixUncertain: Flag.Boolean("fix-uncertain").pipe(
     Flag.withDefault(false),
     Flag.withDescription("Clarify ambiguous trait wording and recheck, after any violation fixes.")
   ),
@@ -63,7 +63,7 @@ const flags = {
     Flag.map((limit) => (limit === "unlimited" ? Infinity : limit)),
     Flag.withMetavar("passes"),
     Flag.withDescription(
-      "Repeat the selected fixes without a pass limit. Use --loop=N for up to N total passes. Requires --fix-violations or --fix-inconclusives."
+      "Repeat the selected fixes without a pass limit. Use --loop=N for up to N total passes. Requires --fix-violations or --fix-uncertain."
     ),
     optional
   )
@@ -85,7 +85,7 @@ const run = Effect.fnUntraced(
     } while (Report.hasUnfundedChecks(report) && (yield* AllowanceSetup.raise))
 
     const fixSource = args.fixViolations && Report.hasViolations(report)
-    const refine = args.fixInconclusives && Report.hasInconclusive(report)
+    const refine = args.fixUncertain && Report.hasUncertain(report)
     const mode = args.fixViolations ? "fix" : args.after
     const verbose = yield* Verbose
     const summary = verbose ? "violations" : "all"
@@ -98,17 +98,17 @@ const run = Effect.fnUntraced(
       const result =
         mode === undefined
           ? { checkResult: before, report }
-          : yield* After.run({ mode, before, report, fixInconclusives: args.fixInconclusives })
+          : yield* After.run({ mode, before, report, fixUncertain: args.fixUncertain })
       let verified = result.checkResult
       let remaining: Report.Report | undefined = result.report
       let added = 0
-      if (args.fixInconclusives && remaining !== undefined && Report.hasInconclusive(remaining)) {
+      if (args.fixUncertain && remaining !== undefined && Report.hasUncertain(remaining)) {
         const previous: Report.Report = remaining
-        const refinement = yield* Effect.result(fixInconclusives(previous))
+        const refinement = yield* Effect.result(fixUncertain(previous))
         if (Result.isFailure(refinement)) {
           if (!verbose) {
             yield* printReport(previous)
-            yield* printSummary(previous, "inconclusive")
+            yield* printSummary(previous, "uncertain")
           }
           return yield* refinement.failure
         }
@@ -145,8 +145,7 @@ const run = Effect.fnUntraced(
       yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsViolationsAfter, violations)
       if (remaining === undefined) return
       const actionable =
-        (args.fixViolations && Report.hasViolations(remaining)) ||
-        (args.fixInconclusives && Report.hasInconclusive(remaining))
+        (args.fixViolations && Report.hasViolations(remaining)) || (args.fixUncertain && Report.hasUncertain(remaining))
       if (args.loop !== undefined && actionable && !Report.hasIncomplete(remaining)) {
         if (pass >= args.loop) {
           yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsStopReason, "pass_limit")
@@ -183,13 +182,13 @@ const run = Effect.fnUntraced(
 export const check = Command.make("check", flags).pipe(
   Command.withShortDescription("Check files against traits and report violations."),
   Command.withDescription(
-    "Checks the integrity of all the traits, then checks files against traits, asking the decision model in the project configuration whether each trait applies and whether its assertion holds. With --fix-inconclusives, validated refinements and their reasons are recorded in traits.journal when the journal is on. Exits with 1 when an assertion is violated, 2 when something could not be assessed or the agent failed, and 3 when the setup has to be fixed: the configuration or the state is invalid or the traits fail the integrity check, before the model is asked anything, or the model's provider rejects the credentials, the account's credits or the model itself. The message then says how to fix it."
+    "Checks the integrity of all the traits, then checks files against traits, asking the decision model in the project configuration whether each trait applies and whether its assertion holds. With --fix-uncertain, validated refinements and their reasons are recorded in traits.journal when the journal is on. Exits with 1 when an assertion is violated, 2 when something could not be assessed or the agent failed, and 3 when the setup has to be fixed: the configuration or the state is invalid or the traits fail the integrity check, before the model is asked anything, or the model's provider rejects the credentials, the account's credits or the model itself. The message then says how to fix it."
   ),
   Command.withHandler(
     Effect.fn("Cli.Check")(function* (args) {
       yield* Effect.annotateCurrentSpan({
         [TelemetryConstants.TraitsFixViolations]: args.fixViolations,
-        [TelemetryConstants.TraitsFixInconclusives]: args.fixInconclusives,
+        [TelemetryConstants.TraitsFixUncertain]: args.fixUncertain,
         [TelemetryConstants.TraitsConfirm]: args.after === "confirm",
         [TelemetryConstants.TraitsLoop]: Match.value(args.loop).pipe(
           Match.when(Predicate.isUndefined, () => "off"),
@@ -200,7 +199,7 @@ export const check = Command.make("check", flags).pipe(
           Match.orElse((limit) => `${limit}`)
         )
       })
-      if (args.after !== undefined && (args.fixViolations || args.fixInconclusives)) {
+      if (args.after !== undefined && (args.fixViolations || args.fixUncertain)) {
         return yield* CliError.InvalidValue.make({
           kind: "flag",
           option: "after",
@@ -208,7 +207,7 @@ export const check = Command.make("check", flags).pipe(
           expected: "confirm without fix flags"
         })
       }
-      if (args.loop !== undefined && !args.fixViolations && !args.fixInconclusives) {
+      if (args.loop !== undefined && !args.fixViolations && !args.fixUncertain) {
         return yield* LoopRequiresFixError.make({})
       }
       return yield* Display.setupWarnings.pipe(
@@ -223,7 +222,7 @@ export const check = Command.make("check", flags).pipe(
         ),
         Effect.provideService(Preflight.Needs, [
           ...(args.after === undefined ? [] : [{ label: "Reviewing violations", permission: "read" } as const]),
-          ...(args.fixInconclusives ? [{ label: "Refining traits", permission: "read" } as const] : []),
+          ...(args.fixUncertain ? [{ label: "Refining traits", permission: "read" } as const] : []),
           ...(args.fixViolations ? [{ label: "Fixing violations", permission: "edit" } as const] : [])
         ])
       )

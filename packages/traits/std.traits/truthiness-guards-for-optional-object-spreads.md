@@ -7,15 +7,10 @@ assertion: If a value is either an object or undefined (or null), the spread gua
 purpose: Leave out absent optional properties concisely without losing falsy values that are actually present.
 ---
 
-Here `prompt` and `inconclusive` are objects or undefined:
+`prompt` is an object or undefined; `limit` is a number:
 
 ```diff
--          ...(prompt !== undefined && { prompt }),
-+          ...(prompt && { prompt }),
-```
-
-Keep the explicit check when a falsy value is valid:
-
-```ts
-...(limit !== undefined && { limit }),
+-...(prompt !== undefined && { prompt }),
++...(prompt && { prompt }),
+ ...(limit !== undefined && { limit }),
 ```

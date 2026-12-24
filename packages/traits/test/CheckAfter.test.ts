@@ -27,7 +27,7 @@ import { IncompleteAssessmentReason } from "../Assessment/index.ts"
 import * as Check from "../Check/index.ts"
 import * as After from "../Cli/commands/check/After.ts"
 import { check } from "../Cli/commands/check/check.ts"
-import { fixInconclusives } from "../Cli/commands/check/fixInconclusives.ts"
+import { fixUncertain } from "../Cli/commands/check/fixUncertain.ts"
 import { IncompleteCheckError, IncompleteCheckErrorReason } from "../Cli/commands/check/IncompleteCheckError.ts"
 import { printReport } from "../Cli/commands/check/printReport.ts"
 import { Verbose } from "../Cli/Flags.ts"
@@ -123,7 +123,7 @@ const uncertainReport = pipe(
         trait: "traits/example.md",
         threshold: Threshold.standard,
         scores: TestScores.make(0.5, 1),
-        verdict: { _tag: "Inconclusive", reason: "applicability" }
+        verdict: { _tag: "Uncertain", reason: "applicability" }
       }
     ]
   },
@@ -372,7 +372,7 @@ describe("check --after", () => {
       // changed match requires a fresh decision from the offline HTTP stub.
       const dismissal = "Review complete.\n#1 is a false positive. Encoded value."
       const conflicting = "Review complete.\n#2 is a false positive. Encoded value."
-      for (const [mode, editedContent, expected, evidence = "", inconclusive = false] of [
+      for (const [mode, editedContent, expected, evidence = "", uncertain = false] of [
         ["fix", "bad", 0, "", true],
         ["confirm", "bad", 0, "", true],
         ["fix", "good", 0],
@@ -413,8 +413,8 @@ describe("check --after", () => {
           "traits/example.md": markdown
         })
         const saved = TestDatabase.layerAt(root)
-        const initial = Match.value({ inconclusive, mode }).pipe(
-          Match.when({ inconclusive: false }, () => state),
+        const initial = Match.value({ uncertain, mode }).pipe(
+          Match.when({ uncertain: false }, () => state),
           Match.when({ mode: "fix" }, () => uncertainAssertion),
           Match.orElse(() => uncertainSubject)
         )
@@ -468,7 +468,7 @@ describe("check --after", () => {
         const flags = mode === "fix" ? ["--fix-violations"] : ["--after", "confirm"]
         const result = yield* run(...flags)
         assert.strictEqual(attributes("Cli.Check")?.get("traits.fix_violations"), mode === "fix")
-        if (!inconclusive) {
+        if (!uncertain) {
           assert.strictEqual(attributes("Agent.run")?.get("traits.agent.name"), "custom")
           assert.strictEqual(attributes("Agent.run")?.get("traits.agent.exit_code"), 0)
           assert.strictEqual(attributes("Agent.run")?.get("traits.agent.permission"), mode === "fix" ? "edit" : "read")
@@ -476,7 +476,7 @@ describe("check --after", () => {
           assert.isFalse(attributes("Agent.run")?.has("traits.agent.timeout_ms") ?? true)
           assert.isFalse(attributes("Progress.track")?.has("traits.agent.exit_code") ?? false)
         }
-        if (mode === "fix" && editedContent === "bad" && !inconclusive) {
+        if (mode === "fix" && editedContent === "bad" && !uncertain) {
           assert.strictEqual(attributes("Check.check")?.get("traits.assessments.cached"), 1)
           assert.strictEqual(attributes("Check.check")?.get("traits.assessments.completed"), 1)
           assert.strictEqual(attributes("Cli.Check.FixPass")?.get("traits.violations.before"), 1)
@@ -491,13 +491,13 @@ describe("check --after", () => {
           assert.strictEqual(attributes("Cli.Check")?.get("traits.violations.after"), 0)
         }
         if (evidence === conflicting) assert.isFalse(attributes("Cli.Check")?.has("traits.stop_reason"))
-        assert.strictEqual(Array.some(messages, String.includes(" + unknown agent costs")), !inconclusive)
-        if (inconclusive) {
+        assert.strictEqual(Array.some(messages, String.includes(" + unknown agent costs")), !uncertain)
+        if (uncertain) {
           assert.strictEqual(result, 0)
           const expectedOutput = [
-            "file.ts\n  inconclusive  traits/example.md\n",
-            "Definitions\n\nInconclusive  The model was unsure whether the trait applies or holds.\n",
-            "1 inconclusive finding."
+            "file.ts\n  uncertain  traits/example.md\n",
+            "Definitions\n\nUncertain  The model was unsure whether the trait applies or holds.\n",
+            "1 uncertain finding."
           ]
           assert.deepEqual(output, expectedOutput)
           output.length = 0
@@ -507,7 +507,7 @@ describe("check --after", () => {
           output.length = 0
           const verboseResult = yield* run(...flags, "--verbose")
           assert.strictEqual(verboseResult, 0)
-          assert.include(Array.join(output, "\n"), "inconclusive  traits/example.md")
+          assert.include(Array.join(output, "\n"), "uncertain  traits/example.md")
           assert.lengthOf(Array.filter(output, String.includes("Definitions")), 1)
           assert.include(Array.join(output, "\n"), "Subject:")
           assert.include(Array.join(output, "\n"), "Assertion:")
@@ -718,7 +718,7 @@ describe("check --after", () => {
         const { tracer, attributes, spans } = TestTracer.make()
         const result = yield* pipe(
           [
-            ...(sourceOnly ? [] : ["--fix-inconclusives"]),
+            ...(sourceOnly ? [] : ["--fix-uncertain"]),
             ...(loop !== undefined ? [loop] : []),
             ...(both ? ["--fix-violations"] : []),
             ...(verbose ? ["--verbose"] : []),
@@ -786,7 +786,7 @@ describe("check --after", () => {
           assert.include(transcript, "Source fixes")
           assert.match(transcript, /Source fixes.*Fixed:.*Trait refinement/su)
         }
-        assert.lengthOf(Array.filter(messages, String.includes("inconclusive  traits/example.md")), verbose ? 1 : 0)
+        assert.lengthOf(Array.filter(messages, String.includes("uncertain  traits/example.md")), verbose ? 1 : 0)
         assert.lengthOf(
           Array.filter(messages, String.includes("violation  traits/example.md")),
           (verbose ? 1 : 0) + (finalScore === 0 ? 1 : 0)
@@ -802,7 +802,7 @@ describe("check --after", () => {
           assert.include(transcript, "No findings remain.")
           assert.notInclude(transcript, "Run traits check")
         }
-        assert.include(Array.join(messages, "\n"), "Inconclusive findings resolved: 1")
+        assert.include(Array.join(messages, "\n"), "Uncertain findings resolved: 1")
         const expected = Match.value({ repeat, both }).pipe(
           Match.when({ repeat: true }, () => ({ calls: "fix refine fix ", source: "clean" })),
           Match.when({ both: true }, () => ({ calls: "fix refine ", source: "after fix 0" })),
@@ -821,7 +821,7 @@ describe("check --after", () => {
     Effect.gen(function* () {
       const findings = yield* uncertainReport
       const original = "---\nname: example\npurpose: Example\nsubject: Files.\nassertion: Avoid bad.\n---\n"
-      const groups = Report.inconclusive(findings)
+      const groups = Report.uncertain(findings)
       assert.isDefined(groups)
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
@@ -948,7 +948,7 @@ describe("check --after", () => {
         [
           Effect.flip(After.run({ mode: "confirm", before, report: violations })),
           Effect.flip(After.run({ mode: "fix", before, report: violations })),
-          Effect.flip(fixInconclusives(uncertain))
+          Effect.flip(fixUncertain(uncertain))
         ],
         { concurrency: 1 }
       ).pipe(
@@ -961,7 +961,7 @@ describe("check --after", () => {
       for (const [error, activity, description] of [
         [review, "Review", "reviewing violations"],
         [fix, "Fix", "fixing source violations"],
-        [refine, "Refine", "refining inconclusive traits"]
+        [refine, "Refine", "refining uncertain traits"]
       ] as const) {
         assert.instanceOf(error, IncompleteCheckError)
         assert.strictEqual(error.reason._tag, "AgentTimeout")

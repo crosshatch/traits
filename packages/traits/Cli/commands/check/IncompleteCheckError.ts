@@ -29,7 +29,7 @@ export class IncompleteCheckError extends Data.TaggedError("IncompleteCheckError
           {
             Review: "reviewing violations",
             Fix: "fixing source violations",
-            Refine: "refining inconclusive traits"
+            Refine: "refining uncertain traits"
           } satisfies Record<CheckActivity, string>
         )[activity]
         return `${cause.message} while the agent was ${description}.`

@@ -14,7 +14,7 @@ export const printReport = Effect.fnUntraced(function* (report: Report.Report | 
   const display = yield* Display.stdout
   const rows: Array<FindingsTable.Row<FindingStatus.FindingStatus>> = []
   for (const { path, trait, location, verdict, scores, threshold } of report.findings) {
-    if (verdict._tag === "Inconclusive") continue
+    if (verdict._tag === "Uncertain") continue
     if (!verbose && verdict._tag !== "Dismissed" && verdict._tag !== "Violation") continue
     const details: Array<string> = []
     if (verbose) {
@@ -26,11 +26,11 @@ export const printReport = Effect.fnUntraced(function* (report: Report.Report | 
   for (const { path, trait, reason } of report.incomplete) {
     rows.push({ status: "Incomplete", row: { path, trait }, details: [IncompleteAssessmentReason.render(reason)] })
   }
-  for (const [trait, group] of Record.toEntries(Report.inconclusive(report) ?? {})) {
+  for (const [trait, group] of Record.toEntries(Report.uncertain(report) ?? {})) {
     for (const segment of group.segments) {
       const { path, location } = segment
       if (!verbose) {
-        rows.push({ status: "Inconclusive", row: { path, trait, location } })
+        rows.push({ status: "Uncertain", row: { path, trait, location } })
         continue
       }
       const details: Array<string> = []
@@ -42,7 +42,7 @@ export const printReport = Effect.fnUntraced(function* (report: Report.Report | 
       details.push(
         `review ${segment.reason === "applicability" ? "subject" : "assertion"}  ${Report.renderScores(segment.scores)}`
       )
-      rows.push({ status: "Inconclusive", row: { path, trait, location }, details })
+      rows.push({ status: "Uncertain", row: { path, trait, location }, details })
     }
   }
   if (rows.length === 0) return

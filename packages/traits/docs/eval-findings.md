@@ -30,14 +30,14 @@ run and what every case did in every run.
 
 - **Segment size matters more than anything else tried.** Asking about one
   statement at a time, as the engine did then, gave the most false positives and
-  the most inconclusive answers. Asking about a whole file gave the fewest, at
+  the most uncertain answers. Asking about a whole file gave the fewest, at
   under a third of the cost.
 - **Small segments fail by losing context.** Most false positives at statement
   size came from segments that cannot show the evidence the trait needs, such as
   an import in one segment and its use in another.
 - **Whole files fail by losing location.** A whole-file answer is right more
   often but says only that the file violates. It does not say where.
-- **Rewording the criteria removed inconclusive answers** on large segments and
+- **Rewording the criteria removed uncertain answers** on large segments and
   made no difference on small ones.
 - **Assessing a file whole and then refining only what was flagged** kept the
   accuracy of whole files and recovered some location, at about twice the cost
@@ -120,7 +120,7 @@ most 1,024 tokens, and packed up to four segments into one request.
 | Large cases passing       | 20 of 25 |
 | Expected violations found | 33 of 37 |
 | False positives           | 13       |
-| Inconclusive segments     | 13       |
+| Uncertain segments        | 13       |
 | Segments assessed         | 918      |
 | Cost of one run           | $0.037   |
 
@@ -135,8 +135,8 @@ The ten failures fall into three groups.
 - **Missed violations, three cases.** A constant declared far from its one use,
   and a `yield*` inside a call argument in a long test, were both missed.
   Neither half is a violation alone. A third, in
-  `default-malformed-informational-usage-to-zero`, was missed with an
-  inconclusive answer.
+  `default-malformed-informational-usage-to-zero`, was missed with an uncertain
+  answer.
 - **One case that every configuration fails.** An error class without the
   `Error` suffix, in a 300-line file, was missed by every run. Either the trait
   or the case needs attention.
@@ -148,12 +148,12 @@ statements until the token budget is reached. _Located_ is the share of flagged
 lines that lie inside an expected excerpt, for violations that were found. A
 higher share means a more precise location.
 
-| Segmentation            | Passing | Small | Large | Found | False positives | Inconclusive | Segments | Located | Cost   |
-| ----------------------- | ------- | ----- | ----- | ----- | --------------- | ------------ | -------- | ------- | ------ |
-| Per statement (current) | 59      | 39    | 20    | 33    | 13              | 13           | 918      | 7%      | $0.037 |
-| Chunks of 256 tokens    | 65      | 43    | 22    | 34    | 2               | 5            | 374      | 6%      | $0.020 |
-| Chunks of 1,024 tokens  | 63      | 43    | 20    | 34    | 3               | 1            | 131      | 3%      | $0.013 |
-| Whole file              | 64      | 43    | 21    | 35    | 2               | 1            | 67       | 1%      | $0.011 |
+| Segmentation            | Passing | Small | Large | Found | False positives | Uncertain | Segments | Located | Cost   |
+| ----------------------- | ------- | ----- | ----- | ----- | --------------- | --------- | -------- | ------- | ------ |
+| Per statement (current) | 59      | 39    | 20    | 33    | 13              | 13        | 918      | 7%      | $0.037 |
+| Chunks of 256 tokens    | 65      | 43    | 22    | 34    | 2               | 5         | 374      | 6%      | $0.020 |
+| Chunks of 1,024 tokens  | 63      | 43    | 20    | 34    | 3               | 1         | 131      | 3%      | $0.013 |
+| Whole file              | 64      | 43    | 21    | 35    | 2               | 1         | 67       | 1%      | $0.011 |
 
 Passing is out of 69, small out of 44, large out of 25 and found out of 37.
 
@@ -187,18 +187,18 @@ case:
 - violation: "At least one part of the target excerpt demonstrates a breach of
   the assertion, even when the rest of the excerpt meets it."
 
-| Segmentation           | Wording  | Passing | Found | False positives | Inconclusive |
-| ---------------------- | -------- | ------- | ----- | --------------- | ------------ |
-| Per statement          | Current  | 59      | 33    | 13              | 13           |
-| Per statement          | Reworded | 59      | 34    | 14              | 9            |
-| Chunks of 256 tokens   | Current  | 65      | 34    | 2               | 5            |
-| Chunks of 256 tokens   | Reworded | 64      | 33    | 1               | 2            |
-| Whole file             | Current  | 64      | 35    | 2               | 1            |
-| Whole file             | Reworded | 65      | 35    | 2               | 0            |
-| Chunks of 2,048 tokens | Reworded | 65      | 35    | 2               | 1            |
+| Segmentation           | Wording  | Passing | Found | False positives | Uncertain |
+| ---------------------- | -------- | ------- | ----- | --------------- | --------- |
+| Per statement          | Current  | 59      | 33    | 13              | 13        |
+| Per statement          | Reworded | 59      | 34    | 14              | 9         |
+| Chunks of 256 tokens   | Current  | 65      | 34    | 2               | 5         |
+| Chunks of 256 tokens   | Reworded | 64      | 33    | 1               | 2         |
+| Whole file             | Current  | 64      | 35    | 2               | 1         |
+| Whole file             | Reworded | 65      | 35    | 2               | 0         |
+| Chunks of 2,048 tokens | Reworded | 65      | 35    | 2               | 1         |
 
-The rewording reduces inconclusive answers at every size. It changes pass counts
-by at most one case in either direction, which is within what this case set can
+The rewording reduces uncertain answers at every size. It changes pass counts by
+at most one case in either direction, which is within what this case set can
 resolve. With the rewording, every small case passes at chunk sizes of 256
 tokens and above.
 
@@ -214,10 +214,10 @@ chunks of 256 tokens only inside what the first pass flagged.
 This was simulated by combining two saved runs. It was not built, so the second
 stage did not see the first stage's answer.
 
-| Approach                         | Passing | Found | False positives | Inconclusive | Segments | Located | Cost   |
-| -------------------------------- | ------- | ----- | --------------- | ------------ | -------- | ------- | ------ |
-| Whole file, reworded             | 65      | 35    | 2               | 0            | 67       | 1%      | $0.011 |
-| Two stages, reworded (simulated) | 65      | 35    | 2               | 0            | 231      | 3%      | $0.024 |
+| Approach                         | Passing | Found | False positives | Uncertain | Segments | Located | Cost   |
+| -------------------------------- | ------- | ----- | --------------- | --------- | -------- | ------- | ------ |
+| Whole file, reworded             | 65      | 35    | 2               | 0         | 67       | 1%      | $0.011 |
+| Two stages, reworded (simulated) | 65      | 35    | 2               | 0         | 231      | 3%      | $0.024 |
 
 Accuracy is unchanged and the located share rises from 1% to 3%, for about twice
 the cost. That is still two thirds of what the current engine costs.
@@ -379,7 +379,7 @@ what the earlier engine had saved for the same commit. Both used 67 traits and
 | Segments asked about            | 103,225                     | 11,753               |
 | Findings before any dismissal   | 237                         | 165                  |
 | Findings that name a whole file | Not counted                 | 139                  |
-| Inconclusive segments           | 327                         | 96                   |
+| Uncertain segments              | 327                         | 96                   |
 | Cost of checking everything     | Not measured                | $0.33                |
 
 Of the 237 earlier findings, 211 had been dismissed as false positives and 26
@@ -551,7 +551,7 @@ failing: Missed when the call sits in a 300-line file.
 
 A `violation` case passes when a violation is reported at every excerpt and
 nowhere else. A `clean` case fails only when a violation is reported. An
-inconclusive segment fails neither kind and shows as a small margin.
+uncertain segment fails neither kind and shows as a small margin.
 
 Case files stay YAML. A Markdown case under the top-level `traits/` tree would
 be discovered as a trait.
@@ -577,8 +577,8 @@ What follows from that:
 
 - Continuous integration needs no baseline and no saved state.
 - An agent sees a regression in the check it already runs after `evolve`.
-- The check that verifies `--fix-inconclusives` catches a refinement that breaks
-  an example. Today the refinement prompt asks for examples to be preserved and
+- The check that verifies `--fix-uncertain` catches a refinement that breaks an
+  example. Today the refinement prompt asks for examples to be preserved and
   nothing checks it.
 
 `traits eval [trait…]` would be the same run for the named traits, or for all of
@@ -623,7 +623,7 @@ checks.
 
 Tuning would use the loop that exists:
 
-1. A failing case, a count of dismissals or an inconclusive finding points at a
+1. A failing case, a count of dismissals or an uncertain finding points at a
    trait.
 2. An agent revises the wording through `evolve` and adds the example that
    prompted the change as a case.
@@ -835,7 +835,7 @@ Unknown fields were rejected. Case files were left out of the files that
   without `at`
 - _missed_: expected violations that no violating segment overlaps
 - _false positives_: violating segments that overlap no expected violation
-- _inconclusive_: segments whose applicability or adherence fell between the
+- _uncertain_: segments whose applicability or adherence fell between the
   cutoffs
 - _subject misjudged_: a `compliant` case with no compliant segment and no
   violating one, or a `not-applicable` case with a compliant segment
@@ -938,9 +938,9 @@ the sum of the probabilities of `compliant` and `violation`. With the default
 threshold of `[0.45, 0.55]`:
 
 1. Applicability under 0.45 means not applicable. Between the cutoffs it means
-   inconclusive.
+   uncertain.
 2. Otherwise adherence under 0.45 means a violation, between the cutoffs means
-   inconclusive, and above 0.55 means compliant.
+   uncertain, and above 0.55 means compliant.
 
 ### Decisions already made
 
@@ -1283,7 +1283,7 @@ cases. Their totals cannot be compared with the tables above, and the runs can
 no longer be scored. They are recorded for the patterns they show.
 
 Size, with four segments to a request. Each cell is cases passing of 69,
-violations found of 37, false positives and inconclusive segments.
+violations found of 37, false positives and uncertain segments.
 
 | Segmentation            | Segments | Cost   | Current wording | Reworded       |
 | ----------------------- | -------- | ------ | --------------- | -------------- |
@@ -1298,7 +1298,7 @@ violations found of 37, false positives and inconclusive segments.
 
 - Passing moves between 58 and 65 with no steady trend. Read the noise in this
   case set as about three cases.
-- False positives and inconclusive segments fall sharply once statements are
+- False positives and uncertain segments fall sharply once statements are
   grouped, and that pattern holds in both wordings.
 - Chunks of 128 tokens cost nearly as much as statements and are no more
   accurate than chunks of 256.
@@ -1306,18 +1306,18 @@ violations found of 37, false positives and inconclusive segments.
 Packing, with the current wording. "All" puts every segment of a case in one
 request.
 
-| Segmentation           | Segments to a request | Requests | Cost   | Passing | False positives | Inconclusive |
-| ---------------------- | --------------------- | -------- | ------ | ------- | --------------- | ------------ |
-| Per statement          | 1                     | 918      | $0.038 | 57      | 16              | 11           |
-| Per statement          | 4                     | 257      | $0.037 | 60      | 10              | 14           |
-| Per statement          | All                   | 67       | $0.036 | 62      | 14              | 6            |
-| Chunks of 256 tokens   | 4                     | 136      | $0.020 | 63      | 3               | 3            |
-| Chunks of 256 tokens   | All                   | 67       | $0.020 | 62      | 2               | 3            |
-| Chunks of 512 tokens   | 1                     | 213      | $0.016 | 60      | 3               | 2            |
-| Chunks of 512 tokens   | 4                     | 94       | $0.016 | 60      | 5               | 2            |
-| Chunks of 512 tokens   | All                   | 67       | $0.015 | 60      | 5               | 3            |
-| Chunks of 1,024 tokens | 1                     | 131      | $0.013 | 60      | 3               | 2            |
-| Chunks of 1,024 tokens | 4                     | 73       | $0.013 | 62      | 3               | 1            |
+| Segmentation           | Segments to a request | Requests | Cost   | Passing | False positives | Uncertain |
+| ---------------------- | --------------------- | -------- | ------ | ------- | --------------- | --------- |
+| Per statement          | 1                     | 918      | $0.038 | 57      | 16              | 11        |
+| Per statement          | 4                     | 257      | $0.037 | 60      | 10              | 14        |
+| Per statement          | All                   | 67       | $0.036 | 62      | 14              | 6         |
+| Chunks of 256 tokens   | 4                     | 136      | $0.020 | 63      | 3               | 3         |
+| Chunks of 256 tokens   | All                   | 67       | $0.020 | 62      | 2               | 3         |
+| Chunks of 512 tokens   | 1                     | 213      | $0.016 | 60      | 3               | 2         |
+| Chunks of 512 tokens   | 4                     | 94       | $0.016 | 60      | 5               | 2         |
+| Chunks of 512 tokens   | All                   | 67       | $0.015 | 60      | 5               | 3         |
+| Chunks of 1,024 tokens | 1                     | 131      | $0.013 | 60      | 3               | 2         |
+| Chunks of 1,024 tokens | 4                     | 73       | $0.013 | 62      | 3               | 1         |
 
 - Packing changes the number of requests and little else. Showing the model the
   neighbouring statements as context does not remove the false positives that

@@ -11,19 +11,19 @@ describe("finding statuses", () => {
     assert.include(FindingStatus.render("Dismissed", display), "\u001B[36mdismissed")
     assert.include(FindingStatus.render("Violation", display), "\u001B[31mviolation")
     assert.include(FindingStatus.render("Incomplete", display), "\u001B[33mincomplete")
-    assert.include(FindingStatus.render("Inconclusive", display), "\u001B[33minconclusive")
+    assert.include(FindingStatus.render("Uncertain", display), "\u001B[33muncertain")
   })
 
   it("defines only the statuses shown, once each and in muted text", () => {
     const display = { columns: 80, color: true }
-    const text = FindingStatus.renderDefinitions(["Dismissed", "Violation", "Inconclusive", "Inconclusive"], display)
+    const text = FindingStatus.renderDefinitions(["Dismissed", "Violation", "Uncertain", "Uncertain"], display)
     assert.include(text, "\u001B[2m")
     assert.deepEqual(String.split(stripVTControlCharacters(text), "\n"), [
       "  Definitions",
       "",
-      "  Violation     The model found that the code violates the trait.",
-      "  Inconclusive  The model was unsure whether the trait applies or holds.",
-      "  Dismissed     The reviewer marked the violation as a false positive."
+      "  Violation  The model found that the code violates the trait.",
+      "  Uncertain  The model was unsure whether the trait applies or holds.",
+      "  Dismissed  The reviewer marked the violation as a false positive."
     ])
     assert.strictEqual(FindingStatus.renderDefinitions([], display), "")
   })

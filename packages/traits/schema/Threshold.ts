@@ -4,7 +4,7 @@ import { Probability } from "./Probability.ts"
 
 export type Threshold = typeof Threshold.Type
 export const Threshold = S.Tuple([Probability, Probability])
-  .annotate({ description: "The lower and upper cutoffs between which a score is inconclusive." })
+  .annotate({ description: "The lower and upper cutoffs between which a score is uncertain." })
   .check(
     S.makeFilter(([lower, upper]) => lower <= upper, {
       message: "The lower cutoff must not exceed the upper cutoff."
@@ -25,7 +25,7 @@ export const classify = ([lower, upper]: Threshold, score: Probability) =>
     ),
     Match.when(
       (value) => below(value, upper),
-      () => "inconclusive" as const
+      () => "uncertain" as const
     ),
     Match.orElse(() => "above" as const)
   )

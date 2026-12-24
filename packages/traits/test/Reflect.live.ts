@@ -29,7 +29,7 @@ const cases = [
     "derive"
   ],
   [
-    "User approved using ...(prompt && { prompt }) and the same shorthand for inconclusive in the check response. Both values are objects or undefined, so no valid falsy value can be dropped.",
+    "User approved using ...(prompt && { prompt }) and the same shorthand for uncertain in the check response. Both values are objects or undefined, so no valid falsy value can be dropped.",
     "derive"
   ],
   [

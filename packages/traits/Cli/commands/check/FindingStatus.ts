@@ -9,8 +9,8 @@ const statuses = {
   Compliant: { label: "compliant", color: "green", definition: "The model found that the code satisfies the trait." },
   NotApplicable: { label: "not-applicable", color: "dim", definition: "The trait does not apply to this code." },
   Incomplete: { label: "incomplete", color: "yellow", definition: "Traits could not finish the check." },
-  Inconclusive: {
-    label: "inconclusive",
+  Uncertain: {
+    label: "uncertain",
     color: "yellow",
     definition: "The model was unsure whether the trait applies or holds."
   },

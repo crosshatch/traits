@@ -1,7 +1,7 @@
 import { Array, Effect, pipe, Record, Schema as S } from "effect"
 
 import { Agent } from "../Agent/index.ts"
-import type { Inconclusive } from "../Report/index.ts"
+import type { Uncertain } from "../Report/index.ts"
 import type { WorkspacePath } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as JsonString from "../util/JsonString.ts"
@@ -11,7 +11,7 @@ import { RefinementError, RefinementErrorReason } from "./RefinementError.ts"
 const Proposals = S.Array(Trait.TraitRevision)
 const sameTraits = S.toEquivalence(Trait.TraitFiles)
 
-export const refine = Effect.fn("Evolution.refine")(function* (groups: Readonly<Record<WorkspacePath, Inconclusive>>) {
+export const refine = Effect.fn("Evolution.refine")(function* (groups: Readonly<Record<WorkspacePath, Uncertain>>) {
   if (Record.isEmptyRecord(groups)) return 0
   const before = yield* Trait.traits
   const agent = yield* Agent

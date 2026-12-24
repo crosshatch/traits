@@ -8,12 +8,12 @@ import * as Display from "../../Display.ts"
 import * as Progress from "../../Progress.ts"
 import { IncompleteCheckError, IncompleteCheckErrorReason } from "./IncompleteCheckError.ts"
 
-export const fixInconclusives = Effect.fn("Cli.Check.fixInconclusives")(function* (report: Report.Report) {
-  const groups = Report.inconclusive(report)
+export const fixUncertain = Effect.fn("Cli.Check.fixUncertain")(function* (report: Report.Report) {
+  const groups = Report.uncertain(report)
   if (groups === undefined) return undefined
   const count = Record.size(groups)
   yield* Display.diagnostic(Display.styleStderr("bold", "Trait refinement"))
-  yield* Display.diagnostic(`Refining ${Format.pluralize(count, "trait")} with inconclusive findings…`, true)
+  yield* Display.diagnostic(`Refining ${Format.pluralize(count, "trait")} with uncertain findings…`, true)
   const revised = yield* Evolution.refine(groups).pipe(
     Progress.withAgentProgress,
     Effect.catchTags({
@@ -32,7 +32,7 @@ export const fixInconclusives = Effect.fn("Cli.Check.fixInconclusives")(function
   const checkResult = yield* Check.check.pipe(Progress.checks)
   const { resolved, violations, unverified } = Report.settled(groups, checkResult)
   yield* Display.diagnostic(
-    `Inconclusive findings resolved: ${resolved} · Violations among them: ${violations} · Unverified: ${unverified}`,
+    `Uncertain findings resolved: ${resolved} · Violations among them: ${violations} · Unverified: ${unverified}`,
     true
   )
   return checkResult

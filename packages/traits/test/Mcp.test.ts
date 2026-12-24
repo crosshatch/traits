@@ -1925,7 +1925,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         yield* cache({ files: ["a.ts"], applicability: 0.5 })
         const first = yield* runCheck()
         const decoded = yield* pipe(first.structuredContent, S.decodeUnknownEffect(Mcp.Check.CheckReply))
-        assert.deepEqual<unknown>(decoded.report?.inconclusive, {
+        assert.deepEqual<unknown>(decoded.report?.uncertain, {
           "traits/example.md": {
             assertion: "Check this.",
             range: [0.45, 0.55],
@@ -1957,7 +1957,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const first = yield* runCheck()
       const decoded = yield* pipe(first.structuredContent, S.decodeUnknownEffect(Mcp.Check.CheckReply))
       assert.deepEqual<unknown>(decoded.report?.files, [])
-      assert.deepEqual<unknown>(decoded.report?.inconclusive, {
+      assert.deepEqual<unknown>(decoded.report?.uncertain, {
         "traits/example.md": {
           assertion: "Check this.",
           range: [0.45, 0.55],

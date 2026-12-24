@@ -30,15 +30,15 @@ describe("findings table", () => {
           row: { path: "file.ts", trait: "alpha", location: { start: position(10, 1), end: position(11, 2) } }
         },
         ...rows,
-        { status: "inconclusive", row: { path: "file.ts", trait: "beta", location } }
+        { status: "uncertain", row: { path: "file.ts", trait: "beta", location } }
       ],
       { columns: undefined, color: false }
     )
     assert.deepEqual(String.split(output, "\n"), [
       "file.ts",
-      "  inconclusive  2:5–3:1    beta",
-      "  dismissed     2:5–3:1    示例",
-      "  violation     10:1–11:2  alpha",
+      "  uncertain  2:5–3:1    beta",
+      "  dismissed  2:5–3:1    示例",
+      "  violation  10:1–11:2  alpha",
       "",
       "other.ts",
       "  violation  example"
@@ -91,7 +91,7 @@ describe("findings table", () => {
     const message = render(
       [
         { status: "incomplete", row: { trait: "example", path: "a.ts" }, details: ["Allowance exhausted."] },
-        { status: "inconclusive", row: { trait: "sample", path: "b.ts" } }
+        { status: "uncertain", row: { trait: "sample", path: "b.ts" } }
       ],
       display
     )

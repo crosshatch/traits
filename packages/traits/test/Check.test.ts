@@ -193,8 +193,8 @@ describe("check results", () => {
       assert.deepEqual<unknown>(
         Array.map(assessment.segments, (segment) => Assessment.verdict(Threshold.standard, segment)),
         [
-          Report.Verdict.cases.Inconclusive.make({ reason: "applicability" }),
-          Report.Verdict.cases.Inconclusive.make({ reason: "adherence" }),
+          Report.Verdict.cases.Uncertain.make({ reason: "applicability" }),
+          Report.Verdict.cases.Uncertain.make({ reason: "adherence" }),
           { _tag: "Violation" }
         ]
       )
@@ -217,11 +217,11 @@ describe("shared cutoff pair", () => {
       const score = S.decodeEffect(Assessment.SegmentAssessment)
       for (const [applicability, adherence, result] of [
         [0.44, 0.5, Report.Verdict.cases.NotApplicable.make({})],
-        [0.45, 0.1, Report.Verdict.cases.Inconclusive.make({ reason: "applicability" })],
-        [0.5, 0.5, Report.Verdict.cases.Inconclusive.make({ reason: "applicability" })],
+        [0.45, 0.1, Report.Verdict.cases.Uncertain.make({ reason: "applicability" })],
+        [0.5, 0.5, Report.Verdict.cases.Uncertain.make({ reason: "applicability" })],
         [0.55, 0.44, { _tag: "Violation" }],
-        [0.55, 0.45, Report.Verdict.cases.Inconclusive.make({ reason: "adherence" })],
-        [0.9, 0.5, Report.Verdict.cases.Inconclusive.make({ reason: "adherence" })],
+        [0.55, 0.45, Report.Verdict.cases.Uncertain.make({ reason: "adherence" })],
+        [0.9, 0.5, Report.Verdict.cases.Uncertain.make({ reason: "adherence" })],
         [1, 0.55, Report.Verdict.cases.Compliant.make({})]
       ] as const) {
         const segment = yield* score({ scores: TestScores.make(applicability, adherence) })
@@ -241,7 +241,7 @@ describe("shared cutoff pair", () => {
       const unconditional = yield* score({ scores: TestScores.make(1, 0.5) })
       assert.deepEqual(
         Assessment.verdict(Threshold.standard, unconditional),
-        Report.Verdict.cases.Inconclusive.make({ reason: "adherence" })
+        Report.Verdict.cases.Uncertain.make({ reason: "adherence" })
       )
       assert.deepEqual(Assessment.verdict(custom.threshold, unconditional), Report.Verdict.cases.Compliant.make({}))
     })
@@ -1123,14 +1123,14 @@ describe("segment results", () => {
       const cutoff = yield* pipe([0.1, 0.5], S.decodeEffect(Threshold.Threshold))
       assert.deepEqual(
         Assessment.verdict(cutoff, boundary.success),
-        Report.Verdict.cases.Inconclusive.make({ reason: "adherence" })
+        Report.Verdict.cases.Uncertain.make({ reason: "adherence" })
       )
       const lower = yield* read({ compliant: 0.05, violation: 0.4, inapplicable: 0.55 })
       assert.isTrue(Result.isSuccess(lower))
       if (Result.isSuccess(lower))
         assert.deepEqual(
           Assessment.verdict(Threshold.standard, lower.success),
-          Report.Verdict.cases.Inconclusive.make({ reason: "applicability" })
+          Report.Verdict.cases.Uncertain.make({ reason: "applicability" })
         )
       const below = yield* read({ compliant: 0.025, violation: 0.225, inapplicable: 0.75 })
       assert.deepEqual<unknown>(

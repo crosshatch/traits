@@ -6,10 +6,10 @@ Use one `threshold` pair for applicability and adherence. The default is
 `[0.45, 0.55]`. Replace a previous scalar setting such as `0.6` with
 `[0.6, 0.6]` to preserve its behavior.
 
-CLI and MCP reports group inconclusive scores by trait. Each group lists every
-inconclusive segment in the order checked. Each segment identifies whether to
+CLI and MCP reports group uncertain scores by trait. Each group lists every
+uncertain segment in the order checked. Each segment identifies whether to
 review the subject or the assertion. These scores do not fail the check or
-trigger reviews. MCP reports can have an empty `files` array with `inconclusive`
+trigger reviews. MCP reports can have an empty `files` array with `uncertain`
 groups. Each violation now carries the threshold pair.
 
 Saved decisions now record the configured `provider/model` string. Changing

@@ -46,10 +46,10 @@ export const verdict = (
 ) => {
   const subject = Threshold.classify(threshold, applicability)
   if (subject === "below") return Verdict.cases.NotApplicable.make({})
-  if (subject === "inconclusive") return Verdict.cases.Inconclusive.make({ reason: "applicability" })
+  if (subject === "uncertain") return Verdict.cases.Uncertain.make({ reason: "applicability" })
   if (adherence === undefined) return Verdict.cases.NotApplicable.make({})
   const assertion = Threshold.classify(threshold, adherence)
-  if (assertion === "inconclusive") return Verdict.cases.Inconclusive.make({ reason: "adherence" })
+  if (assertion === "uncertain") return Verdict.cases.Uncertain.make({ reason: "adherence" })
   if (assertion === "below") {
     if (dismissed !== undefined) return Verdict.cases.Dismissed.make({ reason: dismissed })
     return { _tag: "Violation" } as const

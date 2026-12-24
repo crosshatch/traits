@@ -34,7 +34,7 @@ describe("reporting", () => {
     assert.isFalse(S.is(Report.Report)({ ...results, guidance: {} }))
   })
 
-  it("preserves the score constraint in assessments, findings and inconclusive segments", () => {
+  it("preserves the score constraint in assessments, findings and uncertain segments", () => {
     const finding = {
       path: "file.ts",
       trait: "example",
@@ -50,18 +50,18 @@ describe("reporting", () => {
     ] as const) {
       assert.strictEqual(S.is(SegmentAssessment)({ scores }), valid)
       assert.strictEqual(S.is(Report.Finding.Finding)({ ...finding, scores }), valid)
-      assert.strictEqual(S.is(Report.InconclusiveSegment)({ ...segment, scores }), valid)
+      assert.strictEqual(S.is(Report.UncertainSegment)({ ...segment, scores }), valid)
     }
-    assert.isFalse(S.is(Report.InconclusiveSegment)({ ...segment, reason: "adherence", scores: TestScores.make(0) }))
+    assert.isFalse(S.is(Report.UncertainSegment)({ ...segment, reason: "adherence", scores: TestScores.make(0) }))
   })
 
-  it("requires explicit cutoffs when decoding violations and inconclusive groups", () => {
+  it("requires explicit cutoffs when decoding violations and uncertain groups", () => {
     const violation = { id: 1, dismissible: true, trait: "example", adherence: 0.1 }
     const group = {
       segments: [{ path: "file.ts", reason: "adherence", scores: TestScores.make(1, 0.5) }]
     }
     const decodeViolation = S.decodeUnknownExit(Report.Violation)
-    const decodeGroup = S.decodeUnknownExit(Report.Inconclusive)
+    const decodeGroup = S.decodeUnknownExit(Report.Uncertain)
     assert.isTrue(Exit.isSuccess(decodeViolation({ ...violation, threshold: Threshold.standard })))
     assert.isTrue(Exit.isFailure(decodeViolation(violation)))
     assert.isTrue(Exit.isSuccess(decodeGroup({ ...group, range: Threshold.standard })))
@@ -126,10 +126,10 @@ describe("reporting", () => {
       assert.isFalse(S.is(Report.Report)({ ...report, findings: undefined }))
       assert.deepEqual(
         Array.map(report.findings, ({ verdict }) => verdict._tag),
-        ["Inconclusive", "Violation", "Dismissed", "Compliant"]
+        ["Uncertain", "Violation", "Dismissed", "Compliant"]
       )
       assert.deepEqual(Report.counts(report), { violations: 1, files: 1, incomplete: 0 })
-      assert.deepEqual<unknown>(Report.inconclusive(report), {
+      assert.deepEqual<unknown>(Report.uncertain(report), {
         "traits/example.md": {
           range: Threshold.standard,
           assertion: "Check this.",
@@ -207,7 +207,7 @@ describe("reporting", () => {
     })
   )
 
-  it.effect("reports every inconclusive segment in the order checked across files", () =>
+  it.effect("reports every uncertain segment in the order checked across files", () =>
     Effect.gen(function* () {
       const run = yield* pipe(
         {
@@ -245,9 +245,9 @@ describe("reporting", () => {
       )
       const report = yield* Report.make(run).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(report)
-      assert.deepEqual(report.findings[3]?.verdict, Report.Verdict.cases.Inconclusive.make({ reason: "adherence" }))
+      assert.deepEqual(report.findings[3]?.verdict, Report.Verdict.cases.Uncertain.make({ reason: "adherence" }))
       assert.deepEqual(Report.forReview(report), { files: [], guidance: {} })
-      assert.deepEqual<unknown>(Report.inconclusive(report), {
+      assert.deepEqual<unknown>(Report.uncertain(report), {
         "traits/example.md": {
           subject: "Callbacks",
           assertion: "Check this.",

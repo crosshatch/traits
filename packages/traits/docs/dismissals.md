@@ -6,9 +6,9 @@ review findings through the CLI or submit verified dismissals directly through
 
 ## Inspecting assessments
 
-`traits check` shows violations, dismissals, inconclusive findings and
-unfinished checks. A dismissal remains visible on later runs while it applies.
-It counts as a pass and does not trigger another review.
+`traits check` shows violations, dismissals, uncertain findings and unfinished
+checks. A dismissal remains visible on later runs while it applies. It counts as
+a pass and does not trigger another review.
 
 Use `traits check --verbose` to see every assessed segment, including compliant
 segments and those where the subject does not apply. The output includes the
@@ -30,7 +30,7 @@ latest successful check without issuing new IDs or spending allowance, call MCP
 ```
 
 The `trait` field identifies the trait file by workspace-relative path. The same
-path keys `report.guidance` and `report.inconclusive`. The CLI uses this path in
+path keys `report.guidance` and `report.uncertain`. The CLI uses this path in
 progress updates and findings.
 
 Both filters are optional. An optional `location` filter accepts a range such as
@@ -50,12 +50,12 @@ were never read.
 those values for both new and cached decisions. The classifier does not generate
 a written explanation. A dismissal reason comes from the reviewer.
 
-## Reviewing inconclusive scores
+## Reviewing uncertain scores
 
 Traits uses one ordered pair of cutoffs for both decisions. The default in
 `traits.json` is `"threshold": [0.45, 0.55]`. Both cutoffs must fall within the
-interval from 0 to 1. Equal cutoffs disable the inconclusive range. To preserve
-a previous `"threshold": 0.6` setting, use `"threshold": [0.6, 0.6]`.
+interval from 0 to 1. Equal cutoffs disable the uncertain range. To preserve a
+previous `"threshold": 0.6` setting, use `"threshold": [0.6, 0.6]`.
 
 Changing the pair reuses cached scores, and ignores dismissals for segments that
 no longer qualify as violations.
@@ -67,27 +67,27 @@ no longer qualify as violations.
 | 0.55 or above                 | Subject present    | Compliant            |
 
 Traits checks applicability first. If the subject is absent, it skips the
-segment. If the subject match is inconclusive, the example gets the reason
+segment. If the subject match is uncertain, the example gets the reason
 `applicability` even when the assertion score is also uncertain. Only when the
 subject applies does Traits interpret adherence, the probability that the
 assertion holds given that the subject is present.
 
-By default, `traits check` lists the trait and location of each inconclusive
+By default, `traits check` lists the trait and location of each uncertain
 finding. Use `--verbose` to see the subject, assertion, threshold range and
 scores.
 
-MCP's `report.inconclusive` groups uncertain scores by trait. Each group
-includes the range, trait wording and every inconclusive segment in the order
-checked. The length of the `segments` array gives the total count. Each segment
-identifies the file. A missing location means the whole file. Each segment and
-each verbose finding includes `scores.applicability`. Traits omits
-`scores.adherence` only when applicability is zero.
+MCP's `report.uncertain` groups uncertain scores by trait. Each group includes
+the range, trait wording and every uncertain segment in the order checked. The
+length of the `segments` array gives the total count. Each segment identifies
+the file. A missing location means the whole file. Each segment and each verbose
+finding includes `scores.applicability`. Traits omits `scores.adherence` only
+when applicability is zero.
 
 For `applicability`, inspect the source and consider whether the subject needs a
 clearer scope. For `adherence`, look for ambiguity in the assertion. Propose any
-revision with a concrete example. Inconclusive scores never trigger source
-edits, receive finding IDs or change the exit code. Incomplete checks still need
-a retry.
+revision with a concrete example. Uncertain scores never trigger source edits,
+receive finding IDs or change the exit code. Incomplete checks still need a
+retry.
 
 ## Reviewing findings with the CLI
 
@@ -100,11 +100,11 @@ By default, `traits check` stops after reporting findings. To request a review,
   read-only access themselves.
 - `traits check --fix-violations` allows edits and verifies them using the
   remaining check allowance. The CLI shows counts before editing and lists
-  remaining violations, unfinished checks and inconclusive findings in the
-  outcomes table after verification. Add `--verbose` to see the initial report
-  and full inconclusive details.
-- `traits check --fix-inconclusives` runs a separate read-only agent when there
-  are uncertain findings, even if there are no violations. It receives examples
+  remaining violations, unfinished checks and uncertain findings in the outcomes
+  table after verification. Add `--verbose` to see the initial report and full
+  uncertain details.
+- `traits check --fix-uncertain` runs a separate read-only agent when there are
+  uncertain findings, even if there are no violations. It receives examples
   grouped by trait. For uncertain applicability it can clarify the subject. For
   uncertain adherence it can clarify the assertion. Each changed trait needs a
   reason. Traits validates each proposal, records the change in `traits.journal`
@@ -122,14 +122,14 @@ Review its changes even if validation fails. Traits does not roll back edits.
 Use `traits check --fix-violations --loop` to fix violations introduced by
 earlier edits. Bare `--loop` has no pass limit. Use `--loop=N` to cap the total
 number of passes including the first, for example
-`traits check --fix-violations --fix-inconclusives --loop=3`. Without `--loop`,
-the selected fixes run once.
+`traits check --fix-violations --fix-uncertain --loop=3`. Without `--loop`, the
+selected fixes run once.
 
 Each pass runs only the selected fixes, in the same order, using the previous
 verification results. All passes share one check allowance. The loop stops when
 no selected fix applies, the check result is unchanged, checks are incomplete,
 the allowance runs out, an error occurs or the pass limit is reached. Remaining
-violations still give exit code 1. Inconclusive findings alone still give 0.
+violations still give exit code 1. Uncertain findings alone still give 0.
 
 The violation review agent receives the report grouped by file. Every violation
 receives an `id`, numbered from 1 across the review. Only violations from

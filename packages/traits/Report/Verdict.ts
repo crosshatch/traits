@@ -7,7 +7,7 @@ export type Verdict = typeof Verdict.Type
 export const Verdict = S.TaggedUnion({
   Compliant: {},
   NotApplicable: {},
-  Inconclusive: { reason: S.Literals(["applicability", "adherence"]) },
+  Uncertain: { reason: S.Literals(["applicability", "adherence"]) },
   Violation: ViolationMetadata.fields,
   Dismissed: { reason: Reason }
 })

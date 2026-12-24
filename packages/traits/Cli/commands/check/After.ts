@@ -17,12 +17,12 @@ export const run = Effect.fn("Cli.Check.after")(function* ({
   mode,
   before,
   report,
-  fixInconclusives = false
+  fixUncertain = false
 }: {
   readonly mode: "confirm" | "fix"
   readonly before: Check.CheckResult
   readonly report: Report.Report
-  readonly fixInconclusives?: boolean
+  readonly fixUncertain?: boolean
 }) {
   const { violations, files } = Report.counts(report)
   const byId = Report.indexFindings({ report, checkResult: before })
@@ -92,10 +92,10 @@ export const run = Effect.fn("Cli.Check.after")(function* ({
     [TelemetryConstants.TraitsViolationsBefore]: comparison.reported,
     [TelemetryConstants.TraitsViolationsAfter]: comparison.remaining + comparison.new
   })
-  const defer = fixInconclusives && !verbose && after !== undefined && Report.hasInconclusive(after)
+  const defer = fixUncertain && !verbose && after !== undefined && Report.hasUncertain(after)
   if (!defer && Result.isSuccess(extraction) && (mode === "fix" || comparison.dismissed > 0)) {
     yield* printReport(after)
-    if (!verbose) yield* printSummary(after, "inconclusive")
+    if (!verbose) yield* printSummary(after, "uncertain")
   }
   const showSuccess = !Report.needsAttention(after) && mode === "fix" && Result.isSuccess(extraction)
   yield* Display.diagnostic(Report.Comparison.render(comparison, mode), !showSuccess)

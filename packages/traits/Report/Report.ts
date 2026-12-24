@@ -14,7 +14,7 @@ import * as Format from "../util/Format.ts"
 import { IncompleteCheck } from "./FileFindings.ts"
 import * as Finding from "./Finding.ts"
 import { FindingIdGenerator } from "./FindingIdGenerator.ts"
-import { inconclusive } from "./Inconclusive.ts"
+import { uncertain } from "./Uncertain.ts"
 import { Verdict } from "./Verdict.ts"
 import type { FindingId, Violation } from "./Violation.ts"
 
@@ -73,7 +73,7 @@ export const make = Effect.fnUntraced(function* ({
           ...(location && { location }),
           verdict: result._tag === "Violation" ? Verdict.cases.Violation.make({ id: nextId(), dismissible }) : result
         })
-        if ((result._tag === "Violation" || result._tag === "Inconclusive") && !guidanceByTrait.has(trait)) {
+        if ((result._tag === "Violation" || result._tag === "Uncertain") && !guidanceByTrait.has(trait)) {
           guidanceByTrait.set(trait, content)
         }
       }
@@ -84,11 +84,11 @@ export const make = Effect.fnUntraced(function* ({
   return { findings, incomplete, guidance }
 })
 
-export const hasInconclusive = (report: Report) =>
-  Array.some(report.findings, ({ verdict }) => verdict._tag === "Inconclusive")
+export const hasUncertain = (report: Report) =>
+  Array.some(report.findings, ({ verdict }) => verdict._tag === "Uncertain")
 
 export const needsAttention = (report: Report | undefined): boolean =>
-  report !== undefined && (hasIncomplete(report) || hasViolations(report) || hasInconclusive(report))
+  report !== undefined && (hasIncomplete(report) || hasViolations(report) || hasUncertain(report))
 
 /** The finding supplies the source coordinates. Only the explanation comes from the agent. */
 export const pinDismissal = (
@@ -157,9 +157,9 @@ export const render = Effect.fnUntraced(function* (report: Report) {
   for (const { path, trait, reason } of report.incomplete) {
     lines.push(`${path}  incomplete  ${trait} — ${IncompleteAssessmentReason.render(reason)}`)
   }
-  for (const [trait, group] of Record.toEntries(inconclusive(report) ?? {})) {
+  for (const [trait, group] of Record.toEntries(uncertain(report) ?? {})) {
     lines.push(
-      `${trait}  inconclusive  ${Format.pluralize(group.segments.length, "segment")} in [${group.range[0]}, ${group.range[1]})`
+      `${trait}  uncertain  ${Format.pluralize(group.segments.length, "segment")} in [${group.range[0]}, ${group.range[1]})`
     )
     if (group.subject !== undefined) lines.push(`  Subject: ${group.subject}`)
     if (group.assertion !== undefined) lines.push(`  Assertion: ${group.assertion}`)
