@@ -10,10 +10,10 @@ import { PreflightIssue } from "./PreflightIssue.ts"
 export const agent = Effect.gen(function* () {
   const config = yield* TraitsConfig.CurrentTraitsConfig
   const uses = yield* Needs
-  const configured = typeof config.agent === "string" ? TraitsConfig.agentPresets[config.agent] : config.agent
-  if (configured === undefined) {
+  if (config.agent === undefined) {
     return { issues: Array.map(uses, (use) => PreflightIssue.cases.AgentUnconfigured.make({ use })), warnings: [] }
   }
+  const configured = TraitsConfig.resolveAgent(config.agent)
   const { root } = yield* GitRoot
   const { command } = configured
   const executable = yield* which(command, root)

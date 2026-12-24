@@ -26,6 +26,21 @@ Set `agent` in `traits.json` to an installed preset such as `"claude"` or
 `"codex"`, or configure a custom command. Agent usage is billed separately from
 the decision model allowance.
 
+To pass a preset more arguments or give it a time limit, name it in an object.
+The arguments follow the preset's shared ones and precede those for the
+requested permission. Traits does not interpret them, so this is how you set a
+model or anything else the agent's own configuration does not already decide:
+
+```json
+{
+  "agent": {
+    "preset": "opencode",
+    "args": ["--model", "openrouter/<model>"],
+    "timeout": "10 minutes"
+  }
+}
+```
+
 Traits runs the command from the project root with its read arguments. Use a
 trusted command and restrict its tools to read access. The command receives the
 prompt on stdin unless a standalone `{prompt}` argument takes its place. Write

@@ -1,45 +1,29 @@
-import { Duration, Effect, Schema as S } from "effect"
+import { Schema as S } from "effect"
 
-import { Checks } from "../schema/index.ts"
-import { AgentPreset } from "./AgentPresets.ts"
+import { AgentPresetName, agentPresets } from "./AgentPresets.ts"
+import { CustomAgent } from "./CustomAgent.ts"
+import { PresetAgent } from "./PresetAgent.ts"
 
 export type AgentPermission = typeof AgentPermission.Type
 export const AgentPermission = S.Literals(["read", "edit"])
 
-const CustomAgent = S.Struct({
-  /** The agent executable or wrapper script to run from the project root. */
-  command: S.String.check(Checks.isNonBlankPattern).annotateKey({
-    description: "The agent executable or wrapper script to run from the project root."
-  }),
-  /** Shared arguments followed by the arguments for the requested permission. The prompt goes to standard input unless a standalone {prompt} argument takes its place. */
-  args: S.Array(S.String)
-    .annotateKey({
-      description:
-        "Shared arguments followed by the arguments for the requested permission. The prompt goes to standard input unless a standalone {prompt} argument takes its place."
-    })
-    .pipe(S.withDecodingDefaultKey(Effect.succeed([]))),
-  /** Maximum duration of one agent invocation, e.g. "10 minutes". No timeout applies when omitted. */
-  timeout: S.DurationFromString.check(S.makeFilter(Duration.isPositive, { message: "Expected a positive duration." }))
-    .annotateKey({
-      description: 'Maximum duration of one agent invocation, e.g. "10 minutes". No timeout applies when omitted.'
-    })
-    .pipe(S.optionalKey),
-  read: S.Array(S.String)
-    .annotateKey({
-      description:
-        "Arguments for gathering context, confirming violations and proposing trait refinements without editing files. Only shared arguments apply when omitted."
-    })
-    .pipe(S.withDecodingDefaultKey(Effect.succeed([]))),
-  edit: S.Array(S.String)
-    .annotateKey({
-      description:
-        "Arguments for fixing violations. An empty array uses only shared arguments. Omission disables editing."
-    })
-    .pipe(S.optionalKey)
-}).annotate({
-  description:
-    "A non-interactive agent that accepts a task prompt and writes replies to standard output. Traits uses stdout for prelude findings, proposed refinements and dismissal extraction during violation review."
-})
-
 export type AgentConfig = typeof AgentConfig.Type
-export const AgentConfig = S.Union([AgentPreset, CustomAgent])
+export const AgentConfig = S.Union([AgentPresetName, PresetAgent, CustomAgent])
+
+/** The preset a setting names, if any. */
+export const presetOf = (agent: AgentConfig): AgentPresetName | undefined => {
+  if (typeof agent === "string") return agent
+  return "preset" in agent ? agent.preset : undefined
+}
+
+/** The command a setting runs: a preset's own, with any extra arguments after its shared ones, or the custom one. */
+export const resolveAgent = (agent: AgentConfig): CustomAgent => {
+  if (typeof agent === "string") return agentPresets[agent]
+  if ("command" in agent) return agent
+  const preset = agentPresets[agent.preset]
+  return {
+    ...preset,
+    args: [...preset.args, ...agent.args],
+    ...(agent.timeout && { timeout: agent.timeout })
+  }
+}

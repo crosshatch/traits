@@ -56,16 +56,18 @@ and the later copy wins.
 
 ### Inputs
 
-| Input                | Default            | Meaning                                                                                                               |
-| -------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| `allowance`          | required           | Decision model spending limit in USD for one run, or `-1` for no limit. In-flight requests can exceed it.             |
-| `unpriced`           | `block`            | What to do about missing prices. `warn` accepts charges beyond the limit.                                             |
-| `openrouter-api-key` | none               | OpenRouter credential for the decision model and the optional reviewer.                                               |
-| `confirm`            | `false`            | Ask a read-only OpenCode reviewer to dismiss false positives.                                                         |
-| `agent-model`        | none               | OpenRouter model for OpenCode, `anthropic/claude-sonnet-5.6` when unset. Setting it also runs preludes with OpenCode. |
-| `cache`              | `true`             | Restore and save decisions as a workflow artifact.                                                                    |
-| `cache-key`          | `default`          | Namespace for saved decisions. Change it to start fresh.                                                              |
-| `github-token`       | the workflow token | Token that finds and downloads saved decisions.                                                                       |
+| Input                | Default            | Meaning                                                                                                   |
+| -------------------- | ------------------ | --------------------------------------------------------------------------------------------------------- |
+| `allowance`          | required           | Decision model spending limit in USD for one run, or `-1` for no limit. In-flight requests can exceed it. |
+| `unpriced`           | `block`            | What to do about missing prices. `warn` accepts charges beyond the limit.                                 |
+| `openrouter-api-key` | none               | OpenRouter credential for the decision model. The agent process inherits it.                              |
+| `confirm`            | `false`            | Ask the agent to review violations and dismiss false positives. It runs with its read arguments.          |
+| `agent`              | none               | The agent preset for this run, such as `opencode`, in place of `agent` in `traits.json`.                  |
+| `agent-args`         | none               | Extra arguments for that preset, one per line. Applies only with `agent`.                                 |
+| `agent-timeout`      | none               | Maximum duration of one agent invocation, such as `15 minutes`. Applies only with `agent`.                |
+| `cache`              | `true`             | Restore and save decisions as a workflow artifact.                                                        |
+| `cache-key`          | `default`          | Namespace for saved decisions. Change it to start fresh.                                                  |
+| `github-token`       | the workflow token | Token that finds and downloads saved decisions.                                                           |
 
 The `state-restored` output is `true` when the run restored saved decisions.
 
@@ -121,11 +123,51 @@ that are not real. The reviewer is an agent that reads the source and decides
 which reported violations are false positives. It is off unless you set
 `confirm: "true"`.
 
+### Choosing the agent
+
+The reviewer is whatever [agent](preludes.md#configuring-the-agent) the run is
+configured with. The action knows nothing about any particular one, so your
+workflow does three things:
+
+1. **Install it** in a step before the action.
+2. **Name it.** Leave the `agent` input out to use the `agent` setting in
+   `traits.json`, or set it to a preset name to use a different agent in CI than
+   locally. A custom command can only come from `traits.json`.
+3. **Configure it its own way.** The model comes from the agent's own
+   configuration, or from `agent-args`, which Traits passes through untouched.
+   Credentials and any stricter permissions go in the job's `env`.
+
+```yaml
+env:
+  OPENCODE_CONFIG_CONTENT: '{"permission":{"*":"deny","read":"allow","glob":"allow","grep":"allow"}}'
+steps:
+  - uses: actions/checkout@v4
+    with:
+      persist-credentials: false
+  - run: |
+      npm install --prefix "$RUNNER_TEMP/opencode" @opencode/cli
+      echo "$RUNNER_TEMP/opencode/node_modules/.bin" >> "$GITHUB_PATH"
+  - uses: crosshatch/traits@<commit-sha>
+    with:
+      allowance: "2.50"
+      openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
+      confirm: "true"
+      agent: opencode
+      agent-args: |
+        --model
+        openrouter/<model>
+      agent-timeout: 15 minutes
+```
+
+Set `agent-timeout`. When it passes, the run fails but still saves its
+decisions. A reviewer with no limit can hold the job until GitHub cancels it,
+which saves nothing.
+
 ### What it does
 
-1. The action installs OpenCode on the runner and points it at OpenRouter with
-   your `openrouter-api-key`. The model is `agent-model`, or
-   `anthropic/claude-sonnet-5.6` when that is unset.
+1. Traits runs the agent that `traits.json` configures, or the one the `agent`
+   input names. The action installs no agent and sets no model: see
+   [Choosing the agent](#choosing-the-agent).
 2. After the check, every dismissible violation goes to the reviewer in one
    prompt, with the trait's guidance and the location of each finding.
 3. The reviewer runs read-only. It opens the cited files and traits, then writes
@@ -139,16 +181,16 @@ which reported violations are false positives. It is off unless you set
 
 ### What to expect
 
-- **Time.** One review of about 60 violations takes around five minutes. The
-  action stops the reviewer after 15 minutes, and the run then fails with no
+- **Time.** One review of about 60 violations takes around five minutes. When
+  `agent-timeout` passes, Traits stops the reviewer and the run fails with no
   dismissals saved.
-- **Cost.** The reviewer's model usage is billed to your OpenRouter key and is
-  not counted against `allowance`. Picking out the dismissals is, and costs a
+- **Cost.** The reviewer's model usage is billed by the agent's own provider and
+  is not counted against `allowance`. Picking out the dismissals is, and costs a
   few cents.
-- **The log.** Between `Agent (opencode) started` and `Agent finished`, each
-  line starting with `│` is the reviewer's own output, such as the files it
-  reads and the searches it runs. The summary follows, then the report with
-  dismissed findings marked, and a line such as
+- **The log.** Between `Agent (<name>) started` and `Agent finished`, each line
+  starting with `│` is the reviewer's own output, such as the files it reads and
+  the searches it runs. The summary follows, then the report with dismissed
+  findings marked, and a line such as
   `Reported: 57 · Dismissed: 43 · Remaining: 14`.
 - **Later runs.** A dismissal holds until its file or its trait's criteria
   change. Only dismissals are saved, so the reviewer sees every violation it
@@ -188,7 +230,7 @@ positives are therefore reported again in CI. To clear them:
 - **Privacy.** Anyone who can read the repository's workflow runs can download
   the snapshot, which contains file paths and dismissal explanations. Set
   `cache: "false"` to keep them out of artifacts.
-- **Agents.** The runner has no agent unless `confirm` or `agent-model` is set,
-  so traits with preludes cannot run without one of them.
+- **Agents.** The runner has no agent unless your workflow installs one, so
+  review and traits with preludes cannot run without it.
 - **Serialization is opt-in.** The action cannot set `concurrency` for you. A
   workflow without the block lets overlapping runs drop each other's decisions.

@@ -36,6 +36,37 @@
         {
           "type": "object",
           "properties": {
+            "preset": {
+              "type": "string",
+              "enum": ["opencode", "claude", "codex", "grok", "copilot"],
+              "allOf": [
+                {
+                  "description": "The preset to run."
+                }
+              ]
+            },
+            "args": {
+              "type": "array",
+              "allOf": [
+                {
+                  "description": "Arguments added after the preset's shared arguments and before those for the requested permission, such as the harness's model flag."
+                }
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "timeout": {
+              "type": "string"
+            }
+          },
+          "required": ["preset"],
+          "additionalProperties": true,
+          "description": "A preset with extra arguments or a timeout."
+        },
+        {
+          "type": "object",
+          "properties": {
             "command": {
               "type": "string",
               "pattern": "\\S",

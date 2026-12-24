@@ -12,13 +12,21 @@ inputs:
     required: false
     default: block
   openrouter-api-key:
-    description: OpenRouter credential for checking or optional OpenCode review.
+    description: OpenRouter credential for the decision model. The agent process inherits it.
     required: false
   confirm:
-    description: Ask OpenCode to review violations for false positives.
+    description: Ask the agent to review violations for false positives. The agent runs read-only.
     default: "false"
-  agent-model:
-    description: OpenRouter model ID for OpenCode. Setting this also enables the agent for preludes.
+  agent:
+    description:
+      The agent preset for this run, such as opencode, in place of the agent setting in traits.json. Install the agent
+      in an earlier step.
+    required: false
+  agent-args:
+    description: Extra arguments for the agent preset, one per line, such as its model flag. Applies only with agent.
+    required: false
+  agent-timeout:
+    description: Maximum duration of one agent invocation, such as 15 minutes. Applies only with agent.
     required: false
   cache:
     description: Restore and save completed decisions as a workflow artifact shared by every run of the repository.
@@ -46,10 +54,6 @@ runs:
       run:
         npx --yes "$(node -p 'require("./package.json").packageManager')" --filter "@traits/action..." install --prod
         --ignore-scripts --frozen-lockfile
-    - name: Install OpenCode
-      if: inputs.confirm == 'true' || inputs.agent-model != ''
-      shell: bash
-      run: npm install --prefix "$RUNNER_TEMP/traits-agent" @opencode/cli@2.6.4
     - name: Find saved decisions
       id: find
       if: inputs.cache == 'true'
@@ -75,7 +79,9 @@ runs:
         ALLOWANCE: ${{ inputs.allowance }}
         UNPRICED: ${{ inputs.unpriced }}
         CONFIRM: ${{ inputs.confirm }}
-        AGENT_MODEL: ${{ inputs.agent-model }}
+        AGENT: ${{ inputs.agent }}
+        AGENT_ARGS: ${{ inputs.agent-args }}
+        AGENT_TIMEOUT: ${{ inputs.agent-timeout }}
         OPENROUTER_API_KEY: ${{ inputs.openrouter-api-key || env.OPENROUTER_API_KEY }}
         CACHE: ${{ inputs.cache }}
         RESTORED: ${{ steps.restore.outcome == 'success' }}

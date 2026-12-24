@@ -1,9 +1,9 @@
-import { type Cause, Context, Duration, Effect, Layer, Match, Predicate, Ref, String } from "effect"
+import { type Cause, Context, Duration, Effect, Layer, Ref, Sink, Stream, String } from "effect"
 import { ChildProcessSpawner } from "effect/process"
 
 import { GitRoot } from "../Git/GitRoot.ts"
 import { TelemetryConstants } from "../Telemetry/index.ts"
-import { type AgentPermission, agentPresets, CurrentTraitsConfig } from "../TraitsConfig/index.ts"
+import { type AgentPermission, CurrentTraitsConfig, presetOf, resolveAgent } from "../TraitsConfig/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
 import * as AgentCommand from "./AgentCommand.ts"
@@ -29,18 +29,15 @@ export const layer = Layer.effect(
   Effect.gen(function* () {
     const { root } = yield* GitRoot
     const { agent } = yield* CurrentTraitsConfig
-    const { name, config } = Match.value(agent).pipe(
-      Match.when(Match.string, (name) => ({ name, config: { ...agentPresets[name], timeout: undefined } })),
-      Match.when(Predicate.isUndefined, () => ({ name: "unconfigured", config: undefined })),
-      Match.orElse((custom) => ({ name: "custom", config: { ...custom, displayName: custom.command } }))
-    )
+    const config = agent === undefined ? undefined : resolveAgent(agent)
+    const name = agent === undefined ? "unconfigured" : (presetOf(agent) ?? "custom")
     const timeout = config?.timeout
     const timeoutMs = timeout !== undefined && Duration.isFinite(timeout) ? Duration.toMillis(timeout) : undefined
     const session = yield* TraitsSession.TraitsSession
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
     const spawned = yield* Ref.make(false)
     return Agent.of({
-      displayName: (permission) => (config?.[permission] === undefined ? undefined : config.displayName),
+      displayName: (permission) => (config?.[permission] === undefined ? undefined : config.command),
       wasSpawned: Ref.get(spawned),
       run: Effect.fn("Agent.run")(function* ({ permission, prompt }) {
         yield* Effect.annotateCurrentSpan({
@@ -64,7 +61,9 @@ export const layer = Layer.effect(
           prompt
         })
         const task = ProcessUtil.run(command, {
-          onStderrLine,
+          ...(onStderrLine && {
+            stderr: Stream.tapSink(Sink.make<string>()(Stream.splitLines, Stream.runForEach(onStderrLine)))
+          }),
           onSpawn: Ref.set(spawned, true).pipe(
             Effect.andThen(Effect.annotateCurrentSpan(TelemetryConstants.TraitsAgentSpawned, true))
           )

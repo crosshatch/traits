@@ -204,11 +204,12 @@ The decision model comes from `traits.json`. For other providers, pass the
 via the step's `env`. Only run with secrets on trusted code, since a project can
 configure agent commands.
 
-Set `confirm: "true"` for read-only OpenCode review of violations via
-OpenRouter. The reviewer defaults to `anthropic/claude-sonnet-5.6`. Set
-`agent-model` to an OpenRouter model ID to override it or enable OpenCode for
-preludes without confirmation. Agent costs are separate from the decision
-allowance.
+Set `confirm: "true"` to have the agent review violations for false positives.
+The action installs no agent: install one in an earlier step, and set the
+`agent` input to a preset name to use a different one than `traits.json`
+configures. See
+[the reviewer](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/github-action.md#the-reviewer).
+Agent costs are separate from the decision allowance.
 
 ### Reusing decisions
 

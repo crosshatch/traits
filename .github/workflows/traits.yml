@@ -15,13 +15,9 @@ on:
         options: [block, warn]
         default: block
       confirm:
-        description: Review violations with OpenCode via OpenRouter (additional cost outside the decision allowance)
+        description: Review violations with the agent (additional cost outside the decision allowance)
         type: boolean
         default: false
-      agent-model:
-        description: OpenRouter model ID for the OpenCode reviewer. Used only when confirm is on.
-        type: string
-        default: anthropic/claude-sonnet-5.6
 
 concurrency:
   group: traits
@@ -35,14 +31,27 @@ jobs:
     permissions:
       contents: read
       actions: read
+    env:
+      OPENCODE_DISABLE_PROJECT_CONFIG: "1"
+      OPENCODE_CONFIG_CONTENT: '{"permission":{"*":"deny","read":"allow","glob":"allow","grep":"allow"}}'
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Install OpenCode
+        if: inputs.confirm
+        run: |
+          npm install --prefix "$RUNNER_TEMP/opencode" @opencode/cli@2.6.4
+          echo "$RUNNER_TEMP/opencode/node_modules/.bin" >> "$GITHUB_PATH"
       - uses: ./
         with:
           allowance: ${{ inputs.allowance }}
           unpriced: ${{ inputs.unpriced }}
           confirm: ${{ inputs.confirm }}
-          agent-model: ${{ inputs.confirm && inputs.agent-model || '' }}
+          agent: ${{ inputs.confirm && 'opencode' || '' }}
+          agent-args: |
+            --standalone
+            --model
+            openrouter/anthropic/claude-sonnet-5.6
+          agent-timeout: 15 minutes
           openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}

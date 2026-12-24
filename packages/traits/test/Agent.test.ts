@@ -133,7 +133,10 @@ describe("agent process", () => {
         Effect.provide(
           agentLayer({
             command: process.execPath,
-            args: ["-e", "console.error('\\u001B[2m→ Read note.txt\\u001B[0m\\n\\n  nested'); console.log('reply')"]
+            args: [
+              "-e",
+              "process.stderr.write('\\u001B[2m→ Read note.txt\\u001B[0m\\n\\n  nested'); console.log('reply')"
+            ]
           })
         ),
         Effect.provideService(Console.Console, {

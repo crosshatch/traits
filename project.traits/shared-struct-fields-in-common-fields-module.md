@@ -1,0 +1,21 @@
+---
+name: shared-struct-fields-in-common-fields-module
+path: packages/traits/**/*.ts
+subject: A schema field definition that two or more structs in one directory share.
+assertion: The field is exported under its own key name from a module named CommonFields.ts in that directory. Structs import it by that name and use the shorthand property. It does not get a module of its own or a PascalCase schema-style name.
+purpose: Structs can use the shorthand property, and a directory's shared fields are all in one predictable module.
+---
+
+```diff
+-// AgentTimeout.ts
+-export const AgentTimeout = /* … */
++// CommonFields.ts
++export const timeout = /* … */
+
+-import { AgentTimeout } from "./AgentTimeout.ts"
++import { timeout } from "./CommonFields.ts"
+ export const PresetAgent = S.Struct({
+-  timeout: AgentTimeout
++  timeout
+ })
+```

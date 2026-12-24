@@ -1,5 +1,18 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
-import { Bytes, Config, Console, Effect, FileSystem, Option, Path, pipe, Schema as S } from "effect"
+import {
+  Array,
+  Bytes,
+  Config,
+  Console,
+  Effect,
+  FileSystem,
+  flow,
+  Option,
+  Path,
+  pipe,
+  Schema as S,
+  String
+} from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import * as Database from "traits/Database/index.ts"
 import * as Local from "traits/Local/index.ts"
@@ -46,30 +59,22 @@ const save = Effect.fnUntraced(function* ({ run, cache }: { readonly run: string
   yield* fs.writeFileString(output, "changed=true\n", { flag: "a" })
 })
 
-const configureAgent = Effect.gen(function* () {
+/** Replaces the workspace's agent setting for this run with the preset, its extra arguments and its time limit. */
+const overrideAgent = Effect.fnUntraced(function* (preset: string) {
   const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const runner = yield* Config.NonEmptyString("RUNNER_TEMP")
-  const model = yield* Config.String("AGENT_MODEL").pipe(Config.withDefault(""))
-  const current = yield* Config.String("PATH")
-  const delimiter = path.sep === "\\" ? ";" : ":"
+  const args = yield* Config.String("AGENT_ARGS").pipe(
+    Config.withDefault(""),
+    Config.map(flow(String.split("\n"), Array.map(String.trim), Array.filter(String.isNonEmpty)))
+  )
+  const timeout = yield* Config.String("AGENT_TIMEOUT").pipe(Config.withDefault(""))
   const original = yield* fs.readFileString(TraitsConfig.filename)
   const settings = yield* pipe(original, JsonString.decode(S.JsonObject))
   const override = yield* JsonString.stringifyUnknownEffect({
     ...settings,
-    agent: { command: "opencode", args: ["run", "--standalone", "--agent", "plan"], timeout: "15 minutes" }
+    agent: { preset, args, ...(timeout !== "" && { timeout }) }
   })
   yield* Effect.addFinalizer(() => fs.writeFileString(TraitsConfig.filename, original).pipe(Effect.orDie))
   yield* fs.writeFileString(TraitsConfig.filename, override)
-  const content = yield* JsonString.stringifyUnknownEffect({
-    model: `openrouter/${model === "" ? "anthropic/claude-sonnet-5.6" : model}`,
-    permission: { "*": "deny", read: "allow", glob: "allow", grep: "allow" }
-  })
-  return {
-    PATH: path.join(runner, "traits-agent", "node_modules", ".bin") + delimiter + current,
-    OPENCODE_DISABLE_PROJECT_CONFIG: "1",
-    OPENCODE_CONFIG_CONTENT: content
-  }
 })
 
 Effect.gen(function* () {
@@ -80,7 +85,7 @@ Effect.gen(function* () {
   const allowance = yield* Config.String("ALLOWANCE")
   const unpriced = yield* Config.String("UNPRICED").pipe(Config.withDefault("block"))
   const confirm = yield* Config.Boolean("CONFIRM")
-  const model = yield* Config.String("AGENT_MODEL").pipe(Config.withDefault(""))
+  const agent = yield* Config.String("AGENT").pipe(Config.withDefault(""))
   const cache = yield* Config.Boolean("CACHE")
   const restored = yield* Config.Boolean("RESTORED")
   const file = yield* stat(TraitsConfig.filename)
@@ -89,15 +94,6 @@ Effect.gen(function* () {
     return yield* Console.error(
       `::error::Expected ${file === undefined ? `${TraitsConfig.filename} at the repository root.` : `a regular file at ${TraitsConfig.filename}`}`
     )
-  }
-  const useAgent = confirm || model !== ""
-  const hasKey = yield* Config.String("OPENROUTER_API_KEY").pipe(
-    Config.withDefault(""),
-    Config.map((key) => key !== "")
-  )
-  if (useAgent && !hasKey) {
-    process.exitCode = 1
-    return yield* Console.error("::error::OpenCode requires an OpenRouter API key")
   }
   const cached = path.join(runner, "traits", "cache", Database.filename)
   if ((yield* stat(Database.filename)) === undefined) {
@@ -113,14 +109,14 @@ Effect.gen(function* () {
   yield* Local.copyAssessments(path.resolve(Database.filename)).pipe(
     Effect.provide(Local.LocalDatabase.layerAt(directory))
   )
-  const env = useAgent ? yield* configureAgent : {}
+  if (agent !== "") yield* overrideAgent(agent)
   const cli = yield* path.fromFileUrl(new URL(import.meta.resolve("traits/Cli/main.ts")))
   const args = [cli, "check", "--allowance", allowance, "--unpriced", unpriced]
   if (confirm) args.push("--after", "confirm")
   const status = yield* spawner.exitCode(
     ChildProcess.make(process.execPath, args, {
       extendEnv: true,
-      env: { ...env, TRAITS_DATABASE_DIR: directory },
+      env: { TRAITS_DATABASE_DIR: directory },
       stdin: "inherit",
       stdout: "inherit",
       stderr: 1

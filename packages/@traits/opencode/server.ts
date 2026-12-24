@@ -90,23 +90,19 @@ export const withNotes = (result: Tool.Result, notes: ReadonlyArray<string>): To
   }
 }
 
-interface FileViolation {
-  readonly path: string
-  readonly violation: TraitViolationError
-}
-
-type FileOutcome = Result.Result<ReadonlyArray<string>, FileViolation>
+/** The context a file's check returned, or the line that tells the model what is wrong with the file. */
+type FileOutcome = Result.Result<ReadonlyArray<string>, string>
 
 /** List the context from successful checks before any violations. */
 const fileNotes = (outcomes: ReadonlyArray<FileOutcome>) => {
-  const [contexts, violations] = Array.separate(outcomes)
+  const [contexts, problems] = Array.separate(outcomes)
   const notes = Array.flatten(contexts)
-  if (violations.length > 0) {
+  if (problems.length > 0) {
     notes.push(
       Array.join(
         [
           "Trait violations in the files this call wrote. Rewrite them to fix every violation; the result is checked again.",
-          ...Array.map(violations, ({ path, violation }) => `- ${path}: ${violation.reason}`)
+          ...problems
         ],
         "\n"
       )
@@ -157,18 +153,11 @@ export const make = (check: Check) =>
           Effect.flatMap((content) => check({ _tag: "Artifact", artifact: { path: file, content } })),
           Effect.map((report) => Result.succeed(report?.context ?? [])),
           Effect.catchTags({
-            TraitViolationError: (violation) => Effect.succeed(Result.fail({ path: shown, violation }))
+            TraitViolationError: ({ reason }) => Effect.succeed(Result.fail(`- ${shown}: ${reason}`))
           }),
           Effect.catchCause((cause) =>
             Effect.logError("Trait check of a written file failed", file, cause).pipe(
-              Effect.as(
-                Result.fail({
-                  path: shown,
-                  violation: TraitViolationError.make({
-                    reason: "The trait check failed to run on this file"
-                  })
-                })
-              )
+              Effect.as(Result.fail(`- ${shown}: The trait check failed to run on this file`))
             )
           )
         )
@@ -198,12 +187,7 @@ export const make = (check: Check) =>
           const outcomes = yield* checkWritten(event).pipe(
             Effect.catchCause((cause) =>
               Effect.logError("Trait check of written files failed", cause).pipe(
-                Effect.as([
-                  Result.fail({
-                    path: "(written files)",
-                    violation: TraitViolationError.make({ reason: "The trait check failed to run" })
-                  })
-                ])
+                Effect.as([Result.fail("- (written files): The trait check failed to run")])
               )
             )
           )

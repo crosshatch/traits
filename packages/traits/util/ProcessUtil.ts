@@ -1,4 +1,15 @@
-import { Array, Effect, pipe, Predicate, Redacted, Schema as S, Stream, String } from "effect"
+import {
+  Array,
+  Effect,
+  identity,
+  pipe,
+  type PlatformError,
+  Predicate,
+  Redacted,
+  Schema as S,
+  Stream,
+  String
+} from "effect"
 import { CliError } from "effect/cli"
 import { type ChildProcess, ChildProcessSpawner } from "effect/process"
 
@@ -36,32 +47,28 @@ interface ProcessResult {
   readonly exitCode: ChildProcessSpawner.ExitCode
 }
 
-/** Drain both pipes concurrently, keeping the last 4096 characters of stderr and passing each of its lines to onStderrLine as it arrives. Mark sensitive arguments with Redacted.make. */
+/** Drain both pipes concurrently, keeping the last 4096 characters of stderr after the caller's transform, which may tap it as it arrives. Mark sensitive arguments with Redacted.make. */
 export const run = Effect.fnUntraced(function* (
   command: ChildProcess.StandardCommand,
   {
     onSpawn,
-    onStderrLine
+    stderr = identity
   }: {
     readonly onSpawn?: Effect.Effect<void>
-    readonly onStderrLine?: ((line: string) => Effect.Effect<void>) | undefined
+    readonly stderr?: (
+      diagnostics: Stream.Stream<string, PlatformError.PlatformError>
+    ) => Stream.Stream<string, PlatformError.PlatformError>
   } = {}
 ) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const handle = yield* spawner.spawn(command)
   if (onSpawn !== undefined) yield* onSpawn
-  const diagnostics = handle.stderr.pipe(Stream.decodeText)
   const output = yield* Effect.all(
     {
       stdout: handle.stdout.pipe(Stream.decodeText, Stream.mkString),
-      stderr: (onStderrLine === undefined
-        ? diagnostics
-        : diagnostics.pipe(
-            Stream.splitLines,
-            Stream.tap(onStderrLine),
-            Stream.map((line) => `${line}\n`)
-          )
-      ).pipe(
+      stderr: handle.stderr.pipe(
+        Stream.decodeText,
+        stderr,
         Stream.runFold(
           () => "",
           (tail, chunk) => String.takeRight(tail + chunk, 4096)

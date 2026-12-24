@@ -48,7 +48,7 @@ layer(NodeServices.layer)("the GitHub Action's check script", (it) => {
                 OPENAI_API_KEY: "test",
                 ALLOWANCE: "2",
                 CONFIRM: "false",
-                AGENT_MODEL: "",
+                AGENT: "",
                 CACHE: "true",
                 RESTORED: `${restored}`,
                 ...env
@@ -120,11 +120,19 @@ layer(NodeServices.layer)("the GitHub Action's check script", (it) => {
           ),
           Effect.provide(TestDatabase.layerAt(repo))
         )
-        const local = yield* runCheck(true, { AGENT_MODEL: "example/model", OPENROUTER_API_KEY: "test" })
+        const local = yield* runCheck(true, {
+          AGENT: "opencode",
+          AGENT_ARGS: "--model\n  example/model\n",
+          AGENT_TIMEOUT: "1 minute"
+        })
         assert.deepEqual<unknown>(local, { exitCode: 1, requests: 1, reported: "changed=true\n" })
         yield* TempRepo.write({ root: repo, file: "a.ts", content: "uncached\n" })
         const disabled = yield* runCheck(false, { CACHE: "false" })
         assert.deepEqual<unknown>(disabled, { exitCode: 1, requests: 1, reported: "" })
+        const invalid = yield* runCheck(false, { AGENT: "unknown", CACHE: "false" })
+        assert.deepEqual<unknown>(invalid, { exitCode: 3, requests: 0, reported: "" })
+        const untimed = yield* runCheck(false, { AGENT: "opencode", AGENT_TIMEOUT: "soon", CACHE: "false" })
+        assert.deepEqual<unknown>(untimed, { exitCode: 3, requests: 0, reported: "" })
         const localState = yield* Effect.gen(function* () {
           const db = yield* Database.Database
           const [saved] = yield* db.select().from(T.allowances)
