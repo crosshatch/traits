@@ -1,7 +1,6 @@
 import { Command } from "effect/cli"
 
 import { CommandsUtil } from "../../Local/index.ts"
-
 import { disable } from "./journal/disable.ts"
 import { enable } from "./journal/enable.ts"
 import { status } from "./journal/status.ts"

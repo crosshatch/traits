@@ -1,9 +1,8 @@
 import { Array, Effect } from "effect"
 import { Command, Flag } from "effect/cli"
 
-import { CommandsUtil } from "../../Local/index.ts"
-
 import { Prune } from "../../Database/index.ts"
+import { CommandsUtil } from "../../Local/index.ts"
 import * as Preflight from "../../Preflight/index.ts"
 import * as Format from "../../util/Format.ts"
 import * as Display from "../Display.ts"

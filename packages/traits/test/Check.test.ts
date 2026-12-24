@@ -758,7 +758,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const unchanged = yield* saved
       assert.deepEqual(unchanged, [file])
       const verified = yield* verify.pipe(provide())
-      const fileDigest = yield* pipe(file.fileDigest, S.decodeUnknownEffect(Digest.Digest))
+      const fileDigest = yield* pipe(file.fileDigest, S.decodeEffect(Digest.Digest))
       assert.deepEqual(verified.accepted, [
         {
           findingId: verified.pending[0]!.findingId,

@@ -1,7 +1,6 @@
 import { Command } from "effect/cli"
 
 import { CommandsUtil } from "../../Local/index.ts"
-
 import { clearUnpriced } from "./allowance/clearUnpriced.ts"
 import { set } from "./allowance/set.ts"
 import { status } from "./allowance/status.ts"
