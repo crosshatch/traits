@@ -93,8 +93,10 @@ const afterServices = Layer.mergeAll(
 
 const incomplete = {
   path: "other.ts",
-  trait: "traits/different-filename.md",
-  reason: IncompleteAssessmentReason.IncompleteAssessmentReason.cases.AllowanceExhausted.make({})
+  check: {
+    trait: "traits/different-filename.md",
+    reason: IncompleteAssessmentReason.IncompleteAssessmentReason.cases.AllowanceExhausted.make({})
+  }
 } as const
 const report = pipe(
   {

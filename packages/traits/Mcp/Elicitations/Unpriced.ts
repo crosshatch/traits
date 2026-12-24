@@ -1,8 +1,7 @@
-import { Schema as S } from "effect"
+import { Effect, Schema as S } from "effect"
 
-import { UnpricedPolicy } from "../../Allowance/index.ts"
+import { promptFailed, UnpricedPolicy } from "../../Allowance/index.ts"
 import * as Elicitation from "../Elicitation.ts"
-import { mapAllowanceError } from "./mapAllowanceError.ts"
 
 export const request = (current: UnpricedPolicy, pending: number) =>
   Elicitation.make({
@@ -13,4 +12,4 @@ export const request = (current: UnpricedPolicy, pending: number) =>
       })
     }),
     instructions: `Offer Block, Warn, ${pending > 0 ? "Clear once, " : ""}and Cancel. Wait for explicit consent. Submit setAllowance with answer: { requestId, value } using block, warn, ${pending > 0 ? "clear, " : ""}or cancel. Do not infer consent from a request to resume.`
-  }).pipe(mapAllowanceError)
+  }).pipe(Effect.mapError(promptFailed))

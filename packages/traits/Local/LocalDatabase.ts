@@ -63,8 +63,7 @@ const database = Effect.gen(function* () {
     const actual = yield* definitions().pipe(
       Effect.map(Array.map(({ sql }) => sql)),
       Effect.catchTags({
-        SchemaError: (cause) =>
-          Database.DatabaseError.make({ reason: Database.DatabaseErrorReason.cases.InvalidData.make({ cause }) })
+        SchemaError: Database.invalidData
       })
     )
     const services = yield* Effect.context()

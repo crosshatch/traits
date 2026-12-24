@@ -61,7 +61,7 @@ export const filter = (snapshot: Snapshot, { path, trait, location }: SnapshotFi
     files: path === undefined ? files : Array.filter(files, (file) => file.path === path),
     report: {
       findings: Array.filter(report.findings, matches),
-      incomplete: Array.filter(report.incomplete, matches)
+      incomplete: Array.filter(report.incomplete, ({ path, check }) => matches({ path, trait: check.trait }))
     },
     excluded: Array.filter(excluded, matches)
   }

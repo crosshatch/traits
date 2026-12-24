@@ -37,7 +37,7 @@ export const forReview = (report: Report): typeof ReviewInput.Type => {
   >()
   const file = (path: WorkspacePath) => files.getOrInsertComputed(path, () => ({ deviations: [], incomplete: [] }))
   const guidance: Record<WorkspacePath, TraitGuidance> = {}
-  for (const { path, ...check } of report.incomplete) {
+  for (const { path, check } of report.incomplete) {
     file(path).incomplete.push(check)
   }
   for (const { path, deviation } of deviations(report)) {

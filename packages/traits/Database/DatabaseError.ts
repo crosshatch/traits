@@ -1,5 +1,5 @@
 import { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
-import { Array, Match, PlatformError, Runtime, Schema as S } from "effect"
+import { Array, Match, PlatformError, Runtime, Schema as S, type SchemaIssue } from "effect"
 import { CliError } from "effect/cli"
 import { SqlError } from "effect/sql/SqlError"
 
@@ -57,3 +57,11 @@ export class DatabaseError extends S.TaggedError<DatabaseError>()("DatabaseError
     return this.message
   }
 }
+
+/** Saved rows that no longer decode. */
+export const invalidData = (cause: S.SchemaError | SchemaIssue.Issue) =>
+  DatabaseError.make({
+    reason: DatabaseErrorReason.cases.InvalidData.make({
+      cause: cause instanceof S.SchemaError ? cause : new S.SchemaError(cause)
+    })
+  })

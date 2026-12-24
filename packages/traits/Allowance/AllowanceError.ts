@@ -36,3 +36,6 @@ export class AllowanceError extends S.TaggedError<AllowanceError>()("AllowanceEr
     return this.message
   }
 }
+
+export const promptFailed = (cause: McpSchema.ElicitationDeclined) =>
+  AllowanceError.make({ reason: AllowanceErrorReason.cases.PromptFailed.make({ cause }) })

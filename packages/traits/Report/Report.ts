@@ -21,7 +21,7 @@ import { Verdict } from "./Verdict.ts"
 export type ReportResults = typeof ReportResults.Type
 export const ReportResults = S.Struct({
   findings: S.Array(Finding.Finding),
-  incomplete: S.Array(S.Struct({ path: WorkspacePath, ...IncompleteCheck.fields }))
+  incomplete: S.Array(S.Struct({ path: WorkspacePath, check: IncompleteCheck }))
 })
 
 /** Each assessed segment appears once. Unfinished checks may also have partial findings. */
@@ -55,7 +55,7 @@ export const make = Effect.fnUntraced(function* ({
         continue
       }
       if (outcome._tag === "Incomplete") {
-        incomplete.push({ path, trait, reason: outcome.reason })
+        incomplete.push({ path, check: { trait, reason: outcome.reason } })
       }
       const assessment = Check.assessment(outcome)
       if (assessment === undefined) {
@@ -125,7 +125,7 @@ export const indexFindings = <const A = never>({
 export const hasIncomplete = (report: Report): boolean => report.incomplete.length > 0
 
 export const hasUnfundedChecks = (report: Report): boolean =>
-  Array.some(report.incomplete, ({ reason }) => reason._tag === "AllowanceExhausted")
+  Array.some(report.incomplete, ({ check }) => check.reason._tag === "AllowanceExhausted")
 
 export const hasDeviations = (report: Report): boolean =>
   Array.some(report.findings, ({ verdict }) => verdict._tag === "Deviation")
@@ -154,8 +154,8 @@ export const render = Effect.fnUntraced(function* (report: Report) {
       lines.push(line)
     }
   }
-  for (const { path, trait, reason } of report.incomplete) {
-    lines.push(`${path}  incomplete  ${trait} — ${IncompleteAssessmentReason.render(reason)}`)
+  for (const { path, check } of report.incomplete) {
+    lines.push(`${path}  incomplete  ${check.trait} — ${IncompleteAssessmentReason.render(check.reason)}`)
   }
   for (const [trait, group] of Record.toEntries(uncertain(report) ?? {})) {
     lines.push(

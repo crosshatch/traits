@@ -167,7 +167,7 @@ describe("reporting", () => {
       })
       const unfinished = yield* make({
         findings: [],
-        incomplete: [{ path: "file.ts", trait: "example", reason: { _tag: "AllowanceExhausted" } }],
+        incomplete: [{ path: "file.ts", check: { trait: "example", reason: { _tag: "AllowanceExhausted" } } }],
         guidance: {}
       })
       const fixed = { reported: 1, fixed: 1, dismissed: 0, remaining: 0, new: 0, unverified: 0, incomplete: 0 }
@@ -409,7 +409,7 @@ describe("reporting", () => {
     Effect.gen(function* () {
       const report = yield* S.decodeEffect(Report.Report)({
         findings: [],
-        incomplete: [{ path: "a.ts", trait: "traits/example.md", reason: { _tag: "ModelTimeout" } }],
+        incomplete: [{ path: "a.ts", check: { trait: "traits/example.md", reason: { _tag: "ModelTimeout" } } }],
         guidance: {}
       })
       assert.isFalse(Report.hasUnfundedChecks(report))

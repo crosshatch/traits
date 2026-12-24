@@ -23,8 +23,12 @@ export const printReport = Effect.fnUntraced(function* (report: Report.Report | 
     }
     rows.push({ status: verdict._tag, row: { path, trait, location }, details })
   }
-  for (const { path, trait, reason } of report.incomplete) {
-    rows.push({ status: "Incomplete", row: { path, trait }, details: [IncompleteAssessmentReason.render(reason)] })
+  for (const { path, check } of report.incomplete) {
+    rows.push({
+      status: "Incomplete",
+      row: { path, trait: check.trait },
+      details: [IncompleteAssessmentReason.render(check.reason)]
+    })
   }
   for (const [trait, group] of Record.toEntries(Report.uncertain(report) ?? {})) {
     for (const segment of group.segments) {

@@ -1,5 +1,5 @@
 import { and, count, eq, gt, isNull, lte, max, sql, type SQL } from "drizzle-orm"
-import { Clock, Context, Effect, Schema as S, type SchemaIssue, SchemaParser, Struct } from "effect"
+import { Clock, Context, Effect, Schema as S, SchemaParser, Struct } from "effect"
 
 import * as Database from "../Database/index.ts"
 import { Money } from "../schema/index.ts"
@@ -13,17 +13,14 @@ import * as Balance from "./Balance.ts"
 import * as DecisionSpend from "./DecisionSpend.ts"
 import type { UnpricedPolicy } from "./UnpricedPolicy.ts"
 
-const invalidData = (issue: SchemaIssue.Issue) =>
-  Database.DatabaseError.make({
-    reason: Database.DatabaseErrorReason.cases.InvalidData.make({ cause: new S.SchemaError(issue) })
-  })
-
 const decodeLimit = SchemaParser.decodeEffect(Money.UsdLimitFromNanodollars.pipe(S.NullishOr))
 const StoredSpend = DecisionSpend.DecisionSpend.mapFields(Struct.assign({ cost: Money.UsdFromNanodollars }))
 const decodeSpend = SchemaParser.decodeEffect(StoredSpend)
 
 const readSpend = (row: typeof StoredSpend.Encoded | undefined) =>
-  (row === undefined ? DecisionSpend.DecisionSpend.makeEffect({}) : decodeSpend(row)).pipe(Effect.mapError(invalidData))
+  (row === undefined ? DecisionSpend.DecisionSpend.makeEffect({}) : decodeSpend(row)).pipe(
+    Effect.mapError(Database.invalidData)
+  )
 
 export interface PendingUnpriced {
   readonly count: number
@@ -81,13 +78,13 @@ export const status = Effect.gen(function* () {
     .select({ ...totals, pending: sql<number>`count(*) filter (where ${pending})` })
     .from(T.usage)
     .where(gt(T.usage.created, now - AllowanceWindow))
-  const limit = yield* decodeLimit(saved?.nanodollars).pipe(Effect.mapError(invalidData))
+  const limit = yield* decodeLimit(saved?.nanodollars).pipe(Effect.mapError(Database.invalidData))
   const spend = yield* readSpend(usage)
   return yield* Balance.make({
     settings: { limit: limit ?? undefined, paused: saved?.paused ?? false, unpriced: saved?.unpriced ?? "block" },
     spend,
     pending: usage?.pending ?? 0
-  }).pipe(Effect.mapError(invalidData))
+  }).pipe(Effect.mapError(Database.invalidData))
 }).pipe(Database.transaction, Effect.withSpan("AllowanceStore.status"))
 
 const assertFunded = status.pipe(

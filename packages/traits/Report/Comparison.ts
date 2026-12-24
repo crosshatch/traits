@@ -43,7 +43,8 @@ export const make = ({
     )
       dismissed++
     else if (Array.some(current, matches)) remaining++
-    else if (Array.some(incomplete, (check) => check.path === path && check.trait === trait)) unverified++
+    else if (Array.some(incomplete, (unfinished) => unfinished.path === path && unfinished.check.trait === trait))
+      unverified++
   }
   return {
     reported: previous.length,

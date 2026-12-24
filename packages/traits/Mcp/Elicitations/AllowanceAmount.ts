@@ -1,9 +1,8 @@
 import { Effect, pipe, Schema as S } from "effect"
 
-import { UnpricedPolicy } from "../../Allowance/index.ts"
+import { promptFailed, UnpricedPolicy } from "../../Allowance/index.ts"
 import { Money } from "../../schema/index.ts"
 import * as Elicitation from "../Elicitation.ts"
-import { mapAllowanceError } from "./mapAllowanceError.ts"
 
 export const request = Effect.fn("AllowanceAmount.request")(function* ({
   message,
@@ -40,4 +39,4 @@ export const request = Effect.fn("AllowanceAmount.request")(function* ({
   })
   if (custom.action !== "accept") return custom
   return { action: "accept" as const, value: custom.content.custom, unpriced }
-}, mapAllowanceError)
+}, Effect.mapError(promptFailed))
