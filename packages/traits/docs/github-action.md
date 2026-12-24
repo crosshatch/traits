@@ -86,7 +86,8 @@ The `state-restored` output is `true` when the run restored saved decisions.
    traits reuse their decisions, including violations and dismissals. Anything
    else goes to the decision model, within the run's allowance.
 5. **Review.** With `confirm: "true"`, OpenCode reads each violation and
-   dismisses the ones it judges false. Its cost is separate from the allowance.
+   dismisses the ones it judges false. Its summary is printed in the log, so you
+   can see why a violation was kept. Its cost is separate from the allowance.
 6. **Save.** The action copies models, assessments and segments into a fresh
    `traits.sqlite` and uploads it as the artifact when it holds assessments and
    differs from the restored copy. This happens even when the check reports

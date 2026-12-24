@@ -48,6 +48,7 @@ export const run = Effect.fn("Cli.Check.after")(function* ({
     })
   )
   yield* Display.endSection
+  if (mode === "confirm" && reply.length > 0) yield* Display.diagnostic(reply, true)
   const extraction = yield* Review.dismissalsFromReply(byId, reply).pipe(
     Effect.catchTags({
       AiError: (cause) =>

@@ -95,7 +95,8 @@ By default, `traits check` stops after reporting findings. To request a review,
 [configure an agent](preludes.md#configuring-the-agent) and choose a mode.
 
 - `traits check --after confirm` uses the agent's read arguments and applies
-  dismissals without repeating compliance checks. Custom commands must enforce
+  dismissals without repeating compliance checks. It prints the agent's summary
+  to stderr, which shows why a violation was kept. Custom commands must enforce
   read-only access themselves.
 - `traits check --fix-violations` allows edits and verifies them using the
   remaining check allowance. The CLI shows counts before editing and lists

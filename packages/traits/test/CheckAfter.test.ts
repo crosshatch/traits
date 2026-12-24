@@ -542,7 +542,10 @@ describe("check --after", () => {
           assert.strictEqual(source, "bad")
           assert.isFalse(edited)
         }
-        if (evidence.length > 0) assert.notInclude(Array.join([...output, ...messages], "\n"), evidence)
+        if (evidence.length > 0) {
+          assert.notInclude(Array.join(output, "\n"), evidence)
+          assert.strictEqual(String.includes(evidence)(Array.join(messages, "\n")), mode === "confirm")
+        }
         assert.notInclude(Array.join(output, "\n"), "Encoded value")
         assert.strictEqual(result, expected)
         if (evidence === conflicting) {
