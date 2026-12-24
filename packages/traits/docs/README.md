@@ -213,9 +213,10 @@ Each run checks with a database of its own outside the checkout, which starts
 with the assessments of the checkout's `traits.sqlite` and holds the run's
 allowance, usage and locks. After the check the action copies models,
 assessments and segments into a fresh `traits.sqlite` outside the checkout. The
-action saves the file to GitHub Actions cache if it contains assessments and
-differs from the restored copy, even when checks report violations or finish
-incomplete. The next run restores the latest accessible copy before the check
+action uploads the file as a workflow artifact named
+`traits-decisions-<cache-key>` if it contains assessments and differs from the
+restored copy, even when checks report violations or finish incomplete. The next
+run on any branch or pull request restores the newest copy before the check
 unless the checkout already has a database. The action restores the original
 workspace configuration on exit, removes the database it created and never
 commits changes.
@@ -223,15 +224,38 @@ commits changes.
 Unchanged files and traits reuse their decisions, including violations. Changes
 to the file, to the trait's subject, assertion, purpose or body, or to the
 decision model invalidate affected decisions. Incomplete checks and traits with
-preludes run again. The `state-restored` output reports a cache restore, even if
+preludes run again. The `state-restored` output reports a restore, even if
 individual decisions need refreshing.
 
-GitHub's
-[cache access rules](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#restrictions-for-accessing-a-cache)
-and eviction apply. A miss falls back to the checkout. Keep `cache-key` stable
-across commits (default `default`), or change it to start fresh. Set
-`cache: "false"` to disable remote storage, for example if file paths or
-dismissal explanations should stay private.
+Restoring needs the `actions: read` permission. Each run uploads a whole copy,
+so runs that overlap would each drop the other's new decisions. Put the job in
+one concurrency group so runs take turns:
+
+```yaml
+jobs:
+  traits:
+    permissions:
+      contents: read
+      actions: read
+    concurrency:
+      group: traits
+      queue: max
+```
+
+`queue: max` keeps up to 100 waiting runs in order. Without it a newer waiting
+run cancels an older one. Use a narrower group, such as
+`traits-${{ github.ref }}`, to let branches run side by side at the cost of
+losing some decisions when they overlap.
+
+Only artifacts uploaded by runs of the repository itself are restored, never
+those of forks. Runs of forks usually cannot upload or restore, and start from
+the checkout. GitHub's
+[artifact retention](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/remove-workflow-artifacts)
+applies (90 days by default). A miss falls back to the checkout. Keep
+`cache-key` stable across commits (default `default`), or change it to start
+fresh. Set `cache: "false"` to disable remote storage, for example if file paths
+or dismissal explanations should stay private. Anyone who can read the
+repository's workflow runs can download the artifact.
 
 ## Editing traits through MCP
 

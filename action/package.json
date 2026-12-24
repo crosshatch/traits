@@ -4,6 +4,7 @@
   "license": "Apache-2.0",
   "type": "module",
   "dependencies": {
+    "@distilled.cloud/github": "catalog:",
     "@effect/platform-node": "catalog:",
     "effect": "catalog:",
     "traits": "workspace:*"

@@ -21,15 +21,18 @@ inputs:
     description: OpenRouter model ID for OpenCode. Setting this also enables the agent for preludes.
     required: false
   cache:
-    description: Restore and save completed decisions using GitHub Actions cache.
+    description: Restore and save completed decisions as a workflow artifact shared by every run of the repository.
     default: "true"
   cache-key:
     description: Stable namespace for decisions. Change it to start a fresh cache.
     default: default
+  github-token:
+    description: Token that finds and downloads the saved decisions. It needs the actions read permission.
+    default: ${{ github.token }}
 outputs:
   state-restored:
-    description: Whether cached decisions were restored.
-    value: ${{ steps.restore.outputs.cache-matched-key != '' }}
+    description: Whether saved decisions were restored.
+    value: ${{ steps.restore.outcome == 'success' }}
 runs:
   using: composite
   steps:
@@ -47,14 +50,24 @@ runs:
       if: inputs.confirm == 'true' || inputs.agent-model != ''
       shell: bash
       run: npm install --prefix "$RUNNER_TEMP/traits-agent" @opencode/cli@2.6.4
+    - name: Find saved decisions
+      id: find
+      if: inputs.cache == 'true'
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        SNAPSHOT_NAME: traits-decisions-${{ inputs.cache-key }}
+      run: node "$GITHUB_ACTION_PATH/action/findSnapshot.ts"
     - name: Restore decisions
       id: restore
-      if: inputs.cache == 'true'
-      uses: actions/cache/restore@v5
+      if: steps.find.outputs.run-id != ''
+      continue-on-error: true
+      uses: actions/download-artifact@v8
       with:
-        path: ${{ runner.temp }}/traits/cache/traits.sqlite
-        key: traits-${{ inputs.cache-key }}-${{ github.run_id }}-${{ github.run_attempt }}
-        restore-keys: traits-${{ inputs.cache-key }}-
+        name: traits-decisions-${{ inputs.cache-key }}
+        path: ${{ runner.temp }}/traits/cache
+        run-id: ${{ steps.find.outputs.run-id }}
+        github-token: ${{ inputs.github-token }}
     - name: Check workspace
       id: check
       shell: bash
@@ -65,12 +78,13 @@ runs:
         AGENT_MODEL: ${{ inputs.agent-model }}
         OPENROUTER_API_KEY: ${{ inputs.openrouter-api-key || env.OPENROUTER_API_KEY }}
         CACHE: ${{ inputs.cache }}
-        RESTORED: ${{ steps.restore.outputs.cache-matched-key != '' }}
+        RESTORED: ${{ steps.restore.outcome == 'success' }}
       run: node "$GITHUB_ACTION_PATH/action/main.ts"
     # Violations and incomplete runs can still produce reusable decisions.
     - name: Save decisions
       if: ${{ !cancelled() && inputs.cache == 'true' && steps.check.outputs.changed == 'true' }}
-      uses: actions/cache/save@v5
+      uses: actions/upload-artifact@v7
       with:
+        name: traits-decisions-${{ inputs.cache-key }}
         path: ${{ runner.temp }}/traits/cache/traits.sqlite
-        key: ${{ steps.restore.outputs.cache-primary-key }}
+        overwrite: true
