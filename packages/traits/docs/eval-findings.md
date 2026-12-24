@@ -19,12 +19,12 @@ files.
 
 The report has three parts. The first, up to
 [Recommendations](#recommendations), says what was found. The second,
-[Proposed design](#proposed-design), is a design for the replacement. It was
-written after the system was removed and has not been built. The third, from
-[Resuming this work](#resuming-this-work), holds what someone needs to build the
-system again and do it better: what was built, what was decided and why, what a
-new design has to respect, how each experiment was run and what every case did
-in every run.
+[Proposed design](#proposed-design), is a design for the replacement and for
+engine experiments. It was written after the system was removed and has not been
+built. The third, from [Resuming this work](#resuming-this-work), holds what
+someone needs to build the system again and do it better: what was built, what
+was decided and why, what a new design has to respect, how each experiment was
+run and what every case did in every run.
 
 ## Summary
 
@@ -54,9 +54,15 @@ in every run.
   earlier engine had raised 237. See
   [What was built afterwards](#what-was-built-afterwards).
 - **A replacement is designed and not built.** Each trait would carry labelled
-  examples, starting with the diffs already in trait bodies. `traits check`
-  would run them and report a trait that misjudges its own examples. See
-  [Proposed design](#proposed-design).
+  examples in case files. `traits check` would run them and report a trait that
+  misjudges its own examples. See [Proposed design](#proposed-design).
+- **Trait bodies are now sent to the decision model.** The design first used the
+  diffs in trait bodies as cases, which no longer works, and the effect of
+  sending the body has not been measured. See
+  [The body is now sent](#the-body-is-now-sent).
+- **Engine experiments need labels and a record.** Findings in real files need
+  labels before two engines can be compared, and each experiment needs to stay
+  in the repository. See [Engine experiments](#engine-experiments).
 
 ## What an eval measures
 
@@ -354,7 +360,8 @@ system was built, and neither were the reworded criteria or the second stage.
   earlier assessment matches the new digest, which is what stopped the packed
   engine from reusing answers about single statements. The key still does not
   know the engine. An engine version in the key was considered and left out, so
-  as not to introduce versioning before it is needed.
+  as not to introduce versioning before it is needed. The body has since joined
+  the criteria. See [The body is now sent](#the-body-is-now-sent).
 - **The instructions say what a dismissal covers.** The `check` and `dismiss`
   tools and the review prompt say that a dismissal passes the finding's whole
   location, or the whole file when it has none, and that the reviewer must first
@@ -406,6 +413,27 @@ the other.
 Read these as one run. About 30 files were edited between the two checks, by the
 change itself, and nobody has labelled the 165 findings.
 
+### The body is now sent
+
+On 23 December 2026, commit `cfb7aca1` added a trait's Markdown body to
+`TraitCriteria`. `Check/Compliance/ComplianceDecision.ts` builds each question
+from `TraitCriteria`, so the decision model now receives the subject, the
+assertion, the purpose and the body, examples included. The digest that keys
+saved assessments covers all four, so editing a body again makes the trait's
+assessments and dismissals stop applying. Editing its name or filters does not.
+
+Three things follow:
+
+- **Examples in a body cannot be cases.** A trait scored on the examples it is
+  shown measures little. [Proposed design](#proposed-design) was written before
+  the change and relied on the opposite. The passages that did say so where they
+  appear.
+- **The change itself is unmeasured.** Nothing here says whether the body makes
+  the model judge better or worse. It is the first experiment to run. See
+  [Engine experiments](#engine-experiments).
+- **Every result above predates it.** Each run sent the subject, the assertion
+  and the purpose only.
+
 ## Proposed design
 
 This design came from reading the engine's code on 22 December 2026, after the
@@ -413,9 +441,14 @@ eval system was removed. None of it is built. No model was asked anything to
 produce it, so every claim about how the model would behave is a guess until the
 first step in [Order of work](#order-of-work) is run.
 
+It was written before [the body was sent](#the-body-is-now-sent) to the decision
+model. Where it relied on the body not being sent, it has been changed, and the
+text says so.
+
 It covers the eval system only. The engine recommendations above stand as they
-are. It keeps the eval-system recommendations and changes their order: it starts
-with the examples already in trait bodies and delays the harvest.
+are. It keeps the eval-system recommendations and changes their order: it delays
+the harvest. It first started with the examples already in trait bodies, which
+the body change ruled out.
 
 In one sentence: each trait carries labelled examples, and `traits check` runs
 them and reports a trait that misjudges its own examples as a finding on the
@@ -448,19 +481,22 @@ which adds cost and chance to a result that needs neither.
 ### What the decision model receives
 
 [Decisions already made](#decisions-already-made) once said that an example in a
-trait's body cannot test the trait, because the body is sent to the model. That
-was wrong:
+trait's body cannot test the trait, because the body is sent to the model. When
+this design was written, that was wrong:
 
-- `Check/Compliance/ComplianceDecision.ts` builds each question from
-  `TraitCriteria`, which holds only the subject, the assertion and the purpose.
-- The body is part of `TraitGuidance`, which goes to the agent that reviews or
+- `Check/Compliance/ComplianceDecision.ts` built each question from
+  `TraitCriteria`, which held only the subject, the assertion and the purpose.
+- The body was part of `TraitGuidance`, which went to the agent that reviews or
   fixes findings and to the MCP client.
-- `test/Trait.test.ts` asserts both.
+- `test/Trait.test.ts` asserted both.
 
-An example in the body can therefore test how the trait judges code. It cannot
-fairly test how an agent rewrites code, because that agent is shown the example.
+The design therefore made body examples its first cases. Since
+[the body is sent](#the-body-is-now-sent), the earlier decision is right again.
+A body example is shown to the model with every question, so it cannot fairly
+test how the trait judges code, any more than how an agent rewrites it. Cases
+live in case files only.
 
-The examples already exist. On 22 December 2026:
+Most traits carry examples in their body. On 22 December 2026:
 
 | Collection | Traits | With a fenced diff in the body |
 | ---------- | ------ | ------------------------------ |
@@ -473,24 +509,16 @@ barred from having cases.
 
 ### Cases
 
-A case is still a labelled example for one trait. It would have two homes.
+A case is still a labelled example for one trait, in a file in `<trait>.cases/`.
+A case file holds small examples, whole files, content with nothing to flag and
+known failures alike. None of it is shown to the decision model or to the agent
+that fixes.
 
-**A fenced diff in the trait's body.** The lines marked `-` and the unchanged
-lines form the content before. The lines marked `+` and the unchanged lines form
-the content after. The content before must be flagged at the removed lines. The
-content after must not be flagged.
-
-- The example is assessed as a file. Its path is taken from the trait's `path`
-  filter, such as `example.ts` for `**/*.{ts,tsx}`. When the path matters to the
-  trait, the fence names it, as in ` ```diff path=Cli/commands/check/check.ts `.
-- A body example cannot be marked as a known failure. An example that the trait
-  misjudges is fixed, along with the wording, or moved to a case file.
-- Whether every diff runs, or only those that name a path, is undecided. See
-  [Decisions still to make](#decisions-still-to-make).
-
-**A file in `<trait>.cases/`**, for what does not belong in a body: whole files,
-content with nothing to flag, known failures, and examples kept away from the
-agent that fixes.
+The design first gave a case a second home, a fenced diff in the trait's body:
+the content before the diff was to be flagged at the removed lines, and the
+content after was not to be flagged. Since
+[the body is sent](#the-body-is-now-sent), the model sees every such diff, so
+they are examples and not cases.
 
 ```yaml
 path: src/list.ts
@@ -574,18 +602,22 @@ them, as the removed system did with a store that reads and writes nothing.
 [Decisions already made](#decisions-already-made) asks for a reason for each
 departure.
 
-| Earlier decision                                  | Proposed                              | Reason                                                                                                                     |
-| ------------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Cases sit only beside their trait                 | Body diffs are cases too              | The body is not sent to the decision model. The examples exist, were approved when the trait was adopted and already ship. |
-| `expect` uses the model's three labels            | Two labels, `violation` and `clean`   | What a project experiences is findings. The third label asked people for a choice that the results then overturned.        |
-| An eval never reads or fills the assessment cache | Cases are saved and reused like files | Reuse is what makes running cases on every check affordable. It needs no new table.                                        |
-| Runs are saved in tables of their own             | No run history                        | A contract needs no baseline. An engine experiment can compare the output of two runs.                                     |
-| A failing case does not fail the command          | An unmarked failing case exits with 1 | Recommendation 2.                                                                                                          |
+| Earlier decision                                  | Proposed                              | Reason                                                                                                                              |
+| ------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `expect` uses the model's three labels            | Two labels, `violation` and `clean`   | What a project experiences is findings. The third label asked people for a choice that the results then overturned.                 |
+| An eval never reads or fills the assessment cache | Cases are saved and reused like files | Reuse is what makes running cases on every check affordable. It needs no new table.                                                 |
+| Runs are saved in tables of their own             | No run history                        | A contract needs no baseline. An engine experiment keeps its runs in the repository. See [Engine experiments](#engine-experiments). |
+| A failing case does not fail the command          | An unmarked failing case exits with 1 | Recommendation 2.                                                                                                                   |
 
-The other decisions stand: a case names content and not segments, results keep
-probabilities and not verdicts, cases go through the same code as a check, each
-case is assessed against its own trait alone, and "check" and "eval" stay
-different words. A check would also eval the traits it checks.
+The design first departed from one more: it made body diffs cases, beside case
+files. [The body is now sent](#the-body-is-now-sent), so that departure is
+withdrawn.
+
+The other decisions stand: cases sit beside their trait, a case names content
+and not segments, results keep probabilities and not verdicts, cases go through
+the same code as a check, each case is assessed against its own trait alone, and
+"check" and "eval" stay different words. A check would also eval the traits it
+checks.
 
 ### Tuning traits
 
@@ -651,8 +683,7 @@ is shown the body's examples.
 
 ### Shipping cases
 
-- Add `std.traits/**/*.yaml` to `files` in `package.json`. Body examples already
-  ship, inside the trait files.
+- Add `std.traits/**/*.yaml` to `files` in `package.json`.
 - A project that installs traits runs `traits eval` to see how they behave under
   its own model.
 - A case is also the form of a report about a shared trait. A project that finds
@@ -681,29 +712,82 @@ is shown the body's examples.
   median. Assessed alone it is not what the model was asked about, and it drops
   the context that decides many verdicts.
 
+### Engine experiments
+
+Cases test a trait. A change to the engine, such as the criteria wording, the
+segmentation or what the decision model receives, is tested by checking the same
+files under two configurations and comparing the results. Two things would let
+such a comparison be trusted and repeated.
+
+**Labels for findings in real files.**
+
+- A label names a file and trait pair and says whether the file violates the
+  trait, `violation` or `clean` as a case does, with the reason. Only pairs that
+  some configuration reports as a violation need one. An experiment lists its
+  findings that have no label yet, starting with those that only one
+  configuration reports.
+- A pair that people cannot agree on gets no label. It is listed with the
+  reason, and counts neither as a violation found nor as a false positive.
+- [A fresh check of this repository](#a-fresh-check-of-this-repository) compared
+  two engines on real files and ended with 165 findings that nobody labelled, 51
+  of them new and mostly unread. With labels, it would have said which engine
+  was right.
+- Cases that point at project files were set aside under
+  [Alternatives set aside](#alternatives-set-aside), and copies of files do not
+  follow later changes, as [The large cases](#the-large-cases) says. The
+  repositories under `repos/` at the repository root are git submodules pinned
+  to commits. A label that names a submodule's commit, a path and a trait never
+  goes stale and copies nothing. Their code is also outside this repository,
+  which the cases here never used, so it can serve as the held-out set that
+  [Limits of these results](#limits-of-these-results) says is missing.
+- Labels test the engine, not one trait. They do not ship with traits and do not
+  replace case files.
+
+**Experiments kept in the repository.**
+
+- Each experiment keeps the script that sets up its configurations and the runs
+  it made, with every segment's probabilities. A run can then be scored again
+  under another threshold or with new labels without asking the decision model,
+  as `traits eval --from` did.
+- What an experiment found is written into a report such as this one, with the
+  exact wording or settings it tried.
+- The experiments here were temporary scripts, and their runs were deleted with
+  `traits.sqlite`. No number in this report can be reproduced. Keeping them in
+  the repository avoids that, and avoids a new table in every project's database
+  for runs that only the engine's developers use.
+
+**Comparing two configurations.** Runs keep probabilities, so two configurations
+can be compared without choosing a threshold: across the labelled pairs, how
+often a `violation` pair has a lower adherence than a `clean` pair. Counts under
+one threshold favour the configuration whose probabilities happen to suit it.
+When verdicts are compared, compare violations found at an equal number of false
+positives.
+
 ### Order of work
 
-1. Score the 52 body diffs with a temporary script. It should cost a few cents,
-   going by the cost of a run of 69 cases. It shows whether examples of a few
-   lines are judged reliably, and gives a first number for 46 traits.
-2. Run body examples in `traits check`.
-3. Add case files and `traits eval`, and publish the case files.
+1. Keep engine experiments in the repository, with labels on `repos/` as in
+   [Engine experiments](#engine-experiments). The first experiment is the same
+   check with the body in the criteria and without it. It decides whether the
+   body stays.
+2. Add case files and run them in `traits check`.
+3. Add `traits eval` and publish the case files.
 4. Mine the five traits with the most dismissals.
 5. Add the rewrite eval.
 
 One change to the engine would help throughout. Key saved assessments by what
-the model receives, which is the subject, the assertion and the purpose, and not
-by the digest of the whole trait file. Adding an example to a body would then
-keep the trait's saved assessments and dismissals. This is now built.
+the model receives, and not by the digest of the whole trait file. This is
+built. What the model receives now includes the body, so editing a body resets
+the trait's saved assessments and dismissals again, while editing its name or
+filters does not.
 
 ### Decisions still to make
 
 1. Should `traits check` run cases, or only `traits eval`? The design says
    check, which gives the gate in continuous integration and the agent's loop
    with nothing new. The cost is that a failing case fails a project's check.
-2. Should every body diff run, or only those that name a path? Step 1 of
-   [Order of work](#order-of-work) decides. If most of the 52 are judged
-   correctly, run them all.
+2. Should the body stay in what the decision model receives? Step 1 of
+   [Order of work](#order-of-work) decides. Whichever way it goes, case files
+   stay the only cases.
 3. Should every dismissal be harvested, or none until segmentation is settled?
    The design says none.
 
@@ -866,7 +950,8 @@ one only with a reason.
 - **Cases sit beside their trait**, in `<trait>.cases/`, one YAML file each. A
   trait that moves or is published can take its cases along. Examples in the
   trait's body were ruled out as cases on the belief that the body is sent to
-  the decision model. That belief was wrong. See
+  the decision model. That belief was wrong on 22 December 2026 and has been
+  right since [the body was sent](#the-body-is-now-sent). See
   [What the decision model receives](#what-the-decision-model-receives).
 - **A case names content, not segments.** `at` holds excerpts of the content. A
   violating segment finds an expected violation when the two overlap. The same
@@ -937,12 +1022,14 @@ recommendation.
 
 A later reading of the code added these:
 
-- **The decision model never sees a trait's body.** It receives the subject, the
-  assertion and the purpose. See
+- **The decision model sees a trait's body.** When this was written it received
+  the subject, the assertion and the purpose only. Since
+  [the body was sent](#the-body-is-now-sent) it receives the body too. See
   [What the decision model receives](#what-the-decision-model-receives).
-- **The trait digest covers the whole trait file.** Editing only the body, a
-  filter or the formatting makes every saved assessment and dismissal of that
-  trait stop applying, although the question put to the model is unchanged.
+- **The trait digest covers what the model receives.** It once covered the whole
+  trait file, so editing a filter or the formatting made every saved assessment
+  and dismissal of the trait stop applying. It now covers the subject, the
+  assertion, the purpose and the body.
 - **A trait added by `whitelist` is not a check target.** Metatraits do not
   check it, and neither would anything else that runs as part of a check.
 - **Markdown anywhere under the top-level `traits/` tree is discovered as a
