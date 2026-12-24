@@ -26,6 +26,7 @@ export default Alchemy.Stack(
   },
   Effect.gen(function* () {
     const accountId = yield* Config.NonEmptyString("CLOUDFLARE_ACCOUNT_ID")
+    const openRouterApiKey = yield* Config.Redacted("OPENROUTER_API_KEY")
     const account = `com.cloudflare.api.account.${accountId}`
 
     const token = yield* Cloudflare.ApiToken.AccountApiToken("GitHubDeployToken", {
@@ -54,7 +55,8 @@ export default Alchemy.Stack(
     yield* GitHub.Secrets({
       ...repository,
       secrets: {
-        CLOUDFLARE_API_TOKEN: token.value
+        CLOUDFLARE_API_TOKEN: token.value,
+        OPENROUTER_API_KEY: openRouterApiKey
       }
     })
   })

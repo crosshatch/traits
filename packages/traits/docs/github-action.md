@@ -1,0 +1,139 @@
+# GitHub Action
+
+The action checks a repository against its traits in GitHub Actions. Runs share
+their decisions, so a run only pays the decision model for files and traits that
+changed since an earlier run.
+
+## Set it up
+
+1. Commit `traits.json` and your trait files.
+2. Add an `OPENROUTER_API_KEY` Actions secret to the repository. For another
+   provider, pass its
+   [credentials](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/SETUP.md)
+   through the step's `env` instead.
+3. Save this workflow as `.github/workflows/traits.yml`. Replace `<commit-sha>`
+   with the full SHA of a Traits revision containing the
+   [action](https://github.com/crosshatch/traits/blob/main/action.yml).
+
+```yaml
+name: Traits
+on: workflow_dispatch
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    concurrency:
+      group: traits
+      queue: max
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: crosshatch/traits@<commit-sha>
+        with:
+          allowance: "2.50"
+          openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
+```
+
+The action installs its own CLI. Your repository does not need a Node project.
+Only run with secrets on trusted code, since a project can configure agent
+commands.
+
+### What the workflow settings do
+
+| Setting                        | Why it is there                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------------ |
+| `actions: read`                | Lets the run find and download the decisions an earlier run saved.                   |
+| `concurrency` with one `group` | Makes runs take turns, so two runs never save over each other's decisions.           |
+| `queue: max`                   | Keeps up to 100 waiting runs in order. Without it a newer run cancels a waiting one. |
+| `persist-credentials: false`   | Keeps the checkout token away from the check, which never pushes.                    |
+
+A narrower group, such as `traits-${{ github.ref }}`, lets branches run side by
+side. Runs that overlap then each save a copy without the other's new decisions,
+and the later copy wins.
+
+### Inputs
+
+| Input                | Default            | Meaning                                                                                                               |
+| -------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `allowance`          | required           | Decision model spending limit in USD for one run, or `-1` for no limit. In-flight requests can exceed it.             |
+| `unpriced`           | `block`            | What to do about missing prices. `warn` accepts charges beyond the limit.                                             |
+| `openrouter-api-key` | none               | OpenRouter credential for the decision model and the optional reviewer.                                               |
+| `confirm`            | `false`            | Ask a read-only OpenCode reviewer to dismiss false positives.                                                         |
+| `agent-model`        | none               | OpenRouter model for OpenCode, `anthropic/claude-sonnet-5.6` when unset. Setting it also runs preludes with OpenCode. |
+| `cache`              | `true`             | Restore and save decisions as a workflow artifact.                                                                    |
+| `cache-key`          | `default`          | Namespace for saved decisions. Change it to start fresh.                                                              |
+| `github-token`       | the workflow token | Token that finds and downloads saved decisions.                                                                       |
+
+The `state-restored` output is `true` when the run restored saved decisions.
+
+## What one run does
+
+1. **Install.** The action sets up Node and installs the Traits CLI from its own
+   revision.
+2. **Find.** It lists the repository's artifacts named
+   `traits-decisions-<cache-key>` and takes the newest one that has not expired
+   and was uploaded by a run of the repository itself. Artifacts from runs of
+   forks are never used.
+3. **Restore.** It downloads that artifact, a `traits.sqlite` holding models,
+   assessments and segments. A failed lookup or download only warns, and the run
+   continues without saved decisions.
+4. **Check.** It runs `traits check` with a database of its own outside the
+   checkout. That database starts with the restored decisions, or with those of
+   a `traits.sqlite` in the checkout when there is one. Unchanged files and
+   traits reuse their decisions, including violations and dismissals. Anything
+   else goes to the decision model, within the run's allowance.
+5. **Review.** With `confirm: "true"`, OpenCode reads each violation and
+   dismisses the ones it judges false. Its cost is separate from the allowance.
+6. **Save.** The action copies models, assessments and segments into a fresh
+   `traits.sqlite` and uploads it as the artifact when it holds assessments and
+   differs from the restored copy. This happens even when the check reports
+   violations or finishes incomplete.
+7. **Exit.** The step fails when the check reports violations or cannot run. The
+   action restores the workspace configuration, removes the database it created
+   and never commits changes.
+
+## How decisions carry across runs
+
+| Run                                 | Restores        | Pays for                      | Saves            |
+| ----------------------------------- | --------------- | ----------------------------- | ---------------- |
+| First run                           | nothing         | every file and trait          | a first snapshot |
+| Later run, nothing changed          | newest snapshot | nothing                       | nothing          |
+| Later run, some files changed       | newest snapshot | the changed files             | a new snapshot   |
+| Later run, a trait or model changed | newest snapshot | every file the change affects | a new snapshot   |
+
+A decision is reused only for the same file content, the same trait criteria
+(subject, assertion, purpose and body) and the same decision model. Incomplete
+checks and traits with preludes run again every time.
+
+Each snapshot is a whole copy, and a run always restores the newest one whatever
+branch or pull request uploaded it. Older snapshots stay until GitHub's
+[artifact retention](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/remove-workflow-artifacts)
+removes them, 90 days by default. When every snapshot has expired the next run
+starts from nothing.
+
+## Getting to a passing check
+
+A run starts with no dismissals, because the ones made on a developer's machine
+live in that machine's `traits.sqlite`. Findings dismissed locally as false
+positives are therefore reported again in CI. To clear them:
+
+- Fix the violations that are real.
+- Run once with `confirm: "true"` so the reviewer dismisses false positives. The
+  dismissals are saved with the snapshot, and later runs reuse them until the
+  file or the trait's criteria change.
+- Reword or remove a trait that keeps producing false positives.
+
+## Limits
+
+- **Forks.** Runs of forks usually have no secrets and cannot restore, so they
+  start from the checkout.
+- **Privacy.** Anyone who can read the repository's workflow runs can download
+  the snapshot, which contains file paths and dismissal explanations. Set
+  `cache: "false"` to keep them out of artifacts.
+- **Agents.** The runner has no agent unless `confirm` or `agent-model` is set,
+  so traits with preludes cannot run without one of them.
+- **Serialization is opt-in.** The action cannot set `concurrency` for you. A
+  workflow without the block lets overlapping runs drop each other's decisions.

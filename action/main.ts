@@ -62,7 +62,7 @@ const configureAgent = Effect.gen(function* () {
   yield* Effect.addFinalizer(() => fs.writeFileString(TraitsConfig.filename, original).pipe(Effect.orDie))
   yield* fs.writeFileString(TraitsConfig.filename, override)
   const content = yield* JsonString.stringifyUnknownEffect({
-    model: `openrouter/${model === "" ? "openai/gpt-5.4-mini" : model}`,
+    model: `openrouter/${model === "" ? "anthropic/claude-sonnet-5.6" : model}`,
     permission: { "*": "deny", read: "allow", glob: "allow", grep: "allow" }
   })
   return {

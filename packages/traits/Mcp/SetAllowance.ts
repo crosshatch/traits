@@ -13,7 +13,7 @@ export const SetAllowance = Tool.make("setAllowance", {
     "Call without arguments only when the user explicitly asks to resume Traits. If missing prices block spending, this prompts for a choice automatically. When explicitly asked to clear current missing prices once or configure future handling, use configureUnpriced: true to ask for the choice without changing the limit or pause state. For an InputRequired prompt from check or setAllowance, follow its instructions and submit the explicit response using answer with the same requestId. Amounts are in USD. Never infer an amount or retry a decline, cancellation or stale request. When available, refresh the tools and run check.",
   parameters: S.Struct({
     configureUnpriced: S.Literal(true).pipe(S.optionalKey),
-    answer: AllowancePrompts.Answer.pipe(S.optionalKey)
+    answer: AllowancePrompts.AllowanceAnswer.pipe(S.optionalKey)
   }),
   success: S.Struct({ status: AllowancePrompts.AllowanceOutcome }),
   failure: S.Union([AllowanceError, AllowanceChangedError, DatabaseError, FileAccessError]),

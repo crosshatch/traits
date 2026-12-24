@@ -18,6 +18,10 @@ on:
         description: Review violations with OpenCode via OpenRouter (additional cost outside the decision allowance)
         type: boolean
         default: false
+      agent-model:
+        description: OpenRouter model ID for the OpenCode reviewer. Used only when confirm is on.
+        type: string
+        default: anthropic/claude-sonnet-5.6
 
 concurrency:
   group: traits
@@ -40,4 +44,5 @@ jobs:
           allowance: ${{ inputs.allowance }}
           unpriced: ${{ inputs.unpriced }}
           confirm: ${{ inputs.confirm }}
+          agent-model: ${{ inputs.confirm && inputs.agent-model || '' }}
           openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}

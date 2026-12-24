@@ -19,7 +19,7 @@ import * as AllowanceInit from "./Elicitations/AllowanceInit.ts"
 import * as AllowanceTopOff from "./Elicitations/AllowanceTopOff.ts"
 import * as Unpriced from "./Elicitations/Unpriced.ts"
 
-export const Answer = S.Struct({
+export const AllowanceAnswer = S.Struct({
   requestId: S.NonEmptyString,
   unpriced: UnpricedPolicy.annotateKey({
     description:
@@ -76,7 +76,7 @@ export class AllowancePrompts extends Context.Service<
     >
     /** Apply this client's answer to its open question. Fails if the question or the allowance changed since it was asked. */
     readonly submit: (
-      answer: typeof Answer.Type
+      answer: typeof AllowanceAnswer.Type
     ) => Effect.Effect<
       AllowanceOutcome,
       AllowanceChangedError | AllowanceError | DatabaseError,
@@ -240,7 +240,7 @@ export const layer = Effect.gen(function* () {
     : prompts.withPermit(Effect.flatMap(AllowanceStore.status, promptUnpriced)).pipe(withDatabase)
 
   const submit = Effect.fn("AllowancePrompts.submit")(
-    function* ({ requestId, value, unpriced }: typeof Answer.Type) {
+    function* ({ requestId, value, unpriced }: typeof AllowanceAnswer.Type) {
       if (inherited) return AllowanceOutcome.cases.Inherited.make({})
       const { clientId } = yield* McpSchema.McpServerClient
       const asked = yield* Ref.get(open)

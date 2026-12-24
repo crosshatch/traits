@@ -125,13 +125,12 @@ layer(NodeServices.layer)("the GitHub Action's check script", (it) => {
         yield* TempRepo.write({ root: repo, file: "a.ts", content: "uncached\n" })
         const disabled = yield* runCheck(false, { CACHE: "false" })
         assert.deepEqual<unknown>(disabled, { exitCode: 1, requests: 1, reported: "" })
-        const localState = yield* Database.Database.use((db) =>
-          Effect.gen(function* () {
-            const [saved] = yield* db.select().from(T.allowances)
-            const usage = yield* db.$count(T.usage)
-            return [saved?.nanodollars, usage]
-          })
-        ).pipe(Effect.provide(TestDatabase.layerAt(repo)))
+        const localState = yield* Effect.gen(function* () {
+          const db = yield* Database.Database
+          const [saved] = yield* db.select().from(T.allowances)
+          const usage = yield* db.$count(T.usage)
+          return [saved?.nanodollars, usage]
+        }).pipe(Effect.provide(TestDatabase.layerAt(repo)))
         assert.deepEqual(localState, [7_000_000_000, 0])
       }).pipe(TestClock.withLive),
     120_000

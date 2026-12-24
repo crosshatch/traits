@@ -172,6 +172,8 @@ as `.github/workflows/traits.yml`. Replace `<commit-sha>` with the full SHA of a
 Traits revision containing the
 [action](https://github.com/crosshatch/traits/blob/main/action.yml). The action
 installs its own CLI. Your repository does not need a Node project.
+[GitHub Action](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/github-action.md)
+describes each step of a run and how decisions carry across runs.
 
 ```yaml
 name: Traits
@@ -203,9 +205,10 @@ via the step's `env`. Only run with secrets on trusted code, since a project can
 configure agent commands.
 
 Set `confirm: "true"` for read-only OpenCode review of violations via
-OpenRouter. The reviewer defaults to `openai/gpt-5.4-mini`. Set `agent-model` to
-an OpenRouter model ID to override it or enable OpenCode for preludes without
-confirmation. Agent costs are separate from the decision allowance.
+OpenRouter. The reviewer defaults to `anthropic/claude-sonnet-5.6`. Set
+`agent-model` to an OpenRouter model ID to override it or enable OpenCode for
+preludes without confirmation. Agent costs are separate from the decision
+allowance.
 
 ### Reusing decisions
 
