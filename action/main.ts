@@ -57,7 +57,7 @@ const configureAgent = Effect.gen(function* () {
   const settings = yield* pipe(original, JsonString.decode(S.JsonObject))
   const override = yield* JsonString.stringifyUnknownEffect({
     ...settings,
-    agent: { command: "opencode", args: ["run", "--standalone", "--agent", "plan"], timeout: "5 minutes" }
+    agent: { command: "opencode", args: ["run", "--standalone", "--agent", "plan"], timeout: "15 minutes" }
   })
   yield* Effect.addFinalizer(() => fs.writeFileString(TraitsConfig.filename, original).pipe(Effect.orDie))
   yield* fs.writeFileString(TraitsConfig.filename, override)
@@ -123,7 +123,7 @@ Effect.gen(function* () {
       env: { ...env, TRAITS_DATABASE_DIR: directory },
       stdin: "inherit",
       stdout: "inherit",
-      stderr: "inherit"
+      stderr: 1
     })
   )
   // Even a run that reports violations or stops early can produce reusable decisions.

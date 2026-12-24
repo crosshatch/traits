@@ -55,11 +55,11 @@ layer(NodeServices.layer)("the GitHub Action's check script", (it) => {
               }
             })
           )
-          const [exitCode, stderr] = yield* Effect.all(
+          const [exitCode, stdout] = yield* Effect.all(
             [
               handle.exitCode,
-              handle.stderr.pipe(Stream.decodeText, Stream.mkString),
-              handle.stdout.pipe(Stream.runDrain)
+              handle.stdout.pipe(Stream.decodeText, Stream.mkString),
+              handle.stderr.pipe(Stream.runDrain)
             ],
             { concurrency: "unbounded" }
           )
@@ -72,7 +72,7 @@ layer(NodeServices.layer)("the GitHub Action's check script", (it) => {
           const reported = yield* fs.readFileString(output)
           return {
             exitCode,
-            requests: Array.filter(String.split(stderr, "\n"), String.includes(OfflineProvider.marker)).length,
+            requests: Array.filter(String.split(stdout, "\n"), String.includes(OfflineProvider.marker)).length,
             reported
           }
         }, Effect.scoped)
