@@ -49,17 +49,14 @@ export const dismissalsFromReply = Effect.fn("Review.dismissalsFromReply")(
       const { label, probabilities } = outcome.success
       if (label === "none" || (probabilities[label] ?? 0) <= 0.5) continue
       const reason = candidates[label]
+      // Later IDs may be cross-references in the explanation.
+      const target = reason === undefined ? undefined : /#\d+\b/u.exec(reason)?.[0]
+      if (target !== undefined && target !== `#${id}`) continue
       if (reason === undefined || used.has(label))
         return yield* DismissalExtractionError.make({
           reason: DismissalExtractionErrorReason.cases.AmbiguousEvidence.make({})
         })
       used.add(label)
-      // Later IDs may be cross-references in the explanation.
-      const target = /#\d+\b/u.exec(reason)?.[0]
-      if (target !== undefined && target !== `#${id}`)
-        return yield* DismissalExtractionError.make({
-          reason: DismissalExtractionErrorReason.cases.ConflictingIds.make({})
-        })
       dismissals.push({
         dismissal: pinDismissal(finding, reason),
         findingId: id

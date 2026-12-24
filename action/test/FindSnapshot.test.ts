@@ -75,14 +75,15 @@ const find = Effect.fnUntraced(function* (status: number, artifacts: ReadonlyArr
 }, Effect.scoped)
 
 layer(NodeServices.layer)("the GitHub Action's snapshot lookup", (it) => {
-  it.effect("reports the run of the first listed snapshot the repository itself uploaded", () =>
+  it.effect("reports the run of the newest snapshot the repository itself uploaded, wherever it is listed", () =>
     Effect.gen(function* () {
       const found = yield* find(200, [
         { expired: false, created_at: "2026-01-06T00:00:00Z", workflow_run: null },
         artifact({ id: 50, created_at: "2026-01-05T00:00:00Z", expired: true }),
         artifact({ id: 40, created_at: "2026-01-04T00:00:00Z", fork: true }),
+        artifact({ id: 20, created_at: "2026-01-02T00:00:00Z" }),
         artifact({ id: 30, created_at: "2026-01-03T00:00:00Z" }),
-        artifact({ id: 20, created_at: "2026-01-02T00:00:00Z" })
+        artifact({ id: 10, created_at: "2026-01-01T00:00:00Z" })
       ])
       assert.deepStrictEqual(found, { exitCode: 0, warning: "", output: "run-id=30\n" })
     })

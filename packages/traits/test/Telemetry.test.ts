@@ -98,7 +98,7 @@ layer(services)("Telemetry", (it) => {
 
       const failures = Effect.gen(function* () {
         yield* DismissalExtractionError.make({
-          reason: DismissalExtractionErrorReason.cases.ConflictingIds.make({})
+          reason: DismissalExtractionErrorReason.cases.AmbiguousEvidence.make({})
         }).pipe(Effect.withSpan("Extract"), Effect.ignore)
         yield* AgentError.make({
           reason: AgentErrorReason.cases.NonZeroExit.make({ exitCode: 1, diagnostics: "private diagnostics" })

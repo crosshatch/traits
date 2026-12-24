@@ -6,8 +6,7 @@ export const DismissalExtractionErrorReason = S.TaggedUnion({
   ReplyTooLarge: {},
   NoEvidence: {},
   InvalidResponse: {},
-  AmbiguousEvidence: {},
-  ConflictingIds: {}
+  AmbiguousEvidence: {}
 })
 
 export class DismissalExtractionError extends S.TaggedError<DismissalExtractionError>()("DismissalExtractionError", {
@@ -25,8 +24,7 @@ export class DismissalExtractionError extends S.TaggedError<DismissalExtractionE
         ReplyTooLarge: () => "Agent reply exceeds the dismissal extraction limit.",
         NoEvidence: () => "No usable lines in the agent reply.",
         InvalidResponse: () => "Invalid dismissal extraction response.",
-        AmbiguousEvidence: () => "Ambiguous dismissal evidence.",
-        ConflictingIds: () => "Conflicting finding IDs in dismissal evidence."
+        AmbiguousEvidence: () => "Ambiguous dismissal evidence."
       })
     )
   }

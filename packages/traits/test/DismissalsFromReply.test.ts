@@ -158,8 +158,8 @@ describe("dismissal extraction", () => {
       const reason = "#1 False positive. As with #2 and #3, the instruction to leave open connections is intentional."
       const accepted = yield* review(reason)
       assert.strictEqual(accepted[0]?.dismissal.value.reason, reason)
-      const error = yield* Effect.flip(review("#2 False positive. Same reason as #1."))
-      assert.deepInclude(error, { reason: Review.DismissalExtractionErrorReason.cases.ConflictingIds.make({}) })
+      const mismatched = yield* review("#2 False positive. Same reason as #1.")
+      assert.isEmpty(mismatched)
       label = "none"
       for (const reply of [
         "#1: This one stays open. The literal may be decoder input.",

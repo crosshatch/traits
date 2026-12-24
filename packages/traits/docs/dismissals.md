@@ -181,7 +181,9 @@ The agent should start each dismissal with its finding ID and a false-positive
 verdict, followed by concrete evidence on the same line (at most 2,000
 characters). A reference to a related finding in the explanation does not change
 the target. Give each verdict its own line. For example,
-`#2 is a false positive because this literal is encoded test input.`
+`#2 is a false positive because this literal is encoded test input.` A finding
+stays open when the line chosen for it starts with another finding's ID. The
+other dismissals still apply.
 
 A dismissal applies only to the file version the agent reviewed. Editing any
 part of a file invalidates proposals for that file, even if the excerpt stays

@@ -384,7 +384,7 @@ describe("check --after", () => {
         ["confirm", "bad", 0, dismissal],
         ["confirm", "bad", 1, "Genuine violation."],
         ["confirm", "bad", 2, "malformed"],
-        ["confirm", "bad", 2, conflicting],
+        ["confirm", "bad", 1, conflicting],
         ["confirm", "bad", 2, ""]
       ] as const) {
         const config = yield* JsonString.stringifyUnknownEffect({
@@ -548,10 +548,6 @@ describe("check --after", () => {
         }
         assert.notInclude(Array.join(output, "\n"), "Encoded value")
         assert.strictEqual(result, expected)
-        if (evidence === conflicting) {
-          assert.lengthOf(Array.filter(messages, String.includes("Conflicting finding IDs in dismissal evidence.")), 1)
-          assert.isFalse(Array.some(messages, String.includes("could not be completed.")))
-        }
         if (mode === "fix" && evidence === "malformed") {
           assert.isTrue(Array.some(messages, String.includes("Fixed: 0.")))
         }

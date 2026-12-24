@@ -7,7 +7,9 @@ purpose: Fetching records the code throws away wastes requests, bandwidth and ra
 ---
 
 ```diff
--const artifacts = yield* listArtifactsForRepo.items({ owner, repo, name, per_page: 100 }).pipe(Stream.filter(trusted), Stream.runCollect)
--const newest = Array.last(Array.sortWith(artifacts, ({ created_at }) => created_at ?? "", Order.String))
-+const newest = yield* listArtifactsForRepo.items({ owner, repo, name, per_page: 1 }).pipe(Stream.filter(trusted), Stream.runHead)
+-const runs = yield* listRuns.items({ owner, repo, per_page: 100 }).pipe(Stream.runCollect)
+-const latest = Array.findFirst(runs, ({ status }) => status === "completed")
++const latest = yield* listRuns.items({ owner, repo, status: "completed", per_page: 1 }).pipe(Stream.runHead)
 ```
+
+Not a violation: reading every record because the answer depends on all of them and the endpoint offers no parameter for it, such as finding the newest item in a list the API returns in no dependable order.
