@@ -36,19 +36,32 @@ interface ProcessResult {
   readonly exitCode: ChildProcessSpawner.ExitCode
 }
 
-/** Drain both pipes concurrently, keeping the last 4096 characters of stderr. Mark sensitive arguments with Redacted.make. */
+/** Drain both pipes concurrently, keeping the last 4096 characters of stderr and passing each of its lines to onStderrLine as it arrives. Mark sensitive arguments with Redacted.make. */
 export const run = Effect.fnUntraced(function* (
   command: ChildProcess.StandardCommand,
-  { onSpawn }: { readonly onSpawn?: Effect.Effect<void> } = {}
+  {
+    onSpawn,
+    onStderrLine
+  }: {
+    readonly onSpawn?: Effect.Effect<void>
+    readonly onStderrLine?: ((line: string) => Effect.Effect<void>) | undefined
+  } = {}
 ) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const handle = yield* spawner.spawn(command)
   if (onSpawn !== undefined) yield* onSpawn
+  const diagnostics = handle.stderr.pipe(Stream.decodeText)
   const output = yield* Effect.all(
     {
       stdout: handle.stdout.pipe(Stream.decodeText, Stream.mkString),
-      stderr: handle.stderr.pipe(
-        Stream.decodeText,
+      stderr: (onStderrLine === undefined
+        ? diagnostics
+        : diagnostics.pipe(
+            Stream.splitLines,
+            Stream.tap(onStderrLine),
+            Stream.map((line) => `${line}\n`)
+          )
+      ).pipe(
         Stream.runFold(
           () => "",
           (tail, chunk) => String.takeRight(tail + chunk, 4096)

@@ -172,10 +172,25 @@ remaining findings.
 
 Traits shows a spinner and elapsed time on stderr during review and refinement.
 The timer measures how long the agent has been running. CI, redirected stderr
-and `--verbose` use separate start and finish lines. Use `--verbose` to see the
-review and refinement agents’ stderr live. Otherwise a nonzero exit shows the
-last 4,096 characters of diagnostics. Redirecting Traits’ stdout saves the
-report without those messages.
+and `--verbose` use separate start and finish lines.
+
+While a review, fix or refinement agent runs, Traits prints each line the agent
+writes to its stderr, as it arrives. Each line starts with `│` so that it reads
+apart from Traits’ own messages:
+
+```text
+Agent (opencode) started
+│ → Read packages/traits/Review/Findings.ts
+│ → Grep "Effect.fn"
+Agent finished
+```
+
+Traits removes color codes and blank lines and changes nothing else. What
+appears depends on the agent: OpenCode writes its tool calls to stderr, and a
+custom command shows whatever it logs there. Prelude agents run in the
+background during the check and stay silent unless one exits nonzero, when
+Traits shows the last 4,096 characters of its diagnostics. Redirecting Traits’
+stdout saves the report without any of these messages.
 
 The agent should start each dismissal with its finding ID and a false-positive
 verdict, followed by concrete evidence on the same line (at most 2,000

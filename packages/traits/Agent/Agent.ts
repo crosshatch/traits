@@ -55,7 +55,8 @@ export const layer = Layer.effect(
         if (config === undefined || extra === undefined) {
           return yield* AgentError.make({ reason: AgentErrorReason.cases.NotConfigured.make({ permission }) })
         }
-        const command = yield* AgentCommand.make({
+        const onStderrLine = yield* AgentCommand.AgentLog
+        const command = AgentCommand.make({
           command: config.command,
           args: [...config.args, ...extra],
           root,
@@ -63,6 +64,7 @@ export const layer = Layer.effect(
           prompt
         })
         const task = ProcessUtil.run(command, {
+          onStderrLine,
           onSpawn: Ref.set(spawned, true).pipe(
             Effect.andThen(Effect.annotateCurrentSpan(TelemetryConstants.TraitsAgentSpawned, true))
           )

@@ -1,7 +1,9 @@
+import { stripVTControlCharacters } from "node:util"
+
 import { Array, Clock, Effect, Exit, String } from "effect"
 import { CliOutput } from "effect/cli"
 
-import { Agent, AgentStderr } from "../Agent/index.ts"
+import { Agent, AgentLog } from "../Agent/index.ts"
 import { type Check, CheckProgress } from "../Check/index.ts"
 import * as Segment from "../Segmentation/Segment.ts"
 import * as Format from "../util/Format.ts"
@@ -56,7 +58,12 @@ const track = Effect.fn("Progress.track")(function* <A, E, R>({
   return yield* Effect.gen(function* () {
     yield* draw
     yield* Effect.sleep("100 millis").pipe(Effect.andThen(draw), Effect.forever, Effect.forkScoped)
-    return yield* task
+    return yield* task.pipe(
+      Effect.provideService(
+        Display.clearProgress,
+        Effect.sync(() => process.stderr.write(clear))
+      )
+    )
   }).pipe(
     Effect.scoped,
     Effect.onExit((exit) =>
@@ -74,7 +81,13 @@ const track = Effect.fn("Progress.track")(function* <A, E, R>({
   )
 })
 
-/** Background checks share the terminal and always capture stderr. */
+/** Mark the agent's own stderr lines so they read apart from Traits' messages. */
+const agentLog = (line: string) => {
+  const text = String.trimEnd(stripVTControlCharacters(line))
+  return String.isEmpty(String.trim(text)) ? Effect.void : Display.diagnostic(Display.styleStderr("dim", `│ ${text}`))
+}
+
+/** Background checks share the terminal, so only a foreground agent shows its stderr. */
 const trackAgent = (mode: "background" | "inline" | "verbose") =>
   Effect.updateService(Agent, (agent) => ({
     ...agent,
@@ -83,9 +96,9 @@ const trackAgent = (mode: "background" | "inline" | "verbose") =>
       const task = agent.run(request)
       if (name === undefined) return task
       return track({ task, name, inline: mode === "inline" }).pipe(
-        Effect.provideService(AgentStderr, mode === "verbose" ? "inherit" : "pipe"),
+        Effect.provideService(AgentLog, mode === "background" ? undefined : agentLog),
         Effect.tapErrorTag("AgentError", ({ reason }) =>
-          reason._tag === "NonZeroExit" && reason.diagnostics.length > 0
+          mode === "background" && reason._tag === "NonZeroExit" && reason.diagnostics.length > 0
             ? Display.diagnostic(reason.diagnostics)
             : Effect.void
         )

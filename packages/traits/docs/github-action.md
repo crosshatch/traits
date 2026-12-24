@@ -85,10 +85,8 @@ The `state-restored` output is `true` when the run restored saved decisions.
    a `traits.sqlite` in the checkout when there is one. Unchanged files and
    traits reuse their decisions, including violations and dismissals. Anything
    else goes to the decision model, within the run's allowance.
-5. **Review.** With `confirm: "true"`, OpenCode reads each violation and
-   dismisses the ones it judges false. Its summary is printed in the log, so you
-   can see why a violation was kept. The review stops after 15 minutes. Its cost
-   is separate from the allowance.
+5. **Review.** With `confirm: "true"`, [the reviewer](#the-reviewer) reads each
+   violation and dismisses the ones it judges false.
 6. **Save.** The action copies models, assessments and segments into a fresh
    `traits.sqlite` and uploads it as the artifact when it holds assessments and
    differs from the restored copy. This happens even when the check reports
@@ -115,6 +113,61 @@ branch or pull request uploaded it. Older snapshots stay until GitHub's
 [artifact retention](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/remove-workflow-artifacts)
 removes them, 90 days by default. When every snapshot has expired the next run
 starts from nothing.
+
+## The reviewer
+
+The decision model flags more than it should, so a check can report violations
+that are not real. The reviewer is an agent that reads the source and decides
+which reported violations are false positives. It is off unless you set
+`confirm: "true"`.
+
+### What it does
+
+1. The action installs OpenCode on the runner and points it at OpenRouter with
+   your `openrouter-api-key`. The model is `agent-model`, or
+   `anthropic/claude-sonnet-5.6` when that is unset.
+2. After the check, every dismissible violation goes to the reviewer in one
+   prompt, with the trait's guidance and the location of each finding.
+3. The reviewer runs read-only. It opens the cited files and traits, then writes
+   a summary with one line for each finding: a false positive with its evidence,
+   a fix it thinks is needed, or a case it is unsure about.
+4. Traits prints that summary in the log and passes it to the decision model,
+   which picks out the line that dismisses each finding. A finding is dismissed
+   only when its line starts with that finding's ID, gives a false-positive
+   verdict and states concrete evidence. Anything else stays a violation.
+5. The dismissals are saved in the snapshot with the reviewer's evidence.
+
+### What to expect
+
+- **Time.** One review of about 60 violations takes around five minutes. The
+  action stops the reviewer after 15 minutes, and the run then fails with no
+  dismissals saved.
+- **Cost.** The reviewer's model usage is billed to your OpenRouter key and is
+  not counted against `allowance`. Picking out the dismissals is, and costs a
+  few cents.
+- **The log.** Between `Agent (opencode) started` and `Agent finished`, each
+  line starting with `│` is the reviewer's own output, such as the files it
+  reads and the searches it runs. The summary follows, then the report with
+  dismissed findings marked, and a line such as
+  `Reported: 57 · Dismissed: 43 · Remaining: 14`.
+- **Later runs.** A dismissal holds until its file or its trait's criteria
+  change. Only dismissals are saved, so the reviewer sees every violation it
+  kept again on the next confirm run, along with new ones.
+- **Consistency.** The reviewer can judge the same finding differently from one
+  run to the next. A finding it keeps today may be dismissed on a later run, and
+  once dismissed it stays dismissed.
+- **Exit status.** The step still fails while any violation remains after the
+  review.
+
+### When it keeps a violation
+
+Read its reason in the summary, then do one of these:
+
+- Fix the code when the reason is right.
+- Reword the trait when the reason shows the trait is unclear. Changing a
+  trait's criteria makes the reviewer look again at everything dismissed under
+  it.
+- Run again with `confirm: "true"` when the reason is wrong.
 
 ## Getting to a passing check
 

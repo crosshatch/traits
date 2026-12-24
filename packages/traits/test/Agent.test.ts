@@ -50,22 +50,22 @@ const run = Effect.fnUntraced(function* (agent: unknown, progress?: boolean) {
 })
 
 describe("agent process", () => {
-  it.effect("inherits stderr only for the verbose foreground agent", () =>
+  it.effect("forwards stderr lines only for a foreground agent", () =>
     Effect.gen(function* () {
       const read = Agent.Agent.use((service) => service.run({ permission: "read", prompt }))
       const normal = yield* read.pipe(Progress.withAgentProgress, Effect.provideService(Verbose, false))
       const verbose = yield* read.pipe(Progress.withAgentProgress, Effect.provideService(Verbose, true))
       const background = yield* read.pipe(Progress.checks, Effect.provideService(Verbose, true))
       const plain = yield* read
-      assert.strictEqual(normal, "pipe")
-      assert.strictEqual(verbose, "inherit")
-      assert.strictEqual(background, "pipe")
-      assert.strictEqual(plain, "pipe")
+      assert.strictEqual(normal, "forwarded")
+      assert.strictEqual(verbose, "forwarded")
+      assert.strictEqual(background, "silent")
+      assert.strictEqual(plain, "silent")
     }).pipe(
       Effect.provideService(Agent.Agent, {
         displayName: () => "test",
         wasSpawned: Effect.succeed(false),
-        run: () => Effect.service(Agent.AgentStderr)
+        run: () => Agent.AgentLog.pipe(Effect.map((log) => (log === undefined ? "silent" : "forwarded")))
       })
     )
   )
@@ -121,6 +121,28 @@ describe("agent process", () => {
       assert.isEmpty(messages)
       assert.strictEqual(result._tag, "Success")
       if (result._tag === "Success") assert.strictEqual(result.success, `root read ${prompt}`)
+    })
+  )
+
+  it.effect("marks a foreground agent's stderr lines and drops blank ones", () =>
+    Effect.gen(function* () {
+      const messages: Array<string> = []
+      const reply = yield* Agent.Agent.use((service) => service.run({ permission: "read", prompt })).pipe(
+        Progress.withAgentProgress,
+        Effect.provideService(Verbose, false),
+        Effect.provide(
+          agentLayer({
+            command: process.execPath,
+            args: ["-e", "console.error('\\u001B[2m→ Read note.txt\\u001B[0m\\n\\n  nested'); console.log('reply')"]
+          })
+        ),
+        Effect.provideService(Console.Console, {
+          ...console,
+          error: (line: string) => messages.push(String.trimStart(stripVTControlCharacters(line)))
+        })
+      )
+      assert.strictEqual(reply, "reply")
+      assert.deepStrictEqual(Array.filter(messages, String.startsWith("│")), ["│ → Read note.txt", "│   nested"])
     })
   )
 

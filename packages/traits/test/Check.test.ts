@@ -51,7 +51,7 @@ import * as TestDatabase from "./TestDatabase.ts"
 import * as TestScores from "./TestScores.ts"
 import * as TestTrait from "./TestTrait.ts"
 
-const digest = String.repeat("a", 64)
+const digest = Digest.Digest.make(String.repeat("a", 64))
 
 /** Validate the way the state and report are decoded, where an unknown key is an error. */
 const accepts = (schema: Parameters<typeof S.decodeUnknownExit>[0]) => {
@@ -605,7 +605,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         },
         S.decodeEffect(Check.CheckResult)
       )
-      const changed = String.repeat("b", 64)
+      const changed = Digest.Digest.make(String.repeat("b", 64))
       const state = yield* Layer.build(TestDatabase.temporary)
       for (const [fileDigest, criteriaDigest, model] of [
         [changed, digest, "openai/example"],

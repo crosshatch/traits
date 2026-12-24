@@ -1,13 +1,15 @@
-import { Array, Context, Effect, Redacted, Stream } from "effect"
+import { Array, Context, type Effect, Redacted, Stream } from "effect"
 import { ChildProcess } from "effect/process"
 
 import * as TraitsSession from "../TraitsSession.ts"
 
-export class AgentStderr extends Context.Reference<"pipe" | "inherit">("traits/Agent/AgentCommand/AgentStderr", {
-  defaultValue: () => "pipe"
-}) {}
+/** Receives each line the agent writes to stderr while it runs. Nothing is forwarded when undefined. */
+export class AgentLog extends Context.Reference<((line: string) => Effect.Effect<void>) | undefined>(
+  "traits/Agent/AgentCommand/AgentLog",
+  { defaultValue: () => undefined }
+) {}
 
-export const make = Effect.fnUntraced(function* ({
+export const make = ({
   command,
   args,
   root,
@@ -19,9 +21,8 @@ export const make = Effect.fnUntraced(function* ({
   readonly root: string
   readonly sessionId: string
   readonly prompt: string
-}) {
-  const stderr = yield* AgentStderr
-  return ChildProcess.make(
+}) =>
+  ChildProcess.make(
     command,
     Array.map(args, (arg) => (arg === "{prompt}" ? Redacted.make(prompt) : arg)),
     {
@@ -29,10 +30,9 @@ export const make = Effect.fnUntraced(function* ({
       extendEnv: true,
       env: { [TraitsSession.envKey]: sessionId },
       stdout: "pipe",
-      stderr,
+      stderr: "pipe",
       stdin: Array.contains(args, "{prompt}") ? "ignore" : Stream.make(new TextEncoder().encode(prompt)),
       // On timeout or cancellation, give the agent time to exit after SIGTERM before sending SIGKILL.
       forceKillAfter: "2 seconds"
     }
   )
-})
