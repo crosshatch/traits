@@ -81,6 +81,7 @@ Effect.gen(function* () {
   const allowance = yield* Config.String("ALLOWANCE")
   const unpriced = yield* Config.String("UNPRICED").pipe(Config.withDefault("block"))
   const review = yield* Config.Boolean("REVIEW")
+  const baseline = yield* Config.Boolean("BASELINE").pipe(Config.withDefault(false))
   const agent = yield* Config.String("AGENT").pipe(Config.withDefault(""))
   const cache = yield* Config.Boolean("CACHE")
   const restored = yield* Config.Boolean("RESTORED")
@@ -105,8 +106,8 @@ Effect.gen(function* () {
   yield* Local.copyAssessments(path.resolve()).pipe(Effect.provide(Local.LocalDatabase.layerAt(directory)))
   if (agent !== "") yield* overrideAgent(agent)
   const cli = yield* path.fromFileUrl(new URL(import.meta.resolve("traits/Cli/main.ts")))
-  const args = [cli, "check", "--allowance", allowance, "--unpriced", unpriced]
-  if (review) args.push("--review")
+  const args = baseline ? [cli, "baseline"] : [cli, "check", "--allowance", allowance, "--unpriced", unpriced]
+  if (review && !baseline) args.push("--review")
   const status = yield* spawner.exitCode(
     ChildProcess.make(process.execPath, args, {
       extendEnv: true,

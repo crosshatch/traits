@@ -37,10 +37,9 @@ layer(NodeServices.layer)("copyAssessments", (it) => {
         shared
       ]
       yield* TestDatabase.seed(remote).pipe(Effect.provide(TestDatabase.layerAt(theirs)))
-      const local = [
-        saved({ path: "local.ts", model: "openai/gpt", probability: 0.1 }),
-        saved({ path: "shared.ts", model: "openai/gpt", probability: 0.2 })
-      ]
+      const own = saved({ path: "local.ts", model: "openai/gpt", probability: 0.1 })
+      const held = saved({ path: "shared.ts", model: "openai/gpt", probability: 0.2 })
+      const local = [own, held]
       yield* Effect.gen(function* () {
         yield* TestDatabase.seed(local)
         const added = yield* copyAssessments(theirs)
@@ -51,6 +50,11 @@ layer(NodeServices.layer)("copyAssessments", (it) => {
         assert.strictEqual(again, 0)
         const unchanged = yield* TestDatabase.assessments
         assert.deepEqual(unchanged, merged)
+        yield* TestDatabase.seed([{ ...shared, baselined: true }]).pipe(Effect.provide(TestDatabase.layerAt(theirs)))
+        const repeated = yield* copyAssessments(theirs)
+        assert.strictEqual(repeated, 0)
+        const marked = yield* TestDatabase.assessments
+        assert.sameDeepMembers(marked, [own, { ...held, baselined: true }, remote[0], remote[1]])
       }).pipe(Effect.provide(TestDatabase.layerAt(ours)))
     })
   )

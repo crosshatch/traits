@@ -17,6 +17,12 @@ inputs:
   review:
     description: Ask the agent to review deviations for false positives. The agent runs read-only.
     default: "false"
+  baseline:
+    description:
+      Take the codebase as it stands as the baseline, which passes every trait without assessing it, in place of
+      checking. Run once with this to start using Traits in a codebase you trust. Needs cache, which carries the
+      baseline to later runs.
+    default: "false"
   agent:
     description:
       The agent preset for this run, such as opencode, in place of the agent setting in traits.json. Install the agent
@@ -79,6 +85,7 @@ runs:
         ALLOWANCE: ${{ inputs.allowance }}
         UNPRICED: ${{ inputs.unpriced }}
         REVIEW: ${{ inputs.review }}
+        BASELINE: ${{ inputs.baseline }}
         AGENT: ${{ inputs.agent }}
         AGENT_ARGS: ${{ inputs.agent-args }}
         AGENT_TIMEOUT: ${{ inputs.agent-timeout }}

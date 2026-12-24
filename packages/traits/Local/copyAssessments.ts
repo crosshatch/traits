@@ -1,10 +1,11 @@
-import { Array, Context, Effect, FileSystem, Layer, Option, Path, Stream, Struct } from "effect"
+import { and, eq } from "drizzle-orm"
+import { Array, Context, Effect, FileSystem, Layer, Option, Path, Stream } from "effect"
 
 import * as Database from "../Database/index.ts"
 import { T } from "../Tables/index.ts"
 import * as LocalDatabase from "./LocalDatabase.ts"
 
-/** Merge the saved assessments of the database in another directory into the current one and give how many were added. Rows are matched by what they describe, never by ID, and an assessment the current database already holds is kept as it is. */
+/** Merge the saved assessments of the database in another directory into the current one and give how many were added. Rows are matched by what they describe, never by ID, and an assessment the current database already holds is kept as it is, apart from joining the baseline when it is in the other database's. */
 export const copyAssessments = Effect.fn("Local.copyAssessments")(function* (directory: string) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
@@ -22,34 +23,48 @@ export const copyAssessments = Effect.fn("Local.copyAssessments")(function* (dir
         where: { id: { gt: after } },
         orderBy: { id: "asc" },
         limit: 500,
-        with: { by: true, segments: { orderBy: { id: "asc" } } }
+        with: { by: { columns: { id: false } }, segments: { columns: { id: false }, orderBy: { id: "asc" } } }
       })
       .pipe(Effect.map((rows) => [[rows], Option.map(Array.last(rows), ({ id }) => id)] as const))
   ).pipe(
     Stream.runForEach(
       Effect.fnUntraced(function* (rows) {
-        for (const { by, segments, ...row } of rows) {
-          if (!models.has(by.id)) {
+        for (const { id: _, by, segments, ...row } of rows) {
+          if (!models.has(row.model)) {
             const [model] = yield* db
               .insert(T.models)
-              .values(Struct.omit(by, ["id"]))
-              .onConflictDoUpdate({ target: [T.models.provider, T.models.model], set: Struct.pick(by, ["model"]) })
+              .values(by)
+              .onConflictDoUpdate({ target: [T.models.provider, T.models.model], set: by })
               .returning({ id: T.models.id })
-            if (model !== undefined) models.set(by.id, model.id)
+            if (model !== undefined) models.set(row.model, model.id)
           }
-          const model = models.get(by.id)
+          const model = models.get(row.model)
           if (model === undefined) continue
           const [saved] = yield* db
             .insert(T.assessments)
-            .values({ ...Struct.omit(row, ["id"]), model })
+            .values({ ...row, model })
             .onConflictDoNothing()
             .returning({ id: T.assessments.id })
-          if (saved === undefined) continue
+          if (saved === undefined) {
+            if (row.baselined) {
+              yield* db
+                .update(T.assessments)
+                .set({ baselined: true })
+                .where(
+                  and(
+                    eq(T.assessments.path, row.path),
+                    eq(T.assessments.traitPath, row.traitPath),
+                    eq(T.assessments.model, model),
+                    eq(T.assessments.fileDigest, row.fileDigest),
+                    eq(T.assessments.criteriaDigest, row.criteriaDigest)
+                  )
+                )
+            }
+            continue
+          }
           added++
           for (const chunk of Array.chunksOf(segments, 500)) {
-            yield* db
-              .insert(T.segments)
-              .values(Array.map(chunk, (segment) => ({ ...Struct.omit(segment, ["id"]), assessment: saved.id })))
+            yield* db.insert(T.segments).values(Array.map(chunk, (segment) => ({ ...segment, assessment: saved.id })))
           }
         }
       })

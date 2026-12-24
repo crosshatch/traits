@@ -910,6 +910,80 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
     })
   )
 
+  it.effect("passes every current pair in the baseline without asking the model until the file changes", () =>
+    Effect.gen(function* () {
+      const decode = S.decodeEffect(Trait.Trait)
+      const open = yield* decode({ name: "open", purpose: "Example", assertion: "Check this." })
+      const dynamic = yield* decode({
+        name: "dynamic",
+        purpose: "Example",
+        assertion: "Check this.",
+        path: "b.ts",
+        prelude: "Find callers."
+      })
+      const filtered = yield* decode({
+        name: "filtered",
+        purpose: "Example",
+        assertion: "Check this.",
+        content: "target"
+      })
+      const inputs = yield* pipe(
+        [
+          { path: "a.ts", content: "target" },
+          { path: "b.ts", content: "other" }
+        ],
+        S.decodeEffect(S.Array(Input))
+      )
+      const config = yield* pipe(
+        {
+          models: { decision: "openai/example" },
+          include: Array.map(inputs, ({ path }) => path)
+        },
+        S.decodeEffect(TraitsConfig.TraitsConfig)
+      )
+      const root = yield* TempRepo.make({})
+      yield* TestTrait.write({ root, traits: [open, dynamic, filtered], inputs })
+      const unavailable = AiError.make({ module: "Test", method: "decide", reason: AiError.UnknownError.make({}) })
+      const state = yield* Layer.build(TempAllowance.layer(Money.Usd.make(10)))
+      const provide = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+        effect.pipe(
+          Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
+          Effect.provideService(GitRoot, { root, main: undefined }),
+          Effect.provide(state)
+        )
+      const check = Check.check.pipe(
+        Effect.provideService(Agent, TestAgent.unexpected),
+        Effect.provide([
+          DefaultSegmenter.layer,
+          Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({ decide: () => unavailable }))
+        ]),
+        provide
+      )
+      const added = yield* provide(Check.baseline)
+      assert.strictEqual(added, 4)
+      const again = yield* provide(Check.baseline)
+      assert.strictEqual(again, 0)
+      const byBaseline = Check.TraitResult.cases.Excluded.make({ by: "baseline" })
+      const passed = yield* check
+      assert.deepEqual<unknown>(passed.files["a.ts"]?.traits, {
+        "traits/open.md": byBaseline,
+        "traits/dynamic.md": Check.TraitResult.cases.Excluded.make({ by: "path" }),
+        "traits/filtered.md": byBaseline
+      })
+      assert.deepEqual<unknown>(passed.files["b.ts"]?.traits, {
+        "traits/open.md": byBaseline,
+        "traits/dynamic.md": byBaseline,
+        "traits/filtered.md": Check.TraitResult.cases.Excluded.make({ by: "content" })
+      })
+      const report = yield* Report.make(passed).pipe(Effect.provide(Report.FindingIdGenerator.layer))
+      assert.isUndefined(report)
+      yield* TempRepo.write({ root, file: "a.ts", content: "target changed" })
+      const edited = yield* check
+      assert.strictEqual(edited.files["a.ts"]?.traits["traits/open.md"]?._tag, "Incomplete")
+      assert.deepEqual<unknown>(edited.files["b.ts"]?.traits["traits/open.md"], byBaseline)
+    })
+  )
+
   it.effect("keeps what finished before a run was interrupted", () =>
     Effect.gen(function* () {
       const open = yield* pipe(

@@ -7,8 +7,8 @@ import type { SegmentResult } from "./SegmentResult.ts"
 /** The outcome of checking one trait against one file. */
 export type TraitResult = typeof TraitResult.Type
 export const TraitResult = S.TaggedUnion({
-  /** A filter miss: the trait's path or content patterns rule the file out, which counts as a pass. */
-  Excluded: { by: S.Literals(["path", "content"]) },
+  /** The trait's path or content patterns rule the file out, or this version of the file is in the baseline. Either counts as a pass. */
+  Excluded: { by: S.Literals(["path", "content", "baseline"]) },
   /** Every segment was assessed. */
   Assessed: { assessment: Assessment },
   /** The assessment could not finish. Segments assessed before it stopped keep their findings. */

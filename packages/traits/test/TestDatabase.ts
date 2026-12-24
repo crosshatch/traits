@@ -20,11 +20,14 @@ export const temporary = FileSystem.FileSystem.use((fs) => fs.makeTempDirectoryS
 )
 
 /** A saved assessment with its segments, written the way the assessment schema encodes them. */
-export type SavedAssessment = Omit<T.assessments["$inferInsert"], "id" | "complete" | "model"> & {
+export type SavedAssessment = Omit<T.assessments["$inferInsert"], "id" | "complete" | "baselined" | "model"> & {
   /** Written as provider/model. */
   readonly model: string
   /** Present, and false, only when some segments of the file are still to be saved. */
   readonly complete?: false
+  /** Present, and true, only when the assessment is in the baseline. */
+  readonly baselined?: true
+  /** The saved segments in the order they are read, which is empty when nothing was assessed. */
   readonly assessment: { readonly segments: ReadonlyArray<typeof SegmentAssessment.Encoded> }
 }
 
@@ -38,7 +41,7 @@ export const assessments = Database.use((db) =>
     .pipe(
       Effect.flatMap(
         Effect.forEach(
-          Effect.fnUntraced(function* ({ segments, complete, by, ...row }) {
+          Effect.fnUntraced(function* ({ segments, complete, baselined, by, ...row }) {
             const model: string = yield* pipe(by, S.encodeEffect(DecisionModelFromString))
             const encoded = yield* pipe(
               Array.map(segments, SegmentRow.toAssessment),
@@ -48,6 +51,7 @@ export const assessments = Database.use((db) =>
               ...row,
               model,
               ...(!complete && { complete }),
+              ...(baselined && { baselined }),
               assessment: { segments: encoded }
             } satisfies SavedAssessment
           }),

@@ -1,11 +1,11 @@
-import { Array, Effect, Function, Option, Predicate, Record, Ref, Result, Stream } from "effect"
+import { Array, Effect, Option, Predicate, Record, Ref, Result, Stream } from "effect"
 
 import { type Assessment, IncompleteAssessmentReason } from "../Assessment/index.ts"
 import * as AssessmentStore from "../AssessmentStore.ts"
 import type { DecisionModelError } from "../Decision/DecisionModelError.ts"
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
 import * as Input from "../Input/index.ts"
-import { GlobPatterns, PositionRange, RegexPatterns, type WorkspacePath } from "../schema/index.ts"
+import { PositionRange, type WorkspacePath } from "../schema/index.ts"
 import * as Segment from "../Segmentation/Segment.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
@@ -13,6 +13,7 @@ import { TelemetryConstants } from "../Telemetry/index.ts"
 import * as Trait from "../Trait/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import { chunksByWeight } from "../util/chunksByWeight.ts"
+import * as AssessableTrait from "./AssessableTrait.ts"
 import { checkPack } from "./checkPack.ts"
 import { CheckProgress } from "./CheckProgress.ts"
 import type { CheckResult } from "./CheckResult/CheckResult.ts"
@@ -28,27 +29,13 @@ export const check = Effect.gen(function* () {
   const counter = yield* TokenCounter
   const model = config.models.decision
   const traits = yield* Trait.traits
-  const assessable: Array<{
-    readonly resolved: Input.ResolvedFile<Trait.Trait>
-    readonly matchesPath: (path: WorkspacePath) => boolean
-    readonly matchesContent: (content: string) => boolean
-  }> = []
-  for (const resolved of traits) {
-    const { assertion, path, content } = resolved.content
-    // A trait without an assertion only offers guidance, so there is nothing to assess.
-    if (assertion !== undefined) {
-      assessable.push({
-        resolved,
-        matchesPath: path === undefined ? Function.constTrue : GlobPatterns.matcher(path),
-        matchesContent: content === undefined ? Function.constTrue : RegexPatterns.matcher(content)
-      })
-    }
-  }
+  const assessable = Array.getSomes(Array.map(traits, AssessableTrait.make))
 
   const rejection = yield* Ref.make(Option.none<DecisionModelError>())
   const paths = assessable.length === 0 ? [] : yield* Input.select
   // Unread files all share the same path exclusions.
   const excludedByPath = TraitResult.TraitResult.cases.Excluded.make({ by: "path" })
+  const excludedByBaseline = TraitResult.TraitResult.cases.Excluded.make({ by: "baseline" })
   const excluded: FileResult = {
     traits: Record.fromIterableWith(assessable, ({ resolved }) => [resolved.pin.path, excludedByPath])
   }
@@ -85,7 +72,9 @@ export const check = Effect.gen(function* () {
     const cached = yield* AssessmentStore.lookup({ target, threshold: config.threshold, traits: applicable })
     for (const resolved of applicable) {
       const saved = cached(resolved)
-      if (saved?.complete === true) {
+      if (saved === "baselined") {
+        traitResults[resolved.pin.path] = excludedByBaseline
+      } else if (saved?.complete === true) {
         cachedAssessments++
         traitResults[resolved.pin.path] = TraitResult.TraitResult.cases.Assessed.make({
           assessment: saved.assessment

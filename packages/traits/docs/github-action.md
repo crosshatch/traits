@@ -62,6 +62,7 @@ and the later copy wins.
 | `unpriced`           | `block`            | What to do about missing prices. `warn` accepts charges beyond the limit.                                 |
 | `openrouter-api-key` | none               | OpenRouter credential for the decision model. The agent process inherits it.                              |
 | `review`             | `false`            | Ask the agent to review deviations and dismiss false positives. It runs with its read arguments.          |
+| `baseline`           | `false`            | Take the codebase as it stands as the baseline, passing every trait, in place of checking. Needs `cache`. |
 | `agent`              | none               | The agent preset for this run, such as `opencode`, in place of `agent` in `traits.json`.                  |
 | `agent-args`         | none               | Extra arguments for that preset, one per line. Applies only with `agent`.                                 |
 | `agent-timeout`      | none               | Maximum duration of one agent invocation, such as `15 minutes`. Applies only with `agent`.                |
@@ -115,6 +116,12 @@ branch or pull request uploaded it. Older snapshots stay until GitHub's
 [artifact retention](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/remove-workflow-artifacts)
 removes them, 90 days by default. When every snapshot has expired the next run
 starts from nothing.
+
+A run with `baseline: "true"` checks nothing. It saves a snapshot in which every
+file passes every trait as both stand, so later runs check only what has changed
+since. The baseline lives only in the snapshot: once every snapshot has expired,
+the next run checks the whole codebase again unless you take a baseline again
+first.
 
 To reuse the newest snapshot on your own machine, run `traits pull`. See
 [Pulling decisions from the GitHub Action](README.md#pulling-decisions-from-the-github-action).

@@ -16,6 +16,7 @@ import * as TestScores from "./TestScores.ts"
 import * as TestTrait from "./TestTrait.ts"
 
 const path = WorkspacePath.make("src/index.ts")
+const assessed = <A>(saved: A | "baselined" | undefined) => (saved === "baselined" ? undefined : saved)
 const resolve = (fields: Partial<typeof Trait.Trait.Encoded>) =>
   pipe(
     { name: "example", purpose: "Example", assertion: "Check this.", ...fields },
@@ -152,7 +153,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         })
         yield* AssessmentStore.record(target, [entry])
         const saved = yield* AssessmentStore.lookup({ target, threshold: Threshold.standard, traits: [example] })
-        assert.strictEqual(saved(example)?.assessment.segments[0]?.dismissed, dismissal.value.reason)
+        assert.strictEqual(assessed(saved(example))?.assessment.segments[0]?.dismissed, dismissal.value.reason)
 
         const changed = yield* pipe(
           { segments: [{ location: "1:2-2:3", scores: TestScores.make(1, 0.3) }] },
@@ -160,7 +161,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         )
         yield* AssessmentStore.record(target, [{ resolved: example, ...changed, complete: true }])
         const updated = yield* AssessmentStore.lookup({ target, threshold: Threshold.standard, traits: [example] })
-        assert.deepEqual(updated(example)?.assessment, changed)
+        assert.deepEqual(assessed(updated(example))?.assessment, changed)
       }).pipe(Effect.provide(state))
     })
   )
@@ -253,7 +254,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         assert.deepEqual(accepted, [{ dismissal }])
         const lookup = yield* AssessmentStore.lookup({ target, threshold: Threshold.standard, traits: [example] })
         assert.sameDeepMembers(
-          [...(lookup(example)?.assessment.segments ?? [])],
+          [...(assessed(lookup(example))?.assessment.segments ?? [])],
           [assessment.segments[0], { ...assessment.segments[1], dismissed: reason }]
         )
       }).pipe(Effect.provide(state))
@@ -286,7 +287,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
             assert.deepEqual(lookup(example), { assessment, complete: true })
           }
           const restored = yield* AssessmentStore.lookup({ target, threshold: Threshold.standard, traits: [example] })
-          assert.strictEqual(restored(example)?.assessment.segments[0].dismissed, "Encoded")
+          assert.strictEqual(assessed(restored(example))?.assessment.segments[0].dismissed, "Encoded")
         }).pipe(Effect.provide(state))
       })
   )
@@ -345,7 +346,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         })
         assert.isEmpty(repeated)
         const dismissed = yield* AssessmentStore.lookup({ target, threshold: Threshold.standard, traits: [example] })
-        assert.deepEqual<unknown>(dismissed(example)?.assessment.segments, [
+        assert.deepEqual<unknown>(assessed(dismissed(example))?.assessment.segments, [
           fail.segments[0],
           { ...fail.segments[1], dismissed: "Encoded" }
         ])

@@ -157,11 +157,35 @@ traits pull --cache-key nightly  # another cache-key
 
 `traits pull` downloads the newest `traits-decisions-<cache-key>` artifact that
 a run of the repository itself uploaded and adds its assessments, with their
-dismissals, to `traits.sqlite`. Assessments already saved locally are kept as
-they are. It needs the [GitHub CLI](https://cli.github.com), `gh`, signed in
+dismissals and baseline, to `traits.sqlite`. Assessments already saved locally
+are kept as they are, apart from joining the baseline when they are in the
+action's. It needs the [GitHub CLI](https://cli.github.com), `gh`, signed in
 with access to the repository, and takes the repository from the checkout's
 remotes. A check reuses a pulled decision only for the same file content, trait
 criteria and decision model.
+
+### Taking the existing codebase as the baseline
+
+To start using Traits in a codebase you trust and check only what changes
+afterwards, take the codebase as it stands as the baseline:
+
+```sh
+traits baseline
+```
+
+`traits baseline` asks no model and costs nothing. It records each file that a
+check would assess as passing each trait that applies to it, including traits
+with preludes. A baseline pass holds for the same file content, trait criteria
+and decision model, like a saved decision. Editing a file brings the usual check
+back for the whole file, and editing a trait's criteria, adding a trait or
+changing the model brings it back for every file. Widening a trait's `path` or
+`content` filter brings it back for the files the filter newly matches. Run
+`traits baseline` again to take the codebase as it then stands.
+
+The baseline is saved in `traits.sqlite`, which Git does not track, so it stays
+on your machine. For a baseline in CI, run [the GitHub Action](github-action.md)
+once with `baseline: "true"`, then bring it to other machines with
+`traits pull`.
 
 ### Pruning saved assessments
 

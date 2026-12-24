@@ -17,7 +17,9 @@ export const assessments = sqliteTable(
     /** Identifies the trait's subject, assertion, purpose and optional body. */
     criteriaDigest: text().notNull(),
     /** Whether every segment of the file has been saved. */
-    complete: integer({ mode: "boolean" }).notNull()
+    complete: integer({ mode: "boolean" }).notNull(),
+    /** Whether the user passed this file for this trait without assessing it. */
+    baselined: integer({ mode: "boolean" }).notNull().default(false)
   },
   (table) => [unique().on(table.path, table.traitPath, table.model, table.fileDigest, table.criteriaDigest)]
 )
