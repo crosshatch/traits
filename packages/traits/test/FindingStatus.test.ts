@@ -29,14 +29,14 @@ describe("finding statuses", () => {
   })
 
   it("distinguishes passing segments from unfinished checks", () => {
-    const text = FindingStatus.renderDefinitions(["Compliant", "NotApplicable", "Incomplete"], {
+    const text = FindingStatus.renderDefinitions(["Conforming", "NotApplicable", "Incomplete"], {
       columns: undefined,
       color: false
     })
     assert.deepEqual(String.split(text, "\n"), [
       "Definitions",
       "",
-      "Compliant       The model found that the code satisfies the trait.",
+      "Conforming      The model found that the code satisfies the trait.",
       "Not applicable  The trait does not apply to this code.",
       "Incomplete      Traits could not finish the check."
     ])

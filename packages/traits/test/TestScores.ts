@@ -1,9 +1,9 @@
 import { scoresFromProbabilities } from "../Assessment/index.ts"
 
 /** Construct the three-way model output for a test's desired score pair. */
-export const make = (applicability: number, adherence = 0) =>
+export const make = (applicability: number, conformance = 0) =>
   scoresFromProbabilities({
-    compliant: applicability * adherence,
-    deviation: applicability * (1 - adherence),
+    conforming: applicability * conformance,
+    deviation: applicability * (1 - conformance),
     "not-applicable": 1 - applicability
   })

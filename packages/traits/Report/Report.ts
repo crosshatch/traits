@@ -141,8 +141,8 @@ export const counts = (report: Report | undefined) => {
   return { deviations, files: paths.size, incomplete: report?.incomplete.length ?? 0 }
 }
 
-export const renderScores = ({ applicability, adherence }: SegmentScores) =>
-  `applicability ${applicability}${adherence === undefined ? "" : `, adherence ${adherence}`}`
+export const renderScores = ({ applicability, conformance }: SegmentScores) =>
+  `applicability ${applicability}${conformance === undefined ? "" : `, conformance ${conformance}`}`
 
 /** Format findings and unfinished checks separately so an incomplete run cannot look clean. */
 export const render = Effect.fnUntraced(function* (report: Report) {

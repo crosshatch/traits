@@ -202,7 +202,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         yield* db.update(T.segments).set({ startColumn: null }).where(located)
         const unreadable = yield* AssessmentStore.lookup({ target, threshold: Threshold.standard, traits: [example] })
         assert.isUndefined(unreadable(example))
-        yield* db.update(T.segments).set({ startColumn: 2, compliantProbability: 2 }).where(located)
+        yield* db.update(T.segments).set({ startColumn: 2, conformingProbability: 2 }).where(located)
         yield* AssessmentStore.record(target, [{ resolved: other, ...update }])
 
         const lookup = yield* AssessmentStore.lookup({

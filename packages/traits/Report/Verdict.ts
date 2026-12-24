@@ -5,9 +5,9 @@ import { DeviationMetadata } from "./Deviation.ts"
 
 export type Verdict = typeof Verdict.Type
 export const Verdict = S.TaggedUnion({
-  Compliant: {},
+  Conforming: {},
   NotApplicable: {},
-  Uncertain: { reason: S.Literals(["applicability", "adherence"]) },
+  Uncertain: { reason: S.Literals(["applicability", "conformance"]) },
   Deviation: DeviationMetadata.fields,
   Dismissed: { reason: Reason }
 })

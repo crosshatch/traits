@@ -17,8 +17,8 @@ export const Finding = S.Struct({
 })
 
 export const deviations = (report: Report | undefined) =>
-  Array.flatMap(report?.findings ?? [], ({ path, trait, location, scores: { adherence }, threshold, verdict }) =>
-    verdict._tag === "Deviation" && adherence !== undefined
+  Array.flatMap(report?.findings ?? [], ({ path, trait, location, scores: { conformance }, threshold, verdict }) =>
+    verdict._tag === "Deviation" && conformance !== undefined
       ? [
           {
             path,
@@ -27,7 +27,7 @@ export const deviations = (report: Report | undefined) =>
               dismissible: verdict.dismissible,
               trait,
               ...(location && { location }),
-              adherence,
+              conformance,
               threshold
             }
           }

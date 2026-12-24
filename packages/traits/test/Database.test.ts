@@ -125,7 +125,7 @@ layer(NodeServices.layer)("Database", (it) => {
         const db = yield* Database.Database
         const segment = (assessment: number) => ({
           assessment,
-          compliantProbability: 1,
+          conformingProbability: 1,
           deviationProbability: 0,
           notApplicableProbability: 0
         })

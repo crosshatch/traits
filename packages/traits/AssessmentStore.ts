@@ -139,7 +139,7 @@ export const record = Effect.fn("AssessmentStore.record")(function* (
           const dismissed =
             saved?.dismissed !== undefined &&
             saved.scores.applicability === segment.scores.applicability &&
-            saved.scores.adherence === segment.scores.adherence
+            saved.scores.conformance === segment.scores.conformance
               ? saved.dismissed
               : columns.dismissed
           yield* db.insert(T.segments).values({ assessment: row.id, ...columns, dismissed })

@@ -15,7 +15,7 @@ export const segments = sqliteTable(
     startColumn: integer(),
     endLine: integer(),
     endColumn: integer(),
-    compliantProbability: real().notNull(),
+    conformingProbability: real().notNull(),
     deviationProbability: real().notNull(),
     notApplicableProbability: real().notNull(),
     /** The agent's reason for dismissal. */

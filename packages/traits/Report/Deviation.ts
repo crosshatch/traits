@@ -20,7 +20,7 @@ export const Deviation = DeviationMetadata.mapFields(
     /** Omitted when the deviation applies to the whole file. */
     location: PositionRange.PositionRange.pipe(S.optionalKey),
     /** The model's probability that the assertion holds. The closer to the threshold, the less certain the finding. */
-    adherence: Probability,
+    conformance: Probability,
     threshold: Threshold.Threshold
   })
 )

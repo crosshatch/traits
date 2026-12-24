@@ -87,7 +87,7 @@ const visuals = {
             <strong>Prefer Effect utilities</strong>
             <span>Uses Array.filter</span>
           </div>
-          <span>Compliant</span>
+          <span>Conforming</span>
         </div>
         <div className="visual-trait-check">
           <span>—</span>

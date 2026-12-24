@@ -1,31 +1,31 @@
 import { Schema as S } from "effect"
 
-import { ComplianceProbabilities } from "../Check/Compliance/ComplianceDecision.ts"
+import { ConformanceProbabilities } from "../Check/Conformance/ConformanceDecision.ts"
 import { Verdict } from "../Report/Verdict.ts"
 import { Threshold, PositionRange, Probability, Reason } from "../schema/index.ts"
 
 export type SegmentScores = typeof SegmentScores.Type
 export const SegmentScores = S.Struct({
-  probabilities: ComplianceProbabilities,
+  probabilities: ConformanceProbabilities,
   /** Probability that the trait's subject applies. */
   applicability: Probability,
   /** Conditional probability that the assertion holds. Omitted exactly when applicability is zero. */
-  adherence: Probability.pipe(S.optionalKey)
+  conformance: Probability.pipe(S.optionalKey)
 }).check(
-  S.makeFilter(({ applicability, adherence }) => (applicability === 0) === (adherence === undefined), {
-    message: "Adherence must be present exactly when applicability is positive."
+  S.makeFilter(({ applicability, conformance }) => (applicability === 0) === (conformance === undefined), {
+    message: "Conformance must be present exactly when applicability is positive."
   })
 )
 
 /** Derive both scores from the same three probabilities for live and cached decisions. */
-export const scoresFromProbabilities = (probabilities: ComplianceProbabilities) => {
-  const applicable = probabilities.compliant + probabilities.deviation
+export const scoresFromProbabilities = (probabilities: ConformanceProbabilities) => {
+  const applicable = probabilities.conforming + probabilities.deviation
   // Settled distributions can sum to slightly more or less than one.
   const total = applicable + probabilities["not-applicable"]
   return {
     probabilities,
     applicability: applicable / total,
-    ...(applicable !== 0 && { adherence: probabilities.compliant / applicable })
+    ...(applicable !== 0 && { conformance: probabilities.conforming / applicable })
   }
 }
 
@@ -35,31 +35,31 @@ export const SegmentAssessment = S.Struct({
   scores: SegmentScores,
   /** Omitted when the segment covers the whole file. */
   location: PositionRange.PositionRangeFromString.pipe(S.optionalKey),
-  /** The agent's explanation for accepting this segment despite its score. */
+  /** The agent's explanation for dismissing this segment as a false positive. */
   dismissed: Reason.pipe(S.optionalKey)
 }).annotate({ description: "The model's probabilities for one segment, which may cover the whole file." })
 
 /** An uncertain subject takes precedence over the conditional assertion score. */
 export const verdict = (
   threshold: Threshold.Threshold,
-  { scores: { applicability, adherence }, dismissed }: SegmentAssessment
+  { scores: { applicability, conformance }, dismissed }: SegmentAssessment
 ) => {
   const subject = Threshold.classify(threshold, applicability)
   if (subject === "below") return Verdict.cases.NotApplicable.make({})
   if (subject === "uncertain") return Verdict.cases.Uncertain.make({ reason: "applicability" })
-  if (adherence === undefined) return Verdict.cases.NotApplicable.make({})
-  const assertion = Threshold.classify(threshold, adherence)
-  if (assertion === "uncertain") return Verdict.cases.Uncertain.make({ reason: "adherence" })
+  if (conformance === undefined) return Verdict.cases.NotApplicable.make({})
+  const assertion = Threshold.classify(threshold, conformance)
+  if (assertion === "uncertain") return Verdict.cases.Uncertain.make({ reason: "conformance" })
   if (assertion === "below") {
     if (dismissed !== undefined) return Verdict.cases.Dismissed.make({ reason: dismissed })
     return { _tag: "Deviation" } as const
   }
-  return Verdict.cases.Compliant.make({})
+  return Verdict.cases.Conforming.make({})
 }
 
 export const deviates =
   (threshold: Threshold.Threshold) =>
   (
     assessment: SegmentAssessment
-  ): assessment is SegmentAssessment & { readonly scores: SegmentScores & { readonly adherence: Probability } } =>
+  ): assessment is SegmentAssessment & { readonly scores: SegmentScores & { readonly conformance: Probability } } =>
     verdict(threshold, assessment)._tag === "Deviation"

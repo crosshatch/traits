@@ -44,7 +44,7 @@ describe("reporting", () => {
     const segment = { path: "file.ts", reason: "applicability" }
     for (const [scores, valid] of [
       [TestScores.make(0), true],
-      [{ ...TestScores.make(0), adherence: 0.5 }, false],
+      [{ ...TestScores.make(0), conformance: 0.5 }, false],
       [{ ...TestScores.make(0), applicability: 0.5 }, false],
       [TestScores.make(0.5, 0), true]
     ] as const) {
@@ -52,13 +52,13 @@ describe("reporting", () => {
       assert.strictEqual(S.is(Report.Finding.Finding)({ ...finding, scores }), valid)
       assert.strictEqual(S.is(Report.UncertainSegment)({ ...segment, scores }), valid)
     }
-    assert.isFalse(S.is(Report.UncertainSegment)({ ...segment, reason: "adherence", scores: TestScores.make(0) }))
+    assert.isFalse(S.is(Report.UncertainSegment)({ ...segment, reason: "conformance", scores: TestScores.make(0) }))
   })
 
   it("requires explicit cutoffs when decoding deviations and uncertain groups", () => {
-    const deviation = { id: 1, dismissible: true, trait: "example", adherence: 0.1 }
+    const deviation = { id: 1, dismissible: true, trait: "example", conformance: 0.1 }
     const group = {
-      segments: [{ path: "file.ts", reason: "adherence", scores: TestScores.make(1, 0.5) }]
+      segments: [{ path: "file.ts", reason: "conformance", scores: TestScores.make(1, 0.5) }]
     }
     const decodeDeviation = S.decodeUnknownExit(Report.Deviation)
     const decodeGroup = S.decodeUnknownExit(Report.Uncertain)
@@ -126,14 +126,14 @@ describe("reporting", () => {
       assert.isFalse(S.is(Report.Report)({ ...report, findings: undefined }))
       assert.deepEqual(
         Array.map(report.findings, ({ verdict }) => verdict._tag),
-        ["Uncertain", "Deviation", "Dismissed", "Compliant"]
+        ["Uncertain", "Deviation", "Dismissed", "Conforming"]
       )
       assert.deepEqual(Report.counts(report), { deviations: 1, files: 1, incomplete: 0 })
       assert.deepEqual<unknown>(Report.uncertain(report), {
         "traits/example.md": {
           range: Threshold.standard,
           assertion: "Check this.",
-          segments: [{ path: "file.ts", scores: TestScores.make(1, 0.5), reason: "adherence" }]
+          segments: [{ path: "file.ts", scores: TestScores.make(1, 0.5), reason: "conformance" }]
         }
       })
       const review = Report.forReview(report)
@@ -203,7 +203,7 @@ describe("reporting", () => {
       const rendered = yield* Report.render(localized)
       assert.strictEqual(rendered, "file.ts:2:5-3:1  dismissed  example")
       assert.deepEqual(dismissed, { ...fixed, fixed: 0, dismissed: 1 })
-      assert.strictEqual(Report.Comparison.render(dismissed, "confirm"), "Reported: 1 · Dismissed: 1 · Remaining: 0")
+      assert.strictEqual(Report.Comparison.render(dismissed, "review"), "Reported: 1 · Dismissed: 1 · Remaining: 0")
     })
   )
 
@@ -245,7 +245,7 @@ describe("reporting", () => {
       )
       const report = yield* Report.make(run).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(report)
-      assert.deepEqual(report.findings[3]?.verdict, Report.Verdict.cases.Uncertain.make({ reason: "adherence" }))
+      assert.deepEqual(report.findings[3]?.verdict, Report.Verdict.cases.Uncertain.make({ reason: "conformance" }))
       assert.deepEqual(Report.forReview(report), { files: [], guidance: {} })
       assert.deepEqual<unknown>(Report.uncertain(report), {
         "traits/example.md": {
@@ -266,7 +266,7 @@ describe("reporting", () => {
               location: { start: { line: 3, column: 1 }, end: { line: 4, column: 1 } },
               scores: TestScores.make(0.53, 0.3)
             },
-            { path: "second.ts", reason: "adherence", scores: TestScores.make(0.95, 0.45) }
+            { path: "second.ts", reason: "conformance", scores: TestScores.make(0.95, 0.45) }
           ]
         }
       })
@@ -312,7 +312,7 @@ describe("reporting", () => {
       assert.isDefined(report)
       assert.deepEqual(
         Array.map(report.findings, ({ verdict }) => verdict._tag),
-        ["Compliant", "NotApplicable"]
+        ["Conforming", "NotApplicable"]
       )
       assert.isFalse(Report.needsAttention(report))
     })
@@ -374,7 +374,7 @@ describe("reporting", () => {
                 id: 1,
                 dismissible: false,
                 trait: "traits/example.md",
-                adherence: 0.2,
+                conformance: 0.2,
                 threshold: Threshold.standard
               },
               {
@@ -382,7 +382,7 @@ describe("reporting", () => {
                 dismissible: false,
                 trait: "traits/example.md",
                 location,
-                adherence: 0.44,
+                conformance: 0.44,
                 threshold: Threshold.standard
               }
             ]
@@ -457,7 +457,7 @@ describe("reporting", () => {
               dismissible: false,
               trait: "traits/example.md",
               location,
-              adherence: 0.1,
+              conformance: 0.1,
               threshold: Threshold.standard
             }
           ],

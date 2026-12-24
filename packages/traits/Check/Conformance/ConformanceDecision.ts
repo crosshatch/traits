@@ -10,19 +10,19 @@ import type { PreparedTrait } from "../PreparedTrait.ts"
 export const key = (source: number, trait: number) => `s${source}_t${trait}` as const
 
 const criteria = {
-  compliant: "The subject is present in the target excerpt and it meets the assertion.",
-  deviation: "The target excerpt demonstrates a breach of the assertion.",
+  conforming: "The subject is present in the target excerpt and it meets the assertion.",
+  deviation: "The target excerpt deviates from the assertion.",
   "not-applicable": "The target excerpt contains no subject governed by the trait."
 }
 
 /** Asks whether one target excerpt abides by the trait. Only the fields the model judges by are sent. */
-export type ComplianceDecision = Decision.Classify<keyof typeof criteria>
-export type ComplianceAnswer = Decision.Answer<ComplianceDecision>
-export type ComplianceOutcome = Result.Result<
-  ComplianceAnswer,
+export type ConformanceDecision = Decision.Classify<keyof typeof criteria>
+export type ConformanceAnswer = Decision.Answer<ConformanceDecision>
+export type ConformanceOutcome = Result.Result<
+  ConformanceAnswer,
   Decision.Unanswered | AiError.AiError | DecisionSpendError
 >
-export const make = ({ resolved, enrichment }: PreparedTrait, id: number): ComplianceDecision =>
+export const make = ({ resolved, enrichment }: PreparedTrait, id: number): ConformanceDecision =>
   Decision.classify({
     instructions: {
       task: `Assess only the excerpt in \`sources\` with id ${id}. Use other excerpts as context only. ${
@@ -36,8 +36,8 @@ export const make = ({ resolved, enrichment }: PreparedTrait, id: number): Compl
     criteria
   })
 
-/** Preserve the model's probability for each compliance label. */
-export type ComplianceProbabilities = ComplianceAnswer["probabilities"]
-export const ComplianceProbabilities = S.Struct(
+/** Preserve the model's probability for each conformance label. */
+export type ConformanceProbabilities = ConformanceAnswer["probabilities"]
+export const ConformanceProbabilities = S.Struct(
   Record.map(criteria, () => Probability)
-) satisfies S.Schema<ComplianceProbabilities>
+) satisfies S.Schema<ConformanceProbabilities>

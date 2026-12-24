@@ -14,7 +14,7 @@ inputs:
   openrouter-api-key:
     description: OpenRouter credential for the decision model. The agent process inherits it.
     required: false
-  confirm:
+  review:
     description: Ask the agent to review deviations for false positives. The agent runs read-only.
     default: "false"
   agent:
@@ -78,7 +78,7 @@ runs:
       env:
         ALLOWANCE: ${{ inputs.allowance }}
         UNPRICED: ${{ inputs.unpriced }}
-        CONFIRM: ${{ inputs.confirm }}
+        REVIEW: ${{ inputs.review }}
         AGENT: ${{ inputs.agent }}
         AGENT_ARGS: ${{ inputs.agent-args }}
         AGENT_TIMEOUT: ${{ inputs.agent-timeout }}

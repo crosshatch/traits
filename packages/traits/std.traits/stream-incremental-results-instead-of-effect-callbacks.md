@@ -9,11 +9,11 @@ purpose: Let the caller decide what happens to each result, and keep the caller'
 
 ```diff
 -export const evaluatePack = Effect.fn("Evaluation.evaluatePack")(function* ({ pack, onAssessed }: {
--  readonly pack: Compliance.Question
+-  readonly pack: Conformance.Question
 -  readonly onAssessed: (assessed: ReadonlyArray<Assessed>) => Effect.Effect<void, DatabaseError>
 -}) { /* … calls onAssessed per request, then returns every result again */ })
 +export const evaluatePack = Effect.fn("Evaluation.evaluatePack")(function* ({ pack }: {
-+  readonly pack: Compliance.Question
++  readonly pack: Conformance.Question
 +}) { /* … returns a Stream<ReadonlyArray<Assessed>> */ }, Stream.unwrap)
 
 -yield* evaluatePack({ pack, onAssessed: save })

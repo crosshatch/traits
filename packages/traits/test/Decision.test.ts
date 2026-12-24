@@ -3,7 +3,7 @@ import { Array, Deferred, Effect, Layer, Order, pipe, Record, Result, Schema as 
 import { AiError, Decision, DecisionModel } from "effect/ai"
 
 import { AllowanceStore, DecisionSpend } from "../Allowance/index.ts"
-import { type Check, CheckProgress, decideCompliance, trackPack } from "../Check/index.ts"
+import { type Check, CheckProgress, decideConformance, trackPack } from "../Check/index.ts"
 import type { Database } from "../Database/index.ts"
 import * as Batches from "../Decision/Batches.ts"
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
@@ -67,8 +67,8 @@ const layerModel = (requests: Array<Request>, rejects: (questions: ReadonlyArray
                 name,
                 {
                   _tag: "Classify" as const,
-                  label: deviation > 0 ? "deviation" : "compliant",
-                  probabilities: { compliant: 1 - deviation, deviation, "not-applicable": 0 }
+                  label: deviation > 0 ? "deviation" : "conforming",
+                  probabilities: { conforming: 1 - deviation, deviation, "not-applicable": 0 }
                 }
               ]
             })
@@ -80,7 +80,7 @@ const layerModel = (requests: Array<Request>, rejects: (questions: ReadonlyArray
     })
   )
 
-const criteria = { compliant: null, deviation: null, "not-applicable": null }
+const criteria = { conforming: null, deviation: null, "not-applicable": null }
 
 const trait = (path: string) => ({
   resolved: {
@@ -357,8 +357,8 @@ describe("decision batching", () => {
           return {
             answers: Record.map(decisions, () => ({
               _tag: "Classify" as const,
-              label: "compliant",
-              probabilities: { compliant: 1, deviation: 0, "not-applicable": 0 }
+              label: "conforming",
+              probabilities: { conforming: 1, deviation: 0, "not-applicable": 0 }
             })),
             metadata: { openrouter: { cost: 1 } },
             usage: { inputTokens: 1, outputTokens: 1 }
@@ -390,11 +390,11 @@ describe("decision batching", () => {
         outcomes: {
           s0_t1: Result.succeed({
             label: "deviation" as const,
-            probabilities: { compliant: 0, deviation: 1, "not-applicable": 0 }
+            probabilities: { conforming: 0, deviation: 1, "not-applicable": 0 }
           }),
           s0_t2: Result.succeed({
             label: "deviation" as const,
-            probabilities: { compliant: 0.49, deviation: 0.51, "not-applicable": 0 }
+            probabilities: { conforming: 0.49, deviation: 0.51, "not-applicable": 0 }
           })
         }
       }).pipe(
@@ -434,7 +434,7 @@ describe("decision batching", () => {
       const segments = Array.map(["one", "two has s1_t1", "three", "four"] as const, (content, index) => ({
         input: { path: `${index}.ts`, content }
       }))
-      const answered = yield* decideCompliance({
+      const answered = yield* decideConformance({
         segments,
         traits: [
           trait(`${prefix}alpha.md`),

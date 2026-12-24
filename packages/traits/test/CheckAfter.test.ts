@@ -130,7 +130,7 @@ const uncertainReport = pipe(
   S.decodeEffect(Report.Report)
 )
 
-describe("check --after", () => {
+describe("check --review", () => {
   it.effect("prints relevant definitions directly below each table", () =>
     Effect.gen(function* () {
       const output: Array<string> = []
@@ -151,7 +151,7 @@ describe("check --after", () => {
               trait: "another",
               scores: TestScores.make(1, 0.9),
               threshold: Threshold.standard,
-              verdict: { _tag: "Compliant" }
+              verdict: { _tag: "Conforming" }
             },
             {
               path: "file.ts",
@@ -169,15 +169,15 @@ describe("check --after", () => {
       yield* printReport(saved).pipe(capture)
       assert.include(output[0]!, "dismissed")
       assert.notInclude(output[0]!, "Already encoded.")
-      assert.notInclude(output[0]!, "compliant")
+      assert.notInclude(output[0]!, "conforming")
       assert.notInclude(output[0]!, "not-applicable")
       assert.include(output[1]!, "Definitions\n\nDismissed")
       yield* printReport(saved).pipe(capture, Effect.provideService(Verbose, true))
       assert.include(output[2]!, "Already encoded.")
-      assert.include(output[2]!, "adherence 0.1")
-      assert.include(output[2]!, "compliant")
+      assert.include(output[2]!, "conformance 0.1")
+      assert.include(output[2]!, "conforming")
       assert.include(output[2]!, "not-applicable")
-      assert.include(output[3]!, "Compliant")
+      assert.include(output[3]!, "Conforming")
       assert.include(output[3]!, "Not applicable")
       assert.include(output[3]!, "Dismissed")
       yield* printReport(findings).pipe(capture)
@@ -253,7 +253,7 @@ describe("check --after", () => {
       assert.isDefined(source)
       assert.isTrue(Array.every(Report.Finding.deviations(source), ({ deviation }) => !deviation.dismissible))
       const root = yield* TempRepo.make({})
-      const skipped = yield* After.run({ mode: "confirm", before: dynamic, report: source }).pipe(
+      const skipped = yield* After.run({ mode: "review", before: dynamic, report: source }).pipe(
         Effect.provide(TempRepo.layer(root))
       )
       assert.strictEqual(skipped.report, source)
@@ -357,13 +357,13 @@ describe("check --after", () => {
       const markdown = `---\n${frontmatter}\n---\n`
       const resolved = yield* Trait.resolve({ path: "traits/example.md", content: markdown })
       const digest = yield* pipe("bad", Digest.fromJson(S.String))
-      const snapshot = (applicability: number, adherence = 0.1) => ({
+      const snapshot = (applicability: number, conformance = 0.1) => ({
         path: "file.ts",
         traitPath: "traits/example.md",
         model: "openai/example",
         fileDigest: digest,
         criteriaDigest: resolved.pin.digest,
-        assessment: { segments: [{ scores: TestScores.make(applicability, adherence) }] }
+        assessment: { segments: [{ scores: TestScores.make(applicability, conformance) }] }
       })
       const state = snapshot(1)
       const uncertainSubject = snapshot(0.5)
@@ -374,18 +374,18 @@ describe("check --after", () => {
       const conflicting = "Review complete.\n#2 is a false positive. Encoded value."
       for (const [mode, editedContent, expected, evidence = "", uncertain = false] of [
         ["fix", "bad", 0, "", true],
-        ["confirm", "bad", 0, "", true],
+        ["review", "bad", 0, "", true],
         ["fix", "good", 0],
         ["fix", "bad", 1],
         ["fix", "still bad", 2],
         ["fix", "bad", 2, "malformed"],
         ["fix", "still bad", 2, dismissal],
         ["fix", "bad", 0, dismissal],
-        ["confirm", "bad", 0, dismissal],
-        ["confirm", "bad", 1, "Genuine deviation."],
-        ["confirm", "bad", 2, "malformed"],
-        ["confirm", "bad", 1, conflicting],
-        ["confirm", "bad", 2, ""]
+        ["review", "bad", 0, dismissal],
+        ["review", "bad", 1, "Genuine deviation."],
+        ["review", "bad", 2, "malformed"],
+        ["review", "bad", 1, conflicting],
+        ["review", "bad", 2, ""]
       ] as const) {
         const config = yield* JsonString.stringifyUnknownEffect({
           models: { decision: "openai/example" },
@@ -465,7 +465,7 @@ describe("check --after", () => {
             Effect.provideService(Path.Path, { ...path, resolve: (...parts) => path.resolve(root, ...parts) }),
             Effect.match({ onFailure: Runtime.getErrorExitCode, onSuccess: () => 0 })
           )
-        const flags = mode === "fix" ? ["--fix-deviations"] : ["--after", "confirm"]
+        const flags = mode === "fix" ? ["--fix-deviations"] : ["--review"]
         const result = yield* run(...flags)
         assert.strictEqual(attributes("Cli.Check")?.get("traits.fix_deviations"), mode === "fix")
         if (!uncertain) {
@@ -544,7 +544,7 @@ describe("check --after", () => {
         }
         if (evidence.length > 0) {
           assert.notInclude(Array.join(output, "\n"), evidence)
-          assert.strictEqual(String.includes(evidence)(Array.join(messages, "\n")), mode === "confirm")
+          assert.strictEqual(String.includes(evidence)(Array.join(messages, "\n")), mode === "review")
         }
         assert.notInclude(Array.join(output, "\n"), "Encoded value")
         assert.strictEqual(result, expected)
@@ -565,7 +565,7 @@ describe("check --after", () => {
         assert.strictEqual(String.includes(stored, "Encoded value"), dismissed)
         const summary = mode === "fix" ? "Fixed: 0. Dismissed: 1." : "Reported: 1 · Dismissed: 1 · Remaining: 0"
         assert.strictEqual(Array.some(messages, String.includes(summary)), dismissed)
-        if (mode === "confirm") {
+        if (mode === "review") {
           const previousCount = messages.length
           const previousOutput = output.length
           const next = yield* run()
@@ -575,7 +575,7 @@ describe("check --after", () => {
             Array.some(Array.drop(output, previousOutput), String.includes("file.ts\n  dismissed  traits/example.md")),
             dismissed
           )
-          assert.include(stored, '"adherence":0.1')
+          assert.include(stored, '"conformance":0.1')
         }
         if (dismissed) assert.isTrue(Array.some(messages, String.includes("cost unavailable + unknown agent costs")))
       }
@@ -627,14 +627,14 @@ describe("check --after", () => {
         confidence: 1,
         probabilities: Array.map(labels, (value) => ({ value, probability: value === choice ? 1 : 0 }))
       })
-      const verdicts = ["deviation", "compliant", "not-applicable"]
+      const verdicts = ["deviation", "conforming", "not-applicable"]
       const lines = ["line1", "none"]
       const deviation = answer({ name: "s0_t0", choice: "deviation", labels: verdicts })
       const dismissal = answer({ name: "finding1", choice: "line1", labels: lines })
       const responses = [
         [deviation, answer({ name: "s1_t0", choice: "deviation", labels: verdicts })],
         [dismissal, answer({ name: "finding2", choice: "none", labels: lines })],
-        [deviation, answer({ name: "s1_t0", choice: "compliant", labels: verdicts })],
+        [deviation, answer({ name: "s1_t0", choice: "conforming", labels: verdicts })],
         [dismissal]
       ]
       let requests = 0
@@ -688,7 +688,7 @@ describe("check --after", () => {
         |  fs.writeFileSync("file.ts", edits === ${longRun ? 5 : 1} ? "clean" : "after fix " + edits)
         |  fs.appendFileSync("calls", "fix ")
         |} else {
-        |  if (!prompt.includes("Refine ambiguous") || !prompt.includes("file.ts") || !prompt.includes("adherence")) process.exit(1)
+        |  if (!prompt.includes("Refine ambiguous") || !prompt.includes("file.ts") || !prompt.includes("conformance")) process.exit(1)
         |  fs.appendFileSync("calls", "refine ")
         |  console.log(JSON.stringify([{ trait: "traits/example.md", assertion: "Avoid the literal bad.", reason: "Clarify literal matches." }]))
         |}
@@ -737,10 +737,10 @@ describe("check --after", () => {
                   {
                     type: "choice",
                     name: "s0_t0",
-                    choice: score >= 0.5 ? "compliant" : "deviation",
+                    choice: score >= 0.5 ? "conforming" : "deviation",
                     confidence: Math.max(score, 1 - score),
                     probabilities: [
-                      { value: "compliant", probability: score },
+                      { value: "conforming", probability: score },
                       { value: "deviation", probability: 1 - score },
                       { value: "not-applicable", probability: 0 }
                     ]
@@ -946,7 +946,7 @@ describe("check --after", () => {
       const cause = new Cause.TimeoutError("Operation timed out after '100ms'")
       const [review, fix, refine] = yield* Effect.all(
         [
-          Effect.flip(After.run({ mode: "confirm", before, report: deviations })),
+          Effect.flip(After.run({ mode: "review", before, report: deviations })),
           Effect.flip(After.run({ mode: "fix", before, report: deviations })),
           Effect.flip(fixUncertain(uncertain))
         ],

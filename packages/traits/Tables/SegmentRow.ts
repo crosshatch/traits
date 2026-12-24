@@ -10,7 +10,7 @@ export const toAssessment = ({
   startColumn,
   endLine,
   endColumn,
-  compliantProbability,
+  conformingProbability,
   deviationProbability,
   notApplicableProbability,
   dismissed
@@ -18,7 +18,7 @@ export const toAssessment = ({
   const wholeFile = startLine === null && startColumn === null && endLine === null && endColumn === null
   const segment = {
     scores: scoresFromProbabilities({
-      compliant: compliantProbability,
+      conforming: conformingProbability,
       deviation: deviationProbability,
       "not-applicable": notApplicableProbability
     }),
@@ -36,7 +36,7 @@ export const fromAssessment = ({ location, scores: { probabilities }, dismissed 
     startColumn: location?.start.column ?? null,
     endLine: location?.end.line ?? null,
     endColumn: location?.end.column ?? null,
-    compliantProbability: probabilities.compliant,
+    conformingProbability: probabilities.conforming,
     deviationProbability: probabilities.deviation,
     notApplicableProbability: probabilities["not-applicable"],
     dismissed: dismissed ?? null

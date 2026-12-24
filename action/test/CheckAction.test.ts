@@ -47,7 +47,7 @@ layer(NodeServices.layer)("the GitHub Action's check script", (it) => {
                 DO_NOT_TRACK: "1",
                 OPENAI_API_KEY: "test",
                 ALLOWANCE: "2",
-                CONFIRM: "false",
+                REVIEW: "false",
                 AGENT: "",
                 CACHE: "true",
                 RESTORED: `${restored}`,

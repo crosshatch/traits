@@ -61,7 +61,7 @@ and the later copy wins.
 | `allowance`          | required           | Decision model spending limit in USD for one run, or `-1` for no limit. In-flight requests can exceed it. |
 | `unpriced`           | `block`            | What to do about missing prices. `warn` accepts charges beyond the limit.                                 |
 | `openrouter-api-key` | none               | OpenRouter credential for the decision model. The agent process inherits it.                              |
-| `confirm`            | `false`            | Ask the agent to review deviations and dismiss false positives. It runs with its read arguments.          |
+| `review`             | `false`            | Ask the agent to review deviations and dismiss false positives. It runs with its read arguments.          |
 | `agent`              | none               | The agent preset for this run, such as `opencode`, in place of `agent` in `traits.json`.                  |
 | `agent-args`         | none               | Extra arguments for that preset, one per line. Applies only with `agent`.                                 |
 | `agent-timeout`      | none               | Maximum duration of one agent invocation, such as `15 minutes`. Applies only with `agent`.                |
@@ -87,7 +87,7 @@ The `state-restored` output is `true` when the run restored saved decisions.
    a `traits.sqlite` in the checkout when there is one. Unchanged files and
    traits reuse their decisions, including deviations and dismissals. Anything
    else goes to the decision model, within the run's allowance.
-5. **Review.** With `confirm: "true"`, [the reviewer](#the-reviewer) reads each
+5. **Review.** With `review: "true"`, [the reviewer](#the-reviewer) reads each
    deviation and dismisses the ones it judges false.
 6. **Save.** The action copies models, assessments and segments into a fresh
    `traits.sqlite` and uploads it as the artifact when it holds assessments and
@@ -121,7 +121,7 @@ starts from nothing.
 The decision model flags more than it should, so a check can report deviations
 that are not real. The reviewer is an agent that reads the source and decides
 which reported deviations are false positives. It is off unless you set
-`confirm: "true"`.
+`review: "true"`.
 
 ### Choosing the agent
 
@@ -151,7 +151,7 @@ steps:
     with:
       allowance: "2.50"
       openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
-      confirm: "true"
+      review: "true"
       agent: opencode
       agent-args: |
         --model
@@ -194,7 +194,7 @@ which saves nothing.
   `Reported: 57 · Dismissed: 43 · Remaining: 14`.
 - **Later runs.** A dismissal holds until its file or its trait's criteria
   change. Only dismissals are saved, so the reviewer sees every deviation it
-  kept again on the next confirm run, along with new ones.
+  kept again on the next review run, along with new ones.
 - **Consistency.** The reviewer can judge the same finding differently from one
   run to the next. A finding it keeps today may be dismissed on a later run, and
   once dismissed it stays dismissed.
@@ -209,7 +209,7 @@ Read its reason in the summary, then do one of these:
 - Reword the trait when the reason shows the trait is unclear. Changing a
   trait's criteria makes the reviewer look again at everything dismissed under
   it.
-- Run again with `confirm: "true"` when the reason is wrong.
+- Run again with `review: "true"` when the reason is wrong.
 
 ## Getting to a passing check
 
@@ -218,7 +218,7 @@ live in that machine's `traits.sqlite`. Findings dismissed locally as false
 positives are therefore reported again in CI. To clear them:
 
 - Fix the deviations that are real.
-- Run once with `confirm: "true"` so the reviewer dismisses false positives. The
+- Run once with `review: "true"` so the reviewer dismisses false positives. The
   dismissals are saved with the snapshot, and later runs reuse them until the
   file or the trait's criteria change.
 - Reword or remove a trait that keeps producing false positives.

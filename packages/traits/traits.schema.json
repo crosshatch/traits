@@ -115,7 +115,7 @@
           },
           "required": ["command"],
           "additionalProperties": true,
-          "description": "A non-interactive agent that accepts a task prompt and writes replies to standard output. Traits uses stdout for prelude findings, proposed refinements and dismissal extraction during deviation review."
+          "description": "A non-interactive agent that accepts a task prompt and writes replies to standard output. Traits uses stdout for prelude enrichment, proposed refinements and dismissal extraction during deviation review."
         }
       ],
       "allOf": [
@@ -140,7 +140,7 @@
       "description": "The lower and upper cutoffs between which a score is uncertain.",
       "allOf": [
         {
-          "description": "Shared cutoffs for applicability and adherence. Scores from the lower cutoff up to but excluding the upper cutoff are uncertain. Equal cutoffs disable uncertainty. Defaults to [0.45, 0.55]."
+          "description": "Shared cutoffs for applicability and conformance. Scores from the lower cutoff up to but excluding the upper cutoff are uncertain. Equal cutoffs disable uncertainty. Defaults to [0.45, 0.55]."
         }
       ],
       "items": [

@@ -1823,11 +1823,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     const cache = ({
       files,
       applicability = 1,
-      adherence = 0.1
+      conformance = 0.1
     }: {
       readonly files: Array<string>
       readonly applicability?: number
-      readonly adherence?: number
+      readonly conformance?: number
     }) =>
       TestDatabase.seed(
         Array.map(files, (path) => ({
@@ -1836,7 +1836,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           model: "openai/gpt",
           fileDigest: digest,
           criteriaDigest: trait.pin.digest,
-          assessment: { segments: [{ scores: TestScores.make(applicability, adherence) }] }
+          assessment: { segments: [{ scores: TestScores.make(applicability, conformance) }] }
         }))
       ).pipe(database)
     return { fs, path, root, client, saved, runCheck, cache, database, digest, trait }
@@ -1859,7 +1859,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         file: "traits/filtered.md",
         content: "---\nname: example\npath: '**/*.ts'\ncontent: 'no-match'\nassertion: Check.\npurpose: Explain.\n---\n"
       })
-      const probabilities = { compliant: 0.9, deviation: 0.1, "not-applicable": 0 }
+      const probabilities = { conforming: 0.9, deviation: 0.1, "not-applicable": 0 }
       yield* TestDatabase.seed([
         {
           path: "a.ts",
@@ -1869,7 +1869,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           criteriaDigest: trait.pin.digest,
           assessment: {
             segments: [
-              { location: "1:1-1:4", scores: { applicability: 1, adherence: 0.9, probabilities } },
+              { location: "1:1-1:4", scores: { applicability: 1, conformance: 0.9, probabilities } },
               { location: "1:4-1:9", scores: TestScores.make(0) }
             ]
           }
@@ -1889,11 +1889,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual<unknown>(snapshot.excluded, [{ path: "a.ts", trait: "traits/filtered.md", by: "content" }])
       assert.deepEqual(
         Array.map(snapshot.report.findings, (item) => item.verdict._tag),
-        ["Compliant", "NotApplicable"]
+        ["Conforming", "NotApplicable"]
       )
       assert.deepEqual<unknown>(snapshot.report.findings[0]?.scores.probabilities, probabilities)
       assert.deepEqual<unknown>(snapshot.report.findings[1]?.scores.probabilities, {
-        compliant: 0,
+        conforming: 0,
         deviation: 0,
         "not-applicable": 1
       })
@@ -1950,10 +1950,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       })
   )
 
-  it.effect("reports uncertain adherence without a finding ID and reinterprets it from cache", () =>
+  it.effect("reports uncertain conformance without a finding ID and reinterprets it from cache", () =>
     Effect.gen(function* () {
       const { fs, path, root, runCheck, cache } = yield* setupDismissals
-      yield* cache({ files: ["a.ts"], applicability: 0.8, adherence: 0.49 })
+      yield* cache({ files: ["a.ts"], applicability: 0.8, conformance: 0.49 })
       const first = yield* runCheck()
       const decoded = yield* pipe(first.structuredContent, S.decodeUnknownEffect(Mcp.Check.CheckReply))
       assert.deepEqual<unknown>(decoded.report?.files, [])
@@ -1961,7 +1961,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         "traits/example.md": {
           assertion: "Check this.",
           range: [0.45, 0.55],
-          segments: [{ path: "a.ts", reason: "adherence", scores: TestScores.make(0.8, 0.49) }]
+          segments: [{ path: "a.ts", reason: "conformance", scores: TestScores.make(0.8, 0.49) }]
         }
       })
       yield* fs.writeFileString(
@@ -2049,7 +2049,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       })
       const assessments = yield* saved
       assert.include(assessments, '"dismissed":"Encoded fixture')
-      assert.include(assessments, '"adherence":0.1')
+      assert.include(assessments, '"conformance":0.1')
       const clean = yield* runCheck()
       assert.deepEqual(clean.structuredContent, {})
       const verbose = yield* client.callTool({ name: "check", arguments: { verbose: true } })

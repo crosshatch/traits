@@ -10,7 +10,7 @@ review findings through the CLI or submit verified dismissals directly through
 checks. A dismissal remains visible on later runs while it applies. It counts as
 a pass and does not trigger another review.
 
-Use `traits check --verbose` to see every assessed segment, including compliant
+Use `traits check --verbose` to see every assessed segment, including conforming
 segments and those where the subject does not apply. The output includes the
 original scores, the current cutoffs and each dismissal reason. Files excluded
 by a filter have no segment scores.
@@ -45,10 +45,10 @@ dismissals. It does not reread files or check for edits. Call `check` again
 after changes. Files skipped by every path filter have no digest because they
 were never read.
 
-`scores.probabilities` preserves the model's `compliant`, `deviation` and
-`not-applicable` probabilities. Traits derives applicability and adherence from
-those values for both new and cached decisions. The classifier does not generate
-a written explanation. A dismissal reason comes from the reviewer.
+`scores.probabilities` preserves the model's `conforming`, `deviation` and
+`not-applicable` probabilities. Traits derives applicability and conformance
+from those values for both new and cached decisions. The classifier does not
+generate a written explanation. A dismissal reason comes from the reviewer.
 
 ## Reviewing uncertain scores
 
@@ -60,16 +60,16 @@ previous `"threshold": 0.6` setting, use `"threshold": [0.6, 0.6]`.
 Changing the pair reuses cached scores, and ignores dismissals for segments that
 no longer qualify as deviations.
 
-| Score                         | Applicability      | Adherence            |
+| Score                         | Applicability      | Conformance          |
 | ----------------------------- | ------------------ | -------------------- |
 | Below 0.45                    | Subject absent     | Deviation            |
 | 0.45 up to but excluding 0.55 | Review the subject | Review the assertion |
-| 0.55 or above                 | Subject present    | Compliant            |
+| 0.55 or above                 | Subject present    | Conforming           |
 
 Traits checks applicability first. If the subject is absent, it skips the
 segment. If the subject match is uncertain, the example gets the reason
 `applicability` even when the assertion score is also uncertain. Only when the
-subject applies does Traits interpret adherence, the probability that the
+subject applies does Traits interpret conformance, the probability that the
 assertion holds given that the subject is present.
 
 By default, `traits check` lists the trait and location of each uncertain
@@ -80,24 +80,24 @@ MCP's `report.uncertain` groups uncertain scores by trait. Each group includes
 the range, trait wording and every uncertain segment in the order checked. The
 length of the `segments` array gives the total count. Each segment identifies
 the file. A missing location means the whole file. Each segment and each verbose
-finding includes `scores.applicability`. Traits omits `scores.adherence` only
+finding includes `scores.applicability`. Traits omits `scores.conformance` only
 when applicability is zero.
 
 For `applicability`, inspect the source and consider whether the subject needs a
-clearer scope. For `adherence`, look for ambiguity in the assertion. Propose any
-revision with a concrete example. Uncertain scores never trigger source edits,
-receive finding IDs or change the exit code. Incomplete checks still need a
-retry.
+clearer scope. For `conformance`, look for ambiguity in the assertion. Propose
+any revision with a concrete example. Uncertain scores never trigger source
+edits, receive finding IDs or change the exit code. Incomplete checks still need
+a retry.
 
 ## Reviewing findings with the CLI
 
 By default, `traits check` stops after reporting findings. To request a review,
 [configure an agent](preludes.md#configuring-the-agent) and choose a mode.
 
-- `traits check --after confirm` uses the agent's read arguments and applies
-  dismissals without repeating compliance checks. It prints the agent's summary
-  to stderr, which shows why a deviation was kept. Custom commands must enforce
-  read-only access themselves.
+- `traits check --review` uses the agent's read arguments and applies dismissals
+  without repeating conformance checks. It prints the agent's summary to stderr,
+  which shows why a deviation was kept. Custom commands must enforce read-only
+  access themselves.
 - `traits check --fix-deviations` allows edits and verifies them using the
   remaining check allowance. The CLI shows counts before editing and lists
   remaining deviations, unfinished checks and uncertain findings in the outcomes
@@ -106,16 +106,16 @@ By default, `traits check` stops after reporting findings. To request a review,
 - `traits check --fix-uncertain` runs a separate read-only agent when there are
   uncertain findings, even if there are no deviations. It receives examples
   grouped by trait. For uncertain applicability it can clarify the subject. For
-  uncertain adherence it can clarify the assertion. Each changed trait needs a
+  uncertain conformance it can clarify the assertion. Each changed trait needs a
   reason. Traits validates each proposal, records the change in `traits.journal`
   when the journal is on and reruns the check with the remaining allowance. A
   clearer trait can reveal a deviation.
 
 Combine both flags to fix source files first, then refine traits using the
 verified results. Each pass skips its agent when there is nothing to address.
-The two flags replace `--after fix`. Keep `--after confirm` separate for
-read-only review. The deviation repair agent works directly in the workspace.
-Review its changes even if validation fails. Traits does not roll back edits.
+The two flags replace `--after fix`. Keep `--review` separate for read-only
+review. The deviation repair agent works directly in the workspace. Review its
+changes even if validation fails. Traits does not roll back edits.
 
 ### Repeating fixes
 
@@ -134,8 +134,8 @@ deviations still give exit code 1. Uncertain findings alone still give 0.
 The deviation review agent receives the report grouped by file. Every deviation
 receives an `id`, numbered from 1 across the review. Only deviations from
 completed assessments without preludes have `dismissible: true`. The agent can
-still fix other deviations. Confirmation skips the agent when there are no
-eligible findings.
+still fix other deviations. Review skips the agent when there are no eligible
+findings.
 
 The fix summary tracks accepted dismissals by original finding ID. Other
 findings match by path, trait, and exact source range. A shifted range can
@@ -256,7 +256,7 @@ problem, as long as the file and trait still match the original finding.
 
 ## Saved dismissals
 
-Only the dismissed segment passes. Its original adherence score stays intact.
+Only the dismissed segment passes. Its original conformance score stays intact.
 Traits saves the explanation alongside the score in `traits.sqlite` for
 cacheable assessments. Only completed assessments without preludes can receive
 dismissals.

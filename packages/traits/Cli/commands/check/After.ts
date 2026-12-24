@@ -19,21 +19,21 @@ export const run = Effect.fn("Cli.Check.after")(function* ({
   report,
   fixUncertain = false
 }: {
-  readonly mode: "confirm" | "fix"
+  readonly mode: "review" | "fix"
   readonly before: Check.CheckResult
   readonly report: Report.Report
   readonly fixUncertain?: boolean
 }) {
   const { deviations, files } = Report.counts(report)
   const byId = Report.indexFindings({ report, checkResult: before })
-  const count = mode === "confirm" ? byId.size : deviations
+  const count = mode === "review" ? byId.size : deviations
   if (count === 0) return { checkResult: before, report }
   const verbose = yield* Verbose
   const prompt = yield* Review.toPrompt(report, mode)
   const deviationCount = Format.pluralize(count, "deviation")
   if (mode === "fix") yield* Display.diagnostic(Display.styleStderr("bold", "Source fixes"))
   yield* Display.diagnostic(
-    mode === "confirm"
+    mode === "review"
       ? `Checking ${deviationCount} for false positives…`
       : `Running fix agent for ${deviationCount} across ${Format.pluralize(files, "file")}…`,
     true
@@ -48,7 +48,7 @@ export const run = Effect.fn("Cli.Check.after")(function* ({
     })
   )
   yield* Display.endSection
-  if (mode === "confirm" && reply.length > 0) yield* Display.diagnostic(reply, true)
+  if (mode === "review" && reply.length > 0) yield* Display.diagnostic(reply, true)
   const extraction = yield* Review.dismissalsFromReply(byId, reply).pipe(
     Effect.catchTags({
       AiError: (cause) =>
@@ -59,9 +59,7 @@ export const run = Effect.fn("Cli.Check.after")(function* ({
   // A failed extraction cannot clear a finding. Still verify edits the agent already made.
   if (
     Result.isFailure(extraction) &&
-    (mode === "confirm" ||
-      extraction.failure._tag === "DecisionModelError" ||
-      extraction.failure._tag === "SchemaError")
+    (mode === "review" || extraction.failure._tag === "DecisionModelError" || extraction.failure._tag === "SchemaError")
   ) {
     return yield* extraction.failure
   }

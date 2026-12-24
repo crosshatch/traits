@@ -16,7 +16,7 @@ const attributes = new Set([
   TelemetryConstants.TraitsFixDeviations,
   TelemetryConstants.TraitsFixUncertain,
   TelemetryConstants.TraitsLoop,
-  TelemetryConstants.TraitsConfirm,
+  TelemetryConstants.TraitsReview,
   TelemetryConstants.TraitsStopReason,
   TelemetryConstants.TraitsDeviationsBefore,
   TelemetryConstants.TraitsDeviationsAfter,

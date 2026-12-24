@@ -84,7 +84,7 @@ Effect.gen(function* () {
   const runner = yield* Config.NonEmptyString("RUNNER_TEMP")
   const allowance = yield* Config.String("ALLOWANCE")
   const unpriced = yield* Config.String("UNPRICED").pipe(Config.withDefault("block"))
-  const confirm = yield* Config.Boolean("CONFIRM")
+  const review = yield* Config.Boolean("REVIEW")
   const agent = yield* Config.String("AGENT").pipe(Config.withDefault(""))
   const cache = yield* Config.Boolean("CACHE")
   const restored = yield* Config.Boolean("RESTORED")
@@ -112,7 +112,7 @@ Effect.gen(function* () {
   if (agent !== "") yield* overrideAgent(agent)
   const cli = yield* path.fromFileUrl(new URL(import.meta.resolve("traits/Cli/main.ts")))
   const args = [cli, "check", "--allowance", allowance, "--unpriced", unpriced]
-  if (confirm) args.push("--after", "confirm")
+  if (review) args.push("--review")
   const status = yield* spawner.exitCode(
     ChildProcess.make(process.execPath, args, {
       extendEnv: true,

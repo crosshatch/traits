@@ -67,17 +67,17 @@ run and what every case did in every run.
 ## What an eval measures
 
 A check cuts each file into segments and asks the decision model one question
-per segment and trait: is this segment compliant, a deviation or not applicable?
-The model answers with three probabilities. Traits turns those into a verdict
-with the `threshold` in `traits.json`.
+per segment and trait: is this segment conforming, a deviation or not
+applicable? The model answers with three probabilities. Traits turns those into
+a verdict with the `threshold` in `traits.json`.
 
 An eval asks the same question about a case and compares the answer with the
 label. A case fails when:
 
 - an expected deviation is missed
 - a deviation is reported where none is expected, a false positive
-- the subject is misjudged: a `compliant` case shows no subject, or a
-  `not-applicable` case shows a compliant one
+- the subject is misjudged: a `conforming` case shows no subject, or a
+  `not-applicable` case shows a conforming one
 
 Expectations are tied to the content through excerpts, not to segments. The same
 cases can therefore score any segmentation.
@@ -92,7 +92,7 @@ changes, fixes or preludes.
 | Cases                | 69                                                |
 | Traits covered       | 14 of 67: 10 project traits and 4 standard traits |
 | Expected deviations  | 37, in 34 cases, 29 of which locate them          |
-| Compliant cases      | 22                                                |
+| Conforming cases     | 22                                                |
 | Not-applicable cases | 13                                                |
 | Small cases          | 44, with 4 to 74 lines and a median of 16         |
 | Large cases          | 25, with 106 to 479 lines and a median of 234     |
@@ -174,16 +174,16 @@ What this shows:
 
 The model is told what each label means. The current wording is:
 
-- compliant: "The subject is present in the target excerpt and it meets the
+- conforming: "The subject is present in the target excerpt and it meets the
   assertion."
-- deviation: "The target excerpt demonstrates a breach of the assertion."
+- deviation: "The target excerpt deviates from the assertion."
 
-A large segment can hold several subjects, most of them compliant, which leaves
+A large segment can hold several subjects, most of them conforming, which leaves
 the model unsure which label fits. A second wording says what to do in that
 case:
 
-- compliant: "The subject is present in the target excerpt and every instance of
-  it there meets the assertion."
+- conforming: "The subject is present in the target excerpt and every instance
+  of it there meets the assertion."
 - deviation: "At least one part of the target excerpt demonstrates a breach of
   the assertion, even when the rest of the excerpt meets it."
 
@@ -265,7 +265,7 @@ the cost. That is still two thirds of what the current engine costs.
 - **Traits were tested alone.** A real check packs several traits and segments
   into one request. Cases never exercise that.
 - **One label was changed after seeing results.** A large case first labelled
-  `compliant` was misjudged by every run. On inspection the file holds no
+  `conforming` was misjudged by every run. On inspection the file holds no
   subject of its trait, so the case was relabelled `not-applicable`. The label
   is now right, but the results prompted the review.
 - **Small edits to cases move the totals.** Renaming a command across the
@@ -323,7 +323,7 @@ The first of these is built.
 
 For the eval system, in order:
 
-1. **Harvest cases from use.** Turn a dismissal into a `compliant` or
+1. **Harvest cases from use.** Turn a dismissal into a `conforming` or
    `not-applicable` case and a fixed deviation into a `deviation` case, with a
    person confirming the label. This is the only source that grows as traits are
    used.
@@ -416,7 +416,7 @@ change itself, and nobody has labelled the 165 findings.
 ### The body is now sent
 
 On 23 December 2026, commit `cfb7aca1` added a trait's Markdown body to
-`TraitCriteria`. `Check/Compliance/ComplianceDecision.ts` builds each question
+`TraitCriteria`. `Check/Conformance/ConformanceDecision.ts` builds each question
 from `TraitCriteria`, so the decision model now receives the subject, the
 assertion, the purpose and the body, examples included. The digest that keys
 saved assessments covers all four, so editing a body again makes the trait's
@@ -484,7 +484,7 @@ which adds cost and chance to a result that needs neither.
 trait's body cannot test the trait, because the body is sent to the model. When
 this design was written, that was wrong:
 
-- `Check/Compliance/ComplianceDecision.ts` built each question from
+- `Check/Conformance/ConformanceDecision.ts` built each question from
   `TraitCriteria`, which held only the subject, the assertion and the purpose.
 - The body was part of `TraitGuidance`, which went to the agent that reviews or
   fixes findings and to the MCP client.
@@ -540,9 +540,9 @@ failing: Missed when the call sits in a 300-line file.
 - `path`, `content` and `at` are as they were. A case still names content, not
   segments.
 - `expect` is `deviation` or `clean`. `clean` means that no deviation is
-  reported. Nobody has to choose between `compliant` and `not-applicable`, which
-  is the choice behind the one label that was changed after seeing results.
-  Applicability stays visible in the scores.
+  reported. Nobody has to choose between `conforming` and `not-applicable`,
+  which is the choice behind the one label that was changed after seeing
+  results. Applicability stays visible in the scores.
 - `fixed` is new and optional. It is the rewrite that is wanted, and it must
   itself be clean. A case with `fixed` tests the trait twice, on two contents
   that differ only by the deviation.
@@ -758,10 +758,10 @@ such a comparison be trusted and repeated.
 
 **Comparing two configurations.** Runs keep probabilities, so two configurations
 can be compared without choosing a threshold: across the labelled pairs, how
-often a `deviation` pair has a lower adherence than a `clean` pair. Counts under
-one threshold favour the configuration whose probabilities happen to suit it.
-When verdicts are compared, compare deviations found at an equal number of false
-positives.
+often a `deviation` pair has a lower conformance than a `clean` pair. Counts
+under one threshold favour the configuration whose probabilities happen to suit
+it. When verdicts are compared, compare deviations found at an equal number of
+false positives.
 
 ### Order of work
 
@@ -821,7 +821,7 @@ content: |
   trait's `path` filter and the choice of segmenter both saw it. No file had to
   exist there.
 - `content` is the file content to assess.
-- `expect` is `deviation`, `compliant` or `not-applicable`.
+- `expect` is `deviation`, `conforming` or `not-applicable`.
 - `at` lists excerpts of the content that each hold one expected deviation.
   Without `at`, a deviation anywhere in the content was expected.
 
@@ -835,10 +835,10 @@ Unknown fields were rejected. Case files were left out of the files that
   without `at`
 - _missed_: expected deviations that no deviating segment overlaps
 - _false positives_: deviating segments that overlap no expected deviation
-- _uncertain_: segments whose applicability or adherence fell between the
+- _uncertain_: segments whose applicability or conformance fell between the
   cutoffs
-- _subject misjudged_: a `compliant` case with no compliant segment and no
-  deviating one, or a `not-applicable` case with a compliant segment
+- _subject misjudged_: a `conforming` case with no conforming segment and no
+  deviating one, or a `not-applicable` case with a conforming segment
 - _flagged lines_: the lines of deviating segments that overlap an excerpt
 - _labelled lines_: those of the flagged lines that lie inside an excerpt. The
   located share in this report is labelled lines over flagged lines.
@@ -894,27 +894,27 @@ Four changes outside those files were also removed:
 - a condition in `Database/Prune/assessments.ts` that kept a model row while a
   saved run referred to it
 - a schema of the three labels, derived from `criteria` in
-  `Check/Compliance/ComplianceDecision.ts`
+  `Check/Conformance/ConformanceDecision.ts`
 
 **The cases.** The 44 small cases were hand-written and are gone. The 25 large
 ones can be rebuilt from the table in [The large cases](#the-large-cases).
 
-| Trait                                                 | Collection | Deviation | Compliant | Not applicable | Of which large |
-| ----------------------------------------------------- | ---------- | --------- | --------- | -------------- | -------------- |
-| `default-malformed-informational-usage-to-zero`       | Project    | 3         | 2         | 3              | 2              |
-| `domain-neutral-process-helpers-in-util`              | Project    | 1         | 1         | 1              | 0              |
-| `drizzle-row-modules-in-tables`                       | Project    | 3         | 2         | 1              | 1              |
-| `import-other-directories-through-barrels`            | Project    | 4         | 1         | 2              | 2              |
-| `inline-command-specific-cli-flags`                   | Project    | 1         | 3         | 1              | 1              |
-| `namespace-reexports-for-multi-export-schema-modules` | Project    | 2         | 1         | 1              | 0              |
-| `separate-standard-and-project-traits`                | Project    | 2         | 2         | 0              | 0              |
-| `shared-schemas-in-schema-directory`                  | Project    | 2         | 3         | 1              | 2              |
-| `trait-not-rule-terminology`                          | Project    | 9         | 3         | 1              | 7              |
-| `trait-views-from-variant-schema`                     | Project    | 3         | 2         | 1              | 3              |
-| `error-suffix-on-error-classes`                       | Standard   | 1         | 1         | 0              | 2              |
-| `inline-single-use-constants`                         | Standard   | 1         | 0         | 1              | 2              |
-| `params-object-for-three-or-more-parameters`          | Standard   | 1         | 0         | 0              | 1              |
-| `yield-before-call-arguments`                         | Standard   | 1         | 1         | 0              | 2              |
+| Trait                                                 | Collection | Deviation | Conforming | Not applicable | Of which large |
+| ----------------------------------------------------- | ---------- | --------- | ---------- | -------------- | -------------- |
+| `default-malformed-informational-usage-to-zero`       | Project    | 3         | 2          | 3              | 2              |
+| `domain-neutral-process-helpers-in-util`              | Project    | 1         | 1          | 1              | 0              |
+| `drizzle-row-modules-in-tables`                       | Project    | 3         | 2          | 1              | 1              |
+| `import-other-directories-through-barrels`            | Project    | 4         | 1          | 2              | 2              |
+| `inline-command-specific-cli-flags`                   | Project    | 1         | 3          | 1              | 1              |
+| `namespace-reexports-for-multi-export-schema-modules` | Project    | 2         | 1          | 1              | 0              |
+| `separate-standard-and-project-traits`                | Project    | 2         | 2          | 0              | 0              |
+| `shared-schemas-in-schema-directory`                  | Project    | 2         | 3          | 1              | 2              |
+| `trait-not-rule-terminology`                          | Project    | 9         | 3          | 1              | 7              |
+| `trait-views-from-variant-schema`                     | Project    | 3         | 2          | 1              | 3              |
+| `error-suffix-on-error-classes`                       | Standard   | 1         | 1          | 0              | 2              |
+| `inline-single-use-constants`                         | Standard   | 1         | 0          | 1              | 2              |
+| `params-object-for-three-or-more-parameters`          | Standard   | 1         | 0          | 0              | 1              |
+| `yield-before-call-arguments`                         | Standard   | 1         | 1          | 0              | 2              |
 
 The standard traits had large cases only.
 
@@ -929,18 +929,18 @@ or more of these parts for the length of a run:
 | How a file is cut                          | `Segmentation/Segmenter.ts`, `Segmentation/DefaultSegmenter/` | One segmenter for each file type. TypeScript is cut at statements.                          |
 | How large a segment may be                 | `Segmentation/SegmentationPolicy.ts`                          | `maxTokens: 1024`, `overlapTokens: 128`                                                     |
 | How segments and questions share a request | `Decision/DecisionPolicy.ts`                                  | `maxPackSegments: 4`, `maxPackTokens: 12000`, `maxQuestions: 64`, `maxRequestTokens: 48000` |
-| What the model is told each label means    | `criteria` in `Check/Compliance/ComplianceDecision.ts`        | See [Criteria wording](#criteria-wording)                                                   |
+| What the model is told each label means    | `criteria` in `Check/Conformance/ConformanceDecision.ts`      | See [Criteria wording](#criteria-wording)                                                   |
 | How three probabilities become a verdict   | `verdict` in `Assessment/SegmentAssessment.ts`                | See below                                                                                   |
 
 A verdict comes from two numbers. _Applicability_ is one minus the probability
-of `not-applicable`. _Adherence_ is the probability of `compliant` divided by
-the sum of the probabilities of `compliant` and `deviation`. With the default
+of `not-applicable`. _Conformance_ is the probability of `conforming` divided by
+the sum of the probabilities of `conforming` and `deviation`. With the default
 threshold of `[0.45, 0.55]`:
 
 1. Applicability under 0.45 means not applicable. Between the cutoffs it means
    uncertain.
-2. Otherwise adherence under 0.45 means a deviation, between the cutoffs means
-   uncertain, and above 0.55 means compliant.
+2. Otherwise conformance under 0.45 means a deviation, between the cutoffs means
+   uncertain, and above 0.55 means conforming.
 
 ### Decisions already made
 
@@ -1049,7 +1049,7 @@ change belongs inside `Segmentation/DefaultSegmenter/`. Settle these first:
   position
 
 **Reworded criteria.** The change is two strings in
-`Check/Compliance/ComplianceDecision.ts`. Before adopting it, write new cases
+`Check/Conformance/ConformanceDecision.ts`. Before adopting it, write new cases
 without looking at how either wording scores them, then compare the wordings on
 those cases only.
 
@@ -1061,11 +1061,11 @@ a time. That variant brought the false positives back, 17 against 2.
 **Harvesting cases.** Two places produce labelled examples:
 
 - `Mcp/Dismiss.ts`, where an agent dismisses a finding with a reason. The file
-  is on disk at that moment. The label is `compliant` or `not-applicable`, which
-  someone has to choose. The reason usually says which.
+  is on disk at that moment. The label is `conforming` or `not-applicable`,
+  which someone has to choose. The reason usually says which.
 - `traits check --fix`, where a deviation is fixed. The content before the fix
   is a `deviation` case with a known position. The content after is a
-  `compliant` case.
+  `conforming` case.
 
 A harvested case should record where it came from and why, for example
 `source: dismissal` and the dismissal's reason. The backlog is large: 1,513
@@ -1093,7 +1093,7 @@ no new questions, because the run holds every segment's probabilities:
 - _margin_: for each case, the smallest distance between a deciding probability
   and the nearest cutoff
 - _coverage_: traits with no cases, with no `deviation` case, or with no
-  `compliant` case
+  `conforming` case
 
 **Cheap repeat runs.** Selecting cases by trait is a filter on the cases that
 are discovered. Reusing results needs a key of case digest, trait digest, model
@@ -1112,7 +1112,7 @@ matches it, as a check would.
    What happens when the provider is down?
 3. How is a case scored with a model that is not repeatable?
 4. Should a dismissal become a case that expects "anything but a deviation", so
-   that nobody has to choose between `compliant` and `not-applicable`?
+   that nobody has to choose between `conforming` and `not-applicable`?
 5. Is a located share of 7% at statement size a fault of segmentation or of the
    measure? A statement is often a whole function, and the measure counts lines.
 6. One case fails in every run. Is the trait at fault or the case? See
@@ -1181,9 +1181,9 @@ No code asked the model twice. Two saved runs were combined:
 4. Estimate the cost as the cost of the first run plus the second run's cost
    multiplied by the share of its segments that were used.
 
-A segment deviates when its applicability is at least 0.55 and its adherence is
-under 0.45. In a real second stage the model would see only flagged files, and
-could be told what the first stage found. Neither was tested.
+A segment deviates when its applicability is at least 0.55 and its conformance
+is under 0.45. In a real second stage the model would see only flagged files,
+and could be told what the first stage found. Neither was tested.
 
 ### The large cases
 

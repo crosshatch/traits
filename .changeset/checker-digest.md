@@ -2,7 +2,7 @@
 "traits": minor
 ---
 
-Use one `threshold` pair for applicability and adherence. The default is
+Use one `threshold` pair for applicability and conformance. The default is
 `[0.45, 0.55]`. Replace a previous scalar setting such as `0.6` with
 `[0.6, 0.6]` to preserve its behavior.
 

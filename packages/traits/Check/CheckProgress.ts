@@ -4,9 +4,9 @@ import { deviates } from "../Assessment/index.ts"
 import type { WorkspacePath } from "../schema/index.ts"
 import type { Segment } from "../Segmentation/Segment.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
-import * as ComplianceDecision from "./Compliance/ComplianceDecision.ts"
-import type * as Compliance from "./Compliance/decideCompliance.ts"
-import { segmentResultFromOutcome } from "./Compliance/segmentResultFromOutcome.ts"
+import * as ConformanceDecision from "./Conformance/ConformanceDecision.ts"
+import type * as Conformance from "./Conformance/decideConformance.ts"
+import { segmentResultFromOutcome } from "./Conformance/segmentResultFromOutcome.ts"
 
 export interface Check {
   readonly segment: Segment
@@ -26,8 +26,8 @@ export class CheckProgress extends Context.Reference<
 
 /** Retire checks as each request returns, then clear any left by failure or interruption. */
 export const trackPack =
-  (pack: Compliance.Question) =>
-  <A extends { readonly outcomes: Readonly<Record<string, ComplianceDecision.ComplianceOutcome>> }, E, R>(
+  (pack: Conformance.Question) =>
+  <A extends { readonly outcomes: Readonly<Record<string, ConformanceDecision.ConformanceOutcome>> }, E, R>(
     batches: Stream.Stream<A, E, R>
   ) =>
     Stream.unwrap(
@@ -40,7 +40,7 @@ export const trackPack =
         const pending = new Map<string, Check>()
         Array.forEach(pack.segments, (segment, id) => {
           Array.forEach(pack.traits, ({ resolved }, index) => {
-            pending.set(ComplianceDecision.key(id, index), { segment, trait: resolved.pin.path })
+            pending.set(ConformanceDecision.key(id, index), { segment, trait: resolved.pin.path })
           })
         })
         const finish = Effect.fnUntraced(function* ({ outcomes }: A) {

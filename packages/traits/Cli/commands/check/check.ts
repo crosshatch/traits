@@ -27,6 +27,11 @@ export class DeviationsFoundError extends S.TaggedError<DeviationsFoundError>()(
   override readonly [Runtime.errorExitCode] = 1
 }
 
+export class ReviewWithFixError extends S.TaggedError<ReviewWithFixError>()("ReviewWithFixError", {}) {
+  override readonly [CliError.userMessage] = "--review cannot be combined with --fix-deviations or --fix-uncertain."
+  override readonly [Runtime.errorExitCode] = 3
+}
+
 export class LoopRequiresFixError extends S.TaggedError<LoopRequiresFixError>()("LoopRequiresFixError", {}) {
   override readonly [CliError.userMessage] = "--loop requires --fix-deviations or --fix-uncertain."
   override readonly [Runtime.errorExitCode] = 3
@@ -35,9 +40,9 @@ export class LoopRequiresFixError extends S.TaggedError<LoopRequiresFixError>()(
 const sameResult = S.toEquivalence(Check.CheckResult)
 
 const flags = {
-  after: Flag.Literals("after", ["confirm"]).pipe(
-    Flag.withDescription("Review deviations for false positives with read access. Cannot be combined with fix flags."),
-    optional
+  review: Flag.Boolean("review").pipe(
+    Flag.withDefault(false),
+    Flag.withDescription("Review deviations for false positives with read access. Cannot be combined with fix flags.")
   ),
   allowance: Flag.String("allowance").pipe(
     Flag.withSchema(Money.UsdLimitFromString),
@@ -86,7 +91,11 @@ const run = Effect.fnUntraced(
 
     const fixSource = args.fixDeviations && Report.hasDeviations(report)
     const refine = args.fixUncertain && Report.hasUncertain(report)
-    const mode = args.fixDeviations ? "fix" : args.after
+    const mode = Match.value(args).pipe(
+      Match.when({ fixDeviations: true }, () => "fix" as const),
+      Match.when({ review: true }, () => "review" as const),
+      Match.orElse(() => undefined)
+    )
     const verbose = yield* Verbose
     const summary = verbose ? "deviations" : "all"
     if (verbose || (!fixSource && !refine)) {
@@ -189,7 +198,7 @@ export const check = Command.make("check", flags).pipe(
       yield* Effect.annotateCurrentSpan({
         [TelemetryConstants.TraitsFixDeviations]: args.fixDeviations,
         [TelemetryConstants.TraitsFixUncertain]: args.fixUncertain,
-        [TelemetryConstants.TraitsConfirm]: args.after === "confirm",
+        [TelemetryConstants.TraitsReview]: args.review,
         [TelemetryConstants.TraitsLoop]: Match.value(args.loop).pipe(
           Match.when(Predicate.isUndefined, () => "off"),
           Match.when(
@@ -199,13 +208,8 @@ export const check = Command.make("check", flags).pipe(
           Match.orElse((limit) => `${limit}`)
         )
       })
-      if (args.after !== undefined && (args.fixDeviations || args.fixUncertain)) {
-        return yield* CliError.InvalidValue.make({
-          kind: "flag",
-          option: "after",
-          value: args.after,
-          expected: "confirm without fix flags"
-        })
+      if (args.review && (args.fixDeviations || args.fixUncertain)) {
+        return yield* ReviewWithFixError.make({})
       }
       if (args.loop !== undefined && !args.fixDeviations && !args.fixUncertain) {
         return yield* LoopRequiresFixError.make({})
@@ -221,7 +225,7 @@ export const check = Command.make("check", flags).pipe(
           )
         ),
         Effect.provideService(Preflight.Needs, [
-          ...(args.after === undefined ? [] : [{ label: "Reviewing deviations", permission: "read" } as const]),
+          ...(args.review ? [{ label: "Reviewing deviations", permission: "read" } as const] : []),
           ...(args.fixUncertain ? [{ label: "Refining traits", permission: "read" } as const] : []),
           ...(args.fixDeviations ? [{ label: "Fixing deviations", permission: "edit" } as const] : [])
         ])

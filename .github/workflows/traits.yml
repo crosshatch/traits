@@ -14,7 +14,7 @@ on:
         type: choice
         options: [block, warn]
         default: block
-      confirm:
+      review:
         description: Review deviations with the agent (additional cost outside the decision allowance)
         type: boolean
         default: false
@@ -39,7 +39,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install OpenCode
-        if: inputs.confirm
+        if: inputs.review
         run: |
           npm install --prefix "$RUNNER_TEMP/opencode" @opencode/cli@2.6.7
           echo "$RUNNER_TEMP/opencode/node_modules/.bin" >> "$GITHUB_PATH"
@@ -47,8 +47,8 @@ jobs:
         with:
           allowance: ${{ inputs.allowance }}
           unpriced: ${{ inputs.unpriced }}
-          confirm: ${{ inputs.confirm }}
-          agent: ${{ inputs.confirm && 'opencode' || '' }}
+          review: ${{ inputs.review }}
+          agent: ${{ inputs.review && 'opencode' || '' }}
           agent-args: |
             --standalone
             --model

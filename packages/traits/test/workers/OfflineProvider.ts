@@ -16,7 +16,7 @@ export const fetch: typeof globalThis.fetch = (request) => {
           choice: "deviation",
           confidence: 1,
           probabilities: [
-            { value: "compliant", probability: 0 },
+            { value: "conforming", probability: 0 },
             { value: "deviation", probability: 1 },
             { value: "not-applicable", probability: 0 }
           ]

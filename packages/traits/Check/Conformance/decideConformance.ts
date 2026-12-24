@@ -5,7 +5,7 @@ import { PositionRange, WorkspacePath } from "../../schema/index.ts"
 import * as Segment from "../../Segmentation/Segment.ts"
 import { trackPack } from "../CheckProgress.ts"
 import type { PreparedTrait } from "../PreparedTrait.ts"
-import * as ComplianceDecision from "./ComplianceDecision.ts"
+import * as ConformanceDecision from "./ConformanceDecision.ts"
 
 export interface Question {
   readonly segments: Array.NonEmptyReadonlyArray<Segment.Segment>
@@ -21,7 +21,7 @@ const Source = S.Struct({
 })
 
 /** Share source text across questions and emit each request's answers as it returns, placed by segment and trait. */
-export const decideCompliance = (pack: Question) => {
+export const decideConformance = (pack: Question) => {
   const sources = Array.map(pack.segments, (segment, id) => {
     const location = Segment.location(segment)
     return {
@@ -35,7 +35,8 @@ export const decideCompliance = (pack: Question) => {
     Array.flatMap(sources, ({ id }) =>
       Array.map(
         pack.traits,
-        ({ resolved }, index) => [ComplianceDecision.key(id, index), { segment: id, trait: resolved.pin.path }] as const
+        ({ resolved }, index) =>
+          [ConformanceDecision.key(id, index), { segment: id, trait: resolved.pin.path }] as const
       )
     )
   )
@@ -46,7 +47,7 @@ export const decideCompliance = (pack: Question) => {
       Array.flatMap(sources, ({ id }) =>
         Array.map(
           pack.traits,
-          (prepared, index) => [ComplianceDecision.key(id, index), ComplianceDecision.make(prepared, id)] as const
+          (prepared, index) => [ConformanceDecision.key(id, index), ConformanceDecision.make(prepared, id)] as const
         )
       )
     )
@@ -58,10 +59,10 @@ export const decideCompliance = (pack: Question) => {
     })),
     trackPack(pack),
     Stream.map(({ outcomes }) =>
-      Array.flatMap(Record.toEntries<string, ComplianceDecision.ComplianceOutcome>(outcomes), ([name, outcome]) =>
+      Array.flatMap(Record.toEntries<string, ConformanceDecision.ConformanceOutcome>(outcomes), ([name, outcome]) =>
         Array.map(Array.fromNullishOr(questions.get(name)), (question) => ({ ...question, outcome }))
       )
     ),
-    Stream.withSpan("Check.decideCompliance")
+    Stream.withSpan("Check.decideConformance")
   )
 }

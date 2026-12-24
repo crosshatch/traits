@@ -3,15 +3,15 @@ import { Array, Effect, Option, Ref, Stream } from "effect"
 import type { DecisionModelError } from "../Decision/DecisionModelError.ts"
 import { CheckProgress } from "./CheckProgress.ts"
 import * as SegmentResult from "./CheckResult/SegmentResult.ts"
-import * as Compliance from "./Compliance/decideCompliance.ts"
-import { segmentResultFromOutcome } from "./Compliance/segmentResultFromOutcome.ts"
+import * as Conformance from "./Conformance/decideConformance.ts"
+import { segmentResultFromOutcome } from "./Conformance/segmentResultFromOutcome.ts"
 
 /** Emits every check exactly once, as requests return, then the checks a stopped pack left outstanding. */
 export const checkPack = Effect.fn("Check.checkPack")(function* ({
   pack,
   rejection
 }: {
-  readonly pack: Compliance.Question
+  readonly pack: Conformance.Question
   readonly rejection: Ref.Ref<Option.Option<DecisionModelError>>
 }) {
   const outstanding = Array.map(
@@ -30,7 +30,7 @@ export const checkPack = Effect.fn("Check.checkPack")(function* ({
     progress?.skip(pack.segments.length * pack.traits.length)
     return rest(SegmentResult.unavailable)
   }
-  return Compliance.decideCompliance(pack).pipe(
+  return Conformance.decideConformance(pack).pipe(
     Stream.mapEffect((answered) =>
       Effect.forEach(
         answered,

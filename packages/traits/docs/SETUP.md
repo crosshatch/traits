@@ -173,10 +173,10 @@ checks.
 - If `assessments` has `traitDigest`, follow
   [Rename the trait digest of assessments](#rename-the-trait-digest-of-assessments)
   below.
-- If `segments` stores `applicability` and `adherence`, follow
+- If `segments` stores `applicability` and `conformance`, follow
   [Reset the assessment store](#reset-the-assessment-store) below. A fresh store
   includes the current allowance schema.
-- If `segments` has `compliantProbability`, `deviationProbability` and
+- If `segments` has `conformingProbability`, `deviationProbability` and
   `notApplicableProbability`, keep the store. Check
   `PRAGMA table_info(allowances);`. The current table has `id`, nullable integer
   `nanodollars`, a non-null `paused` flag, `unpriced` and `updated`. If it
@@ -443,7 +443,7 @@ authentication. Restart after changing the server environment or repairing a
 broken database.
 
 CLI and MCP checks repeat these checks before asking for funding. Preludes,
-confirmation and trait refinement require read access. Source fixes require edit
+review and trait refinement require read access. Source fixes require edit
 access. An unavailable optional agent or unignored database files produce
 warnings. CLI setup errors exit with code 3.
 
