@@ -16,7 +16,7 @@ import * as Reflect from "./Reflect.ts"
 import * as SetAllowance from "./SetAllowance.ts"
 import { toolVisibility } from "./toolVisibility.ts"
 
-const toolkit = Toolkit.merge(
+export const toolkit = Toolkit.merge(
   Check.toolkit,
   Inspect.toolkit,
   Dismiss.toolkit,

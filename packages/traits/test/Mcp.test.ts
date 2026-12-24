@@ -136,6 +136,17 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     }
   })
 
+  it("titles each tool with its verb and the object it acts on", () => {
+    for (const tool of Object.values(Mcp.toolkit.tools)) {
+      const verb = String.capitalize(tool.name.replace(/[A-Z].*$/, ""))
+      assert.match(
+        Context.getOrUndefined(tool.annotations, Tool.Title) ?? "",
+        new RegExp(`^${verb}(?: (?:for|from|of|on|to))?(?: [A-Z][a-z]+){1,2}$`),
+        tool.name
+      )
+    }
+  })
+
   it.effect("encodes reflection timeouts with their original message", () =>
     Effect.gen(function* () {
       const timeout = new Cause.TimeoutError("Operation timed out after '100ms'")
@@ -1172,7 +1183,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const rejected = yield* move("pkg")
       assert.isTrue(rejected.isError)
       const moved = yield* move("pkg/local.traits")
-      assert.deepEqual(moved.structuredContent, { before: ["traits/global.md"], after: ["pkg/local.traits/global.md"] })
+      assert.deepEqual(moved.structuredContent, {
+        before: ["traits/global.md"],
+        after: ["pkg/local.traits/global.md"]
+      })
       const exists = yield* fs.exists(path.join(root, "traits/global.md"))
       assert.isFalse(exists)
       const { evolutions } = yield* readJournal
