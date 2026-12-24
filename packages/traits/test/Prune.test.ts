@@ -47,7 +47,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
           { ...current, model: "openai/other" },
           { ...current, path: "gone.ts", traitPath: "traits/gone.md", model: "openai/other" }
         ])
-        const prune = (dryRun: boolean) => Database.Prune.assessments({ dryRun }).pipe(Check.fromFs)
+        const prune = (dryRun: boolean) => Database.Prune.assessments({ dryRun })
         const key = Struct.omit<TestDatabase.SavedAssessment, ["assessment"]>(["assessment"])
         const saved = Effect.map(TestDatabase.assessments, Array.map(key))
         const all = yield* saved
@@ -96,7 +96,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
           complete: true
         })
         yield* db.insert(T.assessments).values(Array.makeBy(1200, row))
-        const pruned = yield* Database.Prune.assessments({ dryRun: false }).pipe(Check.fromFs)
+        const pruned = yield* Database.Prune.assessments({ dryRun: false })
         assert.deepEqual(pruned, { file: 400, trait: 0, model: 0, superseded: 799, kept: 1 })
         const left = yield* db.select({ fileDigest: T.assessments.fileDigest }).from(T.assessments)
         assert.deepEqual(left, [{ fileDigest: file.digest }])
@@ -115,7 +115,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         "traits/other.md": String.replace(trait, "example", "other")
       })
       let questions = 0
-      const runCheck = Check.checkFromFs.pipe(
+      const runCheck = Check.check.pipe(
         Effect.provide(
           Layer.effect(
             DecisionModel.DecisionModel,
@@ -147,7 +147,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         const reasked = questions
         assert.isAbove(reasked, asked)
         const before = yield* db.$count(T.assessments)
-        const pruned = yield* Database.Prune.assessments({ dryRun: false }).pipe(Check.fromFs)
+        const pruned = yield* Database.Prune.assessments({ dryRun: false })
         assert.isAbove(pruned.trait, 0)
         assert.isAbove(pruned.superseded, 0)
         const after = yield* db.$count(T.assessments)
@@ -160,7 +160,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
       }).pipe(
         Effect.provide(
           Layer.mergeAll(
-            TestDatabase.storeAt(root),
+            TestDatabase.layerAt(root),
             TempAllowance.layer(Money.Usd.make(100)),
             DefaultSegmenter.layer
           ).pipe(Layer.provideMerge(TempRepo.layer(root)))

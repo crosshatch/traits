@@ -6,9 +6,8 @@ import { ChildProcessSpawner } from "effect/process"
 
 import * as Agent from "../Agent/index.ts"
 import { AllowanceError, AllowanceStore } from "../Allowance/index.ts"
-import * as AssessmentStore from "../AssessmentStore.ts"
-import { checkFromFs } from "../Check/index.ts"
-import { DatabaseError } from "../Database/index.ts"
+import { check } from "../Check/index.ts"
+import { Database, DatabaseError, DatabaseProvider } from "../Database/index.ts"
 import { DecisionModelError } from "../Decision/DecisionModelError.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import { InputResolutionError } from "../Input/index.ts"
@@ -42,14 +41,14 @@ export const CheckReply = S.Struct({
 
 /** The services the tool needs from the server, besides the client that calls it. */
 export const dependencies = [
-  AssessmentStore.AssessmentStore,
+  Database,
+  DatabaseProvider,
   GitRoot,
   FileSystem.FileSystem,
   Path.Path,
   ChildProcessSpawner.ChildProcessSpawner,
   Digest.Digest,
   HttpClient.HttpClient,
-  AllowanceStore.AllowanceStore,
   TraitsSession.TraitsSession,
   Segmenter
 ]
@@ -94,14 +93,14 @@ export const layer = toolkit.toLayer(
       check: Effect.fn("Mcp.check")(
         function* ({ verbose = false }) {
           const client = yield* McpSchema.McpServerClient
-          const checkResult = yield* checkFromFs.pipe(
-            Effect.updateService(AllowanceStore.AllowanceStore, (store) => ({
-              ...store,
-              assertAvailable: Effect.provideService(prompts.ensureAvailable, McpSchema.McpServerClient, client)
-            }))
+          const checkResult = yield* check.pipe(
+            Effect.provideService(
+              AllowanceStore.AssertAvailable,
+              Effect.provideService(prompts.ensureAvailable, McpSchema.McpServerClient, client)
+            )
           )
           const full = yield* findings.publish(checkResult)
-          const { warning } = yield* AllowanceStore.AllowanceStore.use((store) => store.status)
+          const { warning } = yield* AllowanceStore.status
           const warnings = warning === undefined ? {} : { warning }
           if (full === undefined || (!verbose && !Report.needsAttention(full))) return warnings
           const prompt = yield* prompts.pending

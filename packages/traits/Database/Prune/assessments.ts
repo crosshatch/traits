@@ -21,12 +21,10 @@ export const assessments = Effect.fn("Database.Prune.assessments")(function* ({
 }) {
   const db = yield* Database
   const { models } = yield* CurrentTraitsConfig
-  const inputs = yield* Input.InputResolver
-  const traitResolver = yield* Trait.TraitResolver
-  const paths = yield* inputs.paths
-  const pins = yield* Effect.forEach(paths, (path) => Effect.flatMap(inputs.read(path), Input.pin), { concurrency: 16 })
+  const paths = yield* Input.select
+  const pins = yield* Effect.forEach(paths, (path) => Effect.flatMap(Input.read(path), Input.pin), { concurrency: 16 })
   const files = new Map<string, string>(Array.map(pins, ({ path, digest }) => [path, digest]))
-  const resolved = yield* traitResolver.traits
+  const resolved = yield* Trait.traits
   const traits = new Map<string, string>(Array.map(resolved, ({ pin }) => [pin.path, pin.digest]))
   const [configured] = yield* db
     .select({ id: T.models.id })

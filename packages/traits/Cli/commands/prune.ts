@@ -1,9 +1,9 @@
-import { Array, Effect, Layer } from "effect"
+import { Array, Effect } from "effect"
 import { Command, Flag } from "effect/cli"
 
-import * as Check from "../../Check/index.ts"
-import * as Database from "../../Database/index.ts"
-import * as GitRoot from "../../Git/GitRoot.ts"
+import { CommandsUtil } from "../../Local/index.ts"
+
+import { Prune } from "../../Database/index.ts"
 import * as Preflight from "../../Preflight/index.ts"
 import * as Format from "../../util/Format.ts"
 import * as Display from "../Display.ts"
@@ -20,7 +20,7 @@ export const prune = Command.make("prune", {
   ),
   Command.withHandler(
     Effect.fn("Cli.Prune")(function* ({ dryRun }) {
-      const { kept, ...unreachable } = yield* Database.Prune.assessments({ dryRun }).pipe(Check.fromFs)
+      const { kept, ...unreachable } = yield* Prune.assessments({ dryRun })
       const reasons: ReadonlyArray<{ readonly count: number; readonly label: string }> = [
         { count: unreachable.file, label: "file no longer checked" },
         { count: unreachable.trait, label: "trait no longer present" },
@@ -40,5 +40,6 @@ export const prune = Command.make("prune", {
       )
     })
   ),
-  Command.provide(Layer.mergeAll(Database.layer, Preflight.configuration).pipe(Layer.provideMerge(GitRoot.layer)))
+  Command.provide(CommandsUtil.layer),
+  Command.provide(Preflight.configuration)
 )

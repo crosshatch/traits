@@ -51,9 +51,8 @@ const weigh = Effect.fnUntraced(function* <Input extends S.Constraint, D extends
 /** Ask one funded request and record what it spent. A failure only the user can fix becomes a `DecisionModelError`. */
 const send = Effect.fn("Batches.send")(
   function* <Input extends S.Constraint, D extends Decisions>(options: Options<Input, D>) {
-    const allowance = yield* AllowanceStore.AllowanceStore
     const model = yield* DecisionModel.DecisionModel
-    yield* allowance.assertAvailable
+    yield* Effect.flatten(AllowanceStore.AssertAvailable)
     const response = yield* model.decideSettled(Decision.make({ input: options.input, decisions: options.decisions }), {
       input: options.value
     })
@@ -62,7 +61,7 @@ const send = Effect.fn("Batches.send")(
         DecisionSpendError.make({ description: pipe(issue, SchemaIssue.makeFormatterDefault()) })
       )
     )
-    yield* allowance.record(spend)
+    yield* AllowanceStore.record(spend)
     yield* Effect.annotateCurrentSpan({
       [TelemetryConstants.DecisionsCount]: Record.size(options.decisions),
       [TelemetryConstants.DecisionsRequests]: spend.requests,
@@ -95,11 +94,10 @@ export const assertFits = Effect.fn("Batches.assertFits")(function* <Input exten
 export const stream = Effect.fn("Batches.stream")(function* <Input extends S.Constraint, D extends Decisions>(
   options: Options<Input, D>
 ) {
-  const allowance = yield* AllowanceStore.AllowanceStore
   const policy = yield* DecisionPolicy
 
   // Avoid tokenizing unfunded work. An empty batch requires no allowance.
-  if (!Record.isEmptyRecord(options.decisions)) yield* allowance.assertAvailable
+  if (!Record.isEmptyRecord(options.decisions)) yield* Effect.flatten(AllowanceStore.AssertAvailable)
   const { questions, remaining } = yield* weigh(options)
   const groups = Array.map(
     chunksByWeight(questions, {

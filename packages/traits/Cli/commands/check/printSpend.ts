@@ -8,9 +8,8 @@ import { Verbose } from "../../Flags.ts"
 
 export const printSpend = Effect.gen(function* () {
   const verbose = yield* Verbose
-  const allowance = yield* AllowanceStore.AllowanceStore
-  const spend = yield* allowance.sessionSpend
-  const status = yield* allowance.status
+  const spend = yield* AllowanceStore.sessionSpend
+  const status = yield* AllowanceStore.status
   const spawned = yield* Agent.use((agent) => agent.wasSpawned)
   const weekly = Match.value(status).pipe(
     Match.when({ spend: { unpricedRequests: Number.isGreaterThan(0) } }, () => " · weekly cost incomplete"),

@@ -25,6 +25,8 @@ import { Digest, SecureRandom } from "effect/crypto"
 import { AllowanceChangedError, AllowanceStore } from "../Allowance/index.ts"
 import * as AllowanceSetup from "../Cli/AllowanceSetup.ts"
 import * as Cli from "../Cli/Cli.ts"
+import { DatabaseProvider } from "../Database/index.ts"
+import { LocalDatabase } from "../Local/index.ts"
 import { TokenCount, Money } from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import { TraitsEnv } from "../TraitsEnv.ts"
@@ -72,6 +74,7 @@ const start = Effect.fnUntraced(function* ({
     }
   })
   const result = yield* Cli.run.pipe(
+    Effect.provideService(DatabaseProvider, LocalDatabase.layerFromGitRoot),
     Effect.provideService(Tracer.Tracer, tracer),
     Effect.provideService(Console.Console, { ...console, error: record, log: record }),
     Effect.provideService(Terminal.Terminal, terminal(input, record)),
@@ -127,22 +130,6 @@ describe("command startup", () => {
     })
   )
 
-  it.effect("does not initialize SQLite for listing or invalid flags", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem
-      const path = yield* Path.Path
-      for (const args of [
-        ["list", "traits"],
-        ["check", "--loop=2"]
-      ]) {
-        const { root, result } = yield* start({ args, canPrompt: false, files: configured })
-        assert.strictEqual(Exit.isSuccess(result), args[0] === "list")
-        const created = yield* fs.exists(path.join(root, "traits.sqlite"))
-        assert.isFalse(created)
-      }
-    }).pipe(Effect.provide(NodeServices.layer))
-  )
-
   it.effect("checks traits and requested agent permissions before funding a check", () =>
     Effect.gen(function* () {
       const { lines, result } = yield* start({
@@ -161,14 +148,9 @@ describe("command startup", () => {
     })
   )
 
-  it.effect("keeps list and telemetry usable with broken storage and no credentials", () =>
+  it.effect("reports broken storage", () =>
     Effect.gen(function* () {
       const files = { "traits.sqlite": "broken", "traits.json": configured["traits.json"], "a.ts": "" }
-      const listed = yield* start({ args: ["list", "files"], canPrompt: false, files })
-      assert.isTrue(Exit.isSuccess(listed.result))
-      assert.include(Array.join(listed.lines, "\n"), "a.ts")
-      const telemetry = yield* start({ args: ["telemetry", "status"], canPrompt: false, files })
-      assert.isTrue(Exit.isSuccess(telemetry.result))
       const allowance = yield* start({ args: ["allowance", "status"], canPrompt: false, files })
       Runtime.defaultTeardown(allowance.result, (code) => assert.strictEqual(code, 3))
       assert.include(Array.join(allowance.lines, "\n"), "Cannot access the Traits database")
@@ -337,25 +319,20 @@ describe("command startup", () => {
 
   it.effect("reports a conflicting CLI write without overwriting the newer allowance", () =>
     Effect.gen(function* () {
-      const allowance = yield* AllowanceStore.AllowanceStore
-      const stale = yield* allowance.status
-      yield* allowance.set(stale.limit, Money.Usd.make(50))
-      const error = yield* AllowanceSetup.ensure(Money.Usd.make(200)).pipe(
-        Effect.updateService(AllowanceStore.AllowanceStore, (store) => ({ ...store, status: Effect.succeed(stale) })),
-        Effect.flip
-      )
+      const stale = yield* AllowanceStore.status
+      yield* AllowanceStore.set(stale.limit, Money.Usd.make(50))
+      const error = yield* AllowanceStore.set(stale.limit, Money.Usd.make(200)).pipe(Effect.flip)
       assert.instanceOf(error, AllowanceChangedError)
       assert.strictEqual(Runtime.getErrorExitCode(error), 3)
       assert.include(CliError.getUserMessage(error), "traits allowance status")
-      const current = yield* allowance.status
+      const current = yield* AllowanceStore.status
       assert.strictEqual(current.limit, 50)
     }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(100)), NodeServices.layer]))
   )
 
   it.effect("retries only when a raised limit exceeds the recorded spend", () =>
     Effect.gen(function* () {
-      const allowance = yield* AllowanceStore.AllowanceStore
-      yield* allowance.record({
+      yield* AllowanceStore.record({
         requests: 1,
         tokens: { input: TokenCount.make(150), output: TokenCount.make(0) },
         cost: Money.Usd.make(150),
@@ -382,11 +359,11 @@ describe("command startup", () => {
       )
       const insufficient = yield* raise
       assert.isFalse(insufficient)
-      const saved = yield* allowance.status
+      const saved = yield* AllowanceStore.status
       assert.strictEqual(saved.limit, 120)
       const funded = yield* raise
       assert.isTrue(funded)
-      const unlimited = yield* allowance.status
+      const unlimited = yield* AllowanceStore.status
       assert.strictEqual(unlimited.limit, -1)
     }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(100)), NodeServices.layer]))
   )

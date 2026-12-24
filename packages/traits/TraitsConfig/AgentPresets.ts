@@ -11,7 +11,7 @@ export const agentPresets = {
   claude: {
     displayName: "Claude Code",
     command: "claude",
-    args: ["--print", "--disallowedTools", "mcp__*"],
+    args: ["--print", "--strict-mcp-config", "--disallowedTools", "mcp__*"],
     read: ["--tools", "Read,Glob,Grep"],
     edit: ["--tools", "Read,Glob,Grep,Edit,Write", "--permission-mode", "acceptEdits"]
   },

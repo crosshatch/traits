@@ -5,5 +5,6 @@ export * from "./AllowanceWindow.ts"
 export * as Balance from "./Balance.ts"
 export * as DecisionSpend from "./DecisionSpend.ts"
 export * from "./UnpricedPolicy.ts"
+export * from "./watchChanges.ts"
 
 export const label = "Weekly decision model allowance (USD) or -1 for no limit"

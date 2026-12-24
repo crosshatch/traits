@@ -23,14 +23,11 @@ import * as PreparedTrait from "./PreparedTrait.ts"
 
 export const check = Effect.gen(function* () {
   const config = yield* CurrentTraitsConfig
-  const traitResolver = yield* Trait.TraitResolver
-  const inputResolver = yield* Input.InputResolver
-  const store = yield* AssessmentStore.AssessmentStore
   const segmenter = yield* Segmenter
   const policy = yield* DecisionPolicy
   const counter = yield* TokenCounter
   const model = config.models.decision
-  const traits = yield* traitResolver.traits
+  const traits = yield* Trait.traits
   const assessable: Array<{
     readonly resolved: Input.ResolvedFile<Trait.Trait>
     readonly matchesPath: (path: WorkspacePath) => boolean
@@ -49,7 +46,7 @@ export const check = Effect.gen(function* () {
   }
 
   const rejection = yield* Ref.make(Option.none<DecisionModelError>())
-  const paths = assessable.length === 0 ? [] : yield* inputResolver.paths
+  const paths = assessable.length === 0 ? [] : yield* Input.select
   // Unread files all share the same path exclusions.
   const excludedByPath = TraitResult.TraitResult.cases.Excluded.make({ by: "path" })
   const excluded: FileResult = {
@@ -73,7 +70,7 @@ export const check = Effect.gen(function* () {
     if (!Array.isArrayNonEmpty(matched)) {
       return { count: 0, run: Effect.succeed([path, excluded] as const) }
     }
-    const input = yield* inputResolver.read(path)
+    const input = yield* Input.read(path)
     const file = yield* Input.pin(input)
     const pending: Array<{
       readonly resolved: Input.ResolvedFile<Trait.Trait>
@@ -85,7 +82,7 @@ export const check = Effect.gen(function* () {
       traitResults[resolved.pin.path] = TraitResult.TraitResult.cases.Excluded.make({ by: "content" })
       return []
     })
-    const cached = yield* store.lookup({ target, threshold: config.threshold, traits: applicable })
+    const cached = yield* AssessmentStore.lookup({ target, threshold: config.threshold, traits: applicable })
     for (const resolved of applicable) {
       const saved = cached(resolved)
       if (saved?.complete === true) {
@@ -166,7 +163,7 @@ export const check = Effect.gen(function* () {
           }).pipe(
             // Each request is saved as it returns, so a stopped pack asks again only for what is still missing.
             Stream.runForEach((assessed) =>
-              store.record(
+              AssessmentStore.record(
                 target,
                 Array.map(asking, ({ item: { resolved, results } }) => {
                   const fresh = Array.flatMap(assessed, ({ segment, trait, result }) => {
@@ -220,7 +217,3 @@ export const check = Effect.gen(function* () {
     files: Record.fromEntries(files)
   } satisfies CheckResult
 }).pipe(Effect.withSpan("Check.check"))
-
-/** Both resolvers share one workspace listing per pass. */
-export const fromFs = Effect.provide([Input.layerFromFs, Trait.layerFromFs])
-export const checkFromFs = check.pipe(fromFs)

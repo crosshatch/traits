@@ -6,17 +6,11 @@ import { Digest as CryptoDigest } from "effect/crypto"
 import * as Trait from "../Trait/index.ts"
 import * as TempRepo from "./TempRepo.ts"
 
-const collect = Effect.fn("TraitResolverTest.collect")(
-  function* (_root: string) {
-    const resolver = yield* Trait.TraitResolver
-    return yield* resolver.traits
-  },
-  (effect, root) => Effect.provide(effect, Trait.layerFromFs.pipe(Layer.provide(TempRepo.layer(root))))
-)
+const collect = (root: string) => Trait.traits.pipe(Effect.provide(TempRepo.layer(root)))
 
 const trait = (name: string, body = "") => `---\nname: ${name}\npurpose: Example\n---\n${body}`
 
-layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitResolver.layerFromFs", (it) => {
+layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Trait.traits", (it) => {
   it.effect("decodes the files of traits directories and *.trait.md files, wherever they are", () =>
     Effect.gen(function* () {
       const root = yield* TempRepo.make({

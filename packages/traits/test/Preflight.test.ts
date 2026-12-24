@@ -3,13 +3,21 @@ import { assert, layer } from "@effect/vitest"
 import { Array, ConfigProvider, Effect, FileSystem, Layer, Path } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 
+import { DatabaseProvider } from "../Database/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
+import { LocalDatabase } from "../Local/index.ts"
 import * as Preflight from "../Preflight/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as TempRepo from "./TempRepo.ts"
 
 layer(
-  Layer.mergeAll(NodeServices.layer, NodeHttpClient.layerUndici, Digest.layerWebCrypto, SecureRandom.layerWebCrypto)
+  Layer.mergeAll(
+    NodeServices.layer,
+    NodeHttpClient.layerUndici,
+    Digest.layerWebCrypto,
+    SecureRandom.layerWebCrypto,
+    Layer.succeed(DatabaseProvider, LocalDatabase.layerFromGitRoot)
+  )
 )("Preflight", (it) => {
   it.effect("checks the configuration and credentials before providing the model", () =>
     Effect.gen(function* () {

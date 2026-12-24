@@ -1,7 +1,8 @@
-import { Effect, Layer, Semaphore } from "effect"
+import { Effect, FileSystem, Layer, Semaphore, Stream } from "effect"
 import { type McpSchema, McpServer, type Tool, Toolkit } from "effect/ai"
 
-import { AllowanceStore } from "../Allowance/index.ts"
+import { watchChanges } from "../Allowance/index.ts"
+import { Database } from "../Database/index.ts"
 import { Findings } from "../Review/index.ts"
 import { TraitsSession } from "../TraitsSession.ts"
 import * as ContextUtil from "../util/ContextUtil.ts"
@@ -53,7 +54,7 @@ export const layer = toolkit.pipe(
     Layer.unwrap(
       Effect.gen(function* () {
         const { availability } = yield* AllowancePrompts.AllowancePrompts
-        const { changes } = yield* AllowanceStore.AllowanceStore
+        const context = yield* ContextUtil.pick(Database, FileSystem.FileSystem)
         const { inherited } = yield* TraitsSession
         return toolVisibility({
           toolkit,
@@ -63,7 +64,7 @@ export const layer = toolkit.pipe(
             proposeTraits: () => !inherited,
             reflect: (state) => !inherited && state === "active"
           },
-          changes
+          changes: watchChanges.pipe(Stream.unwrap, Stream.provide(context))
         })
       })
     )

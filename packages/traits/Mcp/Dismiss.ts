@@ -3,8 +3,7 @@ import { Tool, Toolkit } from "effect/ai"
 import { Digest } from "effect/crypto"
 import { ChildProcessSpawner } from "effect/process"
 
-import * as AssessmentStore from "../AssessmentStore.ts"
-import { DatabaseError } from "../Database/index.ts"
+import { Database, DatabaseError } from "../Database/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as Input from "../Input/index.ts"
 import * as Report from "../Report/index.ts"
@@ -14,7 +13,7 @@ import * as Trait from "../Trait/index.ts"
 import { ProcessError } from "../util/ProcessUtil.ts"
 
 export const dependencies = [
-  AssessmentStore.AssessmentStore,
+  Database,
   GitRoot,
   FileSystem.FileSystem,
   Path.Path,

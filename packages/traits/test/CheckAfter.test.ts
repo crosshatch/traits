@@ -31,12 +31,16 @@ import { fixInconclusives } from "../Cli/commands/check/fixInconclusives.ts"
 import { IncompleteCheckError, IncompleteCheckErrorReason } from "../Cli/commands/check/IncompleteCheckError.ts"
 import { printReport } from "../Cli/commands/check/printReport.ts"
 import { Verbose } from "../Cli/Flags.ts"
+import { DatabaseProvider } from "../Database/index.ts"
 import * as Evolution from "../Evolution/index.ts"
+import * as GitRoot from "../Git/GitRoot.ts"
+import { LocalDatabase } from "../Local/index.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
 import { Threshold, Digest, Reason, Money } from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as Trait from "../Trait/index.ts"
+import * as TraitsSession from "../TraitsSession.ts"
 import * as JsonString from "../util/JsonString.ts"
 import * as Registry from "./Registry.ts"
 import * as TempAllowance from "./TempAllowance.ts"
@@ -45,6 +49,12 @@ import * as TestAgent from "./TestAgent.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 import * as TestScores from "./TestScores.ts"
 import * as TestTracer from "./TestTracer.ts"
+
+const project = Layer.mergeAll(
+  GitRoot.layer,
+  TraitsSession.layer,
+  Layer.succeed(DatabaseProvider, LocalDatabase.layerFromGitRoot)
+)
 
 const digest = String.repeat("a", 64)
 const assessed = {
@@ -77,7 +87,7 @@ const afterServices = Layer.mergeAll(
   CryptoDigest.layerWebCrypto,
   TempAllowance.layer(),
   DefaultSegmenter.layer,
-  TestDatabase.noStore,
+  TestDatabase.temporary,
   Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({ decide: () => Effect.die("Unexpected model call") }))
 )
 
@@ -313,7 +323,7 @@ describe("check --after", () => {
       const { tracer, attributes, spans } = TestTracer.make()
       const error = yield* pipe(
         ["--loop=2"],
-        Command.runWith(check, { version: "test" }),
+        Command.runWith(check.pipe(Command.provide(project)), { version: "test" }),
         Effect.provideService(Tracer.Tracer, tracer),
         Effect.provideService(Path.Path, { ...path, resolve: (...parts) => path.resolve(root, ...parts) }),
         Effect.flip
@@ -416,7 +426,7 @@ describe("check --after", () => {
         const run = (...flags: Array<string>) =>
           pipe(
             [...flags, "--allowance", "-1", "--dotenv", path.join(root, ".env")],
-            Command.runWith(check, { version: "test" }),
+            Command.runWith(check.pipe(Command.provide(project)), { version: "test" }),
             Effect.provideService(Tracer.Tracer, tracer),
             Effect.provide([
               Registry.layer(() =>
@@ -632,7 +642,7 @@ describe("check --after", () => {
       const { tracer, spans } = TestTracer.make()
       yield* pipe(
         ["--fix-violations", "--loop=2", "--allowance", "-1", "--dotenv", path.join(root, ".env")],
-        Command.runWith(check, { version: "test" }),
+        Command.runWith(check.pipe(Command.provide(project)), { version: "test" }),
         Effect.provideService(Tracer.Tracer, tracer),
         Effect.provide([
           Registry.layer(() =>
@@ -695,11 +705,7 @@ describe("check --after", () => {
           ".env": "OPENAI_API_KEY=test",
           "traits/example.md": "---\nname: example\npurpose: Example\nassertion: Avoid bad.\n---\n"
         })
-        yield* Evolution.Journal.Journal.use((journal) => journal.enable).pipe(
-          Effect.provide(
-            Evolution.Journal.layerFromFs.pipe(Layer.provide([TestDatabase.lockAt(root), TempRepo.layer(root)]))
-          )
-        )
+        yield* Evolution.Journal.enable.pipe(Effect.provide([TestDatabase.lockAt(root), TempRepo.layer(root)]))
         const repeat = loop === "--loop" || loop === "--loop=2"
         const scores = Match.value({ sourceOnly, both }).pipe(
           Match.when({ sourceOnly: true }, () => [0, 0]),
@@ -722,7 +728,7 @@ describe("check --after", () => {
             "--dotenv",
             path.join(root, ".env")
           ],
-          Command.runWith(check, { version: "test" }),
+          Command.runWith(check.pipe(Command.provide(project)), { version: "test" }),
           Effect.provideService(Tracer.Tracer, tracer),
           Effect.provide([
             Registry.layer(() => {
@@ -840,9 +846,7 @@ describe("check --after", () => {
               return Effect.succeed(reply)
             })
           ),
-          Effect.provide(
-            Evolution.Journal.layerFromFs.pipe(Layer.provideMerge([TestDatabase.lockAt(root), TempRepo.layer(root)]))
-          ),
+          Effect.provide([TestDatabase.lockAt(root), TempRepo.layer(root)]),
           Effect.flip
         )
         assert.strictEqual(error._tag, "RefinementError")
@@ -953,9 +957,7 @@ describe("check --after", () => {
           Agent.Agent,
           TestAgent.make(() => cause)
         ),
-        Effect.provide(
-          Evolution.Journal.layerFromFs.pipe(Layer.provideMerge([TestDatabase.lockAt(root), TempRepo.layer(root)]))
-        )
+        Effect.provide([TestDatabase.lockAt(root), TempRepo.layer(root)])
       )
       for (const [error, activity, description] of [
         [review, "Review", "reviewing violations"],

@@ -15,11 +15,10 @@ export const ensure = Effect.fnUntraced(function* (
   flag: Money.UsdLimit | undefined,
   unpriced?: Allowance.UnpricedPolicy
 ) {
-  const allowance = yield* Allowance.AllowanceStore.AllowanceStore
-  const current = yield* allowance.status
+  const current = yield* Allowance.AllowanceStore.status
   if (flag !== undefined || current.limit !== undefined) {
-    if (unpriced !== undefined) yield* allowance.configure({ expected: current, unpriced, limit: flag })
-    else if (flag !== undefined) yield* allowance.set(current.limit, flag)
+    if (unpriced !== undefined) yield* Allowance.AllowanceStore.configure({ expected: current, unpriced, limit: flag })
+    else if (flag !== undefined) yield* Allowance.AllowanceStore.set(current.limit, flag)
     if ((flag ?? current.limit) === Money.Unlimited) yield* warnUnlimited
     return
   }
@@ -27,17 +26,18 @@ export const ensure = Effect.fnUntraced(function* (
     return yield* Allowance.AllowanceError.make({ reason: Allowance.AllowanceErrorReason.cases.NotSet.make({}) })
   const answer = yield* prompt(Allowance.label, false)
   if (Option.isNone(answer)) return
-  yield* allowance
-    .configure({ expected: current, unpriced: unpriced ?? current.unpriced, limit: answer.value })
-    .pipe(Effect.catchTags({ AllowanceChangedError: () => Effect.void }))
-  if ((yield* allowance.status).limit === Money.Unlimited) yield* warnUnlimited
+  yield* Allowance.AllowanceStore.configure({
+    expected: current,
+    unpriced: unpriced ?? current.unpriced,
+    limit: answer.value
+  }).pipe(Effect.catchTags({ AllowanceChangedError: () => Effect.void }))
+  if ((yield* Allowance.AllowanceStore.status).limit === Money.Unlimited) yield* warnUnlimited
 })
 
 /** Retry unfunded checks if funding became available or the user raised the limit. */
 export const raise = Effect.gen(function* () {
   if (!(yield* CliUtil.canPrompt)) return false
-  const allowance = yield* Allowance.AllowanceStore.AllowanceStore
-  const status = yield* allowance.status
+  const status = yield* Allowance.AllowanceStore.status
   const blocked = Allowance.Balance.blocked(status)
   if (blocked?._tag !== "Exhausted") return blocked === undefined
   const { limit } = status
@@ -47,8 +47,10 @@ export const raise = Effect.gen(function* () {
     true
   )
   if (Option.isNone(answer) || (answer.value !== Money.Unlimited && answer.value <= current)) return false
-  yield* allowance.set(limit, answer.value).pipe(Effect.catchTags({ AllowanceChangedError: () => Effect.void }))
-  const latest = yield* allowance.status
+  yield* Allowance.AllowanceStore.set(limit, answer.value).pipe(
+    Effect.catchTags({ AllowanceChangedError: () => Effect.void })
+  )
+  const latest = yield* Allowance.AllowanceStore.status
   if (latest.limit === Money.Unlimited) yield* warnUnlimited
   return latest.available !== 0
 })

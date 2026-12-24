@@ -139,7 +139,7 @@ const visuals = {
   )
 }
 
-export const LifecycleVisual = (props: { readonly step: LifecycleStep; readonly index: number }) => (
+export const LifecycleVisual = (props: { readonly step: LifecycleStep }) => (
   <figure className={`lifecycle-visual lifecycle-visual-${props.step.visual}`}>
     <figcaption>
       <span>{props.step.title}</span>

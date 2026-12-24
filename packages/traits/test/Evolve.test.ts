@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Context, Deferred, Effect, Exit, Fiber, FileSystem, Layer, Path, Schema as S, String } from "effect"
+import { Deferred, Effect, Exit, Fiber, FileSystem, Layer, Path, Schema as S, String } from "effect"
 import { Digest } from "effect/crypto"
 import { expectTypeOf } from "vite-plus/test"
 
@@ -16,11 +16,8 @@ const removal: EvolveInput = { before: [file], reason: Reason.make("Remove examp
 
 const setup = Effect.gen(function* () {
   const root = yield* TempRepo.make({ [file]: original })
-  const services = yield* Layer.build(
-    Journal.layerFromFs.pipe(Layer.provideMerge(Layer.merge(TempRepo.layer(root), TestDatabase.lockAt(root))))
-  )
-  const journal = Context.get(services, Journal.Journal)
-  yield* journal.enable
+  const services = yield* Layer.build(Layer.mergeAll(TempRepo.layer(root), TestDatabase.lockAt(root)))
+  yield* Journal.enable.pipe(Effect.provide(services))
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const reached = yield* Deferred.make<void>()
@@ -34,7 +31,14 @@ const setup = Effect.gen(function* () {
     const exit = yield* Fiber.await(fiber)
     assert.isTrue(Exit.hasInterrupts(exit))
   })
-  return { services, journal, fs, target: path.join(root, file), pause, cancel }
+  return {
+    services,
+    readJournal: Journal.read.pipe(Effect.provide(services)),
+    fs,
+    target: path.join(root, file),
+    pause,
+    cancel
+  }
 })
 
 layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Evolution.evolve", (it) => {
@@ -54,7 +58,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Evolution.evol
 
   it.effect("restores the original when cancelled during backup verification", () =>
     Effect.gen(function* () {
-      const { services, journal, fs, target, pause, cancel } = yield* setup
+      const { services, readJournal, fs, target, pause, cancel } = yield* setup
       const path = yield* Path.Path
       let verified = false
       const fiber = yield* evolve(removal).pipe(
@@ -79,7 +83,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Evolution.evol
       assert.isFalse(verified)
       const restored = yield* fs.readFileString(target)
       assert.strictEqual(restored, original)
-      const history = yield* journal.read
+      const history = yield* readJournal
       assert.strictEqual(history.evolutions.size, 0)
     })
   )
@@ -105,11 +109,13 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Evolution.evol
 
   it.effect("keeps the removal when cancelled after journal publication", () =>
     Effect.gen(function* () {
-      const { services, journal, fs, target, pause, cancel } = yield* setup
+      const { services, readJournal, fs, target, pause, cancel } = yield* setup
+      const path = yield* Path.Path
       const fiber = yield* evolve(removal).pipe(
-        Effect.provideService(Journal.Journal, {
-          ...journal,
-          append: (change) => journal.append(change).pipe(Effect.andThen(pause))
+        Effect.provideService(FileSystem.FileSystem, {
+          ...fs,
+          link: (from, to) =>
+            fs.link(from, to).pipe(Effect.andThen(path.basename(to) === Journal.filename ? pause : Effect.void))
         }),
         Effect.provide(services),
         Effect.forkChild
@@ -117,7 +123,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Evolution.evol
       yield* cancel(fiber)
       const exists = yield* fs.exists(target)
       assert.isFalse(exists)
-      const history = yield* journal.read
+      const history = yield* readJournal
       assert.strictEqual(history.evolutions.size, 1)
     })
   )

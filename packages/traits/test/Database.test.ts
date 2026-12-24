@@ -4,6 +4,7 @@ import { Array, Effect, FileSystem, Layer, Option, Path, String } from "effect"
 
 import * as Database from "../Database/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
+import { LocalDatabase } from "../Local/index.ts"
 import { T } from "../Tables/index.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 import * as TestScores from "./TestScores.ts"
@@ -62,15 +63,12 @@ layer(NodeServices.layer)("Database", (it) => {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const directory = yield* fs.makeTempDirectoryScoped()
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          const db = yield* Database.openAt(directory)
-          yield* db.$client.unsafe("ALTER TABLE segments DROP COLUMN dismissed")
-        })
+      yield* Database.Database.use((db) => db.$client.unsafe("ALTER TABLE segments DROP COLUMN dismissed")).pipe(
+        Effect.provide(TestDatabase.layerAt(directory))
       )
       const file = path.join(directory, Database.filename)
       const before = yield* fs.readFile(file)
-      const error = yield* Database.openAt(directory).pipe(Effect.scoped, Effect.flip)
+      const error = yield* Layer.build(TestDatabase.layerAt(directory)).pipe(Effect.scoped, Effect.flip)
       if (error.reason._tag !== "SchemaDrift") return assert.fail("Expected schema drift")
       assert.strictEqual(error.reason.path, file)
       assert.deepEqual(error.reason.plan, {
@@ -92,13 +90,10 @@ layer(NodeServices.layer)("Database", (it) => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const directory = yield* fs.makeTempDirectoryScoped()
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          const db = yield* Database.openAt(directory)
-          yield* db.$client.unsafe("ALTER TABLE segments RENAME COLUMN dismissed TO reason")
-        })
-      )
-      const error = yield* Database.openAt(directory).pipe(Effect.scoped, Effect.flip)
+      yield* Database.Database.use((db) =>
+        db.$client.unsafe("ALTER TABLE segments RENAME COLUMN dismissed TO reason")
+      ).pipe(Effect.provide(TestDatabase.layerAt(directory)))
+      const error = yield* Layer.build(TestDatabase.layerAt(directory)).pipe(Effect.scoped, Effect.flip)
       if (error.reason._tag !== "SchemaDrift") return assert.fail("Expected schema drift")
       assert.strictEqual(error.reason.plan._tag, "Underivable")
       const actual = Array.findFirst(error.reason.actual, String.startsWith("CREATE TABLE `segments`"))
@@ -111,13 +106,10 @@ layer(NodeServices.layer)("Database", (it) => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const directory = yield* fs.makeTempDirectoryScoped()
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          const db = yield* Database.openAt(directory)
-          yield* db.$client.unsafe("DROP INDEX segments_by_location")
-        })
+      yield* Database.Database.use((db) => db.$client.unsafe("DROP INDEX segments_by_location")).pipe(
+        Effect.provide(TestDatabase.layerAt(directory))
       )
-      const error = yield* Database.openAt(directory).pipe(Effect.scoped, Effect.flip)
+      const error = yield* Layer.build(TestDatabase.layerAt(directory)).pipe(Effect.scoped, Effect.flip)
       if (error.reason._tag !== "SchemaDrift") return assert.fail("Expected schema drift")
       if (error.reason.plan._tag !== "Statements") return assert.fail("Expected statements")
       assert.lengthOf(error.reason.plan.statements, 1)
@@ -165,36 +157,10 @@ layer(NodeServices.layer)("Database", (it) => {
     })
   )
 
-  it.effect("does not create a missing main database or follow a symlink to one", () =>
+  it.effect("uses the main working tree's database from a linked worktree", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      const main = yield* fs.makeTempDirectoryScoped()
-      const source = path.join(main, Database.filename)
-      const linked = Effect.gen(function* () {
-        const root = yield* fs.makeTempDirectoryScoped()
-        return yield* TestDatabase.assessments.pipe(
-          Effect.provide(Database.layer),
-          Effect.provideService(GitRoot, { root, main })
-        )
-      })
-      const missing = yield* linked
-      assert.isEmpty(missing)
-      const created = yield* fs.exists(source)
-      assert.isFalse(created)
-      const target = path.join(main, "other.sqlite")
-      yield* fs.writeFileString(target, "unrelated")
-      yield* fs.symlink(target, source)
-      const symlink = yield* linked
-      assert.isEmpty(symlink)
-      const contents = yield* fs.readFileString(target)
-      assert.strictEqual(contents, "unrelated")
-    })
-  )
-
-  it.effect("starts a new linked worktree with the main working tree's assessments, once", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem
       const main = yield* fs.makeTempDirectoryScoped().pipe(Effect.flatMap(fs.realPath))
       const worktree = yield* fs.makeTempDirectoryScoped().pipe(Effect.flatMap(fs.realPath))
       const row = {
@@ -206,15 +172,18 @@ layer(NodeServices.layer)("Database", (it) => {
         assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] }
       }
       const linked = <A, E>(rows: Effect.Effect<A, E, Database.Database>) =>
-        rows.pipe(Effect.provide(Database.layer), Effect.provideService(GitRoot, { root: worktree, main }))
+        rows.pipe(
+          Effect.provide(LocalDatabase.layerFromGitRoot),
+          Effect.provideService(GitRoot, { root: worktree, main })
+        )
       yield* TestDatabase.seed([row]).pipe(Effect.provide(TestDatabase.layerAt(main)))
-      const seeded = yield* linked(TestDatabase.assessments)
-      assert.deepEqual(seeded, [row])
+      const shared = yield* linked(TestDatabase.assessments)
+      assert.deepEqual(shared, [row])
       yield* linked(TestDatabase.seed([]))
-      const kept = yield* linked(TestDatabase.assessments)
-      assert.deepEqual(kept, [])
-      const untouched = yield* TestDatabase.assessments.pipe(Effect.provide(TestDatabase.layerAt(main)))
-      assert.deepEqual(untouched, [row])
+      const cleared = yield* TestDatabase.assessments.pipe(Effect.provide(TestDatabase.layerAt(main)))
+      assert.deepEqual(cleared, [])
+      const separate = yield* fs.exists(path.join(worktree, Database.filename))
+      assert.isFalse(separate)
     })
   )
 })

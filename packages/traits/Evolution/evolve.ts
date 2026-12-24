@@ -10,7 +10,7 @@ import * as AtomicFile from "../util/AtomicFile.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
 import { EvolutionError, EvolutionErrorReason } from "./EvolutionError.ts"
-import { Journal } from "./Journal.ts"
+import * as Journal from "./Journal.ts"
 
 export type EvolveInput = typeof EvolveInput.Type
 export const EvolveInput = atLeastOne(
@@ -182,8 +182,7 @@ export const evolve = Effect.fn("Evolution.evolve")(
       after: Array.map(replacements, ({ file, content }) => ({ path: file, content })),
       reason
     }
-    const journal = yield* Journal
-    return journal.append(change).pipe(Effect.as({ before, after: Array.map(replacements, ({ file }) => file) }))
+    return Journal.append(change).pipe(Effect.as({ before, after: Array.map(replacements, ({ file }) => file) }))
   },
   (prepare) => Effect.uninterruptibleMask((restore) => restore(prepare).pipe(Effect.flatten, Effect.scoped)),
   ProjectLock.withLock("Evolution.evolve")

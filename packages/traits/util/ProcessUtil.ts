@@ -1,17 +1,6 @@
-import {
-  Array,
-  Effect,
-  Function,
-  pipe,
-  type PlatformError,
-  Predicate,
-  Redacted,
-  Schema as S,
-  Stream,
-  String
-} from "effect"
+import { Array, Effect, pipe, Predicate, Redacted, Schema as S, Stream, String } from "effect"
 import { CliError } from "effect/cli"
-import { ChildProcess, ChildProcessSpawner } from "effect/process"
+import { type ChildProcess, ChildProcessSpawner } from "effect/process"
 
 export class ProcessError extends S.TaggedError<ProcessError>()("ProcessError", {
   executable: S.String,
@@ -39,12 +28,6 @@ export const isAlive = (pid: number) => {
   }
 }
 
-interface RunOptions {
-  readonly onSpawn?: Effect.Effect<void>
-  /** Keep only the last N characters of stderr. Defaults to 4096. */
-  readonly stderrLimit?: number
-}
-
 interface ProcessResult {
   readonly executable: string
   readonly args: ReadonlyArray<string>
@@ -53,42 +36,34 @@ interface ProcessResult {
   readonly exitCode: ChildProcessSpawner.ExitCode
 }
 
-type RunEffect = Effect.Effect<ProcessResult, PlatformError.PlatformError, ChildProcessSpawner.ChildProcessSpawner>
-
-/** Drain both pipes concurrently. Mark sensitive arguments with Redacted.make. */
-export const run: {
-  (options?: RunOptions): (command: ChildProcess.StandardCommand) => RunEffect
-  (command: ChildProcess.StandardCommand, options?: RunOptions): RunEffect
-} = Function.dual(
-  (args) => ChildProcess.isCommand(args[0]),
-  Effect.fnUntraced(function* (
-    command: ChildProcess.StandardCommand,
-    { onSpawn, stderrLimit = 4096 }: RunOptions = {}
-  ) {
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-    const handle = yield* spawner.spawn(command)
-    if (onSpawn !== undefined) yield* onSpawn
-    const output = yield* Effect.all(
-      {
-        stdout: handle.stdout.pipe(Stream.decodeText, Stream.mkString),
-        stderr: handle.stderr.pipe(
-          Stream.decodeText,
-          Stream.runFold(
-            () => "",
-            (tail, chunk) => String.takeRight(tail + chunk, stderrLimit)
-          )
-        ),
-        exitCode: handle.exitCode
-      },
-      { concurrency: "unbounded" }
-    )
-    return {
-      executable: command.command,
-      args: Array.map(command.args, (arg) => (Redacted.isRedacted(arg) ? "<redacted>" : arg)),
-      ...output
-    }
-  }, Effect.scoped)
-)
+/** Drain both pipes concurrently, keeping the last 4096 characters of stderr. Mark sensitive arguments with Redacted.make. */
+export const run = Effect.fnUntraced(function* (
+  command: ChildProcess.StandardCommand,
+  { onSpawn }: { readonly onSpawn?: Effect.Effect<void> } = {}
+) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const handle = yield* spawner.spawn(command)
+  if (onSpawn !== undefined) yield* onSpawn
+  const output = yield* Effect.all(
+    {
+      stdout: handle.stdout.pipe(Stream.decodeText, Stream.mkString),
+      stderr: handle.stderr.pipe(
+        Stream.decodeText,
+        Stream.runFold(
+          () => "",
+          (tail, chunk) => String.takeRight(tail + chunk, 4096)
+        )
+      ),
+      exitCode: handle.exitCode
+    },
+    { concurrency: "unbounded" }
+  )
+  return {
+    executable: command.command,
+    args: Array.map(command.args, (arg) => (Redacted.isRedacted(arg) ? "<redacted>" : arg)),
+    ...output
+  }
+}, Effect.scoped)
 
 /** Return raw stdout on success or fail with the command's exit status and stderr tail. */
 export const checked = Effect.flatMap(({ executable, args, stdout, stderr, exitCode }: ProcessResult) =>

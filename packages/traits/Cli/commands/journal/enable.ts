@@ -10,8 +10,7 @@ export const enable = Command.make("enable").pipe(
   ),
   Command.withHandler(
     Effect.fn("Cli.Journal.Enable")(function* () {
-      const journal = yield* Journal.Journal
-      yield* journal.enable
+      yield* Journal.enable
       yield* Display.log(`The journal is on. Commit ${Journal.filename} with the trait files it records.`)
     })
   )

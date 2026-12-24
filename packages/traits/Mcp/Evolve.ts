@@ -3,7 +3,7 @@ import { Tool, Toolkit } from "effect/ai"
 import { Digest } from "effect/crypto"
 import { ChildProcessSpawner } from "effect/process"
 
-import { DatabaseError } from "../Database/index.ts"
+import { Database, DatabaseError } from "../Database/index.ts"
 import * as Evolution from "../Evolution/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
@@ -13,7 +13,7 @@ import * as Frontmatter from "../util/Frontmatter.ts"
 import { ProcessError } from "../util/ProcessUtil.ts"
 
 export const dependencies = [
-  Evolution.Journal.Journal,
+  Database,
   ProjectLock.ProjectLock,
   GitRoot,
   Digest.Digest,

@@ -39,10 +39,8 @@ export const dismiss = Effect.fn("Review.dismiss")(function* ({ dismissals }: Di
       const config = yield* TraitsConfig.CurrentTraitsConfig
       const model = config.models.decision
       if (publishedModel === undefined || !TraitsConfig.sameDecisionModel(publishedModel, model)) return
-      const inputs = yield* Input.InputResolver
-      const traits = yield* Trait.TraitResolver
-      const selected = yield* inputs.paths
-      const resolved = yield* traits.traits
+      const selected = yield* Input.select
+      const resolved = yield* Trait.traits
       const paths = new Set(selected)
       const versions = new Map(Array.map(resolved, ({ pin }) => [pin.path, pin.digest] as const))
       const digests = new Map<Input.FilePin["path"], Result.Result<Digest.Digest, Input.InputResolutionError>>()
@@ -53,7 +51,7 @@ export const dismiss = Effect.fn("Review.dismiss")(function* ({ dismissals }: Di
         if (!paths.has(path) || versions.get(trait.path) !== trait.digest) continue
         let current = digests.get(path)
         if (current === undefined) {
-          const input = yield* Effect.result(inputs.read(path))
+          const input = yield* Effect.result(Input.read(path))
           if (Result.isFailure(input)) current = Result.fail(input.failure)
           else {
             const { digest } = yield* Input.pin(input.success)
@@ -65,18 +63,13 @@ export const dismiss = Effect.fn("Review.dismiss")(function* ({ dismissals }: Di
         else if (current.success === file.digest) candidates.push(item)
       }
       if (candidates.length === 0) return
-      const store = yield* AssessmentStore.AssessmentStore
-      const saved = yield* store.dismiss({ model, threshold: config.threshold, candidates })
+      const saved = yield* AssessmentStore.dismiss({ model, threshold: config.threshold, candidates })
       for (const { id } of saved) {
         accepted.push(id)
         reasons.delete(id)
       }
       findings.dismiss(new Map(Array.map(saved, ({ id, dismissal }) => [id, dismissal.value.reason] as const)))
-    }).pipe(
-      Effect.provide([Input.layerFromFs, Trait.layerFromFs]),
-      Effect.provide(TraitsConfig.layer),
-      Effect.withSpan("Review.saveDismissals")
-    )
+    }).pipe(Effect.provide(TraitsConfig.layer), Effect.withSpan("Review.saveDismissals"))
   }
   return {
     accepted,

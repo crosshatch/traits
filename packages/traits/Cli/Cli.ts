@@ -1,7 +1,9 @@
-import { Effect } from "effect"
+import { Effect, Layer } from "effect"
 import { Command } from "effect/cli"
 
+import * as GitRoot from "../Git/GitRoot.ts"
 import PackageJson from "../package.json" with { type: "json" }
+import * as TraitsSession from "../TraitsSession.ts"
 import * as UpdateNotice from "../UpdateNotice.ts"
 import { allowance } from "./commands/allowance.ts"
 import { check } from "./commands/check/check.ts"
@@ -12,11 +14,12 @@ import { prune } from "./commands/prune.ts"
 import { telemetry } from "./commands/telemetry.ts"
 import * as Display from "./Display.ts"
 
-// Show the update notice before any prompts or command output.
+/** Show the update notice before any prompts or command output. */
 export const run = Display.updateWarning.pipe(
   Effect.andThen(
     Command.make("traits").pipe(
       Command.withSubcommands([allowance, check, journal, list, mcp, prune, telemetry]),
+      Command.provide(Layer.merge(GitRoot.layer, TraitsSession.layer)),
       Command.run({ version: PackageJson.version })
     )
   ),

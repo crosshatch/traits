@@ -25,15 +25,14 @@ export const disable = Command.make("disable", {
   ),
   Command.withHandler(
     Effect.fn("Cli.Journal.Disable")(function* ({ yes }) {
-      const journal = yield* Journal.Journal
       const { root } = yield* GitRoot
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const exists = yield* fs.exists(path.join(root, Journal.filename))
       if (!exists) {
-        const enabled = yield* journal.enabled
+        const enabled = yield* Journal.enabled
         if (!enabled) return yield* Display.log("The journal is already off.")
-        yield* journal.disable
+        yield* Journal.disable
         return yield* Display.log("The journal is off.")
       }
       if (!yes) {
@@ -51,7 +50,7 @@ export const disable = Command.make("disable", {
         )
         if (!confirmed) return yield* Display.log(`Kept ${Journal.filename}. The journal is unchanged.`)
       }
-      yield* journal.disable
+      yield* Journal.disable
       yield* Display.log(`The journal is off. Deleted ${Journal.filename}.`)
     })
   )

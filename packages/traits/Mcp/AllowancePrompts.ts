@@ -1,4 +1,4 @@
-import { Context, Data, Effect, Layer, Option, Ref, Schema as S, Semaphore } from "effect"
+import { Context, Data, Effect, flow, Layer, Option, Ref, Schema as S, Semaphore } from "effect"
 import { McpSchema } from "effect/ai"
 import { SecureRandom } from "effect/crypto"
 
@@ -11,7 +11,7 @@ import {
   UnpricedPolicy,
   unpricedWarning
 } from "../Allowance/index.ts"
-import type { DatabaseError } from "../Database/index.ts"
+import { Database, type DatabaseError } from "../Database/index.ts"
 import { Money } from "../schema/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 import * as Elicitation from "./Elicitation.ts"
@@ -100,13 +100,14 @@ export class AllowancePrompts extends Context.Service<
 >()("traits/Mcp/AllowancePrompts") {}
 
 export const layer = Effect.gen(function* () {
-  const allowance = yield* AllowanceStore.AllowanceStore
   const { inherited } = yield* TraitsSession.TraitsSession
+  const db = yield* Database
+  const withDatabase = <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.provideService(effect, Database, db)
   const prompts = yield* Semaphore.make(1)
   const cancelled = yield* Ref.make(false)
 
   const checkAvailability = Effect.gen(function* () {
-    const balance = yield* allowance.status
+    const balance = yield* AllowanceStore.status
     if (balance.paused) return { state: "paused" } as const
     const blocked = Balance.blocked(balance)
     if (blocked === undefined) return { state: "active" } as const
@@ -117,7 +118,7 @@ export const layer = Effect.gen(function* () {
 
   // Another worktree may have changed the limit while the form was open.
   const latestOutcome = Effect.gen(function* () {
-    const latest = yield* allowance.status
+    const latest = yield* AllowanceStore.status
     if (latest.paused) return AllowanceOutcome.cases.Declined.make({})
     if (latest.available === 0) return AllowanceOutcome.cases.Exhausted.make({})
     yield* Ref.set(cancelled, false)
@@ -152,15 +153,18 @@ export const layer = Effect.gen(function* () {
       return AllowanceOutcome.cases.Cancelled.make({})
     }
     if (value === "decline")
-      return yield* allowance
-        .pause(limit)
-        .pipe(Effect.catchTags({ AllowanceChangedError: () => Effect.void }), Effect.andThen(latestOutcome))
+      return yield* AllowanceStore.pause(limit).pipe(
+        Effect.catchTags({ AllowanceChangedError: () => Effect.void }),
+        Effect.andThen(latestOutcome)
+      )
     const amount = yield* Money.increase(limit, value).pipe(
       Effect.mapError(() => AllowanceError.make({ reason: AllowanceErrorReason.cases.TooLarge.make({}) }))
     )
-    return yield* allowance
-      .configure({ expected: balance, unpriced: unpriced ?? balance.unpriced, limit: amount })
-      .pipe(Effect.catchTags({ AllowanceChangedError: () => Effect.void }), Effect.andThen(latestOutcome))
+    return yield* AllowanceStore.configure({
+      expected: balance,
+      unpriced: unpriced ?? balance.unpriced,
+      limit: amount
+    }).pipe(Effect.catchTags({ AllowanceChangedError: () => Effect.void }), Effect.andThen(latestOutcome))
   })
 
   const unchanged = (previous: Balance.Balance, current: Balance.Balance) =>
@@ -213,14 +217,14 @@ export const layer = Effect.gen(function* () {
       const count = yield* pending.clear
       return AllowanceOutcome.cases.UnpricedCleared.make({ count, warning: unpricedWarning })
     }
-    yield* allowance.configure({ expected: balance, unpriced })
+    yield* AllowanceStore.configure({ expected: balance, unpriced })
     return AllowanceOutcome.cases.PolicySet.make({ unpriced })
   })
 
   const promptUnpriced = Effect.fn("AllowancePrompts.promptUnpriced")(function* (balance: Balance.Balance) {
     const { clientId } = yield* McpSchema.McpServerClient
     yield* Ref.set(open, Option.none())
-    const pending = yield* allowance.pendingUnpriced
+    const pending = yield* AllowanceStore.pendingUnpriced
     const result = yield* Unpriced.request(balance.unpriced, pending.count)
     if (result.action === "client")
       return yield* delegate({
@@ -233,7 +237,7 @@ export const layer = Effect.gen(function* () {
 
   const configureUnpriced = inherited
     ? Effect.succeed(AllowanceOutcome.cases.Inherited.make({}))
-    : prompts.withPermit(Effect.flatMap(allowance.status, promptUnpriced))
+    : prompts.withPermit(Effect.flatMap(AllowanceStore.status, promptUnpriced)).pipe(withDatabase)
 
   const submit = Effect.fn("AllowancePrompts.submit")(
     function* ({ requestId, value, unpriced }: typeof Answer.Type) {
@@ -248,7 +252,7 @@ export const layer = Effect.gen(function* () {
         return yield* AllowanceChangedError.make({})
       const { balance, subject } = asked.value.context
       yield* Ref.set(open, Option.none())
-      const latest = yield* allowance.status
+      const latest = yield* AllowanceStore.status
       if (!unchanged(balance, latest) || (unpriced !== undefined && typeof value !== "number"))
         return yield* AllowanceChangedError.make({})
       if (value === "block" || value === "warn" || value === "clear") {
@@ -288,15 +292,16 @@ export const layer = Effect.gen(function* () {
   const resume = prompts.withPermit(
     Effect.gen(function* () {
       if (inherited) return AllowanceOutcome.cases.Inherited.make({})
-      const balance = yield* allowance.status
+      const balance = yield* AllowanceStore.status
       const { available, limit, paused, blockedByPrice } = balance
       if (blockedByPrice) return yield* promptUnpriced(balance)
       if (available === 0 || limit === undefined) return yield* prompt(balance)
       yield* Ref.set(open, Option.none())
       if (paused)
-        return yield* allowance
-          .resume(limit)
-          .pipe(Effect.catchTags({ AllowanceChangedError: () => Effect.void }), Effect.andThen(latestOutcome))
+        return yield* AllowanceStore.resume(limit).pipe(
+          Effect.catchTags({ AllowanceChangedError: () => Effect.void }),
+          Effect.andThen(latestOutcome)
+        )
       yield* Ref.set(cancelled, false)
       return AllowanceOutcome.cases.Available.make({})
     })
@@ -306,5 +311,12 @@ export const layer = Effect.gen(function* () {
     Effect.map(({ state }) => (state === "unpriced" ? ("paused" as const) : state)),
     Effect.orElseSucceed(() => "paused" as const)
   )
-  return { ensureAvailable, resume, configureUnpriced, availability, pending, submit }
+  return {
+    ensureAvailable: withDatabase(ensureAvailable),
+    resume: withDatabase(resume),
+    configureUnpriced,
+    availability: withDatabase(availability),
+    pending,
+    submit: flow(submit, withDatabase)
+  }
 }).pipe(Layer.effect(AllowancePrompts))

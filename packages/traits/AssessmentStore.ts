@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm"
-import { Array, Context, Effect, Layer, Option, pipe } from "effect"
+import { Array, Effect, Option, pipe } from "effect"
 
 import * as Assessment from "./Assessment/index.ts"
 import * as Database from "./Database/index.ts"
@@ -29,185 +29,177 @@ export interface TraitUpdate {
   readonly complete: boolean
 }
 
-/** The assessments saved in the checkout's database, segment by segment, except those of traits with a prelude. */
-export class AssessmentStore extends Context.Service<
-  AssessmentStore,
-  {
-    /** Finds what the model has saved for a file at its current version, read under the threshold. */
-    readonly lookup: (params: {
-      readonly target: AssessmentTarget
-      readonly threshold: Threshold.Threshold
-      readonly traits: ReadonlyArray<ResolvedFile<Trait>>
-    }) => Effect.Effect<(resolved: ResolvedFile<Trait>) => SavedAssessment | undefined, Database.DatabaseError>
-    /** Saves newly assessed segments of a file, replacing whatever was saved at the same locations. */
-    readonly record: (
-      target: AssessmentTarget,
-      updates: ReadonlyArray<TraitUpdate>
-    ) => Effect.Effect<void, Database.DatabaseError>
-    /** Marks dismissed segments in what is saved, and returns the dismissals that still applied. */
-    readonly dismiss: <A extends { readonly dismissal: Assessment.PinnedAssessment<Assessment.Dismissal> }>(params: {
-      readonly model: DecisionModel
-      readonly threshold: Threshold.Threshold
-      readonly candidates: ReadonlyArray<A>
-    }) => Effect.Effect<Array<A>, Database.DatabaseError>
-  }
->()("traits/AssessmentStore") {}
-
-export const layer = Effect.gen(function* () {
-  const db = yield* Database.Database
-  const provideDatabase = Effect.provideService(Database.Database, db)
-  // One unreadable segment invalidates the whole assessment, including its completion flag.
-  const readSegments = (rows: ReadonlyArray<T.segments["$inferSelect"]>, threshold: Threshold.Threshold) => {
-    const segments: Array<Assessment.SegmentAssessment> = []
-    for (const row of rows) {
-      const segment = SegmentRow.toAssessment(row)
-      if (segment === undefined) return undefined
-      if (Assessment.isDismissalValid(threshold, segment)) {
-        segments.push(segment)
-      } else {
-        const { dismissed: _, ...score } = segment
-        segments.push(score)
-      }
+// One unreadable segment invalidates the whole assessment, including its completion flag.
+const readSegments = (rows: ReadonlyArray<T.segments["$inferSelect"]>, threshold: Threshold.Threshold) => {
+  const segments: Array<Assessment.SegmentAssessment> = []
+  for (const row of rows) {
+    const segment = SegmentRow.toAssessment(row)
+    if (segment === undefined) return undefined
+    if (Assessment.isDismissalValid(threshold, segment)) {
+      segments.push(segment)
+    } else {
+      const { dismissed: _, ...score } = segment
+      segments.push(score)
     }
-    return Array.isArrayNonEmpty(segments) ? segments : undefined
   }
+  return Array.isArrayNonEmpty(segments) ? segments : undefined
+}
 
-  const applyDismissal = (model: DecisionModel, threshold: Threshold.Threshold) =>
-    Effect.fnUntraced(function* ({
-      file,
-      trait,
-      value: { location, reason }
-    }: Assessment.PinnedAssessment<Assessment.Dismissal>) {
-      const saved = yield* db.query.assessments.findFirst({
-        where: {
-          path: file.path,
-          complete: true,
-          traitPath: trait.path,
-          fileDigest: file.digest,
-          criteriaDigest: trait.digest,
-          by: model
-        },
-        columns: {},
-        with: {
-          segments: {
-            where: {
-              startLine: location?.start.line ?? { isNull: true },
-              startColumn: location?.start.column ?? { isNull: true },
-              endLine: location?.end.line ?? { isNull: true },
-              endColumn: location?.end.column ?? { isNull: true }
-            },
-            limit: 1
-          }
-        }
-      })
-      const row = saved?.segments[0]
-      if (row === undefined) return false
-      const segment = SegmentRow.toAssessment(row)
-      if (segment === undefined || !pipe(segment, Assessment.violates(threshold))) return false
-      yield* db.update(T.segments).set({ dismissed: reason }).where(eq(T.segments.id, row.id))
-      return true
+/** Finds what the model has saved for a file at its current version, read under the threshold. Traits with a prelude are never saved. */
+export const lookup = Effect.fn("AssessmentStore.lookup")(function* ({
+  target: {
+    model,
+    file: { path, digest }
+  },
+  threshold,
+  traits
+}: {
+  readonly target: AssessmentTarget
+  readonly threshold: Threshold.Threshold
+  readonly traits: ReadonlyArray<ResolvedFile<Trait>>
+}) {
+  const pins = Array.flatMap(traits, ({ pin, content }) =>
+    content.prelude === undefined ? [[pin.path, pin.digest]] : []
+  )
+  if (pins.length === 0) return (): SavedAssessment | undefined => undefined
+  const db = yield* Database.Database
+  const rows = yield* db.query.assessments
+    .findMany({
+      where: {
+        path,
+        fileDigest: digest,
+        by: model,
+        RAW: (row) => sql`(${row.traitPath}, ${row.criteriaDigest}) IN ${pins}`
+      },
+      columns: { traitPath: true, criteriaDigest: true, complete: true },
+      with: { segments: { orderBy: { startLine: "asc", startColumn: "asc" } } }
     })
+    .pipe(Database.attempt)
+  return ({ content, pin }: ResolvedFile<Trait>): SavedAssessment | undefined => {
+    if (content.prelude !== undefined) return undefined
+    const row = Array.findFirst(rows, (row) => row.traitPath === pin.path && row.criteriaDigest === pin.digest)
+    if (Option.isNone(row)) return undefined
+    const segments = readSegments(row.value.segments, threshold)
+    return segments && { complete: row.value.complete, assessment: { segments } }
+  }
+})
 
-  return AssessmentStore.of({
-    lookup: Effect.fn("AssessmentStore.lookup")(function* ({
-      target: {
-        model,
-        file: { path, digest }
-      },
-      threshold,
-      traits
-    }) {
-      const pins = Array.flatMap(traits, ({ pin, content }) =>
-        content.prelude === undefined ? [[pin.path, pin.digest]] : []
-      )
-      if (pins.length === 0) return () => undefined
-      const rows = yield* db.query.assessments
-        .findMany({
-          where: {
-            path,
-            fileDigest: digest,
-            by: model,
-            RAW: (row) => sql`(${row.traitPath}, ${row.criteriaDigest}) IN ${pins}`
-          },
-          columns: { traitPath: true, criteriaDigest: true, complete: true },
-          with: { segments: { orderBy: { startLine: "asc", startColumn: "asc" } } }
-        })
-        .pipe(Database.attempt)
-      return ({ content, pin }: ResolvedFile<Trait>) => {
-        if (content.prelude !== undefined) return undefined
-        const row = Array.findFirst(rows, (row) => row.traitPath === pin.path && row.criteriaDigest === pin.digest)
-        if (Option.isNone(row)) return undefined
-        const segments = readSegments(row.value.segments, threshold)
-        return segments && { complete: row.value.complete, assessment: { segments } }
-      }
-    }),
-    record: Effect.fn("AssessmentStore.record")(function* ({ model, file: { path, digest } }, updates) {
-      yield* Effect.gen(function* () {
-        const [modelRow] = yield* db
-          .insert(T.models)
-          .values(model)
-          .onConflictDoUpdate({ target: [T.models.provider, T.models.model], set: model })
-          .returning({ id: T.models.id })
-        if (modelRow === undefined) return
-        const saved = { path, model: modelRow.id, fileDigest: digest }
-        yield* Effect.forEach(
-          Array.filter(
-            updates,
-            ({ resolved, segments, complete }) =>
-              resolved.content.prelude === undefined && (complete || segments.length > 0)
-          ),
-          Effect.fnUntraced(function* ({ resolved, segments, complete }) {
-            const [row] = yield* db
-              .insert(T.assessments)
-              .values({ ...saved, traitPath: resolved.pin.path, criteriaDigest: resolved.pin.digest, complete })
-              .onConflictDoUpdate({
-                target: [
-                  T.assessments.path,
-                  T.assessments.traitPath,
-                  T.assessments.model,
-                  T.assessments.fileDigest,
-                  T.assessments.criteriaDigest
-                ],
-                // A partial save never takes away what another process has already completed.
-                set: complete ? { complete } : { path }
-              })
-              .returning({ id: T.assessments.id })
-            if (row === undefined) return
-            for (const segment of segments) {
-              const columns = SegmentRow.fromAssessment(segment)
-              const [previous] = yield* db
-                .delete(T.segments)
-                .where(
-                  and(
-                    eq(T.segments.assessment, row.id),
-                    sql`${T.segments.startLine} IS ${columns.startLine}`,
-                    sql`${T.segments.startColumn} IS ${columns.startColumn}`,
-                    sql`${T.segments.endLine} IS ${columns.endLine}`,
-                    sql`${T.segments.endColumn} IS ${columns.endColumn}`
-                  )
-                )
-                .returning()
-              const saved = previous && SegmentRow.toAssessment(previous)
-              const dismissed =
-                saved?.dismissed !== undefined &&
-                saved.scores.applicability === segment.scores.applicability &&
-                saved.scores.adherence === segment.scores.adherence
-                  ? saved.dismissed
-                  : columns.dismissed
-              yield* db.insert(T.segments).values({ assessment: row.id, ...columns, dismissed })
-            }
-          }),
-          { discard: true, concurrency: 1 }
-        )
-      }).pipe(Database.transaction)
-    }, provideDatabase),
-    dismiss: Effect.fn("AssessmentStore.dismiss")(
-      ({ model, threshold, candidates }) => {
-        const apply = applyDismissal(model, threshold)
-        return Effect.filter(candidates, ({ dismissal }) => apply(dismissal), { concurrency: 1 })
-      },
-      Database.transaction,
-      provideDatabase
+/** Saves newly assessed segments of a file, replacing whatever was saved at the same locations. */
+export const record = Effect.fn("AssessmentStore.record")(function* (
+  { model, file: { path, digest } }: AssessmentTarget,
+  updates: ReadonlyArray<TraitUpdate>
+) {
+  const db = yield* Database.Database
+  yield* Effect.gen(function* () {
+    const [modelRow] = yield* db
+      .insert(T.models)
+      .values(model)
+      .onConflictDoUpdate({ target: [T.models.provider, T.models.model], set: model })
+      .returning({ id: T.models.id })
+    if (modelRow === undefined) return
+    const saved = { path, model: modelRow.id, fileDigest: digest }
+    yield* Effect.forEach(
+      Array.filter(
+        updates,
+        ({ resolved, segments, complete }) =>
+          resolved.content.prelude === undefined && (complete || segments.length > 0)
+      ),
+      Effect.fnUntraced(function* ({ resolved, segments, complete }) {
+        const [row] = yield* db
+          .insert(T.assessments)
+          .values({ ...saved, traitPath: resolved.pin.path, criteriaDigest: resolved.pin.digest, complete })
+          .onConflictDoUpdate({
+            target: [
+              T.assessments.path,
+              T.assessments.traitPath,
+              T.assessments.model,
+              T.assessments.fileDigest,
+              T.assessments.criteriaDigest
+            ],
+            // A partial save never takes away what another process has already completed.
+            set: complete ? { complete } : { path }
+          })
+          .returning({ id: T.assessments.id })
+        if (row === undefined) return
+        for (const segment of segments) {
+          const columns = SegmentRow.fromAssessment(segment)
+          const [previous] = yield* db
+            .delete(T.segments)
+            .where(
+              and(
+                eq(T.segments.assessment, row.id),
+                sql`${T.segments.startLine} IS ${columns.startLine}`,
+                sql`${T.segments.startColumn} IS ${columns.startColumn}`,
+                sql`${T.segments.endLine} IS ${columns.endLine}`,
+                sql`${T.segments.endColumn} IS ${columns.endColumn}`
+              )
+            )
+            .returning()
+          const saved = previous && SegmentRow.toAssessment(previous)
+          const dismissed =
+            saved?.dismissed !== undefined &&
+            saved.scores.applicability === segment.scores.applicability &&
+            saved.scores.adherence === segment.scores.adherence
+              ? saved.dismissed
+              : columns.dismissed
+          yield* db.insert(T.segments).values({ assessment: row.id, ...columns, dismissed })
+        }
+      }),
+      { discard: true, concurrency: 1 }
     )
+  }).pipe(Database.transaction)
+})
+
+const applyDismissal = (model: DecisionModel, threshold: Threshold.Threshold) =>
+  Effect.fnUntraced(function* ({
+    file,
+    trait,
+    value: { location, reason }
+  }: Assessment.PinnedAssessment<Assessment.Dismissal>) {
+    const db = yield* Database.Database
+    const saved = yield* db.query.assessments.findFirst({
+      where: {
+        path: file.path,
+        complete: true,
+        traitPath: trait.path,
+        fileDigest: file.digest,
+        criteriaDigest: trait.digest,
+        by: model
+      },
+      columns: {},
+      with: {
+        segments: {
+          where: {
+            startLine: location?.start.line ?? { isNull: true },
+            startColumn: location?.start.column ?? { isNull: true },
+            endLine: location?.end.line ?? { isNull: true },
+            endColumn: location?.end.column ?? { isNull: true }
+          },
+          limit: 1
+        }
+      }
+    })
+    const row = saved?.segments[0]
+    if (row === undefined) return false
+    const segment = SegmentRow.toAssessment(row)
+    if (segment === undefined || !pipe(segment, Assessment.violates(threshold))) return false
+    yield* db.update(T.segments).set({ dismissed: reason }).where(eq(T.segments.id, row.id))
+    return true
   })
-}).pipe(Layer.effect(AssessmentStore))
+
+/** Marks dismissed segments in what is saved, and returns the dismissals that still applied. */
+export const dismiss = <A extends { readonly dismissal: Assessment.PinnedAssessment<Assessment.Dismissal> }>({
+  model,
+  threshold,
+  candidates
+}: {
+  readonly model: DecisionModel
+  readonly threshold: Threshold.Threshold
+  readonly candidates: ReadonlyArray<A>
+}) => {
+  const apply = applyDismissal(model, threshold)
+  return Effect.filter(candidates, ({ dismissal }) => apply(dismissal), { concurrency: 1 }).pipe(
+    Database.transaction,
+    Effect.withSpan("AssessmentStore.dismiss")
+  )
+}

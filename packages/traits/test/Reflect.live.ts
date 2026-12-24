@@ -6,9 +6,12 @@ import { Digest } from "effect/crypto"
 import { FetchHttpClient } from "effect/http"
 
 import { AllowanceStore } from "../Allowance/index.ts"
-import * as Project from "../Cli/Project.ts"
+import { DatabaseProvider } from "../Database/index.ts"
 import { screen } from "../Evolution/index.ts"
+import * as GitRoot from "../Git/GitRoot.ts"
+import { CommandsUtil, EnvFile, LocalDatabase } from "../Local/index.ts"
 import * as Preflight from "../Preflight/index.ts"
+import * as TraitsSession from "../TraitsSession.ts"
 
 // Run explicitly with node packages/traits/test/Reflect.live.ts. Uses the configured model and allowance.
 const cases = [
@@ -54,8 +57,7 @@ const cases = [
 ] as const
 
 Effect.gen(function* () {
-  const allowance = yield* AllowanceStore.AllowanceStore
-  const balance = yield* allowance.status
+  const balance = yield* AllowanceStore.status
   assert.ok(!balance.paused && balance.available !== 0, "Reflection is paused.")
   const failures: Array<string> = []
   for (const [insight, expected] of cases) {
@@ -67,8 +69,13 @@ Effect.gen(function* () {
 }).pipe(
   Effect.provide(
     Preflight.layer.pipe(
-      Layer.provideMerge(Project.services),
-      Layer.provide(Project.environment()),
+      Layer.provideMerge(
+        CommandsUtil.layer.pipe(
+          Layer.provideMerge([GitRoot.layer, TraitsSession.layer]),
+          Layer.provideMerge(Layer.succeed(DatabaseProvider, LocalDatabase.layerFromGitRoot))
+        )
+      ),
+      Layer.provide(EnvFile.layer().pipe(Layer.provideMerge(GitRoot.layer))),
       Layer.provideMerge(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer, Digest.layerWebCrypto))
     )
   ),

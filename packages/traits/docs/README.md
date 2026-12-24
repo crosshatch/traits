@@ -124,12 +124,15 @@ question leaves all allowance settings unchanged.
 
 ## Local database
 
-Traits keeps a local database, `traits.sqlite`, at the root of each checkout. It
-holds finished assessments, dismissals and the locks that coordinate processes.
-The main working tree also stores the shared allowance and usage. A linked
-worktree with no database of its own starts with a copy of the main working
-tree's decisions, so unchanged files are not asked about again. After that, each
-worktree keeps its own decisions.
+Traits keeps a local database, `traits.sqlite`, at the root of the main working
+tree, and every linked worktree of the repository uses it. It holds finished
+assessments, dismissals, the allowance and usage, the journal setting and the
+locks that coordinate processes. Saved decisions are keyed by content, so a
+worktree reuses what any other has decided about the same file and trait.
+
+To keep the database somewhere else, set `TRAITS_DATABASE_DIR` to the directory
+that should hold `traits.sqlite`. The GitHub Action uses it to give each run a
+database of its own.
 
 Traits identifies the checked file by workspace path and content digest. It
 identifies the trait by workspace path and by a digest of its subject,
@@ -158,8 +161,8 @@ the configured one and of earlier versions of files and of traits' criteria.
 Dismissals are deleted with their assessments.
 
 Returning to a deleted version, such as by switching branches or reverting, asks
-the decision model again. A linked worktree keeps its own database, so pruning
-one checkout leaves the others alone.
+the decision model again. The worktrees of a repository share the database, so
+pruning from one checkout also deletes what only another worktree would reuse.
 
 ## GitHub Action
 
@@ -206,14 +209,16 @@ confirmation. Agent costs are separate from the decision allowance.
 
 ### Reusing decisions
 
-After the check the action copies models, assessments and segments into a fresh
-`traits.sqlite` outside the checkout. Locks stay in the checkout. The action
-saves the file to GitHub Actions cache if it contains assessments and differs
-from the restored copy, even when checks report violations or finish incomplete.
-The next run restores the latest accessible copy before the check unless the
-checkout already has a database. The action restores the original workspace
-configuration on exit, removes the database it created and never commits
-changes.
+Each run checks with a database of its own outside the checkout, which starts
+with the assessments of the checkout's `traits.sqlite` and holds the run's
+allowance, usage and locks. After the check the action copies models,
+assessments and segments into a fresh `traits.sqlite` outside the checkout. The
+action saves the file to GitHub Actions cache if it contains assessments and
+differs from the restored copy, even when checks report violations or finish
+incomplete. The next run restores the latest accessible copy before the check
+unless the checkout already has a database. The action restores the original
+workspace configuration on exit, removes the database it created and never
+commits changes.
 
 Unchanged files and traits reuse their decisions, including violations. Changes
 to the file, to the trait's subject, assertion, purpose or body, or to the
@@ -339,8 +344,8 @@ name you want to keep, specify a `directory` for each replacement with that
 name. Each output must have a distinct path.
 
 Choose a directory by inspecting related traits and the repository’s ownership
-and package conventions. Markdown is discovered directly inside
-directories ending in `traits`, and as `*.trait.md` anywhere.
+and package conventions. Markdown is discovered directly inside directories
+ending in `traits`, and as `*.trait.md` anywhere.
 
 The agent proposes a destination before approval. When `before` is omitted, each
 `after` entry must include `directory`. Use a discovered directory, a dedicated

@@ -220,7 +220,7 @@ export const App = () => {
                     <p>{step.description}</p>
                     <p className="margin-note">{step.note}</p>
                   </div>
-                  <LifecycleVisual key={`visual-${active}`} {...{ step }} index={active} />
+                  <LifecycleVisual key={`visual-${active}`} {...{ step }} />
                 </div>
                 <div className="step-controls">
                   <button

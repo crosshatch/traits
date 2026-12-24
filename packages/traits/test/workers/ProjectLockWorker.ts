@@ -1,8 +1,8 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { Console, Effect, Layer, pipe, Record, Schema as S } from "effect"
 
-import * as Database from "../../Database/index.ts"
 import { GitRoot } from "../../Git/GitRoot.ts"
+import { LocalDatabase } from "../../Local/index.ts"
 import * as ProjectLock from "../../ProjectLock/index.ts"
 
 const directory = process.cwd()
@@ -23,7 +23,7 @@ pipe(
   Effect.flatMap((mode) => programs[mode]),
   Effect.provide(
     ProjectLock.layer.pipe(
-      Layer.provideMerge(Database.layer),
+      Layer.provideMerge(LocalDatabase.layerFromGitRoot),
       Layer.provide(Layer.succeed(GitRoot, { root: directory, main: undefined })),
       Layer.provideMerge(NodeServices.layer)
     )

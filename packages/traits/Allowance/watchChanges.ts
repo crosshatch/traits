@@ -1,29 +1,21 @@
-import { gt, gte, max, or, sql, type SQL } from "drizzle-orm"
-import { Clock, Deferred, Effect, FileSystem, Path, Predicate, Stream } from "effect"
+import { gt, gte, max, or, sql } from "drizzle-orm"
+import { Clock, Deferred, Effect, FileSystem, Predicate, Stream } from "effect"
 
 import * as Database from "../Database/index.ts"
 import { Money } from "../schema/index.ts"
 import { T } from "../Tables/index.ts"
+import { pending, status } from "./AllowanceStore.ts"
 import { AllowanceWindow } from "./AllowanceWindow.ts"
-import type { Balance } from "./Balance.ts"
 
-export const watchChanges = Effect.fnUntraced(function* ({
-  directory,
-  status,
-  pending
-}: {
-  readonly directory: string
-  readonly status: Effect.Effect<Balance, Database.DatabaseError>
-  readonly pending: SQL
-}) {
+/** Signals when to recheck availability: when the database changes or a rolling limit replenishes. */
+export const watchChanges = Effect.gen(function* () {
   const db = yield* Database.Database
   const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
   const writes = Effect.gen(function* () {
     // Take the initial snapshot after the watcher can buffer concurrent writes.
     const ready = yield* Deferred.make<void>()
     return fs
-      .watch(path.join(directory, Database.filename), {
+      .watch(db.$client.config.filename, {
         onReady: () => Deferred.doneUnsafe(ready, Effect.void)
       })
       .pipe(
@@ -64,4 +56,4 @@ export const watchChanges = Effect.fnUntraced(function* ({
   return writes.pipe(
     Stream.switchMap(() => Stream.fromEffect(waitForReplenishment).pipe(Stream.ignore, Stream.prepend([undefined])))
   )
-})
+}).pipe(Effect.withSpan("Allowance.watchChanges"))

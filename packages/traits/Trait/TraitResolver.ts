@@ -1,12 +1,10 @@
-import { Array, Cause, Context, Effect, FileSystem, Layer, Path, PathFilter, pipe, Schema as S } from "effect"
+import { Array, Cause, Effect, FileSystem, Path, PathFilter, pipe, Schema as S } from "effect"
 import { CliError } from "effect/cli"
-import { Digest as CryptoDigest } from "effect/crypto"
 
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as Input from "../Input/index.ts"
 import { Digest } from "../schema/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
-import * as ContextUtil from "../util/ContextUtil.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
 import * as WorkspaceFiles from "../WorkspaceFiles.ts"
 import { Trait, TraitCriteria, TraitFrontmatter } from "./Trait.ts"
@@ -32,14 +30,6 @@ export const TraitFiles = Trait.pipe(Input.ResolvedFile, S.Array).check(
   )
 )
 
-export class TraitResolver extends Context.Service<
-  TraitResolver,
-  {
-    /** Every trait definition of the project. Fails on the first one that cannot be resolved. */
-    readonly traits: Effect.Effect<typeof TraitFiles.Type, TraitResolutionError>
-  }
->()("traits/Trait/TraitResolver") {}
-
 export class TraitResolutionError extends S.TaggedError<TraitResolutionError>()("TraitResolutionError", {
   path: S.String,
   cause: S.Defect()
@@ -53,7 +43,7 @@ export class TraitResolutionError extends S.TaggedError<TraitResolutionError>()(
 }
 
 /** Reads and parses one trait file, named by its workspace-relative path. */
-export const read = Effect.fn("TraitResolver.read")(
+export const read = Effect.fn("Trait.read")(
   function* (file: string) {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
@@ -64,8 +54,8 @@ export const read = Effect.fn("TraitResolver.read")(
   (effect, file) => Effect.mapError(effect, (cause) => TraitResolutionError.make({ path: file, cause }))
 )
 
-const discovered = Effect.gen(function* () {
-  const workspace = yield* WorkspaceFiles.WorkspaceFiles
+/** The sorted paths of the trait files: those Git lists and those whitelist adds, apart from the excluded ones. */
+export const discover = Effect.gen(function* () {
   const { whitelist } = yield* CurrentTraitsConfig
   const { root } = yield* GitRoot
   const fs = yield* FileSystem.FileSystem
@@ -78,20 +68,8 @@ const discovered = Effect.gen(function* () {
         { root }
       )
     : Effect.succeed(Array.empty<string>())
-  return yield* workspace.select({ filter: TraitLocation.isFile, extra: whitelisted })
-})
+  return yield* WorkspaceFiles.select({ filter: TraitLocation.isFile, extra: whitelisted })
+}).pipe(Effect.withSpan("Trait.discover"))
 
-/** The sorted paths of the trait files: those Git lists and those whitelist adds, apart from the excluded ones. */
-export const discover = discovered.pipe(Effect.provideServiceEffect(WorkspaceFiles.WorkspaceFiles, WorkspaceFiles.make))
-
-/** Resolves the traits written as Markdown files discovered in the repository or added by whitelist: Markdown directly inside *traits directories, or named *.trait.md anywhere. */
-export const layerFromFs = Layer.effect(
-  TraitResolver,
-  Effect.gen(function* () {
-    const services = yield* ContextUtil.pick(FileSystem.FileSystem, Path.Path, CryptoDigest.Digest, GitRoot)
-    const traitFiles = yield* discovered
-    return {
-      traits: Effect.forEach(traitFiles, read, { concurrency: 16 }).pipe(Effect.provide(services))
-    }
-  })
-).pipe(Layer.provide(WorkspaceFiles.layer))
+/** Every trait definition of the project: Markdown directly inside *traits directories, or named *.trait.md anywhere, among the files Git lists or whitelist adds. Fails on the first one that cannot be resolved. */
+export const traits = discover.pipe(Effect.flatMap(Effect.forEach(read, { concurrency: 16 })))

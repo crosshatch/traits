@@ -4,6 +4,7 @@ import { CliError, Command, Flag } from "effect/cli"
 import * as Agent from "../../../Agent/index.ts"
 import { AllowanceStore } from "../../../Allowance/index.ts"
 import * as Check from "../../../Check/index.ts"
+import { CommandsUtil, EnvFile } from "../../../Local/index.ts"
 import * as Preflight from "../../../Preflight/index.ts"
 import * as Report from "../../../Report/index.ts"
 import { Money } from "../../../schema/index.ts"
@@ -13,7 +14,6 @@ import * as AllowanceSetup from "../../AllowanceSetup.ts"
 import * as Display from "../../Display.ts"
 import { dotenv, optional, unpriced, Verbose } from "../../Flags.ts"
 import * as Progress from "../../Progress.ts"
-import * as Project from "../../Project.ts"
 import * as After from "./After.ts"
 import { fixInconclusives } from "./fixInconclusives.ts"
 import { IncompleteCheckError, IncompleteCheckErrorReason } from "./IncompleteCheckError.ts"
@@ -76,7 +76,7 @@ const run = Effect.fnUntraced(
     let before: Check.CheckResult
     let report: Report.Report
     do {
-      before = yield* Check.checkFromFs.pipe(Progress.checks)
+      before = yield* Check.check.pipe(Progress.checks)
       const initial = yield* Report.make(before).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       const { violations } = Report.counts(initial)
       yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsViolationsBefore, violations)
@@ -155,7 +155,7 @@ const run = Effect.fnUntraced(
           yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsStopReason, "unchanged")
           yield* Display.diagnostic("Stopping because the check result is unchanged.", true)
         } else {
-          yield* AllowanceStore.AllowanceStore.use((allowance) => allowance.assertAvailable)
+          yield* Effect.flatten(AllowanceStore.AssertAvailable)
           const limit = args.loop === Infinity ? "" : ` of ${args.loop}`
           yield* Display.diagnostic(`Fix pass ${pass + 1}${limit}…`, true)
           before = verified
@@ -215,10 +215,10 @@ export const check = Command.make("check", flags).pipe(
         Effect.andThen(AllowanceSetup.ensure(args.allowance, args.unpriced)),
         Effect.andThen(run(args)),
         Effect.provide(
-          Agent.layer.pipe(
-            Layer.provideMerge(Project.services),
+          CommandsUtil.layer.pipe(
+            Layer.provideMerge(Agent.layer),
             Layer.provideMerge(Preflight.layer),
-            Layer.provideMerge(Project.environment(args.dotenv))
+            Layer.provideMerge(EnvFile.layer(args.dotenv))
           )
         ),
         Effect.provideService(Preflight.Needs, [

@@ -23,9 +23,10 @@ import * as Assessment from "../Assessment/index.ts"
 import * as Check from "../Check/index.ts"
 import { DatabaseError, DatabaseErrorReason } from "../Database/index.ts"
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
-import { Input, InputResolver } from "../Input/index.ts"
+import { GitRoot } from "../Git/GitRoot.ts"
+import { Input } from "../Input/index.ts"
 import * as Report from "../Report/index.ts"
-import * as Review from "../Review/index.ts"
+import { acceptDismissals } from "../Review/index.ts"
 import {
   Threshold,
   Digest,
@@ -267,7 +268,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
   it.effect("prepares each matched trait once across packs, isolates failures and refreshes evidence", () =>
     Effect.gen(function* () {
       const input = yield* pipe({ path: "a.ts", content: "target" }, S.decodeEffect(Input))
-      const config = yield* pipe({ models: { decision: "openai/example" } }, S.decodeEffect(TraitsConfig.TraitsConfig))
+      const config = yield* pipe(
+        { models: { decision: "openai/example" }, include: [input.path] },
+        S.decodeEffect(TraitsConfig.TraitsConfig)
+      )
       const traits = yield* Effect.forEach(
         [
           { name: "dynamic", prelude: "Find callers." },
@@ -283,7 +287,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
           ),
         { concurrency: "unbounded" }
       )
-      const state = yield* TestDatabase.store
+      const root = yield* TempRepo.make({})
+      yield* TestTrait.write({ root, traits: Array.map(traits, ({ content }) => content), inputs: [input] })
+      const state = yield* Layer.build(TempAllowance.layer())
       const saved = TestDatabase.assessments.pipe(Effect.provide(state))
       const prompts: Array<string> = []
       let generation = 0
@@ -327,25 +333,22 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
             )
           ),
           Effect.provideService(Segmenter, { segment: () => Stream.fromIterable(Array.makeBy(5, () => ({ input }))) }),
-          Effect.provideService(Trait.TraitResolver, { traits: Effect.succeed(traits) }),
-          Effect.provideService(InputResolver, {
-            paths: Effect.succeed([input.path]),
-            read: () => Effect.succeed(input)
-          }),
+          Effect.provideService(GitRoot, { root, main: undefined }),
           Effect.provide(state)
         )
       for (const error of [
         AllowanceError.make({ reason: AllowanceErrorReason.cases.Unpriced.make({}) }),
         DatabaseError.make({ reason: DatabaseErrorReason.cases.NotRegularFile.make({ path: "traits.sqlite" }) })
       ]) {
-        const failure = yield* runCheck().pipe(
-          Effect.updateService(AllowanceStore.AllowanceStore, (store) => ({ ...store, assertAvailable: error })),
-          Effect.provide(TempAllowance.layer()),
+        const failure = yield* TempAllowance.reset(undefined).pipe(
+          Effect.andThen(runCheck()),
+          Effect.provide(state),
+          Effect.provideService(AllowanceStore.AssertAvailable, error),
           Effect.flip
         )
         assert.strictEqual(failure, error)
       }
-      const unfunded = yield* runCheck().pipe(Effect.provide(TempAllowance.layer()))
+      const unfunded = yield* TempAllowance.reset(undefined).pipe(Effect.andThen(runCheck()), Effect.provide(state))
       assert.deepEqual<unknown>(
         unfunded.files[input.path]?.traits["traits/dynamic.md"],
         Check.TraitResult.cases.Incomplete.make({
@@ -360,8 +363,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         let done = 0
         let skipped = 0
         const failure = round === 1 ? emptyReply : new Cause.TimeoutError("Timed out")
-        const { files } = yield* runCheck(failure).pipe(
-          Effect.provide(TempAllowance.layer(Money.Usd.make(10))),
+        const { files } = yield* TempAllowance.reset(Money.Usd.make(10)).pipe(
+          Effect.andThen(runCheck(failure)),
+          Effect.provide(state),
           Effect.provideService(Check.CheckProgress, {
             planned: (count) => {
               total = count
@@ -423,16 +427,25 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const guidance = yield* decode({ name: "guidance", purpose: "Guidance only.", path: "**/*.md" })
       const resolved = yield* TestTrait.resolve(trait)
       const advisory = yield* TestTrait.resolve(guidance)
-      const inputs = yield* S.decodeEffect(S.Array(Input))([
-        { path: "a.ts", content: "target" },
-        { path: "b.ts", content: "other" },
-        { path: "c.md", content: "target" }
-      ])
-      const config = yield* S.decodeEffect(TraitsConfig.TraitsConfig)({
-        models: { decision: "openai/example" },
-        concurrency: 1
-      })
-      const state = yield* TestDatabase.store
+      const inputs = yield* pipe(
+        [
+          { path: "a.ts", content: "target" },
+          { path: "b.ts", content: "other" },
+          { path: "c.md", content: "target" }
+        ],
+        S.decodeEffect(S.Array(Input))
+      )
+      const config = yield* pipe(
+        {
+          models: { decision: "openai/example" },
+          include: Array.map(inputs, ({ path }) => path),
+          concurrency: 1
+        },
+        S.decodeEffect(TraitsConfig.TraitsConfig)
+      )
+      const root = yield* TempRepo.make({})
+      yield* TestTrait.write({ root, traits: [trait, guidance], inputs })
+      const state = yield* Layer.build(TempAllowance.layer())
       const saved = TestDatabase.assessments.pipe(Effect.provide(state))
       const unavailable = AiError.make({ module: "Test", method: "decide", reason: AiError.UnknownError.make({}) })
       const violating = Effect.succeed({
@@ -455,22 +468,15 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         readonly answer: typeof unavailable | typeof violating
         readonly settings?: typeof config
       }) =>
-        Check.check.pipe(
+        TempAllowance.reset(allowance).pipe(
+          Effect.andThen(Check.check),
           Effect.provideService(Agent, TestAgent.unexpected),
           Effect.provideService(TraitsConfig.CurrentTraitsConfig, settings),
           Effect.provide([
-            TempAllowance.layer(allowance),
             DefaultSegmenter.layer,
             Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({ decide: () => answer }))
           ]),
-          Effect.provideService(Trait.TraitResolver, { traits: Effect.succeed([resolved, advisory]) }),
-          Effect.provideService(InputResolver, {
-            paths: Effect.succeed(Array.map(inputs, ({ path }) => path)),
-            read: (path) =>
-              Effect.fromOption(Array.findFirst(inputs, (input) => input.path === path && path !== "c.md")).pipe(
-                Effect.orDie
-              )
-          }),
+          Effect.provideService(GitRoot, { root, main: undefined }),
           Effect.provide(state)
         )
       const first = yield* runCheck({ allowance: Money.Usd.make(1), answer: unavailable })
@@ -600,7 +606,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         S.decodeEffect(Check.CheckResult)
       )
       const changed = String.repeat("b", 64)
-      const state = yield* TestDatabase.store
+      const state = yield* Layer.build(TestDatabase.temporary)
       for (const [fileDigest, criteriaDigest, model] of [
         [changed, digest, "openai/example"],
         [digest, changed, "openai/example"],
@@ -618,7 +624,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
             dismissal: Report.pinDismissal(item, Reason.make("Old evidence")),
             findingId
           }))
-          const accepted = yield* Review.acceptDismissals({
+          const accepted = yield* acceptDismissals({
             model: before.model,
             proposals: candidates,
             current: before
@@ -650,48 +656,53 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         S.decodeEffect(Trait.Trait)
       )
       const resolved = yield* TestTrait.resolve(trait)
-      const config = yield* pipe({ models: { decision: "openai/example" } }, S.decodeEffect(TraitsConfig.TraitsConfig))
-      const state = yield* TestDatabase.store
+      const config = yield* pipe(
+        { models: { decision: "openai/example" }, include: [input.path] },
+        S.decodeEffect(TraitsConfig.TraitsConfig)
+      )
+      const root = yield* TempRepo.make({})
+      const state = yield* Layer.build(TempAllowance.layer())
       const saved = TestDatabase.assessments.pipe(Effect.provide(state))
       const questions: Array<number> = []
-      const provide = ({
-        amount,
-        source = input,
-        version = resolved
-      }: {
-        readonly amount?: Money.UsdLimit
-        readonly source?: typeof input
-        readonly version?: typeof resolved
-      } = {}) =>
-        Effect.provide([
-          Layer.succeed(Agent, TestAgent.unexpected),
-          Layer.succeed(TraitsConfig.CurrentTraitsConfig, config),
-          Layer.succeed(Segmenter, { segment: () => Stream.fromIterable(segments) }),
-          Layer.succeed(Trait.TraitResolver, { traits: Effect.succeed([version]) }),
-          Layer.succeed(InputResolver, {
-            paths: Effect.succeed([input.path]),
-            read: () => Effect.succeed(source)
-          }),
-          Layer.succeedContext(state),
-          TempAllowance.layer(amount),
-          Layer.effect(
-            DecisionModel.DecisionModel,
-            DecisionModel.make({
-              decide: ({ decisions }) => {
-                questions.push(Record.size(decisions))
-                return Effect.succeed({
-                  answers: Record.map(decisions, () => ({
-                    _tag: "Classify" as const,
-                    label: "violation",
-                    probabilities: { compliant: 0, violation: 1, "not-applicable": 0 }
-                  })),
-                  metadata: { openrouter: { cost: 1 } },
-                  usage: { inputTokens: 1, outputTokens: 0 }
+      const provide =
+        ({
+          amount,
+          source = input,
+          version = resolved
+        }: {
+          readonly amount?: Money.UsdLimit
+          readonly source?: typeof input
+          readonly version?: typeof resolved
+        } = {}) =>
+        <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+          TestTrait.write({ root, traits: [version.content], inputs: [source] }).pipe(
+            Effect.andThen(TempAllowance.reset(amount)),
+            Effect.andThen(effect),
+            Effect.provide([
+              Layer.succeed(Agent, TestAgent.unexpected),
+              Layer.succeed(TraitsConfig.CurrentTraitsConfig, config),
+              Layer.succeed(Segmenter, { segment: () => Stream.fromIterable(segments) }),
+              Layer.succeed(GitRoot, { root, main: undefined }),
+              Layer.succeedContext(state),
+              Layer.effect(
+                DecisionModel.DecisionModel,
+                DecisionModel.make({
+                  decide: ({ decisions }) => {
+                    questions.push(Record.size(decisions))
+                    return Effect.succeed({
+                      answers: Record.map(decisions, () => ({
+                        _tag: "Classify" as const,
+                        label: "violation",
+                        probabilities: { compliant: 0, violation: 1, "not-applicable": 0 }
+                      })),
+                      metadata: { openrouter: { cost: 1 } },
+                      usage: { inputTokens: 1, outputTokens: 0 }
+                    })
+                  }
                 })
-              }
-            })
+              )
+            ])
           )
-        ])
       const before = yield* Check.check.pipe(provide({ amount: Money.Usd.make(1) }))
       const assessment = saved.pipe(
         Effect.flatMap(([row]) => pipe(row?.assessment, S.decodeUnknownEffect(Assessment.Assessment)))
@@ -715,7 +726,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       })
       const review = Effect.fnUntraced(function* (snapshot: Check.CheckResult, current: Check.CheckResult) {
         const pending = yield* candidates(snapshot)
-        const accepted = yield* Review.acceptDismissals({ model: snapshot.model, proposals: pending, current })
+        const accepted = yield* acceptDismissals({ model: snapshot.model, proposals: pending, current })
         return {
           checkResult: Check.withDismissals(
             current,
@@ -824,17 +835,17 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const trait = (name: string) => `---\nname: ${name}\npurpose: Example\nassertion: Check this.\n---\n`
       const root = yield* TempRepo.make({ "a.ts": "example", "traits/first.md": trait("first") })
       yield* Effect.gen(function* () {
-        const before = yield* Check.checkFromFs
+        const before = yield* Check.check
         assert.deepEqual(Record.keys(before.files), ["a.ts"])
         yield* fs.rename(`${root}/a.ts`, `${root}/b.ts`)
         yield* TempRepo.write({ root, file: "traits/second.md", content: trait("second") })
-        const after = yield* Check.checkFromFs
+        const after = yield* Check.check
         assert.deepEqual(Record.keys(after.files), ["b.ts"])
         assert.deepEqual(Record.keys(after.files["b.ts"]!.traits), ["traits/first.md", "traits/second.md"])
       }).pipe(
         Effect.provide(TempRepo.layer(root, { include: ["*.ts"] })),
         Effect.provideService(Agent, TestAgent.unexpected),
-        Effect.provide(TestDatabase.noStore),
+        Effect.provide(TestDatabase.temporary),
         Effect.provide([
           TempAllowance.layer(),
           DefaultSegmenter.layer,
@@ -849,16 +860,31 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
 
   it.effect("checks every file against a trait that has no filters", () =>
     Effect.gen(function* () {
-      const open = yield* S.decodeEffect(Trait.Trait)({
-        name: "open",
-        purpose: "Example",
-        assertion: "Check this."
-      }).pipe(Effect.flatMap(TestTrait.resolve))
-      const inputs = yield* S.decodeEffect(S.Array(Input))([
-        { path: "a.ts", content: "target" },
-        { path: "docs/.hidden.md", content: "other" }
-      ])
-      const config = yield* S.decodeEffect(TraitsConfig.TraitsConfig)({ models: { decision: "openai/example" } })
+      const open = yield* pipe(
+        {
+          name: "open",
+          purpose: "Example",
+          assertion: "Check this."
+        },
+        S.decodeEffect(Trait.Trait),
+        Effect.flatMap(TestTrait.resolve)
+      )
+      const inputs = yield* pipe(
+        [
+          { path: "a.ts", content: "target" },
+          { path: "docs/.hidden.md", content: "other" }
+        ],
+        S.decodeEffect(S.Array(Input))
+      )
+      const config = yield* pipe(
+        {
+          models: { decision: "openai/example" },
+          include: Array.map(inputs, ({ path }) => path)
+        },
+        S.decodeEffect(TraitsConfig.TraitsConfig)
+      )
+      const root = yield* TempRepo.make({})
+      yield* TestTrait.write({ root, traits: [open.content], inputs })
       const unavailable = AiError.make({ module: "Test", method: "decide", reason: AiError.UnknownError.make({}) })
       const { files } = yield* Check.check.pipe(
         Effect.provideService(Agent, TestAgent.unexpected),
@@ -868,12 +894,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
           DefaultSegmenter.layer,
           Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({ decide: () => unavailable }))
         ]),
-        Effect.provideService(Trait.TraitResolver, { traits: Effect.succeed([open]) }),
-        Effect.provideService(InputResolver, {
-          paths: Effect.succeed(Array.map(inputs, ({ path }) => path)),
-          read: (path) => Effect.fromOption(Array.findFirst(inputs, (input) => input.path === path)).pipe(Effect.orDie)
-        }),
-        Effect.provide(TestDatabase.noStore)
+        Effect.provideService(GitRoot, { root, main: undefined }),
+        Effect.provide(TestDatabase.temporary)
       )
       const unassessed = {
         "traits/open.md": Check.TraitResult.cases.Incomplete.make({
@@ -887,26 +909,39 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
 
   it.effect("keeps what finished before a run was interrupted", () =>
     Effect.gen(function* () {
-      const open = yield* S.decodeEffect(Trait.Trait)({
-        name: "open",
-        purpose: "Example",
-        assertion: "Check this."
-      }).pipe(Effect.flatMap(TestTrait.resolve))
-      const inputs = yield* S.decodeEffect(S.Array(Input))([
-        { path: "a.ts", content: "first" },
-        { path: "b.ts", content: "second" }
-      ])
-      const config = yield* S.decodeEffect(TraitsConfig.TraitsConfig)({
-        models: { decision: "openai/example" },
-        concurrency: 1
-      })
-      const state = yield* TestDatabase.store
+      const open = yield* pipe(
+        {
+          name: "open",
+          purpose: "Example",
+          assertion: "Check this."
+        },
+        S.decodeEffect(Trait.Trait),
+        Effect.flatMap(TestTrait.resolve)
+      )
+      const inputs = yield* pipe(
+        [
+          { path: "a.ts", content: "first" },
+          { path: "b.ts", content: "second" }
+        ],
+        S.decodeEffect(S.Array(Input))
+      )
+      const config = yield* pipe(
+        {
+          models: { decision: "openai/example" },
+          include: Array.map(inputs, ({ path }) => path),
+          concurrency: 1
+        },
+        S.decodeEffect(TraitsConfig.TraitsConfig)
+      )
+      const root = yield* TempRepo.make({})
+      yield* TestTrait.write({ root, traits: [open.content], inputs })
+      const state = yield* Layer.build(TempAllowance.layer())
       let requests = 0
-      const exit = yield* Check.check.pipe(
+      const exit = yield* TempAllowance.reset(Money.Usd.make(10)).pipe(
+        Effect.andThen(Check.check),
         Effect.provideService(Agent, TestAgent.unexpected),
         Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
         Effect.provide([
-          TempAllowance.layer(Money.Usd.make(10)),
           DefaultSegmenter.layer,
           Layer.effect(
             DecisionModel.DecisionModel,
@@ -926,11 +961,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
             })
           )
         ]),
-        Effect.provideService(Trait.TraitResolver, { traits: Effect.succeed([open]) }),
-        Effect.provideService(InputResolver, {
-          paths: Effect.succeed(Array.map(inputs, ({ path }) => path)),
-          read: (path) => Effect.fromOption(Array.findFirst(inputs, (input) => input.path === path)).pipe(Effect.orDie)
-        }),
+        Effect.provideService(GitRoot, { root, main: undefined }),
         Effect.provide(state),
         Effect.exit
       )
@@ -963,9 +994,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         S.decodeEffect(Trait.Trait),
         Effect.flatMap(TestTrait.resolve)
       )
-      const config = yield* pipe({ models: { decision: "openai/example" } }, S.decodeEffect(TraitsConfig.TraitsConfig))
+      const config = yield* pipe(
+        { models: { decision: "openai/example" }, include: [input.path] },
+        S.decodeEffect(TraitsConfig.TraitsConfig)
+      )
+      const root = yield* TempRepo.make({})
+      yield* TestTrait.write({ root, traits: [resolved.content], inputs: [input] })
       const policy = yield* DecisionPolicy
-      const state = yield* TestDatabase.store
+      const state = yield* Layer.build(TempAllowance.layer())
       const saved = TestDatabase.assessments.pipe(Effect.provide(state))
       let requests = 0
       const awaitSaved = Effect.fnUntraced(function* (count: number) {
@@ -976,13 +1012,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         }
       }, Effect.orDie)
       const runCheck = (answered: number) =>
-        Check.check.pipe(
+        TempAllowance.reset(Money.Usd.make(10)).pipe(
+          Effect.andThen(Check.check),
           Effect.provideService(Agent, TestAgent.unexpected),
           Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
           Effect.provideService(DecisionPolicy, { ...policy, maxQuestions: 1 }),
           Effect.provideService(Segmenter, { segment: () => Stream.fromIterable(segments) }),
           Effect.provide([
-            TempAllowance.layer(Money.Usd.make(10)),
             Layer.effect(
               DecisionModel.DecisionModel,
               DecisionModel.make({
@@ -1001,11 +1037,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
               })
             )
           ]),
-          Effect.provideService(Trait.TraitResolver, { traits: Effect.succeed([resolved]) }),
-          Effect.provideService(InputResolver, {
-            paths: Effect.succeed([input.path]),
-            read: () => Effect.succeed(input)
-          }),
+          Effect.provideService(GitRoot, { root, main: undefined }),
           Effect.provide(state),
           Effect.exit
         )

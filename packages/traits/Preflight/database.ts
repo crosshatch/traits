@@ -14,9 +14,9 @@ const ignored = Effect.gen(function* () {
   return Array.every(files, (file) => found.has(file))
 }).pipe(Effect.orElseSucceed(() => true))
 
-/** Whether the local database opens, and whether Git ignores its files. */
+/** Whether the database opens, and whether Git ignores its files. */
 export const database = Effect.gen(function* () {
-  const opened = yield* Layer.build(Database.layer).pipe(Effect.scoped, Effect.result)
+  const opened = yield* Database.DatabaseProvider.use(Layer.build).pipe(Effect.scoped, Effect.result)
   const hidden = yield* ignored
   return {
     issues: Result.isFailure(opened) ? [PreflightIssue.cases.DatabaseUnusable.make({ cause: opened.failure })] : [],

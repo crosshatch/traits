@@ -1,8 +1,8 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
-import { SqliteClient } from "@effect/sql-sqlite-node"
 import { Bytes, Config, Console, Effect, FileSystem, Option, Path, pipe, Schema as S } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import * as Database from "traits/Database/index.ts"
+import * as Local from "traits/Local/index.ts"
 import { T } from "traits/Tables/index.ts"
 import * as TraitsConfig from "traits/TraitsConfig/index.ts"
 import * as AtomicFile from "traits/util/AtomicFile.ts"
@@ -26,18 +26,19 @@ const identical = Effect.fnUntraced(function* (source: string, target: string) {
   }
 }, Effect.scoped)
 
-const save = Effect.fnUntraced(function* (root: string, cache: string) {
+/** Keeps only the assessments of the run's database, without its allowance or spending. */
+const save = Effect.fnUntraced(function* ({ run, cache }: { readonly run: string; readonly cache: string }) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  if ((yield* stat(Database.filename))?.type !== "File") return
-  const count = yield* Effect.gen(function* () {
-    const db = yield* Database.openAt(root)
-    yield* Database.copyAssessments(path.resolve(Database.filename)).pipe(
-      Effect.provideService(SqliteClient.SqliteClient, db.$client)
-    )
-    return yield* db.$count(T.assessments)
-  }).pipe(Effect.scoped)
-  const snapshot = path.join(root, Database.filename)
+  const source = path.join(run, Database.filename)
+  if ((yield* stat(source))?.type !== "File") return
+  const runner = yield* Config.NonEmptyString("RUNNER_TEMP")
+  const scratch = yield* fs.makeTempDirectoryScoped({ directory: runner, prefix: AtomicFile.prefix })
+  const count = yield* Local.copyAssessments(source).pipe(
+    Effect.andThen(Database.Database.use((db) => db.$count(T.assessments))),
+    Effect.provide(Local.LocalDatabase.layerAt(scratch))
+  )
+  const snapshot = path.join(scratch, Database.filename)
   if (count === 0 || (yield* identical(snapshot, cache))) return
   yield* fs.makeDirectory(path.dirname(cache), { recursive: true })
   yield* fs.rename(snapshot, cache)
@@ -109,6 +110,9 @@ Effect.gen(function* () {
     if (cache && restored) yield* fs.copyFile(cached, Database.filename)
   }
   const directory = yield* fs.makeTempDirectoryScoped({ directory: runner, prefix: AtomicFile.prefix })
+  yield* Local.copyAssessments(path.resolve(Database.filename)).pipe(
+    Effect.provide(Local.LocalDatabase.layerAt(directory))
+  )
   const env = useAgent ? yield* configureAgent : {}
   const cli = yield* path.fromFileUrl(new URL(import.meta.resolve("traits/Cli/main.ts")))
   const args = [cli, "check", "--allowance", allowance, "--unpriced", unpriced]
@@ -116,16 +120,13 @@ Effect.gen(function* () {
   const status = yield* spawner.exitCode(
     ChildProcess.make(process.execPath, args, {
       extendEnv: true,
-      env: { ...env, TRAITS_ACTION_ALLOWANCE_DIR: directory },
+      env: { ...env, TRAITS_DATABASE_DIR: directory },
       stdin: "inherit",
       stdout: "inherit",
       stderr: "inherit"
     })
   )
   // Even a run that reports violations or stops early can produce reusable decisions.
-  if (cache) {
-    const root = yield* fs.makeTempDirectoryScoped({ directory: runner, prefix: AtomicFile.prefix })
-    yield* save(root, cached)
-  }
+  if (cache) yield* save({ run: directory, cache: cached })
   process.exitCode = status
 }).pipe(Effect.scoped, Effect.provide(NodeServices.layer), NodeRuntime.runMain)

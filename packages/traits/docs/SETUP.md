@@ -450,7 +450,8 @@ warnings. CLI setup errors exit with code 3.
 To check file selection without checking, run `npx traits list files` or
 `npx traits list traits`. Both use project configuration and Git discovery.
 Neither requires a database or provider credentials. Allowance commands open the
-database. Telemetry commands work outside a Git checkout.
+database. Every command except `--help` and `--version` runs inside a Git
+checkout.
 
 ## Run a check
 

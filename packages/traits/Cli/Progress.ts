@@ -4,20 +4,13 @@ import { CliOutput } from "effect/cli"
 import { Agent, AgentStderr } from "../Agent/index.ts"
 import { type Check, CheckProgress } from "../Check/index.ts"
 import * as Segment from "../Segmentation/Segment.ts"
+import * as Format from "../util/Format.ts"
 import * as Display from "./Display.ts"
 import * as FileChecks from "./FileChecks.ts"
 import { Verbose } from "./Flags.ts"
 
 const frames = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 const clear = "\r\u001B[2K"
-
-export const elapsed = (seconds: number) => {
-  if (seconds < 60) return `${seconds}s`
-  const minutes = Math.floor(seconds / 60)
-  const rest = String.padStart(`${seconds % 60}`, 2, "0")
-  if (minutes < 60) return `${minutes}m ${rest}s`
-  return `${Math.floor(minutes / 60)}h ${String.padStart(`${minutes % 60}`, 2, "0")}m ${rest}s`
-}
 
 /** Keep the timer visible even when the executable name would wrap the line. */
 export const frame = ({
@@ -30,7 +23,7 @@ export const frame = ({
   readonly columns: number
 }) => {
   const spinner = frames[Math.floor(ms / 100) % frames.length]
-  const time = elapsed(Math.floor(ms / 1000))
+  const time = Format.elapsed(Math.floor(ms / 1000))
   for (const label of [`Agent (${name}) running · `, "Agent · ", ""]) {
     const line = `${spinner} ${label}${time}`
     if (CliOutput.displayWidth(line) + 2 < columns) return line
@@ -68,10 +61,13 @@ const track = Effect.fn("Progress.track")(function* <A, E, R>({
     Effect.onExit((exit) =>
       Effect.gen(function* () {
         const ms = yield* milliseconds
-        const status = Exit.isSuccess(exit) ? "finished" : "stopped"
-        const line = `Agent (${name}) ${status} · ${elapsed(Math.floor(ms / 1000))}`
         process.stderr.write(clear)
-        yield* Display.diagnostic(Display.styleStderr("blue", line))
+        yield* Display.diagnostic(
+          Display.styleStderr(
+            "blue",
+            `Agent (${name}) ${Exit.isSuccess(exit) ? "finished" : "stopped"} · ${Format.elapsed(Math.floor(ms / 1000))}`
+          )
+        )
       })
     )
   )
@@ -100,26 +96,6 @@ export const withAgentProgress = Effect.fnUntraced(function* <A, E, R>(task: Eff
   const verbose = yield* Verbose
   return yield* task.pipe(trackAgent(verbose ? "verbose" : "inline"))
 })
-
-const fit = (text: string, width: number) => {
-  if (CliOutput.displayWidth(text) <= width) return text
-  const chars = Array.fromIterable(text)
-  let head = ""
-  let tail = ""
-  let remaining = width - 1
-  for (const char of chars) {
-    const size = CliOutput.displayWidth(char)
-    if (remaining - size < width / 2) break
-    head += char
-    remaining -= size
-  }
-  for (const char of Array.reverse(chars)) {
-    remaining -= CliOutput.displayWidth(char)
-    if (remaining < 0) break
-    tail = char + tail
-  }
-  return `${head}…${tail}`
-}
 
 const maxChecks = 8
 
@@ -178,7 +154,7 @@ export const checkFrame = ({
   tick,
   columns,
   rows,
-  recent = []
+  recent
 }: {
   readonly done: number
   readonly total: number
@@ -186,25 +162,24 @@ export const checkFrame = ({
   readonly tick: number
   readonly columns: number
   readonly rows: number
-  readonly recent?: ReadonlyArray<Check>
+  readonly recent: ReadonlyArray<Check>
 }) => {
   const width = columns - 3
   const count = `${done}/${total}`
   if (width < count.length || rows < 1) return ""
   const { files, hidden } = visibleChecks({ active, recent, height: width < 6 ? 0 : rows - 1 })
-  const more = hidden > 0 ? ` · +${hidden} running` : ""
-  const header = `${count} trait checks${more}`
+  const header = `${count} trait checks${hidden > 0 ? ` · +${hidden} running` : ""}`
   const lines = [Display.styleStderr("magenta", header.length <= width ? header : count)]
   const spinner = Display.styleStderr("magenta", frames[tick % frames.length]!)
   for (const file of files) {
-    lines.push("", Display.styleStderr("bold", fit(file.path, width)))
+    lines.push("", Display.styleStderr("bold", Format.truncateMiddle(file.path, width)))
     const ranges = Array.map(file.rows, ({ row }) => FileChecks.range(row))
     const size = Array.reduce(ranges, 0, (max, range) => Math.max(max, CliOutput.displayWidth(range)))
     const showRanges = width >= size + 12 && Array.some(file.rows, ({ row }) => row.location !== undefined)
     Array.forEach(file.rows, ({ row, violation }, index) => {
       const icon = violation ? Display.styleStderr("red", "✗") : spinner
       const range = showRanges ? `${Display.styleStderr("dim", String.padEnd(ranges[index]!, size))}  ` : ""
-      const trait = fit(FileChecks.displayPath(row.trait), width - 5 - (showRanges ? size + 2 : 0))
+      const trait = Format.truncateMiddle(FileChecks.displayPath(row.trait), width - 5 - (showRanges ? size + 2 : 0))
       lines.push(`  ${icon}  ${range}${trait}`)
     })
   }

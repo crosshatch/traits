@@ -20,14 +20,13 @@ export const set = Command.make(
     )
   },
   Effect.fnUntraced(function* ({ usd: limit, unpriced }) {
-    const allowance = yield* AllowanceStore.AllowanceStore
-    const current = yield* allowance.status
+    const current = yield* AllowanceStore.status
     if (unpriced !== undefined) {
-      yield* allowance.configure({ expected: current, unpriced, limit })
+      yield* AllowanceStore.configure({ expected: current, unpriced, limit })
       yield* Console.log(
         `Unpriced policy set to ${unpriced}.${unpriced === "warn" ? " Only known charges count. Actual spending may exceed the limit." : ""}`
       )
-    } else if (limit !== undefined) yield* allowance.set(current.limit, limit)
+    } else if (limit !== undefined) yield* AllowanceStore.set(current.limit, limit)
     else return yield* AllowanceError.make({ reason: AllowanceErrorReason.cases.MissingSetting.make({}) })
     if (limit === Money.Unlimited) yield* AllowanceSetup.warnUnlimited
     else if (limit !== undefined) yield* Console.log(`Weekly allowance set to ${Money.format(limit)}.`)

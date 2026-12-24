@@ -1,8 +1,8 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Effect, FileSystem, Layer, Number, Path, Ref } from "effect"
+import { Effect, FileSystem, Layer, Path } from "effect"
 import { Digest as CryptoDigest } from "effect/crypto"
-import { ChildProcess, ChildProcessSpawner } from "effect/process"
+import { ChildProcess } from "effect/process"
 
 import * as Input from "../Input/index.ts"
 import * as Trait from "../Trait/index.ts"
@@ -105,29 +105,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Workspac
         files: [],
         traitFiles: ["vendor/traits/example.md"]
       })
-    })
-  )
-
-  it.effect("lists once for the resolvers built together", () =>
-    Effect.gen(function* () {
-      const root = yield* TempRepo.make({ "a.ts": "" })
-      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-      const spawned = yield* Ref.make(0)
-      const counting = ChildProcessSpawner.make((command) =>
-        Ref.update(spawned, Number.increment).pipe(Effect.andThen(spawner.spawn(command)))
-      )
-      const alone = yield* Layer.build(Trait.layerFromFs).pipe(
-        Effect.provide(TempRepo.layer(root)),
-        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, counting),
-        Effect.andThen(Ref.getAndSet(spawned, 0))
-      )
-      const together = yield* Layer.build(Layer.mergeAll(Trait.layerFromFs, Input.layerFromFs)).pipe(
-        Effect.provide(TempRepo.layer(root)),
-        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, counting),
-        Effect.andThen(Ref.get(spawned))
-      )
-      assert.isAbove(alone, 0)
-      assert.strictEqual(together, alone)
     })
   )
 })

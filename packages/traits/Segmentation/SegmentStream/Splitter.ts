@@ -1,5 +1,7 @@
-import { Option, String } from "effect"
+import { String } from "effect"
 
+import { largestFitting } from "../../util/largestFitting.ts"
+import { splitsPair } from "../../util/splitsPair.ts"
 import type { SegmentationPolicy } from "../SegmentationPolicy.ts"
 import type { TokenCounter } from "../TokenCounter.ts"
 
@@ -18,7 +20,7 @@ export const make = ({
   readonly counter: typeof TokenCounter.Service
 }): Splitter => {
   const windowSize = (start: number, end: number) =>
-    fitLength({
+    largestFitting({
       length: end - start,
       limit: maxTokens,
       fits: (n) => {
@@ -69,7 +71,7 @@ export const make = ({
       yield [from, stop]
       if (stop === end) return
       previousEnd = stop
-      const overlap = fitLength({
+      const overlap = largestFitting({
         length: stop - from - 1,
         limit: overlapTokens,
         fits: (n) => {
@@ -81,32 +83,4 @@ export const make = ({
       if (splitsPair(content, cursor)) cursor++
     }
   }
-}
-
-// Preserve CRLF and surrogate pairs even when an individual line exceeds the cap.
-const splitsPair = (text: string, at: number) =>
-  (text[at - 1] === "\r" && text[at] === "\n") || Option.getOrElse(String.codePointAt(text, at - 1), () => 0) > 0xffff
-
-// Tokenization changes at slice boundaries. Only return a length that actually fits.
-const fitLength = ({
-  length,
-  limit,
-  fits
-}: {
-  readonly length: number
-  readonly limit: number
-  readonly fits: (size: number) => boolean
-}) => {
-  let low = 0
-  let high = Math.min(length, limit * 4)
-  while (high > low && fits(high)) {
-    low = high
-    high = Math.min(length, high * 2)
-  }
-  while (low + 1 < high) {
-    const mid = Math.floor((low + high) / 2)
-    if (fits(mid)) low = mid
-    else high = mid
-  }
-  return low
 }

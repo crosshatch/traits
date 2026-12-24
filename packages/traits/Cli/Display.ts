@@ -36,19 +36,9 @@ export const style = ({
 export const styleStderr = (color: Parameters<typeof styleText>[0], text: string) =>
   styleText(color, text, { stream: process.stderr })
 
-const margin = "  "
-
 /** Keep blank lines empty and leave redirected text flush left. */
-export const indent = ({
-  display,
-  text,
-  nested = false
-}: {
-  readonly display: Display
-  readonly text: string
-  readonly nested?: boolean
-}): string =>
-  display.columns === undefined ? text : String.replace(text, /^(?=.)/gmu, nested ? String.repeat(margin, 2) : margin)
+export const indent = ({ display, text }: { readonly display: Display; readonly text: string }): string =>
+  display.columns === undefined ? text : String.replace(text, /^(?=.)/gmu, "  ")
 
 const format = ({
   display,

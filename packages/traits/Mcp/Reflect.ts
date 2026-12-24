@@ -6,7 +6,7 @@ import { ChildProcessSpawner } from "effect/process"
 
 import * as Agent from "../Agent/index.ts"
 import { AllowanceError, AllowanceStore } from "../Allowance/index.ts"
-import { DatabaseError } from "../Database/index.ts"
+import { Database, DatabaseError, DatabaseProvider } from "../Database/index.ts"
 import { DecisionModelError } from "../Decision/DecisionModelError.ts"
 import { DecisionSpendError } from "../Decision/DecisionSpendError.ts"
 import * as Evolution from "../Evolution/index.ts"
@@ -18,7 +18,8 @@ import { ProcessError } from "../util/ProcessUtil.ts"
 import { reflectionInstructions } from "./instructions.ts"
 
 export const dependencies = [
-  AllowanceStore.AllowanceStore,
+  Database,
+  DatabaseProvider,
   GitRoot,
   FileSystem.FileSystem,
   Path.Path,
@@ -62,7 +63,7 @@ export const layer = toolkit.toLayer({
   reflect: Effect.fn("Mcp.reflect")(
     function* (value) {
       const decision = yield* Evolution.screen(value)
-      const { warning } = yield* AllowanceStore.AllowanceStore.use((store) => store.status)
+      const { warning } = yield* AllowanceStore.status
       const warnings = warning === undefined ? {} : { warning }
       if (decision === "unanswered") return { ...warnings, skipped: decision }
       if (decision === "skip") return warnings

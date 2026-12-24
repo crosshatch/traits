@@ -2,10 +2,10 @@ import { Effect, Layer, Logger } from "effect"
 import { McpProtocol, McpServer } from "effect/ai"
 import { Command } from "effect/cli"
 
+import { CommandsUtil, EnvFile } from "../../Local/index.ts"
 import * as Mcp from "../../Mcp/index.ts"
 import PackageJson from "../../package.json" with { type: "json" }
 import { dotenv } from "../Flags.ts"
-import * as Project from "../Project.ts"
 
 export const mcp = Command.make("mcp", { dotenv }).pipe(
   Command.withShortDescription("Start the Traits MCP server over stdio."),
@@ -21,14 +21,14 @@ export const mcp = Command.make("mcp", { dotenv }).pipe(
             version: PackageJson.version,
             protocols: [McpProtocol.v2025_11_25, McpProtocol.v2025_06_18],
             registrations: Mcp.layer.pipe(
-              Layer.provide(Project.services),
+              Layer.provide(CommandsUtil.layer),
               Layer.catchTag("DatabaseError", () => Layer.empty)
             ),
             instructions
           })
         ),
         Layer.unwrap,
-        Layer.provide(Project.environment(dotenv)),
+        Layer.provide(EnvFile.layer(dotenv)),
         Layer.launch,
         Effect.provideService(Logger.LogToStderr, true)
       )

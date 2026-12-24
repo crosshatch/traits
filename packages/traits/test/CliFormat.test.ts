@@ -28,9 +28,9 @@ describe("agent progress", () => {
       Progress.frame({ name: "Claude Code", ms: 100, columns: 80 }),
       "⠙ Agent (Claude Code) running · 0s"
     )
-    assert.strictEqual(Progress.elapsed(59), "59s")
-    assert.strictEqual(Progress.elapsed(61), "1m 01s")
-    assert.strictEqual(Progress.elapsed(3723), "1h 02m 03s")
+    assert.strictEqual(Format.elapsed(59), "59s")
+    assert.strictEqual(Format.elapsed(61), "1m 01s")
+    assert.strictEqual(Format.elapsed(3723), "1h 02m 03s")
   })
 
   it("keeps the elapsed time on one line in narrow panes", () => {
@@ -72,7 +72,7 @@ describe("trait check progress", () => {
     )
     assert.strictEqual(
       stripVTControlCharacters(
-        Progress.checkFrame({ done: 3, total: 3, active: new Set(), tick: 2, columns: 80, rows: 24 })
+        Progress.checkFrame({ done: 3, total: 3, active: new Set(), tick: 2, columns: 80, rows: 24, recent: [] })
       ),
       "3/3 trait checks"
     )
@@ -95,15 +95,21 @@ describe("trait check progress", () => {
 
   it("keeps the counter visible and never leaves an orphaned file heading", () => {
     assert.strictEqual(
-      stripVTControlCharacters(Progress.checkFrame({ done: 1, total: 3, active, tick: 0, columns: 16, rows: 1 })),
+      stripVTControlCharacters(
+        Progress.checkFrame({ done: 1, total: 3, active, tick: 0, columns: 16, rows: 1, recent: [] })
+      ),
       "1/3"
     )
     assert.strictEqual(
-      stripVTControlCharacters(Progress.checkFrame({ done: 1, total: 3, active, tick: 0, columns: 80, rows: 3 })),
+      stripVTControlCharacters(
+        Progress.checkFrame({ done: 1, total: 3, active, tick: 0, columns: 80, rows: 3, recent: [] })
+      ),
       "1/3 trait checks · +2 running"
     )
     assert.strictEqual(
-      stripVTControlCharacters(Progress.checkFrame({ done: 1, total: 3, active, tick: 1, columns: 16, rows: 4 })),
+      stripVTControlCharacters(
+        Progress.checkFrame({ done: 1, total: 3, active, tick: 1, columns: 16, rows: 4, recent: [] })
+      ),
       "1/3\n\nsrc/a.ts\n  ⠙  first"
     )
   })
@@ -114,8 +120,7 @@ describe("terminal margins", () => {
     const terminal = { columns: 80, color: false }
     const text = "first\n\nsecond\n"
     assert.strictEqual(Display.indent({ display: terminal, text }), "  first\n\n  second\n")
-    assert.strictEqual(Display.indent({ display: terminal, text, nested: true }), "    first\n\n    second\n")
-    assert.strictEqual(Display.indent({ display: { columns: undefined, color: false }, text, nested: true }), text)
+    assert.strictEqual(Display.indent({ display: { columns: undefined, color: false }, text }), text)
   })
 })
 

@@ -1,33 +1,23 @@
 import { NodeServices } from "@effect/platform-node"
 import { Array, Effect, FileSystem, Layer, pipe, Schema as S } from "effect"
 
-import * as Assessment from "../Assessment/index.ts"
-import * as AssessmentStore from "../AssessmentStore.ts"
-import * as Database from "../Database/index.ts"
+import { SegmentAssessment } from "../Assessment/index.ts"
+import { Database } from "../Database/index.ts"
+import { LocalDatabase } from "../Local/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
 import { SegmentRow, T } from "../Tables/index.ts"
 import { DecisionModelFromString } from "../TraitsConfig/index.ts"
 
-export const layerAt = (directory: string) =>
-  Layer.effect(Database.Database, Database.openAt(directory)).pipe(Layer.provide(NodeServices.layer))
+export const layerAt = (directory: string) => LocalDatabase.layerAt(directory).pipe(Layer.provide(NodeServices.layer))
 
 export const lockAt = (directory: string) => ProjectLock.layer.pipe(Layer.provideMerge(layerAt(directory)))
 
-export const storeAt = (directory: string) => AssessmentStore.layer.pipe(Layer.provideMerge(layerAt(directory)))
-
-/** The state store over a database in a new temporary directory, kept for the scope. */
-export const store = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem
-  const directory = yield* fs.makeTempDirectoryScoped()
-  return yield* Layer.build(storeAt(directory))
-})
-
-/** A state store that has saved nothing and saves nothing. */
-export const noStore = Layer.succeed(AssessmentStore.AssessmentStore, {
-  lookup: () => Effect.succeed(() => undefined),
-  record: () => Effect.void,
-  dismiss: () => Effect.succeed([])
-})
+/** A database of its own in a new temporary directory, kept for the scope. */
+export const temporary = FileSystem.FileSystem.use((fs) => fs.makeTempDirectoryScoped()).pipe(
+  Effect.map(layerAt),
+  Layer.unwrap,
+  Layer.provide(NodeServices.layer)
+)
 
 /** A saved assessment with its segments, written the way the assessment schema encodes them. */
 export type SavedAssessment = Omit<T.assessments["$inferInsert"], "id" | "complete" | "model"> & {
@@ -35,10 +25,10 @@ export type SavedAssessment = Omit<T.assessments["$inferInsert"], "id" | "comple
   readonly model: string
   /** Present, and false, only when some segments of the file are still to be saved. */
   readonly complete?: false
-  readonly assessment: { readonly segments: ReadonlyArray<typeof Assessment.SegmentAssessment.Encoded> }
+  readonly assessment: { readonly segments: ReadonlyArray<typeof SegmentAssessment.Encoded> }
 }
 
-export const assessments = Database.Database.use((db) =>
+export const assessments = Database.use((db) =>
   db.query.assessments
     .findMany({
       columns: { id: false, model: false },
@@ -52,7 +42,7 @@ export const assessments = Database.Database.use((db) =>
             const model: string = yield* pipe(by, S.encodeEffect(DecisionModelFromString))
             const encoded = yield* pipe(
               Array.map(segments, SegmentRow.toAssessment),
-              S.encodeUnknownEffect(S.Array(Assessment.SegmentAssessment))
+              S.encodeUnknownEffect(S.Array(SegmentAssessment))
             )
             return {
               ...row,
@@ -70,10 +60,10 @@ export const assessments = Database.Database.use((db) =>
 
 /** Replaces every saved assessment. */
 export const seed = Effect.fn("TestDatabase.seed")(function* (rows: ReadonlyArray<SavedAssessment>) {
-  const db = yield* Database.Database
+  const db = yield* Database
   yield* db.delete(T.models)
   for (const { assessment, model, ...row } of rows) {
-    const segments = yield* pipe(assessment.segments, S.decodeEffect(S.Array(Assessment.SegmentAssessment)))
+    const segments = yield* pipe(assessment.segments, S.decodeEffect(S.Array(SegmentAssessment)))
     const by = yield* pipe(model, S.decodeUnknownEffect(DecisionModelFromString))
     const [of] = yield* db
       .insert(T.models)

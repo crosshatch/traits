@@ -4,12 +4,14 @@ import { AiError, Decision, DecisionModel } from "effect/ai"
 
 import { AllowanceStore, DecisionSpend } from "../Allowance/index.ts"
 import { type Check, CheckProgress, decideCompliance, trackPack } from "../Check/index.ts"
+import type { Database } from "../Database/index.ts"
 import * as Batches from "../Decision/Batches.ts"
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
 import { Digest, Reason, TokenCount, Money } from "../schema/index.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
+import type { TraitsSession } from "../TraitsSession.ts"
 import { chunksByWeight } from "../util/chunksByWeight.ts"
 import * as TempAllowance from "./TempAllowance.ts"
 
@@ -170,7 +172,7 @@ describe("decision spend", () => {
           decisions: { a: Decision.classify({ instructions: "a", criteria }) }
         }).pipe(Batches.collect, Effect.provideService(DecisionModel.DecisionModel, model))
       }
-      const spend = yield* AllowanceStore.AllowanceStore.use((allowance) => allowance.sessionSpend)
+      const spend = yield* AllowanceStore.sessionSpend
       assert.strictEqual(spend.requests, 2)
       assert.strictEqual(spend.cost, 0.5)
       assert.strictEqual(spend.tokens.input, 1)
@@ -200,8 +202,7 @@ describe("decision batching", () => {
       const failure = yield* Effect.flip(run)
       assert.deepInclude(failure, { _tag: "AllowanceError", reason: { _tag: "Exhausted" } })
       assert.isEmpty(requests)
-      const allowance = yield* AllowanceStore.AllowanceStore
-      yield* allowance.set(undefined, Money.Usd.make(1))
+      yield* AllowanceStore.set(undefined, Money.Usd.make(1))
       yield* run
       assert.lengthOf(requests, 1)
     }).pipe(Effect.provide([TempAllowance.layer(), config]))
@@ -234,28 +235,26 @@ describe("decision batching", () => {
       })
       assert.propertyVal(failure, "cause", cause)
       assert.strictEqual(calls, 1)
-      const spend = yield* AllowanceStore.AllowanceStore.use((allowance) => allowance.sessionSpend)
+      const spend = yield* AllowanceStore.sessionSpend
       assert.deepEqual(spend, DecisionSpend.DecisionSpend.make({}))
     }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config]))
   )
 
   it.effect("checks the latest spend before retrying a rejected batch", () =>
     Effect.gen(function* () {
-      const allowance = yield* AllowanceStore.AllowanceStore
       let calls = 0
+      const context = yield* Effect.context<Database | TraitsSession>()
       const model = yield* DecisionModel.make({
         decide: Effect.fnUntraced(function* () {
           calls++
           // A concurrent request consumes the remaining allowance while this request is in flight.
-          yield* allowance
-            .record(
-              DecisionSpend.DecisionSpend.make({
-                requests: 1,
-                tokens: { input: TokenCount.make(1) },
-                cost: Money.Usd.make(10)
-              })
-            )
-            .pipe(Effect.orDie)
+          yield* AllowanceStore.record(
+            DecisionSpend.DecisionSpend.make({
+              requests: 1,
+              tokens: { input: TokenCount.make(1) },
+              cost: Money.Usd.make(10)
+            })
+          ).pipe(Effect.provide(context), Effect.orDie)
           return yield* AiError.make({ module: "Test", method: "decide", reason: AiError.InvalidRequestError.make({}) })
         })
       })
@@ -309,8 +308,7 @@ describe("decision batching", () => {
         Array.flatMap(Array.getFailures(batches), ({ questions }) => questions),
         ["g"]
       )
-      const allowance = yield* AllowanceStore.AllowanceStore
-      const spend = yield* allowance.sessionSpend
+      const spend = yield* AllowanceStore.sessionSpend
       assert.strictEqual(spend.requests, 5)
       assert.strictEqual(spend.tokens.input, 50)
       assert.strictEqual(spend.tokens.output, 15)
@@ -341,7 +339,7 @@ describe("decision batching", () => {
         ),
         names
       )
-      const unchanged = yield* allowance.sessionSpend
+      const unchanged = yield* AllowanceStore.sessionSpend
       assert.deepEqual(unchanged, spend)
     }).pipe(
       Effect.provideService(TokenCounter, characterCounter),

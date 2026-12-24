@@ -68,7 +68,7 @@ export const run = Effect.fn("Cli.Check.after")(function* ({
   if (mode === "fix") yield* Display.diagnostic("Verifying fixes…", true)
   const current =
     mode === "fix"
-      ? yield* Check.checkFromFs.pipe(
+      ? yield* Check.check.pipe(
           Progress.checks,
           Effect.tapError(() =>
             Result.isFailure(extraction) ? Display.diagnostic(extraction.failure.message) : Effect.void

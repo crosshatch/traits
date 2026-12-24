@@ -36,7 +36,7 @@ export const layer = toolkit.toLayer(
               Effect.provide(TraitsConfig.layer)
             )
           ),
-          Match.orElse((value) => prompts.submit(value))
+          Match.orElse(prompts.submit)
         )
         return { status }
       })

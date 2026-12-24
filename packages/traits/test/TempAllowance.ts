@@ -2,37 +2,37 @@ import { NodeServices } from "@effect/platform-node"
 import { Effect, FileSystem, Layer } from "effect"
 
 import { AllowanceStore } from "../Allowance/index.ts"
-import * as Database from "../Database/index.ts"
+import { Database } from "../Database/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
+import { LocalDatabase } from "../Local/index.ts"
 import type { Money } from "../schema/index.ts"
+import { T } from "../Tables/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 
-export const database = Database.layer.pipe(
-  Layer.provideMerge(
-    Layer.effect(
-      GitRoot,
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem
-        const root = yield* fs.makeTempDirectoryScoped()
-        return { root, main: undefined }
-      })
-    )
-  )
+const root = Layer.effect(
+  GitRoot,
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const root = yield* fs.makeTempDirectoryScoped()
+    return { root, main: undefined }
+  })
 )
 
-const seeded = (limit?: Money.UsdLimit) =>
-  Layer.effectDiscard(
-    limit === undefined
-      ? Effect.void
-      : AllowanceStore.AllowanceStore.use((allowance) => allowance.set(undefined, limit))
-  ).pipe(Layer.provideMerge(AllowanceStore.layer))
+export const database = LocalDatabase.layerFromGitRoot.pipe(Layer.provideMerge(root))
 
-/** The allowance of a database of its own in a temporary directory. */
+/** A database of its own in a temporary directory, with the allowance set to `limit`. */
 export const layer = (limit?: Money.UsdLimit) =>
-  seeded(limit).pipe(
-    Layer.provide(database),
-    Layer.provideMerge(TraitsSession.layer),
+  Layer.effectDiscard(limit === undefined ? Effect.void : AllowanceStore.set(undefined, limit)).pipe(
+    Layer.provideMerge(Layer.mergeAll(LocalDatabase.layerFromGitRoot.pipe(Layer.provide(root)), TraitsSession.layer)),
     Layer.provide(NodeServices.layer),
-    // Keep the test allowance independent of any assessment database already in scope.
+    // Each use gets a database of its own.
     Layer.fresh
   )
+
+/** Clears the spending and allowance of the database in scope, then sets the allowance to `limit`. */
+export const reset = Effect.fn("TempAllowance.reset")(function* (limit: Money.UsdLimit | undefined) {
+  const db = yield* Database
+  yield* db.delete(T.usage)
+  yield* db.delete(T.allowances)
+  if (limit !== undefined) yield* AllowanceStore.set(undefined, limit)
+}, Effect.orDie)

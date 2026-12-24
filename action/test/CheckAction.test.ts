@@ -112,10 +112,14 @@ layer(NodeServices.layer)("the GitHub Action's check script", (it) => {
         assert.strictEqual(locks, 0)
 
         // A checkout database takes precedence, even when a different cache was restored.
-        yield* TestDatabase.seed([]).pipe(Effect.provide(TestDatabase.layerAt(repo)))
-        yield* Database.Database.use((db) =>
-          db.insert(T.allowances).values({ id: 1, nanodollars: 7_000_000_000, updated: 0 })
-        ).pipe(Effect.provide(TestDatabase.layerAt(repo)))
+        yield* TestDatabase.seed([]).pipe(
+          Effect.andThen(
+            Database.Database.use((db) =>
+              db.insert(T.allowances).values({ id: 1, nanodollars: 7_000_000_000, updated: 0 })
+            )
+          ),
+          Effect.provide(TestDatabase.layerAt(repo))
+        )
         const local = yield* runCheck(true, { AGENT_MODEL: "example/model", OPENROUTER_API_KEY: "test" })
         assert.deepEqual<unknown>(local, { exitCode: 1, requests: 1, reported: "changed=true\n" })
         yield* TempRepo.write({ root: repo, file: "a.ts", content: "uncached\n" })

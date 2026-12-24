@@ -7,8 +7,7 @@ export const clearUnpriced = Command.make(
   "clear-unpriced",
   {},
   Effect.fnUntraced(function* () {
-    const allowance = yield* AllowanceStore.AllowanceStore
-    const pending = yield* allowance.pendingUnpriced
+    const pending = yield* AllowanceStore.pendingUnpriced
     const cleared = yield* pending.clear
     yield* Console.log(
       cleared === 0
