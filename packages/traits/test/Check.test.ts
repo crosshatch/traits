@@ -18,10 +18,10 @@ import { AiError, DecisionModel } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
 
 import { Agent, AgentError, AgentErrorReason } from "../Agent/index.ts"
-import { AllowanceError, AllowanceErrorReason, AllowanceStore } from "../Allowance/index.ts"
+import { AllowanceError, AllowanceStore, DecisionSpend } from "../Allowance/index.ts"
 import * as Assessment from "../Assessment/index.ts"
 import * as Check from "../Check/index.ts"
-import { DatabaseError, DatabaseErrorReason } from "../Database/index.ts"
+import { Database, DatabaseError } from "../Database/index.ts"
 import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import { Input } from "../Input/index.ts"
@@ -40,7 +40,7 @@ import {
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import { Segment } from "../Segmentation/Segment.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
-import { SegmentRow } from "../Tables/index.ts"
+import { SegmentRow, T } from "../Tables/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as JsonString from "../util/JsonString.ts"
@@ -339,18 +339,21 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
           Effect.provideService(GitRoot, { root, main: undefined }),
           Effect.provide(state)
         )
-      for (const error of [
-        AllowanceError.make({ reason: AllowanceErrorReason.cases.Unpriced.make({}) }),
-        DatabaseError.make({ reason: DatabaseErrorReason.cases.NotRegularFile.make({ path: "traits.sqlite" }) })
-      ]) {
-        const failure = yield* TempAllowance.reset(undefined).pipe(
-          Effect.andThen(runCheck()),
-          Effect.provide(state),
-          Effect.provideService(AllowanceStore.AssertAvailable, error),
-          Effect.flip
-        )
-        assert.strictEqual(failure, error)
-      }
+      const unpriced = yield* TempAllowance.reset(Money.Usd.make(1)).pipe(
+        Effect.andThen(AllowanceStore.record(DecisionSpend.DecisionSpend.make({ requests: 1, unpricedRequests: 1 }))),
+        Effect.andThen(runCheck()),
+        Effect.provide(state),
+        Effect.flip
+      )
+      assert.instanceOf(unpriced, AllowanceError)
+      assert.strictEqual(unpriced.reason._tag, "Unpriced")
+      const invalid = yield* Database.use((db) => db.update(T.usage).set({ input: -1 })).pipe(
+        Effect.andThen(runCheck()),
+        Effect.provide(state),
+        Effect.flip
+      )
+      assert.instanceOf(invalid, DatabaseError)
+      assert.strictEqual(invalid.reason._tag, "InvalidData")
       const unfunded = yield* TempAllowance.reset(undefined).pipe(Effect.andThen(runCheck()), Effect.provide(state))
       assert.deepEqual<unknown>(
         unfunded.files[input.path]?.traits["traits/dynamic.md"],

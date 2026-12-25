@@ -6,7 +6,7 @@ import { ChildProcessSpawner } from "effect/process"
 
 import * as Agent from "../Agent/index.ts"
 import { AllowanceError, AllowanceStore } from "../Allowance/index.ts"
-import { check } from "../Check/index.ts"
+import { check, hasUnfunded } from "../Check/index.ts"
 import { Database, DatabaseError, DatabaseProvider } from "../Database/index.ts"
 import { DecisionModelError } from "../Decision/DecisionModelError.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
@@ -21,7 +21,7 @@ import { TraitGuidance, TraitResolutionError } from "../Trait/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 import * as ContextUtil from "../util/ContextUtil.ts"
 import { ProcessError } from "../util/ProcessUtil.ts"
-import { AllowanceOutcome, ensureAvailable, pending, PromptSession } from "./AllowancePrompts.ts"
+import { AllowanceOutcome, PromptSession, requestFunding } from "./AllowancePrompts.ts"
 
 export type CheckReply = typeof CheckReply.Type
 export const CheckReply = S.Struct({
@@ -93,15 +93,18 @@ export const layer = toolkit.toLayer(
     return {
       check: Effect.fn("Mcp.check")(
         function* ({ verbose = false }) {
-          const context = yield* ContextUtil.pick(McpSchema.McpServerClient, TraitsSession.TraitsSession, PromptSession)
-          const checkResult = yield* check.pipe(
-            Effect.provideService(AllowanceStore.AssertAvailable, Effect.provide(ensureAvailable, context))
-          )
+          let checkResult = yield* check
+          let prompt
+          while (hasUnfunded(checkResult)) {
+            const outcome = yield* requestFunding
+            if (outcome._tag === "InputRequired") prompt = outcome
+            if (outcome._tag !== "Available") break
+            checkResult = yield* check
+          }
           const full = yield* findings.publish(checkResult)
           const { warning } = yield* AllowanceStore.status
           const warnings = warning === undefined ? {} : { warning }
           if (full === undefined || (!verbose && !Report.needsAttention(full))) return warnings
-          const prompt = yield* pending
           const uncertain = Report.uncertain(full)
           const review = Report.forReview(full)
           const guidance = verbose

@@ -57,7 +57,7 @@ const weigh = Effect.fnUntraced(function* <Input extends S.Constraint, D extends
 const send = Effect.fn("Batches.send")(
   function* <Input extends S.Constraint, D extends Decisions>(options: Options<Input, D>) {
     const model = yield* DecisionModel.DecisionModel
-    yield* Effect.flatten(AllowanceStore.AssertAvailable)
+    yield* AllowanceStore.assertAvailable
     const response = yield* model.decideSettled(Decision.make({ input: options.input, decisions: options.decisions }), {
       input: options.value
     })
@@ -102,7 +102,7 @@ export const stream = Effect.fn("Batches.stream")(function* <Input extends S.Con
   const policy = yield* DecisionPolicy
 
   // Avoid tokenizing unfunded work. An empty batch requires no allowance.
-  if (!Record.isEmptyRecord(options.decisions)) yield* Effect.flatten(AllowanceStore.AssertAvailable)
+  if (!Record.isEmptyRecord(options.decisions)) yield* AllowanceStore.assertAvailable
   const { questions, remaining } = yield* weigh(options)
   const groups = Array.map(
     chunksByWeight(questions, {

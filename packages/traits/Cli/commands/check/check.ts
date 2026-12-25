@@ -163,7 +163,7 @@ const run = Effect.fnUntraced(
           yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsStopReason, "unchanged")
           yield* Display.diagnostic("Stopping because the check result is unchanged.", true)
         } else {
-          yield* Effect.flatten(AllowanceStore.AssertAvailable)
+          yield* AllowanceStore.assertAvailable
           const limit = args.loop === Infinity ? "" : ` of ${args.loop}`
           yield* Display.diagnostic(`Fix pass ${pass + 1}${limit}…`, true)
           before = verified

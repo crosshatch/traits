@@ -28,7 +28,7 @@ export const make = Effect.fn("PreparedTrait.make")(
     if (trait.prelude === undefined) {
       return Result.succeed({ resolved })
     }
-    yield* Effect.flatten(AllowanceStore.AssertAvailable)
+    yield* AllowanceStore.assertAvailable
     const agent = yield* Agent
     const path = yield* pipe(input.path, JsonString.encode(WorkspacePath))
     const prompt = String.stripMargin(`

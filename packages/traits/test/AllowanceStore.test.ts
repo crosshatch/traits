@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Effect, FileSystem, Layer, Queue, Stream } from "effect"
+import { Effect, FileSystem, Layer, PlatformError, Queue, Stream } from "effect"
 import { TestClock } from "effect/testing"
 
 import {
@@ -91,11 +91,10 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
         yield* AllowanceStore.set(undefined, Money.Usd.make(100))
         yield* AllowanceStore.record(used(Money.Usd.make(60)))
       }).pipe(Effect.provide(storeAt(root, main)))
-      const status = AllowanceStore.status
-      const local = yield* status.pipe(Effect.provide(storeAt(root)))
+      const local = yield* AllowanceStore.status.pipe(Effect.provide(storeAt(root)))
       assert.isUndefined(local.limit)
       assert.strictEqual(local.spend.cost, 0)
-      const shared = yield* status.pipe(Effect.provide(storeAt(main)))
+      const shared = yield* AllowanceStore.status.pipe(Effect.provide(storeAt(main)))
       assert.strictEqual(shared.available, 40)
     })
   )
@@ -106,14 +105,13 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
       const main = yield* fs.makeTempDirectoryScoped()
       const root = yield* fs.makeTempDirectoryScoped()
       yield* AllowanceStore.pause(undefined).pipe(Effect.provide(storeAt(root, main)))
-      const status = AllowanceStore.status
-      const paused = yield* status.pipe(Effect.provide(storeAt(main)))
+      const paused = yield* AllowanceStore.status.pipe(Effect.provide(storeAt(main)))
       assert.isTrue(paused.paused)
       assert.isUndefined(paused.limit)
       yield* AllowanceStore.set(undefined, Money.Usd.make(100)).pipe(Effect.provide(storeAt(main)))
       const stale = yield* AllowanceStore.pause(undefined).pipe(Effect.provide(storeAt(root, main)), Effect.flip)
       assert.instanceOf(stale, AllowanceChangedError)
-      const resumed = yield* status.pipe(Effect.provide(storeAt(root, main)))
+      const resumed = yield* AllowanceStore.status.pipe(Effect.provide(storeAt(root, main)))
       assert.isFalse(resumed.paused)
       assert.strictEqual(resumed.limit, 100)
     })
@@ -147,12 +145,12 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
       assert.strictEqual(balance.limit, 0)
       assert.strictEqual(balance.available, 0)
       assert.isFalse(balance.paused)
-      const blocked = yield* AllowanceStore.AssertAvailable.pipe(Effect.flatten, Effect.flip)
+      const blocked = yield* Effect.flip(AllowanceStore.assertAvailable)
       assert.strictEqual(blocked.reason._tag, "Exhausted")
       const stale = yield* Effect.flip(AllowanceStore.set(undefined, Money.Unlimited))
       assert.instanceOf(stale, AllowanceChangedError)
       yield* AllowanceStore.set(zero, Money.Unlimited)
-      yield* Effect.flatten(AllowanceStore.AssertAvailable)
+      yield* AllowanceStore.assertAvailable
     }).pipe(Effect.provide(store))
   )
 
@@ -160,11 +158,11 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
     Effect.gen(function* () {
       yield* AllowanceStore.set(undefined, Money.Unlimited)
       yield* AllowanceStore.record(used(Money.Usd.make(500)))
-      yield* Effect.flatten(AllowanceStore.AssertAvailable)
+      yield* AllowanceStore.assertAvailable
       const balance = yield* AllowanceStore.status
       assert.deepEqual([balance.limit, balance.available, balance.spend.cost], [-1, -1, 500])
       yield* AllowanceStore.set(balance.limit, Money.Usd.make(100))
-      const exhausted = yield* AllowanceStore.AssertAvailable.pipe(Effect.flatten, Effect.flip)
+      const exhausted = yield* Effect.flip(AllowanceStore.assertAvailable)
       assert.strictEqual(exhausted.reason._tag, "Exhausted")
     }).pipe(Effect.provide(store))
   )
@@ -201,7 +199,7 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
       assert.strictEqual(balance.spend.cost, 0.3)
       assert.strictEqual(balance.available, 0.000000001)
       yield* AllowanceStore.record(used(Money.Usd.make(0.000000001)))
-      const exhausted = yield* AllowanceStore.AssertAvailable.pipe(Effect.flatten, Effect.flip)
+      const exhausted = yield* Effect.flip(AllowanceStore.assertAvailable)
       assert.strictEqual(exhausted.reason._tag, "Exhausted")
     }).pipe(Effect.provide(store))
   )
@@ -211,13 +209,13 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
       const limit = Money.Usd.make(1)
       yield* AllowanceStore.set(undefined, limit)
       yield* AllowanceStore.record({ ...used(Money.Usd.make(0)), unpricedRequests: 1 })
-      const blocked = yield* AllowanceStore.AssertAvailable.pipe(Effect.flatten, Effect.flip)
+      const blocked = yield* Effect.flip(AllowanceStore.assertAvailable)
       assert.strictEqual(blocked.reason._tag, "Unpriced")
       yield* AllowanceStore.set(limit, Money.Unlimited)
-      yield* Effect.flatten(AllowanceStore.AssertAvailable)
+      yield* AllowanceStore.assertAvailable
       yield* AllowanceStore.set(Money.Unlimited, limit)
       yield* TestClock.adjust(AllowanceWindow)
-      yield* Effect.flatten(AllowanceStore.AssertAvailable)
+      yield* AllowanceStore.assertAvailable
       const balance = yield* AllowanceStore.status
       assert.strictEqual(balance.available, limit)
     }).pipe(Effect.provide(store))
@@ -245,7 +243,7 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
       assert.strictEqual(balance.available, 0.75)
       assert.strictEqual(balance.unpriced, "block")
       assert.include(balance.warning ?? "", "Actual charges may exceed")
-      yield* Effect.flatten(AllowanceStore.AssertAvailable)
+      yield* AllowanceStore.assertAvailable
       yield* AllowanceStore.record(missing)
       const blocked = yield* AllowanceStore.status.pipe(Effect.provide(other))
       assert.isTrue(blocked.blockedByPrice)
@@ -291,11 +289,11 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
       const balance = yield* AllowanceStore.status.pipe(Effect.provide(other))
       assert.strictEqual(balance.available, 0.75)
       assert.include(balance.warning ?? "", "Actual charges may exceed")
-      yield* AllowanceStore.AssertAvailable.pipe(Effect.flatten, Effect.provide(other))
+      yield* AllowanceStore.assertAvailable.pipe(Effect.provide(other))
       const stale = yield* Effect.flip(AllowanceStore.configure({ expected: blocked, unpriced: "block" }))
       assert.instanceOf(stale, AllowanceChangedError)
       yield* AllowanceStore.record(used(Money.Usd.make(0.75)))
-      const exhausted = yield* AllowanceStore.AssertAvailable.pipe(Effect.flatten, Effect.provide(other), Effect.flip)
+      const exhausted = yield* AllowanceStore.assertAvailable.pipe(Effect.provide(other), Effect.flip)
       assert.strictEqual(exhausted.reason._tag, "Exhausted")
       yield* AllowanceStore.set(limit, Money.Usd.make(0))
       const zero = yield* AllowanceStore.status
@@ -313,7 +311,7 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
   )
 
   for (const first of ["priced", "unpriced"] as const) {
-    it.effect(`waits for both spending and missing prices to expire when the ${first} request expires first`, () =>
+    it.effect(`signals both expiries when the ${first} request expires first`, () =>
       Effect.gen(function* () {
         yield* AllowanceStore.set(undefined, Money.Usd.make(1))
         const priced = used(Money.Usd.make(1))
@@ -321,22 +319,17 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
         yield* AllowanceStore.record(first === "priced" ? priced : unpriced)
         yield* TestClock.adjust(1000)
         yield* AllowanceStore.record(first === "priced" ? unpriced : priced)
-        const events = yield* Queue.unbounded<void>()
-        yield* watchChanges.pipe(
-          Stream.unwrap,
-          Stream.runForEach(() => Queue.offer(events, undefined)),
-          Effect.forkScoped
-        )
+        const events = yield* watchChanges.pipe(Stream.unwrap, Stream.toQueue({ capacity: "unbounded" }))
         yield* Queue.take(events)
         yield* TestClock.adjust(AllowanceWindow - 1000)
-        const early = yield* Queue.clear(events)
-        assert.isEmpty(early)
+        const changes = yield* Queue.clear(events)
+        assert.lengthOf(changes, 1)
         const balance = yield* AllowanceStore.status
         assert.strictEqual(balance.available, 0)
         assert.strictEqual(balance.blockedByPrice, first === "priced")
         yield* TestClock.adjust(1000)
         yield* Queue.take(events)
-        yield* Effect.flatten(AllowanceStore.AssertAvailable)
+        yield* AllowanceStore.assertAvailable
       }).pipe(Effect.provide(store))
     )
   }
@@ -348,12 +341,7 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
       yield* AllowanceStore.record(used(Money.Usd.make(1)))
       yield* TestClock.adjust(1000)
       yield* AllowanceStore.record({ ...used(Money.Usd.make(0)), unpricedRequests: 1 })
-      const events = yield* Queue.unbounded<void>()
-      yield* watchChanges.pipe(
-        Stream.unwrap,
-        Stream.runForEach(() => Queue.offer(events, undefined)),
-        Effect.forkScoped
-      )
+      const events = yield* watchChanges.pipe(Stream.unwrap, Stream.toQueue({ capacity: "unbounded" }))
       yield* Queue.take(events)
       yield* TestClock.adjust(AllowanceWindow - 1000)
       yield* Queue.take(events)
@@ -382,18 +370,18 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
     Effect.gen(function* () {
       yield* AllowanceStore.set(undefined, Money.Usd.make(100))
       yield* AllowanceStore.record(used(Money.Usd.make(150)))
-      const exhausted = yield* AllowanceStore.AssertAvailable.pipe(Effect.flatten, Effect.flip)
+      const exhausted = yield* Effect.flip(AllowanceStore.assertAvailable)
       assert.deepInclude(exhausted, { _tag: "AllowanceError", reason: AllowanceErrorReason.cases.Exhausted.make({}) })
       const balance = yield* AllowanceStore.status
       assert.deepEqual([balance.spend.cost, balance.available], [150, 0])
       yield* AllowanceStore.set(Money.Usd.make(100), Money.Usd.make(200))
-      yield* Effect.flatten(AllowanceStore.AssertAvailable)
+      yield* AllowanceStore.assertAvailable
       const raised = yield* AllowanceStore.status
       assert.deepEqual([raised.limit, raised.available], [200, 50])
     }).pipe(Effect.provide(store))
   )
 
-  it.effect("wakes at the first expiry that restores funds after an overshoot without any writes", () =>
+  it.effect("signals each expiry after an overshoot until funds return without any writes", () =>
     Effect.gen(function* () {
       yield* AllowanceStore.set(undefined, Money.Usd.make(100))
       yield* AllowanceStore.record(used(Money.Usd.make(10)))
@@ -401,42 +389,100 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
       yield* AllowanceStore.record(used(Money.Usd.make(80)))
       yield* TestClock.adjust(1000)
       yield* AllowanceStore.record(used(Money.Usd.make(40)))
-      const events = yield* Queue.unbounded<void>()
-      yield* watchChanges.pipe(
-        Stream.unwrap,
-        Stream.runForEach(() => Queue.offer(events, undefined)),
-        Effect.forkScoped
-      )
+      const events = yield* watchChanges.pipe(Stream.unwrap, Stream.toQueue({ capacity: "unbounded" }))
       yield* Queue.take(events)
       yield* TestClock.adjust(AllowanceWindow - 1001)
-      const early = yield* Queue.clear(events)
-      assert.isEmpty(early)
+      const changes = yield* Queue.clear(events)
+      assert.lengthOf(changes, 1)
       yield* TestClock.adjust(1)
       yield* Queue.take(events)
       const balance = yield* AllowanceStore.status
       assert.strictEqual(balance.available, 60)
+      yield* TestClock.adjust(AllowanceWindow)
+      const later = yield* Queue.clear(events)
+      assert.isEmpty(later)
     }).pipe(Effect.provide(store))
   )
 
-  it.effect("still schedules replenishment when the filesystem cannot watch the shared store", () =>
-    Effect.gen(function* () {
-      yield* AllowanceStore.set(undefined, Money.Usd.make(100))
-      yield* AllowanceStore.record(used(Money.Usd.make(100)))
-      const events = yield* Queue.unbounded<void>()
-      yield* watchChanges.pipe(
-        Stream.unwrap,
-        Stream.runForEach(() => Queue.offer(events, undefined)),
-        Effect.forkScoped
-      )
-      yield* Queue.take(events)
-      yield* TestClock.adjust(AllowanceWindow)
-      yield* Queue.take(events)
-      yield* Effect.flatten(AllowanceStore.AssertAvailable)
-    }).pipe(
-      Effect.provide(store),
-      Effect.updateService(FileSystem.FileSystem, (fs) => ({ ...fs, watch: () => Stream.empty }))
+  for (const mode of ["paused", "zero limit"] as const) {
+    it.effect(`skips usage expiries (${mode})`, () =>
+      Effect.gen(function* () {
+        const limit = Money.Usd.make(mode === "paused" ? 1 : 0)
+        yield* AllowanceStore.set(undefined, limit)
+        yield* AllowanceStore.record(used(Money.Usd.make(1)))
+        if (mode === "paused") yield* AllowanceStore.pause(limit)
+        const events = yield* watchChanges.pipe(Stream.unwrap, Stream.toQueue({ capacity: "unbounded" }))
+        yield* Queue.take(events)
+        yield* TestClock.adjust(AllowanceWindow)
+        const later = yield* Queue.clear(events)
+        assert.isEmpty(later)
+      }).pipe(Effect.provide(store))
     )
+  }
+
+  it.effect("checks immediately on readiness and once after a burst of writes", () =>
+    Effect.gen(function* () {
+      const writes = yield* Queue.unbounded<FileSystem.WatchEvent>()
+      const changes = yield* watchChanges.pipe(
+        Stream.unwrap,
+        Stream.toQueue({ capacity: "unbounded" }),
+        Effect.updateService(FileSystem.FileSystem, (fs) => ({
+          ...fs,
+          watch: (_, options) =>
+            Stream.suspend(() => {
+              options?.onReady?.()
+              return Stream.fromQueue(writes)
+            })
+        }))
+      )
+      yield* Queue.take(changes)
+      yield* Queue.offer(writes, { _tag: "Update", path: "file" })
+      yield* TestClock.adjust(50)
+      yield* Queue.offer(writes, { _tag: "Update", path: "file" })
+      yield* TestClock.adjust(99)
+      const early = yield* Queue.clear(changes)
+      assert.isEmpty(early)
+      yield* TestClock.adjust(1)
+      const afterBurst = yield* Queue.clear(changes)
+      assert.lengthOf(afterBurst, 1)
+    }).pipe(Effect.provide(store))
   )
+
+  for (const timing of ["before", "after"] as const) {
+    it.effect(`still schedules replenishment when watching fails ${timing} readiness`, () =>
+      Effect.gen(function* () {
+        yield* AllowanceStore.set(undefined, Money.Usd.make(100))
+        yield* AllowanceStore.record(used(Money.Usd.make(100)))
+        const events = yield* watchChanges.pipe(Stream.unwrap, Stream.toQueue({ capacity: "unbounded" }))
+        yield* Queue.take(events)
+        yield* TestClock.adjust(AllowanceWindow - 1)
+        const early = yield* Queue.clear(events)
+        assert.isEmpty(early)
+        yield* TestClock.adjust(1)
+        yield* Queue.take(events)
+        yield* AllowanceStore.assertAvailable
+      }).pipe(
+        Effect.provide(store),
+        Effect.updateService(FileSystem.FileSystem, (fs) => ({
+          ...fs,
+          watch: (_, options) =>
+            Stream.fromEffectDrain(
+              Effect.gen(function* () {
+                if (timing === "after") {
+                  options?.onReady?.()
+                  yield* Effect.sleep(10)
+                }
+                return yield* PlatformError.systemError({
+                  _tag: "PermissionDenied",
+                  module: "FileSystem",
+                  method: "watch"
+                })
+              })
+            )
+        }))
+      )
+    )
+  }
 
   it.effect("counts only the last seven days and prunes expired usage when the database reopens", () =>
     Effect.gen(function* () {
@@ -445,7 +491,7 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
       const { root } = yield* GitRoot
       yield* TestClock.adjust(AllowanceWindow - 1)
       yield* Layer.build(LocalDatabase.layerAt(root)).pipe(Effect.scoped)
-      const within = yield* AllowanceStore.AssertAvailable.pipe(Effect.flatten, Effect.flip)
+      const within = yield* Effect.flip(AllowanceStore.assertAvailable)
       assert.deepInclude(within, { _tag: "AllowanceError", reason: AllowanceErrorReason.cases.Exhausted.make({}) })
       yield* TestClock.adjust(1)
       const after = yield* AllowanceStore.status

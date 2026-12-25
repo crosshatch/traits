@@ -1,5 +1,5 @@
-import { and, count, eq, gt, isNull, lte, max, sql, type SQL } from "drizzle-orm"
-import { Clock, Context, Effect, Schema as S, SchemaParser, Struct } from "effect"
+import { and, count, eq, gt, isNull, lte, max, min, sql, type SQL } from "drizzle-orm"
+import { Clock, Effect, Option, Schema as S, SchemaParser, Struct } from "effect"
 
 import * as Database from "../Database/index.ts"
 import { Money } from "../schema/index.ts"
@@ -35,7 +35,7 @@ const totals = {
   unpricedRequests: SqlUtil.sumOrZero(T.usage.unpriced)
 }
 /** Usage whose price is unknown and not yet acknowledged. */
-export const pending = and(gt(T.usage.unpriced, 0), eq(T.usage.acknowledged, false))!
+const pending = and(gt(T.usage.unpriced, 0), eq(T.usage.acknowledged, false))!
 
 /** Count the unacknowledged requests without a known price in the last seven days. */
 export const pendingUnpriced: Effect.Effect<PendingUnpriced, Database.DatabaseError, Database.Database> = Effect.gen(
@@ -69,35 +69,48 @@ export const pendingUnpriced: Effect.Effect<PendingUnpriced, Database.DatabaseEr
   }
 ).pipe(Database.attempt)
 
-/** Read the current limit, spend over the last seven days, and remaining USD across worktrees. */
-export const status = Effect.gen(function* () {
+const read = Effect.gen(function* () {
   const db = yield* Database.Database
   const now = yield* Clock.currentTimeMillis
   const [saved] = yield* db.select().from(T.allowances).where(eq(T.allowances.id, 1))
   const [usage] = yield* db
-    .select({ ...totals, pending: sql<number>`count(*) filter (where ${pending})` })
+    .select({ ...totals, oldest: min(T.usage.created), pending: sql<number>`count(*) filter (where ${pending})` })
     .from(T.usage)
     .where(gt(T.usage.created, now - AllowanceWindow))
   const limit = yield* decodeLimit(saved?.nanodollars).pipe(Effect.mapError(Database.invalidData))
   const spend = yield* readSpend(usage)
-  return yield* Balance.make({
+  const balance = yield* Balance.make({
     limit: limit ?? undefined,
     paused: saved?.paused ?? false,
     unpriced: saved?.unpriced ?? "block",
     spend,
     pending: usage?.pending ?? 0
   }).pipe(Effect.mapError(Database.invalidData))
-}).pipe(Database.transaction, Effect.withSpan("AllowanceStore.status"))
+  return { balance, oldest: Option.fromNullishOr(usage?.oldest) }
+}).pipe(Database.transaction)
 
-const assertFunded = status.pipe(
-  Effect.map(Balance.blocked),
-  Effect.flatMap((reason) => (reason === undefined ? Effect.void : AllowanceError.make({ reason })))
+/** Read the current limit, spend over the last seven days, and remaining USD across worktrees. */
+export const status = read.pipe(
+  Effect.map(({ balance }) => balance),
+  Effect.withSpan("AllowanceStore.status")
 )
 
-/** Check the latest spend before starting work. Requests already in flight may still incur charges. The MCP server provides its own, which asks the client for funding. */
-export class AssertAvailable extends Context.Reference<
-  Effect.Effect<void, AllowanceError | Database.DatabaseError, Database.Database>
->("traits/Allowance/AllowanceStore/AssertAvailable", { defaultValue: () => assertFunded }) {}
+/** When the oldest counted usage expires while an exhausted limit blocks spending, which can restore availability without a write. */
+export const nextExpiry = read.pipe(
+  Effect.map(({ balance: { paused, limit, available }, oldest }) =>
+    !paused && limit !== undefined && limit > 0 && available === 0
+      ? Option.map(oldest, (created) => created + AllowanceWindow)
+      : Option.none()
+  ),
+  Effect.withSpan("AllowanceStore.nextExpiry")
+)
+
+/** Check the latest spend before starting paid work. In-flight requests may still incur charges. */
+export const assertAvailable = Effect.gen(function* () {
+  const balance = yield* status
+  const reason = Balance.blocked(balance)
+  if (reason !== undefined) return yield* AllowanceError.make({ reason })
+})
 
 const save = Effect.fnUntraced(function* ({
   expectedLimit,

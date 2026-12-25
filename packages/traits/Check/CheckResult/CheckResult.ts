@@ -36,6 +36,12 @@ export const CheckResult = CheckContext.mapFields(
   })
 )
 
+/** Whether any check stopped because the allowance ran out. */
+export const hasUnfunded = ({ files }: CheckResult) =>
+  Record.some(files, ({ traits }) =>
+    Record.some(traits, (result) => result._tag === "Incomplete" && result.reason._tag === "AllowanceExhausted")
+  )
+
 /** Only completed assessments with stable evidence can be dismissed. */
 export const dismissible = (checkResult: CheckResult) => {
   const versions = new Map(Array.map(checkResult.traits, (resolved) => [resolved.pin.path, resolved] as const))

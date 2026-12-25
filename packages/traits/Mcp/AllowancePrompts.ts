@@ -90,11 +90,18 @@ const exclusive = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
 
 const checkAvailability = Effect.gen(function* () {
   const { inherited } = yield* TraitsSession.TraitsSession
-  const { cancelled } = yield* PromptSession
+  const { cancelled, open } = yield* PromptSession
   const balance = yield* AllowanceStore.status
   if (balance.paused) return { state: "paused" } as const
   const blocked = Balance.blocked(balance)
-  if (blocked === undefined) return { state: "active" } as const
+  if (blocked === undefined) {
+    yield* Ref.update(
+      open,
+      Option.filter(({ context }) => !pipe(context.subject, PromptSubject.$is("Amount")))
+    )
+    yield* Ref.set(cancelled, false)
+    return { state: "active" } as const
+  }
   if (blocked._tag === "Unpriced") return { state: "unpriced" } as const
   if (inherited || (yield* Ref.get(cancelled))) return { state: "paused" } as const
   return { state: "prompt", balance } as const
@@ -103,9 +110,9 @@ const checkAvailability = Effect.gen(function* () {
 // Another worktree may have changed the limit while the form was open.
 const latestOutcome = Effect.gen(function* () {
   const { cancelled } = yield* PromptSession
-  const latest = yield* AllowanceStore.status
-  if (latest.paused) return AllowanceOutcome.cases.Declined.make({})
-  if (latest.available === 0) return AllowanceOutcome.cases.Exhausted.make({})
+  const balance = yield* AllowanceStore.status
+  if (balance.paused) return AllowanceOutcome.cases.Declined.make({})
+  if (balance.available === 0) return AllowanceOutcome.cases.Exhausted.make({})
   yield* Ref.set(cancelled, false)
   return AllowanceOutcome.cases.Available.make({})
 })
@@ -117,13 +124,6 @@ const openAmount = Effect.fnUntraced(function* (clientId: number) {
     asked,
     ({ context }) => context.clientId === clientId && pipe(context.subject, PromptSubject.$is("Amount"))
   )
-})
-
-/** The amount question delegated to this client that still awaits an answer, if any. */
-export const pending = Effect.gen(function* () {
-  const { clientId } = yield* McpSchema.McpServerClient
-  const asked = yield* openAmount(clientId)
-  return Option.isSome(asked) ? asked.value.request : undefined
 })
 
 const applyAnswer = Effect.fnUntraced(function* ({
@@ -260,25 +260,15 @@ export const submit = Effect.fn("AllowancePrompts.submit")(function* ({ requestI
   return yield* applyAnswer({ balance, value, unpriced })
 }, exclusive)
 
-/** Check funding before work. Prompt if needed unless the user declined or this session is inherited. */
-export const ensureAvailable = exclusive(
+/** Recheck funding after an unfunded pass and prompt only if this session can raise the limit. */
+export const requestFunding = exclusive(
   Effect.gen(function* () {
-    const { cancelled, open } = yield* PromptSession
     const current = yield* checkAvailability
-    if (current.state === "active") {
-      yield* Ref.update(
-        open,
-        Option.filter(({ context }) => !pipe(context.subject, PromptSubject.$is("Amount")))
-      )
-      return yield* Ref.set(cancelled, false)
-    }
+    if (current.state === "active") return AllowanceOutcome.cases.Available.make({})
     if (current.state === "unpriced")
       return yield* AllowanceError.make({ reason: AllowanceErrorReason.cases.Unpriced.make({}) })
-    if (current.state === "prompt") {
-      const result = yield* prompt(current.balance)
-      if (AllowanceOutcome.guards.Available(result)) return
-    }
-    return yield* AllowanceError.make({ reason: AllowanceErrorReason.cases.Exhausted.make({}) })
+    if (current.state === "prompt") return yield* prompt(current.balance)
+    return AllowanceOutcome.cases.Exhausted.make({})
   })
 )
 

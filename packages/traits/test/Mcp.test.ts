@@ -17,6 +17,7 @@ import {
   Record,
   Runtime,
   Schema as S,
+  Stream,
   String
 } from "effect"
 import { McpProtocol, McpSchema, McpServer, McpTest, Tool, Toolkit } from "effect/ai"
@@ -30,6 +31,7 @@ import {
   AllowanceError,
   AllowanceErrorReason,
   AllowanceStore,
+  AllowanceWindow,
   DecisionSpend,
   unpricedWarning
 } from "../Allowance/index.ts"
@@ -108,11 +110,10 @@ const setup = Effect.fnUntraced(function* (
 
 const promptSession = Effect.gen(function* () {
   const context = yield* ContextUtil.pick(Mcp.AllowancePrompts.PromptSession, TraitsSession.TraitsSession)
-  const { availability, pending, ensureAvailable, configureUnpriced, resume, submit } = Mcp.AllowancePrompts
+  const { availability, requestFunding, configureUnpriced, resume, submit } = Mcp.AllowancePrompts
   return {
     availability: Effect.provide(availability, context),
-    pending: Effect.provide(pending, context),
-    ensureAvailable: Effect.provide(ensureAvailable, context),
+    requestFunding: Effect.provide(requestFunding, context),
     configureUnpriced: Effect.provide(configureUnpriced, context),
     resume: Effect.provide(resume, context),
     submit: flow(submit, Effect.provide(context))
@@ -229,6 +230,51 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     }).pipe(TestClock.withLive)
   )
 
+  it.effect("announces check when missing prices expire, then reflect when funds return", () =>
+    Effect.gen(function* () {
+      const { services } = yield* setup()
+      const limit = Money.Usd.make(1)
+      yield* AllowanceStore.set(undefined, limit).pipe(Effect.provide(services))
+      yield* AllowanceStore.record(DecisionSpend.DecisionSpend.make({ requests: 1, unpricedRequests: 1 })).pipe(
+        Effect.provide(services)
+      )
+      yield* TestClock.adjust(1000)
+      yield* AllowanceStore.record(DecisionSpend.DecisionSpend.make({ requests: 1, cost: limit })).pipe(
+        Effect.provide(services)
+      )
+
+      // Start with both blockers in place and no file events to trigger a refresh.
+      const client = yield* McpTest.makeClient(Mcp.layer, { protocols: [McpProtocol.v2025_11_25] }).pipe(
+        Effect.provide(services),
+        Effect.updateService(FileSystem.FileSystem, (fs) => ({ ...fs, watch: () => Stream.empty }))
+      )
+      const names = client.listTools().pipe(Effect.map(({ tools }) => Array.map(tools, ({ name }) => name)))
+      const initial = yield* names
+      assert.notInclude(initial, "check")
+      assert.notInclude(initial, "reflect")
+      yield* Queue.clear(client.notifications)
+
+      yield* TestClock.adjust(AllowanceWindow - 1000)
+      const prompt = yield* Queue.clear(client.notifications)
+      assert.deepEqual(
+        Array.map(prompt, ({ method }) => method),
+        ["notifications/tools/list_changed"]
+      )
+      const exhausted = yield* names
+      assert.include(exhausted, "check")
+      assert.notInclude(exhausted, "reflect")
+
+      yield* TestClock.adjust(1000)
+      const funded = yield* Queue.clear(client.notifications)
+      assert.deepEqual(
+        Array.map(funded, ({ method }) => method),
+        ["notifications/tools/list_changed"]
+      )
+      const active = yield* names
+      assert.include(active, "reflect")
+    })
+  )
+
   it.effect("only announces changes to the visible tool set", () =>
     Effect.gen(function* () {
       let remaining = 2
@@ -333,15 +379,15 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const other = formClient(() => Effect.die("Unexpected prompt"), 2)
       const foreign = yield* session.submit(answer).pipe(Effect.provide(other), Effect.flip)
       assert.strictEqual(foreign._tag, "AllowanceChangedError")
-      const pending = yield* session.pending
+      const pending = yield* session.requestFunding
       assert.deepEqual(pending, request)
       yield* AllowanceStore.set(undefined, Money.Usd.make(100))
       const stale = yield* Effect.flip(session.submit(answer))
       assert.strictEqual(stale._tag, "AllowanceChangedError")
       const unchanged = yield* AllowanceStore.status
       assert.strictEqual(unchanged.limit, 100)
-      const consumed = yield* session.pending
-      assert.isUndefined(consumed)
+      const consumed = yield* Effect.flip(session.submit(answer))
+      assert.strictEqual(consumed._tag, "AllowanceChangedError")
     }).pipe(
       Effect.provide([
         TempAllowance.layer(),
@@ -396,8 +442,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const paused = yield* session.availability
       assert.strictEqual(paused, "paused")
       const silent = formClient(() => Effect.die("Unexpected automatic prompt after cancellation"))
-      const blocked = yield* session.ensureAvailable.pipe(Effect.provide(silent), Effect.flip)
-      assert.strictEqual(blocked.reason._tag, "Exhausted")
+      const blocked = yield* session.requestFunding.pipe(Effect.provide(silent))
+      assert.strictEqual(blocked._tag, "Exhausted")
       const next = yield* promptSession
       const fresh = yield* next.availability
       assert.strictEqual(fresh, "prompt")
@@ -1244,13 +1290,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
 
   it.effect("leaves funding prompts to the parent of an inherited session", () =>
     Effect.gen(function* () {
-      const { ensureAvailable, resume } = yield* promptSession.pipe(
+      const { requestFunding, resume } = yield* promptSession.pipe(
         Effect.provideService(TraitsSession.TraitsSession, { id: "parent-run", inherited: true })
       )
       const client = formClient(() => Effect.die("Unexpected funding prompt"))
-      const error = yield* ensureAvailable.pipe(Effect.provide(client), Effect.flip)
-      assert.instanceOf(error, AllowanceError)
-      assert.strictEqual(error.reason._tag, "Exhausted")
+      const blocked = yield* requestFunding.pipe(Effect.provide(client))
+      assert.strictEqual(blocked._tag, "Exhausted")
       const status = yield* resume.pipe(Effect.provide(client))
       assert.strictEqual(status._tag, "Inherited")
     }).pipe(Effect.provide(TempAllowance.layer()))
@@ -1262,7 +1307,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         Effect.provideService(TraitsSession.TraitsSession, { id: "parent-run", inherited: true })
       )
       const client = formClient(() => Effect.die("Unexpected funding prompt"))
-      yield* session.ensureAvailable.pipe(Effect.provide(client))
+      const funded = yield* session.requestFunding.pipe(Effect.provide(client))
+      assert.strictEqual(funded._tag, "Available")
       const result = yield* session.resume.pipe(Effect.provide(client))
       assert.strictEqual(result._tag, "Inherited")
     }).pipe(Effect.provide(TempAllowance.layer(Money.Usd.make(100))))
@@ -1278,7 +1324,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         )
       })
       const session = yield* promptSession
-      const [result] = yield* Effect.all([session.resume, session.ensureAvailable], { concurrency: "unbounded" }).pipe(
+      const [result] = yield* Effect.all([session.resume, session.requestFunding], { concurrency: "unbounded" }).pipe(
         Effect.provide(client)
       )
       assert.strictEqual(result._tag, "Available")
@@ -1298,9 +1344,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
             : McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "1" } })
         })
       )
-      const checks = ({ ensureAvailable }: Effect.Success<typeof promptSession>) =>
-        ensureAvailable.pipe(
-          Effect.isSuccess,
+      const checks = ({ requestFunding }: Effect.Success<typeof promptSession>) =>
+        requestFunding.pipe(
+          Effect.map((outcome) => outcome._tag === "Available"),
           Effect.replicateEffect(2, { concurrency: "unbounded" }),
           Effect.provide(client)
         )
@@ -1329,8 +1375,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const resumed = yield* checks(restarted)
       assert.deepEqual(resumed, [true, true])
       assert.strictEqual(prompts, 3)
-      const { limit } = yield* AllowanceStore.status
-      assert.strictEqual(limit, 2)
+      const balance = yield* AllowanceStore.status
+      assert.strictEqual(balance.limit, 2)
     }).pipe(Effect.provide(TempAllowance.layer()))
   )
 
@@ -1345,12 +1391,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
             : McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "1" } })
         )
       })
-      const { ensureAvailable, resume } = yield* promptSession
-      const check = ensureAvailable.pipe(Effect.provide(client))
-      yield* Effect.flip(check)
+      const { requestFunding, resume } = yield* promptSession
+      const check = requestFunding.pipe(Effect.provide(client))
+      const initial = yield* check
+      assert.strictEqual(initial._tag, "Declined")
       const declined = yield* resume.pipe(Effect.provide(client))
       assert.strictEqual(declined._tag, "Declined")
-      yield* Effect.flip(check)
+      const paused = yield* check
+      assert.strictEqual(paused._tag, "Exhausted")
       assert.strictEqual(prompts, 2)
 
       const otherClient = formClient(() =>
@@ -1368,8 +1416,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       })
       yield* check
       assert.strictEqual(prompts, 3)
-      const { limit } = yield* AllowanceStore.status
-      assert.strictEqual(limit, 2)
+      const balance = yield* AllowanceStore.status
+      assert.strictEqual(balance.limit, 2)
     }).pipe(Effect.provide(TempAllowance.layer()))
   )
 
@@ -1410,7 +1458,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         unpricedRequests: 1
       })
       const session = yield* promptSession
-      const automatic = yield* Effect.flip(session.ensureAvailable)
+      const automatic = yield* Effect.flip(session.requestFunding)
       assert.strictEqual(automatic.reason._tag, "Unpriced")
     }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(1)), formClient(() => Effect.die("Unexpected prompt"))]))
   )
@@ -1464,7 +1512,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         result,
         Mcp.AllowancePrompts.AllowanceOutcome.cases.UnpricedCleared.make({ count: 1, warning: unpricedWarning })
       )
-      yield* Effect.flatten(AllowanceStore.AssertAvailable)
+      yield* AllowanceStore.assertAvailable
       const balance = yield* AllowanceStore.status
       assert.strictEqual(balance.unpriced, "block")
     }).pipe(Effect.provide(TempAllowance.layer(Money.Usd.make(1))))
@@ -1555,12 +1603,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         cost: Money.Usd.make(100),
         unpricedRequests: 0
       })
-      const { ensureAvailable } = yield* promptSession
-      const check = ensureAvailable.pipe(Effect.provide(client))
+      const { requestFunding } = yield* promptSession
+      const check = requestFunding.pipe(Effect.provide(client))
       yield* check
       yield* check
-      const { limit } = yield* AllowanceStore.status
-      assert.strictEqual(limit, -1)
+      const balance = yield* AllowanceStore.status
+      assert.strictEqual(balance.limit, -1)
       assert.strictEqual(prompts, 1)
     }).pipe(Effect.provide(TempAllowance.layer(Money.Usd.make(100))))
   )
@@ -1581,8 +1629,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.instanceOf(error, AllowanceError)
       assert.strictEqual(error.reason._tag, "TooLarge")
       assert.strictEqual(Runtime.getErrorExitCode(error), 3)
-      const { limit } = yield* AllowanceStore.status
-      assert.strictEqual(limit, 9_007_199)
+      const balance = yield* AllowanceStore.status
+      assert.strictEqual(balance.limit, 9_007_199)
     }).pipe(Effect.provide(TempAllowance.layer(Money.Usd.make(9_007_199))))
   )
 
@@ -1614,35 +1662,47 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           Effect.as(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "1" } }))
         )
       )
-      const { ensureAvailable } = yield* promptSession
-      yield* ensureAvailable.pipe(Effect.provide(client))
+      const { requestFunding } = yield* promptSession
+      yield* requestFunding.pipe(Effect.provide(client))
       const saved = yield* AllowanceStore.status
       assert.strictEqual(saved.limit, 500)
     }).pipe(Effect.provide(TempAllowance.layer()))
   )
 
-  it.effect("continues the same operation after an approved top-off", () =>
+  it.effect("retries an unfunded check after native approval and publishes only the final pass", () =>
     Effect.gen(function* () {
+      const { root, services } = yield* setup()
+      yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
+      const findings = yield* Findings.Findings
       const messages: Array<string> = []
       const client = formClient(({ message }) => {
+        // The unfunded pass must not replace the last published result while the form is open.
+        assert.strictEqual(
+          findings.snapshot()?.report.incomplete[0]?.check.reason._tag,
+          messages.length === 0 ? undefined : "InvalidResponseError"
+        )
         messages.push(message)
         return Effect.succeed(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "1" } }))
       })
-      const { ensureAvailable } = yield* promptSession
-      yield* ensureAvailable.pipe(Effect.provide(client))
-      yield* AllowanceStore.record({
-        requests: 1,
-        tokens: { input: TokenCount.make(1_000_000), output: TokenCount.make(0) },
-        cost: Money.Usd.make(1),
-        unpricedRequests: 0
-      })
-      yield* ensureAvailable.pipe(Effect.provide(client))
-      const spend = yield* AllowanceStore.sessionSpend
-      assert.strictEqual(spend.requests, 1)
+      const handlers = Mcp.Check.layer.pipe(Layer.provide(Mcp.AllowancePrompts.layer))
+      yield* Effect.gen(function* () {
+        const toolkit = yield* Mcp.Check.toolkit
+        const run = toolkit.handle("check", {}).pipe(Effect.flatMap(Stream.runCollect))
+        for (const limit of [1, 2]) {
+          const replies = yield* run
+          assert.lengthOf(replies, 1)
+          assert.isFalse(replies[0]?.isFailure)
+          assert.strictEqual(findings.snapshot()?.report.incomplete[0]?.check.reason._tag, "InvalidResponseError")
+          const balance = yield* AllowanceStore.status
+          assert.strictEqual(balance.limit, limit)
+          if (limit === 1)
+            yield* AllowanceStore.record(DecisionSpend.DecisionSpend.make({ requests: 1, cost: Money.Usd.make(1) }))
+        }
+      }).pipe(Effect.provide([handlers, client]), Effect.provide(services))
       assert.lengthOf(messages, 2)
       assert.include(messages[0], "Run trait checks?")
       assert.include(messages[1], "Raise the weekly decision model allowance?")
-    }).pipe(Effect.provide(TempAllowance.layer()))
+    }).pipe(Effect.provide(Findings.layer))
   )
 
   it.effect("respects an initial decline across calls and resumes when funded elsewhere", () =>
@@ -1652,14 +1712,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         prompts++
         return Effect.succeed(McpSchema.ElicitDeclineResult.make({ action: "decline" }))
       })
-      const { ensureAvailable } = yield* promptSession
-      const check = ensureAvailable.pipe(Effect.provide(client))
-      const first = yield* Effect.flip(check)
-      const second = yield* Effect.flip(check)
-      assert.instanceOf(first, AllowanceError)
-      assert.strictEqual(first.reason._tag, "Exhausted")
-      assert.instanceOf(second, AllowanceError)
-      assert.strictEqual(second.reason._tag, "Exhausted")
+      const { requestFunding } = yield* promptSession
+      const check = requestFunding.pipe(Effect.provide(client))
+      const first = yield* check
+      const second = yield* check
+      assert.strictEqual(first._tag, "Declined")
+      assert.strictEqual(second._tag, "Exhausted")
       yield* AllowanceStore.set(undefined, Money.Usd.make(500))
       yield* check
       assert.strictEqual(prompts, 1)
