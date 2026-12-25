@@ -4,7 +4,7 @@ import { Deferred, Effect, Exit, Fiber, FileSystem, Layer, Path, Schema as S, St
 import { Digest } from "effect/crypto"
 import { expectTypeOf } from "vite-plus/test"
 
-import { evolve, EvolveInput, Journal } from "../Evolution/index.ts"
+import { evolve, EvolveInput, Journal, TraitDraft, TraitReplacement } from "../Evolution/index.ts"
 import { Reason } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TempRepo from "./TempRepo.ts"
@@ -47,7 +47,13 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Evolution.evol
     expectTypeOf<{ readonly before: readonly []; readonly reason: Reason }>().not.toExtend<EvolveInput>()
 
     const valid = S.is(EvolveInput)
-    const after = [{ name: "example", purpose: "Explain why.", directory: "." }]
+    const trait = { name: "example", purpose: "Explain why." }
+    const draft = { directory: ".", trait }
+    const after = [draft]
+    assert.isTrue(S.is(TraitDraft)(draft))
+    assert.isFalse(S.is(TraitDraft)({ trait }))
+    assert.isTrue(S.is(TraitReplacement)({ trait }))
+    assert.isFalse(S.is(TraitReplacement)({ ...trait, directory: "." }))
     assert.isTrue(valid({ reason: removal.reason, after }))
     assert.isTrue(valid(removal))
     assert.isTrue(valid({ ...removal, after }))
@@ -94,7 +100,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Evolution.evol
       const expected = yield* Trait.resolve({ path: file, content: original })
       const refinement: EvolveInput = {
         before: [file],
-        after: [{ ...expected.content, assertion: "Check that." }],
+        after: [{ trait: { ...expected.content, assertion: "Check that." } }],
         reason: Reason.make("Clarify the assertion.")
       }
       yield* fs.writeFileString(target, `${original}\nExamples.\n`)

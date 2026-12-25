@@ -347,11 +347,13 @@ one-off edit does not establish a convention.
 
 ```json
 {
-  "name": "document-type-aliases",
   "directory": "style.traits",
-  "subject": "Domain comments on type aliases paired with a value of the same name.",
-  "assertion": "Attach the comment as JSDoc above the type alias.",
-  "purpose": "Show the domain explanation when readers hover over the type."
+  "trait": {
+    "name": "document-type-aliases",
+    "subject": "Domain comments on type aliases paired with a value of the same name.",
+    "assertion": "Attach the comment as JSDoc above the type alias.",
+    "purpose": "Show the domain explanation when readers hover over the type."
+  }
 }
 ```
 
@@ -388,8 +390,9 @@ Clients decide when to invoke MCP tools, so automatic coverage depends on the
 client following the server instructions.
 
 Use `evolve` to change several traits in one operation. In `evolution`, give the
-existing workspace-relative trait file paths in `before`, complete replacement
-definitions in `after`, and a `reason`.
+existing workspace-relative trait file paths in `before`, a replacement for each
+output in `after`, and a `reason`. Each replacement contains a complete `trait`
+definition and, when needed, a sibling `directory`.
 
 ```json
 {
@@ -397,10 +400,12 @@ definitions in `after`, and a `reason`.
     "before": ["traits/direct-callbacks.md"],
     "after": [
       {
-        "name": "direct-callbacks",
-        "purpose": "Expose callback behavior without redundant wrappers.",
-        "subject": "Callbacks with compatible arguments.",
-        "assertion": "Pass the function directly when the wrapper only forwards its arguments."
+        "trait": {
+          "name": "direct-callbacks",
+          "purpose": "Expose callback behavior without redundant wrappers.",
+          "subject": "Callbacks with compatible arguments.",
+          "assertion": "Pass the function directly when the wrapper only forwards its arguments."
+        }
       }
     ],
     "reason": "Limit the trait to wrappers that preserve the argument list."

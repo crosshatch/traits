@@ -19,15 +19,8 @@ describe("trait variants", () => {
     }
     const body = "Examples."
     const trait = Trait.Trait.make({ ...frontmatter, body })
-    const draft = Trait.TraitDraft.make({ ...trait, directory: "traits/project" })
-    assert.deepEqual(draft, { ...trait, directory: "traits/project" })
-    assert.isFalse(pipe(trait, S.is(Trait.TraitDraft)))
-    assert.deepEqual(Trait.TraitReplacement.make(trait), trait)
-    assert.deepEqual(Trait.TraitReplacement.make(draft), draft)
     const reason = Reason.make("Clarify which callbacks apply.")
-    const proposal = { ...draft, trait: "traits/example.md", reason }
-    assert.isFalse(pipe(draft, S.is(Trait.TraitRevision)))
-    assert.deepEqual(Trait.TraitDraft.make(proposal), draft)
+    const proposal = { ...trait, trait: "traits/example.md", reason }
     assert.deepEqual(Trait.Trait.make(proposal), trait)
     assert.deepEqual(Trait.TraitFrontmatter.make(proposal), frontmatter)
     assert.deepEqual(Trait.TraitGuidance.make(proposal), { ...criteria, body })

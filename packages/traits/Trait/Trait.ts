@@ -1,7 +1,7 @@
 import { Schema as S } from "effect"
 import * as VariantSchema from "effect/schema/VariantSchema"
 
-import { GlobPatterns, Checks, Reason, RegexPatterns, WorkspaceDirectory, WorkspacePath } from "../schema/index.ts"
+import { GlobPatterns, Checks, Reason, RegexPatterns, WorkspacePath } from "../schema/index.ts"
 
 export type TraitName = typeof TraitName.Type
 export const TraitName = S.String.check(Checks.isKebabCasePattern).pipe(S.brand("traits/Trait/TraitName")).annotate({
@@ -9,27 +9,22 @@ export const TraitName = S.String.check(Checks.isKebabCasePattern).pipe(S.brand(
 })
 
 const V = VariantSchema.make({
-  variants: ["trait", "draft", "replacement", "frontmatter", "guidance", "criteria", "revision"],
+  variants: ["trait", "frontmatter", "guidance", "criteria", "revision"],
   defaultVariant: "trait"
-})
-
-const Directory = WorkspaceDirectory.annotateKey({
-  description:
-    "The workspace-relative trait directory or . for the repository root. Required for standalone additions. Edits, renames and splits inherit their location unless a destination is specified."
 })
 
 const Definition = V.Struct({
   /** A descriptive kebab-case trait name starting with a letter, without a redundant trait- prefix. */
-  name: TraitName.pipe(V.FieldOnly(["trait", "draft", "replacement", "frontmatter"])),
+  name: TraitName.pipe(V.FieldOnly(["trait", "frontmatter"])),
   /** Glob patterns for the files the trait applies to, relative to the workspace root. */
   path: GlobPatterns.GlobPatterns.annotateKey({
     description: "Glob patterns for the files the trait applies to, relative to the workspace root."
-  }).pipe(S.optionalKey, V.FieldOnly(["trait", "draft", "replacement", "frontmatter"])),
+  }).pipe(S.optionalKey, V.FieldOnly(["trait", "frontmatter"])),
   /** Regular expressions the text must match: a file's contents, or a tool call's parameters serialized as JSON. */
   content: RegexPatterns.RegexPatterns.annotateKey({
     description:
       "Regular expressions the text must match: a file's contents, or a tool call's parameters serialized as JSON."
-  }).pipe(S.optionalKey, V.FieldOnly(["trait", "draft", "replacement", "frontmatter"])),
+  }).pipe(S.optionalKey, V.FieldOnly(["trait", "frontmatter"])),
   /** The kind of artifact, action, transaction, relationship, or situation to identify and assess. */
   subject: S.String.check(Checks.isNonBlankPattern, S.isMaxLength(500))
     .annotateKey({
@@ -51,30 +46,20 @@ const Definition = V.Struct({
     .annotateKey({
       description: "Instructions for an agent to gather context without editing files before the trait is checked."
     })
-    .pipe(S.optionalKey, V.FieldOnly(["trait", "draft", "replacement", "frontmatter"])),
+    .pipe(S.optionalKey, V.FieldOnly(["trait", "frontmatter"])),
   body: S.String.check(Checks.isNonBlankPattern, S.isMaxLength(1_000_000))
     .annotate({
       description: "Arbitrary context to include in the trait check, such as good/bad example diffs."
     })
-    .pipe(S.optionalKey, V.FieldOnly(["trait", "draft", "replacement", "guidance", "criteria"])),
+    .pipe(S.optionalKey, V.FieldOnly(["trait", "guidance", "criteria"])),
   trait: V.Field({ revision: WorkspacePath }),
-  reason: Reason.pipe(V.FieldOnly(["revision"])),
-  directory: V.Field({ draft: Directory, replacement: Directory.pipe(S.optionalKey) })
+  reason: Reason.pipe(V.FieldOnly(["revision"]))
 })
 
 export type Trait = typeof Trait.Type
 export const Trait = V.extract(Definition, "trait").annotate({
   description: "A complete trait definition combining its frontmatter and optional Markdown body."
 })
-
-/** Placement is part of the proposed edit, never the saved frontmatter. */
-export type TraitDraft = typeof TraitDraft.Type
-export const TraitDraft = V.extract(Definition, "draft").annotate({
-  description: "A proposed trait definition with an explicit destination directory."
-})
-
-export type TraitReplacement = typeof TraitReplacement.Type
-export const TraitReplacement = V.extract(Definition, "replacement")
 
 export type TraitFrontmatter = typeof TraitFrontmatter.Type
 export const TraitFrontmatter = V.extract(Definition, "frontmatter").annotate({

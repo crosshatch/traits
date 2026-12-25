@@ -51,7 +51,7 @@ export const refine = Effect.fn("Evolution.refine")(function* (groups: Readonly<
     changes.push({ reason, trait, original })
   }
   for (const { reason, trait, original } of changes) {
-    yield* evolve({ before: [original.pin.path], after: [trait], reason }, original)
+    yield* evolve({ before: [original.pin.path], after: [{ trait }], reason }, original)
   }
   return changes.length
 })

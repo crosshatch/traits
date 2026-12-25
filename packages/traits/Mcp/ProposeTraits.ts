@@ -12,7 +12,7 @@ export const ProposeTraits = Tool.make("proposeTraits", {
     "After reviewing reflect drafts against the conversation, submit every complete corrected trait for user approval in one call, including drafts pending from earlier messages. The user decides on each trait separately. Follow the returned instructions. Never retry a dismissal. This tool does not save traits.",
   parameters: S.Struct({
     traits: Evolution.TraitDrafts.annotateKey({
-      description: "The reviewed traits to propose together, each complete and independent of the others."
+      description: "The reviewed drafts, each with a directory and a complete trait definition."
     })
   }),
   success: TraitAdoption.TraitAdoptionOutcome,

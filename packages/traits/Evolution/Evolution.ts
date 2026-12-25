@@ -2,6 +2,14 @@ import { Schema as S } from "effect"
 import * as VariantSchema from "effect/schema/VariantSchema"
 
 import { FilePin, GitCommitHash, Input, Reason } from "../schema/index.ts"
+import { Trait } from "../Trait/index.ts"
+import { directory } from "./CommonFields.ts"
+
+export type TraitDraft = typeof TraitDraft.Type
+export const TraitDraft = S.Struct({ directory, trait: Trait })
+
+export type TraitReplacement = typeof TraitReplacement.Type
+export const TraitReplacement = S.Struct({ directory: directory.pipe(S.optionalKey), trait: Trait })
 
 const V = VariantSchema.make({
   variants: ["applied", "recorded"],

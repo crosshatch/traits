@@ -485,17 +485,19 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("returns the exact evolution of each trait the user checks and accepts", () =>
     Effect.gen(function* () {
       const candidate = {
-        name: "document-types",
         directory: "traits",
-        path: ["**/*.ts", "**/*.tsx"],
-        content: "type ",
-        subject: "Public types",
-        assertion: "Document exported types.",
-        purpose: "Explain types on hover.",
-        prelude: "List exports.",
-        body: "Exclude generated types."
+        trait: {
+          name: "document-types",
+          path: ["**/*.ts", "**/*.tsx"],
+          content: "type ",
+          subject: "Public types",
+          assertion: "Document exported types.",
+          purpose: "Explain types on hover.",
+          prelude: "List exports.",
+          body: "Exclude generated types."
+        }
       }
-      const other = { name: "name-errors", directory: ".", purpose: "Recognize errors by name." }
+      const other = { directory: ".", trait: { name: "name-errors", purpose: "Recognize errors by name." } }
       const question =
         "Adopt the trait “document-types”?\n\nApplies to: Public types\n\nAssertion: Document exported types.\n\nRuns an agent before each check.\n\nSave in: traits/ (create)"
       const second =
@@ -512,7 +514,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.include(review.instructions, "native interactive question")
       assert.include(review.instructions, "verbatim")
       assert.include(review.instructions, "one dialog")
-      assert.notInclude(review.instructions, candidate.assertion)
+      assert.notInclude(review.instructions, candidate.trait.assertion)
       assert.deepEqual(
         Array.map(review.status.proposals, ({ prompt }) => prompt.question),
         [question, second]
@@ -520,8 +522,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual<unknown>(
         Array.map(review.status.proposals, ({ evolution }) => evolution),
         [
-          { after: [candidate], reason: candidate.purpose },
-          { after: [other], reason: other.purpose }
+          { after: [candidate], reason: candidate.trait.purpose },
+          { after: [other], reason: other.trait.purpose }
         ]
       )
       for (const { prompt } of review.status.proposals) {
@@ -548,12 +550,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const partial = yield* accept({ "traits/document-types": false, "name-errors": true })
       if (partial.status._tag !== "Approved") return assert.fail("Expected approval")
       assert.include(partial.instructions, "Call evolve separately")
-      assert.deepEqual<unknown>(partial.status.evolutions, [{ after: [other], reason: other.purpose }])
+      assert.deepEqual<unknown>(partial.status.evolutions, [{ after: [other], reason: other.trait.purpose }])
       const approved = yield* accept({ "traits/document-types": true, "name-errors": true })
       if (approved.status._tag !== "Approved") return assert.fail("Expected approval")
       assert.deepEqual<unknown>(approved.status.evolutions, [
-        { after: [candidate], reason: candidate.purpose },
-        { after: [other], reason: other.purpose }
+        { after: [candidate], reason: candidate.trait.purpose },
+        { after: [other], reason: other.trait.purpose }
       ])
       for (const reply of [
         McpSchema.ElicitDeclineResult.make({ action: "decline" }),
@@ -584,16 +586,20 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         "not JSON",
         "{}",
         "[]",
-        '{"name":"a","purpose":"Test","directory":"traits"}',
-        '[{"name":"a","purpose":"Test"}]',
-        '[{"name":"a","purpose":"Test","directory":"traits","unexpected":true}]',
-        '[{"name":"a","purpose":"Test","directory":"unknown"}]',
-        '[{"name":"a","purpose":"Test","directory":".git/project.traits"}]',
-        '[{"name":"a","purpose":"Test","directory":"../outside.traits"}]',
-        '[{"name":"a","purpose":"Test","directory":"traits"},{"name":"a","purpose":"Other","directory":"traits"}]',
-        '[{"name":"a","purpose":"Test","directory":"traits"},{"name":"b","purpose":"Test","directory":"unknown"}]',
+        '{"directory":"traits","trait":{"name":"a","purpose":"Test"}}',
+        '[{"name":"a","purpose":"Test","directory":"traits"}]',
+        '[{"trait":{"name":"a","purpose":"Test"}}]',
+        '[{"directory":"traits","trait":{"name":"a","purpose":"Test"},"unexpected":true}]',
+        '[{"directory":"unknown","trait":{"name":"a","purpose":"Test"}}]',
+        '[{"directory":".git/project.traits","trait":{"name":"a","purpose":"Test"}}]',
+        '[{"directory":"../outside.traits","trait":{"name":"a","purpose":"Test"}}]',
+        '[{"directory":"traits","trait":{"name":"a","purpose":"Test"}},{"directory":"traits","trait":{"name":"a","purpose":"Other"}}]',
+        '[{"directory":"traits","trait":{"name":"a","purpose":"Test"}},{"directory":"unknown","trait":{"name":"b","purpose":"Test"}}]',
         `[${Array.join(
-          Array.map(["a", "b", "c", "d", "e"], (name) => `{"name":"${name}","purpose":"Test","directory":"traits"}`),
+          Array.map(
+            ["a", "b", "c", "d", "e"],
+            (name) => `{"directory":"traits","trait":{"name":"${name}","purpose":"Test"}}`
+          ),
           ","
         )}]`
       ]) {
@@ -647,10 +653,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         })
       )
       const candidate = {
-        name: "document-types",
         directory: "traits",
-        purpose: "Help readers.",
-        assertion: "Document type aliases."
+        trait: { name: "document-types", purpose: "Help readers.", assertion: "Document type aliases." }
       }
       yield* TempRepo.write({
         root,
@@ -687,7 +691,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.notProperty(result, "status")
       assert.include(result.instructions ?? "", "original conversation")
       assert.include(result.instructions ?? "", "proposeTraits")
-      const reviewed = { ...candidate, assertion: "Document public type aliases." }
+      const reviewed = {
+        directory: candidate.directory,
+        trait: { ...candidate.trait, assertion: "Document public type aliases." }
+      }
       const response = yield* client.callTool({ name: "proposeTraits", arguments: { traits: [reviewed] } })
       const { status } = yield* pipe(
         response.structuredContent,
@@ -698,13 +705,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       if (proposed === undefined) return assert.fail("Expected a proposal")
       assert.lengthOf(rest, 0)
       const { prompt: asked, evolution } = proposed
-      assert.include(asked.question, reviewed.assertion)
-      assert.notInclude(asked.question, candidate.assertion)
+      assert.include(asked.question, reviewed.trait.assertion)
+      assert.notInclude(asked.question, candidate.trait.assertion)
       assert.include(asked.question, "Save in: traits/")
       assert.include(asked.options[0]?.next ?? "", "Call evolve")
       assert.deepEqual<unknown>(evolution, {
         after: [reviewed],
-        reason: candidate.purpose
+        reason: candidate.trait.purpose
       })
       assert.strictEqual(requests, 1)
 
@@ -795,12 +802,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           evolution: {
             after: [
               {
-                name: "specific",
                 directory: "traits",
-                path: ["**/*traits/*.md", "**/*.trait.md"],
-                content: "Check this[.]",
-                assertion: "Give a specific example.",
-                purpose: "Make guidance actionable."
+                trait: {
+                  name: "specific",
+                  path: ["**/*traits/*.md", "**/*.trait.md"],
+                  content: "Check this[.]",
+                  assertion: "Give a specific example.",
+                  purpose: "Make guidance actionable."
+                }
               }
             ],
             reason: "Check examples in trait definitions."
@@ -837,8 +846,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
             reason: "Combine shared requirements.",
             before: ["src/check.trait.md", "traits/example.md"],
             after: [
-              { name: "example", purpose: "Combined." },
-              { name: "detail", purpose: "Specific." }
+              { trait: { name: "example", purpose: "Combined." } },
+              { trait: { name: "detail", purpose: "Specific." } }
             ]
           }
         }
@@ -866,14 +875,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         name: "evolve",
         arguments: {
           evolution: {
-            after: [{ name: "example", directory: "local.traits", purpose: "Local." }],
+            after: [{ directory: "local.traits", trait: { name: "example", purpose: "Local." } }],
             reason: "Add local guidance."
           }
         }
       })
       const local = "local.traits/example.md"
       assert.deepEqual(created.structuredContent, { before: [], after: [local] })
-      const replacement = { name: "example", purpose: "Revised." }
+      const replacement = { trait: { name: "example", purpose: "Revised." } }
       const ambiguous = yield* client.callTool({
         name: "evolve",
         arguments: { evolution: { before: ["traits/example.md", local], after: [replacement], reason: "Merge." } }
@@ -904,8 +913,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
             reason: "Separate the checks.",
             before: ["traits/example.md"],
             after: [
-              { name: "example", purpose: "First." },
-              { name: "second", purpose: "Second.", body: "## Examples\n\nExample." }
+              { trait: { name: "example", purpose: "First." } },
+              { trait: { name: "second", purpose: "Second.", body: "## Examples\n\nExample." } }
             ]
           }
         }
@@ -924,7 +933,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           evolution: {
             reason: "Recombine the checks.",
             before: ["traits/second.md", "traits/example.md"],
-            after: [{ name: "combined", purpose: "Both.", assertion: "Check both." }]
+            after: [{ trait: { name: "combined", purpose: "Both.", assertion: "Check both." } }]
           }
         }
       })
@@ -982,7 +991,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         const result = yield* client.callTool({
           name: "evolve",
           arguments: {
-            evolution: { before: ["traits/example.md"], after: [{ name: "example", purpose }], reason: purpose }
+            evolution: {
+              before: ["traits/example.md"],
+              after: [{ trait: { name: "example", purpose } }],
+              reason: purpose
+            }
           }
         })
         assert.isNotTrue(result.isError)
@@ -1032,7 +1045,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
             evolution: {
               reason: "Replace.",
               ...(before.length > 0 && { before }),
-              ...(names.length > 0 && { after: Array.map(names, (name) => ({ name, purpose: "Replacement." })) })
+              ...(names.length > 0 && {
+                after: Array.map(names, (name) => ({ trait: { name, purpose: "Replacement." } }))
+              })
             }
           }
         })
@@ -1055,7 +1070,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const result = yield* client.callTool({
         name: "evolve",
         arguments: {
-          evolution: { before: ["traits/example.md"], after: [{ name: "new", purpose: "New." }], reason: "Rename." }
+          evolution: {
+            before: ["traits/example.md"],
+            after: [{ trait: { name: "new", purpose: "New." } }],
+            reason: "Rename."
+          }
         }
       })
       assert.isTrue(result.isError)
@@ -1077,7 +1096,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         file: "style.traits/layout.md",
         content: "---\nname: layout\npurpose: Clarity.\n---\n"
       })
-      const candidate = { name: "spacing", path: "**/*.ts", purpose: "Readability.", directory: "style.traits" }
+      const candidate = {
+        directory: "style.traits",
+        trait: { name: "spacing", path: "**/*.ts", purpose: "Readability." }
+      }
       const reply = yield* encodeDrafts([candidate])
       const drafts = yield* derive("Use spaces.").pipe(
         Effect.provide(TempRepo.layer(root)),
@@ -1093,7 +1115,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
             return Effect.succeed(
               McpSchema.ElicitAcceptResult.make({
                 action: "accept",
-                content: { [`${candidate.directory}/${candidate.name}`]: true }
+                content: { [`${candidate.directory}/${candidate.trait.name}`]: true }
               })
             )
           })
@@ -1116,7 +1138,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
       yield* TempRepo.write({ root, file: "std.traits/style.md", content: "---\nname: style\npurpose: Style.\n---\n" })
       const folder = path.join(root, "project.traits")
-      const candidate = { name: "accounting", purpose: "Preserve charges.", directory: "project.traits" }
+      const candidate = { directory: "project.traits", trait: { name: "accounting", purpose: "Preserve charges." } }
       const reply = yield* encodeDrafts([candidate])
       const drafts = yield* derive("Preserve charges.").pipe(
         Effect.provide(TempRepo.layer(root)),
@@ -1132,7 +1154,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
             return Effect.succeed(
               McpSchema.ElicitAcceptResult.make({
                 action: "accept",
-                content: { [`${candidate.directory}/${candidate.name}`]: true }
+                content: { [`${candidate.directory}/${candidate.trait.name}`]: true }
               })
             )
           })
@@ -1150,8 +1172,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         arguments: {
           evolution: {
             after: [
-              { name: "billing", purpose: "Billing.", directory: "project.traits" },
-              { name: "general", purpose: "Portable.", directory: "std.traits" }
+              { directory: "project.traits", trait: { name: "billing", purpose: "Billing." } },
+              { directory: "std.traits", trait: { name: "general", purpose: "Portable." } }
             ],
             reason: "Add traits."
           }
@@ -1184,7 +1206,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           name: "evolve",
           arguments: {
             evolution: {
-              after: [{ name: "new", purpose: "New.", directory }],
+              after: [{ directory, trait: { name: "new", purpose: "New." } }],
               reason: "Create."
             }
           }
@@ -1218,10 +1240,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           evolution: {
             reason: "Create.",
             after: [
-              { name: "global", purpose: "Shared.", directory: "traits" },
-              { name: "local", path: "pkg/sub/**/*.ts", purpose: "Local.", directory: "pkg/local.traits" },
-              { name: "nested", path: "pkg/sub/**/*.ts", purpose: "Nested.", directory: "pkg/sub/team.traits" },
-              { name: "short", purpose: "Brief.", directory: "traits" }
+              { directory: "traits", trait: { name: "global", purpose: "Shared." } },
+              { directory: "pkg/local.traits", trait: { name: "local", path: "pkg/sub/**/*.ts", purpose: "Local." } },
+              {
+                directory: "pkg/sub/team.traits",
+                trait: { name: "nested", path: "pkg/sub/**/*.ts", purpose: "Nested." }
+              },
+              { directory: "traits", trait: { name: "short", purpose: "Brief." } }
             ]
           }
         }
@@ -1237,7 +1262,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
             evolution: {
               before: ["traits/global.md"],
               reason: "Move.",
-              after: [{ name: "global", purpose: "Shared.", directory }]
+              after: [{ directory, trait: { name: "global", purpose: "Shared." } }]
             }
           }
         })
@@ -1263,12 +1288,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
       const missing = yield* client.callTool({
         name: "evolve",
-        arguments: { evolution: { reason: "Create.", after: [{ name: "new", purpose: "Guidance." }] } }
+        arguments: { evolution: { reason: "Create.", after: [{ trait: { name: "new", purpose: "Guidance." } }] } }
       })
       assert.isTrue(missing.isError)
       const created = yield* client.callTool({
         name: "evolve",
-        arguments: { evolution: { reason: "Create.", after: [{ name: "new", purpose: "Guidance.", directory: "." }] } }
+        arguments: {
+          evolution: { reason: "Create.", after: [{ directory: ".", trait: { name: "new", purpose: "Guidance." } }] }
+        }
       })
       assert.deepEqual(created.structuredContent, { before: [], after: ["new.trait.md"] })
       const removed = yield* client.callTool({

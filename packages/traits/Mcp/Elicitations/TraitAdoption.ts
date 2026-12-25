@@ -2,7 +2,6 @@ import { Array, Effect, FileSystem, Path, Predicate, Record, Schema as S } from 
 
 import * as Evolution from "../../Evolution/index.ts"
 import { GitRoot } from "../../Git/GitRoot.ts"
-import type { TraitDraft } from "../../Trait/index.ts"
 import * as Elicitation from "../Elicitation.ts"
 
 const save =
@@ -19,20 +18,19 @@ export const TraitAdoptionStatus = S.TaggedUnion({
 export type TraitAdoptionOutcome = typeof TraitAdoptionOutcome.Type
 export const TraitAdoptionOutcome = S.Struct({ status: TraitAdoptionStatus, instructions: S.String })
 
-const describe = Effect.fn("TraitAdoption.describe")(function* (candidate: TraitDraft) {
+const describe = Effect.fn("TraitAdoption.describe")(function* ({ directory, trait }: Evolution.TraitDraft) {
   const { root } = yield* GitRoot
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const found = yield* fs.exists(path.join(root, candidate.directory)).pipe(Effect.orElseSucceed(() => false))
-  const destination =
-    candidate.directory === "." ? "repository root" : `${candidate.directory}/${found ? "" : " (create)"}`
+  const found = yield* fs.exists(path.join(root, directory)).pipe(Effect.orElseSucceed(() => false))
+  const destination = directory === "." ? "repository root" : `${directory}/${found ? "" : " (create)"}`
   return Array.join(
     Array.filter(
       [
-        `Adopt the trait “${candidate.name}”?`,
-        candidate.subject && `Applies to: ${candidate.subject}`,
-        candidate.assertion === undefined ? `Guidance only: ${candidate.purpose}` : `Assertion: ${candidate.assertion}`,
-        candidate.prelude && "Runs an agent before each check.",
+        `Adopt the trait “${trait.name}”?`,
+        trait.subject && `Applies to: ${trait.subject}`,
+        trait.assertion === undefined ? `Guidance only: ${trait.purpose}` : `Assertion: ${trait.assertion}`,
+        trait.prelude && "Runs an agent before each check.",
         `Save in: ${destination}`
       ],
       Predicate.isNotUndefined
@@ -46,8 +44,8 @@ export const propose = Effect.fn("TraitAdoption.propose")(function* (candidates:
     candidates,
     Effect.fnUntraced(function* (candidate) {
       const question = yield* describe(candidate)
-      const evolution: Evolution.EvolveInput = { after: [candidate], reason: candidate.purpose }
-      const key = candidate.directory === "." ? candidate.name : `${candidate.directory}/${candidate.name}`
+      const evolution: Evolution.EvolveInput = { after: [candidate], reason: candidate.trait.purpose }
+      const key = candidate.directory === "." ? candidate.trait.name : `${candidate.directory}/${candidate.trait.name}`
       return { key, question, evolution }
     }),
     { concurrency: 1 }

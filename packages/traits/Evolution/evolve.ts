@@ -9,12 +9,13 @@ import * as Trait from "../Trait/index.ts"
 import * as AtomicFile from "../util/AtomicFile.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
+import { TraitReplacement } from "./Evolution.ts"
 import { EvolutionError, EvolutionErrorReason } from "./EvolutionError.ts"
 import * as Journal from "./Journal.ts"
 
 export type EvolveInput = typeof EvolveInput.Type
 export const EvolveInput = atLeastOne(
-  { before: S.NonEmptyArray(WorkspacePath), after: S.NonEmptyArray(Trait.TraitReplacement) },
+  { before: S.NonEmptyArray(WorkspacePath), after: S.NonEmptyArray(TraitReplacement) },
   {
     reason: Reason.annotateKey({
       description: "Why these traits are changing, including the intent of any split, merge or removal."
@@ -76,33 +77,34 @@ export const evolve = Effect.fn("Evolution.evolve")(
     const destinations = new Set<WorkspacePath>()
     const replacements = yield* Effect.forEach(
       after,
-      Effect.fnUntraced(function* ({ body, directory: destination, ...trait }) {
-        const { name } = trait
+      Effect.fnUntraced(function* ({ directory, trait }) {
+        const { body, ...frontmatter } = trait
+        const { name } = frontmatter
         const matches = retained.get(name)
-        if (destination === undefined && matches !== undefined && matches.length > 1)
+        if (directory === undefined && matches !== undefined && matches.length > 1)
           return yield* EvolutionError.make({ reason: EvolutionErrorReason.cases.AmbiguousReplacement.make({ name }) })
         const existing = matches?.length === 1 ? matches[0]?.source : undefined
         let file: WorkspacePath
-        if (destination === undefined) {
+        if (directory === undefined) {
           if (first === undefined)
             return yield* EvolutionError.make({ reason: EvolutionErrorReason.cases.MissingDirectory.make({ name }) })
           const suffix = String.endsWith(first, ".trait.md") ? ".trait.md" : ".md"
           file = existing?.path ?? String.replace(first, /[^/]+$/u, name + suffix)
-        } else if (destination === ".") {
+        } else if (directory === ".") {
           file = `${name}.trait.md`
         } else {
-          if (!Trait.TraitLocation.accepts({ directory: destination, existingDirectories }))
+          if (!Trait.TraitLocation.accepts({ directory, existingDirectories }))
             return yield* EvolutionError.make({
-              reason: EvolutionErrorReason.cases.InvalidDirectory.make({ directory: destination })
+              reason: EvolutionErrorReason.cases.InvalidDirectory.make({ directory })
             })
           let folder = root
-          for (const component of String.split(destination, "/")) {
+          for (const component of String.split(directory, "/")) {
             folder = path.join(folder, component)
             const current = folder
             if (!(yield* fs.exists(current))) {
-              if (!String.startsWith(destination, "traits/") && current !== path.join(root, destination))
+              if (!String.startsWith(directory, "traits/") && current !== path.join(root, directory))
                 return yield* EvolutionError.make({
-                  reason: EvolutionErrorReason.cases.MissingParent.make({ directory: destination })
+                  reason: EvolutionErrorReason.cases.MissingParent.make({ directory })
                 })
               yield* Effect.acquireRelease(fs.makeDirectory(current), (_, exit) =>
                 Exit.isFailure(exit) ? fs.remove(current).pipe(Effect.ignore) : Effect.void
@@ -110,10 +112,10 @@ export const evolve = Effect.fn("Evolution.evolve")(
             }
             if ((yield* fs.realPath(current)) !== current)
               return yield* EvolutionError.make({
-                reason: EvolutionErrorReason.cases.IrregularDirectory.make({ directory: destination })
+                reason: EvolutionErrorReason.cases.IrregularDirectory.make({ directory })
               })
           }
-          file = `${destination}/${name}${Trait.TraitLocation.isTraitDirectory(destination) ? ".md" : ".trait.md"}`
+          file = `${directory}/${name}${Trait.TraitLocation.isTraitDirectory(directory) ? ".md" : ".trait.md"}`
         }
         if (destinations.has(file))
           return yield* EvolutionError.make({
@@ -125,7 +127,7 @@ export const evolve = Effect.fn("Evolution.evolve")(
         const target = path.join(root, file)
         const text = yield* pipe(
           {
-            frontmatter: trait,
+            frontmatter,
             body: body === undefined ? undefined : `\n${String.trim(body)}\n`
           },
           Frontmatter.serialize(Trait.TraitFrontmatter)
