@@ -1,24 +1,58 @@
-import { Context, Effect, Layer, Option, Schema as S, SemVer } from "effect"
+import { Clock, Context, Effect, FileSystem, Layer, Option, Path, Schema as S, SemVer } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
+import { UserDirectories } from "effect/persistence"
 
 import PackageJson from "./package.json" with { type: "json" }
+import * as AtomicFile from "./util/AtomicFile.ts"
 
-/** The result of the single update check shared by the CLI and MCP instructions: a short notice when npm has a later release than the one running. None when it has not, or when npm does not answer in time. */
 export class UpdateNotice extends Context.Service<UpdateNotice, Option.Option<string>>()("traits/UpdateNotice") {}
+
+const latest = HttpClient.get(`https://registry.npmjs.org/${PackageJson.name}/latest`).pipe(
+  Effect.flatMap(HttpClientResponse.filterStatusOk),
+  Effect.flatMap(HttpClientResponse.schemaBodyJson(S.Struct({ version: S.SemVerFromString }))),
+  Effect.map(({ version }) => version),
+  Effect.timeout("3 seconds")
+)
+
+const notice = Effect.fn("UpdateNotice.notice")(function* (version: SemVer.SemVer) {
+  const current = yield* Effect.fromResult(SemVer.parse(PackageJson.version))
+  return SemVer.isGreaterThan(version, current)
+    ? Option.some(`Traits update available (${SemVer.format(current)} → ${SemVer.format(version)}).`)
+    : Option.none<string>()
+})
 
 export const layer = Layer.effect(
   UpdateNotice,
-  Effect.gen(function* () {
-    const current = yield* Effect.fromResult(SemVer.parse(PackageJson.version))
-    return yield* HttpClient.get(`https://registry.npmjs.org/${PackageJson.name}/latest`).pipe(
-      Effect.flatMap(HttpClientResponse.filterStatusOk),
-      Effect.flatMap(HttpClientResponse.schemaBodyJson(S.Struct({ version: S.SemVerFromString }))),
-      Effect.timeoutOption("3 seconds"),
-      Effect.map(Option.filter(({ version }) => SemVer.isGreaterThan(version, current))),
-      Effect.orElseSucceed(() => Option.none<{ readonly version: SemVer.SemVer }>()),
-      Effect.map(
-        Option.map(({ version }) => `Traits update available (${SemVer.format(current)} → ${SemVer.format(version)}).`)
-      )
-    )
-  }).pipe(Effect.withSpan("UpdateNotice.layer"))
+  latest.pipe(
+    Effect.flatMap(notice),
+    Effect.orElseSucceed(() => Option.none<string>())
+  )
+)
+
+const entry = S.fromJsonString(S.Struct({ checked: S.Finite, version: S.SemVerFromString }))
+
+/** Display the last successful lookup immediately. Refresh for the next invocation only while this command is running. */
+export const cachedAt = Effect.fn("UpdateNotice.cachedAt")(function* (directory: string) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const file = path.join(directory, "latest.json")
+  const cached = yield* fs.readFileString(file).pipe(Effect.flatMap(S.decodeEffect(entry)), Effect.option)
+  const now = yield* Clock.currentTimeMillis
+  if (Option.isNone(cached) || cached.value.checked > now || now - cached.value.checked >= 86_400_000) {
+    yield* Effect.gen(function* () {
+      const version = yield* latest
+      const content = yield* S.encodeEffect(entry)({ checked: now, version })
+      yield* fs.makeDirectory(directory, { recursive: true })
+      yield* AtomicFile.write(content, file)
+    }).pipe(Effect.ignore, Effect.forkScoped)
+  }
+  return Option.isSome(cached) ? yield* notice(cached.value.version) : Option.none<string>()
+})
+
+export const cached = Layer.effect(
+  UpdateNotice,
+  UserDirectories.UserDirectories.use((dirs) => dirs.cache("traits")).pipe(
+    Effect.flatMap(cachedAt),
+    Effect.orElseSucceed(() => Option.none<string>())
+  )
 )

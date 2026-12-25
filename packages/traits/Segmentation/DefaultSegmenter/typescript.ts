@@ -1,5 +1,5 @@
 import { Array, Effect, Stream, String } from "effect"
-import { parse, type Node } from "oxc-parser"
+import type { Node } from "oxc-parser"
 
 import type { Input } from "../../Input/index.ts"
 import { SegmentationError } from "../SegmentationError.ts"
@@ -8,6 +8,7 @@ import type { SegmentStreamFactory } from "../SegmentStreamFactory.ts"
 
 export const typescript: SegmentStreamFactory = Effect.fnUntraced(function* (input: Input) {
   const { content } = input
+  const { parse } = yield* Effect.promise(() => import("oxc-parser"))
   const result = yield* Effect.tryPromise({
     try: () => parse(String.toLowerCase(input.path), content, { sourceType: "unambiguous" }),
     catch: (cause) => SegmentationError.make({ path: input.path, cause })

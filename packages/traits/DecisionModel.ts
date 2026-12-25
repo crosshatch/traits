@@ -1,7 +1,6 @@
-import { CloudflareClient, CloudflareDecisionModel } from "@effect/ai-cloudflare"
-import { OpenAiClient, OpenAiDecisionModel } from "@effect/ai-openai"
-import { OpenRouterClient, OpenRouterDecisionModel } from "@effect/ai-openrouter"
-import { Array, Config, Effect, Layer, Option, Record, Redacted, Schema as S } from "effect"
+import { Array, Config, Context, Effect, Layer, Option, Record, Redacted, Schema as S, type Scope } from "effect"
+import { DecisionModel } from "effect/ai"
+import type { HttpClient } from "effect/http"
 
 import type { ModelConfig } from "./TraitsConfig/index.ts"
 
@@ -36,39 +35,70 @@ export const variables = {
 
 const gatewayId = Effect.option(Config.NonEmptyString("CLOUDFLARE_AI_GATEWAY_ID"))
 
+// Validate credentials during preflight. A cache hit never needs a provider client.
+const deferred = Effect.fn("DecisionModel.deferred")(function* (
+  load: Effect.Effect<Layer.Layer<DecisionModel.DecisionModel, never, HttpClient.HttpClient>>
+) {
+  const context = yield* Effect.context<Scope.Scope | HttpClient.HttpClient>()
+  const client = yield* load.pipe(
+    Effect.flatMap(Layer.build),
+    Effect.map(Context.get(DecisionModel.DecisionModel)),
+    Effect.provide(context),
+    Effect.cached
+  )
+  return DecisionModel.DecisionModel.of({
+    [DecisionModel.TypeId]: DecisionModel.TypeId,
+    decide: (definition, options) => Effect.flatMap(client, (model) => model.decide(definition, options)),
+    decideSettled: (definition, options) => Effect.flatMap(client, (model) => model.decideSettled(definition, options))
+  })
+})
+
 const layers = {
-  openai: (model: string) =>
-    credentials(variables.openai).pipe(
-      Effect.map(({ apiKey }) =>
-        OpenAiDecisionModel.layer({ model }).pipe(Layer.provide(OpenAiClient.layer({ apiKey: Redacted.make(apiKey) })))
-      ),
-      Layer.unwrap
-    ),
-  openrouter: (model: string) =>
-    credentials(variables.openrouter).pipe(
-      Effect.map(({ apiKey }) =>
-        OpenRouterDecisionModel.layer({ model }).pipe(
+  openai: Effect.fn("DecisionModel.openai")(function* (model: string) {
+    const { apiKey } = yield* credentials(variables.openai)
+    return yield* deferred(
+      Effect.gen(function* () {
+        const { OpenAiClient, OpenAiDecisionModel } = yield* Effect.promise(() => import("@effect/ai-openai"))
+        return OpenAiDecisionModel.layer({ model }).pipe(
+          Layer.provide(OpenAiClient.layer({ apiKey: Redacted.make(apiKey) }))
+        )
+      })
+    )
+  }),
+  openrouter: Effect.fn("DecisionModel.openrouter")(function* (model: string) {
+    const { apiKey } = yield* credentials(variables.openrouter)
+    return yield* deferred(
+      Effect.gen(function* () {
+        const { OpenRouterClient, OpenRouterDecisionModel } = yield* Effect.promise(
+          () => import("@effect/ai-openrouter")
+        )
+        return OpenRouterDecisionModel.layer({ model }).pipe(
           Layer.provide(OpenRouterClient.layer({ apiKey: Redacted.make(apiKey) }))
         )
-      ),
-      Layer.unwrap
-    ),
-  cloudflare: (model: string) =>
-    Effect.all([credentials(variables.cloudflare), gatewayId], { concurrency: "unbounded" }).pipe(
-      Effect.map(([{ accountId, apiKey }, gatewayId]) =>
-        CloudflareDecisionModel.layer({ model }).pipe(
+      })
+    )
+  }),
+  cloudflare: Effect.fn("DecisionModel.cloudflare")(function* (model: string) {
+    const { apiKey, accountId } = yield* credentials(variables.cloudflare)
+    const gateway = yield* gatewayId
+    return yield* deferred(
+      Effect.gen(function* () {
+        const { CloudflareClient, CloudflareDecisionModel } = yield* Effect.promise(
+          () => import("@effect/ai-cloudflare")
+        )
+        return CloudflareDecisionModel.layer({ model }).pipe(
           Layer.provide(
             CloudflareClient.layer({
-              accountId,
               apiKey: Redacted.make(apiKey),
-              gatewayId: Option.getOrUndefined(gatewayId)
+              accountId,
+              gatewayId: Option.getOrUndefined(gateway)
             })
           )
         )
-      ),
-      Layer.unwrap
+      })
     )
+  })
 } satisfies Record<ModelConfig["decision"]["provider"], unknown>
 
-/** Provides the decision model the configuration names, with its provider's credentials read from the environment. */
-export const layer = ({ provider, model }: ModelConfig["decision"]) => layers[provider](model)
+export const layer = ({ provider, model }: ModelConfig["decision"]) =>
+  Layer.effect(DecisionModel.DecisionModel, layers[provider](model))

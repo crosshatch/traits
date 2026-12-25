@@ -9,7 +9,7 @@ import { AllowanceStore } from "../Allowance/index.ts"
 import { DatabaseProvider } from "../Database/index.ts"
 import { screen } from "../Evolution/index.ts"
 import * as GitRoot from "../Git/GitRoot.ts"
-import { CommandsUtil, EnvFile, LocalDatabase } from "../Local/index.ts"
+import { ProjectStore, EnvFile, LocalDatabase } from "../Local/index.ts"
 import * as Preflight from "../Preflight/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 
@@ -70,7 +70,7 @@ Effect.gen(function* () {
   Effect.provide(
     Preflight.layer.pipe(
       Layer.provideMerge(
-        CommandsUtil.layer.pipe(
+        ProjectStore.layer.pipe(
           Layer.provideMerge([GitRoot.layer, TraitsSession.layer]),
           Layer.provideMerge(Layer.succeed(DatabaseProvider, LocalDatabase.layerFromGitRoot))
         )

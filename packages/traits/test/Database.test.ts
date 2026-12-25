@@ -5,11 +5,20 @@ import { Array, Effect, FileSystem, Layer, Option, Path, String } from "effect"
 import * as Database from "../Database/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import { LocalDatabase } from "../Local/index.ts"
+import { schema } from "../Local/schema.ts"
 import { T } from "../Tables/index.ts"
+import { generateSchema } from "./generateSchema.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 import * as TestScores from "./TestScores.ts"
 
 layer(NodeServices.layer)("Database", (it) => {
+  it.effect("ships the current schema (run pnpm run schema in packages/traits to refresh)", () =>
+    Effect.gen(function* () {
+      const generated = yield* generateSchema
+      assert.deepEqual(schema, generated)
+    })
+  )
+
   it.effect("refuses a traits.sqlite that is a symbolic link, leaving its target alone", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem

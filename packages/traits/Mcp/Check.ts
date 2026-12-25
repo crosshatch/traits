@@ -1,10 +1,9 @@
-import { Array, Effect, FileSystem, Layer, Path, Record, Schema as S, String } from "effect"
+import { Array, Effect, FileSystem, Path, Record, Schema as S, String } from "effect"
 import { McpSchema, Tool, Toolkit } from "effect/ai"
 import { Digest } from "effect/crypto"
 import { HttpClient } from "effect/http"
 import { ChildProcessSpawner } from "effect/process"
 
-import * as Agent from "../Agent/index.ts"
 import { AllowanceError, AllowanceStore } from "../Allowance/index.ts"
 import { check, hasUnfunded } from "../Check/index.ts"
 import { Database, DatabaseError, DatabaseProvider } from "../Database/index.ts"
@@ -121,7 +120,7 @@ export const layer = toolkit.toLayer(
             }
           }
         },
-        Effect.provide(Agent.layer.pipe(Layer.provideMerge(Preflight.layer))),
+        Effect.provide(Preflight.withAgent),
         Effect.provide(session)
       )
     }

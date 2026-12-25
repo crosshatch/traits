@@ -31,6 +31,7 @@ import { LocalDatabase } from "../Local/index.ts"
 import { TokenCount, Money } from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import { TraitsEnv } from "../TraitsEnv.ts"
+import * as UpdateNotice from "../UpdateNotice.ts"
 import * as Registry from "./Registry.ts"
 import * as TempAllowance from "./TempAllowance.ts"
 import * as TempRepo from "./TempRepo.ts"
@@ -75,6 +76,7 @@ const start = Effect.fnUntraced(function* ({
     }
   })
   const result = yield* Cli.run.pipe(
+    Effect.provide(UpdateNotice.layer),
     Effect.provideService(DatabaseProvider, LocalDatabase.layerFromGitRoot),
     Effect.provideService(Tracer.Tracer, tracer),
     Effect.provideService(Console.Console, { ...console, error: record, log: record }),

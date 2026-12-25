@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Effect, FileSystem, Layer, PlatformError, Queue, Stream } from "effect"
+import { Arbitrary, Array, Effect, FileSystem, Layer, PlatformError, Queue, Schema as S, Stream } from "effect"
 import { TestClock } from "effect/testing"
 
 import {
@@ -35,6 +35,47 @@ const storeAt = (root: string, main?: string) =>
   )
 
 layer(NodeServices.layer)("checkout allowance", (it) => {
+  it.effect.prop(
+    "matches a rolling ledger across charges, missing prices, acknowledgments and expiry",
+    [
+      Arbitrary.array(Arbitrary.schema(S.Literals(["charge", "missing", "clear", "day", "week"])), {
+        minLength: 2,
+        maxLength: 20
+      })
+    ],
+    ([actions]) =>
+      Effect.gen(function* () {
+        yield* AllowanceStore.set(undefined, Money.Usd.make(5))
+        let day = 0
+        const ledger: Array<{ readonly day: number; readonly cost: number }> = []
+        let acknowledged = 0
+        for (const action of actions) {
+          if (action === "day" || action === "week") {
+            const days = action === "day" ? 1 : 7
+            day += days
+            yield* TestClock.adjust(days * 86_400_000)
+          } else if (action === "clear") {
+            const snapshot = yield* AllowanceStore.pendingUnpriced
+            yield* snapshot.clear
+            acknowledged = ledger.length
+          } else {
+            const cost = action === "charge" ? 1 : 0
+            ledger.push({ day, cost })
+            yield* AllowanceStore.record({ ...used(Money.Usd.make(cost)), unpricedRequests: 1 - cost })
+          }
+          const cutoff = day - 7
+          const current = Array.filter(ledger, (row) => row.day > cutoff)
+          const spent = Array.reduce(current, 0, (sum, row) => sum + row.cost)
+          const pending = Array.some(Array.drop(ledger, acknowledged), (row) => row.day > cutoff && row.cost === 0)
+          const balance = yield* AllowanceStore.status
+          assert.strictEqual(balance.spend.requests, current.length)
+          assert.strictEqual(balance.spend.cost, spent)
+          assert.strictEqual(balance.available, pending ? 0 : Math.max(0, 5 - spent))
+        }
+      }).pipe(Effect.provide(store)),
+    { arbitrary: { runs: 30, concurrency: 1 } }
+  )
+
   it.effect("returns zero weekly and session spend before the first request", () =>
     Effect.gen(function* () {
       const weekly = yield* AllowanceStore.status

@@ -2,8 +2,7 @@ import { Effect } from "effect"
 import { Command } from "effect/cli"
 
 import * as Check from "../../Check/index.ts"
-import { CommandsUtil } from "../../Local/index.ts"
-import * as Preflight from "../../Preflight/index.ts"
+import { ProjectStore } from "../../Local/index.ts"
 import * as Format from "../../util/Format.ts"
 import * as Display from "../Display.ts"
 
@@ -18,6 +17,5 @@ export const baseline = Command.make("baseline").pipe(
       yield* Display.log(`Added ${Format.pluralize(added, "check")} of a file against a trait to the baseline.`)
     })
   ),
-  Command.provide(CommandsUtil.layer),
-  Command.provide(Preflight.configuration)
+  Command.provide(ProjectStore.configured)
 )

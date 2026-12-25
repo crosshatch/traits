@@ -1,4 +1,4 @@
-import { Array, Record, Schema as S } from "effect"
+import { type Array, Record, Schema as S } from "effect"
 
 import { SegmentScores, verdict } from "../Assessment/index.ts"
 import * as Check from "../Check/index.ts"
@@ -63,19 +63,20 @@ export const settled = (groups: Readonly<Record<WorkspacePath, Uncertain>>, chec
   let deviations = 0
   let unverified = 0
   for (const [traitPath, group] of Record.toEntries(groups)) {
-    for (const { path, location } of group.segments) {
+    for (const [path, segments] of Map.groupBy(group.segments, (segment) => segment.path)) {
       const assessment = Check.assessment(checkResult.files[path]?.traits[traitPath])
-      const segment = Array.findFirst(assessment?.segments ?? [], (item) =>
-        PositionRange.equals(location, item.location)
-      )
-      if (segment._tag === "None") {
-        unverified++
-        continue
+      const byLocation = PositionRange.index(assessment?.segments ?? [])
+      for (const { location } of segments) {
+        const segment = byLocation.get(PositionRange.key(location))
+        if (segment === undefined) {
+          unverified++
+          continue
+        }
+        const outcome = verdict(checkResult.threshold, segment)
+        if (outcome._tag === "Uncertain") continue
+        resolved++
+        if (outcome._tag === "Deviation") deviations++
       }
-      const outcome = verdict(checkResult.threshold, segment.value)
-      if (outcome._tag === "Uncertain") continue
-      resolved++
-      if (outcome._tag === "Deviation") deviations++
     }
   }
   return { resolved, deviations, unverified }

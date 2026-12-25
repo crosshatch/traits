@@ -1,7 +1,7 @@
 import { Effect, Option } from "effect"
 import { Command, Flag } from "effect/cli"
 
-import { CommandsUtil, pullAssessments } from "../../Local/index.ts"
+import { ProjectStore, pullAssessments } from "../../Local/index.ts"
 import * as Format from "../../util/Format.ts"
 import * as Display from "../Display.ts"
 
@@ -29,5 +29,5 @@ export const pull = Command.make("pull", {
       )
     })
   ),
-  Command.provide(CommandsUtil.layer)
+  Command.provide(ProjectStore.layer)
 )

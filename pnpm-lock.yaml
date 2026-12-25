@@ -182,19 +182,10 @@ catalogs:
     '@distilled.cloud/github':
       specifier: ^1.0.0-rc.23
       version: 1.0.0-rc.23
-    '@effect/ai-amazon-bedrock':
-      specifier: 4.2.1
-      version: 4.2.1
-    '@effect/ai-anthropic':
-      specifier: 4.2.1
-      version: 4.2.1
     '@effect/ai-cloudflare':
       specifier: 4.2.1
       version: 4.2.1
     '@effect/ai-openai':
-      specifier: 4.2.1
-      version: 4.2.1
-    '@effect/ai-openai-compat':
       specifier: 4.2.1
       version: 4.2.1
     '@effect/ai-openrouter':
@@ -426,19 +417,10 @@ importers:
 
   packages/traits:
     dependencies:
-      '@effect/ai-amazon-bedrock':
-        specifier: 'catalog:'
-        version: 4.2.1(effect@4.2.1)
-      '@effect/ai-anthropic':
-        specifier: 'catalog:'
-        version: 4.2.1(effect@4.2.1)
       '@effect/ai-cloudflare':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)
       '@effect/ai-openai':
-        specifier: 'catalog:'
-        version: 4.2.1(effect@4.2.1)
-      '@effect/ai-openai-compat':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)
       '@effect/ai-openrouter':
@@ -880,23 +862,8 @@ packages:
   '@drizzle-team/brocli@0.12.1':
     resolution: {integrity: sha512-yHwomvolVafvUXhy5TdiJVkuNCxXn+bKOs2aWiWEQh/5YaV97Oa/abJz3dmx7lxgIUsUlS1Jl4mEfvJPo3YsVw==}
 
-  '@effect/ai-amazon-bedrock@4.2.1':
-    resolution: {integrity: sha512-WxSLBDvkWdelBlnHRgOc11OieAMB8v3zRi6ZtrB7JU9FzUNHk18OPGmEwDxdceRUSPC+/3hPgXQvI2uPOhQmNg==}
-    peerDependencies:
-      effect: ^4.2.1
-
-  '@effect/ai-anthropic@4.2.1':
-    resolution: {integrity: sha512-HWES05v3WnIRfg9I7a1+g+uUs5phBK3KFv7ND00IGUV9MJMjZ9107jxL2xCs1ml0B0SIxmYaFCD8mHdvJYvfAQ==}
-    peerDependencies:
-      effect: ^4.2.1
-
   '@effect/ai-cloudflare@4.2.1':
     resolution: {integrity: sha512-D4WTkO9wxzibEiNvRvEQtUqI5Z0SjXjYxD7fmEcsPVtIVO+QWvxCcNqTmF9sgD7+ZF3x0WjuIJhSYYQiS5WjNg==}
-    peerDependencies:
-      effect: ^4.2.1
-
-  '@effect/ai-openai-compat@4.2.1':
-    resolution: {integrity: sha512-wcLlc+Z2eiZBJ+JlaihPgSnv0orTCNf//hzNaXjwyHG0S5gUuS3UHerXXxfVGomRQf1EHPTMZPMcuMc9ocpxKw==}
     peerDependencies:
       effect: ^4.2.1
 
@@ -5634,19 +5601,7 @@ snapshots:
 
   '@drizzle-team/brocli@0.12.1': {}
 
-  '@effect/ai-amazon-bedrock@4.2.1(effect@4.2.1)':
-    dependencies:
-      effect: 4.2.1
-
-  '@effect/ai-anthropic@4.2.1(effect@4.2.1)':
-    dependencies:
-      effect: 4.2.1
-
   '@effect/ai-cloudflare@4.2.1(effect@4.2.1)':
-    dependencies:
-      effect: 4.2.1
-
-  '@effect/ai-openai-compat@4.2.1(effect@4.2.1)':
     dependencies:
       effect: 4.2.1
 

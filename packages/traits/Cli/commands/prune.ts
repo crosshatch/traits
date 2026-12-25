@@ -2,8 +2,7 @@ import { Array, Effect } from "effect"
 import { Command, Flag } from "effect/cli"
 
 import { Prune } from "../../Database/index.ts"
-import { CommandsUtil } from "../../Local/index.ts"
-import * as Preflight from "../../Preflight/index.ts"
+import { ProjectStore } from "../../Local/index.ts"
 import * as Format from "../../util/Format.ts"
 import * as Display from "../Display.ts"
 
@@ -39,6 +38,5 @@ export const prune = Command.make("prune", {
       )
     })
   ),
-  Command.provide(CommandsUtil.layer),
-  Command.provide(Preflight.configuration)
+  Command.provide(ProjectStore.configured)
 )

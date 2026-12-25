@@ -1,6 +1,6 @@
 import { Array } from "effect"
 
-import { PositionRange } from "../schema/index.ts"
+import { PositionRange, type WorkspacePath } from "../schema/index.ts"
 import * as Format from "../util/Format.ts"
 import type { FindingId } from "./Deviation.ts"
 import type { Finding } from "./Finding.ts"
@@ -16,6 +16,10 @@ export interface Comparison {
   readonly incomplete: number
 }
 
+// Workspace paths exclude NUL, so even paths containing colons remain distinct.
+const pair = (path: WorkspacePath, trait: WorkspacePath) => `${path}\0${trait}`
+const findingKey = ({ path, trait, location }: Finding) => `${pair(path, trait)}\0${PositionRange.key(location) ?? ""}`
+
 /** Count dismissals accepted in this review by ID. Otherwise match by path, trait and exact range. */
 export const make = ({
   before,
@@ -28,23 +32,25 @@ export const make = ({
 }): Comparison => {
   const previous = Array.filter(before.findings, ({ verdict }) => verdict._tag === "Deviation")
   const current = Array.filter(after?.findings ?? [], ({ verdict }) => verdict._tag === "Deviation")
-  const accepted = Array.filter(after?.findings ?? [], ({ verdict }) => verdict._tag === "Dismissed")
+  const remainingKeys = new Set(Array.map(current, findingKey))
+  const accepted = new Set<string>()
+  if (acceptedIds === undefined) {
+    for (const finding of after?.findings ?? []) {
+      if (finding.verdict._tag === "Dismissed") accepted.add(findingKey(finding))
+    }
+  }
   const incomplete = after?.incomplete ?? []
+  const unfinished = new Set(Array.map(incomplete, ({ path, check }) => pair(path, check.trait)))
   let dismissed = 0
   let remaining = 0
   let unverified = 0
-  for (const { path, trait, location, verdict } of previous) {
-    const matches = (other: Finding) =>
-      other.path === path && other.trait === trait && PositionRange.equals(other.location, location)
-    if (
-      acceptedIds === undefined
-        ? Array.some(accepted, matches)
-        : verdict._tag === "Deviation" && acceptedIds.has(verdict.id)
-    )
+  for (const finding of previous) {
+    const key = findingKey(finding)
+    const { verdict } = finding
+    if (acceptedIds === undefined ? accepted.has(key) : verdict._tag === "Deviation" && acceptedIds.has(verdict.id))
       dismissed++
-    else if (Array.some(current, matches)) remaining++
-    else if (Array.some(incomplete, (unfinished) => unfinished.path === path && unfinished.check.trait === trait))
-      unverified++
+    else if (remainingKeys.has(key)) remaining++
+    else if (unfinished.has(pair(finding.path, finding.trait))) unverified++
   }
   return {
     reported: previous.length,

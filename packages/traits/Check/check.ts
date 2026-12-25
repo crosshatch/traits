@@ -84,12 +84,12 @@ export const check = Effect.gen(function* () {
       }
     }
     const segments = Array.isArrayNonEmpty(pending) ? yield* Stream.runCollect(segmenter.segment(input)) : []
-    const locations = Array.map(segments, Segment.location)
+    const locations = Array.map(segments, (segment) => PositionRange.key(Segment.location(segment)))
     const work = Array.map(pending, ({ resolved, partial }) => {
+      const saved = partial === undefined ? undefined : PositionRange.index(partial.segments)
       const results: Array<SegmentResult | undefined> = Array.map(locations, (location) => {
-        if (partial === undefined) return undefined
-        const match = Array.findFirst(partial.segments, (item) => PositionRange.equals(item.location, location))
-        return Option.isSome(match) ? Result.succeed(match.value) : undefined
+        const match = saved?.get(location)
+        return match === undefined ? undefined : Result.succeed(match)
       })
       const count = Array.filter(results, Predicate.isUndefined).length
       return { resolved, partial, results, count }

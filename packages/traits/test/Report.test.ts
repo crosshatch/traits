@@ -203,6 +203,16 @@ describe("reporting", () => {
         ]
       })
       const dismissed = Report.Comparison.make({ before, after })
+      assert.deepEqual(Report.Comparison.make({ before, after, acceptedIds: new Set() }), fixed)
+      assert.deepEqual(
+        Report.Comparison.make({ before, after: changed, acceptedIds: new Set([Report.FindingId.make(1)]) }),
+        {
+          ...fixed,
+          fixed: 0,
+          dismissed: 1,
+          new: 1
+        }
+      )
       assert.strictEqual(Report.Comparison.make({ before: after, after }).dismissed, 0)
       const text = yield* Report.render(after)
       assert.strictEqual(text, "file.ts  dismissed  example")
@@ -283,6 +293,35 @@ describe("reporting", () => {
       assert.isFalse(Report.hasDeviations(report))
       assert.isEmpty(Report.Finding.deviations(report))
       const rendered = yield* Report.render(report)
+      const groups = Report.uncertain(report)
+      assert.isDefined(groups)
+      assert.deepEqual(Report.settled(groups, run), { resolved: 0, deviations: 0, unverified: 0 })
+      const later = yield* pipe(
+        {
+          model: "openai/example",
+          threshold: Threshold.standard,
+          traits: [example],
+          files: {
+            "first.ts": {
+              digest,
+              traits: {
+                "traits/example.md": {
+                  _tag: "Assessed",
+                  assessment: {
+                    segments: [
+                      { location: "2:5-3:1", scores: TestScores.make(1, 0.1) },
+                      { location: "2:5-3:1", scores: TestScores.make(1, 0.9) },
+                      { scores: TestScores.make(1, 0.9) }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        S.decodeEffect(Check.CheckResult)
+      )
+      assert.deepEqual(Report.settled(groups, later), { resolved: 1, deviations: 1, unverified: 3 })
       assert.include(rendered, "4 segments")
       assert.include(rendered, "first.ts:3:1-4:1")
       assert.include(rendered, "Subject: Callbacks")

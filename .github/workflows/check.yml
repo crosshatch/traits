@@ -28,6 +28,7 @@ jobs:
       - run: pnpm exec effect-tsgo vp check
       - if: ${{ !cancelled() }}
         run: pnpm build
+      - run: pnpm --filter traits benchmark
 
   codegen:
     runs-on: ubuntu-latest

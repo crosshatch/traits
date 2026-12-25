@@ -42,11 +42,11 @@ jobs:
           cache: pnpm
           node-version-file: .node-version
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
       - name: Mark the build as a preview
-        working-directory: packages/traits/dist
+        working-directory: packages/traits
         env:
           CHANNEL:
             ${{ github.event.number && format('pr-{0}', github.event.number) || format('commit-{0}', github.sha) }}
         run: npm pkg set channel="$CHANNEL"
+      - run: pnpm build
       - run: pnpm exec pkg-pr-new publish --pnpm --comment=update './packages/traits'

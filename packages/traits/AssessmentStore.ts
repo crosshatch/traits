@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm"
-import { Array, Effect, Option } from "effect"
+import { Array, Effect } from "effect"
 
 import * as Assessment from "./Assessment/index.ts"
 import * as Database from "./Database/index.ts"
@@ -73,13 +73,14 @@ export const lookup = Effect.fn("AssessmentStore.lookup")(function* ({
       with: { segments: { orderBy: { startLine: "asc", startColumn: "asc" } } }
     })
     .pipe(Database.attempt)
+  const byTrait = new Map(Array.map(rows, (row) => [`${row.criteriaDigest}:${row.traitPath}`, row] as const))
   return ({ content, pin }: ResolvedFile<Trait>): SavedAssessment | "baselined" | undefined => {
-    const row = Array.findFirst(rows, (row) => row.traitPath === pin.path && row.criteriaDigest === pin.digest)
-    if (Option.isNone(row)) return undefined
-    if (row.value.baselined) return "baselined"
+    const row = byTrait.get(`${pin.digest}:${pin.path}`)
+    if (row === undefined) return undefined
+    if (row.baselined) return "baselined"
     if (content.prelude !== undefined) return undefined
-    const segments = readSegments(row.value.segments, threshold)
-    return segments && { complete: row.value.complete, assessment: { segments } }
+    const segments = readSegments(row.segments, threshold)
+    return segments && { complete: row.complete, assessment: { segments } }
   }
 })
 

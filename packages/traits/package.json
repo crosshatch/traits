@@ -17,25 +17,29 @@
     "dist/**/*.js",
     "dist/**/*.js.map",
     "dist/package.json",
+    "dist/bin/licenses.md",
     "docs/**/*.md",
     "std.traits/**/*.md",
     "traits.schema.json",
     "!/test/**",
-    "!dist/test/**"
+    "!dist/test/**",
+    "!dist/vite.config.*",
+    "!vite.config.ts"
   ],
   "type": "module",
   "publishConfig": {
     "bin": {
-      "traits": "./dist/Cli/main.js"
+      "traits": "./dist/bin/traits.js"
     },
     "access": "public"
   },
+  "scripts": {
+    "benchmark": "node test/startup.ts",
+    "schema": "node test/writeSchema.ts"
+  },
   "dependencies": {
-    "@effect/ai-amazon-bedrock": "catalog:",
-    "@effect/ai-anthropic": "catalog:",
     "@effect/ai-cloudflare": "catalog:",
     "@effect/ai-openai": "catalog:",
-    "@effect/ai-openai-compat": "catalog:",
     "@effect/ai-openrouter": "catalog:",
     "@effect/platform-node": "catalog:",
     "@effect/sql-sqlite-node": "catalog:",

@@ -1,8 +1,7 @@
 import { SqliteClient } from "@effect/sql-sqlite-node"
-import { generateDrizzleJson, generateMigration, pushSchema } from "drizzle-kit/payload/sqlite"
 import { lte } from "drizzle-orm"
 import * as SqliteDrizzle from "drizzle-orm/effect-sqlite-node"
-import { Array, Clock, Effect, FileSystem, Layer, Path, Schema as S } from "effect"
+import { Array, Clock, Effect, FileSystem, Layer, Path, Schema as S, String } from "effect"
 import { Reactivity } from "effect/reactivity"
 import { SqlSchema } from "effect/sql"
 
@@ -10,6 +9,7 @@ import { AllowanceWindow } from "../Allowance/index.ts"
 import * as Database from "../Database/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import { relations, T } from "../Tables/index.ts"
+import { schema } from "./schema.ts"
 
 const stat = Effect.fnUntraced(function* (file: string) {
   const fs = yield* FileSystem.FileSystem
@@ -49,10 +49,10 @@ const definitions = SqlSchema.findAll({
     )
 })
 
-const expectedSchema = Effect.all(
-  [Effect.promise(() => generateDrizzleJson({})), Effect.promise(() => generateDrizzleJson(T))],
-  { concurrency: "unbounded" }
-).pipe(Effect.flatMap(([empty, current]) => Effect.promise(() => generateMigration(empty, current))))
+// SQLite strips trailing semicolons when storing CREATE statements.
+const expected = new Set(Array.map(schema, (statement) => String.replace(statement, /;\s*$/u, "")))
+const current = (actual: ReadonlyArray<string>) =>
+  actual.length === expected.size && Array.every(actual, (statement) => expected.has(statement))
 
 /** The Drizzle database over the supplied client, with the current schema. */
 const database = Effect.gen(function* () {
@@ -66,37 +66,39 @@ const database = Effect.gen(function* () {
         SchemaError: Database.invalidData
       })
     )
-    const services = yield* Effect.context()
-    const runPromise = Effect.runPromiseWith(services)
-    const push = (signal: AbortSignal) =>
-      pushSchema(T, {
-        query: <Row>(query: string, params?: Array<unknown>) =>
-          client.unsafe(query, params).pipe(
-            Effect.map((rows) => Array.fromIterable(rows) as Array<Row>),
-            (effect) => runPromise(effect, { signal })
-          ),
-        run: (query) => client.unsafe(query).pipe(Effect.asVoid, (effect) => runPromise(effect, { signal })),
-        batch: (statements) =>
-          Effect.forEach(statements, (query) => client.unsafe(query), { discard: true, concurrency: 1 }).pipe(
-            (effect) => runPromise(effect, { signal })
-          )
-      })
     if (Array.isReadonlyArrayEmpty(actual)) {
-      yield* Effect.tryPromise({
-        try: (signal) => push(signal).then((schema) => schema.apply()),
-        catch: (cause) =>
-          Database.DatabaseError.make({
-            reason: Database.DatabaseErrorReason.cases.SchemaInitialization.make({ cause })
-          })
-      })
-    } else {
+      for (const statement of schema)
+        yield* client.unsafe(statement).pipe(
+          Effect.mapError((cause) =>
+            Database.DatabaseError.make({
+              reason: Database.DatabaseErrorReason.cases.SchemaInitialization.make({ cause })
+            })
+          )
+        )
+    } else if (!current(actual)) {
+      // Older stores may use equivalent SQL. Only ask Drizzle for a migration plan on a mismatch.
+      const { pushSchema } = yield* Effect.promise(() => import("drizzle-kit/payload/sqlite"))
+      const services = yield* Effect.context()
+      const runPromise = Effect.runPromiseWith(services)
+      const push = (signal: AbortSignal) =>
+        pushSchema(T, {
+          query: <Row>(query: string, params?: Array<unknown>) =>
+            client.unsafe(query, params).pipe(
+              Effect.map((rows) => Array.fromIterable(rows) as Array<Row>),
+              (effect) => runPromise(effect, { signal })
+            ),
+          run: (query) => client.unsafe(query).pipe(Effect.asVoid, (effect) => runPromise(effect, { signal })),
+          batch: (statements) =>
+            Effect.forEach(statements, (query) => client.unsafe(query), { discard: true, concurrency: 1 }).pipe(
+              (effect) => runPromise(effect, { signal })
+            )
+        })
       const drift = Effect.fnUntraced(function* (plan: Database.DatabaseSchemaPlan) {
-        const expected = yield* expectedSchema
         return yield* Database.DatabaseError.make({
           reason: Database.DatabaseErrorReason.cases.SchemaDrift.make({
             path: client.config.filename,
             actual,
-            expected,
+            expected: schema,
             plan
           })
         })

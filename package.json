@@ -9,7 +9,7 @@
     "changeset": "changeset",
     "format": "vp fmt .",
     "prepare": "effect-tsgo patch --oxlint",
-    "build": "tsc -b tsconfig.json",
+    "build": "tsc -b tsconfig.json && vp build packages/traits",
     "check": "effect-tsgo vp check && pnpm build && pnpm test",
     "test": "vp test run"
   },

@@ -1,4 +1,4 @@
-import { Array, Option, Record, Schema as S, Struct } from "effect"
+import { Array, Record, Schema as S, Struct } from "effect"
 
 import { type Dismissal, isDismissalValid, type PinnedAssessment } from "../../Assessment/index.ts"
 import { PositionRange, Threshold, WorkspacePath } from "../../schema/index.ts"
@@ -72,11 +72,10 @@ export const withDismissals = (
     for (const [traitPath, dismissals] of Map.groupBy(items, ({ trait }) => trait.path)) {
       const outcome = traits[traitPath]
       if (outcome?._tag !== "Assessed") continue
+      const byLocation = PositionRange.index(Array.map(dismissals, ({ value }) => value))
       const segments = Array.map(outcome.assessment.segments, (segment) => {
-        const dismissal = Array.findFirst(dismissals, ({ value }) =>
-          PositionRange.equals(value.location, segment.location)
-        ).pipe(Option.getOrUndefined)
-        return dismissal === undefined ? segment : { ...segment, dismissed: dismissal.value.reason }
+        const dismissal = byLocation.get(PositionRange.key(segment.location))
+        return dismissal === undefined ? segment : { ...segment, dismissed: dismissal.reason }
       })
       traits[traitPath] = { ...outcome, assessment: { segments } }
     }

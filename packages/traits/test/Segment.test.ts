@@ -50,6 +50,13 @@ describe("segment schema and accessors", () => {
       assert.deepEqual<unknown>(location, { start, end: { line: 13, column: 1 } })
       const encodedLocation = yield* pipe(location, S.encodeEffect(PositionRange.PositionRangeFromString))
       assert.strictEqual(encodedLocation, "12:4-13:1")
+      assert.strictEqual(PositionRange.key(location), encodedLocation)
+      assert.isUndefined(PositionRange.key(undefined))
+      const first = { location }
+      const whole = {}
+      const byLocation = PositionRange.index([first, { location: { ...location } }, whole, {}])
+      assert.strictEqual(byLocation.get(encodedLocation), first)
+      assert.strictEqual(byLocation.get(undefined), whole)
       const decode = S.decodeUnknownOption(PositionRange.PositionRangeFromString)
       for (const invalid of ["12:4", "0:1-2:1", "1:1-2:0", "1:2.5-2:1", "1:2-1:2", "2:1-1:2"]) {
         assert.isTrue(Option.isNone(decode(invalid)))
