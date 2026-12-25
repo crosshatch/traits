@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm"
-import { Array, Effect, Option, pipe } from "effect"
+import { Array, Effect, Option } from "effect"
 
 import * as Assessment from "./Assessment/index.ts"
 import * as Database from "./Database/index.ts"
@@ -189,57 +189,3 @@ export const baseline = Effect.fn("AssessmentStore.baseline")(function* (
     return rows.length
   }).pipe(Database.transaction)
 })
-
-const applyDismissal = (model: DecisionModel, threshold: Threshold.Threshold) =>
-  Effect.fnUntraced(function* ({
-    file,
-    trait,
-    value: { location, reason }
-  }: Assessment.PinnedAssessment<Assessment.Dismissal>) {
-    const db = yield* Database.Database
-    const saved = yield* db.query.assessments.findFirst({
-      where: {
-        path: file.path,
-        complete: true,
-        traitPath: trait.path,
-        fileDigest: file.digest,
-        criteriaDigest: trait.digest,
-        by: model
-      },
-      columns: {},
-      with: {
-        segments: {
-          where: {
-            startLine: location?.start.line ?? { isNull: true },
-            startColumn: location?.start.column ?? { isNull: true },
-            endLine: location?.end.line ?? { isNull: true },
-            endColumn: location?.end.column ?? { isNull: true }
-          },
-          limit: 1
-        }
-      }
-    })
-    const row = saved?.segments[0]
-    if (row === undefined) return false
-    const segment = SegmentRow.toAssessment(row)
-    if (segment === undefined || !pipe(segment, Assessment.deviates(threshold))) return false
-    yield* db.update(T.segments).set({ dismissed: reason }).where(eq(T.segments.id, row.id))
-    return true
-  })
-
-/** Marks dismissed segments in what is saved, and returns the dismissals that still applied. */
-export const dismiss = <A extends { readonly dismissal: Assessment.PinnedAssessment<Assessment.Dismissal> }>({
-  model,
-  threshold,
-  candidates
-}: {
-  readonly model: DecisionModel
-  readonly threshold: Threshold.Threshold
-  readonly candidates: ReadonlyArray<A>
-}) => {
-  const apply = applyDismissal(model, threshold)
-  return Effect.filter(candidates, ({ dismissal }) => apply(dismissal), { concurrency: 1 }).pipe(
-    Database.transaction,
-    Effect.withSpan("AssessmentStore.dismiss")
-  )
-}

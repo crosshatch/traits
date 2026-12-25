@@ -7,7 +7,7 @@ import { Database, DatabaseError } from "../Database/index.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import * as Input from "../Input/index.ts"
 import * as Report from "../Report/index.ts"
-import { dismiss, DismissInput, Findings, RejectionReason } from "../Review/index.ts"
+import { Dismissal, Findings } from "../Review/index.ts"
 import { FileAccessError } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
 import { ProcessError } from "../util/ProcessUtil.ts"
@@ -24,13 +24,13 @@ export const dependencies = [
 export const Dismiss = Tool.make("dismiss", {
   description:
     "Mark verified false positives from the latest check report as passing. Only submit findings with dismissible set to true. A dismissal passes everything in the finding's location, or the whole file when the finding has no location, until the file or the trait's criteria change. Dismiss only after confirming that nothing there deviates from the trait. Give each ID once with concrete evidence. Returns accepted IDs and rejected entries with an ID and reason. Recheck stale findings and resolve unreadable files before retrying. Never dismiss a fix or an uncertain finding.",
-  parameters: DismissInput,
+  parameters: Dismissal.SubmitInput,
   success: S.Struct({
     accepted: S.Array(Report.FindingId),
     rejected: S.Array(
       S.Struct({
         id: Report.FindingId,
-        reason: RejectionReason
+        reason: Dismissal.RejectionReason
       })
     )
   }),
@@ -51,6 +51,6 @@ export const toolkit = Toolkit.make(Dismiss)
 
 export const layer = toolkit.toLayer(
   Findings.Findings.useSync((findings) => ({
-    dismiss: (input) => dismiss(input).pipe(Effect.provideService(Findings.Findings, findings))
+    dismiss: (input) => Dismissal.submit(input).pipe(Effect.provideService(Findings.Findings, findings))
   }))
 )

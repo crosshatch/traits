@@ -1,8 +1,8 @@
 import { Match, Runtime, Schema as S } from "effect"
 import { CliError } from "effect/cli"
 
-export type DismissalExtractionErrorReason = typeof DismissalExtractionErrorReason.Type
-export const DismissalExtractionErrorReason = S.TaggedUnion({
+export type ExtractionErrorReason = typeof ExtractionErrorReason.Type
+export const ExtractionErrorReason = S.TaggedUnion({
   ReplyTooLarge: {},
   NoEvidence: {},
   InvalidResponse: {},
@@ -10,7 +10,7 @@ export const DismissalExtractionErrorReason = S.TaggedUnion({
 })
 
 export class DismissalExtractionError extends S.TaggedError<DismissalExtractionError>()("DismissalExtractionError", {
-  reason: DismissalExtractionErrorReason
+  reason: ExtractionErrorReason
 }) {
   override readonly [Runtime.errorExitCode] = 2
 

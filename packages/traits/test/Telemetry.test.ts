@@ -8,7 +8,7 @@ import { UserDirectories } from "effect/persistence"
 
 import { AgentError, AgentErrorReason } from "../Agent/index.ts"
 import { status } from "../Cli/commands/telemetry/status.ts"
-import { DismissalExtractionError, DismissalExtractionErrorReason } from "../Review/index.ts"
+import { Dismissal } from "../Review/index.ts"
 import * as Telemetry from "../Telemetry/index.ts"
 import * as TraitsEnv from "../TraitsEnv.ts"
 
@@ -97,8 +97,8 @@ layer(services)("Telemetry", (it) => {
         )
 
       const failures = Effect.gen(function* () {
-        yield* DismissalExtractionError.make({
-          reason: DismissalExtractionErrorReason.cases.AmbiguousEvidence.make({})
+        yield* Dismissal.DismissalExtractionError.make({
+          reason: Dismissal.ExtractionErrorReason.cases.AmbiguousEvidence.make({})
         }).pipe(Effect.withSpan("Extract"), Effect.ignore)
         yield* AgentError.make({
           reason: AgentErrorReason.cases.NonZeroExit.make({ exitCode: 1, diagnostics: "private diagnostics" })

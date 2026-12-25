@@ -26,7 +26,7 @@ import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
 import { GitRoot } from "../Git/GitRoot.ts"
 import { Input } from "../Input/index.ts"
 import * as Report from "../Report/index.ts"
-import { acceptDismissals } from "../Review/index.ts"
+import { Dismissal } from "../Review/index.ts"
 import {
   Threshold,
   Digest,
@@ -630,7 +630,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
             dismissal: Report.pinDismissal(item, Reason.make("Old evidence")),
             findingId
           }))
-          const accepted = yield* acceptDismissals({
+          const accepted = yield* Dismissal.accept({
             model: before.model,
             proposals: candidates,
             current: before
@@ -732,7 +732,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       })
       const review = Effect.fnUntraced(function* (snapshot: Check.CheckResult, current: Check.CheckResult) {
         const pending = yield* candidates(snapshot)
-        const accepted = yield* acceptDismissals({ model: snapshot.model, proposals: pending, current })
+        const accepted = yield* Dismissal.accept({ model: snapshot.model, proposals: pending, current })
         return {
           checkResult: Check.withDismissals(
             current,

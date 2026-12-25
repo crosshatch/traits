@@ -70,7 +70,7 @@ describe("dismissal extraction", () => {
         AiError.UnknownError.make({})
       ] as const) {
         const cause = AiError.make({ module: "Test", method: "decide", reason })
-        const error = yield* Review.dismissalsFromReply(numbered, "Evidence").pipe(
+        const error = yield* Review.Dismissal.fromReply(numbered, "Evidence").pipe(
           Effect.provide(
             Layer.effect(
               DecisionModel.DecisionModel,
@@ -94,7 +94,7 @@ describe("dismissal extraction", () => {
 
   it.effect("skips extraction without eligible findings", () =>
     Effect.gen(function* () {
-      const skipped = yield* Review.dismissalsFromReply(new Map(), "#1 is a false positive.")
+      const skipped = yield* Review.Dismissal.fromReply(new Map(), "#1 is a false positive.")
       assert.isEmpty(skipped)
     }).pipe(Effect.provide([noExtraction(Money.Usd.make(1)), config]))
   )
@@ -103,13 +103,13 @@ describe("dismissal extraction", () => {
     Effect.gen(function* () {
       const source = yield* findings(1)
       const policy = yield* DecisionPolicy
-      const error = yield* Review.dismissalsFromReply(source, "A short reply.").pipe(
+      const error = yield* Review.Dismissal.fromReply(source, "A short reply.").pipe(
         Effect.provideService(DecisionPolicy, { ...policy, maxRequestTokens: 20 }),
         Effect.flip
       )
       assert.deepInclude(error, {
         _tag: "DismissalExtractionError",
-        reason: Review.DismissalExtractionErrorReason.cases.ReplyTooLarge.make({})
+        reason: Review.Dismissal.ExtractionErrorReason.cases.ReplyTooLarge.make({})
       })
     }).pipe(Effect.provide([noExtraction(Money.Usd.make(1)), config]))
   )
@@ -117,7 +117,7 @@ describe("dismissal extraction", () => {
   it.effect("leaves findings unchanged when extraction has no allowance", () =>
     Effect.gen(function* () {
       const source = yield* findings(1)
-      const result = yield* Review.dismissalsFromReply(source, "#1 is a false positive. Encoded value.").pipe(
+      const result = yield* Review.Dismissal.fromReply(source, "#1 is a false positive. Encoded value.").pipe(
         Effect.flip
       )
       assert.instanceOf(result, Allowance.AllowanceError)
@@ -154,7 +154,7 @@ describe("dismissal extraction", () => {
         }
       })
       const review = (reply: string) =>
-        Review.dismissalsFromReply(numbered, reply).pipe(Effect.provideService(DecisionModel.DecisionModel, model))
+        Review.Dismissal.fromReply(numbered, reply).pipe(Effect.provideService(DecisionModel.DecisionModel, model))
       const reason = "#1 False positive. As with #2 and #3, the instruction to leave open connections is intentional."
       const accepted = yield* review(reason)
       assert.strictEqual(accepted[0]?.dismissal.value.reason, reason)
@@ -183,7 +183,7 @@ describe("dismissal extraction", () => {
         probabilities: { line1: probability, none: 1 - probability }
       })
       const review = (probability: number) =>
-        Review.dismissalsFromReply(numbered, "False positive because this is encoded test input.").pipe(
+        Review.Dismissal.fromReply(numbered, "False positive because this is encoded test input.").pipe(
           Effect.provide(
             Layer.effect(
               DecisionModel.DecisionModel,
@@ -201,7 +201,7 @@ describe("dismissal extraction", () => {
       const ambiguous = yield* Effect.flip(review(1))
       assert.deepInclude(ambiguous, {
         _tag: "DismissalExtractionError",
-        reason: Review.DismissalExtractionErrorReason.cases.AmbiguousEvidence.make({})
+        reason: Review.Dismissal.ExtractionErrorReason.cases.AmbiguousEvidence.make({})
       })
       const uncertain = yield* review(0.5)
       assert.lengthOf(uncertain, 1)

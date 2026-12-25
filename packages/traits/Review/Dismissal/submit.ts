@@ -1,22 +1,23 @@
 import { Array, Effect, Iterable, Result, Schema as S } from "effect"
 
-import * as AssessmentStore from "../AssessmentStore.ts"
-import * as Input from "../Input/index.ts"
-import * as Report from "../Report/index.ts"
-import { type Digest, Reason } from "../schema/index.ts"
-import * as Trait from "../Trait/index.ts"
-import * as TraitsConfig from "../TraitsConfig/index.ts"
-import { Findings } from "./Findings.ts"
+import * as Input from "../../Input/index.ts"
+import * as Report from "../../Report/index.ts"
+import { type Digest, Reason, type WorkspacePath } from "../../schema/index.ts"
+import * as Trait from "../../Trait/index.ts"
+import * as TraitsConfig from "../../TraitsConfig/index.ts"
+import { Findings } from "../Findings.ts"
+import type { DismissalProposal } from "./DismissalProposal.ts"
+import { save } from "./save.ts"
 
-export type DismissInput = typeof DismissInput.Type
-export const DismissInput = S.Struct({
+export type SubmitInput = typeof SubmitInput.Type
+export const SubmitInput = S.Struct({
   dismissals: S.NonEmptyArray(S.Struct({ id: Report.FindingId, reason: Reason }))
 })
 
 export type RejectionReason = typeof RejectionReason.Type
 export const RejectionReason = S.Literals(["Stale", "Duplicate", "NotDismissible", "Unreadable"])
 
-export const dismiss = Effect.fn("Review.dismiss")(function* ({ dismissals }: DismissInput) {
+export const submit = Effect.fn("Review.dismiss")(function* ({ dismissals }: SubmitInput) {
   const findings = yield* Findings
   const reasons = new Map<Report.FindingId, RejectionReason>()
   const groups = Map.groupBy(dismissals, ({ id }) => id)
@@ -31,7 +32,7 @@ export const dismiss = Effect.fn("Review.dismiss")(function* ({ dismissals }: Di
       reasons.set(id, versioned)
       return []
     }
-    return [{ id, dismissal: Report.pinDismissal(versioned, entry.reason) }]
+    return [{ findingId: id, dismissal: Report.pinDismissal(versioned, entry.reason) }]
   })
   const accepted: Array<Report.FindingId> = []
   if (items.length > 0) {
@@ -43,8 +44,8 @@ export const dismiss = Effect.fn("Review.dismiss")(function* ({ dismissals }: Di
       const resolved = yield* Trait.traits
       const paths = new Set(selected)
       const versions = new Map(Array.map(resolved, ({ pin }) => [pin.path, pin.digest] as const))
-      const digests = new Map<Input.FilePin["path"], Result.Result<Digest.Digest, Input.InputResolutionError>>()
-      const candidates: typeof items = []
+      const digests = new Map<WorkspacePath, Result.Result<Digest.Digest, Input.InputResolutionError>>()
+      const candidates: Array<DismissalProposal> = []
       for (const item of items) {
         const { file, trait } = item.dismissal
         const { path } = file
@@ -59,17 +60,19 @@ export const dismiss = Effect.fn("Review.dismiss")(function* ({ dismissals }: Di
           }
           digests.set(path, current)
         }
-        if (Result.isFailure(current)) reasons.set(item.id, "Unreadable")
+        if (Result.isFailure(current)) reasons.set(item.findingId, "Unreadable")
         else if (current.success === file.digest) candidates.push(item)
       }
       if (candidates.length === 0) return
-      const saved = yield* AssessmentStore.dismiss({ model, threshold: config.threshold, candidates })
-      for (const { id } of saved) {
+      const saved = yield* save({ model, threshold: config.threshold, proposals: candidates })
+      for (const { findingId: id } of saved) {
         accepted.push(id)
         reasons.delete(id)
       }
-      findings.dismiss(new Map(Array.map(saved, ({ id, dismissal }) => [id, dismissal.value.reason] as const)))
-    }).pipe(Effect.provide(TraitsConfig.layer), Effect.withSpan("Review.saveDismissals"))
+      findings.dismiss(
+        new Map(Array.map(saved, ({ findingId, dismissal }) => [findingId, dismissal.value.reason] as const))
+      )
+    }).pipe(Effect.provide(TraitsConfig.layer))
   }
   return {
     accepted,

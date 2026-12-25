@@ -1,11 +1,14 @@
 import { Record } from "effect"
 import { Decision } from "effect/ai"
 
-import type { PinnedAssessment } from "../Assessment/index.ts"
-import type { Deviation } from "../Report/index.ts"
+import type { PinnedAssessment } from "../../Assessment/index.ts"
+import type { Deviation } from "../../Report/index.ts"
 
 /** Select evidence from the reply. The model cannot invent an explanation or change the source location. */
-export const make = ({ file: { path }, value }: PinnedAssessment<Deviation>, lines: Readonly<Record<string, string>>) =>
+export const makeEvidenceDecision = (
+  { file: { path }, value }: PinnedAssessment<Deviation>,
+  lines: Readonly<Record<string, string>>
+) =>
   Decision.classify({
     instructions: {
       finding: { path, deviation: value },

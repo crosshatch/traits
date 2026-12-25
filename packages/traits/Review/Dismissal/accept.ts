@@ -1,19 +1,19 @@
 import { Array, Effect, Equal } from "effect"
 
-import * as AssessmentStore from "../AssessmentStore.ts"
-import * as Check from "../Check/index.ts"
-import { TelemetryConstants } from "../Telemetry/index.ts"
-import { sameDecisionModel, type DecisionModel } from "../TraitsConfig/index.ts"
-import type { Proposal } from "./dismissalsFromReply.ts"
+import * as Check from "../../Check/index.ts"
+import { TelemetryConstants } from "../../Telemetry/index.ts"
+import { sameDecisionModel, type DecisionModel } from "../../TraitsConfig/index.ts"
+import type { DismissalProposal } from "./DismissalProposal.ts"
+import { save } from "./save.ts"
 
-export const acceptDismissals = Effect.fn("Review.acceptDismissals")(
+export const accept = Effect.fn("Review.acceptDismissals")(
   function* ({
     model,
     proposals,
     current
   }: {
     readonly model: DecisionModel
-    readonly proposals: ReadonlyArray<Proposal>
+    readonly proposals: ReadonlyArray<DismissalProposal>
     readonly current: Check.CheckResult
   }) {
     if (proposals.length === 0 || !sameDecisionModel(model, current.model)) return []
@@ -23,7 +23,7 @@ export const acceptDismissals = Effect.fn("Review.acceptDismissals")(
       return target !== undefined && target.file.digest === file.digest && Equal.equals(target.trait, trait)
     })
     if (candidates.length === 0) return []
-    return yield* AssessmentStore.dismiss({ model, threshold: current.threshold, candidates })
+    return yield* save({ model, threshold: current.threshold, proposals: candidates })
   },
   (effect, { proposals }) =>
     Effect.tap(effect, (accepted) =>

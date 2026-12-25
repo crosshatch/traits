@@ -49,7 +49,7 @@ export const run = Effect.fn("Cli.Check.after")(function* ({
   )
   yield* Display.endSection
   if (mode === "review" && reply.length > 0) yield* Display.diagnostic(reply, true)
-  const extraction = yield* Review.dismissalsFromReply(byId, reply).pipe(
+  const extraction = yield* Review.Dismissal.fromReply(byId, reply).pipe(
     Effect.catchTags({
       AiError: (cause) =>
         new IncompleteCheckError({ reason: IncompleteCheckErrorReason.DismissalExtractionFailed({ cause }) })
@@ -74,7 +74,7 @@ export const run = Effect.fn("Cli.Check.after")(function* ({
           )
         )
       : before
-  const accepted = yield* Review.acceptDismissals({ model: before.model, proposals, current })
+  const accepted = yield* Review.Dismissal.accept({ model: before.model, proposals, current })
   const checkResult = Check.withDismissals(
     current,
     Array.map(accepted, (item) => item.dismissal)
