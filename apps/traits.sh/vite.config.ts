@@ -1,4 +1,4 @@
-/* oxlint-disable effecttsgo/async-function */
+/* oxlint-disable effecttsgo/async-function -- Vite calls these plugin hooks as async functions. */
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Vite plugins run outside Effect.
 import { readFile } from "node:fs/promises"
 

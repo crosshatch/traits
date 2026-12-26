@@ -172,8 +172,7 @@ export const make = (check: Check) =>
       const checkWritten = Effect.fnUntraced(function* (event: CompletedCall) {
         const paths = writtenPaths(event)
         if (paths.length === 0) return []
-        // The plugin API types session errors as `unknown`; a failure here is unexpected, so it becomes a defect.
-        // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
+        // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The plugin API types session errors as `unknown`; a failure here is unexpected, so it becomes a defect.
         const session = yield* ctx.session.get({ sessionID: event.sessionID }).pipe(Effect.orDie)
         const { directory } = session.location
         const files = new Set(Array.map(paths, (written) => AbsolutePath.make(path.resolve(directory, written))))
