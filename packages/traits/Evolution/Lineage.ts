@@ -36,8 +36,7 @@ export const fromString = Effect.fn("Lineage.fromString")(function* (text: strin
         return yield* JournalIntegrityError.make({
           reason: JournalIntegrityErrorReason.cases.TraitDigestMismatch.make({
             path: pin.path,
-            expected: pin.digest,
-            actual: actual.digest
+            digests: { expected: pin.digest, actual: actual.digest }
           })
         })
       versions = HashMap.set(versions, pin, content)
@@ -45,7 +44,9 @@ export const fromString = Effect.fn("Lineage.fromString")(function* (text: strin
       const id = yield* pipe(entry.evolution, Digest.fromJson(RecordedEvolution))
       if (id !== entry.id)
         return yield* JournalIntegrityError.make({
-          reason: JournalIntegrityErrorReason.cases.EvolutionDigestMismatch.make({ expected: entry.id, actual: id })
+          reason: JournalIntegrityErrorReason.cases.EvolutionDigestMismatch.make({
+            digests: { expected: entry.id, actual: id }
+          })
         })
       evolutions.set(id, entry.evolution)
     }

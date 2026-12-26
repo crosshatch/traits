@@ -23,7 +23,7 @@ export const dependencies = [
 
 export const Dismiss = Tool.make("dismiss", {
   description:
-    "Mark verified false positives from the latest check report as passing. Only submit findings with dismissible set to true. A dismissal passes everything in the finding's location, or the whole file when the finding has no location, until the file or the trait's criteria change. Dismiss only after confirming that nothing there deviates from the trait. Give each ID once with concrete evidence. Returns accepted IDs and rejected entries with an ID and reason. Recheck stale findings and resolve unreadable files before retrying. Never dismiss a fix or an uncertain finding.",
+    "Mark verified false positives from the latest check report as passing. Only submit findings with metadata.dismissible set to true. A dismissal passes everything in the finding's location, or the whole file when the finding has no location, until the file or the trait's criteria change. Dismiss only after confirming that nothing there deviates from the trait. Give each ID once with concrete evidence. Returns accepted IDs and rejected entries with an ID and reason. Recheck stale findings and resolve unreadable files before retrying. Never dismiss a fix or an uncertain finding.",
   parameters: Dismissal.SubmitInput,
   success: S.Struct({
     accepted: S.Array(Report.FindingId),

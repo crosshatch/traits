@@ -226,17 +226,16 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Journal", (it)
         version.reason,
         JournalIntegrityErrorReason.cases.TraitDigestMismatch.make({
           path: item.path,
-          expected: file.digest,
-          actual: changed.digest
+          digests: { expected: file.digest, actual: changed.digest }
         })
       )
       assert.include(version.message, item.path)
       const evolution = yield* failure(String.replace(text, "Create.", "Updated."))
       assert.strictEqual(evolution.reason._tag, "EvolutionDigestMismatch")
       if (evolution.reason._tag === "EvolutionDigestMismatch") {
-        assert.strictEqual(evolution.reason.expected, id)
-        assert.notStrictEqual(evolution.reason.actual, id)
-        assert.include(evolution.message, evolution.reason.actual)
+        assert.strictEqual(evolution.reason.digests.expected, id)
+        assert.notStrictEqual(evolution.reason.digests.actual, id)
+        assert.include(evolution.message, evolution.reason.digests.actual)
       }
       const missing = yield* failure(pipe(text, String.split("\n\n"), Array.drop(1), Array.join("\n\n")))
       assert.deepEqual(

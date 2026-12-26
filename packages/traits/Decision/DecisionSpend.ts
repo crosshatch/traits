@@ -6,7 +6,7 @@ import { Money } from "../schema/index.ts"
 import * as TokenCounts from "./TokenCounts.ts"
 
 /** What one answered request consumed, as its provider reported it. */
-export const fromResponse = Effect.fnUntraced(function* ({ usage, metadata }: DecisionModel.DecideSettledResponse<{}>) {
+export const make = Effect.fnUntraced(function* ({ usage, metadata }: DecisionModel.DecideSettledResponse<{}>) {
   const cost = yield* Money.reportedCost(metadata.openrouter?.cost)
   const tokens = yield* TokenCounts.make(usage)
   return yield* Spend.Spend.makeEffect({

@@ -8,7 +8,7 @@ type Exclusion = typeof Exclusion.Type
 const Exclusion = S.Struct({
   path: WorkspacePath,
   trait: WorkspacePath,
-  by: Check.TraitResult.cases.Excluded.fields.by
+  by: Check.ExclusionCause
 })
 
 export type Snapshot = typeof Snapshot.Type

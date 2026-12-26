@@ -17,10 +17,10 @@ by a filter have no segment scores.
 
 The MCP `check` tool keeps its default response compact. Pass
 `{ "verbose": true }` to include `report.findings` even when the run passes.
-Each entry gives the path, trait, optional source range, scores and threshold.
-Read the outcome from `finding._tag`. A `Dismissed` or `Uncertain` finding
-includes `reason`. Only a `Deviation` finding has an `id` and a `dismissible`
-flag. Both modes publish a new set of IDs.
+Each entry gives the path, trait, optional source range, scores, threshold and
+verdict. Read the outcome from `finding.verdict._tag`. A `Dismissed` or
+`Uncertain` verdict includes `reason`. Only a `Deviation` verdict has `metadata`
+with an `id` and a `dismissible` flag. Both modes publish a new set of IDs.
 
 Verbose MCP responses also include guidance for passing traits. To read the
 latest successful check without issuing new IDs or spending allowance, call MCP
@@ -133,10 +133,10 @@ the allowance runs out, an error occurs or the pass limit is reached. Remaining
 deviations still give exit code 1. Uncertain findings alone still give 0.
 
 The deviation review agent receives the report grouped by file. Every deviation
-receives an `id`, numbered from 1 across the review. Only deviations from
-completed assessments without preludes have `dismissible: true`. The agent can
-still fix other deviations. Review skips the agent when there are no eligible
-findings.
+receives a `metadata.id`, numbered from 1 across the review. Only deviations
+from completed assessments without preludes have `metadata.dismissible: true`.
+The agent can still fix other deviations. Review skips the agent when there are
+no eligible findings.
 
 The fix summary tracks accepted dismissals by original finding ID. Other
 findings match by path, trait, and exact source range. A shifted range can
@@ -220,9 +220,9 @@ stdout skips extraction.
 
 ## Recording dismissals through MCP
 
-Call `dismiss` once with the verified false positives marked `dismissible: true`
-in the latest `check` response. Give each finding its own evidence. This makes
-no model call.
+Call `dismiss` once with the verified false positives marked
+`metadata.dismissible: true` in the latest `check` response. Give each finding
+its own evidence. This makes no model call.
 
 ```json
 {

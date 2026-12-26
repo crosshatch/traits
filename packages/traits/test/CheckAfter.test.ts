@@ -107,11 +107,9 @@ const report = pipe(
       {
         path: "file.ts",
         trait: "traits/different-filename.md",
-        scores: TestScores.applicable(0.1),
         threshold: Threshold.standard,
-        _tag: "Deviation",
-        id: 1,
-        dismissible: true
+        scores: TestScores.applicable(0.1),
+        verdict: { _tag: "Deviation", metadata: { id: 1, dismissible: true } }
       }
     ],
     guidance: { "traits/different-filename.md": { purpose: "Explain why.", assertion: "Check this." } }
@@ -129,8 +127,7 @@ const uncertainReport = pipe(
         trait: "traits/example.md",
         threshold: Threshold.standard,
         scores: TestScores.make(0.5, 1),
-        _tag: "Uncertain",
-        reason: "applicability"
+        verdict: { _tag: "Uncertain", reason: "applicability" }
       }
     ]
   },
@@ -149,24 +146,23 @@ describe("check --review", () => {
             {
               path: "file.ts",
               trait: "traits/different-filename.md",
-              scores: TestScores.make(1, 0.1),
               threshold: Threshold.standard,
-              _tag: "Dismissed",
-              reason: "Already encoded."
+              scores: TestScores.make(1, 0.1),
+              verdict: { _tag: "Dismissed", reason: "Already encoded." }
             },
             {
               path: "file.ts",
               trait: "another",
-              scores: TestScores.make(1, 0.9),
               threshold: Threshold.standard,
-              _tag: "Conforming"
+              scores: TestScores.make(1, 0.9),
+              verdict: { _tag: "Conforming" }
             },
             {
               path: "file.ts",
               trait: "other",
-              scores: TestScores.make(0),
               threshold: Threshold.standard,
-              _tag: "NotApplicable"
+              scores: TestScores.make(0),
+              verdict: { _tag: "NotApplicable" }
             }
           ]
         },
@@ -213,19 +209,27 @@ describe("check --review", () => {
 
   it.effect("binds dismissals to original findings", () =>
     Effect.gen(function* () {
-      const deviation = {
-        trait: "traits/different-filename.md",
-        scores: TestScores.applicable(0.1),
-        threshold: Threshold.standard
-      }
+      const deviation = { trait: "traits/different-filename.md", threshold: Threshold.standard }
+      const scores = TestScores.applicable(0.1)
       const location = { start: { line: 2, column: 1 }, end: { line: 3, column: 1 } }
       const { guidance } = yield* report
       const source = yield* pipe(
         {
           incomplete: [incomplete],
           findings: [
-            { path: "a.ts", ...deviation, _tag: "Deviation", id: 1, dismissible: true },
-            { path: "b.ts", ...deviation, location, _tag: "Deviation", id: 2, dismissible: true }
+            {
+              path: "a.ts",
+              ...deviation,
+              scores,
+              verdict: { _tag: "Deviation", metadata: { id: 1, dismissible: true } }
+            },
+            {
+              path: "b.ts",
+              ...deviation,
+              location,
+              scores,
+              verdict: { _tag: "Deviation", metadata: { id: 2, dismissible: true } }
+            }
           ],
           guidance
         },
@@ -259,7 +263,7 @@ describe("check --review", () => {
       }
       const source = yield* Report.make(dynamic).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(source)
-      assert.isTrue(Array.every(Report.Finding.deviations(source), ({ deviation }) => !deviation.dismissible))
+      assert.isTrue(Array.every(Report.Finding.deviations(source), ({ deviation }) => !deviation.metadata.dismissible))
       const root = yield* TempRepo.make({})
       const skipped = yield* After.run({ mode: "review", before: dynamic, report: source }).pipe(
         Effect.provide(TempRepo.layer(root))
@@ -289,7 +293,10 @@ describe("check --review", () => {
       const findings = yield* Report.make(mixed).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(findings)
       assert.deepEqual(
-        Array.map(Report.Finding.deviations(findings), ({ deviation }) => [deviation.id, deviation.dismissible]),
+        Array.map(Report.Finding.deviations(findings), ({ deviation }) => [
+          deviation.metadata.id,
+          deviation.metadata.dismissible
+        ]),
         [
           [1, false],
           [2, true]
@@ -353,251 +360,254 @@ describe("check --review", () => {
     )
   )
 
-  const runPermissionCases = () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem
-      const path = yield* Path.Path
-      const trait = yield* pipe(
-        { name: "example", purpose: "Example", subject: "Example files.", assertion: "Avoid bad.", content: "bad" },
-        S.decodeEffect(Trait.Trait)
-      )
-      const frontmatter = yield* pipe(trait, JsonString.encode(Trait.Trait))
-      const markdown = `---\n${frontmatter}\n---\n`
-      const resolved = yield* Trait.resolve({ path: "traits/example.md", content: markdown })
-      const digest = yield* pipe("bad", Digest.fromJson(S.String))
-      const snapshot = (applicability: number, conformance = 0.1) => ({
-        path: "file.ts",
-        traitPath: "traits/example.md",
-        model: "openai/example",
-        fileDigest: digest,
-        criteriaDigest: resolved.pin.digest,
-        assessment: { segments: [{ scores: TestScores.make(applicability, conformance) }] }
-      })
-      const state = snapshot(1)
-      const uncertainSubject = snapshot(0.5)
-      const uncertainAssertion = snapshot(1, 0.49)
-      // A clean edit stops matching, an unchanged file hits the cache, and a
-      // changed match requires a fresh decision from the offline HTTP stub.
-      const dismissal = "Review complete.\n#1 is a false positive. Encoded value."
-      const conflicting = "Review complete.\n#2 is a false positive. Encoded value."
-      for (const [mode, editedContent, expected, evidence = "", uncertain = false] of [
-        ["fix", "bad", 0, "", true],
-        ["review", "bad", 0, "", true],
-        ["fix", "good", 0],
-        ["fix", "bad", 1],
-        ["fix", "still bad", 2],
-        ["fix", "bad", 2, "malformed"],
-        ["fix", "still bad", 2, dismissal],
-        ["fix", "bad", 0, dismissal],
-        ["review", "bad", 0, dismissal],
-        ["review", "bad", 1, "Genuine deviation."],
-        ["review", "bad", 2, "malformed"],
-        ["review", "bad", 1, conflicting],
-        ["review", "bad", 2, ""]
-      ] as const) {
-        const config = yield* encodeConfig({
-          models: { decision: "openai/example" },
-          include: ["file.ts"],
-          agent: {
-            command: process.execPath,
-            args: ["-e"],
-            read: [
-              "const fs = require('node:fs'); const prompt = fs.readFileSync(0, 'utf8'); if (!prompt.includes('read-only')) process.exit(1); process.stdout.write(process.argv[1])",
+  const runPermissionCases = Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const trait = yield* pipe(
+      { name: "example", purpose: "Example", subject: "Example files.", assertion: "Avoid bad.", content: "bad" },
+      S.decodeEffect(Trait.Trait)
+    )
+    const frontmatter = yield* pipe(trait, JsonString.encode(Trait.Trait))
+    const markdown = `---\n${frontmatter}\n---\n`
+    const resolved = yield* Trait.resolve({ path: "traits/example.md", content: markdown })
+    const digest = yield* pipe("bad", Digest.fromJson(S.String))
+    const snapshot = (applicability: number, conformance = 0.1) => ({
+      path: "file.ts",
+      traitPath: "traits/example.md",
+      model: "openai/example",
+      fileDigest: digest,
+      criteriaDigest: resolved.pin.digest,
+      assessment: { segments: [{ scores: TestScores.make(applicability, conformance) }] }
+    })
+    const state = snapshot(1)
+    const uncertainSubject = snapshot(0.5)
+    const uncertainAssertion = snapshot(1, 0.49)
+    // A clean edit stops matching, an unchanged file hits the cache, and a
+    // changed match requires a fresh decision from the offline HTTP stub.
+    const dismissal = "Review complete.\n#1 is a false positive. Encoded value."
+    const conflicting = "Review complete.\n#2 is a false positive. Encoded value."
+    for (const [mode, editedContent, expected, evidence = "", uncertain = false] of [
+      ["fix", "bad", 0, "", true],
+      ["review", "bad", 0, "", true],
+      ["fix", "good", 0],
+      ["fix", "bad", 1],
+      ["fix", "still bad", 2],
+      ["fix", "bad", 2, "malformed"],
+      ["fix", "still bad", 2, dismissal],
+      ["fix", "bad", 0, dismissal],
+      ["review", "bad", 0, dismissal],
+      ["review", "bad", 1, "Genuine deviation."],
+      ["review", "bad", 2, "malformed"],
+      ["review", "bad", 1, conflicting],
+      ["review", "bad", 2, ""]
+    ] as const) {
+      const config = yield* encodeConfig({
+        models: { decision: "openai/example" },
+        include: ["file.ts"],
+        agent: {
+          command: process.execPath,
+          args: ["-e"],
+          read: [
+            "const fs = require('node:fs'); const prompt = fs.readFileSync(0, 'utf8'); if (!prompt.includes('read-only')) process.exit(1); process.stdout.write(process.argv[1])",
+            evidence
+          ],
+          ...(mode === "fix" && {
+            edit: [
+              "const fs = require('node:fs'); const prompt = fs.readFileSync(0, 'utf8'); fs.appendFileSync('edits', 'x'); fs.writeFileSync('file.ts', process.argv[1]); process.stdout.write(process.argv[2])",
+              editedContent,
               evidence
-            ],
-            ...(mode === "fix" && {
-              edit: [
-                "const fs = require('node:fs'); const prompt = fs.readFileSync(0, 'utf8'); fs.appendFileSync('edits', 'x'); fs.writeFileSync('file.ts', process.argv[1]); process.stdout.write(process.argv[2])",
-                editedContent,
-                evidence
-              ]
-            })
-          }
-        })
-        const root = yield* TempRepo.make({
-          "traits.json": config,
-          "file.ts": "bad",
-          ".env": "OPENAI_API_KEY=test",
-          "traits/example.md": markdown
-        })
-        const saved = TestDatabase.layerAt(root)
-        const initial = Match.value({ uncertain, mode }).pipe(
-          Match.when({ uncertain: false }, () => state),
-          Match.when({ mode: "fix" }, () => uncertainAssertion),
-          Match.orElse(() => uncertainSubject)
+            ]
+          })
+        }
+      })
+      const root = yield* TempRepo.make({
+        "traits.json": config,
+        "file.ts": "bad",
+        ".env": "OPENAI_API_KEY=test",
+        "traits/example.md": markdown
+      })
+      const saved = TestDatabase.layerAt(root)
+      const initial = Match.value({ uncertain, mode }).pipe(
+        Match.when({ uncertain: false }, () => state),
+        Match.when({ mode: "fix" }, () => uncertainAssertion),
+        Match.orElse(() => uncertainSubject)
+      )
+      yield* TestDatabase.seed([initial]).pipe(Effect.provide(saved))
+      const chooseLine = evidence === dismissal || evidence === conflicting
+      const messages: Array<string> = []
+      const output: Array<string> = []
+      const { tracer, attributes } = TestTracer.make()
+      const run = (...flags: Array<string>) =>
+        pipe(
+          [...flags, "--allowance", "-1", "--dotenv", path.join(root, ".env")],
+          Command.runWith(check.pipe(Command.provide(project)), { version: "test" }),
+          Effect.provideService(Tracer.Tracer, tracer),
+          Effect.provide([
+            Registry.layer(() =>
+              Response.json({
+                answers:
+                  evidence === "malformed"
+                    ? []
+                    : [
+                        {
+                          type: "choice",
+                          name: "finding1",
+                          choice: chooseLine ? "line2" : "none",
+                          confidence: 1,
+                          probabilities: [
+                            { value: "none", probability: chooseLine ? 0 : 1 },
+                            { value: "line1", probability: 0 },
+                            ...(chooseLine ? [{ value: "line2", probability: 1 }] : [])
+                          ]
+                        }
+                      ],
+                usage: { input_tokens: 12, output_tokens: 3 }
+              })
+            ),
+            Stdio.layerTest({ stdout: () => Sink.forEach(() => Effect.die("Unexpected raw agent output")) })
+          ]),
+          Effect.provideService(TerminalCapabilities.TerminalCapabilities, {
+            canColor: false,
+            canPrompt: false,
+            canAnimate: false
+          }),
+          Effect.provideService(Console.Console, {
+            ...console,
+            log: (line: string) => output.push(line),
+            error: (line: string) => messages.push(line)
+          }),
+          Effect.provideService(Path.Path, { ...path, resolve: (...parts) => path.resolve(root, ...parts) }),
+          Effect.match({ onFailure: Runtime.getErrorExitCode, onSuccess: () => 0 })
         )
-        yield* TestDatabase.seed([initial]).pipe(Effect.provide(saved))
-        const chooseLine = evidence === dismissal || evidence === conflicting
-        const messages: Array<string> = []
-        const output: Array<string> = []
-        const { tracer, attributes } = TestTracer.make()
-        const run = (...flags: Array<string>) =>
-          pipe(
-            [...flags, "--allowance", "-1", "--dotenv", path.join(root, ".env")],
-            Command.runWith(check.pipe(Command.provide(project)), { version: "test" }),
-            Effect.provideService(Tracer.Tracer, tracer),
-            Effect.provide([
-              Registry.layer(() =>
-                Response.json({
-                  answers:
-                    evidence === "malformed"
-                      ? []
-                      : [
-                          {
-                            type: "choice",
-                            name: "finding1",
-                            choice: chooseLine ? "line2" : "none",
-                            confidence: 1,
-                            probabilities: [
-                              { value: "none", probability: chooseLine ? 0 : 1 },
-                              { value: "line1", probability: 0 },
-                              ...(chooseLine ? [{ value: "line2", probability: 1 }] : [])
-                            ]
-                          }
-                        ],
-                  usage: { input_tokens: 12, output_tokens: 3 }
-                })
-              ),
-              Stdio.layerTest({ stdout: () => Sink.forEach(() => Effect.die("Unexpected raw agent output")) })
-            ]),
-            Effect.provideService(TerminalCapabilities.TerminalCapabilities, {
-              canColor: false,
-              canPrompt: false,
-              canAnimate: false
-            }),
-            Effect.provideService(Console.Console, {
-              ...console,
-              log: (line: string) => output.push(line),
-              error: (line: string) => messages.push(line)
-            }),
-            Effect.provideService(Path.Path, { ...path, resolve: (...parts) => path.resolve(root, ...parts) }),
-            Effect.match({ onFailure: Runtime.getErrorExitCode, onSuccess: () => 0 })
-          )
-        const flags = mode === "fix" ? ["--fix-deviations"] : ["--review"]
-        const result = yield* run(...flags)
-        assert.strictEqual(attributes("Cli.Check")?.get("traits.fix_deviations"), mode === "fix")
-        if (!uncertain) {
-          assert.strictEqual(attributes("Agent.run")?.get("traits.agent.name"), "custom")
-          assert.strictEqual(attributes("Agent.run")?.get("traits.agent.exit_code"), 0)
-          assert.strictEqual(attributes("Agent.run")?.get("traits.agent.permission"), mode === "fix" ? "edit" : "read")
-          assert.strictEqual(attributes("Agent.run")?.get("traits.agent.spawned"), true)
-          assert.isFalse(attributes("Agent.run")?.has("traits.agent.timeout_ms") ?? true)
-          assert.isFalse(attributes("Progress.track")?.has("traits.agent.exit_code") ?? false)
-        }
-        if (mode === "fix" && editedContent === "bad" && !uncertain) {
-          assert.strictEqual(attributes("Check.check")?.get("traits.assessments.cached"), 1)
-          assert.strictEqual(attributes("Check.check")?.get("traits.assessments.completed"), 1)
-          assert.strictEqual(attributes("Cli.Check.FixPass")?.get("traits.deviations.before"), 1)
-        }
-        if (editedContent === "still bad") {
-          assert.strictEqual(attributes("Check.check")?.get("traits.assessments.incomplete"), 1)
-          assert.isFalse(attributes("Cli.Check")?.has("traits.stop_reason"))
-        }
-        if (evidence === dismissal && editedContent === "bad") {
-          assert.strictEqual(attributes("Review.dismissalsFromReply")?.get("traits.dismissals.extracted"), 1)
-          assert.strictEqual(attributes("Review.acceptDismissals")?.get("traits.dismissals.accepted"), 1)
-          assert.strictEqual(attributes("Cli.Check")?.get("traits.deviations.after"), 0)
-        }
-        if (evidence === conflicting) assert.isFalse(attributes("Cli.Check")?.has("traits.stop_reason"))
-        assert.strictEqual(Array.some(messages, String.includes(" + unknown agent costs")), !uncertain)
-        if (uncertain) {
-          assert.strictEqual(result, 0)
-          const expectedOutput = [
-            "file.ts\n  uncertain  traits/example.md\n",
-            "Definitions\n\nUncertain  The model was unsure whether the trait applies or holds.\n",
-            "1 uncertain finding."
-          ]
-          assert.deepEqual(output, expectedOutput)
-          output.length = 0
-          const defaultResult = yield* run()
-          assert.strictEqual(defaultResult, 0)
-          assert.deepEqual(output, expectedOutput)
-          output.length = 0
-          const verboseResult = yield* run(...flags, "--verbose")
-          assert.strictEqual(verboseResult, 0)
-          assert.include(Array.join(output, "\n"), "uncertain  traits/example.md")
-          assert.lengthOf(Array.filter(output, String.includes("Definitions")), 1)
-          assert.include(Array.join(output, "\n"), "Subject:")
-          assert.include(Array.join(output, "\n"), "Assertion:")
-          assert.include(Array.join(output, "\n"), `review ${mode === "fix" ? "assertion" : "subject"}`)
-          const edited = yield* fs.exists(path.join(root, "edits"))
-          assert.isFalse(edited)
-          assert.isFalse(Array.some(messages, String.includes("Checking 1 deviation")))
-          continue
-        }
-        if (mode === "fix") {
-          const edits = yield* fs.readFileString(path.join(root, "edits"))
-          assert.strictEqual(edits, "x")
-          assert.lengthOf(
-            Array.filter(output, String.includes("file.ts\n  deviation  traits/example.md")),
-            expected === 1 ? 1 : 0
-          )
-          assert.isTrue(Array.some(messages, String.includes("Running fix agent for 1 deviation across 1 file")))
-          assert.isTrue(Array.some(messages, String.includes("Verifying fixes…")))
-          assert.notInclude(output, "Verifying fixes…")
-          if (expected === 1) {
-            output.length = 0
-            const verboseResult = yield* run(...flags, "--verbose", "--loop")
-            assert.strictEqual(attributes("Cli.Check")?.get("traits.stop_reason"), "unchanged")
-            assert.strictEqual(attributes("Cli.Check.FixPass")?.get("traits.fix.pass"), 1)
-            assert.include(Array.join(messages, "\n"), "check result is unchanged")
-            assert.strictEqual(verboseResult, 1)
-            assert.lengthOf(Array.filter(output, String.includes("file.ts\n  deviation  traits/example.md")), 2)
-          }
-        } else {
-          const source = yield* fs.readFileString(path.join(root, "file.ts"))
-          const edited = yield* fs.exists(path.join(root, "edits"))
-          assert.strictEqual(source, "bad")
-          assert.isFalse(edited)
-        }
-        if (evidence.length > 0) {
-          assert.notInclude(Array.join(output, "\n"), evidence)
-          assert.strictEqual(pipe(messages, Array.join("\n"), String.includes(evidence)), mode === "review")
-        }
-        assert.notInclude(Array.join(output, "\n"), "Encoded value")
-        assert.strictEqual(result, expected)
-        if (mode === "fix" && evidence === "malformed") {
-          assert.isTrue(Array.some(messages, String.includes("Fixed: 0.")))
-        }
-        const stored = yield* TestDatabase.assessments.pipe(
-          Effect.map((value) => JSON.stringify(value)),
-          Effect.provide(saved)
+      const flags = mode === "fix" ? ["--fix-deviations"] : ["--review"]
+      const result = yield* run(...flags)
+      assert.strictEqual(attributes("Cli.Check")?.get("traits.fix_deviations"), mode === "fix")
+      if (!uncertain) {
+        assert.strictEqual(attributes("Agent.run")?.get("traits.agent.name"), "custom")
+        assert.strictEqual(attributes("Agent.run")?.get("traits.agent.exit_code"), 0)
+        assert.strictEqual(attributes("Agent.run")?.get("traits.agent.permission"), mode === "fix" ? "edit" : "read")
+        assert.strictEqual(attributes("Agent.run")?.get("traits.agent.spawned"), true)
+        assert.isFalse(attributes("Agent.run")?.has("traits.agent.timeout_ms") ?? true)
+        assert.isFalse(attributes("Progress.track")?.has("traits.agent.exit_code") ?? false)
+      }
+      if (mode === "fix" && editedContent === "bad" && !uncertain) {
+        assert.strictEqual(attributes("Check.check")?.get("traits.assessments.cached"), 1)
+        assert.strictEqual(attributes("Check.check")?.get("traits.assessments.completed"), 1)
+        assert.strictEqual(attributes("Cli.Check.FixPass")?.get("traits.deviations.before"), 1)
+      }
+      if (editedContent === "still bad") {
+        assert.strictEqual(attributes("Check.check")?.get("traits.assessments.incomplete"), 1)
+        assert.isFalse(attributes("Cli.Check")?.has("traits.stop_reason"))
+      }
+      if (evidence === dismissal && editedContent === "bad") {
+        assert.strictEqual(attributes("Review.dismissalsFromReply")?.get("traits.dismissals.extracted"), 1)
+        assert.strictEqual(attributes("Review.acceptDismissals")?.get("traits.dismissals.accepted"), 1)
+        assert.strictEqual(attributes("Cli.Check")?.get("traits.deviations.after"), 0)
+      }
+      if (evidence === conflicting) assert.isFalse(attributes("Cli.Check")?.has("traits.stop_reason"))
+      assert.strictEqual(Array.some(messages, String.includes(" + unknown agent costs")), !uncertain)
+      if (uncertain) {
+        assert.strictEqual(result, 0)
+        const expectedOutput = [
+          "file.ts\n  uncertain  traits/example.md\n",
+          "Definitions\n\nUncertain  The model was unsure whether the trait applies or holds.\n",
+          "1 uncertain finding."
+        ]
+        assert.deepEqual(output, expectedOutput)
+        output.length = 0
+        const defaultResult = yield* run()
+        assert.strictEqual(defaultResult, 0)
+        assert.deepEqual(output, expectedOutput)
+        output.length = 0
+        const verboseResult = yield* run(...flags, "--verbose")
+        assert.strictEqual(verboseResult, 0)
+        assert.include(Array.join(output, "\n"), "uncertain  traits/example.md")
+        assert.lengthOf(Array.filter(output, String.includes("Definitions")), 1)
+        assert.include(Array.join(output, "\n"), "Subject:")
+        assert.include(Array.join(output, "\n"), "Assertion:")
+        assert.include(Array.join(output, "\n"), `review ${mode === "fix" ? "assertion" : "subject"}`)
+        const edited = yield* fs.exists(path.join(root, "edits"))
+        assert.isFalse(edited)
+        assert.isFalse(Array.some(messages, String.includes("Checking 1 deviation")))
+        continue
+      }
+      if (mode === "fix") {
+        const edits = yield* fs.readFileString(path.join(root, "edits"))
+        assert.strictEqual(edits, "x")
+        assert.lengthOf(
+          Array.filter(output, String.includes("file.ts\n  deviation  traits/example.md")),
+          expected === 1 ? 1 : 0
         )
-        const dismissed = editedContent === "bad" && expected === 0
-        assert.strictEqual(Array.some(output, String.includes("file.ts\n  dismissed  traits/example.md")), dismissed)
-        assert.strictEqual(Array.some(output, String.includes("Definitions\n\nDismissed")), dismissed)
+        assert.isTrue(Array.some(messages, String.includes("Running fix agent for 1 deviation across 1 file")))
+        assert.isTrue(Array.some(messages, String.includes("Verifying fixes…")))
+        assert.notInclude(output, "Verifying fixes…")
+        if (expected === 1) {
+          output.length = 0
+          const verboseResult = yield* run(...flags, "--verbose", "--loop")
+          assert.strictEqual(attributes("Cli.Check")?.get("traits.stop_reason"), "unchanged")
+          assert.strictEqual(attributes("Cli.Check.FixPass")?.get("traits.fix.pass"), 1)
+          assert.include(Array.join(messages, "\n"), "check result is unchanged")
+          assert.strictEqual(verboseResult, 1)
+          assert.lengthOf(Array.filter(output, String.includes("file.ts\n  deviation  traits/example.md")), 2)
+        }
+      } else {
+        const source = yield* fs.readFileString(path.join(root, "file.ts"))
+        const edited = yield* fs.exists(path.join(root, "edits"))
+        assert.strictEqual(source, "bad")
+        assert.isFalse(edited)
+      }
+      if (evidence.length > 0) {
+        assert.notInclude(Array.join(output, "\n"), evidence)
+        assert.strictEqual(pipe(messages, Array.join("\n"), String.includes(evidence)), mode === "review")
+      }
+      assert.notInclude(Array.join(output, "\n"), "Encoded value")
+      assert.strictEqual(result, expected)
+      if (mode === "fix" && evidence === "malformed") {
+        assert.isTrue(Array.some(messages, String.includes("Fixed: 0.")))
+      }
+      const stored = yield* TestDatabase.assessments.pipe(
+        Effect.map((value) => JSON.stringify(value)),
+        Effect.provide(saved)
+      )
+      const dismissed = editedContent === "bad" && expected === 0
+      assert.strictEqual(Array.some(output, String.includes("file.ts\n  dismissed  traits/example.md")), dismissed)
+      assert.strictEqual(Array.some(output, String.includes("Definitions\n\nDismissed")), dismissed)
+      assert.strictEqual(
+        Array.some(output, String.includes("The reviewer marked the deviation as a false positive.")),
+        dismissed
+      )
+      assert.strictEqual(String.includes(stored, "Encoded value"), dismissed)
+      const summary = mode === "fix" ? "Fixed: 0. Dismissed: 1." : "Reported: 1 · Dismissed: 1 · Remaining: 0"
+      assert.strictEqual(Array.some(messages, String.includes(summary)), dismissed)
+      if (mode === "review") {
+        const previousCount = messages.length
+        const previousOutput = output.length
+        const next = yield* run()
+        assert.notInclude(Array.join(Array.drop(messages, previousCount), "\n"), "unknown agent costs")
+        assert.strictEqual(next, dismissed ? 0 : 1)
         assert.strictEqual(
-          Array.some(output, String.includes("The reviewer marked the deviation as a false positive.")),
+          Array.some(Array.drop(output, previousOutput), String.includes("file.ts\n  dismissed  traits/example.md")),
           dismissed
         )
-        assert.strictEqual(String.includes(stored, "Encoded value"), dismissed)
-        const summary = mode === "fix" ? "Fixed: 0. Dismissed: 1." : "Reported: 1 · Dismissed: 1 · Remaining: 0"
-        assert.strictEqual(Array.some(messages, String.includes(summary)), dismissed)
-        if (mode === "review") {
-          const previousCount = messages.length
-          const previousOutput = output.length
-          const next = yield* run()
-          assert.notInclude(Array.join(Array.drop(messages, previousCount), "\n"), "unknown agent costs")
-          assert.strictEqual(next, dismissed ? 0 : 1)
-          assert.strictEqual(
-            Array.some(Array.drop(output, previousOutput), String.includes("file.ts\n  dismissed  traits/example.md")),
-            dismissed
-          )
-          assert.include(stored, '"conformance":0.1')
-        }
-        if (dismissed) assert.isTrue(Array.some(messages, String.includes("cost unavailable + unknown agent costs")))
+        assert.include(stored, '"conformance":0.1')
       }
-    }).pipe(
-      Effect.scoped,
-      Effect.provide([
-        NodeServices.layer,
-        CryptoDigest.layerWebCrypto,
-        Registry.layerLatest("0.0.1"),
-        DefaultSegmenter.layer
-      ])
-    )
+      if (dismissed) assert.isTrue(Array.some(messages, String.includes("cost unavailable + unknown agent costs")))
+    }
+  }).pipe(
+    Effect.scoped,
+    Effect.provide([
+      NodeServices.layer,
+      CryptoDigest.layerWebCrypto,
+      Registry.layerLatest("0.0.1"),
+      DefaultSegmenter.layer
+    ])
+  )
 
-  it.effect("runs the selected permission once and exits based on the remaining findings", runPermissionCases, 30_000)
+  it.effect(
+    "runs the selected permission once and exits based on the remaining findings",
+    () => runPermissionCases,
+    30_000
+  )
 
   it.effect("reviews an unchanged excerpt again after a fix elsewhere in the file", () =>
     Effect.gen(function* () {
@@ -672,158 +682,161 @@ describe("check --review", () => {
     }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, CryptoDigest.layerWebCrypto, DefaultSegmenter.layer]))
   )
 
-  const runRefinementCases = () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem
-      const path = yield* Path.Path
-      for (const [both, verbose, finalScore, loop, sourceOnly = false] of [
-        [false, false, 0],
-        [true, false, 1],
-        [true, false, 0],
-        [true, true, 0],
-        [true, false, 0, "--loop=1"],
-        [true, false, 0, "--loop"],
-        [true, false, 0, "--loop=2"],
-        [true, false, 0, "--loop=2", true],
-        [true, false, 0, "--loop", true]
-      ] as const) {
-        const longRun = sourceOnly && loop === "--loop"
-        const script = String.stripMargin(`
-        |const fs = require("node:fs")
-        |const prompt = fs.readFileSync(0, "utf8")
-        |if (prompt.includes("Fix only genuine deviations")) {
-        |  const edits = fs.existsSync("calls") ? fs.readFileSync("calls", "utf8").split("fix ").length - 1 : 0
-        |  fs.writeFileSync("file.ts", edits === ${longRun ? 5 : 1} ? "clean" : "after fix " + edits)
-        |  fs.appendFileSync("calls", "fix ")
-        |} else {
-        |  if (!prompt.includes("Refine ambiguous") || !prompt.includes("file.ts") || !prompt.includes("conformance")) process.exit(1)
-        |  fs.appendFileSync("calls", "refine ")
-        |  console.log(JSON.stringify([{ trait: "traits/example.md", assertion: "Avoid the literal bad.", reason: "Clarify literal matches." }]))
-        |}
-        `)
-        const config = yield* encodeConfig({
-          models: { decision: "openai/example" },
-          include: ["file.ts"],
-          agent: { command: process.execPath, args: ["-e", script], edit: [] }
-        })
-        const root = yield* TempRepo.make({
-          "traits.json": config,
-          "file.ts": "bad",
-          ".env": "OPENAI_API_KEY=test",
-          "traits/example.md": "---\nname: example\npurpose: Example\nassertion: Avoid bad.\n---\n"
-        })
-        yield* Evolution.Journal.enable.pipe(Effect.provide([TestDatabase.lockAt(root), TempRepo.layer(root)]))
-        const repeat = loop === "--loop" || loop === "--loop=2"
-        const scores = Match.value({ sourceOnly, both }).pipe(
-          Match.when({ sourceOnly: true }, () => [0, 0]),
-          Match.when({ both: true }, () => [0, 0.5, finalScore]),
-          Match.orElse(() => [0.5, finalScore])
-        )
-        if (longRun) scores.push(0, 0, 0, 0)
-        if (repeat) scores.push(1)
-        let requests = 0
-        const messages: Array<string> = []
-        const { tracer, attributes, spans } = TestTracer.make()
-        const result = yield* pipe(
-          [
-            ...(sourceOnly ? [] : ["--fix-uncertain"]),
-            ...(loop !== undefined ? [loop] : []),
-            ...(both ? ["--fix-deviations"] : []),
-            ...(verbose ? ["--verbose"] : []),
-            "--allowance",
-            "-1",
-            "--dotenv",
-            path.join(root, ".env")
-          ],
-          Command.runWith(check.pipe(Command.provide(project)), { version: "test" }),
-          Effect.provideService(Tracer.Tracer, tracer),
-          Effect.provide([
-            Registry.layer(() => {
-              const score = scores[requests++]!
-              return Response.json({
-                answers: [
-                  {
-                    type: "choice",
-                    name: "s0_t0",
-                    choice: score >= 0.5 ? "conforming" : "deviation",
-                    confidence: Math.max(score, 1 - score),
-                    probabilities: [
-                      { value: "conforming", probability: score },
-                      { value: "deviation", probability: 1 - score },
-                      { value: "not-applicable", probability: 0 }
-                    ]
-                  }
-                ],
-                usage: { input_tokens: 12, output_tokens: 3 }
-              })
+  const runRefinementCases = Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    for (const [both, verbose, finalScore, loop, sourceOnly = false] of [
+      [false, false, 0],
+      [true, false, 1],
+      [true, false, 0],
+      [true, true, 0],
+      [true, false, 0, "--loop=1"],
+      [true, false, 0, "--loop"],
+      [true, false, 0, "--loop=2"],
+      [true, false, 0, "--loop=2", true],
+      [true, false, 0, "--loop", true]
+    ] as const) {
+      const longRun = sourceOnly && loop === "--loop"
+      const script = String.stripMargin(`
+      |const fs = require("node:fs")
+      |const prompt = fs.readFileSync(0, "utf8")
+      |if (prompt.includes("Fix only genuine deviations")) {
+      |  const edits = fs.existsSync("calls") ? fs.readFileSync("calls", "utf8").split("fix ").length - 1 : 0
+      |  fs.writeFileSync("file.ts", edits === ${longRun ? 5 : 1} ? "clean" : "after fix " + edits)
+      |  fs.appendFileSync("calls", "fix ")
+      |} else {
+      |  if (!prompt.includes("Refine ambiguous") || !prompt.includes("file.ts") || !prompt.includes("conformance")) process.exit(1)
+      |  fs.appendFileSync("calls", "refine ")
+      |  console.log(JSON.stringify([{ trait: "traits/example.md", assertion: "Avoid the literal bad.", reason: "Clarify literal matches." }]))
+      |}
+      `)
+      const config = yield* encodeConfig({
+        models: { decision: "openai/example" },
+        include: ["file.ts"],
+        agent: { command: process.execPath, args: ["-e", script], edit: [] }
+      })
+      const root = yield* TempRepo.make({
+        "traits.json": config,
+        "file.ts": "bad",
+        ".env": "OPENAI_API_KEY=test",
+        "traits/example.md": "---\nname: example\npurpose: Example\nassertion: Avoid bad.\n---\n"
+      })
+      yield* Evolution.Journal.enable.pipe(Effect.provide([TestDatabase.lockAt(root), TempRepo.layer(root)]))
+      const repeat = loop === "--loop" || loop === "--loop=2"
+      const scores = Match.value({ sourceOnly, both }).pipe(
+        Match.when({ sourceOnly: true }, () => [0, 0]),
+        Match.when({ both: true }, () => [0, 0.5, finalScore]),
+        Match.orElse(() => [0.5, finalScore])
+      )
+      if (longRun) scores.push(0, 0, 0, 0)
+      if (repeat) scores.push(1)
+      let requests = 0
+      const messages: Array<string> = []
+      const { tracer, attributes, spans } = TestTracer.make()
+      const result = yield* pipe(
+        [
+          ...(sourceOnly ? [] : ["--fix-uncertain"]),
+          ...(loop !== undefined ? [loop] : []),
+          ...(both ? ["--fix-deviations"] : []),
+          ...(verbose ? ["--verbose"] : []),
+          "--allowance",
+          "-1",
+          "--dotenv",
+          path.join(root, ".env")
+        ],
+        Command.runWith(check.pipe(Command.provide(project)), { version: "test" }),
+        Effect.provideService(Tracer.Tracer, tracer),
+        Effect.provide([
+          Registry.layer(() => {
+            const score = scores[requests++]!
+            return Response.json({
+              answers: [
+                {
+                  type: "choice",
+                  name: "s0_t0",
+                  choice: score >= 0.5 ? "conforming" : "deviation",
+                  confidence: Math.max(score, 1 - score),
+                  probabilities: [
+                    { value: "conforming", probability: score },
+                    { value: "deviation", probability: 1 - score },
+                    { value: "not-applicable", probability: 0 }
+                  ]
+                }
+              ],
+              usage: { input_tokens: 12, output_tokens: 3 }
             })
-          ]),
-          Effect.provideService(Console.Console, {
-            ...console,
-            log: (line: string) => messages.push(line),
-            error: (line: string) => messages.push(line)
-          }),
-          Effect.provideService(Path.Path, { ...path, resolve: (...parts) => path.resolve(root, ...parts) }),
-          Effect.match({ onFailure: Runtime.getErrorExitCode, onSuccess: () => 0 })
+          })
+        ]),
+        Effect.provideService(Console.Console, {
+          ...console,
+          log: (line: string) => messages.push(line),
+          error: (line: string) => messages.push(line)
+        }),
+        Effect.provideService(Path.Path, { ...path, resolve: (...parts) => path.resolve(root, ...parts) }),
+        Effect.match({ onFailure: Runtime.getErrorExitCode, onSuccess: () => 0 })
+      )
+      if (loop === "--loop=1") assert.strictEqual(attributes("Cli.Check")?.get("traits.stop_reason"), "pass_limit")
+      if (longRun) {
+        const passes = Array.filter(spans, (span) => span.name === "Cli.Check.FixPass")
+        assert.deepEqual(
+          Array.map(passes, (span) => span.attributes.get("traits.fix.pass")),
+          [1, 2, 3, 4, 5, 6]
         )
-        if (loop === "--loop=1") assert.strictEqual(attributes("Cli.Check")?.get("traits.stop_reason"), "pass_limit")
-        if (longRun) {
-          const passes = Array.filter(spans, (span) => span.name === "Cli.Check.FixPass")
-          assert.deepEqual(
-            Array.map(passes, (span) => span.attributes.get("traits.fix.pass")),
-            [1, 2, 3, 4, 5, 6]
-          )
-          assert.isFalse(attributes("Cli.Check")?.has("traits.stop_reason"))
-          assert.strictEqual(attributes("Cli.Check")?.get("traits.deviations.after"), 0)
-        }
-        const transcript = Array.join(messages, "\n")
-        assert.strictEqual(result, repeat || finalScore === 1 ? 0 : 1, transcript)
-        assert.lengthOf(Array.filter(messages, String.includes(" + unknown agent costs")), 1)
-        assert.strictEqual(requests, scores.length)
-        const calls = yield* fs.readFileString(path.join(root, "calls"))
-        const source = yield* fs.readFileString(path.join(root, "file.ts"))
-        if (sourceOnly) {
-          assert.strictEqual(calls, String.repeat("fix ", longRun ? 6 : 2))
-          if (longRun) assert.include(transcript, "Fix pass 6…")
-          assert.strictEqual(source, "clean")
-          assert.include(transcript, "No deviations remain.")
-          continue
-        }
-        assert.include(transcript, "Trait refinement")
-        if (both) {
-          assert.include(transcript, "Source fixes")
-          assert.match(transcript, /Source fixes.*Fixed:.*Trait refinement/su)
-        }
-        assert.lengthOf(Array.filter(messages, String.includes("uncertain  traits/example.md")), verbose ? 1 : 0)
-        assert.lengthOf(
-          Array.filter(messages, String.includes("deviation  traits/example.md")),
-          (verbose ? 1 : 0) + (finalScore === 0 ? 1 : 0)
-        )
-        if (loop === "--loop=1") assert.include(transcript, "Fix pass limit reached (1)")
-        if (repeat) {
-          assert.include(transcript, `Fix pass 2${loop === "--loop" ? "" : " of 2"}…`)
-          assert.include(transcript, "No deviations remain.")
-          assert.notInclude(transcript, "Run traits check")
-        } else if (finalScore === 0) {
-          assert.include(transcript, "Refinement revealed 1 new deviation. Run traits check --fix-deviations")
-        } else {
-          assert.include(transcript, "No findings remain.")
-          assert.notInclude(transcript, "Run traits check")
-        }
-        assert.include(Array.join(messages, "\n"), "Uncertain findings resolved: 1")
-        const expected = Match.value({ repeat, both }).pipe(
-          Match.when({ repeat: true }, () => ({ calls: "fix refine fix ", source: "clean" })),
-          Match.when({ both: true }, () => ({ calls: "fix refine ", source: "after fix 0" })),
-          Match.orElse(() => ({ calls: "refine ", source: "bad" }))
-        )
-        assert.strictEqual(calls, expected.calls)
-        assert.strictEqual(source, expected.source)
-        const journal = yield* fs.readFileString(path.join(root, "traits.journal"))
-        assert.include(journal, "Clarify literal matches.")
+        assert.isFalse(attributes("Cli.Check")?.has("traits.stop_reason"))
+        assert.strictEqual(attributes("Cli.Check")?.get("traits.deviations.after"), 0)
       }
-    }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, CryptoDigest.layerWebCrypto, DefaultSegmenter.layer]))
+      const transcript = Array.join(messages, "\n")
+      assert.strictEqual(result, repeat || finalScore === 1 ? 0 : 1, transcript)
+      assert.lengthOf(Array.filter(messages, String.includes(" + unknown agent costs")), 1)
+      assert.strictEqual(requests, scores.length)
+      const calls = yield* fs.readFileString(path.join(root, "calls"))
+      const source = yield* fs.readFileString(path.join(root, "file.ts"))
+      if (sourceOnly) {
+        assert.strictEqual(calls, String.repeat("fix ", longRun ? 6 : 2))
+        if (longRun) assert.include(transcript, "Fix pass 6…")
+        assert.strictEqual(source, "clean")
+        assert.include(transcript, "No deviations remain.")
+        continue
+      }
+      assert.include(transcript, "Trait refinement")
+      if (both) {
+        assert.include(transcript, "Source fixes")
+        assert.match(transcript, /Source fixes.*Fixed:.*Trait refinement/su)
+      }
+      assert.lengthOf(Array.filter(messages, String.includes("uncertain  traits/example.md")), verbose ? 1 : 0)
+      assert.lengthOf(
+        Array.filter(messages, String.includes("deviation  traits/example.md")),
+        (verbose ? 1 : 0) + (finalScore === 0 ? 1 : 0)
+      )
+      if (loop === "--loop=1") assert.include(transcript, "Fix pass limit reached (1)")
+      if (repeat) {
+        assert.include(transcript, `Fix pass 2${loop === "--loop" ? "" : " of 2"}…`)
+        assert.include(transcript, "No deviations remain.")
+        assert.notInclude(transcript, "Run traits check")
+      } else if (finalScore === 0) {
+        assert.include(transcript, "Refinement revealed 1 new deviation. Run traits check --fix-deviations")
+      } else {
+        assert.include(transcript, "No findings remain.")
+        assert.notInclude(transcript, "Run traits check")
+      }
+      assert.include(Array.join(messages, "\n"), "Uncertain findings resolved: 1")
+      const expected = Match.value({ repeat, both }).pipe(
+        Match.when({ repeat: true }, () => ({ calls: "fix refine fix ", source: "clean" })),
+        Match.when({ both: true }, () => ({ calls: "fix refine ", source: "after fix 0" })),
+        Match.orElse(() => ({ calls: "refine ", source: "bad" }))
+      )
+      assert.strictEqual(calls, expected.calls)
+      assert.strictEqual(source, expected.source)
+      const journal = yield* fs.readFileString(path.join(root, "traits.journal"))
+      assert.include(journal, "Clarify literal matches.")
+    }
+  }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, CryptoDigest.layerWebCrypto, DefaultSegmenter.layer]))
 
-  it.effect("uses verified refinement results for the exit code and subsequent fix passes", runRefinementCases, 30_000)
+  it.effect(
+    "uses verified refinement results for the exit code and subsequent fix passes",
+    () => runRefinementCases,
+    30_000
+  )
 
   it.effect("rejects unrelated, duplicate and unreasoned revisions before writing traits", () =>
     Effect.gen(function* () {

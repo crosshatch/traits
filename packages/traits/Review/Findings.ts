@@ -1,4 +1,4 @@
-import { Array, Context, Effect, Layer, Struct } from "effect"
+import { Array, Context, Effect, Layer } from "effect"
 
 import type { PinnedAssessment } from "../Assessment/index.ts"
 import type * as Check from "../Check/index.ts"
@@ -43,11 +43,11 @@ export const layer = Layer.effect(
         if (snapshot === undefined || reasons.size === 0) return
         for (const id of reasons.keys()) current.delete(id)
         const findings = Array.map(snapshot.report.findings, (finding) => {
-          if (finding._tag !== "Deviation") return finding
-          const reason = reasons.get(finding.id)
+          const { verdict } = finding
+          if (verdict._tag !== "Deviation") return finding
+          const reason = reasons.get(verdict.metadata.id)
           if (reason === undefined) return finding
-          const segment = Struct.omit(finding, ["_tag", "id", "dismissible"])
-          return Report.Finding.Finding.cases.Dismissed.make({ ...segment, reason })
+          return { ...finding, verdict: Report.Finding.FindingVerdict.cases.Dismissed.make({ reason }) }
         })
         snapshot = { ...snapshot, report: { ...snapshot.report, findings } }
       }

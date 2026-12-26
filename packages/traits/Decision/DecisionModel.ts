@@ -1,7 +1,7 @@
 import { Effect, Layer } from "effect"
 import { DecisionModel } from "effect/ai"
 
-import { deferredClient, type ModelReference, ProviderClient, type ProviderLayers } from "../Provider/index.ts"
+import { DeferredClient, type ModelReference, ProviderClient, type ProviderLayers } from "../Provider/index.ts"
 
 const layers = {
   openai: Effect.fn("DecisionModel.openai")(function* (model: string) {
@@ -36,7 +36,7 @@ export const layer = ({ provider, model }: ModelReference) =>
     DecisionModel.DecisionModel,
     Effect.gen(function* () {
       const load = yield* layers[provider](model)
-      const client = yield* deferredClient(DecisionModel.DecisionModel, load)
+      const client = yield* DeferredClient.make(DecisionModel.DecisionModel, load)
       return DecisionModel.DecisionModel.of({
         [DecisionModel.TypeId]: DecisionModel.TypeId,
         decide: (definition, options) => Effect.flatMap(client, (model) => model.decide(definition, options)),

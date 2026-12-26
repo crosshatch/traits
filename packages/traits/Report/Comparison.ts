@@ -2,8 +2,8 @@ import { Array } from "effect"
 
 import { PositionRange, type WorkspacePath } from "../schema/index.ts"
 import * as Format from "../util/Format.ts"
-import type { FindingId } from "./Deviation.ts"
-import { Finding } from "./Finding.ts"
+import type { Deviation, FindingId } from "./Deviation.ts"
+import { deviations, type Finding } from "./Finding.ts"
 import type { Report } from "./Report.ts"
 
 export interface Comparison {
@@ -18,7 +18,8 @@ export interface Comparison {
 
 // Workspace paths exclude NUL, so even paths containing colons remain distinct.
 const pair = (path: WorkspacePath, trait: WorkspacePath) => `${path}\0${trait}`
-const findingKey = ({ path, trait, location }: Finding) => `${pair(path, trait)}\0${PositionRange.key(location) ?? ""}`
+const findingKey = (path: WorkspacePath, { trait, location }: Deviation | Finding) =>
+  `${pair(path, trait)}\0${PositionRange.key(location) ?? ""}`
 
 /** Count dismissals accepted in this review by ID. Otherwise match by path, trait and exact range. */
 export const make = ({
@@ -30,13 +31,13 @@ export const make = ({
   readonly after: Report | undefined
   readonly acceptedIds?: ReadonlySet<FindingId> | undefined
 }): Comparison => {
-  const previous = Array.filter(before.findings, Finding.guards.Deviation)
-  const current = Array.filter(after?.findings ?? [], Finding.guards.Deviation)
-  const remainingKeys = new Set(Array.map(current, findingKey))
+  const previous = deviations(before)
+  const current = deviations(after)
+  const remainingKeys = new Set(Array.map(current, ({ path, deviation }) => findingKey(path, deviation)))
   const accepted = new Set<string>()
   if (acceptedIds === undefined) {
     for (const finding of after?.findings ?? []) {
-      if (finding._tag === "Dismissed") accepted.add(findingKey(finding))
+      if (finding.verdict._tag === "Dismissed") accepted.add(findingKey(finding.path, finding))
     }
   }
   const incomplete = after?.incomplete ?? []
@@ -44,11 +45,11 @@ export const make = ({
   let dismissed = 0
   let remaining = 0
   let unverified = 0
-  for (const finding of previous) {
-    const key = findingKey(finding)
-    if (acceptedIds === undefined ? accepted.has(key) : acceptedIds.has(finding.id)) dismissed++
+  for (const { path, deviation } of previous) {
+    const key = findingKey(path, deviation)
+    if (acceptedIds === undefined ? accepted.has(key) : acceptedIds.has(deviation.metadata.id)) dismissed++
     else if (remainingKeys.has(key)) remaining++
-    else if (unfinished.has(pair(finding.path, finding.trait))) unverified++
+    else if (unfinished.has(pair(path, deviation.trait))) unverified++
   }
   return {
     reported: previous.length,

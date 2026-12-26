@@ -5,11 +5,10 @@ import * as Database from "../Database/index.ts"
 import type { FilePin, ResolvedFile } from "../Input/index.ts"
 import type { ModelReference } from "../Provider/index.ts"
 import type { Threshold } from "../schema/index.ts"
-import { T } from "../Tables/index.ts"
+import { SegmentRow, T } from "../Tables/index.ts"
 import type { Trait } from "../Trait/index.ts"
 import { type Assessment, isDismissalValid } from "./Assessment.ts"
 import type { SegmentAssessment } from "./SegmentAssessment.ts"
-import * as SegmentRow from "./SegmentRow.ts"
 
 interface AssessmentTarget {
   readonly model: ModelReference

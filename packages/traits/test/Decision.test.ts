@@ -128,15 +128,15 @@ describe("decision spend", () => {
   it.effect("distinguishes a free request from an unpriced request", () =>
     Effect.gen(function* () {
       const usage = DecisionModel.DecisionUsage.make({ inputTokens: 12, outputTokens: 3 })
-      const free = yield* DecisionSpend.fromResponse({ outcomes: {}, usage, metadata: { openrouter: { cost: 0 } } })
-      const paid = yield* DecisionSpend.fromResponse({
+      const free = yield* DecisionSpend.make({ outcomes: {}, usage, metadata: { openrouter: { cost: 0 } } })
+      const paid = yield* DecisionSpend.make({
         outcomes: {},
         usage,
         metadata: { openrouter: { cost: 0.003123456 } }
       })
       assert.strictEqual(paid.cost, 0.003123456)
       assert.strictEqual(paid.unpricedRequests, 0)
-      const missing = yield* DecisionSpend.fromResponse({ outcomes: {}, usage, metadata: {} })
+      const missing = yield* DecisionSpend.make({ outcomes: {}, usage, metadata: {} })
       assert.deepEqual(free, {
         requests: 1,
         tokens: { input: TokenCount.make(12), output: TokenCount.make(3) },
@@ -144,7 +144,7 @@ describe("decision spend", () => {
         unpricedRequests: 0
       })
       assert.deepEqual(missing, { ...free, unpricedRequests: 1 })
-      const unpriced = yield* DecisionSpend.fromResponse({
+      const unpriced = yield* DecisionSpend.make({
         outcomes: {},
         usage: DecisionModel.DecisionUsage.make({ inputTokens: -1 }),
         metadata: {}

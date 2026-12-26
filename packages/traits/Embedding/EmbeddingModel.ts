@@ -1,7 +1,7 @@
 import { Array, Effect, Layer } from "effect"
 import { EmbeddingModel } from "effect/ai"
 
-import { deferredClient, type ModelReference, ProviderClient, type ProviderLayers } from "../Provider/index.ts"
+import { DeferredClient, type ModelReference, ProviderClient, type ProviderLayers } from "../Provider/index.ts"
 
 const compatible = Effect.fnUntraced(function* (
   client: (typeof ProviderClient)[ProviderClient.CompatibleClientName],
@@ -38,7 +38,7 @@ export const layer = ({ provider, model }: ModelReference) =>
     EmbeddingModel.EmbeddingModel,
     Effect.gen(function* () {
       const load = yield* layers[provider](model)
-      const client = yield* deferredClient(EmbeddingModel.EmbeddingModel, load)
+      const client = yield* DeferredClient.make(EmbeddingModel.EmbeddingModel, load)
       return yield* EmbeddingModel.make({
         embedMany: ({ inputs }) =>
           Effect.flatMap(client, (model) => model.embedMany(inputs)).pipe(

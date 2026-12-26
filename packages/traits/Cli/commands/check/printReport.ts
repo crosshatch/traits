@@ -13,16 +13,15 @@ export const printReport = Effect.fnUntraced(function* (report: Report.Report | 
   const verbose = yield* Verbose
   const display = yield* Display.stdout
   const rows: Array<FindingsTable.Row<FindingStatus.FindingStatus>> = []
-  for (const finding of report.findings) {
-    const { path, trait, location, scores, threshold } = finding
-    if (finding._tag === "Uncertain") continue
-    if (!verbose && finding._tag !== "Dismissed" && finding._tag !== "Deviation") continue
+  for (const { path, trait, location, scores, threshold, verdict } of report.findings) {
+    if (verdict._tag === "Uncertain") continue
+    if (!verbose && verdict._tag !== "Dismissed" && verdict._tag !== "Deviation") continue
     const details: Array<string> = []
     if (verbose) {
       details.push(`${Report.renderScores(scores)}, threshold [${threshold[0]}, ${threshold[1]})`)
-      if (finding._tag === "Dismissed") details.push(`Reason: ${finding.reason}`)
+      if (verdict._tag === "Dismissed") details.push(`Reason: ${verdict.reason}`)
     }
-    rows.push({ status: finding._tag, row: { path, trait, location }, details })
+    rows.push({ status: verdict._tag, row: { path, trait, location }, details })
   }
   for (const { path, check } of report.incomplete) {
     rows.push({

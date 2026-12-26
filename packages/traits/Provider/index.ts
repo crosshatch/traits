@@ -1,6 +1,6 @@
 export * from "./ProviderError.ts"
 export * as Credentials from "./Credentials.ts"
-export * from "./deferredClient.ts"
+export * as DeferredClient from "./DeferredClient.ts"
 export * from "./ModelProvider.ts"
 export * from "./ModelReference.ts"
 export * from "./ModelRole.ts"

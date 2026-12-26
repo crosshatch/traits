@@ -61,7 +61,7 @@ const send = Effect.fn("Batches.send")(
     const response = yield* model.decideSettled(Decision.make({ input: options.input, decisions: options.decisions }), {
       input: options.value
     })
-    const spend = yield* DecisionSpend.fromResponse(response).pipe(
+    const spend = yield* DecisionSpend.make(response).pipe(
       Effect.mapError((issue) =>
         DecisionSpendError.make({ description: pipe(issue, SchemaIssue.makeFormatterDefault()) })
       )

@@ -1,4 +1,4 @@
-import { Context, Data, Effect, Layer, Option, Ref, Schema as S, Semaphore, pipe } from "effect"
+import { Context, Data, Effect, Layer, Option, Ref, Schema as S, Semaphore, pipe, type Types } from "effect"
 import { McpSchema } from "effect/ai"
 import { SecureRandom } from "effect/crypto"
 
@@ -59,7 +59,7 @@ export interface PromptContext {
 /** A prompt handed to the client, bound to the context it was asked in. */
 export interface OpenPrompt {
   readonly context: PromptContext
-  readonly request: typeof AllowanceOutcome.cases.InputRequired.Type
+  readonly request: Types.ExtractTag<AllowanceOutcome, "InputRequired">
 }
 
 /** The prompting state of one server session. Explicit declines are shared across worktrees through the allowance store instead. */

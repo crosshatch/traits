@@ -1,4 +1,4 @@
-import { Schema as S, Struct } from "effect"
+import { Schema as S } from "effect"
 
 import { PositionRange, Probability, Threshold, WorkspacePath } from "../schema/index.ts"
 
@@ -14,13 +14,12 @@ export const DeviationMetadata = S.Struct({
 
 /** One place where a trait's assertion does not hold. */
 export type Deviation = typeof Deviation.Type
-export const Deviation = DeviationMetadata.mapFields(
-  Struct.assign({
-    trait: WorkspacePath,
-    /** Omitted when the deviation applies to the whole file. */
-    location: PositionRange.PositionRange.pipe(S.optionalKey),
-    /** The model's probability that the assertion holds. The closer to the threshold, the less certain the finding. */
-    conformance: Probability,
-    threshold: Threshold.Threshold
-  })
-)
+export const Deviation = S.Struct({
+  metadata: DeviationMetadata,
+  trait: WorkspacePath,
+  /** Omitted when the deviation applies to the whole file. */
+  location: PositionRange.PositionRange.pipe(S.optionalKey),
+  /** The model's probability that the assertion holds. The closer to the threshold, the less certain the finding. */
+  conformance: Probability,
+  threshold: Threshold.Threshold
+})

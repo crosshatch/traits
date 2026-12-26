@@ -34,9 +34,9 @@ export const uncertain = (report: Report): Readonly<Record<WorkspacePath, Uncert
     WorkspacePath,
     { readonly range: Threshold.Threshold; readonly segments: Array.NonEmptyArray<UncertainSegment> }
   >()
-  for (const finding of report.findings) {
-    if (finding._tag !== "Uncertain") continue
-    const { trait, threshold, _tag, ...entry } = finding
+  for (const { scores, path, trait, location, threshold, verdict } of report.findings) {
+    if (verdict._tag !== "Uncertain") continue
+    const entry = { scores, path, ...(location && { location }), reason: verdict.reason }
     const group = groups.get(trait)
     if (group !== undefined) group.segments.push(entry)
     else groups.set(trait, { range: threshold, segments: [entry] })

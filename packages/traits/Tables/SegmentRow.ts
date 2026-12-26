@@ -1,7 +1,7 @@
 import { Schema as S } from "effect"
 
-import type { T } from "../Tables/index.ts"
-import { scoresFromProbabilities, SegmentAssessment } from "./SegmentAssessment.ts"
+import { scoresFromProbabilities, SegmentAssessment } from "../Assessment/SegmentAssessment.ts"
+import type * as T from "./T.ts"
 
 export const toAssessment = ({
   startLine,

@@ -4,11 +4,15 @@ import { Assessment, IncompleteAssessmentReason } from "../../Assessment/index.t
 import type { Trait } from "../../Trait/index.ts"
 import type { SegmentResult } from "./SegmentResult.ts"
 
+/** What ruled a file out of a trait's check: its path or content patterns, or this version's place in the baseline. */
+export type ExclusionCause = typeof ExclusionCause.Type
+export const ExclusionCause = S.Literals(["path", "content", "baseline"])
+
 /** The outcome of checking one trait against one file. */
 export type TraitResult = typeof TraitResult.Type
 export const TraitResult = S.TaggedUnion({
   /** The trait's path or content patterns rule the file out, or this version of the file is in the baseline. Either counts as a pass. */
-  Excluded: { by: S.Literals(["path", "content", "baseline"]) },
+  Excluded: { by: ExclusionCause },
   /** Every segment was assessed. */
   Assessed: { assessment: Assessment },
   /** The assessment could not finish. Segments assessed before it stopped keep their findings. */
