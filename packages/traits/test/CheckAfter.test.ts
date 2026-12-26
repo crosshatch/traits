@@ -70,14 +70,16 @@ const assessed = {
 }
 const snapshot = pipe(
   {
-    model: "openai/example",
-    threshold: Threshold.standard,
-    traits: [
-      {
-        pin: { path: "traits/different-filename.md", digest },
-        content: { name: "example", purpose: "Explain why.", assertion: "Check this." }
-      }
-    ],
+    context: {
+      model: "openai/example",
+      threshold: Threshold.standard,
+      traits: [
+        {
+          pin: { path: "traits/different-filename.md", digest },
+          content: { name: "example", purpose: "Explain why.", assertion: "Check this." }
+        }
+      ]
+    },
     files: { "file.ts": assessed, "a.ts": assessed, "b.ts": assessed }
   },
   S.decodeUnknownEffect(Check.CheckResult)
@@ -256,10 +258,13 @@ describe("check --review", () => {
       const before = yield* snapshot
       const dynamic = {
         ...before,
-        traits: Array.map(before.traits, (resolved) => ({
-          ...resolved,
-          content: { ...resolved.content, prelude: "Find callers." }
-        }))
+        context: {
+          ...before.context,
+          traits: Array.map(before.context.traits, (resolved) => ({
+            ...resolved,
+            content: { ...resolved.content, prelude: "Find callers." }
+          }))
+        }
       }
       const source = yield* Report.make(dynamic).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(source)
@@ -271,9 +276,7 @@ describe("check --review", () => {
       assert.strictEqual(skipped.report, source)
       const mixed = yield* pipe(
         {
-          model: "openai/example",
-          threshold: Threshold.standard,
-          traits: before.traits,
+          context: { model: "openai/example", threshold: Threshold.standard, traits: before.context.traits },
           files: {
             "a.ts": {
               digest,

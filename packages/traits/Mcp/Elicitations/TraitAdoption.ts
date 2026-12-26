@@ -104,6 +104,8 @@ const describe = Effect.fn("TraitAdoption.describe")(function* (
   )
 })
 
+const proposalKey = (index: number) => `proposal${index + 1}`
+
 const proposalTitle = ({ change, proposed }: Evolution.PlacedChange) => {
   const { before, after } = parts(change)
   const [first] = after
@@ -211,13 +213,8 @@ export const propose = Effect.fn("TraitAdoption.propose")(function* (proposals: 
   if (Array.isArrayNonEmpty(inTension)) return reconcile(inTension)
   const asked = yield* Effect.forEach(
     proposals,
-    Effect.fnUntraced(function* (proposal, index) {
-      return {
-        proposal,
-        key: `proposal${index + 1}`,
-        question: yield* question(proposal),
-        choices: choices(proposal)
-      }
+    Effect.fnUntraced(function* (proposal) {
+      return { proposal, question: yield* question(proposal), choices: choices(proposal) }
     }),
     { concurrency: 1 }
   )
@@ -227,18 +224,20 @@ export const propose = Effect.fn("TraitAdoption.propose")(function* (proposals: 
       "\n\n---\n\n"
     ),
     schema: S.Struct(
-      Record.fromIterableWith(asked, ({ proposal: { original, alternatives = [] }, key, choices }) => {
-        const title = proposalTitle(original.placed)
-        return [
-          key,
-          alternatives.length > 0
-            ? S.Literals([skip.label, ...Array.map(choices, ({ label }) => label)]).annotate({
-                title,
-                default: skip.label
-              })
-            : S.Boolean.annotate({ title: `Adopt ${title}`, default: false })
-        ]
-      })
+      Record.fromEntries(
+        Array.map(asked, ({ proposal: { original, alternatives = [] }, choices }, index) => {
+          const title = proposalTitle(original.placed)
+          return [
+            proposalKey(index),
+            alternatives.length > 0
+              ? S.Literals([skip.label, ...Array.map(choices, ({ label }) => label)]).annotate({
+                  title,
+                  default: skip.label
+                })
+              : S.Boolean.annotate({ title: `Adopt ${title}`, default: false })
+          ] as const
+        })
+      )
     ),
     instructions: `Ask about every proposal, each as its own question, together in one dialog when your UI accepts several questions. Offer exactly each proposal's listed options by label, and follow the chosen option's next. Once all are answered, ${save}`
   }).pipe(Effect.catchTags({ ElicitationDeclined: () => Effect.undefined }))
@@ -259,8 +258,8 @@ export const propose = Effect.fn("TraitAdoption.propose")(function* (proposals: 
     })
   const adoptions =
     result.action === "accept"
-      ? Array.flatMap(asked, ({ key, choices }) => {
-          const answer = result.content[key]
+      ? Array.flatMap(asked, ({ choices }, index) => {
+          const answer = result.content[proposalKey(index)]
           const label = answer === true ? adopt : answer
           return Array.flatMap(choices, (choice) => (choice.label === label ? [choice.adoption] : []))
         })

@@ -1,4 +1,4 @@
-import { Array, Record, Schema as S, Struct } from "effect"
+import { Array, Record, Schema as S } from "effect"
 
 import { type Dismissal, isDismissalValid, type PinnedAssessment } from "../../Assessment/index.ts"
 import { ModelReferenceFromString } from "../../Provider/index.ts"
@@ -20,15 +20,14 @@ export const IncompleteComparisons = S.Struct({ unanswered: S.Int.check(S.isGrea
 
 /** Each selected file's outcomes, including path exclusions for files that were never read. */
 export type CheckResult = typeof CheckResult.Type
-export const CheckResult = CheckContext.mapFields(
-  Struct.assign({
-    /** Keyed by workspace-relative input path. */
-    files: S.Record(WorkspacePath, FileResult),
-    incompleteComparisons: IncompleteComparisons.pipe(S.optionalKey),
-    contradictions: S.NonEmptyArray(Tension).pipe(S.optionalKey)
-  })
-).check(
-  S.makeFilter(({ threshold, files, traits }) => {
+export const CheckResult = S.Struct({
+  context: CheckContext,
+  /** Keyed by workspace-relative input path. */
+  files: S.Record(WorkspacePath, FileResult),
+  incompleteComparisons: IncompleteComparisons.pipe(S.optionalKey),
+  contradictions: S.NonEmptyArray(Tension).pipe(S.optionalKey)
+}).check(
+  S.makeFilter(({ context: { threshold, traits }, files }) => {
     const paths = new Set(Array.map(traits, ({ pin }) => pin.path))
     for (const file of Record.values(files)) {
       for (const [path, outcome] of Record.toEntries(file.traits)) {
@@ -50,7 +49,7 @@ export const hasUnfunded = ({ files }: CheckResult) =>
 
 /** Only completed assessments with stable evidence can be dismissed. */
 export const dismissible = (checkResult: CheckResult) => {
-  const versions = new Map(Array.map(checkResult.traits, (resolved) => [resolved.pin.path, resolved] as const))
+  const versions = new Map(Array.map(checkResult.context.traits, (resolved) => [resolved.pin.path, resolved] as const))
   return (path: WorkspacePath, traitPath: WorkspacePath) => {
     const source = checkResult.files[path]
     const resolved = versions.get(traitPath)

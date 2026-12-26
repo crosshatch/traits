@@ -90,9 +90,7 @@ describe("reporting", () => {
       const assessed = { _tag: "Assessed", assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] } } as const
       const run = yield* pipe(
         {
-          model: "openai/example",
-          threshold: Threshold.standard,
-          traits,
+          context: { model: "openai/example", threshold: Threshold.standard, traits },
           files: { "file.ts": { digest, traits: { "traits/example.md": assessed, "traits/other.md": assessed } } }
         },
         S.decodeEffect(Check.CheckResult)
@@ -114,9 +112,11 @@ describe("reporting", () => {
     Effect.gen(function* () {
       const run = yield* pipe(
         {
-          model: "openai/example",
-          threshold: Threshold.standard,
-          traits: [example, other],
+          context: {
+            model: "openai/example",
+            threshold: Threshold.standard,
+            traits: [example, other]
+          },
           files: {
             "file.ts": {
               digest,
@@ -181,9 +181,11 @@ describe("reporting", () => {
       const decode = (third: unknown) =>
         pipe(
           {
-            model: "openai/example",
-            threshold: Threshold.standard,
-            traits: [example, other, { pin: { path: "traits/third.md", digest }, content: other.content }],
+            context: {
+              model: "openai/example",
+              threshold: Threshold.standard,
+              traits: [example, other, { pin: { path: "traits/third.md", digest }, content: other.content }]
+            },
             files: {
               "file.ts": {
                 digest,
@@ -299,9 +301,11 @@ describe("reporting", () => {
     Effect.gen(function* () {
       const run = yield* pipe(
         {
-          model: "openai/example",
-          threshold: Threshold.standard,
-          traits: [{ ...example, content: { ...example.content, subject: "Callbacks" } }],
+          context: {
+            model: "openai/example",
+            threshold: Threshold.standard,
+            traits: [{ ...example, content: { ...example.content, subject: "Callbacks" } }]
+          },
           files: {
             "first.ts": {
               digest,
@@ -368,9 +372,11 @@ describe("reporting", () => {
       assert.deepEqual(Report.settled(groups, run), { resolved: 0, suspicions: 0, unverified: 0 })
       const later = yield* pipe(
         {
-          model: "openai/example",
-          threshold: Threshold.standard,
-          traits: [example],
+          context: {
+            model: "openai/example",
+            threshold: Threshold.standard,
+            traits: [example]
+          },
           files: {
             "first.ts": {
               digest,
@@ -405,9 +411,11 @@ describe("reporting", () => {
     Effect.gen(function* () {
       const run = yield* pipe(
         {
-          model: "openai/example",
-          threshold: Threshold.standard,
-          traits: [{ ...example, content: { ...example.content, subject: "Callbacks" } }, other],
+          context: {
+            model: "openai/example",
+            threshold: Threshold.standard,
+            traits: [{ ...example, content: { ...example.content, subject: "Callbacks" } }, other]
+          },
           files: {
             "clean.ts": {
               digest,
@@ -439,9 +447,11 @@ describe("reporting", () => {
     Effect.gen(function* () {
       const run = yield* pipe(
         {
-          model: "openai/example",
-          threshold: Threshold.standard,
-          traits: [{ ...example, content: { ...example.content, subject: "Callbacks" } }, other],
+          context: {
+            model: "openai/example",
+            threshold: Threshold.standard,
+            traits: [{ ...example, content: { ...example.content, subject: "Callbacks" } }, other]
+          },
           files: {
             "clean.ts": { digest, traits: { "traits/example.md": excluded, "traits/other.md": excluded } },
             "example.ts": {
@@ -539,9 +549,11 @@ describe("reporting", () => {
       const reason = IncompleteAssessmentReason.IncompleteAssessmentReason.cases.AllowanceExhausted.make({})
       const run = yield* pipe(
         {
-          model: "openai/example",
-          threshold: Threshold.standard,
-          traits: [example, other],
+          context: {
+            model: "openai/example",
+            threshold: Threshold.standard,
+            traits: [example, other]
+          },
           files: {
             "a.ts": {
               digest,

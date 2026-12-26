@@ -119,7 +119,10 @@ export const layer = toolkit.toLayer(
           const uncertain = Report.uncertain(full)
           const review = Report.forReview(full)
           const guidance = verbose
-            ? Record.fromIterableWith(checkResult.traits, ({ pin, content }) => [pin.path, TraitGuidance.make(content)])
+            ? Record.fromIterableWith(checkResult.context.traits, ({ pin, content }) => [
+                pin.path,
+                TraitGuidance.make(content)
+              ])
             : review.guidance
           return {
             ...warnings,

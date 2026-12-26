@@ -212,9 +212,7 @@ export const check = Effect.gen(function* () {
     return yield* rejected.value
   }
   return {
-    model,
-    threshold: config.threshold,
-    traits,
+    context: { model, threshold: config.threshold, traits },
     files: Record.fromEntries(files),
     ...(counts.unanswered > 0 && {
       incompleteComparisons: { unanswered: counts.unanswered }

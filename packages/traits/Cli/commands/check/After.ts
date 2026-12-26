@@ -74,7 +74,7 @@ export const run = Effect.fn("Cli.Check.after")(function* ({
           )
         )
       : before
-  const accepted = yield* Review.Dismissal.accept({ model: before.model, proposals, current })
+  const accepted = yield* Review.Dismissal.accept({ model: before.context.model, proposals, current })
   const checkResult = Check.withDismissals(
     current,
     Array.map(accepted, (item) => item.dismissal)

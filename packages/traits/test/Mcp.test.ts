@@ -785,7 +785,15 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("returns the related traits for drafting, then proposes the client's change without rescreening", () =>
     Effect.gen(function* () {
       let requests = 0
-      const choice = (name: string, chosen: string, values: Record<string, number>) => ({
+      const choice = ({
+        name,
+        chosen,
+        values
+      }: {
+        readonly name: string
+        readonly chosen: string
+        readonly values: Record<string, number>
+      }) => ({
         name,
         type: "choice",
         choice: chosen,
@@ -793,11 +801,23 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         probabilities: Array.map(Record.toEntries(values), ([value, probability]) => ({ value, probability }))
       })
       const screened = (probability: number) =>
-        choice("convention", probability > 0.5 ? "derive" : "skip", { derive: probability, skip: 1 - probability })
+        choice({
+          name: "convention",
+          chosen: probability > 0.5 ? "derive" : "skip",
+          values: { derive: probability, skip: 1 - probability }
+        })
       const answers = [
         screened(0.65),
-        choice("t0", "refines", { covered: 0.1, contradicts: 0.1, refines: 0.7, unrelated: 0.1 }),
-        choice("c0", "contradiction", { duplicate: 0, contradiction: 0.9, overlap: 0, distinct: 0.1 }),
+        choice({
+          name: "t0",
+          chosen: "refines",
+          values: { covered: 0.1, contradicts: 0.1, refines: 0.7, unrelated: 0.1 }
+        }),
+        choice({
+          name: "c0",
+          chosen: "contradiction",
+          values: { duplicate: 0, contradiction: 0.9, overlap: 0, distinct: 0.1 }
+        }),
         screened(0.649),
         screened(0.1)
       ]
@@ -2110,14 +2130,16 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const digest = String.repeat("a", 64)
       const checkResult = yield* pipe(
         {
-          model: "openai/example",
-          threshold: [0.45, 0.55],
-          traits: [
-            {
-              pin: { path: "traits/example.md", digest },
-              content: { name: "example", purpose: "Example", assertion: "Check.", prelude: "Read first." }
-            }
-          ],
+          context: {
+            model: "openai/example",
+            threshold: [0.45, 0.55],
+            traits: [
+              {
+                pin: { path: "traits/example.md", digest },
+                content: { name: "example", purpose: "Example", assertion: "Check.", prelude: "Read first." }
+              }
+            ]
+          },
           files: {
             "a.ts": {
               digest,

@@ -70,7 +70,7 @@ export const settled = (groups: Readonly<Record<WorkspacePath, Uncertain>>, chec
           unverified++
           continue
         }
-        const outcome = verdict(checkResult.threshold, segment)
+        const outcome = verdict(checkResult.context.threshold, segment)
         if (outcome._tag === "Uncertain") continue
         resolved++
         if (outcome._tag === "Suspicion") suspicions++

@@ -31,14 +31,16 @@ const findings = Effect.fnUntraced(function* (count: number) {
   }
   const checkResult = yield* pipe(
     {
-      model: "openai/example",
-      threshold: [0.45, 0.55],
-      traits: [
-        {
-          pin: { path: "traits/example.md", digest },
-          content: { name: "example", purpose: "Example", assertion: "Check." }
-        }
-      ],
+      context: {
+        model: "openai/example",
+        threshold: [0.45, 0.55],
+        traits: [
+          {
+            pin: { path: "traits/example.md", digest },
+            content: { name: "example", purpose: "Example", assertion: "Check." }
+          }
+        ]
+      },
       files: { "file.ts": file, "another.ts": file }
     },
     S.decodeUnknownEffect(Check.CheckResult)

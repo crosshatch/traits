@@ -80,14 +80,16 @@ describe("check results", () => {
       assert.isFalse(
         pipe(
           {
-            model: "openai/example",
-            threshold: Threshold.standard,
-            traits: [
-              {
-                pin: { path: "traits/example.md", digest },
-                content: { name: "example", purpose: "Example" }
-              }
-            ],
+            context: {
+              model: "openai/example",
+              threshold: Threshold.standard,
+              traits: [
+                {
+                  pin: { path: "traits/example.md", digest },
+                  content: { name: "example", purpose: "Example" }
+                }
+              ]
+            },
             files: { [path]: { digest, traits: { "traits/example.md": excluded } } }
           },
           accepts(Check.CheckResult)
@@ -115,20 +117,25 @@ describe("check results", () => {
       content: { name: "same", purpose: "Example" }
     })
     const valid = accepts(Check.CheckResult)
-    const run = { model: "openai/example", threshold: Threshold.standard, files: {} }
-    assert.isTrue(valid({ ...run, traits: [source("traits/a.md")] }))
-    assert.isTrue(valid({ ...run, traits: [source("traits/a.md"), source("traits/b.md")] }))
+    const run = (...paths: Array<string>) => ({
+      context: { model: "openai/example", threshold: Threshold.standard, traits: Array.map(paths, source) },
+      files: {}
+    })
+    assert.isTrue(valid(run("traits/a.md")))
+    assert.isTrue(valid(run("traits/a.md", "traits/b.md")))
   })
 
   it("rejects unknown and duplicate trait paths even when the names are distinct", () => {
     const file = { path: "traits/shared.md", digest }
     const source = (name: string) => ({ pin: file, content: { name, purpose: "Example" } })
     const valid = accepts(Check.CheckResult)
-    const run = { model: "openai/example", threshold: Threshold.standard, traits: [source("example")] }
+    const context = { model: "openai/example", threshold: Threshold.standard, traits: [source("example")] }
     const files = (key: string) => ({ "file.ts": { digest, traits: { [key]: { _tag: "Excluded", by: "content" } } } })
-    assert.isTrue(valid({ ...run, files: files(file.path) }))
-    assert.isFalse(valid({ ...run, files: files("example") }))
-    assert.isFalse(valid({ ...run, files: files(file.path), traits: [source("example"), source("other")] }))
+    assert.isTrue(valid({ context, files: files(file.path) }))
+    assert.isFalse(valid({ context, files: files("example") }))
+    assert.isFalse(
+      valid({ context: { ...context, traits: [source("example"), source("other")] }, files: files(file.path) })
+    )
   })
 
   it("gives every trait and file pair exactly one tagged outcome", () => {
@@ -152,18 +159,16 @@ describe("check results", () => {
       { _tag: "Assessed", assessment },
       { _tag: "Incomplete", reason: { _tag: "AllowanceExhausted" }, partial: assessment }
     ]) {
-      const run = {
-        model: "openai/example",
-        traits: [
-          {
-            pin: { path: "traits/example.md", digest },
-            content: { name: "example", purpose: "Example" }
-          }
-        ],
+      const run = (threshold: readonly [number, number]) => ({
+        context: {
+          model: "openai/example",
+          threshold,
+          traits: [{ pin: { path: "traits/example.md", digest }, content: { name: "example", purpose: "Example" } }]
+        },
         files: { "file.ts": { digest, traits: { "traits/example.md": example } } }
-      }
-      assert.isTrue(valid({ ...run, threshold: [0.6, 0.7] }))
-      assert.isFalse(valid({ ...run, threshold: Threshold.standard }))
+      })
+      assert.isTrue(valid(run([0.6, 0.7])))
+      assert.isFalse(valid(run(Threshold.standard)))
     }
   })
 
@@ -511,7 +516,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
           Effect.provide(state)
         )
       const first = yield* runCheck({ allowance: Money.Usd.make(1), answer: unavailable })
-      assert.deepEqual<unknown>(first.traits, [resolved, advisory])
+      assert.deepEqual<unknown>(first.context.traits, [resolved, advisory])
       assert.deepEqual<unknown>(first.files["a.ts"]?.traits, {
         "traits/example.md": Check.TraitResult.cases.Incomplete.make({
           reason: Assessment.IncompleteAssessmentReason.IncompleteAssessmentReason.cases.UnknownError.make({})
@@ -600,7 +605,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       for (const decision of ["openai/other", "openrouter/example"] as const) {
         const settings = yield* pipe({ models: { decision } }, S.decodeEffect(TraitsConfig.TraitsConfig))
         const changed = yield* runCheck({ allowance: Money.Usd.make(1), answer: unavailable, settings })
-        assert.notDeepEqual(changed.model, assessed.model)
+        assert.notDeepEqual(changed.context.model, assessed.context.model)
         assert.strictEqual(changed.files["a.ts"]?.traits["traits/example.md"]?._tag, "Incomplete")
       }
       const revised = yield* pipe([0.7, 0.8] as const, S.decodeEffect(Threshold.Threshold))
@@ -614,11 +619,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       })
       const refreshed = yield* saved
       assert.deepEqual<unknown>(refreshed, snapshot)
-      assert.deepEqual(rescored.threshold, revised)
+      assert.deepEqual(rescored.context.threshold, revised)
       assert.deepEqual<unknown>(rescored.files["a.ts"]?.traits, {
         "traits/example.md": Check.TraitResult.cases.Assessed.make({ assessment: stored })
       })
-      assert.deepEqual(rescored.model, assessed.model)
+      assert.deepEqual(rescored.context.model, assessed.context.model)
     })
   )
 
@@ -629,14 +634,16 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const assessment = { segments: [{ scores: TestScores.make(1, 0.1) }] } as const
       const before = yield* pipe(
         {
-          model: "openai/example",
-          threshold: Threshold.standard,
-          traits: [
-            {
-              pin: { path: "traits/example.md", digest },
-              content: { name, purpose: "Example", assertion: "Check this." }
-            }
-          ],
+          context: {
+            model: "openai/example",
+            threshold: Threshold.standard,
+            traits: [
+              {
+                pin: { path: "traits/example.md", digest },
+                content: { name, purpose: "Example", assertion: "Check this." }
+              }
+            ]
+          },
           files: { [source]: { digest, traits: { "traits/example.md": { _tag: "Assessed", assessment } } } }
         },
         S.decodeEffect(Check.CheckResult)
@@ -661,7 +668,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
             findingId
           }))
           const accepted = yield* Dismissal.accept({
-            model: before.model,
+            model: before.context.model,
             proposals: candidates,
             current: before
           })
@@ -762,7 +769,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       })
       const review = Effect.fnUntraced(function* (snapshot: Check.CheckResult, current: Check.CheckResult) {
         const pending = yield* candidates(snapshot)
-        const accepted = yield* Dismissal.accept({ model: snapshot.model, proposals: pending, current })
+        const accepted = yield* Dismissal.accept({ model: snapshot.context.model, proposals: pending, current })
         return {
           checkResult: Check.withDismissals(
             current,
@@ -789,7 +796,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       assert.deepEqual(preserved, [newer])
       yield* TestDatabase.seed([file]).pipe(Effect.provide(state))
       const moved = { ...resolved, pin: { ...resolved.pin, path: "moved.trait.md" } }
-      const stale = yield* review(before, { ...before, traits: [moved] }).pipe(provide())
+      const stale = yield* review(before, { ...before, context: { ...before.context, traits: [moved] } }).pipe(
+        provide()
+      )
       assert.isEmpty(stale.accepted)
       const unchanged = yield* saved
       assert.deepEqual(unchanged, [file])
@@ -812,13 +821,15 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       assert.deepEqual<unknown>(updated.segments[1], { ...finding, dismissed: "Encoded value" })
       const outcome = cached.files[input.path]?.traits[resolved.pin.path]
       assert.strictEqual(outcome?._tag, "Assessed")
-      assert.lengthOf(Array.filter(updated.segments, Assessment.isSuspicious(cached.threshold)), 1)
+      assert.lengthOf(Array.filter(updated.segments, Assessment.isSuspicious(cached.context.threshold)), 1)
       const segment = yield* pipe(finding, S.encodeEffect(Assessment.SegmentAssessment))
       const partial = yield* pipe(
         {
-          model: "openai/example",
-          threshold: Threshold.standard,
-          traits: [resolved],
+          context: {
+            model: "openai/example",
+            threshold: Threshold.standard,
+            traits: [resolved]
+          },
           files: {
             [input.path]: {
               digest: file.fileDigest,

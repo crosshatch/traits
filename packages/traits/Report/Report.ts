@@ -45,8 +45,7 @@ export const Report = ReportResults.mapFields(
 
 /** Collect every assessed segment, including passes and saved dismissals. */
 export const make = Effect.fnUntraced(function* ({
-  threshold,
-  traits,
+  context: { threshold, traits },
   files: results,
   incompleteComparisons,
   contradictions
