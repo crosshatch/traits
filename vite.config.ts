@@ -146,7 +146,6 @@ export default defineConfig({
             "typescript/only-throw-error",
             "typescript/prefer-readonly-parameter-types",
             "typescript/promise-function-async",
-            "typescript/strict-boolean-expressions",
             "typescript/strict-void-return",
             "unicorn/consistent-function-scoping",
             "unicorn/custom-error-definition",
@@ -215,6 +214,18 @@ export default defineConfig({
       "effecttsgo/unstable-api-usage": "off",
       "typescript/consistent-type-imports": ["error", { fixStyle: "inline-type-imports", prefer: "type-imports" }],
       "typescript/no-import-type-side-effects": "error",
+      "typescript/strict-boolean-expressions": [
+        "error",
+        {
+          allowAny: false,
+          allowNullableBoolean: true,
+          allowNullableNumber: false,
+          allowNullableObject: true,
+          allowNullableString: false,
+          allowNumber: false,
+          allowString: false
+        }
+      ],
       ...Record.mapEntries(custom.rules, (_, name) => [`custom/${name}`, "error"] as const),
       "vite-plus/prefer-vite-plus-imports": "error"
     }

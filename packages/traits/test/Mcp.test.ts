@@ -751,7 +751,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
 
   it("rejects malformed changes before asking for approval", () => {
     const adding = (name: string, directory?: string) => ({
-      after: [{ ...(directory && { directory }), trait: { name, purpose: "Test" } }],
+      after: [{ ...(directory !== undefined && { directory }), trait: { name, purpose: "Test" } }],
       reason: "Test"
     })
     for (const changes of [

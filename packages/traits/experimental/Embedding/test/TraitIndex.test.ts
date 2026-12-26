@@ -18,7 +18,7 @@ const models = { decision: "openai/gpt", embedding: "openai/embed" } as const
 
 const pin = ({ name, subject }: { readonly name: string; readonly subject?: string }) =>
   pipe(
-    { name, purpose: "Test.", ...(subject && { subject }) },
+    { name, purpose: "Test.", ...(subject !== undefined && { subject }) },
     S.decodeEffect(Trait.Trait),
     Effect.flatMap((content) => Trait.pin({ path: `traits/${name}.md`, content }))
   )

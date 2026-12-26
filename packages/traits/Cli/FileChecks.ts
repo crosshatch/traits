@@ -10,14 +10,13 @@ export interface Row {
 
 export const displayPath = (path: WorkspacePath) => String.replace(path, /\p{Cc}/gu, " ")
 
-const order = Order.make<Row>(
-  (a, b) =>
-    Number.Order(a.location?.start.line ?? 0, b.location?.start.line ?? 0) ||
-    Number.Order(a.location?.start.column ?? 0, b.location?.start.column ?? 0) ||
-    Number.Order(a.location?.end.line ?? 0, b.location?.end.line ?? 0) ||
-    Number.Order(a.location?.end.column ?? 0, b.location?.end.column ?? 0) ||
-    String.Order(a.trait, b.trait)
-)
+const order = Order.combineAll<Row>([
+  Order.mapInput(Number.Order, (row: Row) => row.location?.start.line ?? 0),
+  Order.mapInput(Number.Order, (row: Row) => row.location?.start.column ?? 0),
+  Order.mapInput(Number.Order, (row: Row) => row.location?.end.line ?? 0),
+  Order.mapInput(Number.Order, (row: Row) => row.location?.end.column ?? 0),
+  Order.mapInput(String.Order, (row: Row) => row.trait)
+])
 
 /** Keep file order independent of request completion and sort ranges numerically. */
 export const byFile = <A extends { readonly row: Row }>(rows: Iterable<A>) => {

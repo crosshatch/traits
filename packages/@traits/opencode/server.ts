@@ -152,7 +152,8 @@ export const make = (check: Check) =>
 
       /** Checks one file, a crash counting as a suspicion of that file. */
       const checkFile = (directory: string, file: AbsolutePath): Effect.Effect<FileOutcome> => {
-        const shown = path.relative(directory, file) || file
+        const relative = path.relative(directory, file)
+        const shown = relative === "" ? file : relative
         return fs.readFileString(file).pipe(
           Effect.flatMap((content) => check({ _tag: "Artifact", artifact: { path: file, content } })),
           Effect.map((report) => Result.succeed(report?.context ?? [])),
