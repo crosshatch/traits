@@ -1,4 +1,4 @@
-import { Effect, pipe, Schema as S } from "effect"
+import { Effect, pipe, Predicate, Schema as S } from "effect"
 
 import * as Comparison from "../Comparison/index.ts"
 import { Tension } from "./Tension.ts"
@@ -30,7 +30,7 @@ export const detect = Effect.fn("Tension.detect")(function* (options: Comparison
       { first: first.pin.path, second: second.pin.path, relation, probability },
       S.decodeEffect(Tension)
     )
-    if (typeof reason === "string") dismissed.push({ tension, reason })
+    if (Predicate.isString(reason)) dismissed.push({ tension, reason })
     else if (probability <= 0.5) uncertain.push(tension)
     else tensions.push(tension)
   }

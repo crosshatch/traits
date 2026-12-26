@@ -1,7 +1,7 @@
 import { CredentialsFromEnv } from "@distilled.cloud/github"
 import { listArtifactsForRepo } from "@distilled.cloud/github/actions"
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
-import { Config, Console, Effect, FileSystem, Option, Schema as S, Stream } from "effect"
+import { Config, Console, Effect, FileSystem, Option, Predicate, Schema as S, Stream } from "effect"
 import { FetchHttpClient } from "effect/http"
 
 /** Reports the run that uploaded the newest snapshot of decisions. GitHub lists them in no dependable order, so every one is read. Runs of forks are never trusted. */
@@ -17,7 +17,7 @@ Effect.gen(function* () {
       (newest, { created_at, expired, workflow_run }) => {
         if (
           expired ||
-          typeof created_at !== "string" ||
+          !Predicate.isString(created_at) ||
           workflow_run?.id === undefined ||
           workflow_run.repository_id === undefined ||
           workflow_run.repository_id !== workflow_run.head_repository_id

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url"
 
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Effect, FileSystem, Path, Stream, String } from "effect"
+import { Effect, FileSystem, Path, Predicate, Stream, String } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 const script = fileURLToPath(new URL("../findSnapshot.ts", import.meta.url))
@@ -40,7 +40,7 @@ const serve = (status: number, artifacts: ReadonlyArray<unknown>) =>
   ).pipe(
     Effect.map((server) => {
       const address = server.address()
-      return `http://127.0.0.1:${address !== null && typeof address === "object" ? address.port : 0}`
+      return `http://127.0.0.1:${address !== null && !Predicate.isString(address) ? address.port : 0}`
     })
   )
 

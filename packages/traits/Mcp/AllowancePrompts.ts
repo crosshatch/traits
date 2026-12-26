@@ -1,4 +1,4 @@
-import { Context, Data, Effect, Layer, Option, Ref, Schema as S, Semaphore, pipe, type Types } from "effect"
+import { Context, Data, Effect, Layer, Option, pipe, Predicate, Ref, Schema as S, Semaphore, type Types } from "effect"
 import { McpSchema } from "effect/ai"
 import { SecureRandom } from "effect/crypto"
 
@@ -246,7 +246,7 @@ export const submit = Effect.fn("AllowancePrompts.submit")(function* ({ requestI
   const { balance, subject } = asked.value.context
   yield* Ref.set(open, Option.none())
   const latest = yield* AllowanceStore.status
-  if (!unchanged(balance, latest) || (unpriced !== undefined && typeof value !== "number"))
+  if (!unchanged(balance, latest) || (unpriced !== undefined && !Predicate.isNumber(value)))
     return yield* AllowanceChangedError.make({})
   if (value === "block" || value === "warn" || value === "clear") {
     if (subject._tag === "Amount") return yield* AllowanceChangedError.make({})

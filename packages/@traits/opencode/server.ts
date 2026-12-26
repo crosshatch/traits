@@ -3,7 +3,7 @@ import { Plugin, Tool } from "@opencode/plugin/effect"
 import type { ToolHooks } from "@opencode/plugin/effect/tool"
 import { FileDiff } from "@opencode/schema/file-diff"
 import { AbsolutePath } from "@opencode/schema/schema"
-import { Array, type Data, Effect, FileSystem, Match, Option, Path, pipe, Result, Schema as S } from "effect"
+import { Array, type Data, Effect, FileSystem, Match, Option, Path, pipe, Predicate, Result, Schema as S } from "effect"
 
 /** What a guard has to say about a call it lets through. */
 export interface TraitsReport {
@@ -84,13 +84,13 @@ export const withNotes = (result: Tool.Result, notes: ReadonlyArray<string>): To
     ),
     Match.orElse(() =>
       // oxlint-disable-next-line effecttsgo/global-json -- Tool results are built synchronously for the opencode hook.
-      output === undefined ? [] : [text(typeof output === "string" ? output : JSON.stringify(output))]
+      output === undefined ? [] : [text(Predicate.isString(output) ? output : JSON.stringify(output))]
     )
   )
   return {
     ...result,
     content: [...existing, ...Array.map(notes, text)],
-    ...(typeof output === "string" ? { output: Array.join([output, ...notes], "\n\n") } : {})
+    ...(Predicate.isString(output) ? { output: Array.join([output, ...notes], "\n\n") } : {})
   }
 }
 
