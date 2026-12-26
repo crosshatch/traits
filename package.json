@@ -8,9 +8,9 @@
     "traits": "traits",
     "changeset": "changeset",
     "format": "vp fmt .",
-    "prepare": "effect-tsgo patch --oxlint",
-    "build": "tsc -b tsconfig.json && vp build packages/traits",
-    "check": "effect-tsgo vp check && pnpm build && pnpm test",
+    "prepare": "effect-tsgo patch --no-typescript --oxlint --tsrs",
+    "build": "tsrs -b tsconfig.json && vp build packages/traits",
+    "check": "vp check && pnpm build && pnpm test",
     "test": "vp test run"
   },
   "devDependencies": {
@@ -27,7 +27,7 @@
     "effect": "catalog:",
     "pkg-pr-new": "catalog:",
     "traits": "workspace:*",
-    "typescript": "catalog:",
+    "tsrs": "catalog:",
     "vite-plus": "catalog:"
   },
   "engines": {
