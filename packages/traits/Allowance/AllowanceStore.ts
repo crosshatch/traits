@@ -1,5 +1,5 @@
 import { and, count, eq, gt, isNull, lte, max, min, sql, type SQL } from "drizzle-orm"
-import { Clock, Effect, Option, Schema as S, SchemaParser, Struct } from "effect"
+import { Clock, Context, Effect, Option, Schema as S, SchemaParser, Struct } from "effect"
 
 import * as Database from "../Database/index.ts"
 import { Money } from "../schema/index.ts"
@@ -7,7 +7,7 @@ import { T } from "../Tables/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 import * as SqlUtil from "../util/SqlUtil.ts"
 import { AllowanceChangedError } from "./AllowanceChangedError.ts"
-import { AllowanceError } from "./AllowanceError.ts"
+import { AllowanceError, AllowanceErrorReason } from "./AllowanceError.ts"
 import { AllowanceWindow } from "./AllowanceWindow.ts"
 import * as Balance from "./Balance.ts"
 import * as Spend from "./Spend.ts"
@@ -103,9 +103,14 @@ export const nextExpiry = read.pipe(
   Effect.withSpan("AllowanceStore.nextExpiry")
 )
 
+/** Pausing paid MCP tools leaves explicit CLI invocations available. */
+export const RespectPause = Context.Reference("traits/Allowance/RespectPause", { defaultValue: () => false })
+
 /** Check the latest spend before starting paid work. In-flight requests may still incur charges. */
 export const assertAvailable = Effect.gen(function* () {
   const balance = yield* status
+  if (balance.paused && (yield* RespectPause))
+    return yield* AllowanceError.make({ reason: AllowanceErrorReason.cases.Paused.make({}) })
   const reason = Balance.blocked(balance)
   if (reason !== undefined) return yield* AllowanceError.make({ reason })
 })

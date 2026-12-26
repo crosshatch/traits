@@ -6,6 +6,7 @@ export const AllowanceErrorReason = S.TaggedUnion({
   NotSet: {},
   MissingSetting: {},
   Exhausted: {},
+  Paused: {},
   Unpriced: {},
   TooLarge: {},
   PromptFailed: { cause: McpSchema.ElicitationDeclined }
@@ -23,6 +24,7 @@ export class AllowanceError extends S.TaggedError<AllowanceError>()("AllowanceEr
       MissingSetting: () => "Specify --usd, --unpriced, or both.",
       NotSet: () =>
         "No decision model allowance is set for this checkout. Pass --allowance with a weekly USD amount, such as --allowance 2.50.",
+      Paused: () => "Paid MCP tools are paused. Ask the user before resuming Traits.",
       Exhausted: () => "The decision model allowance was exhausted.",
       Unpriced: () =>
         "The provider omitted a request cost in the last seven days. Further requests are blocked because the USD balance is unknown. Check traits allowance status. Use traits allowance clear-unpriced to acknowledge current missing prices once, or --unpriced warn for future requests too. In MCP use setAllowance with configureUnpriced: true. Actual charges may then exceed the limit.",

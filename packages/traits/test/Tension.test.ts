@@ -6,10 +6,14 @@ import { Digest as CryptoDigest } from "effect/crypto"
 
 import { Agent } from "../Agent/index.ts"
 import { AllowanceStore } from "../Allowance/index.ts"
+import * as Check from "../Check/index.ts"
 import * as Comparison from "../Comparison/index.ts"
 import * as Database from "../Database/index.ts"
 import * as Evolution from "../Evolution/index.ts"
+import * as Report from "../Report/index.ts"
+import { Snapshot } from "../Review/index.ts"
 import { Money } from "../schema/index.ts"
+import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import { T } from "../Tables/index.ts"
 import * as Tension from "../Tension/index.ts"
 import * as Trait from "../Trait/index.ts"
@@ -59,7 +63,7 @@ const decisionModel = (requests: Array<number>) =>
                 probabilities: { duplicate: 0, contradiction: 0, overlap: 0, distinct: 0, [label]: 1 }
               }
             }),
-            metadata: { openrouter: { cost: 0 } },
+            metadata: { openrouter: { cost: 1 } },
             usage: { inputTokens: 1, outputTokens: 1 }
           }
         })
@@ -90,6 +94,36 @@ const setup = Effect.fnUntraced(function* (
 const relations = Array.map(({ first, second, relation }: Tension.Tension) => `${first} ${second} ${relation}`)
 
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension", (it) => {
+  it.effect("resumes after allowance exhaustion without repeating completed comparisons", () =>
+    Effect.gen(function* () {
+      const { root, services, asked } = yield* setup()
+      const limit = Money.Usd.make(1)
+      yield* AllowanceStore.set(Money.Unlimited, limit).pipe(Effect.provide(services))
+      const run = Check.check.pipe(
+        Effect.provide([DefaultSegmenter.layer, TempRepo.layer(root, { include: ["*.py"], concurrency: 1 })]),
+        Effect.provide(services)
+      )
+      const failure = yield* Effect.flip(run)
+      assert.deepInclude(failure, { _tag: "AllowanceError", reason: { _tag: "Exhausted" } })
+      assert.deepEqual(asked, [3])
+
+      yield* AllowanceStore.set(limit, Money.Unlimited).pipe(Effect.provide(services))
+      const result = yield* run
+      assert.deepEqual(asked, [3, 2, 1])
+      assert.isEmpty(Record.keys(result.files))
+      assert.isUndefined(result.incompleteComparisons)
+      assert.deepEqual(relations(result.contradictions ?? []), [
+        "traits/a.md traits/c.md contradiction",
+        "traits/b.md traits/c.md contradiction"
+      ])
+      const report = yield* Report.make(result).pipe(Effect.provide(Report.FindingIdGenerator.layer))
+      assert.isDefined(report)
+      const snapshot = Snapshot.fromCheckResult(result, report)
+      assert.deepEqual(snapshot.report.contradictions, result.contradictions)
+      assert.lengthOf(Snapshot.filter(snapshot, { trait: "traits/a.md" }).report.contradictions ?? [], 1)
+    })
+  )
+
   it.effect("finds the traits that duplicate or contradict one another, and asks again only about what changed", () =>
     Effect.gen(function* () {
       const { root, asked, detect } = yield* setup()
@@ -212,7 +246,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
   it.effect("applies the changes the agent proposes for traits in tension, and refuses ones outside them", () =>
     Effect.gen(function* () {
       let reply =
-        '[{"before":["traits/a.md","traits/b.md"],"after":[{"trait":{"name":"a","purpose":"Consistency.","subject":"Error classes","assertion":"Always end the name in Error."}}],"reason":"Merge the duplicates."}]'
+        '[{"action":{"_tag":"Replace","before":["traits/a.md","traits/b.md"],"after":[{"trait":{"name":"a","purpose":"Consistency.","subject":"Error classes","assertion":"Always end the name in Error."}}]},"reason":"Merge the duplicates."}]'
       const prompts: Array<string> = []
       const { root, services, detect } = yield* setup(({ prompt }) => {
         prompts.push(prompt)
@@ -227,7 +261,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
       const left = yield* fs.readDirectory(path.join(root, "traits"))
       assert.deepEqual(Array.sort(left, String.Order), ["a.md", "c.md", "d.md"])
 
-      reply = '[{"before":["traits/d.md"],"reason":"Remove."}]'
+      reply =
+        '[{"action":{"_tag":"Replace","before":["traits/d.md"],"after":[{"trait":{"name":"d","purpose":"Test."}}]},"reason":"Revise."}]'
       const remaining = yield* detect
       const refused = yield* Tension.resolve(remaining.tensions).pipe(Effect.provide(services), Effect.flip)
       assert.deepInclude(refused, { _tag: "TensionResolutionError", reason: { _tag: "UnexpectedChange" } })
@@ -239,7 +274,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
   it.effect("says which traits were already replaced when a later change cannot be applied", () =>
     Effect.gen(function* () {
       const reply =
-        '[{"before":["traits/a.md","traits/b.md"],"after":[{"trait":{"name":"a","purpose":"Consistency.","subject":"Error classes","assertion":"Always end the name in Error."}}],"reason":"Merge the duplicates."},{"before":["traits/c.md"],"after":[{"trait":{"name":"d","purpose":"Consistency.","subject":"Error classes","assertion":"Never end the name in Error."}}],"reason":"Rename."}]'
+        '[{"action":{"_tag":"Replace","before":["traits/a.md","traits/b.md"],"after":[{"trait":{"name":"a","purpose":"Consistency.","subject":"Error classes","assertion":"Always end the name in Error."}}]},"reason":"Merge the duplicates."},{"action":{"_tag":"Replace","before":["traits/c.md"],"after":[{"trait":{"name":"d","purpose":"Consistency.","subject":"Error classes","assertion":"Never end the name in Error."}}]},"reason":"Rename."}]'
       const { services, detect } = yield* setup(() => Effect.succeed(reply))
       const { tensions } = yield* detect
       const failure = yield* Tension.resolve(tensions).pipe(Effect.provide(services), Effect.flip)
@@ -268,8 +303,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
     Effect.gen(function* () {
       const reply = String.stripMargin(`
       |Here is my review.
-      |[{"decision":"dismiss","first":"traits/b.md","second":"traits/a.md","reason":"Different scopes."},
-      | {"decision":"defer","first":"traits/a.md","second":"traits/c.md","reason":"Needs a policy decision."}]
+      |[{"action":{"_tag":"Review","decision":"dismiss","first":"traits/b.md","second":"traits/a.md"},"reason":"Different scopes."},
+      | {"action":{"_tag":"Review","decision":"defer","first":"traits/a.md","second":"traits/c.md"},"reason":"Needs a policy decision."}]
       `)
       const { root, services, detect } = yield* setup(() => Effect.succeed(reply))
       const initial = yield* detect
@@ -291,15 +326,20 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
 
   it.effect("rejects ambiguous answers and unreported pairs before making any change", () =>
     Effect.gen(function* () {
-      const deletion = '{"before":["traits/a.md"],"reason":"Remove."}'
+      const replacement =
+        '{"action":{"_tag":"Replace","before":["traits/a.md"],"after":[{"trait":{"name":"a","purpose":"Test."}}]},"reason":"Revise."}'
       let reply = ""
       const { services, detect } = yield* setup(() => Effect.succeed(reply))
       const initial = yield* detect
       for (const invalid of [
-        `[${deletion}] or []`,
-        `{"changes":[${deletion}]}`,
-        `[${deletion},{"decision":"dismiss","first":"traits/a.md","second":"traits/b.md","reason":"Already removed."}]`,
-        `[${deletion},{"decision":"dismiss","first":"traits/c.md","second":"traits/d.md","reason":"Different."}]`
+        '[{"action":{"before":["traits/a.md"],"after":[{"trait":{"name":"a","purpose":"Test."}}]},"reason":"Missing tag."}]',
+        '[{"action":{"_tag":"Review","decision":"defer","first":"traits/a.md","second":"traits/b.md","reason":"Nested reason."}}]',
+        '[{"action":{"_tag":"Replace","before":["traits/a.md","traits/b.md"]},"reason":"Resolve."}]',
+        '[{"action":{"_tag":"Replace","before":["traits/a.md"],"after":[{"trait":{"name":"a","purpose":"Test."}}]},"reason":"Revise."},{"action":{"_tag":"Replace","before":["traits/b.md"]},"reason":"Remove."}]',
+        `[${replacement}] or []`,
+        `{"changes":[${replacement}]}`,
+        `[${replacement},{"action":{"_tag":"Review","decision":"dismiss","first":"traits/a.md","second":"traits/b.md"},"reason":"Already removed."}]`,
+        `[${replacement},{"action":{"_tag":"Review","decision":"dismiss","first":"traits/c.md","second":"traits/d.md"},"reason":"Different."}]`
       ]) {
         reply = invalid
         const failure = yield* Tension.resolve(initial.tensions).pipe(Effect.provide(services), Effect.flip)
@@ -329,7 +369,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
   it.effect("never dismisses identical claims", () =>
     Effect.gen(function* () {
       const { root, detect, services } = yield* setup(() =>
-        Effect.succeed('[{"decision":"dismiss","first":"traits/d.md","second":"traits/e.md","reason":"Ignore."}]')
+        Effect.succeed(
+          '[{"action":{"_tag":"Review","decision":"dismiss","first":"traits/d.md","second":"traits/e.md"},"reason":"Ignore."}]'
+        )
       )
       yield* TempRepo.write({
         root,

@@ -27,12 +27,23 @@ const sameTrait = S.toEquivalence(Input.ResolvedFile(Trait.Trait))
 
 /** Replace a set of trait files together. Stage beside each target so links never cross devices. */
 export const evolve = Effect.fn("Evolution.evolve")(
-  function* (input: EvolveInput, expected?: Input.ResolvedFile<Trait.Trait>) {
+  function* (
+    input: EvolveInput,
+    {
+      refinement,
+      expected
+    }: {
+      readonly refinement?: Input.ResolvedFile<Trait.Trait>
+      readonly expected?: ReadonlyArray<Input.FilePin> | undefined
+    } = {}
+  ) {
     const {
       before = [],
       after = [],
       reason
     } = yield* pipe(input, S.decodeEffect(EvolveInput, { onExcessProperty: "error" }))
+    if (expected !== undefined && expected.length !== before.length)
+      return yield* EvolutionError.make({ reason: EvolutionErrorReason.cases.StaleApproval.make({}) })
     const selected = new Set(before)
     if (selected.size !== before.length)
       return yield* EvolutionError.make({ reason: EvolutionErrorReason.cases.DuplicateBefore.make({}) })
@@ -44,7 +55,7 @@ export const evolve = Effect.fn("Evolution.evolve")(
     const parse = Frontmatter.parse(Trait.TraitFrontmatter)
     const originals = yield* Effect.forEach(
       before,
-      Effect.fnUntraced(function* (file) {
+      Effect.fnUntraced(function* (file, index) {
         if (!discovered.has(file))
           return yield* EvolutionError.make({ reason: EvolutionErrorReason.cases.UnknownTrait.make({ path: file }) })
         const target = path.join(root, file)
@@ -60,8 +71,14 @@ export const evolve = Effect.fn("Evolution.evolve")(
         const content = yield* fs.readFileString(target)
         const source = { path: file, content }
         if (expected !== undefined) {
+          // Approval covers the entire file, including fields omitted from the assessment digest.
+          const approved = expected[index]
+          if (approved?.path !== file || approved.digest !== (yield* Input.pin(source)).digest)
+            return yield* EvolutionError.make({ reason: EvolutionErrorReason.cases.StaleApproval.make({}) })
+        }
+        if (refinement !== undefined) {
           const current = yield* Effect.option(Trait.resolve(source))
-          if (!Option.exists(current, (current) => sameTrait(expected, current)))
+          if (!Option.exists(current, (current) => sameTrait(refinement, current)))
             return yield* EvolutionError.make({
               reason: EvolutionErrorReason.cases.ChangedBeforeRefinement.make({ path: file })
             })

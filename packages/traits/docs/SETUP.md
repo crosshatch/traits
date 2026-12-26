@@ -22,8 +22,9 @@ When you are the one following this page:
   variables are needed and where they go.
 - Keep what is already configured, and ask before you replace or delete
   anything.
-- Add `/traits.sqlite` and `/traits.sqlite-*` to the root `.gitignore` to keep
-  the local assessment data out of version control.
+- Add `.env`, `/traits.sqlite` and `/traits.sqlite-*` to the root `.gitignore`.
+  Traits always skips files named `.env` during discovery. Ignore any custom
+  `--dotenv` file in the repository too.
 - Finish by telling the user to restart the MCP server, since it reads its
   command and its credentials only when it starts. Report any setup errors or
   warnings from the server’s startup instructions.
@@ -70,6 +71,10 @@ When you are the one following this page:
    the directory it is started from, then the root of the repository, then the
    root of the main worktree. A variable already set in the environment takes
    precedence. To read another file, add `--dotenv <file>` to the command.
+   Custom filenames follow normal discovery rules. Add the file to `.gitignore`.
+   If Git already tracks it, you disable `gitignore`, or a trait whitelist
+   includes it, add its workspace-relative path to `exclude` in `traits.json`.
+   Exclude any hard links separately.
 
 4. Add the server to the harness, as shown for each one below, and restart it.
 

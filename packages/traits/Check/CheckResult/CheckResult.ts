@@ -15,13 +15,16 @@ export const CheckContext = S.Struct({
   traits: TraitFiles
 })
 
+/** Comparisons are independent of file checks, even when no files are selected. */
+export const IncompleteComparisons = S.Struct({ unanswered: S.Int.check(S.isGreaterThan(0)) })
+
 /** Each selected file's outcomes, including path exclusions for files that were never read. */
 export type CheckResult = typeof CheckResult.Type
 export const CheckResult = CheckContext.mapFields(
   Struct.assign({
     /** Keyed by workspace-relative input path. */
     files: S.Record(WorkspacePath, FileResult),
-    /** Pairs of traits that contradict each other, so no file can satisfy both. */
+    incompleteComparisons: IncompleteComparisons.pipe(S.optionalKey),
     contradictions: S.NonEmptyArray(Tension).pipe(S.optionalKey)
   })
 ).check(

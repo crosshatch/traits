@@ -8,7 +8,7 @@ import * as Elicitation from "../Elicitation.ts"
 import { EvolveParameters } from "../Evolve.ts"
 
 const save =
-  "Call evolve separately for each approved change, with its evolution unchanged in the evolution field and its dismissals, when it has any, unchanged in the dismissals field. Then check once if available."
+  "Call evolve separately for each approved change, passing the complete adoption unchanged, including expected and dismissals when present. Then check once if available."
 
 /** A change and the existing traits it is in tension with, before any alternative is drafted. */
 type ChangeInTension = typeof ChangeInTension.Type
@@ -104,7 +104,7 @@ const describe = Effect.fn("TraitAdoption.describe")(function* (
   )
 })
 
-const key = ({ change, proposed }: Evolution.PlacedChange) => {
+const proposalTitle = ({ change, proposed }: Evolution.PlacedChange) => {
   const { before, after } = parts(change)
   const [first] = after
   if (first === undefined) return before[0] ?? ""
@@ -157,18 +157,22 @@ interface Choice {
   readonly adoption: EvolveParameters
 }
 
+const adoption = ({ change, expected }: Evolution.PlacedChange): EvolveParameters => ({
+  evolution: change,
+  ...(Array.isReadonlyArrayNonEmpty(expected) && { expected })
+})
+
 const choices = ({ original, alternatives = [] }: Proposal): ReadonlyArray<Choice> => {
-  const { change } = original.placed
-  if (alternatives.length === 0) return [{ label: adopt, adoption: { evolution: change } }]
+  if (alternatives.length === 0) return [{ label: adopt, adoption: adoption(original.placed) }]
   const dismissals = Array.map(original.tensions, ({ first, second }) => ({ first, second, reason: kept }))
   return [
     ...Array.map(alternatives, ({ placed }, index) => ({
       label: `Option ${index + 1}`,
-      adoption: { evolution: placed.change }
+      adoption: adoption(placed)
     })),
     original.tensions.length > 0
-      ? { label: keepBoth, adoption: { evolution: change, dismissals } }
-      : { label: asProposed, adoption: { evolution: change } }
+      ? { label: keepBoth, adoption: { ...adoption(original.placed), dismissals } }
+      : { label: asProposed, adoption: adoption(original.placed) }
   ]
 }
 
@@ -207,10 +211,10 @@ export const propose = Effect.fn("TraitAdoption.propose")(function* (proposals: 
   if (Array.isArrayNonEmpty(inTension)) return reconcile(inTension)
   const asked = yield* Effect.forEach(
     proposals,
-    Effect.fnUntraced(function* (proposal) {
+    Effect.fnUntraced(function* (proposal, index) {
       return {
         proposal,
-        key: key(proposal.original.placed),
+        key: `proposal${index + 1}`,
         question: yield* question(proposal),
         choices: choices(proposal)
       }
@@ -223,15 +227,18 @@ export const propose = Effect.fn("TraitAdoption.propose")(function* (proposals: 
       "\n\n---\n\n"
     ),
     schema: S.Struct(
-      Record.fromIterableWith(asked, ({ proposal: { alternatives = [] }, key, choices }) => [
-        key,
-        alternatives.length > 0
-          ? S.Literals([skip.label, ...Array.map(choices, ({ label }) => label)]).annotate({
-              title: key,
-              default: skip.label
-            })
-          : S.Boolean.annotate({ title: `Adopt ${key}`, default: false })
-      ])
+      Record.fromIterableWith(asked, ({ proposal: { original, alternatives = [] }, key, choices }) => {
+        const title = proposalTitle(original.placed)
+        return [
+          key,
+          alternatives.length > 0
+            ? S.Literals([skip.label, ...Array.map(choices, ({ label }) => label)]).annotate({
+                title,
+                default: skip.label
+              })
+            : S.Boolean.annotate({ title: `Adopt ${title}`, default: false })
+        ]
+      })
     ),
     instructions: `Ask about every proposal, each as its own question, together in one dialog when your UI accepts several questions. Offer exactly each proposal's listed options by label, and follow the chosen option's next. Once all are answered, ${save}`
   }).pipe(Effect.catchTags({ ElicitationDeclined: () => Effect.undefined }))

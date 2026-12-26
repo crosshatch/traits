@@ -87,7 +87,6 @@ export const compare = Effect.fn("Comparison.compare")(function* ({ traits, focu
     )
   })
   const pending = Array.filter(compared, ({ identical, pair }) => !identical && !answers.has(DigestPair.key(pair)))
-  let unanswered = 0
   yield* Stream.fromIterable(Record.values(Array.groupBy(pending, ({ first }) => first.pin.path))).pipe(
     Stream.flatMap(
       (group) => {
@@ -106,16 +105,10 @@ export const compare = Effect.fn("Comparison.compare")(function* ({ traits, focu
     ),
     Stream.runForEach(
       Effect.fnUntraced(function* ({ questions, batch }) {
-        if (Result.isFailure(batch)) {
-          unanswered += batch.failure.questions.length
-          return
-        }
+        if (Result.isFailure(batch)) return
         const answered = Array.flatMap(Record.toEntries(batch.success), ([name, outcome]) => {
           const question = questions.get(name)
-          if (question === undefined || Result.isFailure(outcome)) {
-            unanswered++
-            return []
-          }
+          if (question === undefined || Result.isFailure(outcome)) return []
           const { label, probabilities } = outcome.success
           return [{ pair: question.pair, answer: { relation: label, probability: probabilities[label] } }]
         })
@@ -132,6 +125,10 @@ export const compare = Effect.fn("Comparison.compare")(function* ({ traits, focu
   })
   return {
     comparisons,
-    counts: { compared: compared.length, asked: pending.length, unanswered }
+    counts: {
+      compared: compared.length,
+      asked: pending.length,
+      unanswered: compared.length - comparisons.length
+    }
   } satisfies Comparisons
 })

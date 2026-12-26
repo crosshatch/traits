@@ -32,7 +32,12 @@ export const fromCheckResult = (checkResult: Check.CheckResult, report: Report |
   return {
     checkContext: Check.CheckContext.make(checkResult),
     files,
-    report: { findings: report?.findings ?? [], incomplete: report?.incomplete ?? [] },
+    report: {
+      findings: report?.findings ?? [],
+      incomplete: report?.incomplete ?? [],
+      ...(report?.contradictions && { contradictions: report.contradictions }),
+      ...(report?.incompleteComparisons && { incompleteComparisons: report.incompleteComparisons })
+    },
     excluded
   }
 }
@@ -47,6 +52,10 @@ export const SnapshotFilter = S.Struct({
 export const filter = (snapshot: Snapshot, { path, trait, location }: SnapshotFilter): Snapshot => {
   if (path === undefined && trait === undefined && location === undefined) return snapshot
   const { checkContext, report, files, excluded } = snapshot
+  const contradictions = Array.filter(
+    report.contradictions ?? [],
+    ({ first, second }) => trait === undefined || first === trait || second === trait
+  )
   const matches = (item: SnapshotFilter) =>
     (path === undefined || item.path === path) &&
     (trait === undefined || item.trait === trait) &&
@@ -61,6 +70,8 @@ export const filter = (snapshot: Snapshot, { path, trait, location }: SnapshotFi
           },
     files: path === undefined ? files : Array.filter(files, (file) => file.path === path),
     report: {
+      ...(Array.isArrayNonEmpty(contradictions) && { contradictions }),
+      ...(report.incompleteComparisons && { incompleteComparisons: report.incompleteComparisons }),
       findings: Array.filter(report.findings, matches),
       incomplete: Array.filter(report.incomplete, ({ path, check }) => matches({ path, trait: check.trait }))
     },

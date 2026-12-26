@@ -1,3 +1,4 @@
+export * as Resolution from "./Resolution.ts"
 export * from "./Tension.ts"
 export * from "./TensionResolutionError.ts"
 export * from "./detect.ts"

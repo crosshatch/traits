@@ -104,10 +104,10 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Evolution.evol
         reason: Reason.make("Clarify the assertion.")
       }
       yield* fs.writeFileString(target, `${original}\nExamples.\n`)
-      const error = yield* evolve(refinement, expected).pipe(Effect.provide(services), Effect.flip)
+      const error = yield* evolve(refinement, { refinement: expected }).pipe(Effect.provide(services), Effect.flip)
       assert.strictEqual(error.message, `Trait changed before refinement: ${file}.`)
       yield* fs.writeFileString(target, String.replace(original, '"**/*.ts"', "'**/*.ts'"))
-      yield* evolve(refinement, expected).pipe(Effect.provide(services))
+      yield* evolve(refinement, { refinement: expected }).pipe(Effect.provide(services))
       const refined = yield* fs.readFileString(target)
       assert.include(refined, "Check that.")
     })

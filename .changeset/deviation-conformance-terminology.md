@@ -1,6 +1,5 @@
 ---
 "traits": minor
-"@traits/opencode": minor
 ---
 
 Rename "violation" to "deviation" and "compliant" to "conforming". The
@@ -16,8 +15,6 @@ Update scripts and workflows that use the old names:
   `review`.
 - The telemetry attributes are now `traits.fix_deviations`, `traits.review`,
   `traits.deviations.before` and `traits.deviations.after`.
-- `@traits/opencode` exports `TraitDeviationError` in place of
-  `TraitViolationError`.
 
 Existing `traits.sqlite` files need two columns of `segments` renamed in place:
 `violationProbability` to `deviationProbability` and `compliantProbability` to

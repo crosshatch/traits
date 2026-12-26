@@ -4,7 +4,7 @@ import { GitFiles, GitRoot } from "./Git/index.ts"
 import { GlobPatterns, type WorkspacePath } from "./schema/index.ts"
 import { CurrentTraitsConfig } from "./TraitsConfig/index.ts"
 
-/** The sorted paths that pass the filter, among those Git lists and the extra ones given. Leaves out what exclude or Git internals cover, and links that lead anywhere but to another such path. */
+/** The sorted paths that pass the filter, among those Git lists and the extra ones given. Leaves out .env files, Git internals and excluded paths, and links that lead anywhere but to another such path. */
 export const select = Effect.fn("WorkspaceFiles.select")(function* ({
   filter,
   extra = []
@@ -18,7 +18,8 @@ export const select = Effect.fn("WorkspaceFiles.select")(function* ({
   const path = yield* Path.Path
   const listed = yield* GitFiles.list({ gitignore })
   const excluded = GlobPatterns.covering(exclude)
-  const eligible = (file: WorkspacePath) => !GitFiles.isInternal(file) && !excluded(file)
+  const eligible = (file: WorkspacePath) =>
+    path.basename(file) !== ".env" && !GitFiles.isInternal(file) && !excluded(file)
   const visible = new Set([...listed, ...extra])
   const candidates = Array.sort(
     Array.filter(visible, (file) => filter(file) && eligible(file)),

@@ -8,6 +8,7 @@ import * as Format from "../../../util/Format.ts"
 type CheckActivity = "Review" | "Fix" | "Refine"
 
 export type IncompleteCheckErrorReason = Data.TaggedEnum<{
+  readonly IncompleteComparisons: { readonly count: number }
   readonly IncompleteChecks: { readonly count: number }
   readonly DismissalExtractionFailed: { readonly cause: AiError.AiError }
   readonly AgentTimeout: { readonly cause: Cause.TimeoutError; readonly activity: CheckActivity }
@@ -21,6 +22,7 @@ export class IncompleteCheckError extends Data.TaggedError("IncompleteCheckError
 
   override get message() {
     return IncompleteCheckErrorReason.$match(this.reason, {
+      IncompleteComparisons: ({ count }) => `Could not complete ${Format.pluralize(count, "trait comparison")}.`,
       IncompleteChecks: ({ count }) => `${Format.pluralize(count, "check")} could not be completed.`,
       DismissalExtractionFailed: ({ cause }) =>
         cause.reason.pipe(IncompleteAssessmentReason.fromAiReason, IncompleteAssessmentReason.render),

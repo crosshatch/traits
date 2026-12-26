@@ -1,7 +1,7 @@
 import { Effect, FileSystem, Layer, Semaphore, Stream } from "effect"
 import { type McpSchema, McpServer, type Tool, Toolkit } from "effect/ai"
 
-import { watchChanges } from "../Allowance/index.ts"
+import { AllowanceStore, watchChanges } from "../Allowance/index.ts"
 import { Database } from "../Database/index.ts"
 import { Findings } from "../Review/index.ts"
 import { TraitsSession } from "../TraitsSession.ts"
@@ -42,7 +42,7 @@ const requests = McpServer.middleware<{ readonly provides: Services }>()(
       ...Reflect.dependencies
     )
     return (effect, { method }) => {
-      const run = Effect.provide(effect, context)
+      const run = Effect.provide(effect, context).pipe(Effect.provideService(AllowanceStore.RespectPause, true))
       return method === "tools/call" ? lock.withPermit(run) : run
     }
   })

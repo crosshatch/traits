@@ -2,11 +2,31 @@ import { NodeServices } from "@effect/platform-node"
 import { Array, Effect, FileSystem, Layer, pipe, Schema as S } from "effect"
 
 import { SegmentAssessment } from "../Assessment/index.ts"
+import { Claim, ComparisonStore } from "../Comparison/index.ts"
 import { Database } from "../Database/index.ts"
 import { LocalDatabase } from "../Local/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
 import { ModelReferenceFromString } from "../Provider/index.ts"
 import { SegmentRow, T } from "../Tables/index.ts"
+import * as Trait from "../Trait/index.ts"
+import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
+import * as DigestPair from "../util/DigestPair.ts"
+
+/** Let file checks run without spending any allowance on trait comparisons. */
+export const seedDistinctComparisons = Effect.gen(function* () {
+  const { models } = yield* CurrentTraitsConfig
+  const traits = yield* Trait.traits
+  const claims = yield* Effect.forEach(traits, ({ content }) => Claim.make(content), { concurrency: "unbounded" })
+  yield* ComparisonStore.record(
+    models.decision,
+    Array.flatMap(claims, (first, index) =>
+      Array.map(Array.drop(claims, index + 1), (second) => ({
+        pair: DigestPair.make(first.digest, second.digest),
+        answer: { relation: "distinct" as const, probability: 1 }
+      }))
+    )
+  )
+})
 
 export const layerAt = (directory: string) => LocalDatabase.layerAt(directory).pipe(Layer.provide(NodeServices.layer))
 

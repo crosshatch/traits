@@ -10,7 +10,6 @@ import { Segmenter } from "../Segmentation/Segmenter.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
 import { TelemetryConstants } from "../Telemetry/index.ts"
 import { detect } from "../Tension/detect.ts"
-import type { Tension } from "../Tension/Tension.ts"
 import * as Trait from "../Trait/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import { chunksByWeight } from "../util/chunksByWeight.ts"
@@ -32,10 +31,8 @@ export const check = Effect.gen(function* () {
   const traits = yield* Trait.traits
   const assessable = Array.getSomes(Array.map(traits, AssessableTrait.make))
 
-  const contradictions = yield* detect({ traits }).pipe(
-    Effect.map(({ tensions }) => Array.filter(tensions, ({ relation }) => relation === "contradiction")),
-    Effect.orElseSucceed(() => Array.empty<Tension>())
-  )
+  const { tensions, counts } = yield* detect({ traits })
+  const contradictions = Array.filter(tensions, ({ relation }) => relation === "contradiction")
   const contradicting = new Set(Array.flatMap(contradictions, ({ first, second }) => [first, second]))
   const rejection = yield* Ref.make(Option.none<ProviderError>())
   const paths = assessable.length === 0 ? [] : yield* Input.select
@@ -219,6 +216,9 @@ export const check = Effect.gen(function* () {
     threshold: config.threshold,
     traits,
     files: Record.fromEntries(files),
+    ...(counts.unanswered > 0 && {
+      incompleteComparisons: { unanswered: counts.unanswered }
+    }),
     ...(Array.isArrayNonEmpty(contradictions) && { contradictions })
   } satisfies CheckResult
 }).pipe(Effect.withSpan("Check.check"))

@@ -264,12 +264,20 @@ allowance.
 allowance, and reuses the saved answers. It does not check a trait that
 contradicts another, since no file can satisfy both: it reports the pair and
 exits with 1 until the contradiction is resolved or the pair is dismissed.
+If the allowance runs out during comparison, the check stops. After raising
+the allowance, rerun the command. Traits reuses completed comparisons saved
+in SQLite and asks only about remaining pairs.
+If the model leaves pairs unanswered, the check retains known contradictions,
+checks other files and exits with 2. MCP reports the number of unanswered
+pairs in `report.incompleteComparisons`, even when no files match.
 
 With `--resolve`, the configured agent reads each group with read access and
 proposes changes: merging duplicates, separating overlapping scopes, and
 settling a contradiction only where the repository shows which trait holds.
 Traits applies them the way `evolve` does, recording each in the journal when it
 is on, and refuses a change to any trait outside the reported groups.
+Every automatic change must supply at least one replacement. To delete traits
+without replacing them, use an explicit `evolve` edit.
 
 The resolver explains its changes and can defer a pair when it lacks evidence.
 Deferred pairs remain open. When the agent identifies a false positive, Traits
@@ -474,9 +482,12 @@ reusing saved answers. It then requests approval for up to four changes at once
 without writing files. Each question says what the change replaces and names any
 trait it would still be in tension with. Without funding or a working setup the
 changes are shown without that comparison. The form has one checkbox per change.
-Check the changes to adopt and submit. The client then passes each approved
-evolution unchanged to its own `evolve` call, so every change keeps its own
-reason, and calls `check` when available. Unchecked changes are dropped.
+Separate proposals cannot replace or write the same file. Combine overlapping
+edits or present them as alternatives. The client passes each approved adoption
+unchanged to its own `evolve` call, including the `expected` file versions.
+If any input changed since the proposal, the save fails before writing files.
+Review the new contents and propose again. The client calls `check` when
+available. Unchecked changes are dropped.
 Declining, cancelling or adopting nothing ends the proposal. If the form fails,
 the client reports the failure and stops.
 

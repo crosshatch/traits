@@ -5,6 +5,8 @@ import { WorkspaceDirectory, WorkspacePath } from "../schema/index.ts"
 export type EvolutionErrorReason = typeof EvolutionErrorReason.Type
 export const EvolutionErrorReason = S.TaggedUnion({
   DuplicateBefore: {},
+  OverlappingProposals: { path: WorkspacePath },
+  StaleApproval: {},
   UnknownTrait: { path: WorkspacePath },
   IrregularFile: { path: WorkspacePath },
   ChangedBeforeRefinement: { path: WorkspacePath },
@@ -25,6 +27,9 @@ export class EvolutionError extends S.TaggedError<EvolutionError>()("EvolutionEr
 }) {
   override get message() {
     return EvolutionErrorReason.match(this.reason, {
+      OverlappingProposals: ({ path }) =>
+        `Separate proposals affect the same file: ${path}. Combine them or use alternatives.`,
+      StaleApproval: () => "The approved inputs have changed. Review the current files and propose the edit again.",
       DuplicateBefore: () => "Duplicate trait in before.",
       UnknownTrait: ({ path }) => `Unknown trait: ${path}.`,
       IrregularFile: ({ path }) => `Expected a regular workspace file: ${path}.`,

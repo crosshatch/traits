@@ -74,14 +74,15 @@ const run = Effect.fnUntraced(
       )
       const resolution = yield* Tension.resolve(detection.tensions).pipe(Progress.withAgentProgress)
       yield* Display.endSection
-      for (const item of resolution) {
-        const label =
-          "decision" in item
-            ? `${item.decision === "dismiss" ? "Dismissed" : "Deferred"} ${item.first} / ${item.second}`
-            : `Changed ${Array.join(item.before ?? [], ", ")}`
-        yield* Display.log(`${label} — ${item.reason}`)
+      for (const { action, reason } of resolution) {
+        const label = Tension.Resolution.ResolutionAction.match(action, {
+          Replace: ({ before }) => `Changed ${Array.join(before, ", ")}`,
+          Review: ({ decision, first, second }) =>
+            `${decision === "dismiss" ? "Dismissed" : "Deferred"} ${first} / ${second}`
+        })
+        yield* Display.log(`${label} — ${reason}`)
       }
-      if (Array.some(resolution, (item) => !("decision" in item) || item.decision === "dismiss")) {
+      if (Array.some(resolution, ({ action }) => action._tag === "Replace" || action.decision === "dismiss")) {
         detection = yield* Tension.detect({ traits: yield* Trait.traits })
         yield* print(detection)
       } else yield* Display.diagnostic("No traits changed or tensions dismissed.", true)

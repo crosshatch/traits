@@ -20,6 +20,8 @@ import { uncertain } from "./Uncertain.ts"
 
 export type ReportResults = typeof ReportResults.Type
 export const ReportResults = S.Struct({
+  incompleteComparisons: Check.IncompleteComparisons.pipe(S.optionalKey),
+  contradictions: S.NonEmptyArray(Tension).pipe(S.optionalKey),
   findings: S.Array(Finding.Finding),
   incomplete: S.Array(S.Struct({ path: WorkspacePath, check: IncompleteCheck }))
 })
@@ -28,14 +30,15 @@ export const ReportResults = S.Struct({
 export type Report = typeof Report.Type
 export const Report = ReportResults.mapFields(
   Struct.assign({
-    guidance: S.Record(WorkspacePath, TraitGuidance),
-    /** Pairs of traits that contradict each other. Neither is checked until the pair is resolved. */
-    contradictions: S.NonEmptyArray(Tension).pipe(S.optionalKey)
+    guidance: S.Record(WorkspacePath, TraitGuidance)
   })
 ).check(
   S.makeFilter(
-    ({ findings, incomplete, contradictions }) =>
-      findings.length > 0 || incomplete.length > 0 || contradictions !== undefined,
+    ({ findings, incomplete, contradictions, incompleteComparisons }) =>
+      findings.length > 0 ||
+      incomplete.length > 0 ||
+      contradictions !== undefined ||
+      incompleteComparisons !== undefined,
     { message: "A report needs at least one finding, unfinished check or contradiction." }
   )
 )
@@ -45,6 +48,7 @@ export const make = Effect.fnUntraced(function* ({
   threshold,
   traits,
   files: results,
+  incompleteComparisons,
   contradictions
 }: Check.CheckResult): Effect.fn.Return<Report | undefined, never, FindingIdGenerator> {
   const nextId = yield* FindingIdGenerator
@@ -85,13 +89,25 @@ export const make = Effect.fnUntraced(function* ({
       }
     }
   }
-  if (findings.length === 0 && incomplete.length === 0 && contradictions === undefined) return undefined
+  if (
+    findings.length === 0 &&
+    incomplete.length === 0 &&
+    contradictions === undefined &&
+    incompleteComparisons === undefined
+  )
+    return undefined
   const contradicting = new Set(Array.flatMap(contradictions ?? [], ({ first, second }) => [first, second]))
   for (const { pin, content } of traits) {
     if (contradicting.has(pin.path)) guidanceByTrait.set(pin.path, content)
   }
   const guidance = Record.fromIterableWith(guidanceByTrait, ([trait, content]) => [trait, TraitGuidance.make(content)])
-  return { findings, incomplete, guidance, ...(contradictions && { contradictions }) }
+  return {
+    findings,
+    incomplete,
+    guidance,
+    ...(incompleteComparisons && { incompleteComparisons }),
+    ...(contradictions && { contradictions })
+  }
 })
 
 export const hasUncertain = (report: Report) =>
@@ -133,7 +149,8 @@ export const indexFindings = <const A = never>({
 }
 
 /** Whether any check could not finish, so the run cannot vouch for what it left out. */
-export const hasIncomplete = (report: Report): boolean => report.incomplete.length > 0
+export const hasIncomplete = (report: Report): boolean =>
+  report.incomplete.length > 0 || report.incompleteComparisons !== undefined
 
 export const hasUnfundedChecks = (report: Report): boolean =>
   Array.some(report.incomplete, ({ check }) => check.reason._tag === "AllowanceExhausted")

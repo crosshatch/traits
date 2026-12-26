@@ -369,6 +369,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       )
       assert.instanceOf(invalid, DatabaseError)
       assert.strictEqual(invalid.reason._tag, "InvalidData")
+      yield* TestDatabase.seedDistinctComparisons.pipe(
+        Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
+        Effect.provideService(GitRoot, { root, main: undefined }),
+        Effect.provide(state)
+      )
       const unfunded = yield* TempAllowance.reset(undefined).pipe(Effect.andThen(runCheck()), Effect.provide(state))
       assert.deepEqual<unknown>(
         unfunded.files[input.path]?.traits["traits/dynamic.md"],
@@ -573,6 +578,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
 
       const snapshot = Array.map(["a.ts", "c.md", "unselected.ts"], (path) => ({ path, ...row }))
       yield* TestDatabase.seed(snapshot).pipe(Effect.provide(state))
+      yield* TestDatabase.seedDistinctComparisons.pipe(
+        Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
+        Effect.provideService(GitRoot, { root, main: undefined }),
+        Effect.provide(state)
+      )
       const second = yield* runCheck({
         allowance: undefined,
         answer: unavailable,
@@ -589,7 +599,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
 
       for (const decision of ["openai/other", "openrouter/example"] as const) {
         const settings = yield* pipe({ models: { decision } }, S.decodeEffect(TraitsConfig.TraitsConfig))
-        const changed = yield* runCheck({ allowance: undefined, answer: unavailable, settings })
+        const changed = yield* runCheck({ allowance: Money.Usd.make(1), answer: unavailable, settings })
         assert.notDeepEqual(changed.model, assessed.model)
         assert.strictEqual(changed.files["a.ts"]?.traits["traits/example.md"]?._tag, "Incomplete")
       }
@@ -995,6 +1005,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       }
       const failed = yield* run(false)
       assert.notProperty(failed, "contradictions")
+      assert.deepEqual(failed.incompleteComparisons, { unanswered: 1 })
+      const report = yield* Report.make(failed).pipe(Effect.provide(Report.FindingIdGenerator.layer))
+      assert.isDefined(report)
+      assert.isTrue(Report.hasIncomplete(report))
+      assert.isFalse(Report.hasUnfundedChecks(report))
       assert.strictEqual(failed.files["a.ts"]?.traits["traits/spread.md"]?._tag, "Assessed")
       const { contradictions, files } = yield* run(true)
       assert.lengthOf(contradictions ?? [], 1)
@@ -1010,7 +1025,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
     })
   )
 
-  it.effect("passes every current pair in the baseline without asking the model until the file changes", () =>
+  it.effect("baselines file assessments while reporting unanswered trait comparisons", () =>
     Effect.gen(function* () {
       const decode = S.decodeEffect(Trait.Trait)
       const open = yield* decode({ name: "open", purpose: "Example", assertion: "Check this." })
@@ -1076,7 +1091,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         "traits/filtered.md": Check.TraitResult.cases.Excluded.make({ by: "content" })
       })
       const report = yield* Report.make(passed).pipe(Effect.provide(Report.FindingIdGenerator.layer))
-      assert.isUndefined(report)
+      // A baseline covers file assessments, not unanswered comparisons between traits.
+      assert.deepEqual<unknown>(report, {
+        findings: [],
+        incomplete: [],
+        guidance: {},
+        incompleteComparisons: { unanswered: 3 }
+      })
       yield* TempRepo.write({ root, file: "a.ts", content: "target changed" })
       const edited = yield* check
       assert.strictEqual(edited.files["a.ts"]?.traits["traits/open.md"]?._tag, "Incomplete")

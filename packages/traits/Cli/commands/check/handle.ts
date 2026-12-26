@@ -149,6 +149,12 @@ const run = Effect.fnUntraced(
           true
         )
       }
+      if (remaining.incompleteComparisons !== undefined)
+        return yield* new IncompleteCheckError({
+          reason: IncompleteCheckErrorReason.IncompleteComparisons({
+            count: remaining.incompleteComparisons.unanswered
+          })
+        })
       if (Report.hasIncomplete(remaining))
         return yield* new IncompleteCheckError({
           reason: IncompleteCheckErrorReason.IncompleteChecks({ count: remaining.incomplete.length })

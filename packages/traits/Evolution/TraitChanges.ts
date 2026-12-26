@@ -1,6 +1,6 @@
 import { Array, Effect, Schema as S } from "effect"
 
-import type { ResolvedFile } from "../Input/index.ts"
+import * as Input from "../Input/index.ts"
 import * as Trait from "../Trait/index.ts"
 import type { TraitReplacement } from "./Evolution.ts"
 import { EvolutionError, EvolutionErrorReason } from "./EvolutionError.ts"
@@ -31,7 +31,7 @@ export const TraitChanges = S.Array(TraitProposal)
  */
 export const destination = (
   { directory, trait: { name } }: TraitReplacement,
-  replaced: ReadonlyArray<ResolvedFile<Trait.Trait>>
+  replaced: ReadonlyArray<Input.ResolvedFile<Trait.Trait>>
 ) => {
   if (directory !== undefined) return Trait.TraitLocation.file({ directory, name })
   const [first] = replaced
@@ -44,23 +44,26 @@ export const destination = (
 
 /** A change with the traits it would write, each pinned at the path `evolve` would write it to. */
 export interface PlacedChange {
+  readonly expected: ReadonlyArray<Input.FilePin>
   readonly change: EvolveInput
-  readonly proposed: ReadonlyArray<ResolvedFile<Trait.Trait>>
+  readonly proposed: ReadonlyArray<Input.ResolvedFile<Trait.Trait>>
 }
 
 /** Works out where a change would write its traits, reading only the trait files it replaces. */
 export const place = Effect.fn("Evolution.place")(function* (change: EvolveInput) {
-  const replaced = yield* Effect.forEach(
+  const originals = yield* Effect.forEach(
     change.before ?? [],
     (path) =>
-      Trait.read(path).pipe(
-        Effect.catchTags({
-          TraitResolutionError: () =>
-            EvolutionError.make({ reason: EvolutionErrorReason.cases.UnknownTrait.make({ path }) })
-        })
+      Input.read(path).pipe(
+        Effect.flatMap((source) =>
+          Effect.all({ trait: Trait.resolve(source), version: Input.pin(source) }, { concurrency: "unbounded" })
+        ),
+        Effect.mapError(() => EvolutionError.make({ reason: EvolutionErrorReason.cases.UnknownTrait.make({ path }) }))
       ),
     { concurrency: 1 }
   )
+  const replaced = Array.map(originals, ({ trait }) => trait)
+  const expected = Array.map(originals, ({ version }) => version)
   const proposed = yield* Effect.forEach(
     change.after ?? [],
     Effect.fnUntraced(function* (replacement) {
@@ -73,5 +76,5 @@ export const place = Effect.fn("Evolution.place")(function* (change: EvolveInput
     }),
     { concurrency: 1 }
   )
-  return { change, proposed } satisfies PlacedChange
+  return { change, proposed, expected } satisfies PlacedChange
 })

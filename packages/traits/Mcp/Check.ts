@@ -5,7 +5,7 @@ import { HttpClient } from "effect/http"
 import { ChildProcessSpawner } from "effect/process"
 
 import { AllowanceError, AllowanceStore } from "../Allowance/index.ts"
-import { check, hasUnfunded } from "../Check/index.ts"
+import { check, hasUnfunded, IncompleteComparisons } from "../Check/index.ts"
 import { Database, DatabaseError, DatabaseProvider } from "../Database/index.ts"
 import { GitRoot } from "../Git/index.ts"
 import { InputResolutionError } from "../Input/index.ts"
@@ -16,6 +16,7 @@ import { Findings } from "../Review/index.ts"
 import { FileAccessError, WorkspacePath } from "../schema/index.ts"
 import { SegmentationError } from "../Segmentation/SegmentationError.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
+import { Tension } from "../Tension/Tension.ts"
 import { TraitGuidance, TraitResolutionError } from "../Trait/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 import * as ContextUtil from "../util/ContextUtil.ts"
@@ -29,7 +30,8 @@ export const CheckReply = S.Struct({
   report: S.Struct({
     files: Report.ReviewInput.fields.files,
     guidance: Report.Report.fields.guidance,
-    contradictions: Report.Report.fields.contradictions,
+    incompleteComparisons: IncompleteComparisons.pipe(S.optionalKey),
+    contradictions: S.NonEmptyArray(Tension).pipe(S.optionalKey),
     uncertain: S.Record(WorkspacePath, Report.Uncertain).check(S.isMinProperties(1)).pipe(S.optionalKey),
     findings: S.NonEmptyArray(Report.Finding.Finding).pipe(S.optionalKey)
   })
@@ -59,6 +61,7 @@ export const Check = Tool.make("check", {
   | Call this tool whenever a project file or directory changes, or a command runs that may have changed one, including your own fixes. If unsure whether anything changed, call it. Investigate every newly reported deviation, including metatrait findings in existing traits. A deviation says that something within its location deviates from the trait, or something in the file when it has no location. Verify each against all of that source and its trait. Fix confirmed deviations with minimal behavior-preserving edits. Use evolve for authorized trait changes and preserve scope and exceptions. Never weaken a trait to silence a finding.
   | Checks files against traits, the project's conventions. Results are cached per file except for traits with preludes, which gather fresh evidence on each check. Set verbose to true for all assessed segments and trait guidance. Use inspect to query the latest successful check without rerunning it. The first check that needs a prelude or a model request asks the user for a weekly USD allowance shared across worktrees. When more work needs funding, the user is asked to top it off. If they decline either prompt, unfunded checks are incomplete and paid tools are hidden across worktrees until explicitly resumed. Tell the user they can ask to resume Traits. If prompt is returned, follow its instructions and submit the explicit answer via setAllowance.
   | Returns { report }, with report omitted by default when there are no deviations, incomplete checks, contradictions or uncertain matches. In verbose mode each entry in report.findings includes scores and a verdict whose _tag identifies the outcome. Dismissed findings already pass. It lists each file's deviations and incomplete checks, plus guidance for each trait they deviate from.
+  | report.incompleteComparisons counts unanswered trait pairs. Report this as an incomplete check even if files is empty.
   | report.contradictions lists pairs of traits that contradict each other, so no file can satisfy both. Those traits are not checked until the contradiction is resolved, and guidance includes both traits of each pair. Do not edit source for them. Resolve each contradiction first: propose revising, merging or narrowing the traits with proposeTraits, or keep both if the user says they do not conflict. Then check again.
   | Trait references and keys in guidance and uncertain are workspace-relative trait file paths. report.uncertain groups uncertain scores by trait. Each group lists every uncertain segment in the order checked in its segments array. Check the source against the subject for reason "applicability" or the assertion for "conformance". If the wording is ambiguous, propose a trait revision with concrete examples. Never fix source or dismiss based on these matches alone.
   | Conformance is the probability that the assertion holds given that the subject applies. Deviations fall below the lower cutoff. Incomplete checks are informational: never edit on their basis. The next call retries incomplete checks. For RateLimitError, wait retryAfterSeconds when provided. If the provider rejected the input or schema, address the cause before retrying. If any remain when you report your work, tell the user which and why.
@@ -94,13 +97,20 @@ export const layer = toolkit.toLayer(
     return {
       check: Effect.fn("Mcp.check")(
         function* ({ verbose = false }) {
-          let checkResult = yield* check
+          const attempt = check.pipe(
+            Effect.catchReason("AllowanceError", "Exhausted", (_, error) => Effect.succeed(error))
+          )
+          let checkResult = yield* attempt
           let prompt
-          while (hasUnfunded(checkResult)) {
+          while (S.is(AllowanceError)(checkResult) || hasUnfunded(checkResult)) {
             const outcome = yield* requestFunding
             if (outcome._tag === "InputRequired") prompt = outcome
             if (outcome._tag !== "Available") break
-            checkResult = yield* check
+            checkResult = yield* attempt
+          }
+          if (S.is(AllowanceError)(checkResult)) {
+            if (prompt !== undefined) return { prompt }
+            return yield* checkResult
           }
           const full = yield* findings.publish(checkResult)
           const { warning } = yield* AllowanceStore.status
@@ -117,6 +127,7 @@ export const layer = toolkit.toLayer(
             report: {
               files: review.files,
               guidance,
+              ...(full.incompleteComparisons && { incompleteComparisons: full.incompleteComparisons }),
               ...(full.contradictions && { contradictions: full.contradictions }),
               ...(uncertain && { uncertain }),
               ...(verbose && Array.isReadonlyArrayNonEmpty(full.findings) && { findings: full.findings })

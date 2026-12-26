@@ -25,6 +25,10 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Validate changesets
+        run: |
+          git switch -C main
+          pnpm changeset status
       - run: pnpm exec effect-tsgo vp check
       - if: ${{ !cancelled() }}
         run: pnpm build

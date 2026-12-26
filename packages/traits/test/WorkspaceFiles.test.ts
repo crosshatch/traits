@@ -57,6 +57,31 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Workspac
     })
   )
 
+  it.effect("always skips .env and its symlinks while custom filenames follow workspace rules", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const root = yield* TempRepo.make({
+        ".gitignore": "custom.env\n",
+        ".env": "KEY=dummy",
+        "app/.env": "KEY=dummy",
+        ".env.example": "",
+        "custom.env": "KEY=dummy"
+      })
+      yield* fs.symlink(path.join(root, ".env"), path.join(root, "alias.ts"))
+      const expected = { files: [".env.example", ".gitignore"], traitFiles: [] }
+      const defaults = yield* list(root)
+      assert.deepEqual(defaults, expected)
+      const unignored = yield* list(root, { gitignore: false })
+      assert.deepEqual(unignored, {
+        files: [".env.example", ".gitignore", "custom.env"],
+        traitFiles: []
+      })
+      const excluded = yield* list(root, { gitignore: false, exclude: ["custom.env"] })
+      assert.deepEqual(excluded, expected)
+    })
+  )
+
   it.effect("excludes aliases of skipped files, Git metadata, nested worktrees and external targets", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
