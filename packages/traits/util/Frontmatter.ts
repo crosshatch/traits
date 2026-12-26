@@ -36,10 +36,9 @@ export class InvalidYamlError extends S.TaggedError<InvalidYamlError, { readonly
   override get message() {
     const column = this.column === undefined ? "" : `, column ${this.column}`
     const where = this.line === undefined ? "" : ` at line ${this.line}${column}`
-    const reason =
-      this.cause instanceof Yaml.YAMLParseError
-        ? pipe(this.cause.message, String.replace(/ at line \d+, column \d+:[\s\S]*$/u, ""))
-        : Cause.pretty(Cause.die(this.cause))
+    const reason = S.is(S.instanceOf(Yaml.YAMLParseError))(this.cause)
+      ? pipe(this.cause.message, String.replace(/ at line \d+, column \d+:[\s\S]*$/u, ""))
+      : Cause.pretty(Cause.die(this.cause))
     return `Invalid YAML frontmatter${where}: ${reason}`
   }
   // The message already says what the cause does, so a description of this error stops here.
@@ -62,7 +61,7 @@ export const parse = <T extends S.Top>(schema: T) => {
     const frontmatter = yield* Effect.try({
       try: (): unknown => Yaml.parse(yaml),
       catch: (cause) => {
-        const position = cause instanceof Yaml.YAMLParseError ? cause.linePos?.[0] : undefined
+        const position = S.is(S.instanceOf(Yaml.YAMLParseError))(cause) ? cause.linePos?.[0] : undefined
         const line = position && position.line + 1
         const column = position?.col
         return InvalidYamlError.make({

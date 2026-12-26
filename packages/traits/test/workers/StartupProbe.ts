@@ -1,5 +1,7 @@
 import { registerHooks } from "node:module"
 
+import { Predicate } from "effect"
+
 import * as OfflineProvider from "./OfflineProvider.ts"
 
 const loaded = new Set<string>()
@@ -13,7 +15,7 @@ registerHooks({
   }
 })
 globalThis.fetch = (request) => {
-  const { hostname } = new URL(request instanceof Request ? request.url : request)
+  const { hostname } = new URL(Predicate.hasProperty(request, "url") ? request.url : request)
   if (hostname === "registry.npmjs.org") loaded.add("registry")
   return OfflineProvider.fetch(request)
 }

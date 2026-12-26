@@ -62,6 +62,6 @@ export class DatabaseError extends S.TaggedError<DatabaseError, { readonly brand
 export const invalidData = (cause: S.SchemaError | SchemaIssue.Issue) =>
   DatabaseError.make({
     reason: DatabaseErrorReason.cases.InvalidData.make({
-      cause: cause instanceof S.SchemaError ? cause : new S.SchemaError(cause)
+      cause: S.isSchemaError(cause) ? cause : new S.SchemaError(cause)
     })
   })
