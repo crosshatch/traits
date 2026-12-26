@@ -1,0 +1,62 @@
+{
+  "name": "traits",
+  "version": "0.6.1",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/crosshatch/traits.git",
+    "directory": "packages/traits"
+  },
+  "bin": {
+    "traits": "./Cli/main.ts"
+  },
+  "files": [
+    "CHANGELOG.md",
+    "dist/**/*.d.ts",
+    "dist/**/*.d.ts.map",
+    "dist/**/*.js",
+    "dist/**/*.js.map",
+    "dist/package.json",
+    "dist/bin/licenses.md",
+    "docs/**/*.md",
+    "std.traits/**/*.md",
+    "traits.schema.json",
+    "!/test/**",
+    "!dist/test/**",
+    "!dist/vite.config.*",
+    "!vite.config.ts"
+  ],
+  "type": "module",
+  "publishConfig": {
+    "bin": {
+      "traits": "./dist/bin/traits.js"
+    },
+    "access": "public"
+  },
+  "scripts": {
+    "benchmark": "node test/startup.ts"
+  },
+  "dependencies": {
+    "@effect/ai-cloudflare": "catalog:",
+    "@effect/ai-openai": "catalog:",
+    "@effect/ai-openai-compat": "catalog:",
+    "@effect/ai-openrouter": "catalog:",
+    "@effect/platform-node": "catalog:",
+    "@effect/sql-sqlite-node": "catalog:",
+    "drizzle-kit": "catalog:",
+    "drizzle-orm": "catalog:",
+    "gpt-tokenizer": "catalog:",
+    "oxc-parser": "catalog:",
+    "yaml": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "effect": "catalog:"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "channel": "release"
+}

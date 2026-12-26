@@ -1,0 +1,44 @@
+import * as Cloudflare from "@alchemy.run/cloudflare"
+import * as GitHub from "@alchemy.run/github"
+import * as Alchemy from "alchemy"
+import * as Output from "alchemy/Output"
+import { Effect, Layer, Match, Predicate, String } from "effect"
+
+import PackageJson from "./package.json" with { type: "json" }
+
+export default Alchemy.Stack(
+  PackageJson.name,
+  {
+    providers: Layer.merge(Cloudflare.providers(), GitHub.providers()),
+    state: Cloudflare.state()
+  },
+  Effect.gen(function* () {
+    const stage = yield* Alchemy.Stage
+    const env = yield* GitHub.GitHubEnv
+    const options = Match.value({ stage, pr: env?.pr }).pipe(
+      Match.when({ stage: "prod" }, () => ({ domain: "traits.sh" })),
+      Match.when({ pr: Predicate.isNotUndefined }, ({ pr }) => ({ domain: `pr-${pr}.traits.sh` })),
+      Match.orElse(() => ({}))
+    )
+    const site = yield* Cloudflare.Website.Vite("Website", options)
+    if (env !== undefined && env.pr !== undefined) {
+      yield* GitHub.Comment("PreviewComment", {
+        owner: env.owner,
+        repository: env.repository,
+        issueNumber: env.pr,
+        body: site.url.pipe(
+          Output.map((url) =>
+            String.stripMargin(`
+            |### traits.sh Preview
+            |
+            |Commit: ${env.sha}
+            |
+            |URL: ${url}
+            `)
+          )
+        )
+      })
+    }
+    return { url: site.url.as<string>() }
+  })
+)

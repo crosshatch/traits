@@ -1,0 +1,38 @@
+import { Console, Effect, Option } from "effect"
+import { Command, Flag } from "effect/cli"
+
+import { AllowanceError, AllowanceErrorReason, AllowanceStore } from "../../../Allowance/index.ts"
+import { Money } from "../../../schema/index.ts"
+import * as AllowanceSetup from "../../AllowanceSetup.ts"
+import { unpriced } from "../../Flags.ts"
+
+export const set = Command.make(
+  "set",
+  {
+    unpriced,
+    usd: Flag.String("usd").pipe(
+      Flag.withSchema(Money.UsdLimitFromString),
+      Flag.withDescription(
+        "The decision model spending limit in USD for any seven days, such as 2.50. Use 0 to block spending or -1 for no limit."
+      ),
+      Flag.optional,
+      Flag.map(Option.getOrUndefined)
+    )
+  },
+  Effect.fnUntraced(function* ({ usd: limit, unpriced }) {
+    const current = yield* AllowanceStore.status
+    if (unpriced !== undefined) {
+      yield* AllowanceStore.configure({ expected: current, unpriced, limit })
+      yield* Console.log(
+        `Unpriced policy set to ${unpriced}.${unpriced === "warn" ? " Only known charges count. Actual spending may exceed the limit." : ""}`
+      )
+    } else if (limit !== undefined) yield* AllowanceStore.set(current.limit, limit)
+    else return yield* AllowanceError.make({ reason: AllowanceErrorReason.cases.MissingSetting.make({}) })
+    if (limit === Money.Unlimited) yield* AllowanceSetup.warnUnlimited
+    else if (limit !== undefined) yield* Console.log(`Weekly allowance set to ${Money.format(limit)}.`)
+  })
+).pipe(
+  Command.withShortDescription(
+    "Save the weekly USD limit or missing-price policy in the main working tree's traits.sqlite."
+  )
+)

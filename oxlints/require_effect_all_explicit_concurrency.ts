@@ -1,3 +1,4 @@
+import { Match } from "effect"
 import { defineRule } from "vite-plus/lint/plugins"
 
 export const requireEffectAllExplicitConcurrency = defineRule({
@@ -14,23 +15,28 @@ export const requireEffectAllExplicitConcurrency = defineRule({
   },
   create: (context) => ({
     ObjectExpression: (node) => {
-      if (node.properties.length !== 1) return
+      if (node.properties.length !== 1) {
+        return
+      }
       const property = node.properties[0]
       if (
         property?.type !== "Property" ||
         property.computed ||
         property.kind !== "init" ||
         property.method ||
-        (property.key.type === "Identifier"
-          ? property.key.name
-          : property.key.type === "Literal"
-            ? property.key.value
-            : undefined) !== "concurrency" ||
+        Match.value(property.key).pipe(
+          Match.when({ type: "Identifier" }, (key) => key.name),
+          Match.when({ type: "Literal" }, (key) => key.value),
+          Match.orElse(() => undefined)
+        ) !== "concurrency" ||
         property.value.type !== "Literal" ||
         property.value.value !== "unbounded"
-      )
+      ) {
         return
-      if (!/[\r\n]/.test(context.sourceCode.getText(node))) return
+      }
+      if (!/[\r\n]/u.test(context.sourceCode.getText(node))) {
+        return
+      }
       context.report({ node, messageId: "multilineUnboundedConcurrency" })
     },
     CallExpression: (node) => {
@@ -45,7 +51,9 @@ export const requireEffectAllExplicitConcurrency = defineRule({
         return
       }
 
-      if (node.arguments.length >= 2) return
+      if (node.arguments.length >= 2) {
+        return
+      }
 
       context.report({ node, messageId: "missingExplicitConcurrency" })
     }

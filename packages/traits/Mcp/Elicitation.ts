@@ -1,0 +1,77 @@
+import { Array, Effect, Option, pipe, Predicate, Schema as S } from "effect"
+import { McpSchema } from "effect/ai"
+
+import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
+
+/** An answer the user may pick, with what the agent does next when they pick it. */
+type PromptOption = typeof PromptOption.Type
+const PromptOption = S.Struct({ label: S.String, next: S.String })
+
+/** A question for the agent to relay when the client cannot show a native form. */
+export type Prompt = typeof Prompt.Type
+export const Prompt = S.Struct({
+  question: S.String,
+  options: S.Array(PromptOption)
+})
+
+/** A single block for callers whose tool results carry instructions only. */
+export const text = ({ prompt, instructions }: { readonly prompt: Prompt; readonly instructions: string }) =>
+  `${instructions}\n\n${prompt.question}`
+
+/** Only delegate an unanswered form. A decline or cancellation must never trigger a second prompt. */
+export const make = Effect.fn("Elicitation.make")(function* <
+  Form extends S.ConstraintDecoder<Record<string, unknown>>
+>({
+  message,
+  schema,
+  options = [],
+  instructions
+}: {
+  readonly message: string
+  readonly schema: Form
+  readonly options?: ReadonlyArray<PromptOption>
+  readonly instructions?: string
+}) {
+  const delegate = {
+    action: "client" as const,
+    prompt: { question: message, options },
+    instructions: Array.join(
+      Array.filter(
+        [
+          "Ask the user with your native interactive question UI, or in chat if unavailable. Use question verbatim as the whole question text. Do not paraphrase, shorten, restyle or add to it, and do not move any of it into option descriptions or previews.",
+          options.length > 0
+            ? "Offer exactly the listed options by label. Wait for an explicit answer, then follow that option's next. Never infer an answer."
+            : "Wait for an explicit answer. Never infer one.",
+          instructions
+        ],
+        Predicate.isNotUndefined
+      ),
+      " "
+    )
+  }
+  const config = yield* Effect.serviceOption(CurrentTraitsConfig)
+  if (Option.isSome(config) && config.value.elicitation === "client") return delegate
+  const request = yield* pipe(
+    {
+      mode: "form",
+      message,
+      requestedSchema: S.toJsonSchemaDocument(schema, { onExcessProperty: "ignore" }).schema
+    },
+    S.decodeUnknownEffect(McpSchema.ElicitRequestFormParams),
+    Effect.orElseSucceed(() => undefined)
+  )
+  if (request === undefined) return delegate
+  const { getClient } = yield* McpSchema.McpServerClient
+  const client = yield* getClient
+  const result = yield* client.elicit(request).pipe(
+    Effect.catchTags({ McpReverseOperationUnsupported: () => Effect.succeed(delegate) }),
+    Effect.mapError((cause) => McpSchema.ElicitationDeclined.make({ request, cause }))
+  )
+  if (result.action !== "accept") return result
+  const content = yield* pipe(
+    result.content,
+    S.decodeEffect(schema),
+    Effect.mapError((cause) => McpSchema.ElicitationDeclined.make({ request, cause }))
+  )
+  return { action: "accept" as const, content }
+}, Effect.scoped)

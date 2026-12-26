@@ -1,0 +1,57 @@
+import { fileURLToPath } from "node:url"
+
+import { NodeServices } from "@effect/platform-node"
+import { assert, layer } from "@effect/vitest"
+import { Effect, FileSystem, Path, Stream, String } from "effect"
+import { ChildProcess, ChildProcessSpawner } from "effect/process"
+import { TestClock } from "effect/testing"
+
+const worker = fileURLToPath(new URL("workers/ProjectLockWorker.ts", import.meta.url))
+
+const spawn = (mode: "increment" | "hang" | "take", directory: string) =>
+  ChildProcessSpawner.ChildProcessSpawner.use((spawner) =>
+    spawner.spawn(
+      ChildProcess.make(process.execPath, [worker, mode], {
+        cwd: directory,
+        env: { DO_NOT_TRACK: "1" },
+        extendEnv: true
+      })
+    )
+  )
+
+layer(NodeServices.layer)("ProjectLock between processes", (it) => {
+  it.effect(
+    "loses none of the updates that several processes make to one file",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const directory = yield* fs.makeTempDirectoryScoped()
+        const codes = yield* Effect.replicateEffect(
+          spawn("increment", directory).pipe(Effect.flatMap((handle) => handle.exitCode)),
+          8,
+          { concurrency: "unbounded" }
+        )
+        assert.deepEqual<Array<number>>(codes, [0, 0, 0, 0, 0, 0, 0, 0])
+        const count = yield* fs.readFileString(path.join(directory, "count"))
+        assert.strictEqual(count, "200")
+      }).pipe(TestClock.withLive),
+    60_000
+  )
+
+  it.effect(
+    "takes the lock of a holder that was killed while holding it",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const directory = yield* fs.makeTempDirectoryScoped()
+        const holder = yield* spawn("hang", directory)
+        yield* holder.stdout.pipe(Stream.decodeText, Stream.takeUntil(String.includes("holding")), Stream.runDrain)
+        yield* holder.kill({ killSignal: "SIGKILL" })
+        const taker = yield* spawn("take", directory)
+        const output = yield* taker.stdout.pipe(Stream.decodeText, Stream.mkString)
+        assert.strictEqual(output, "took\n")
+      }).pipe(TestClock.withLive),
+    60_000
+  )
+})

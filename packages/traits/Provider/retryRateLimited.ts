@@ -1,0 +1,24 @@
+import { Duration, Effect, Schedule } from "effect"
+import { AiError } from "effect/ai"
+
+/** The longest wait a provider can ask for before the request fails instead, such as for a daily limit. */
+const maxRetryAfter = Duration.minutes(1)
+
+const rateLimitBackoff = Schedule.exponential("1 second").pipe(
+  Schedule.jittered,
+  Schedule.modifyDelay((step) => {
+    const retryAfter = AiError.isAiError(step.input) ? step.input.retryAfter : undefined
+    return step.duration.pipe(Duration.max(retryAfter ?? Duration.zero), Effect.succeed)
+  })
+)
+
+/** Waits as long as the provider asks, and at least about 1, 2, 4, 8, then 16 seconds, before failing. */
+export const retryRateLimited = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.retry(effect, {
+    times: 5,
+    while: (error) =>
+      AiError.isAiError(error) &&
+      error.reason._tag === "RateLimitError" &&
+      Duration.isLessThanOrEqualTo(error.retryAfter ?? Duration.zero, maxRetryAfter),
+    schedule: rateLimitBackoff
+  })

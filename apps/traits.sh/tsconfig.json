@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": ["DOM", "DOM.Iterable", "ESNext"],
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "target": "ESNext",
+    "types": ["node", "vite-plus/client"]
+  },
+  "exclude": ["dist", "node_modules"],
+  "extends": "../../tsconfig.base.json",
+  "include": ["*.ts", "package.json", "src/**/*.ts", "src/**/*.tsx"]
+}

@@ -1,0 +1,16 @@
+import { Effect } from "effect"
+import { Command } from "effect/cli"
+
+import * as Trait from "../../../Trait/index.ts"
+import * as Display from "../../Display.ts"
+import * as FileTree from "../../FileTree.ts"
+
+export const traits = Command.make("traits").pipe(
+  Command.withDescription("Show selected trait definitions as a file tree."),
+  Command.withHandler(
+    Effect.fn("Cli.List.Traits")(function* () {
+      const traitFiles = yield* Trait.discover
+      yield* Display.log(FileTree.renderSection("Traits", traitFiles))
+    })
+  )
+)

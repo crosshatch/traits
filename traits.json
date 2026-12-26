@@ -1,0 +1,10 @@
+{
+  "$schema": "./packages/traits/traits.schema.json",
+  "models": {
+    "decision": "openrouter/google/gemini-decision-2",
+    "embedding": "openrouter/perplexity/pplx-embed-v1-0.6b"
+  },
+  "elicitation": "client",
+  "agent": "claude",
+  "exclude": ["packages/traits/CHANGELOG.md", "prev/**"]
+}

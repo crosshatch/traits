@@ -6,33 +6,31 @@ on:
 concurrency: ${{ github.workflow }}-${{ github.ref }}
 jobs:
   changesets:
+    # npm trusted publishing rejects OIDC tokens from runners GitHub does not host, so releases stay off Blacksmith.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       id-token: write
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           token: ${{ secrets.MADHATCHER_PAT }}
       - run: |
           git config user.name "madhatcher"
           git config user.email "144481279+madhatcher@users.noreply.github.com"
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .node-version
           cache: pnpm
-          registry-url: https://registry.npmjs.org
-      - run: npm install --global npm@11
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - uses: changesets/action@d0ee272882939fa35f22d979828acb7e61e0bd47 # v2.0.0-next.4
+      - uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           github-token: ${{ secrets.MADHATCHER_PAT }}
           push-with-git-cli: true
           version-script: bash -c "pnpm changeset version && pnpm format"
-          publish-script: pnpm changeset publish
           commit-message: version packages
           pr-title: version packages
           pr-draft: create

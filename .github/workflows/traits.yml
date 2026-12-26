@@ -1,0 +1,57 @@
+name: Traits
+
+on:
+  workflow_dispatch:
+    inputs:
+      allowance:
+        description:
+          Decision model spending limit in USD per run, such as 2.50. In-flight requests may exceed the limit. Agent
+          costs are separate.
+        type: string
+        required: true
+      unpriced:
+        description: Missing price policy. Warn allows actual spending to exceed the limit.
+        type: choice
+        options: [block, warn]
+        default: block
+      review:
+        description: Review deviations with the agent (additional cost outside the decision allowance)
+        type: boolean
+        default: false
+
+concurrency:
+  group: traits
+  queue: max
+
+jobs:
+  check:
+    name: traits check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    env:
+      OPENCODE_DISABLE_PROJECT_CONFIG: "1"
+      OPENCODE_CONFIG_CONTENT: '{"permission":{"*":"deny","read":"allow","glob":"allow","grep":"allow"}}'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install OpenCode
+        if: inputs.review
+        run: |
+          npm install --prefix "$RUNNER_TEMP/opencode" @opencode/cli@2.6.7
+          echo "$RUNNER_TEMP/opencode/node_modules/.bin" >> "$GITHUB_PATH"
+      - uses: ./
+        with:
+          allowance: ${{ inputs.allowance }}
+          unpriced: ${{ inputs.unpriced }}
+          review: ${{ inputs.review }}
+          agent: ${{ inputs.review && 'opencode' || '' }}
+          agent-args: |
+            --standalone
+            --model
+            openrouter/anthropic/claude-sonnet-5.6
+          agent-timeout: 15 minutes
+          openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}

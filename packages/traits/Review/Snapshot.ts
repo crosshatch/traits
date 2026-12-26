@@ -1,0 +1,69 @@
+import { Array, Record, Schema as S } from "effect"
+
+import * as Check from "../Check/index.ts"
+import { type Report, ReportResults } from "../Report/index.ts"
+import { FilePin, PositionRange, WorkspacePath } from "../schema/index.ts"
+
+type Exclusion = typeof Exclusion.Type
+const Exclusion = S.Struct({
+  path: WorkspacePath,
+  trait: WorkspacePath,
+  by: Check.ExclusionCause
+})
+
+export type Snapshot = typeof Snapshot.Type
+export const Snapshot = S.Struct({
+  checkContext: Check.CheckContext,
+  files: S.Array(FilePin.FilePin),
+  report: ReportResults,
+  excluded: S.Array(Exclusion)
+})
+
+export const fromCheckResult = (checkResult: Check.CheckResult, report: Report | undefined): Snapshot => {
+  const files: Array<FilePin.FilePin> = []
+  const excluded: Array<Exclusion> = []
+  for (const [path, file] of Record.toEntries(checkResult.files)) {
+    if (file.digest !== undefined) files.push({ path, digest: file.digest })
+    for (const { pin: source } of checkResult.traits) {
+      const outcome = file.traits[source.path]
+      if (outcome?._tag === "Excluded") excluded.push({ path, trait: source.path, by: outcome.by })
+    }
+  }
+  return {
+    checkContext: Check.CheckContext.make(checkResult),
+    files,
+    report: { findings: report?.findings ?? [], incomplete: report?.incomplete ?? [] },
+    excluded
+  }
+}
+
+export type SnapshotFilter = typeof SnapshotFilter.Type
+export const SnapshotFilter = S.Struct({
+  path: WorkspacePath.pipe(S.optionalKey),
+  trait: WorkspacePath.pipe(S.optionalKey),
+  location: PositionRange.PositionRange.pipe(S.optionalKey)
+})
+
+export const filter = (snapshot: Snapshot, { path, trait, location }: SnapshotFilter): Snapshot => {
+  if (path === undefined && trait === undefined && location === undefined) return snapshot
+  const { checkContext, report, files, excluded } = snapshot
+  const matches = (item: SnapshotFilter) =>
+    (path === undefined || item.path === path) &&
+    (trait === undefined || item.trait === trait) &&
+    (location === undefined || item.location === undefined || PositionRange.overlaps(item.location, location))
+  return {
+    checkContext:
+      trait === undefined
+        ? checkContext
+        : {
+            ...checkContext,
+            traits: Array.filter(checkContext.traits, ({ pin }) => pin.path === trait)
+          },
+    files: path === undefined ? files : Array.filter(files, (file) => file.path === path),
+    report: {
+      findings: Array.filter(report.findings, matches),
+      incomplete: Array.filter(report.incomplete, ({ path, check }) => matches({ path, trait: check.trait }))
+    },
+    excluded: Array.filter(excluded, matches)
+  }
+}

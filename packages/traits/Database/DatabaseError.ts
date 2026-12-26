@@ -1,0 +1,67 @@
+import { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
+import { Array, Match, PlatformError, Runtime, Schema as S, type SchemaIssue } from "effect"
+import { CliError } from "effect/cli"
+import { SqlError } from "effect/sql/SqlError"
+
+import * as CauseUtil from "../util/CauseUtil.ts"
+
+/** How drizzle-kit would bring a store to the current schema, or why it could not derive the statements. */
+export type DatabaseSchemaPlan = typeof DatabaseSchemaPlan.Type
+export const DatabaseSchemaPlan = S.TaggedUnion({
+  Statements: { statements: S.NonEmptyArray(S.String) },
+  Underivable: { cause: S.Unknown }
+})
+
+export type DatabaseErrorReason = typeof DatabaseErrorReason.Type
+export const DatabaseErrorReason = S.TaggedUnion({
+  /** An existing store does not hold the current schema. */
+  SchemaDrift: { path: S.String, expected: S.Array(S.String), actual: S.Array(S.String), plan: DatabaseSchemaPlan },
+  NotRegularFile: { path: S.String },
+  FileSystem: { cause: S.Union([S.instanceOf(PlatformError.PlatformError), S.instanceOf(PlatformError.BadArgument)]) },
+  SchemaInitialization: { cause: S.Unknown },
+  InvalidData: { cause: S.instanceOf(S.SchemaError) },
+  Query: { cause: S.Union([SqlError, EffectDrizzleQueryError]) }
+})
+
+export class DatabaseError extends S.TaggedError<DatabaseError>()("DatabaseError", {
+  reason: DatabaseErrorReason
+}) {
+  override readonly [Runtime.errorExitCode] = 3
+
+  override get message() {
+    const detail = Match.value(this.reason).pipe(
+      Match.tags({
+        SchemaDrift: ({ path, expected, actual, plan }) =>
+          Array.join(
+            [
+              `${path} does not hold the current schema. Migrate it in place and keep every row of models, assessments and segments, which hold past checks. Never delete or recreate the file. Stop other Traits processes and save a backup outside the repository first, then make the changes in one transaction and check PRAGMA integrity_check before committing.`,
+              DatabaseSchemaPlan.match(plan, {
+                Statements: ({ statements }) =>
+                  `These statements would bring it to the current schema. Review them before running any: a dropped column and an added one may be a rename, and a NOT NULL column without a default needs a value for the existing rows.\n\n${Array.join(statements, "\n")}`,
+                Underivable: () =>
+                  "No statements could be derived, which happens when a column or table may have been renamed. Compare the two schemas to work out the changes."
+              }),
+              `Current schema:\n\n${Array.join(expected, "\n")}`,
+              `Schema of ${path}:\n\n${Array.join(actual, "\n")}`
+            ],
+            "\n\n"
+          ),
+        NotRegularFile: () => "Expected a regular traits.sqlite file."
+      }),
+      Match.orElse(({ cause }) => CauseUtil.rootMessage(cause))
+    )
+    return `Cannot access the Traits database: ${detail}`
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message
+  }
+}
+
+/** Saved rows that no longer decode. */
+export const invalidData = (cause: S.SchemaError | SchemaIssue.Issue) =>
+  DatabaseError.make({
+    reason: DatabaseErrorReason.cases.InvalidData.make({
+      cause: cause instanceof S.SchemaError ? cause : new S.SchemaError(cause)
+    })
+  })

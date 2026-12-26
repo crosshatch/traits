@@ -1,0 +1,21 @@
+import { Array, Effect } from "effect"
+
+import type { PlacedChange } from "../Evolution/index.ts"
+import * as Trait from "../Trait/index.ts"
+import { detect } from "./detect.ts"
+import type { Tension } from "./Tension.ts"
+
+/**
+ * The tensions that proposed changes would leave: between each trait they would write and every trait they keep, and
+ * among the traits they would write. The traits they replace are left out.
+ */
+export const detectChanges = Effect.fn("Tension.detectChanges")(function* (changes: ReadonlyArray<PlacedChange>) {
+  const proposed = Array.flatMap(changes, ({ proposed }) => proposed)
+  if (proposed.length === 0) return Array.empty<Tension>()
+  const focus = new Set(Array.map(proposed, ({ pin }) => pin.path))
+  const replaced = new Set(Array.flatMap(changes, ({ change }) => change.before ?? []))
+  const traits = yield* Trait.traits
+  const kept = Array.filter(traits, ({ pin }) => !focus.has(pin.path) && !replaced.has(pin.path))
+  const { tensions } = yield* detect({ traits: [...proposed, ...kept], focus })
+  return tensions
+})

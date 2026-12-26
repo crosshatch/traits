@@ -1,0 +1,58 @@
+import { Array, Schema as S } from "effect"
+
+import { DatabaseError } from "../Database/index.ts"
+import { ModelRole } from "../Provider/index.ts"
+import { TraitResolutionError } from "../Trait/index.ts"
+import { TraitsConfig } from "../TraitsConfig/index.ts"
+import * as CauseUtil from "../util/CauseUtil.ts"
+import * as JsonSchema from "../util/JsonSchema.ts"
+import { Need } from "./Needs.ts"
+
+/** One thing about the project's setup that has to be fixed, or that the user should know. */
+export type PreflightIssue = typeof PreflightIssue.Type
+export const PreflightIssue = S.TaggedUnion({
+  /** There is no configuration file at the path. */
+  ConfigMissing: { path: S.String },
+  /** The configuration file is not JSON or does not decode as a Traits configuration. */
+  ConfigInvalid: { path: S.String, cause: S.instanceOf(S.SchemaError) },
+  /** The environment lacks variables that the credentials of a configured model's provider are read from. */
+  CredentialsMissing: {
+    path: S.String,
+    role: ModelRole,
+    provider: S.String,
+    variables: S.Array(S.String)
+  },
+  /** A local database could not be opened or does not hold the current schema. */
+  DatabaseUnusable: { cause: DatabaseError },
+  /** Git does not ignore the local database files. */
+  DatabaseNotIgnored: {},
+  /** A trait file does not parse as a trait. */
+  TraitInvalid: { cause: TraitResolutionError },
+  /** No agent is configured, and the use needs one. */
+  AgentUnconfigured: { use: Need },
+  /** The configured agent's command was not found. Without a use, nothing requested needs the agent yet. */
+  AgentNotExecutable: { command: S.String, use: Need.pipe(S.optionalKey) },
+  /** The configured agent has no arguments for the permission the use needs. */
+  AgentUnsupported: { use: Need }
+})
+
+/** What is wrong and how to fix it, for an agent to act on or pass on to the user. */
+export const describe: (issue: PreflightIssue) => string = PreflightIssue.match({
+  ConfigMissing: ({ path }) =>
+    `There is no Traits configuration at ${path}. If migrating an existing project, follow "Coming from an earlier release" in node_modules/traits/docs/SETUP.md. Otherwise, create it as JSON that conforms to this JSON Schema, asking the user for any value you cannot determine:\n\n${JsonSchema.make(TraitsConfig, "Traits configuration")}`,
+  ConfigInvalid: ({ path, cause }) =>
+    `The Traits configuration at ${path} is invalid.\n\n${cause.message}\n\nCorrect it to conform to this JSON Schema, changing nothing else:\n\n${JsonSchema.make(TraitsConfig, "Traits configuration")}`,
+  CredentialsMissing: ({ path, role, provider, variables }) =>
+    `The ${role} model in ${path} is served by ${provider}, whose credentials are read from environment variables that are not set: ${Array.join(variables, ", ")}. Ask the user to set them in the environment Traits is started from, or in a .env file at the project root, without sharing the values with you. If Traits runs as an MCP server, then ask the user to restart it afterwards.`,
+  DatabaseUnusable: ({ cause }) =>
+    `${cause.message}\n\nCheck the file's permissions and follow "Check the local databases" in node_modules/traits/docs/SETUP.md. If Traits runs as an MCP server, then ask the user to restart it afterwards, since its tools stay unavailable until it can open the database.`,
+  DatabaseNotIgnored: () =>
+    "Add /traits.sqlite and /traits.sqlite-* to the root .gitignore and ensure the database files are untracked.",
+  TraitInvalid: ({ cause }) => `The trait at ${cause.path} is invalid: ${CauseUtil.rootMessage(cause.cause)}`,
+  AgentUnconfigured: ({ use }) =>
+    `${use.label} needs an agent with ${use.permission} access, and none is configured. Set agent in traits.json.`,
+  AgentNotExecutable: ({ command, use }) =>
+    `${use === undefined ? "The configured agent cannot run" : `${use.label} needs the configured agent, which cannot run`}: ${command} is not an executable file on PATH. Install it or correct agent in traits.json.`,
+  AgentUnsupported: ({ use }) =>
+    `${use.label} needs an agent with ${use.permission} access, which the configured agent lacks. Add agent.${use.permission} in traits.json.`
+})

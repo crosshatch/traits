@@ -1,0 +1,17 @@
+import { Array, Runtime, Schema as S } from "effect"
+import { CliError } from "effect/cli"
+
+import { describe, PreflightIssue } from "./PreflightIssue.ts"
+
+/** The project's setup has to be fixed before Traits can run. The message says how, for an agent to act on. */
+export class PreflightError extends S.TaggedError<PreflightError>()("PreflightError", {
+  issues: S.NonEmptyArray(PreflightIssue)
+}) {
+  override readonly [Runtime.errorExitCode] = 3
+  override get message() {
+    return Array.join(Array.map(this.issues, describe), "\n\n")
+  }
+  override get [CliError.userMessage]() {
+    return this.message
+  }
+}

@@ -1,0 +1,30 @@
+import { PlatformError, Runtime, Schema as S } from "effect"
+import { CliError } from "effect/cli"
+
+import { AgentPermission } from "../TraitsConfig/index.ts"
+
+export type AgentErrorReason = typeof AgentErrorReason.Type
+export const AgentErrorReason = S.TaggedUnion({
+  NotConfigured: { permission: AgentPermission },
+  ProcessFailed: { command: S.String, cause: S.instanceOf(PlatformError.PlatformError) },
+  NonZeroExit: { exitCode: S.Int, diagnostics: S.String },
+  EmptyReply: {}
+})
+
+export class AgentError extends S.TaggedError<AgentError>()("AgentError", { reason: AgentErrorReason }) {
+  override readonly [Runtime.errorExitCode] = 2
+
+  override get message() {
+    return AgentErrorReason.match(this.reason, {
+      NotConfigured: ({ permission }) =>
+        `No agent configured for ${permission}. Configure an agent with ${permission} access in traits.json.`,
+      ProcessFailed: ({ command, cause }) => `Could not run agent ${command}. ${cause.message}`,
+      NonZeroExit: ({ exitCode }) => `Agent exited with code ${exitCode}.`,
+      EmptyReply: () => "Agent returned an empty reply."
+    })
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message
+  }
+}

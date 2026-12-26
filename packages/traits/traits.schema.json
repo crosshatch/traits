@@ -1,0 +1,230 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Traits configuration",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "allOf": [
+        {
+          "description": "The JSON Schema editors validate the file against, such as ./node_modules/traits/traits.schema.json."
+        }
+      ]
+    },
+    "models": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "type": "string",
+          "pattern": "^(?:openai|openrouter|cloudflare)\\/[\\s\\S]*?$"
+        },
+        "embedding": {
+          "type": "string",
+          "pattern": "^(?:openai|openrouter|cloudflare)\\/[\\s\\S]*?$"
+        }
+      },
+      "required": ["decision"],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "description": "The models Traits asks, one for each role a model plays."
+        }
+      ]
+    },
+    "agent": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": ["opencode", "claude", "codex", "grok", "copilot"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "preset": {
+              "type": "string",
+              "enum": ["opencode", "claude", "codex", "grok", "copilot"],
+              "allOf": [
+                {
+                  "description": "The preset to run."
+                }
+              ]
+            },
+            "args": {
+              "type": "array",
+              "allOf": [
+                {
+                  "description": "Arguments added after the preset's shared arguments and before those for the requested permission, such as the harness's model flag."
+                }
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "timeout": {
+              "type": "string"
+            }
+          },
+          "required": ["preset"],
+          "additionalProperties": true,
+          "description": "A preset with extra arguments or a timeout."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": "string",
+              "pattern": "\\S",
+              "allOf": [
+                {
+                  "description": "The agent executable or wrapper script to run from the project root."
+                }
+              ]
+            },
+            "args": {
+              "type": "array",
+              "allOf": [
+                {
+                  "description": "Shared arguments followed by the arguments for the requested permission. The prompt goes to standard input unless a standalone {prompt} argument takes its place."
+                }
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "timeout": {
+              "type": "string"
+            },
+            "read": {
+              "type": "array",
+              "allOf": [
+                {
+                  "description": "Arguments for gathering context, confirming deviations and proposing trait refinements without editing files. Only shared arguments apply when omitted."
+                }
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "edit": {
+              "type": "array",
+              "allOf": [
+                {
+                  "description": "Arguments for fixing deviations. An empty array uses only shared arguments. Omission disables editing."
+                }
+              ],
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": ["command"],
+          "additionalProperties": true,
+          "description": "A non-interactive agent that accepts a task prompt and writes replies to standard output. Traits uses stdout for prelude findings, proposed refinements and dismissal extraction during deviation review."
+        }
+      ],
+      "allOf": [
+        {
+          "description": "The agent preset or custom command for preludes, confirmation, trait drafting and fixes."
+        }
+      ]
+    },
+    "elicitation": {
+      "type": "string",
+      "enum": ["auto", "client"],
+      "allOf": [
+        {
+          "description": "How explicit answers are collected. Auto uses native MCP forms when supported. Client always delegates to the calling agent."
+        }
+      ]
+    },
+    "threshold": {
+      "type": "array",
+      "maxItems": 2,
+      "minItems": 2,
+      "description": "The lower and upper cutoffs between which a score is uncertain.",
+      "allOf": [
+        {
+          "description": "Shared cutoffs for applicability and conformance. Scores from the lower cutoff up to but excluding the upper cutoff are uncertain. Equal cutoffs disable uncertainty. Defaults to [0.45, 0.55]."
+        }
+      ],
+      "items": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A probability, from 0 to 1."
+        },
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A probability, from 0 to 1."
+        }
+      ]
+    },
+    "concurrency": {
+      "type": "integer",
+      "maximum": 9007199254740991,
+      "exclusiveMinimum": 0,
+      "allOf": [
+        {
+          "description": "How many files are checked at once. Defaults to 8."
+        }
+      ]
+    },
+    "include": {
+      "type": "array",
+      "allOf": [
+        {
+          "description": "Project-relative globs that narrow which files are checked, such as packages/core/** or docs/*.md. By default, Traits checks files Git tracks or would track outside submodules. Trait discovery is independent of include."
+        }
+      ],
+      "items": {
+        "type": "string",
+        "pattern": "\\S",
+        "maxLength": 500,
+        "description": "A glob pattern for /-separated paths relative to some directory, such as **/*.{ts,tsx}: * matches within one name, ? one character, [abc] one of a set, ** any number of whole directories, and {a,b} either alternative. Names starting with . are matched like any other, and malformed syntax matches literally."
+      }
+    },
+    "whitelist": {
+      "type": "array",
+      "allOf": [
+        {
+          "description": "Project-relative globs that add trait files from locations such as ignored directories or Git submodules. Traits recognizes Markdown directly inside directories whose names end in traits, and in *.trait.md files anywhere. These globs do not add check targets."
+        }
+      ],
+      "items": {
+        "type": "string",
+        "pattern": "\\S",
+        "maxLength": 500,
+        "description": "A glob pattern for /-separated paths relative to some directory, such as **/*.{ts,tsx}: * matches within one name, ? one character, [abc] one of a set, ** any number of whole directories, and {a,b} either alternative. Names starting with . are matched like any other, and malformed syntax matches literally."
+      }
+    },
+    "exclude": {
+      "type": "array",
+      "allOf": [
+        {
+          "description": "Project-relative globs for files and directories to skip. These win over include and whitelist and apply regardless of gitignore settings."
+        }
+      ],
+      "items": {
+        "type": "string",
+        "pattern": "\\S",
+        "maxLength": 500,
+        "description": "A glob pattern for /-separated paths relative to some directory, such as **/*.{ts,tsx}: * matches within one name, ? one character, [abc] one of a set, ** any number of whole directories, and {a,b} either alternative. Names starting with . are matched like any other, and malformed syntax matches literally."
+      }
+    },
+    "gitignore": {
+      "type": "boolean",
+      "allOf": [
+        {
+          "description": "Whether to leave out files that .gitignore rules ignore, apart from the traits whitelist adds. Defaults to true."
+        }
+      ]
+    }
+  },
+  "required": ["models"],
+  "additionalProperties": true,
+  "description": "Project configuration for Traits, stored in traits.json.",
+  "definitions": {}
+}

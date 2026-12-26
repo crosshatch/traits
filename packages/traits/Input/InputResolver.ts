@@ -1,0 +1,39 @@
+import { Cause, Effect, FileSystem, Function, Path, pipe, Schema as S } from "effect"
+import { CliError } from "effect/cli"
+
+import { GitRoot } from "../Git/index.ts"
+import { GlobPatterns, Input, WorkspacePath } from "../schema/index.ts"
+import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
+import * as WorkspaceFiles from "../WorkspaceFiles.ts"
+
+export class InputResolutionError extends S.TaggedError<InputResolutionError>()("InputResolutionError", {
+  path: WorkspacePath,
+  cause: S.Defect()
+}) {
+  override get message() {
+    return `The file ${this.path} could not be resolved.`
+  }
+  override get [CliError.userMessage]() {
+    return `${this.message} ${Cause.pretty(Cause.die(this.cause))}`
+  }
+}
+
+/** The sorted paths of the files to check: those Git lists, narrowed by include and exclude. */
+export const select = Effect.gen(function* () {
+  const { include } = yield* CurrentTraitsConfig
+  return yield* WorkspaceFiles.select({
+    filter: include === undefined ? Function.constTrue : GlobPatterns.covering(include)
+  })
+}).pipe(Effect.withSpan("Input.select"))
+
+/** One of the files to check, with what it holds on disk. */
+export const read = Effect.fn("Input.read")(
+  function* (file: WorkspacePath) {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const { root } = yield* GitRoot
+    const content = yield* fs.readFileString(path.join(root, file))
+    return yield* pipe({ path: file, content }, S.decodeEffect(Input))
+  },
+  (effect, file) => Effect.mapError(effect, (cause) => InputResolutionError.make({ path: file, cause }))
+)
