@@ -31,7 +31,7 @@ When you are the one following this page:
 ## A new project
 
 1. Install Traits in the project, which has to be a Git repository. It needs
-   Node.js 26 or later.
+   Node.js 26 or later and Git 2.36 or later.
 
    ```sh
    npm install --save-dev traits
@@ -188,7 +188,7 @@ existing missing prices remain unacknowledged.
 
 ```sql
 BEGIN IMMEDIATE;
-ALTER TABLE usage ADD COLUMN acknowledged INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE usage ADD COLUMN acknowledged INTEGER NOT NULL DEFAULT false;
 PRAGMA integrity_check;
 ```
 

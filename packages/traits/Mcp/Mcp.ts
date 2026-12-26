@@ -65,6 +65,7 @@ export const layer = toolkit.pipe(
           state: AllowancePrompts.availability.pipe(Effect.provide(context)),
           rules: {
             check: (state) => state !== "paused",
+            evolve: () => !inherited,
             proposeTraits: () => !inherited,
             reflect: (state) => !inherited && state === "active"
           },

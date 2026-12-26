@@ -52,6 +52,7 @@ export const Evolve = Tool.make("evolve", {
   dependencies
 })
   .annotate(Tool.Title, "Evolve Traits")
+  .annotate(Tool.Strict, true)
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, true)
 

@@ -41,6 +41,7 @@ export const check = Effect.gen(function* () {
   const paths = assessable.length === 0 ? [] : yield* Input.select
   // Unread files all share the same path exclusions.
   const excludedByPath = TraitResult.TraitResult.cases.Excluded.make({ by: "path" })
+  const excludedByContent = TraitResult.TraitResult.cases.Excluded.make({ by: "content" })
   const excludedByBaseline = TraitResult.TraitResult.cases.Excluded.make({ by: "baseline" })
   const excluded: FileResult = {
     traits: Record.fromIterableWith(assessable, ({ resolved }) => [resolved.pin.path, excludedByPath])
@@ -72,7 +73,7 @@ export const check = Effect.gen(function* () {
     const target = { model, file }
     const applicable = Array.flatMap(matched, ({ resolved, matchesContent }) => {
       if (!matchesContent(input.content)) {
-        traitResults[resolved.pin.path] = TraitResult.TraitResult.cases.Excluded.make({ by: "content" })
+        traitResults[resolved.pin.path] = excludedByContent
         return []
       }
       if (contradicting.has(resolved.pin.path)) {
@@ -189,6 +190,8 @@ export const check = Effect.gen(function* () {
           traitResults[resolved.pin.path] = outcome
           if (outcome._tag === "Assessed") completedFromPending++
         }
+      } else {
+        for (const { resolved } of pending) traitResults[resolved.pin.path] = excludedByContent
       }
       return [path, { digest: file.digest, traits: traitResults }] as const
     })

@@ -23,6 +23,7 @@
     "traits.schema.json",
     "!/test/**",
     "!dist/test/**",
+    "!dist/**/test/**",
     "!dist/vite.config.*",
     "!vite.config.ts"
   ],

@@ -6,6 +6,7 @@ export const which = Effect.fn("which")(function* (command: string, cwd: string)
   const path = yield* Path.Path
   const windows = path.sep === "\\"
   const search = yield* Config.String("PATH").pipe(
+    Config.orElse(() => Config.String("Path")),
     Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv()),
     Effect.orElseSucceed(() => "/usr/bin:/bin")
   )

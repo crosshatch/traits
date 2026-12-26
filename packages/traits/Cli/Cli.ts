@@ -16,12 +16,24 @@ import { telemetry } from "./commands/telemetry.ts"
 import { tensions } from "./commands/tensions/tensions.ts"
 import * as Display from "./Display.ts"
 
+const project = Layer.merge(Git.layer, TraitsSession.layer)
+
 /** Show the update notice before any prompts or command output. */
 export const run = Display.updateWarning.pipe(
   Effect.andThen(
     Command.make("traits").pipe(
-      Command.withSubcommands([allowance, baseline, check, journal, list, mcp, prune, pull, telemetry, tensions]),
-      Command.provide(Layer.merge(Git.layer, TraitsSession.layer)),
+      Command.withSubcommands([
+        allowance.pipe(Command.provide(project)),
+        baseline.pipe(Command.provide(project)),
+        check.pipe(Command.provide(project)),
+        journal.pipe(Command.provide(project)),
+        list.pipe(Command.provide(project)),
+        mcp.pipe(Command.provide(project)),
+        prune.pipe(Command.provide(project)),
+        pull.pipe(Command.provide(project)),
+        telemetry,
+        tensions.pipe(Command.provide(project))
+      ]),
       Command.run({ version: PackageJson.version })
     )
   ),

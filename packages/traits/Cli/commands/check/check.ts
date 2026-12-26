@@ -37,7 +37,7 @@ export type Args = Command.Command.Config.Infer<typeof flags>
 export const check = Command.make("check", flags).pipe(
   Command.withShortDescription("Check files against traits and report deviations."),
   Command.withDescription(
-    "Checks the integrity of all the traits, then checks files against traits, asking the decision model in the project configuration whether each trait applies and whether its assertion holds. With --fix-uncertain, validated refinements and their reasons are recorded in traits.journal when the journal is on. Exits with 1 when a deviation is found, 2 when something could not be assessed or the agent failed, and 3 when the setup has to be fixed: the configuration or the state is invalid or the traits fail the integrity check, before the model is asked anything, or the model's provider rejects the credentials, the account's credits or the model itself. The message then says how to fix it."
+    "Checks the integrity of all the traits, then checks files against traits, asking the decision model in the project configuration whether each trait applies and whether its assertion holds. With --fix-uncertain, validated refinements and their reasons are recorded in traits.journal when the journal is on. Exits with 1 when a deviation is found or traits contradict each other, 2 when something could not be assessed or the agent failed, and 3 when the setup has to be fixed: the configuration or the state is invalid or the traits fail the integrity check, before the model is asked anything, or the model's provider rejects the credentials, the account's credits or the model itself. The message then says how to fix it."
   ),
   Command.withHandler(Handler.lazy(() => import("./handle.ts"))),
   Command.withGlobalFlags([Verbose])

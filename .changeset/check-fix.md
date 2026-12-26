@@ -2,8 +2,8 @@
 "traits": patch
 ---
 
-`traits check --after confirm` reviews reported deviations with a read-only
-agent. `--after fix` also allows edits and verifies changes. Both modes list
+`traits check --review` reviews reported deviations with a read-only agent.
+`--fix-deviations` also allows edits and verifies changes. Both modes list
 accepted dismissals without printing the agent's reply. The decision model
 extracts explicit dismissals from stdout within the check allowance. MCP clients
 can use the new `dismiss` tool directly. Cached assessments retain the original

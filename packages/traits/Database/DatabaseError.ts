@@ -34,7 +34,7 @@ export class DatabaseError extends S.TaggedError<DatabaseError>()("DatabaseError
         SchemaDrift: ({ path, expected, actual, plan }) =>
           Array.join(
             [
-              `${path} does not hold the current schema. Migrate it in place and keep every row of models, assessments and segments, which hold past checks. Never delete or recreate the file. Stop other Traits processes and save a backup outside the repository first, then make the changes in one transaction and check PRAGMA integrity_check before committing.`,
+              `${path} does not hold the current schema. Migrate it in place and keep every row of models, assessments and segments, which hold past checks. Never delete or recreate the file. Stop other Traits processes and save a backup outside the repository first, then run PRAGMA foreign_keys = OFF before opening a transaction, since it has no effect inside one and rebuilding a table with foreign keys on deletes the rows that refer to it. Make the changes in one transaction, and before committing check PRAGMA integrity_check and PRAGMA foreign_key_check and confirm that the row counts of models, assessments and segments are unchanged.`,
               DatabaseSchemaPlan.match(plan, {
                 Statements: ({ statements }) =>
                   `These statements would bring it to the current schema. Review them before running any: a dropped column and an added one may be a rename, and a NOT NULL column without a default needs a value for the existing rows.\n\n${Array.join(statements, "\n")}`,

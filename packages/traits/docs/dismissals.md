@@ -114,7 +114,7 @@ By default, `traits check` stops after reporting findings. To request a review,
 
 Combine both flags to fix source files first, then refine traits using the
 verified results. Each pass skips its agent when there is nothing to address.
-The two flags replace `--after fix`. Keep `--review` separate for read-only
+The two flags replace `--fix-deviations`. Keep `--review` separate for read-only
 review. The deviation repair agent works directly in the workspace. Review its
 changes even if validation fails. Traits does not roll back edits.
 
@@ -130,7 +130,8 @@ Each pass runs only the selected fixes, in the same order, using the previous
 verification results. All passes share one check allowance. The loop stops when
 no selected fix applies, the check result is unchanged, checks are incomplete,
 the allowance runs out, an error occurs or the pass limit is reached. Remaining
-deviations still give exit code 1. Uncertain findings alone still give 0.
+deviations still give exit code 1, as do contradicting traits. Uncertain
+findings alone still give 0.
 
 The deviation review agent receives the report grouped by file. Every deviation
 receives a `metadata.id`, numbered from 1 across the review. Only deviations

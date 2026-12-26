@@ -24,6 +24,21 @@ Your agent proposes traits, asks you to approve each one, and checks its work
 against them through MCP. The files live in your project, so you can edit,
 review, and share them with your team.
 
+## Install
+
+Traits needs Node.js 26 or later and Git 2.36 or later, in a Git repository.
+
+```sh
+npm install --save-dev traits
+```
+
+Then follow the
+[setup guide](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/SETUP.md),
+or hand it to your coding agent, to create `traits.json`, provide credentials
+and add the `traits mcp` server to your harness.
+
+## Traits and metatraits
+
 A **metatrait** checks trait definitions. Use its `path` filter to match trait
 files. The patterns below cover the standard discovery locations.
 
@@ -147,8 +162,9 @@ temporary rollback journal during writes and removes it on commit.
 ### Pulling decisions from the GitHub Action
 
 A fresh checkout has no saved decisions, so its first check pays for every file
-and trait even when [the GitHub Action](github-action.md) has already decided
-them. Add the action's decisions to the local database with:
+and trait even when
+[the GitHub Action](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/github-action.md)
+has already decided them. Add the action's decisions to the local database with:
 
 ```sh
 traits pull                      # the action's default cache-key
@@ -183,7 +199,8 @@ changing the model brings it back for every file. Widening a trait's `path` or
 `traits baseline` again to take the codebase as it then stands.
 
 The baseline is saved in `traits.sqlite`, which Git does not track, so it stays
-on your machine. For a baseline in CI, run [the GitHub Action](github-action.md)
+on your machine. For a baseline in CI, run
+[the GitHub Action](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/github-action.md)
 once with `baseline: "true"`, then bring it to other machines with
 `traits pull`.
 
@@ -242,6 +259,11 @@ comparison criteria and the digests of the two traits' `path`, `content`,
 grows with the square of the number of traits. A later run asks only about the
 pairs holding a trait whose wording changed. Comparisons count against the
 allowance.
+
+`traits check` makes the same comparison before it reads any file, from the same
+allowance, and reuses the saved answers. It does not check a trait that
+contradicts another, since no file can satisfy both: it reports the pair and
+exits with 1 until the contradiction is resolved or the pair is dismissed.
 
 With `--resolve`, the configured agent reads each group with read access and
 proposes changes: merging duplicates, separating overlapping scopes, and
@@ -364,7 +386,7 @@ Screen messages that arrive mid-turn as they arrive. Do not combine messages or
 wait for implementation approval. Skip replies that only accept or decline a
 pending trait proposal. For mixed replies, summarize only the new feedback.
 Describe the practice, alternative, rationale and limits when supported by the
-feedback. The client supplies a brief summary in `insight` (up to 1,000
+feedback. The client supplies a brief summary in `insight` (up to 4,000
 characters). Omit secrets, personal information and raw transcripts. The
 configured decision model receives the summary and a classification question.
 Each reported charge counts against the shared allowance.
@@ -563,8 +585,9 @@ keeps both decisions and the intermediate definitions. History remains readable
 after rebasing or squash merging, even if the original commits are gone. Direct
 Markdown edits do not create journal entries.
 
-Each JSON line has a `_tag` of `Version` or `Evolution`. When resolving a Git
-conflict, keep the complete records from both branches. Order is immaterial and
+Each record is a JSON object with a `_tag` of `Version` or `Evolution`, followed
+by a blank line. When resolving a Git conflict, keep the complete records from
+both branches, each still followed by its blank line. Order is immaterial and
 duplicate records are safe. Traits verifies the digests and checks that each
 referenced definition is available. Review the journal before sharing it because
 it retains earlier wording, including deleted traits.

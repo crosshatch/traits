@@ -17,7 +17,8 @@ export default Effect.fn("Cli.Mcp")(({ dotenv }: Args) =>
           Layer.provide(ProjectStore.layer),
           Layer.catchTag("DatabaseError", () => Layer.empty)
         ),
-        instructions
+        instructions,
+        onStdinEnd: "interrupt"
       })
     ),
     Layer.unwrap,

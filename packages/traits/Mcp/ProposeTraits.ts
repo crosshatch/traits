@@ -22,6 +22,7 @@ export const ProposeTraits = Tool.make("proposeTraits", {
   dependencies: [McpSchema.McpServerClient, ...dependencies]
 })
   .annotate(Tool.Title, "Propose Traits")
+  .annotate(Tool.Strict, true)
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, false)
 

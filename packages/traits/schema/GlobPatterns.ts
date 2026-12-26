@@ -7,7 +7,7 @@ export const GlobPattern = S.String.check(isNonBlankPattern, S.isMaxLength(500))
   .pipe(S.brand("traits/schema/GlobPattern"))
   .annotate({
     description:
-      "A glob pattern for /-separated paths relative to some directory, such as **/*.{ts,tsx}: * matches within one name, ? one character, [abc] one of a set, ** any number of whole directories, and {a,b} either alternative. Names starting with . are matched like any other, and malformed syntax matches literally."
+      "A glob pattern for /-separated paths relative to some directory, such as **/*.{ts,tsx}: * matches within one name, ? one character, [abc] one of a set, ** any number of whole directories, and {a,b} either alternative. A pattern ending in / matches everything under that directory. Names starting with . are matched like any other, and malformed syntax matches literally."
   })
 
 export type GlobPatterns = typeof GlobPatterns.Type
@@ -21,7 +21,9 @@ const cache = new Map<GlobPattern, Glob.Glob>()
 /** Whether a path, relative to the same directory as the patterns, matches any one of them. */
 export const matcher = (patterns: GlobPatterns) => {
   const globs = Array.map(Array.ensure(patterns), (pattern) =>
-    cache.getOrInsertComputed(pattern, (source) => Glob.make(source, { dot: true }))
+    cache.getOrInsertComputed(pattern, (source) =>
+      Glob.make(String.endsWith(source, "/") ? `${source}**` : source, { dot: true })
+    )
   )
   return (path: string) => Array.some(globs, (glob) => Glob.match(glob, path))
 }

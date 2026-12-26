@@ -4,7 +4,7 @@ import { Assessment, IncompleteAssessmentReason } from "../../Assessment/index.t
 import type { Trait } from "../../Trait/index.ts"
 import type { SegmentResult } from "./SegmentResult.ts"
 
-/** What ruled a file out of a trait's check: its path or content patterns, or this version's place in the baseline. */
+/** What ruled a file out of a trait's check: its path patterns, its content (which the content patterns rule out, or which is not text), or this version's place in the baseline. */
 export type ExclusionCause = typeof ExclusionCause.Type
 export const ExclusionCause = S.Literals(["path", "content", "baseline"])
 

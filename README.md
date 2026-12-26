@@ -1,1 +1,1 @@
-packages/traits/docs/README.md
+packages/traits/README.md

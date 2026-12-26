@@ -26,6 +26,16 @@ export class DeviationsFoundError extends S.TaggedError<DeviationsFoundError>()(
   override readonly [Runtime.errorExitCode] = 1
 }
 
+/** The report has already been printed. This carries the exit code for a run that left contradicting traits unchecked. */
+export class ContradictionsFoundError extends S.TaggedError<ContradictionsFoundError>()(
+  "ContradictionsFoundError",
+  {}
+) {
+  override readonly [CliError.userMessage] =
+    "Traits contradict each other and were not checked. Run traits tensions to see them."
+  override readonly [Runtime.errorExitCode] = 1
+}
+
 export class ReviewWithFixError extends S.TaggedError<ReviewWithFixError>()("ReviewWithFixError", {}) {
   override readonly [CliError.userMessage] = "--review cannot be combined with --fix-deviations or --fix-uncertain."
   override readonly [Runtime.errorExitCode] = 3
@@ -144,6 +154,7 @@ const run = Effect.fnUntraced(
           reason: IncompleteCheckErrorReason.IncompleteChecks({ count: remaining.incomplete.length })
         })
       if (Report.hasDeviations(remaining)) return yield* DeviationsFoundError.make({})
+      if (remaining.contradictions !== undefined) return yield* ContradictionsFoundError.make({})
       return
     }
   },

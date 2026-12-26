@@ -1,4 +1,6 @@
 /* oxlint-disable effecttsgo/async-function */
+import { readFile } from "node:fs/promises"
+
 import { pipe, String } from "effect"
 import { createServer, defineConfig, type ViteDevServer } from "vite-plus"
 
@@ -6,9 +8,30 @@ import type * as Prerender from "./src/prerender.tsx"
 
 let renderer: Promise<ViteDevServer> | undefined
 
+const setupGuide = new URL("../../packages/traits/docs/SETUP.md", import.meta.url)
+
 export default defineConfig({
   root: import.meta.dirname,
   plugins: [
+    {
+      name: "traits.sh:setup-guide",
+      configureServer(server) {
+        server.middlewares.use("/SETUP.md", (_request, response) => {
+          void readFile(setupGuide, "utf8")
+            .then((source) => {
+              response.setHeader("Content-Type", "text/plain; charset=utf-8")
+              return response.end(source)
+            })
+            .catch(() => {
+              response.statusCode = 500
+              return response.end()
+            })
+        })
+      },
+      async generateBundle() {
+        this.emitFile({ type: "asset", fileName: "SETUP.md", source: await readFile(setupGuide, "utf8") })
+      }
+    },
     {
       name: "traits.sh:prerender",
       configureServer(server) {
