@@ -14,7 +14,7 @@ import * as TraitsSession from "../TraitsSession.ts"
 import * as TestTracer from "./TestTracer.ts"
 
 const prompt = "Find 'callers'.\n$(echo literal)"
-const agentLayer = (agent: unknown) =>
+const agentLayer = (agent?: typeof TraitsConfig.AgentConfig.Encoded) =>
   Layer.unwrap(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
@@ -25,7 +25,7 @@ const agentLayer = (agent: unknown) =>
           models: { decision: "openai/example" },
           ...(agent === undefined ? {} : { agent })
         },
-        S.decodeUnknownEffect(TraitsConfig.TraitsConfig)
+        S.decodeEffect(TraitsConfig.TraitsConfig)
       )
       return Agent.layer.pipe(
         Layer.provide([
@@ -37,7 +37,10 @@ const agentLayer = (agent: unknown) =>
     })
   ).pipe(Layer.provide(NodeServices.layer))
 
-const run = Effect.fnUntraced(function* (agent: unknown, progress?: boolean) {
+const run = Effect.fnUntraced(function* (
+  agent: typeof TraitsConfig.AgentConfig.Encoded | undefined,
+  progress?: boolean
+) {
   const invoke = Agent.Agent.use((service) => service.run({ permission: "read", prompt }))
   return yield* Effect.gen(function* () {
     const service = yield* Agent.Agent

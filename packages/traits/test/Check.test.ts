@@ -67,7 +67,7 @@ const distinct = (decisions: Record<string, unknown>) =>
 /** Validate the way the state and report are decoded, where an unknown key is an error. */
 const accepts = (schema: Parameters<typeof S.decodeUnknownExit>[0]) => {
   const decode = S.decodeUnknownExit(schema, { onExcessProperty: "error" })
-  return (value: unknown) => Exit.isSuccess(decode(value))
+  return (value: S.Json) => Exit.isSuccess(decode(value))
 }
 
 describe("check results", () => {

@@ -1,6 +1,7 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import { Effect, Schema as S, String } from "effect"
 import { Atom } from "effect/reactivity"
+import type { MouseEvent } from "react"
 
 /** The browser refused clipboard access, such as without a user gesture or permission; the button reports that copying is unavailable. */
 class ClipboardWriteError extends S.TaggedError<ClipboardWriteError, { readonly brand: unique symbol }>()(
@@ -11,7 +12,7 @@ class ClipboardWriteError extends S.TaggedError<ClipboardWriteError, { readonly 
 const statusAtom = Atom.family((_compact: boolean) => Atom.make("Paste into your coding agent"))
 const copyAtom = Atom.family((compact: boolean) =>
   Atom.fn(
-    Effect.fn("InstallCommand.copy")(function* (_event: unknown, ctx: Atom.FnContext) {
+    Effect.fn("InstallCommand.copy")(function* (_event: MouseEvent<HTMLButtonElement>, ctx: Atom.FnContext) {
       const text = String.stripMargin(`
       |Set up Traits in this project using
       |${window.location.origin}/SETUP.md.

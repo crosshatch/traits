@@ -2,12 +2,12 @@ import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { Plugin } from "@opencode/plugin/effect"
 import { AbsolutePath, Location, OpenCode } from "@opencode/sdk/effect"
-import { Array, DateTime, Effect, FileSystem, Option, Path, pipe, Schema as S, String } from "effect"
+import { Array, DateTime, Effect, FileSystem, flow, Option, Path, pipe, Schema as S, String } from "effect"
 
 import { type Check, make, TraitSuspicionError } from "../server.ts"
 
 /** A value as JSON text, for asserting on what a result contains. */
-const toJson = (value: unknown) => pipe(value, S.encodeUnknownEffect(S.fromJsonString(S.Unknown)), Effect.orDie)
+const toJson = flow(S.encodeUnknownEffect(S.fromJsonString(S.Unknown)), Effect.orDie)
 
 /** Runs `code` as an automation in an OpenCode host with the traits plugin around `check` and a `probe` tool. */
 const run = Effect.fnUntraced(function* (check: Check, code: string) {

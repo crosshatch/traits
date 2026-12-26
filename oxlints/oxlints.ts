@@ -9,6 +9,7 @@ import { noReduceAccumulatorCopy } from "./no_reduce_accumulator_copy.ts"
 import { noReflectApply } from "./no_reflect_apply.ts"
 import { noReflectGet } from "./no_reflect_get.ts"
 import { noRuntimeTypeof } from "./no_runtime_typeof.ts"
+import { noUnknownParameters } from "./no_unknown_parameters.ts"
 import { noUnknownTypeAliases } from "./no_unknown_type_aliases.ts"
 import { noUnsafeDictionaryType } from "./no_unsafe_dictionary_type.ts"
 import { noWidenThenAssert } from "./no_widen_then_assert.ts"
@@ -30,6 +31,7 @@ export default definePlugin({
     "no-reflect-get": noReflectGet,
     "no-runtime-typeof": noRuntimeTypeof,
     "no-forbidden-term-in-symbol-names": noForbiddenTermInSymbolNames,
+    "no-unknown-parameters": noUnknownParameters,
     "no-unknown-type-aliases": noUnknownTypeAliases,
     "no-unsafe-dictionary-type": noUnsafeDictionaryType,
     "no-widen-then-assert": noWidenThenAssert,

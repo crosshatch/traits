@@ -2,9 +2,9 @@ import { Effect, Schema as S, type SchemaGetter } from "effect"
 
 import { sortKeys } from "./sortKeys.ts"
 
-const replacer: SchemaGetter.JsonReplacer = (_, value: unknown) => sortKeys(value)
+const replacer: SchemaGetter.JsonReplacer = (_, value: S.Json) => sortKeys(value)
 
-const encoders = new WeakMap<S.Constraint, (value: unknown) => Effect.Effect<string, S.SchemaError>>()
+const encoders = new WeakMap<S.Constraint, (value: S.Constraint["Type"]) => Effect.Effect<string, S.SchemaError>>()
 export const encode = <T extends S.Constraint & { readonly EncodingServices: never }>(
   schema: T
 ): ((value: T["Type"]) => Effect.Effect<string, S.SchemaError>) =>

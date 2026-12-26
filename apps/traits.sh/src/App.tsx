@@ -60,9 +60,11 @@ const selectStep = (ctx: Atom.FnContext, index: number) => {
   ctx.set(directionAtom, index < ctx(activeAtom) ? "backward" : "forward")
   ctx.set(activeAtom, index)
 }
-const selectStepAtom = Atom.family((index: number) => Atom.fnSync((_event: unknown, ctx) => selectStep(ctx, index)))
+const selectStepAtom = Atom.family((index: number) =>
+  Atom.fnSync((_event: MouseEvent<HTMLAnchorElement>, ctx) => selectStep(ctx, index))
+)
 const stepAtom = Atom.family((count: 1 | -1) =>
-  Atom.fnSync((_event: unknown, ctx) => selectStep(ctx, ctx(activeAtom) + count))
+  Atom.fnSync((_event: MouseEvent<HTMLButtonElement>, ctx) => selectStep(ctx, ctx(activeAtom) + count))
 )
 const navigateStepsAtom = Atom.fnSync((event: KeyboardEvent<HTMLDivElement>, ctx) => {
   const active = ctx(activeAtom)

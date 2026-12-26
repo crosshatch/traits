@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Array, Effect, Exit, pipe, Schema as S, String } from "effect"
 
-import { IncompleteAssessmentReason, SegmentAssessment } from "../Assessment/index.ts"
+import { IncompleteAssessmentReason, SegmentAssessment, type SegmentScores } from "../Assessment/index.ts"
 import * as Check from "../Check/index.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
@@ -36,7 +36,7 @@ describe("reporting", () => {
 
   it("requires positive applicability and a conformance score for suspicions", () => {
     const valid = S.is(Report.Finding.Finding)
-    const suspicion = (scores: unknown) => ({
+    const suspicion = (scores: typeof SegmentScores.Encoded) => ({
       path: "file.ts",
       trait: "example",
       threshold: Threshold.standard,
@@ -178,7 +178,7 @@ describe("reporting", () => {
         relation: "contradiction",
         probability: 0.9
       } as const
-      const decode = (third: unknown) =>
+      const decode = (third: typeof Check.TraitResult.Encoded) =>
         pipe(
           {
             context: {
@@ -198,7 +198,7 @@ describe("reporting", () => {
             },
             contradictions: [contradiction]
           },
-          S.decodeUnknownEffect(Check.CheckResult),
+          S.decodeEffect(Check.CheckResult),
           Effect.flatMap(Report.make),
           Effect.provide(Report.FindingIdGenerator.layer)
         )
