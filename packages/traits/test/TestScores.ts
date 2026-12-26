@@ -4,7 +4,7 @@ import { scoresFromProbabilities } from "../Assessment/index.ts"
 export const make = (applicability: number, conformance = 0) =>
   scoresFromProbabilities({
     conforming: applicability * conformance,
-    deviation: applicability * (1 - conformance),
+    violating: applicability * (1 - conformance),
     "not-applicable": 1 - applicability
   })
 

@@ -1234,10 +1234,10 @@ h3 {
   margin-top: 0.3rem;
   line-height: 1.7;
 }
-.visual-trait-deviation {
+.visual-trait-suspicion {
   background: color-mix(in srgb, var(--paper), var(--coral) 10%);
 }
-.visual-trait-deviation > span:first-child {
+.visual-trait-suspicion > span:first-child {
   color: var(--coral);
 }
 .visual-before,

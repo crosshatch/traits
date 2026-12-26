@@ -2,9 +2,9 @@ import { Array } from "effect"
 
 import { PositionRange, type WorkspacePath } from "../schema/index.ts"
 import * as Format from "../util/Format.ts"
-import type { Deviation, FindingId } from "./Deviation.ts"
-import { deviations, type Finding } from "./Finding.ts"
+import { suspicions, type Finding } from "./Finding.ts"
 import type { Report } from "./Report.ts"
+import type { Suspicion, FindingId } from "./Suspicion.ts"
 
 export interface Comparison {
   readonly reported: number
@@ -18,7 +18,7 @@ export interface Comparison {
 
 // Workspace paths exclude NUL, so even paths containing colons remain distinct.
 const pair = (path: WorkspacePath, trait: WorkspacePath) => `${path}\0${trait}`
-const findingKey = (path: WorkspacePath, { trait, location }: Deviation | Finding) =>
+const findingKey = (path: WorkspacePath, { trait, location }: Suspicion | Finding) =>
   `${pair(path, trait)}\0${PositionRange.key(location) ?? ""}`
 
 /** Count dismissals accepted in this review by ID. Otherwise match by path, trait and exact range. */
@@ -31,9 +31,9 @@ export const make = ({
   readonly after: Report | undefined
   readonly acceptedIds?: ReadonlySet<FindingId> | undefined
 }): Comparison => {
-  const previous = deviations(before)
-  const current = deviations(after)
-  const remainingKeys = new Set(Array.map(current, ({ path, deviation }) => findingKey(path, deviation)))
+  const previous = suspicions(before)
+  const current = suspicions(after)
+  const remainingKeys = new Set(Array.map(current, ({ path, suspicion }) => findingKey(path, suspicion)))
   const accepted = new Set<string>()
   if (acceptedIds === undefined) {
     for (const finding of after?.findings ?? []) {
@@ -45,11 +45,11 @@ export const make = ({
   let dismissed = 0
   let remaining = 0
   let unverified = 0
-  for (const { path, deviation } of previous) {
-    const key = findingKey(path, deviation)
-    if (acceptedIds === undefined ? accepted.has(key) : acceptedIds.has(deviation.metadata.id)) dismissed++
+  for (const { path, suspicion } of previous) {
+    const key = findingKey(path, suspicion)
+    if (acceptedIds === undefined ? accepted.has(key) : acceptedIds.has(suspicion.metadata.id)) dismissed++
     else if (remainingKeys.has(key)) remaining++
-    else if (unfinished.has(pair(path, deviation.trait))) unverified++
+    else if (unfinished.has(pair(path, suspicion.trait))) unverified++
   }
   return {
     reported: previous.length,

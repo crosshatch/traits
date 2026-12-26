@@ -24,18 +24,18 @@ export const run = Effect.fn("Cli.Check.after")(function* ({
   readonly report: Report.Report
   readonly fixUncertain?: boolean
 }) {
-  const { deviations, files } = Report.counts(report)
+  const { suspicions, files } = Report.counts(report)
   const byId = Report.indexFindings({ report, checkResult: before })
-  const count = mode === "review" ? byId.size : deviations
+  const count = mode === "review" ? byId.size : suspicions
   if (count === 0) return { checkResult: before, report }
   const verbose = yield* Verbose
   const prompt = yield* Review.toPrompt(report, mode)
-  const deviationCount = Format.pluralize(count, "deviation")
+  const suspicionCount = Format.pluralize(count, "suspicion")
   if (mode === "fix") yield* Display.diagnostic(Display.styleStderr("bold", "Source fixes"))
   yield* Display.diagnostic(
     mode === "review"
-      ? `Checking ${deviationCount} for false positives…`
-      : `Running fix agent for ${deviationCount} across ${Format.pluralize(files, "file")}…`,
+      ? `Checking ${suspicionCount} for false positives…`
+      : `Running fix agent for ${suspicionCount} across ${Format.pluralize(files, "file")}…`,
     true
   )
   const reply = yield* Agent.use((agent) => agent.run({ permission: mode === "fix" ? "edit" : "read", prompt })).pipe(
@@ -87,8 +87,8 @@ export const run = Effect.fn("Cli.Check.after")(function* ({
   })
   // Verification can complete even when extraction failed and the pass must abort.
   yield* Effect.annotateCurrentSpan({
-    [TelemetryConstants.TraitsDeviationsBefore]: comparison.reported,
-    [TelemetryConstants.TraitsDeviationsAfter]: comparison.remaining + comparison.new
+    [TelemetryConstants.TraitsSuspicionsBefore]: comparison.reported,
+    [TelemetryConstants.TraitsSuspicionsAfter]: comparison.remaining + comparison.new
   })
   const defer = fixUncertain && !verbose && after !== undefined && Report.hasUncertain(after)
   if (!defer && Result.isSuccess(extraction) && (mode === "fix" || comparison.dismissed > 0)) {
@@ -100,7 +100,7 @@ export const run = Effect.fn("Cli.Check.after")(function* ({
   if (Result.isFailure(extraction)) return yield* extraction.failure
   if (showSuccess) {
     const display = yield* Display.stdout
-    yield* Display.log(Display.style({ display, color: "green", text: "No deviations remain." }), true)
+    yield* Display.log(Display.style({ display, color: "green", text: "No suspicions remain." }), true)
   }
   return { checkResult, report: after }
 })

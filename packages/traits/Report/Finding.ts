@@ -2,8 +2,8 @@ import { Array, Effect, pipe, Schema as S } from "effect"
 
 import { SegmentScores, UncertaintyReason } from "../Assessment/index.ts"
 import { PositionRange, Reason, Threshold, WorkspacePath } from "../schema/index.ts"
-import { DeviationMetadata } from "./Deviation.ts"
 import type { Report } from "./Report.ts"
+import { SuspicionMetadata } from "./Suspicion.ts"
 
 /** What one segment's scores amount to under the threshold. */
 export type FindingVerdict = typeof FindingVerdict.Type
@@ -11,7 +11,7 @@ export const FindingVerdict = S.TaggedUnion({
   Conforming: {},
   NotApplicable: {},
   Uncertain: { reason: UncertaintyReason },
-  Deviation: { metadata: DeviationMetadata },
+  Suspicion: { metadata: SuspicionMetadata },
   Dismissed: { reason: Reason }
 })
 
@@ -25,25 +25,25 @@ export const Finding = S.Struct({
   threshold: Threshold.Threshold,
   verdict: FindingVerdict
 }).check(
-  S.makeFilter(({ scores, verdict }) => verdict._tag !== "Deviation" || scores.conformance !== undefined, {
-    message: "A deviation needs a positive applicability and a conformance score."
+  S.makeFilter(({ scores, verdict }) => verdict._tag !== "Suspicion" || scores.conformance !== undefined, {
+    message: "A suspicion needs a positive applicability and a conformance score."
   })
 )
 
-export const deviations = (report: Report | undefined) =>
+export const suspicions = (report: Report | undefined) =>
   Array.flatMap(report?.findings ?? [], ({ path, trait, location, scores: { conformance }, threshold, verdict }) =>
-    verdict._tag === "Deviation" && conformance !== undefined
+    verdict._tag === "Suspicion" && conformance !== undefined
       ? [
           {
             path,
-            deviation: { metadata: verdict.metadata, trait, ...(location && { location }), conformance, threshold }
+            suspicion: { metadata: verdict.metadata, trait, ...(location && { location }), conformance, threshold }
           }
         ]
       : []
   )
 
 export const render = Effect.fnUntraced(function* ({ path, trait, location, verdict }: Finding) {
-  const status = verdict._tag === "Dismissed" ? "dismissed" : "deviation"
+  const status = verdict._tag === "Dismissed" ? "dismissed" : "suspicion"
   const range =
     location === undefined ? undefined : yield* pipe(location, S.encodeEffect(PositionRange.PositionRangeFromString))
   return `${path}${range === undefined ? "" : `:${range}`}  ${status}  ${trait}`

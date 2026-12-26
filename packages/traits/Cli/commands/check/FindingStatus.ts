@@ -5,7 +5,7 @@ import * as Table from "../../Table.ts"
 
 export type FindingStatus = keyof typeof statuses
 const statuses = {
-  Deviation: { label: "deviation", color: "red", definition: "The model found that the code deviates from the trait." },
+  Suspicion: { label: "suspicion", color: "red", definition: "The model found that the code violates the trait." },
   Conforming: { label: "conforming", color: "green", definition: "The model found that the code satisfies the trait." },
   NotApplicable: { label: "not-applicable", color: "dim", definition: "The trait does not apply to this code." },
   Incomplete: { label: "incomplete", color: "yellow", definition: "Traits could not finish the check." },
@@ -17,7 +17,7 @@ const statuses = {
   Dismissed: {
     label: "dismissed",
     color: "cyan",
-    definition: "The reviewer marked the deviation as a false positive."
+    definition: "The reviewer marked the suspicion as a false positive."
   }
 } as const
 

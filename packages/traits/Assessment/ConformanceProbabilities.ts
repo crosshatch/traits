@@ -6,7 +6,7 @@ import { Probability } from "../schema/index.ts"
 /** What each conformance label means, as the decision model is told. */
 export const conformanceCriteria = {
   conforming: "The subject is present in the target excerpt and it meets the assertion.",
-  deviation: "The target excerpt deviates from the assertion.",
+  violating: "The target excerpt violates the assertion.",
   "not-applicable": "The target excerpt contains no subject governed by the trait."
 }
 

@@ -34,18 +34,18 @@ describe("reporting", () => {
     assert.isFalse(pipe({ ...results, guidance: {} }, S.is(Report.Report)))
   })
 
-  it("requires positive applicability and a conformance score for deviations", () => {
+  it("requires positive applicability and a conformance score for suspicions", () => {
     const valid = S.is(Report.Finding.Finding)
-    const deviation = (scores: unknown) => ({
+    const suspicion = (scores: unknown) => ({
       path: "file.ts",
       trait: "example",
       threshold: Threshold.standard,
       scores,
-      verdict: { _tag: "Deviation", metadata: { id: 1, dismissible: true } }
+      verdict: { _tag: "Suspicion", metadata: { id: 1, dismissible: true } }
     })
-    assert.isTrue(valid(deviation(TestScores.make(1, 0))))
-    assert.isFalse(valid(deviation(TestScores.make(0))))
-    assert.isFalse(valid(deviation({ ...TestScores.make(0), conformance: 0 })))
+    assert.isTrue(valid(suspicion(TestScores.make(1, 0))))
+    assert.isFalse(valid(suspicion(TestScores.make(0))))
+    assert.isFalse(valid(suspicion({ ...TestScores.make(0), conformance: 0 })))
   })
 
   it("preserves the score constraint in assessments, findings and uncertain segments", () => {
@@ -69,15 +69,15 @@ describe("reporting", () => {
     )
   })
 
-  it("requires explicit cutoffs when decoding deviations and uncertain groups", () => {
-    const deviation = { metadata: { id: 1, dismissible: true }, trait: "example", conformance: 0.1 }
+  it("requires explicit cutoffs when decoding suspicions and uncertain groups", () => {
+    const suspicion = { metadata: { id: 1, dismissible: true }, trait: "example", conformance: 0.1 }
     const group = {
       segments: [{ path: "file.ts", reason: "conformance", scores: TestScores.make(1, 0.5) }]
     }
-    const decodeDeviation = S.decodeUnknownExit(Report.Deviation)
+    const decodeSuspicion = S.decodeUnknownExit(Report.Suspicion)
     const decodeGroup = S.decodeUnknownExit(Report.Uncertain)
-    assert.isTrue(Exit.isSuccess(decodeDeviation({ ...deviation, threshold: Threshold.standard })))
-    assert.isTrue(Exit.isFailure(decodeDeviation(deviation)))
+    assert.isTrue(Exit.isSuccess(decodeSuspicion({ ...suspicion, threshold: Threshold.standard })))
+    assert.isTrue(Exit.isFailure(decodeSuspicion(suspicion)))
     assert.isTrue(Exit.isSuccess(decodeGroup({ ...group, range: Threshold.standard })))
     assert.isTrue(Exit.isFailure(decodeGroup(group)))
     assert.isTrue(Exit.isFailure(decodeGroup({ ...group, range: Threshold.standard, subject: " " })))
@@ -110,7 +110,7 @@ describe("reporting", () => {
     })
   )
 
-  it.effect("keeps every verdict while limiting review to open deviations", () =>
+  it.effect("keeps every verdict while limiting review to open suspicions", () =>
     Effect.gen(function* () {
       const run = yield* pipe(
         {
@@ -146,9 +146,9 @@ describe("reporting", () => {
       assert.isFalse(pipe({ ...report, findings: undefined }, S.is(Report.Report)))
       assert.deepEqual(
         Array.map(report.findings, ({ verdict }) => verdict._tag),
-        ["Uncertain", "Deviation", "Dismissed", "Conforming"]
+        ["Uncertain", "Suspicion", "Dismissed", "Conforming"]
       )
-      assert.deepEqual(Report.counts(report), { deviations: 1, files: 1, incomplete: 0 })
+      assert.deepEqual(Report.counts(report), { suspicions: 1, files: 1, incomplete: 0 })
       assert.deepEqual<unknown>(Report.uncertain(report), {
         "traits/example.md": {
           range: Threshold.standard,
@@ -160,7 +160,7 @@ describe("reporting", () => {
       assert.deepEqual<unknown>(review.guidance, { "traits/other.md": { purpose: "Other.", assertion: "Check that." } })
       assert.lengthOf(review.files, 1)
       assert.deepEqual(
-        Array.map(review.files[0]?.deviations ?? [], ({ metadata }) => metadata.id),
+        Array.map(review.files[0]?.suspicions ?? [], ({ metadata }) => metadata.id),
         [1]
       )
       const prompt = yield* Review.toPrompt(report, "fix")
@@ -169,7 +169,7 @@ describe("reporting", () => {
     })
   )
 
-  it.effect("reports contradicting traits with their guidance whether or not anything deviates", () =>
+  it.effect("reports contradicting traits with their guidance whether or not anything is suspicious", () =>
     Effect.gen(function* () {
       const contradicting = { _tag: "Contradicting" } as const
       const contradiction = {
@@ -210,17 +210,17 @@ describe("reporting", () => {
       })
       assert.isDefined(passing)
       assert.deepEqual<unknown>(passing.contradictions, [contradiction])
-      assert.isFalse(Report.hasDeviations(passing))
+      assert.isFalse(Report.hasSuspicions(passing))
       assert.isTrue(Report.needsAttention(passing))
       assert.deepEqual<unknown>(Report.forReview(passing), { files: [], guidance })
-      const deviating = yield* decode({
+      const suspicious = yield* decode({
         _tag: "Assessed",
         assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] }
       })
-      assert.isDefined(deviating)
-      const review = Report.forReview(deviating)
+      assert.isDefined(suspicious)
+      const review = Report.forReview(suspicious)
       assert.deepEqual(
-        Array.map(review.files[0]?.deviations ?? [], ({ trait }) => trait),
+        Array.map(review.files[0]?.suspicions ?? [], ({ trait }) => trait),
         ["traits/third.md"]
       )
       assert.hasAllKeys(review.guidance, ["traits/example.md", "traits/other.md", "traits/third.md"])
@@ -230,16 +230,16 @@ describe("reporting", () => {
   it.effect("compares replacements, dismissals and unfinished checks separately", () =>
     Effect.gen(function* () {
       const make = S.decodeEffect(Report.Report)
-      const deviation = {
+      const suspicion = {
         path: "file.ts",
         trait: "example",
         threshold: Threshold.standard,
         scores: TestScores.applicable(0.1),
-        verdict: { _tag: "Deviation", metadata: { id: 1, dismissible: true } }
+        verdict: { _tag: "Suspicion", metadata: { id: 1, dismissible: true } }
       } as const
-      const before = yield* make({ findings: [deviation], incomplete: [], guidance: {} })
+      const before = yield* make({ findings: [suspicion], incomplete: [], guidance: {} })
       const changed = yield* make({
-        findings: [{ ...deviation, location }],
+        findings: [{ ...suspicion, location }],
         incomplete: [],
         guidance: {}
       })
@@ -264,8 +264,8 @@ describe("reporting", () => {
         guidance: {},
         findings: [
           {
-            path: deviation.path,
-            trait: deviation.trait,
+            path: suspicion.path,
+            trait: suspicion.trait,
             threshold: Threshold.standard,
             scores: TestScores.make(1, 0.1),
             verdict: { _tag: "Dismissed", reason: evidence }
@@ -360,12 +360,12 @@ describe("reporting", () => {
       })
       assert.isTrue(pipe(report, S.is(Report.Report)))
       assert.isFalse(Report.hasIncomplete(report))
-      assert.isFalse(Report.hasDeviations(report))
-      assert.isEmpty(Report.Finding.deviations(report))
+      assert.isFalse(Report.hasSuspicions(report))
+      assert.isEmpty(Report.Finding.suspicions(report))
       const rendered = yield* Report.render(report)
       const groups = Report.uncertain(report)
       assert.isDefined(groups)
-      assert.deepEqual(Report.settled(groups, run), { resolved: 0, deviations: 0, unverified: 0 })
+      assert.deepEqual(Report.settled(groups, run), { resolved: 0, suspicions: 0, unverified: 0 })
       const later = yield* pipe(
         {
           model: "openai/example",
@@ -391,7 +391,7 @@ describe("reporting", () => {
         },
         S.decodeEffect(Check.CheckResult)
       )
-      assert.deepEqual(Report.settled(groups, later), { resolved: 1, deviations: 1, unverified: 3 })
+      assert.deepEqual(Report.settled(groups, later), { resolved: 1, suspicions: 1, unverified: 3 })
       assert.include(rendered, "4 segments")
       assert.include(rendered, "first.ts:3:1-4:1")
       assert.include(rendered, "Subject: Callbacks")
@@ -435,7 +435,7 @@ describe("reporting", () => {
     })
   )
 
-  it.effect("serializes whole-file and localized deviations with guidance for only the traits they deviate from", () =>
+  it.effect("serializes whole-file and localized suspicions with guidance for only the traits they violate", () =>
     Effect.gen(function* () {
       const run = yield* pipe(
         {
@@ -472,12 +472,12 @@ describe("reporting", () => {
       assert.isFalse(Report.hasIncomplete(report))
       const repeat = yield* Report.make(run).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.deepEqual(
-        Array.map(Report.Finding.deviations(repeat), ({ deviation }) => deviation.metadata.id),
+        Array.map(Report.Finding.suspicions(repeat), ({ suspicion }) => suspicion.metadata.id),
         [1, 2]
       )
       const summary = Report.forReview(report)
       assert.deepInclude(report.findings[0]?.verdict, {
-        _tag: "Deviation",
+        _tag: "Suspicion",
         metadata: { id: Report.FindingId.make(1), dismissible: false }
       })
       const json = yield* pipe(summary, JsonString.encode(Report.ReviewInput))
@@ -486,7 +486,7 @@ describe("reporting", () => {
         files: [
           {
             path: "example.ts",
-            deviations: [
+            suspicions: [
               {
                 metadata: { id: 1, dismissible: false },
                 trait: "traits/example.md",
@@ -515,7 +515,7 @@ describe("reporting", () => {
       const text = yield* Report.render(report)
       assert.strictEqual(
         text,
-        "example.ts  deviation  traits/example.md\nexample.ts:2:5-3:1  deviation  traits/example.md"
+        "example.ts  suspicion  traits/example.md\nexample.ts:2:5-3:1  suspicion  traits/example.md"
       )
     })
   )
@@ -569,7 +569,7 @@ describe("reporting", () => {
         { path: "a.ts", incomplete: [{ trait: "traits/example.md", reason }] },
         {
           path: "b.ts",
-          deviations: [
+          suspicions: [
             {
               metadata: { id: 1, dismissible: false },
               trait: "traits/example.md",
@@ -584,7 +584,7 @@ describe("reporting", () => {
       assert.hasAllKeys(report.guidance, ["traits/example.md"])
       const text = yield* Report.render(report)
       assert.include(text, "a.ts  incomplete  traits/example.md — The decision model allowance was exhausted.")
-      assert.include(text, "b.ts:2:5-3:1  deviation  traits/example.md")
+      assert.include(text, "b.ts:2:5-3:1  suspicion  traits/example.md")
       const prompt = yield* Review.toPrompt(report, "fix")
       assert.include(prompt, '"id": 1')
       assert.include(prompt, '"dismissible": false')

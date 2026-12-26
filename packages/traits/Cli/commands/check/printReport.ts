@@ -17,7 +17,7 @@ export const printReport = Effect.fnUntraced(function* (report: Report.Report | 
   const rows: Array<FindingsTable.Row<FindingStatus.FindingStatus>> = []
   for (const { path, trait, location, scores, threshold, verdict } of report.findings) {
     if (verdict._tag === "Uncertain") continue
-    if (!verbose && verdict._tag !== "Dismissed" && verdict._tag !== "Deviation") continue
+    if (!verbose && verdict._tag !== "Dismissed" && verdict._tag !== "Suspicion") continue
     const details: Array<string> = []
     if (verbose) {
       details.push(`${Report.renderScores(scores)}, threshold [${threshold[0]}, ${threshold[1]})`)

@@ -3,7 +3,7 @@ import { Schema as S } from "effect"
 import type { FilePin, Threshold } from "../schema/index.ts"
 import { SegmentAssessment, verdict } from "./SegmentAssessment.ts"
 
-/** A deviation or dismissal tied to the exact versions of the source and of the trait's criteria assessed together. */
+/** A suspicion or dismissal tied to the exact versions of the source and of the trait's criteria assessed together. */
 export interface PinnedAssessment<T> {
   readonly file: FilePin.FilePin
   readonly trait: FilePin.FilePin

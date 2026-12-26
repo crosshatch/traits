@@ -127,7 +127,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
                   answers: Record.map(decisions, () => ({
                     _tag: "Classify" as const,
                     label: "conforming",
-                    probabilities: { conforming: 1, deviation: 0, "not-applicable": 0 }
+                    probabilities: { conforming: 1, violating: 0, "not-applicable": 0 }
                   })),
                   metadata: { openrouter: { cost: 1 } },
                   usage: { inputTokens: 1, outputTokens: 0 }

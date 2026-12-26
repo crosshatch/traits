@@ -1,6 +1,6 @@
 import { Context, Layer } from "effect"
 
-import { FindingId } from "./Deviation.ts"
+import { FindingId } from "./Suspicion.ts"
 
 /** Allocate IDs within one CLI report or across an entire MCP session. */
 export class FindingIdGenerator extends Context.Service<FindingIdGenerator, () => FindingId>()(

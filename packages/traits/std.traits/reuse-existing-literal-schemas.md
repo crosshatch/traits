@@ -27,6 +27,6 @@ purpose: One definition keeps modules from drifting apart when a value is added,
 ```
 
 ```diff
--export const CaseExpectation = S.Literals(["deviation", "conforming", "not-applicable"])
+-export const CaseExpectation = S.Literals(["violating", "conforming", "not-applicable"])
 +export const CaseExpectation = ConformanceLabel
 ```

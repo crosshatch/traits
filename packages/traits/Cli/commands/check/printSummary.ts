@@ -6,7 +6,7 @@ import * as Display from "../../Display.ts"
 
 export const printSummary = Effect.fnUntraced(function* (
   report: Report.Report | undefined,
-  include: "all" | "deviations" | "uncertain"
+  include: "all" | "suspicions" | "uncertain"
 ) {
   if (report === undefined) return
   const lines: Array<string> = []
@@ -15,11 +15,11 @@ export const printSummary = Effect.fnUntraced(function* (
       `${Format.pluralize(report.contradictions.length, "contradiction")} between traits; those traits were not checked.`
     )
   if (include !== "uncertain") {
-    const { deviations, files } = Report.counts(report)
-    if (deviations > 0)
-      lines.push(`${Format.pluralize(deviations, "deviation")} across ${Format.pluralize(files, "file")}`)
+    const { suspicions, files } = Report.counts(report)
+    if (suspicions > 0)
+      lines.push(`${Format.pluralize(suspicions, "suspicion")} across ${Format.pluralize(files, "file")}`)
   }
-  if (include !== "deviations") {
+  if (include !== "suspicions") {
     const uncertain = Array.countBy(report.findings, ({ verdict }) => verdict._tag === "Uncertain")
     if (uncertain > 0) lines.push(`${Format.pluralize(uncertain, "uncertain finding")}.`)
   }

@@ -109,7 +109,7 @@ const report = pipe(
         trait: "traits/different-filename.md",
         threshold: Threshold.standard,
         scores: TestScores.applicable(0.1),
-        verdict: { _tag: "Deviation", metadata: { id: 1, dismissible: true } }
+        verdict: { _tag: "Suspicion", metadata: { id: 1, dismissible: true } }
       }
     ],
     guidance: { "traits/different-filename.md": { purpose: "Explain why.", assertion: "Check this." } }
@@ -185,10 +185,10 @@ describe("check --review", () => {
       assert.include(output[3]!, "Not applicable")
       assert.include(output[3]!, "Dismissed")
       yield* printReport(findings).pipe(capture)
-      assert.include(output[4]!, "deviation")
+      assert.include(output[4]!, "suspicion")
       yield* printReport(undefined).pipe(capture)
       assert.include(output[5]!, "Incomplete")
-      assert.include(output[5]!, "Deviation")
+      assert.include(output[5]!, "Suspicion")
       assert.lengthOf(output, 6)
     }).pipe(
       Effect.provideService(Verbose, false),
@@ -209,7 +209,7 @@ describe("check --review", () => {
 
   it.effect("binds dismissals to original findings", () =>
     Effect.gen(function* () {
-      const deviation = { trait: "traits/different-filename.md", threshold: Threshold.standard }
+      const suspicion = { trait: "traits/different-filename.md", threshold: Threshold.standard }
       const scores = TestScores.applicable(0.1)
       const location = { start: { line: 2, column: 1 }, end: { line: 3, column: 1 } }
       const { guidance } = yield* report
@@ -219,16 +219,16 @@ describe("check --review", () => {
           findings: [
             {
               path: "a.ts",
-              ...deviation,
+              ...suspicion,
               scores,
-              verdict: { _tag: "Deviation", metadata: { id: 1, dismissible: true } }
+              verdict: { _tag: "Suspicion", metadata: { id: 1, dismissible: true } }
             },
             {
               path: "b.ts",
-              ...deviation,
+              ...suspicion,
               location,
               scores,
-              verdict: { _tag: "Deviation", metadata: { id: 2, dismissible: true } }
+              verdict: { _tag: "Suspicion", metadata: { id: 2, dismissible: true } }
             }
           ],
           guidance
@@ -251,7 +251,7 @@ describe("check --review", () => {
     })
   )
 
-  it.effect("numbers all deviations and skips confirmation when none qualify", () =>
+  it.effect("numbers all suspicions and skips confirmation when none qualify", () =>
     Effect.gen(function* () {
       const before = yield* snapshot
       const dynamic = {
@@ -263,7 +263,7 @@ describe("check --review", () => {
       }
       const source = yield* Report.make(dynamic).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(source)
-      assert.isTrue(Array.every(Report.Finding.deviations(source), ({ deviation }) => !deviation.metadata.dismissible))
+      assert.isTrue(Array.every(Report.Finding.suspicions(source), ({ suspicion }) => !suspicion.metadata.dismissible))
       const root = yield* TempRepo.make({})
       const skipped = yield* After.run({ mode: "review", before: dynamic, report: source }).pipe(
         Effect.provide(TempRepo.layer(root))
@@ -293,9 +293,9 @@ describe("check --review", () => {
       const findings = yield* Report.make(mixed).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(findings)
       assert.deepEqual(
-        Array.map(Report.Finding.deviations(findings), ({ deviation }) => [
-          deviation.metadata.id,
-          deviation.metadata.dismissible
+        Array.map(Report.Finding.suspicions(findings), ({ suspicion }) => [
+          suspicion.metadata.id,
+          suspicion.metadata.dismissible
         ]),
         [
           [1, false],
@@ -346,7 +346,7 @@ describe("check --review", () => {
       assert.strictEqual(error._tag, "LoopRequiresFixError")
       const invocation = attributes("Cli.Check")
       assert.strictEqual(invocation?.get("traits.loop"), "2")
-      assert.strictEqual(invocation?.get("traits.fix_deviations"), false)
+      assert.strictEqual(invocation?.get("traits.fix_violations"), false)
       assert.isFalse(invocation?.has("traits.stop_reason"))
       assert.isFalse(Array.some(spans, (span) => span.name === "Check.check"))
     }).pipe(
@@ -396,7 +396,7 @@ describe("check --review", () => {
       ["fix", "still bad", 2, dismissal],
       ["fix", "bad", 0, dismissal],
       ["review", "bad", 0, dismissal],
-      ["review", "bad", 1, "Genuine deviation."],
+      ["review", "bad", 1, "Genuine suspicion."],
       ["review", "bad", 2, "malformed"],
       ["review", "bad", 1, conflicting],
       ["review", "bad", 2, ""]
@@ -479,9 +479,9 @@ describe("check --review", () => {
           Effect.provideService(Path.Path, { ...path, resolve: (...parts) => path.resolve(root, ...parts) }),
           Effect.match({ onFailure: Runtime.getErrorExitCode, onSuccess: () => 0 })
         )
-      const flags = mode === "fix" ? ["--fix-deviations"] : ["--review"]
+      const flags = mode === "fix" ? ["--fix-violations"] : ["--review"]
       const result = yield* run(...flags)
-      assert.strictEqual(attributes("Cli.Check")?.get("traits.fix_deviations"), mode === "fix")
+      assert.strictEqual(attributes("Cli.Check")?.get("traits.fix_violations"), mode === "fix")
       if (!uncertain) {
         assert.strictEqual(attributes("Agent.run")?.get("traits.agent.name"), "custom")
         assert.strictEqual(attributes("Agent.run")?.get("traits.agent.exit_code"), 0)
@@ -493,7 +493,7 @@ describe("check --review", () => {
       if (mode === "fix" && editedContent === "bad" && !uncertain) {
         assert.strictEqual(attributes("Check.check")?.get("traits.assessments.cached"), 1)
         assert.strictEqual(attributes("Check.check")?.get("traits.assessments.completed"), 1)
-        assert.strictEqual(attributes("Cli.Check.FixPass")?.get("traits.deviations.before"), 1)
+        assert.strictEqual(attributes("Cli.Check.FixPass")?.get("traits.suspicions.before"), 1)
       }
       if (editedContent === "still bad") {
         assert.strictEqual(attributes("Check.check")?.get("traits.assessments.incomplete"), 1)
@@ -502,7 +502,7 @@ describe("check --review", () => {
       if (evidence === dismissal && editedContent === "bad") {
         assert.strictEqual(attributes("Review.dismissalsFromReply")?.get("traits.dismissals.extracted"), 1)
         assert.strictEqual(attributes("Review.acceptDismissals")?.get("traits.dismissals.accepted"), 1)
-        assert.strictEqual(attributes("Cli.Check")?.get("traits.deviations.after"), 0)
+        assert.strictEqual(attributes("Cli.Check")?.get("traits.suspicions.after"), 0)
       }
       if (evidence === conflicting) assert.isFalse(attributes("Cli.Check")?.has("traits.stop_reason"))
       assert.strictEqual(Array.some(messages, String.includes(" + unknown agent costs")), !uncertain)
@@ -528,17 +528,17 @@ describe("check --review", () => {
         assert.include(Array.join(output, "\n"), `review ${mode === "fix" ? "assertion" : "subject"}`)
         const edited = yield* fs.exists(path.join(root, "edits"))
         assert.isFalse(edited)
-        assert.isFalse(Array.some(messages, String.includes("Checking 1 deviation")))
+        assert.isFalse(Array.some(messages, String.includes("Checking 1 suspicion")))
         continue
       }
       if (mode === "fix") {
         const edits = yield* fs.readFileString(path.join(root, "edits"))
         assert.strictEqual(edits, "x")
         assert.lengthOf(
-          Array.filter(output, String.includes("file.ts\n  deviation  traits/example.md")),
+          Array.filter(output, String.includes("file.ts\n  suspicion  traits/example.md")),
           expected === 1 ? 1 : 0
         )
-        assert.isTrue(Array.some(messages, String.includes("Running fix agent for 1 deviation across 1 file")))
+        assert.isTrue(Array.some(messages, String.includes("Running fix agent for 1 suspicion across 1 file")))
         assert.isTrue(Array.some(messages, String.includes("Verifying fixes…")))
         assert.notInclude(output, "Verifying fixes…")
         if (expected === 1) {
@@ -548,7 +548,7 @@ describe("check --review", () => {
           assert.strictEqual(attributes("Cli.Check.FixPass")?.get("traits.fix.pass"), 1)
           assert.include(Array.join(messages, "\n"), "check result is unchanged")
           assert.strictEqual(verboseResult, 1)
-          assert.lengthOf(Array.filter(output, String.includes("file.ts\n  deviation  traits/example.md")), 2)
+          assert.lengthOf(Array.filter(output, String.includes("file.ts\n  suspicion  traits/example.md")), 2)
         }
       } else {
         const source = yield* fs.readFileString(path.join(root, "file.ts"))
@@ -573,7 +573,7 @@ describe("check --review", () => {
       assert.strictEqual(Array.some(output, String.includes("file.ts\n  dismissed  traits/example.md")), dismissed)
       assert.strictEqual(Array.some(output, String.includes("Definitions\n\nDismissed")), dismissed)
       assert.strictEqual(
-        Array.some(output, String.includes("The reviewer marked the deviation as a false positive.")),
+        Array.some(output, String.includes("The reviewer marked the suspicion as a false positive.")),
         dismissed
       )
       assert.strictEqual(String.includes(stored, "Encoded value"), dismissed)
@@ -645,20 +645,20 @@ describe("check --review", () => {
         confidence: 1,
         probabilities: Array.map(labels, (value) => ({ value, probability: value === choice ? 1 : 0 }))
       })
-      const verdicts = ["deviation", "conforming", "not-applicable"]
+      const verdicts = ["violating", "conforming", "not-applicable"]
       const lines = ["line1", "none"]
-      const deviation = answer({ name: "s0_t0", choice: "deviation", labels: verdicts })
+      const suspicion = answer({ name: "s0_t0", choice: "violating", labels: verdicts })
       const dismissal = answer({ name: "finding1", choice: "line1", labels: lines })
       const responses = [
-        [deviation, answer({ name: "s1_t0", choice: "deviation", labels: verdicts })],
+        [suspicion, answer({ name: "s1_t0", choice: "violating", labels: verdicts })],
         [dismissal, answer({ name: "finding2", choice: "none", labels: lines })],
-        [deviation, answer({ name: "s1_t0", choice: "conforming", labels: verdicts })],
+        [suspicion, answer({ name: "s1_t0", choice: "conforming", labels: verdicts })],
         [dismissal]
       ]
       let requests = 0
       const { tracer, spans } = TestTracer.make()
       yield* pipe(
-        ["--fix-deviations", "--loop=2", "--allowance", "-1", "--dotenv", path.join(root, ".env")],
+        ["--fix-violations", "--loop=2", "--allowance", "-1", "--dotenv", path.join(root, ".env")],
         Command.runWith(check.pipe(Command.provide(project)), { version: "test" }),
         Effect.provideService(Tracer.Tracer, tracer),
         Effect.provide([
@@ -700,7 +700,7 @@ describe("check --review", () => {
       const script = String.stripMargin(`
       |const fs = require("node:fs")
       |const prompt = fs.readFileSync(0, "utf8")
-      |if (prompt.includes("Fix only genuine deviations")) {
+      |if (prompt.includes("Fix only genuine violations")) {
       |  const edits = fs.existsSync("calls") ? fs.readFileSync("calls", "utf8").split("fix ").length - 1 : 0
       |  fs.writeFileSync("file.ts", edits === ${longRun ? 5 : 1} ? "clean" : "after fix " + edits)
       |  fs.appendFileSync("calls", "fix ")
@@ -737,7 +737,7 @@ describe("check --review", () => {
         [
           ...(sourceOnly ? [] : ["--fix-uncertain"]),
           ...(loop !== undefined ? [loop] : []),
-          ...(both ? ["--fix-deviations"] : []),
+          ...(both ? ["--fix-violations"] : []),
           ...(verbose ? ["--verbose"] : []),
           "--allowance",
           "-1",
@@ -754,11 +754,11 @@ describe("check --review", () => {
                 {
                   type: "choice",
                   name: "s0_t0",
-                  choice: score >= 0.5 ? "conforming" : "deviation",
+                  choice: score >= 0.5 ? "conforming" : "violating",
                   confidence: Math.max(score, 1 - score),
                   probabilities: [
                     { value: "conforming", probability: score },
-                    { value: "deviation", probability: 1 - score },
+                    { value: "violating", probability: 1 - score },
                     { value: "not-applicable", probability: 0 }
                   ]
                 }
@@ -783,7 +783,7 @@ describe("check --review", () => {
           [1, 2, 3, 4, 5, 6]
         )
         assert.isFalse(attributes("Cli.Check")?.has("traits.stop_reason"))
-        assert.strictEqual(attributes("Cli.Check")?.get("traits.deviations.after"), 0)
+        assert.strictEqual(attributes("Cli.Check")?.get("traits.suspicions.after"), 0)
       }
       const transcript = Array.join(messages, "\n")
       assert.strictEqual(result, repeat || finalScore === 1 ? 0 : 1, transcript)
@@ -795,7 +795,7 @@ describe("check --review", () => {
         assert.strictEqual(calls, String.repeat("fix ", longRun ? 6 : 2))
         if (longRun) assert.include(transcript, "Fix pass 6…")
         assert.strictEqual(source, "clean")
-        assert.include(transcript, "No deviations remain.")
+        assert.include(transcript, "No suspicions remain.")
         continue
       }
       assert.include(transcript, "Trait refinement")
@@ -805,16 +805,16 @@ describe("check --review", () => {
       }
       assert.lengthOf(Array.filter(messages, String.includes("uncertain  traits/example.md")), verbose ? 1 : 0)
       assert.lengthOf(
-        Array.filter(messages, String.includes("deviation  traits/example.md")),
+        Array.filter(messages, String.includes("suspicion  traits/example.md")),
         (verbose ? 1 : 0) + (finalScore === 0 ? 1 : 0)
       )
       if (loop === "--loop=1") assert.include(transcript, "Fix pass limit reached (1)")
       if (repeat) {
         assert.include(transcript, `Fix pass 2${loop === "--loop" ? "" : " of 2"}…`)
-        assert.include(transcript, "No deviations remain.")
+        assert.include(transcript, "No suspicions remain.")
         assert.notInclude(transcript, "Run traits check")
       } else if (finalScore === 0) {
-        assert.include(transcript, "Refinement revealed 1 new deviation. Run traits check --fix-deviations")
+        assert.include(transcript, "Refinement revealed 1 new suspicion. Run traits check --fix-violations")
       } else {
         assert.include(transcript, "No findings remain.")
         assert.notInclude(transcript, "Run traits check")
@@ -962,13 +962,13 @@ describe("check --review", () => {
         "traits/example.md": "---\nname: example\npurpose: Example\nsubject: Files.\nassertion: Avoid bad.\n---\n"
       })
       const before = yield* snapshot
-      const deviations = yield* report
+      const suspicions = yield* report
       const uncertain = yield* uncertainReport
       const cause = new Cause.TimeoutError("Operation timed out after '100ms'")
       const [review, fix, refine] = yield* Effect.all(
         [
-          Effect.flip(After.run({ mode: "review", before, report: deviations })),
-          Effect.flip(After.run({ mode: "fix", before, report: deviations })),
+          Effect.flip(After.run({ mode: "review", before, report: suspicions })),
+          Effect.flip(After.run({ mode: "fix", before, report: suspicions })),
           Effect.flip(fixUncertain(uncertain))
         ],
         { concurrency: 1 }
@@ -980,8 +980,8 @@ describe("check --review", () => {
         Effect.provide([TestDatabase.lockAt(root), TempRepo.layer(root)])
       )
       for (const [error, activity, description] of [
-        [review, "Review", "reviewing deviations"],
-        [fix, "Fix", "fixing source deviations"],
+        [review, "Review", "reviewing suspicions"],
+        [fix, "Fix", "fixing source violations"],
         [refine, "Refine", "refining uncertain traits"]
       ] as const) {
         assert.instanceOf(error, IncompleteCheckError)

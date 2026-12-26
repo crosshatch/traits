@@ -19,7 +19,7 @@ export const SegmentScores = S.Struct({
 
 /** Derive both scores from the same three probabilities for live and cached decisions. */
 export const scoresFromProbabilities = (probabilities: ConformanceProbabilities) => {
-  const applicable = probabilities.conforming + probabilities.deviation
+  const applicable = probabilities.conforming + probabilities.violating
   // Settled distributions can sum to slightly more or less than one.
   const total = applicable + probabilities["not-applicable"]
   return {
@@ -52,14 +52,14 @@ export const verdict = (
   if (assertion === "uncertain") return Verdict.cases.Uncertain.make({ reason: "conformance" })
   if (assertion === "below") {
     if (dismissed !== undefined) return Verdict.cases.Dismissed.make({ reason: dismissed })
-    return Verdict.cases.Deviation.make({})
+    return Verdict.cases.Suspicion.make({})
   }
   return Verdict.cases.Conforming.make({})
 }
 
-export const deviates =
+export const isSuspicious =
   (threshold: Threshold.Threshold) =>
   (
     assessment: SegmentAssessment
   ): assessment is SegmentAssessment & { readonly scores: SegmentScores & { readonly conformance: Probability } } =>
-    verdict(threshold, assessment)._tag === "Deviation"
+    verdict(threshold, assessment)._tag === "Suspicion"

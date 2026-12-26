@@ -12,10 +12,10 @@ import { PositionRange, type Reason, WorkspacePath } from "../schema/index.ts"
 import { Tension } from "../Tension/Tension.ts"
 import { type Trait, TraitGuidance } from "../Trait/index.ts"
 import * as Format from "../util/Format.ts"
-import type { FindingId, Deviation } from "./Deviation.ts"
 import { IncompleteCheck } from "./FileFindings.ts"
 import * as Finding from "./Finding.ts"
 import { FindingIdGenerator } from "./FindingIdGenerator.ts"
+import type { FindingId, Suspicion } from "./Suspicion.ts"
 import { uncertain } from "./Uncertain.ts"
 
 export type ReportResults = typeof ReportResults.Type
@@ -79,11 +79,11 @@ export const make = Effect.fnUntraced(function* ({
           ...context,
           scores,
           verdict:
-            result._tag === "Deviation"
-              ? Finding.FindingVerdict.cases.Deviation.make({ metadata: { id: nextId(), dismissible } })
+            result._tag === "Suspicion"
+              ? Finding.FindingVerdict.cases.Suspicion.make({ metadata: { id: nextId(), dismissible } })
               : result
         })
-        if ((result._tag === "Deviation" || result._tag === "Uncertain") && !guidanceByTrait.has(trait)) {
+        if ((result._tag === "Suspicion" || result._tag === "Uncertain") && !guidanceByTrait.has(trait)) {
           guidanceByTrait.set(trait, content)
         }
       }
@@ -115,11 +115,11 @@ export const hasUncertain = (report: Report) =>
 
 export const needsAttention = (report: Report | undefined): boolean =>
   report !== undefined &&
-  (hasIncomplete(report) || hasDeviations(report) || hasUncertain(report) || report.contradictions !== undefined)
+  (hasIncomplete(report) || hasSuspicions(report) || hasUncertain(report) || report.contradictions !== undefined)
 
 /** The finding supplies the source coordinates. Only the explanation comes from the agent. */
 export const pinDismissal = (
-  { file, trait, value: { location } }: PinnedAssessment<Deviation>,
+  { file, trait, value: { location } }: PinnedAssessment<Suspicion>,
   reason: Reason
 ): PinnedAssessment<Dismissal> => ({
   file,
@@ -137,13 +137,13 @@ export const indexFindings = <const A = never>({
   readonly checkResult: Check.CheckResult
   readonly ineligible?: A
 }) => {
-  const byId = new Map<FindingId, PinnedAssessment<Deviation> | A>()
+  const byId = new Map<FindingId, PinnedAssessment<Suspicion> | A>()
   if (report === undefined) return byId
   const eligible = Check.dismissible(checkResult)
-  for (const { path, deviation } of Finding.deviations(report)) {
-    const target = eligible(path, deviation.trait)
-    if (target !== undefined) byId.set(deviation.metadata.id, { ...target, value: deviation })
-    else if (ineligible !== undefined) byId.set(deviation.metadata.id, ineligible)
+  for (const { path, suspicion } of Finding.suspicions(report)) {
+    const target = eligible(path, suspicion.trait)
+    if (target !== undefined) byId.set(suspicion.metadata.id, { ...target, value: suspicion })
+    else if (ineligible !== undefined) byId.set(suspicion.metadata.id, ineligible)
   }
   return byId
 }
@@ -155,19 +155,19 @@ export const hasIncomplete = (report: Report): boolean =>
 export const hasUnfundedChecks = (report: Report): boolean =>
   Array.some(report.incomplete, ({ check }) => check.reason._tag === "AllowanceExhausted")
 
-export const hasDeviations = (report: Report): boolean =>
-  Array.some(report.findings, ({ verdict }) => verdict._tag === "Deviation")
+export const hasSuspicions = (report: Report): boolean =>
+  Array.some(report.findings, ({ verdict }) => verdict._tag === "Suspicion")
 
-/** Whether any deviation is from a trait outside every contradiction, so an edit can settle it. */
+/** Whether any suspicion is from a trait outside every contradiction, so an edit can settle it. */
 export const counts = (report: Report | undefined) => {
   const paths = new Set<WorkspacePath>()
-  let deviations = 0
+  let suspicions = 0
   for (const { path, verdict } of report?.findings ?? []) {
-    if (verdict._tag !== "Deviation") continue
-    deviations++
+    if (verdict._tag !== "Suspicion") continue
+    suspicions++
     paths.add(path)
   }
-  return { deviations, files: paths.size, incomplete: report?.incomplete.length ?? 0 }
+  return { suspicions, files: paths.size, incomplete: report?.incomplete.length ?? 0 }
 }
 
 export const renderScores = ({ applicability, conformance }: SegmentScores) =>
@@ -176,7 +176,7 @@ export const renderScores = ({ applicability, conformance }: SegmentScores) =>
 /** Format findings and unfinished checks separately so an incomplete run cannot look clean. */
 export const render = Effect.fnUntraced(function* (report: Report) {
   const lines: Array<string> = []
-  for (const tag of ["Dismissed", "Deviation"] as const) {
+  for (const tag of ["Dismissed", "Suspicion"] as const) {
     for (const finding of report.findings) {
       if (finding.verdict._tag !== tag) continue
       const line = yield* Finding.render(finding)

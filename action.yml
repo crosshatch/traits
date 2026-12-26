@@ -15,7 +15,7 @@ inputs:
     description: OpenRouter credential for the decision model. The agent process inherits it.
     required: false
   review:
-    description: Ask the agent to review deviations for false positives. The agent runs read-only.
+    description: Ask the agent to review suspicions for false positives. The agent runs read-only.
     default: "false"
   baseline:
     description:
@@ -93,7 +93,7 @@ runs:
         CACHE: ${{ inputs.cache }}
         RESTORED: ${{ steps.restore.outcome == 'success' }}
       run: node "$GITHUB_ACTION_PATH/action/main.ts"
-    # Deviations and incomplete runs can still produce reusable decisions.
+    # Suspicions and incomplete runs can still produce reusable decisions.
     - name: Save decisions
       if: ${{ !cancelled() && inputs.cache == 'true' && steps.check.outputs.changed == 'true' }}
       uses: actions/upload-artifact@v7

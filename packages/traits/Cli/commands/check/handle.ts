@@ -20,9 +20,9 @@ import { printReport } from "./printReport.ts"
 import { printSpend } from "./printSpend.ts"
 import { printSummary } from "./printSummary.ts"
 
-/** The report has already been printed. This carries the exit code for a run that found deviations. */
-export class DeviationsFoundError extends S.TaggedError<DeviationsFoundError>()("DeviationsFoundError", {}) {
-  override readonly [CliError.userMessage] = "Deviations were found."
+/** The report has already been printed. This carries the exit code for a run that found suspicions. */
+export class SuspicionsFoundError extends S.TaggedError<SuspicionsFoundError>()("SuspicionsFoundError", {}) {
+  override readonly [CliError.userMessage] = "Suspicions were found."
   override readonly [Runtime.errorExitCode] = 1
 }
 
@@ -37,12 +37,12 @@ export class ContradictionsFoundError extends S.TaggedError<ContradictionsFoundE
 }
 
 export class ReviewWithFixError extends S.TaggedError<ReviewWithFixError>()("ReviewWithFixError", {}) {
-  override readonly [CliError.userMessage] = "--review cannot be combined with --fix-deviations or --fix-uncertain."
+  override readonly [CliError.userMessage] = "--review cannot be combined with --fix-violations or --fix-uncertain."
   override readonly [Runtime.errorExitCode] = 3
 }
 
 export class LoopRequiresFixError extends S.TaggedError<LoopRequiresFixError>()("LoopRequiresFixError", {}) {
-  override readonly [CliError.userMessage] = "--loop requires --fix-deviations or --fix-uncertain."
+  override readonly [CliError.userMessage] = "--loop requires --fix-violations or --fix-uncertain."
   override readonly [Runtime.errorExitCode] = 3
 }
 
@@ -55,21 +55,21 @@ const run = Effect.fnUntraced(
     do {
       before = yield* Check.check.pipe(Progress.checks)
       const initial = yield* Report.make(before).pipe(Effect.provide(Report.FindingIdGenerator.layer))
-      const { deviations } = Report.counts(initial)
-      yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsDeviationsBefore, deviations)
-      if (initial === undefined) return yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsDeviationsAfter, 0)
+      const { suspicions } = Report.counts(initial)
+      yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsSuspicionsBefore, suspicions)
+      if (initial === undefined) return yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsSuspicionsAfter, 0)
       report = initial
     } while (Report.hasUnfundedChecks(report) && (yield* AllowanceSetup.raise))
 
-    const fixSource = args.fixDeviations && Report.hasDeviations(report)
+    const fixSource = args.fixViolations && Report.hasSuspicions(report)
     const refine = args.fixUncertain && Report.hasUncertain(report)
     const mode = Match.value(args).pipe(
-      Match.when({ fixDeviations: true }, () => "fix" as const),
+      Match.when({ fixViolations: true }, () => "fix" as const),
       Match.when({ review: true }, () => "review" as const),
       Match.orElse(() => undefined)
     )
     const verbose = yield* Verbose
-    const summary = verbose ? "deviations" : "all"
+    const summary = verbose ? "suspicions" : "all"
     if (verbose || (!fixSource && !refine)) {
       yield* printReport(report)
       yield* printSummary(report, summary)
@@ -107,26 +107,26 @@ const run = Effect.fnUntraced(
           added = Report.Comparison.make({ before: previous, after: remaining }).new
         }
       }
-      const { deviations } = Report.counts(remaining)
-      if (fixing) yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsDeviationsAfter, deviations)
-      return { verified, remaining, added, deviations }
+      const { suspicions } = Report.counts(remaining)
+      if (fixing) yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsSuspicionsAfter, suspicions)
+      return { verified, remaining, added, suspicions }
     })
     for (let pass = 1; ; pass++) {
       const step = runPass(before, report)
-      const { verified, remaining, added, deviations } = yield* fixing
+      const { verified, remaining, added, suspicions } = yield* fixing
         ? step.pipe(
             Effect.withSpan("Cli.Check.FixPass", {
               attributes: {
                 [TelemetryConstants.TraitsFixPass]: pass,
-                [TelemetryConstants.TraitsDeviationsBefore]: Report.counts(report).deviations
+                [TelemetryConstants.TraitsSuspicionsBefore]: Report.counts(report).suspicions
               }
             })
           )
         : step
-      yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsDeviationsAfter, deviations)
+      yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsSuspicionsAfter, suspicions)
       if (remaining === undefined) return
       const actionable =
-        (args.fixDeviations && Report.hasDeviations(remaining)) || (args.fixUncertain && Report.hasUncertain(remaining))
+        (args.fixViolations && Report.hasSuspicions(remaining)) || (args.fixUncertain && Report.hasUncertain(remaining))
       if (args.loop !== undefined && actionable && !Report.hasIncomplete(remaining)) {
         if (pass >= args.loop) {
           yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsStopReason, "pass_limit")
@@ -145,7 +145,7 @@ const run = Effect.fnUntraced(
       }
       if (added > 0) {
         yield* Display.diagnostic(
-          `Refinement revealed ${Format.pluralize(added, "new deviation")}. Run traits check --fix-deviations to address ${added === 1 ? "it" : "them"}.`,
+          `Refinement revealed ${Format.pluralize(added, "new suspicion")}. Run traits check --fix-violations to address ${added === 1 ? "it" : "them"}.`,
           true
         )
       }
@@ -159,7 +159,7 @@ const run = Effect.fnUntraced(
         return yield* new IncompleteCheckError({
           reason: IncompleteCheckErrorReason.IncompleteChecks({ count: remaining.incomplete.length })
         })
-      if (Report.hasDeviations(remaining)) return yield* DeviationsFoundError.make({})
+      if (Report.hasSuspicions(remaining)) return yield* SuspicionsFoundError.make({})
       if (remaining.contradictions !== undefined) return yield* ContradictionsFoundError.make({})
       return
     }
@@ -169,7 +169,7 @@ const run = Effect.fnUntraced(
 
 export default Effect.fn("Cli.Check")(function* (args: Args) {
   yield* Effect.annotateCurrentSpan({
-    [TelemetryConstants.TraitsFixDeviations]: args.fixDeviations,
+    [TelemetryConstants.TraitsFixViolations]: args.fixViolations,
     [TelemetryConstants.TraitsFixUncertain]: args.fixUncertain,
     [TelemetryConstants.TraitsReview]: args.review,
     [TelemetryConstants.TraitsLoop]: Match.value(args.loop).pipe(
@@ -181,10 +181,10 @@ export default Effect.fn("Cli.Check")(function* (args: Args) {
       Match.orElse((limit) => `${limit}`)
     )
   })
-  if (args.review && (args.fixDeviations || args.fixUncertain)) {
+  if (args.review && (args.fixViolations || args.fixUncertain)) {
     return yield* ReviewWithFixError.make({})
   }
-  if (args.loop !== undefined && !args.fixDeviations && !args.fixUncertain) {
+  if (args.loop !== undefined && !args.fixViolations && !args.fixUncertain) {
     return yield* LoopRequiresFixError.make({})
   }
   return yield* Display.setupWarnings.pipe(
@@ -194,9 +194,9 @@ export default Effect.fn("Cli.Check")(function* (args: Args) {
       ProjectStore.layer.pipe(Layer.provideMerge(Preflight.withAgent), Layer.provideMerge(EnvFile.layer(args.dotenv)))
     ),
     Effect.provideService(Preflight.Needs, [
-      ...(args.review ? [{ label: "Reviewing deviations", permission: "read" } as const] : []),
+      ...(args.review ? [{ label: "Reviewing suspicions", permission: "read" } as const] : []),
       ...(args.fixUncertain ? [{ label: "Refining traits", permission: "read" } as const] : []),
-      ...(args.fixDeviations ? [{ label: "Fixing deviations", permission: "edit" } as const] : [])
+      ...(args.fixViolations ? [{ label: "Fixing violations", permission: "edit" } as const] : [])
     ])
   )
 })

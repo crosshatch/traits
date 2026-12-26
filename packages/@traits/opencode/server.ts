@@ -12,7 +12,7 @@ export interface TraitsReport {
 }
 
 /** A trait the model broke; the reason is shown to it so it can correct course. */
-export class TraitDeviationError extends S.TaggedError<TraitDeviationError>()("TraitDeviationError", {
+export class TraitSuspicionError extends S.TaggedError<TraitSuspicionError>()("TraitSuspicionError", {
   reason: S.String
 }) {
   override get message() {
@@ -36,7 +36,7 @@ export type CheckParams = Data.TaggedEnum<{
 }>
 
 /** Checks a tool call before it runs, or a file a tool wrote; context it returns is appended to the call's result. */
-export type Check = (params: CheckParams) => Effect.Effect<void | TraitsReport, TraitDeviationError>
+export type Check = (params: CheckParams) => Effect.Effect<void | TraitsReport, TraitSuspicionError>
 
 /** A tool call that finished with a result. */
 export type CompletedCall = Extract<ToolHooks["execute.after"], { readonly status: "completed" }>
@@ -93,7 +93,7 @@ export const withNotes = (result: Tool.Result, notes: ReadonlyArray<string>): To
 /** The context a file's check returned, or the line that tells the model what is wrong with the file. */
 type FileOutcome = Result.Result<ReadonlyArray<string>, string>
 
-/** List the context from successful checks before any deviations. */
+/** List the context from successful checks before any suspicions. */
 const fileNotes = (outcomes: ReadonlyArray<FileOutcome>) => {
   const [contexts, problems] = Array.separate(outcomes)
   const notes = Array.flatten(contexts)
@@ -101,7 +101,7 @@ const fileNotes = (outcomes: ReadonlyArray<FileOutcome>) => {
     notes.push(
       Array.join(
         [
-          "Trait deviations in the files this call wrote. Rewrite them to fix every deviation; the result is checked again.",
+          "Trait suspicions in the files this call wrote. Rewrite them to fix every violation; the result is checked again.",
           ...problems
         ],
         "\n"
@@ -127,7 +127,7 @@ export const make = (check: Check) =>
         "execute.before",
         Effect.fn(function* (event) {
           const verdict = yield* check({ _tag: "Tool", event }).pipe(
-            Effect.mapError((deviation) => Tool.Error.make({ message: deviation.message })),
+            Effect.mapError((suspicion) => Tool.Error.make({ message: suspicion.message })),
             Effect.catchDefect((defect) =>
               Effect.logError("Tool guard crashed", defect).pipe(
                 Effect.andThen(
@@ -146,14 +146,14 @@ export const make = (check: Check) =>
         })
       )
 
-      /** Checks one file, a crash counting as a deviation of that file. */
+      /** Checks one file, a crash counting as a suspicion of that file. */
       const checkFile = (directory: string, file: AbsolutePath): Effect.Effect<FileOutcome> => {
         const shown = path.relative(directory, file) || file
         return fs.readFileString(file).pipe(
           Effect.flatMap((content) => check({ _tag: "Artifact", artifact: { path: file, content } })),
           Effect.map((report) => Result.succeed(report?.context ?? [])),
           Effect.catchTags({
-            TraitDeviationError: ({ reason }) => Effect.succeed(Result.fail(`- ${shown}: ${reason}`))
+            TraitSuspicionError: ({ reason }) => Effect.succeed(Result.fail(`- ${shown}: ${reason}`))
           }),
           Effect.catchCause((cause) =>
             Effect.logError("Trait check of a written file failed", file, cause).pipe(

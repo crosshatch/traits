@@ -10,6 +10,6 @@ export const Verdict = S.TaggedUnion({
   Conforming: {},
   NotApplicable: {},
   Uncertain: { reason: UncertaintyReason },
-  Deviation: {},
+  Suspicion: {},
   Dismissed: { reason: Reason }
 })

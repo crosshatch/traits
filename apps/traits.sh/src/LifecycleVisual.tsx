@@ -73,7 +73,7 @@ const visuals = {
         ↓ <span>Cross-reference saved traits</span> ↓
       </div>
       <div className="visual-trait-checks">
-        <div className="visual-trait-check visual-trait-deviation">
+        <div className="visual-trait-check visual-trait-suspicion">
           <span>!</span>
           <div>
             <strong>Use case guards</strong>

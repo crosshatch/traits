@@ -13,9 +13,9 @@ export class Findings extends Context.Service<
     readonly publish: (checkResult: Check.CheckResult) => Effect.Effect<Report.Report | undefined>
     /** The latest published check result and its report, with the dismissals made since. Undefined before the first one. */
     readonly snapshot: () => Snapshot.Snapshot | undefined
-    /** Looks up a deviation of the latest report by ID. Undefined when the ID is unknown, expired or already dismissed. */
-    readonly resolve: (id: Report.FindingId) => PinnedAssessment<Report.Deviation> | "NotDismissible" | undefined
-    /** Marks these deviations as dismissed in the snapshot and retires their IDs. */
+    /** Looks up a suspicion of the latest report by ID. Undefined when the ID is unknown, expired or already dismissed. */
+    readonly resolve: (id: Report.FindingId) => PinnedAssessment<Report.Suspicion> | "NotDismissible" | undefined
+    /** Marks these suspicions as dismissed in the snapshot and retires their IDs. */
     readonly dismiss: (reasons: ReadonlyMap<Report.FindingId, Reason>) => void
   }
 >()("traits/Review/Findings") {}
@@ -24,7 +24,7 @@ export const layer = Layer.effect(
   Findings,
   Effect.gen(function* () {
     const nextId = yield* Report.FindingIdGenerator.FindingIdGenerator
-    let current = new Map<Report.FindingId, PinnedAssessment<Report.Deviation> | "NotDismissible">()
+    let current = new Map<Report.FindingId, PinnedAssessment<Report.Suspicion> | "NotDismissible">()
     let snapshot: Snapshot.Snapshot | undefined
     const publish = Effect.fnUntraced(
       function* (checkResult: Check.CheckResult) {
@@ -44,7 +44,7 @@ export const layer = Layer.effect(
         for (const id of reasons.keys()) current.delete(id)
         const findings = Array.map(snapshot.report.findings, (finding) => {
           const { verdict } = finding
-          if (verdict._tag !== "Deviation") return finding
+          if (verdict._tag !== "Suspicion") return finding
           const reason = reasons.get(verdict.metadata.id)
           if (reason === undefined) return finding
           return { ...finding, verdict: Report.Finding.FindingVerdict.cases.Dismissed.make({ reason }) }

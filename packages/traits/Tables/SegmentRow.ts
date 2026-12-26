@@ -9,7 +9,7 @@ export const toAssessment = ({
   endLine,
   endColumn,
   conformingProbability,
-  deviationProbability,
+  violatingProbability,
   notApplicableProbability,
   dismissed
 }: T.segments["$inferSelect"]): SegmentAssessment | undefined => {
@@ -17,7 +17,7 @@ export const toAssessment = ({
   const segment = {
     scores: scoresFromProbabilities({
       conforming: conformingProbability,
-      deviation: deviationProbability,
+      violating: violatingProbability,
       "not-applicable": notApplicableProbability
     }),
     ...(!wholeFile && {
@@ -35,7 +35,7 @@ export const fromAssessment = ({ location, scores: { probabilities }, dismissed 
     endLine: location?.end.line ?? null,
     endColumn: location?.end.column ?? null,
     conformingProbability: probabilities.conforming,
-    deviationProbability: probabilities.deviation,
+    violatingProbability: probabilities.violating,
     notApplicableProbability: probabilities["not-applicable"],
     dismissed: dismissed ?? null
   }) satisfies Omit<T.segments["$inferInsert"], "id" | "assessment">
