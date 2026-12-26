@@ -3,7 +3,7 @@ name: reuse-existing-schema-types
 path: "**/*.{ts,tsx}"
 content: ^(export )?(interface|type) \w+
 subject: Hand-written TypeScript interfaces or object types that describe a value's fields. Exclude a generic type declared beside the schema constructor function it describes, where deriving it would need ReturnType.
-assertion: A type whose fields match an existing schema or type is taken from that definition, directly or by extending, picking from or deriving from it, instead of being declared as a parallel interface that repeats the fields. Declare a new type only when no existing definition has the same fields and meaning.
+assertion: Use the existing definition when a type has the same fields and meaning. Derive a genuine specialization from that definition only when it can substitute for the original. A subset with its own meaning gets a named definition. Do not repeat the fields of an existing type in a parallel interface.
 purpose: With one definition, a field that is added, renamed or retyped changes every user at once. A parallel copy drifts out of step without anyone noticing.
 ---
 

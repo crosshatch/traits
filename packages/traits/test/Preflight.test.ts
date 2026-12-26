@@ -4,7 +4,7 @@ import { Array, ConfigProvider, Effect, FileSystem, Layer, Path } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 
 import { DatabaseProvider } from "../Database/index.ts"
-import { GitRoot } from "../Git/GitRoot.ts"
+import { GitRoot } from "../Git/index.ts"
 import { LocalDatabase } from "../Local/index.ts"
 import * as Preflight from "../Preflight/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"

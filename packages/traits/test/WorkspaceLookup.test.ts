@@ -3,15 +3,15 @@ import { assert, layer } from "@effect/vitest"
 import { Config, ConfigProvider, Effect, FileSystem, Layer, Path, PlatformError } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
-import * as GitRoot from "../Git/GitRoot.ts"
+import * as Git from "../Git/index.ts"
 import { EnvFile } from "../Local/index.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
 import * as TempRepo from "./TempRepo.ts"
 
 const discover = Effect.fn("WorkspaceLookup.discover")(function* (cwd: string) {
   const path = yield* Path.Path
-  return yield* GitRoot.GitRoot.pipe(
-    Effect.provide(GitRoot.layer),
+  return yield* Git.GitRoot.pipe(
+    Effect.provide(Git.layer),
     Effect.provideService(Path.Path, { ...path, resolve: (...parts) => path.resolve(cwd, ...parts) })
   )
 })
@@ -76,7 +76,7 @@ layer(NodeServices.layer)("workspace lookup", (it) => {
         ),
         Effect.flip
       )
-      assert.instanceOf(malformed, GitRoot.InvalidWorktreeListError)
+      assert.instanceOf(malformed, Git.InvalidWorktreeListError)
     })
   )
 
@@ -92,7 +92,7 @@ layer(NodeServices.layer)("workspace lookup", (it) => {
         yield* fs.writeFileString(path.join(directory, ".env"), `SOURCE=${path.basename(directory)}\nEXISTING=file`)
         const values = yield* Config.all([Config.String("SOURCE"), Config.String("EXISTING")]).pipe(
           Effect.provide(EnvFile.layer()),
-          Effect.provideService(GitRoot.GitRoot, { root, main }),
+          Effect.provideService(Git.GitRoot, { root, main }),
           Effect.provideService(Path.Path, { ...path, resolve: (...parts) => path.resolve(cwd, ...parts) }),
           Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv({ env: { EXISTING: "env" } }))
         )
@@ -108,7 +108,7 @@ layer(NodeServices.layer)("workspace lookup", (it) => {
       const root = yield* fs.makeTempDirectoryScoped()
       const build = (dotenv?: string) =>
         Layer.build(EnvFile.layer(dotenv)).pipe(
-          Effect.provideService(GitRoot.GitRoot, { root, main: root }),
+          Effect.provideService(Git.GitRoot, { root, main: root }),
           Effect.provideService(Path.Path, { ...path, resolve: (...parts) => path.resolve(root, ...parts) })
         )
       yield* build()
@@ -126,18 +126,18 @@ layer(NodeServices.layer)("workspace lookup", (it) => {
       const fs = yield* FileSystem.FileSystem
       const denied = PlatformError.systemError({ _tag: "PermissionDenied", module: "FileSystem", method: "access" })
       const inaccessible = { ...fs, exists: () => denied }
-      const root = yield* Layer.build(GitRoot.layer).pipe(
+      const root = yield* Layer.build(Git.layer).pipe(
         Effect.provideService(FileSystem.FileSystem, inaccessible),
         Effect.flip
       )
       assert.strictEqual(root, denied)
-      const realPath = yield* Layer.build(GitRoot.layer).pipe(
+      const realPath = yield* Layer.build(Git.layer).pipe(
         Effect.provideService(FileSystem.FileSystem, { ...fs, realPath: () => denied }),
         Effect.flip
       )
       assert.strictEqual(realPath, denied)
       const dotenv = yield* Layer.build(EnvFile.layer()).pipe(
-        Effect.provideService(GitRoot.GitRoot, { root: "/repo", main: undefined }),
+        Effect.provideService(Git.GitRoot, { root: "/repo", main: undefined }),
         Effect.provideService(FileSystem.FileSystem, inaccessible),
         Effect.flip
       )

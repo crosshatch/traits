@@ -9,7 +9,7 @@ export const TraitName = S.String.check(Checks.isKebabCasePattern).pipe(S.brand(
 })
 
 const V = VariantSchema.make({
-  variants: ["trait", "frontmatter", "guidance", "criteria", "revision"],
+  variants: ["trait", "frontmatter", "guidance", "criteria", "claim", "revision"],
   defaultVariant: "trait"
 })
 
@@ -19,12 +19,12 @@ const Definition = V.Struct({
   /** Glob patterns for the files the trait applies to, relative to the workspace root. */
   path: GlobPatterns.GlobPatterns.annotateKey({
     description: "Glob patterns for the files the trait applies to, relative to the workspace root."
-  }).pipe(S.optionalKey, V.FieldOnly(["trait", "frontmatter"])),
+  }).pipe(S.optionalKey, V.FieldOnly(["trait", "frontmatter", "claim"])),
   /** Regular expressions the text must match: a file's contents, or a tool call's parameters serialized as JSON. */
   content: RegexPatterns.RegexPatterns.annotateKey({
     description:
       "Regular expressions the text must match: a file's contents, or a tool call's parameters serialized as JSON."
-  }).pipe(S.optionalKey, V.FieldOnly(["trait", "frontmatter"])),
+  }).pipe(S.optionalKey, V.FieldOnly(["trait", "frontmatter", "claim"])),
   /** The kind of artifact, action, transaction, relationship, or situation to identify and assess. */
   subject: S.String.check(Checks.isNonBlankPattern, S.isMaxLength(500))
     .annotateKey({
@@ -74,6 +74,11 @@ export const TraitGuidance = V.extract(Definition, "guidance").annotate({
 export type TraitCriteria = typeof TraitCriteria.Type
 export const TraitCriteria = V.extract(Definition, "criteria").annotate({
   description: "The criteria for determining whether a trait applies and its assertion holds."
+})
+
+export type TraitClaim = typeof TraitClaim.Type
+export const TraitClaim = V.extract(Definition, "claim").annotate({
+  description: "What a trait requires and of what, which is all that one trait is compared with another by."
 })
 
 export type TraitRevision = typeof TraitRevision.Type

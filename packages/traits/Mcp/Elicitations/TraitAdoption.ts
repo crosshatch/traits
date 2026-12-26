@@ -1,16 +1,26 @@
 import { Array, Effect, FileSystem, Path, Predicate, Record, Schema as S } from "effect"
 
 import * as Evolution from "../../Evolution/index.ts"
-import { GitRoot } from "../../Git/GitRoot.ts"
+import { GitRoot } from "../../Git/index.ts"
+import { Reason } from "../../schema/index.ts"
+import * as Tension from "../../Tension/index.ts"
 import * as Elicitation from "../Elicitation.ts"
+import { EvolveParameters } from "../Evolve.ts"
 
 const save =
-  "Call evolve separately with each approved evolution unchanged in the evolution field, then check once if available."
+  "Call evolve separately for each approved change, with its evolution unchanged in the evolution field and its dismissals, when it has any, unchanged in the dismissals field. Then check once if available."
+
+/** A change and the existing traits it is in tension with, before any alternative is drafted. */
+type ChangeInTension = typeof ChangeInTension.Type
+const ChangeInTension = S.Struct({ change: Evolution.EvolveInput, tensions: S.Array(Tension.Tension) })
 
 export type TraitAdoptionStatus = typeof TraitAdoptionStatus.Type
 export const TraitAdoptionStatus = S.TaggedUnion({
-  Approved: { evolutions: S.Array(Evolution.EvolveInput) },
-  Review: { proposals: S.Array(S.Struct({ prompt: Elicitation.Prompt, evolution: Evolution.EvolveInput })) },
+  Approved: { adoptions: S.Array(EvolveParameters) },
+  Reconcile: { changes: S.Array(ChangeInTension) },
+  Review: {
+    proposals: S.Array(S.Struct({ prompt: Elicitation.Prompt, adoptions: S.Record(S.String, EvolveParameters) }))
+  },
   Dismissed: {},
   Failed: {}
 })
@@ -18,20 +28,75 @@ export const TraitAdoptionStatus = S.TaggedUnion({
 export type TraitAdoptionOutcome = typeof TraitAdoptionOutcome.Type
 export const TraitAdoptionOutcome = S.Struct({ status: TraitAdoptionStatus, instructions: S.String })
 
-const describe = Effect.fn("TraitAdoption.describe")(function* ({ directory, trait }: Evolution.TraitDraft) {
+/** A placed change with the tensions it would leave. */
+export interface AssessedChange {
+  readonly placed: Evolution.PlacedChange
+  readonly tensions: ReadonlyArray<Tension.Tension>
+}
+
+/** One change to put to the user, with the alternatives drafted to settle its tensions when there are any. */
+export interface Proposal {
+  readonly original: AssessedChange
+  readonly alternatives?: ReadonlyArray<AssessedChange> | undefined
+}
+
+const parts = (change: Evolution.EvolveInput) => ({
+  before: Array.fromIterable(change.before ?? []),
+  after: Array.fromIterable(change.after ?? [])
+})
+
+const statement = (change: Evolution.EvolveInput) => {
+  const { before, after } = parts(change)
+  const names = Array.join(
+    Array.map(after, ({ trait }) => `“${trait.name}”`),
+    " and "
+  )
+  const files = Array.join(before, " and ")
+  if (before.length === 0) return `Adopt the ${after.length === 1 ? "trait" : "traits"} ${names}`
+  if (after.length === 0) return `Remove ${files}`
+  if (before.length > 1 && after.length === 1) return `Merge ${files} into ${names}`
+  if (before.length === 1 && after.length > 1) return `Split ${files} into ${names}`
+  return `Replace ${files} with ${names}`
+}
+
+const describe = Effect.fn("TraitAdoption.describe")(function* (
+  { placed: { change, proposed }, tensions }: AssessedChange,
+  title: string
+) {
   const { root } = yield* GitRoot
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const found = yield* fs.exists(path.join(root, directory)).pipe(Effect.orElseSucceed(() => false))
-  const destination = directory === "." ? "repository root" : `${directory}/${found ? "" : " (create)"}`
-  return Array.join(
-    Array.filter(
-      [
-        `Adopt the trait “${trait.name}”?`,
+  const { before, after } = parts(change)
+  const written = new Set(Array.map(proposed, ({ pin }) => pin.path))
+  const traits = yield* Effect.forEach(
+    Array.zip(after, proposed),
+    Effect.fnUntraced(function* ([{ directory, trait }, { pin }]) {
+      const found =
+        directory === undefined ||
+        (yield* fs.exists(path.join(root, directory)).pipe(Effect.orElseSucceed(() => false)))
+      return [
+        after.length > 1 ? `“${trait.name}”` : undefined,
         trait.subject && `Applies to: ${trait.subject}`,
         trait.assertion === undefined ? `Guidance only: ${trait.purpose}` : `Assertion: ${trait.assertion}`,
         trait.prelude && "Runs an agent before each check.",
-        `Save in: ${destination}`
+        directory === undefined
+          ? `Save as: ${pin.path}`
+          : `Save in: ${directory === "." ? "repository root" : `${directory}/${found ? "" : " (create)"}`}`
+      ]
+    }),
+    { concurrency: 1 }
+  )
+  return Array.join(
+    Array.filter(
+      [
+        title,
+        ...Array.flatten(traits),
+        before.length > 0 ? `Reason: ${change.reason}` : undefined,
+        ...Array.map(
+          tensions,
+          ({ first, second, relation, probability }) =>
+            `In tension with ${written.has(first) ? second : first}: ${relation} (${probability.toFixed(2)}).`
+        )
       ],
       Predicate.isNotUndefined
     ),
@@ -39,33 +104,136 @@ const describe = Effect.fn("TraitAdoption.describe")(function* ({ directory, tra
   )
 })
 
-export const propose = Effect.fn("TraitAdoption.propose")(function* (candidates: Evolution.TraitDrafts) {
-  const proposals = yield* Effect.forEach(
-    candidates,
-    Effect.fnUntraced(function* (candidate) {
-      const question = yield* describe(candidate)
-      const evolution: Evolution.EvolveInput = { after: [candidate], reason: candidate.trait.purpose }
-      const key = candidate.directory === "." ? candidate.trait.name : `${candidate.directory}/${candidate.trait.name}`
-      return { key, question, evolution }
+const key = ({ change, proposed }: Evolution.PlacedChange) => {
+  const { before, after } = parts(change)
+  const [first] = after
+  if (first === undefined) return before[0] ?? ""
+  if (first.directory === undefined) return proposed[0]?.pin.path ?? first.trait.name
+  return first.directory === "." ? first.trait.name : `${first.directory}/${first.trait.name}`
+}
+
+const adopt = "Adopt"
+const keepBoth = "Keep both"
+const asProposed = "As proposed"
+const skip = {
+  label: "Skip",
+  next: "Do not call evolve for this proposal or ask about it again. If the user asks for a tension to be settled another way, propose a change that replaces the traits it names."
+}
+
+const choose = (label: string) => ({
+  label,
+  next: `Call evolve with this proposal's adoption for “${label}”, unchanged, as its arguments.`
+})
+
+const kept = Reason.make("The user chose to keep both when adopting the change.")
+
+const settling = {
+  duplicate: "For a duplicate, keep one of the traits by replacing the other with it, or merge them into one.",
+  contradiction:
+    "For a contradiction, keep the trait the conversation supports and replace the other, or narrow the subject or paths of one so the two no longer meet.",
+  overlap:
+    "For an overlap, extract the shared practice into a trait of its own and rewrite both without it, or narrow one so each practice is stated once."
+} satisfies Record<Tension.TensionRelation, string>
+
+const reconcile = (changes: ReadonlyArray<ChangeInTension>) => {
+  const relations = new Set(Array.flatMap(changes, ({ tensions }) => Array.map(tensions, ({ relation }) => relation)))
+  return TraitAdoptionOutcome.make({
+    status: TraitAdoptionStatus.cases.Reconcile.make({ changes }),
+    instructions: Array.join(
+      [
+        "These changes are in tension with existing traits. Do not ask the user yet.",
+        "For each change, read the traits it is in tension with and draft one to three alternative changes from the conversation that settle the tension in different ways. Each alternative is a complete change: list every trait file it replaces in before and give their complete replacements in after.",
+        ...Array.flatMap(Record.toEntries(settling), ([relation, text]) => (relations.has(relation) ? [text] : [])),
+        "Keep every requirement, exception and example the conversation does not overturn.",
+        "Then call proposeTraits again with every change, giving each of these changes as { change, alternatives } with change exactly as listed here. The user will choose an alternative, keep both traits as first proposed, or skip."
+      ],
+      " "
+    )
+  })
+}
+
+interface Choice {
+  readonly label: string
+  readonly adoption: EvolveParameters
+}
+
+const choices = ({ original, alternatives = [] }: Proposal): ReadonlyArray<Choice> => {
+  const { change } = original.placed
+  if (alternatives.length === 0) return [{ label: adopt, adoption: { evolution: change } }]
+  const dismissals = Array.map(original.tensions, ({ first, second }) => ({ first, second, reason: kept }))
+  return [
+    ...Array.map(alternatives, ({ placed }, index) => ({
+      label: `Option ${index + 1}`,
+      adoption: { evolution: placed.change }
+    })),
+    original.tensions.length > 0
+      ? { label: keepBoth, adoption: { evolution: change, dismissals } }
+      : { label: asProposed, adoption: { evolution: change } }
+  ]
+}
+
+const question = Effect.fnUntraced(function* ({ original, alternatives = [] }: Proposal) {
+  if (alternatives.length === 0) return yield* describe(original, `${statement(original.placed.change)}?`)
+  const proposed = yield* describe(original, `Proposed: ${statement(original.placed.change)}`)
+  const options = yield* Effect.forEach(
+    alternatives,
+    (alternative, index) => describe(alternative, `Option ${index + 1}: ${statement(alternative.placed.change)}`),
+    { concurrency: 1 }
+  )
+  return Array.join(
+    [
+      "How should this change settle its tension with existing traits?",
+      proposed,
+      ...options,
+      original.tensions.length > 0
+        ? "Keep both adopts the change as first proposed and records that its traits can stand together, so the tension is no longer reported."
+        : "As proposed adopts the change as first proposed."
+    ],
+    "\n\n"
+  )
+})
+
+/**
+ * Asks the user about each change. A change in tension with existing traits is not put to the user until alternatives
+ * that settle the tension have been drafted for it: the outcome then lists those changes instead. A change given with
+ * alternatives offers each of them, keeping both traits as first proposed, or skipping.
+ */
+export const propose = Effect.fn("TraitAdoption.propose")(function* (proposals: ReadonlyArray<Proposal>) {
+  const inTension = Array.flatMap(proposals, ({ original, alternatives = [] }) =>
+    alternatives.length === 0 && original.tensions.length > 0
+      ? [{ change: original.placed.change, tensions: original.tensions }]
+      : []
+  )
+  if (Array.isArrayNonEmpty(inTension)) return reconcile(inTension)
+  const asked = yield* Effect.forEach(
+    proposals,
+    Effect.fnUntraced(function* (proposal) {
+      return {
+        proposal,
+        key: key(proposal.original.placed),
+        question: yield* question(proposal),
+        choices: choices(proposal)
+      }
     }),
     { concurrency: 1 }
   )
   const result = yield* Elicitation.make({
     message: Array.join(
-      Array.map(proposals, ({ question }) => question),
+      Array.map(asked, ({ question }) => question),
       "\n\n---\n\n"
     ),
     schema: S.Struct(
-      Record.fromIterableWith(proposals, ({ key }) => [
+      Record.fromIterableWith(asked, ({ proposal: { alternatives = [] }, key, choices }) => [
         key,
-        S.Boolean.annotate({ title: `Adopt ${key}`, default: false })
+        alternatives.length > 0
+          ? S.Literals([skip.label, ...Array.map(choices, ({ label }) => label)]).annotate({
+              title: key,
+              default: skip.label
+            })
+          : S.Boolean.annotate({ title: `Adopt ${key}`, default: false })
       ])
     ),
-    options: [
-      { label: "Adopt", next: "Call evolve with this proposal's exact evolution." },
-      { label: "Skip", next: "Do not call evolve for this proposal or ask about it again." }
-    ],
-    instructions: `Ask about every proposal, each as its own question, together in one dialog when your UI accepts several questions. Once all are answered, ${save}`
+    instructions: `Ask about every proposal, each as its own question, together in one dialog when your UI accepts several questions. Offer exactly each proposal's listed options by label, and follow the chosen option's next. Once all are answered, ${save}`
   }).pipe(Effect.catchTags({ ElicitationDeclined: () => Effect.undefined }))
   if (result === undefined)
     return TraitAdoptionOutcome.make({
@@ -75,21 +243,28 @@ export const propose = Effect.fn("TraitAdoption.propose")(function* (candidates:
   if (result.action === "client")
     return TraitAdoptionOutcome.make({
       status: TraitAdoptionStatus.cases.Review.make({
-        proposals: Array.map(proposals, ({ question, evolution }) => ({
-          prompt: { question, options: result.prompt.options },
-          evolution
+        proposals: Array.map(asked, ({ question, choices }) => ({
+          prompt: { question, options: [...Array.map(choices, ({ label }) => choose(label)), skip] },
+          adoptions: Record.fromIterableWith(choices, ({ label, adoption }) => [label, adoption])
         }))
       }),
       instructions: result.instructions
     })
-  const adopted = result.action === "accept" ? Array.filter(proposals, ({ key }) => result.content[key] === true) : []
-  if (!Array.isArrayNonEmpty(adopted))
+  const adoptions =
+    result.action === "accept"
+      ? Array.flatMap(asked, ({ key, choices }) => {
+          const answer = result.content[key]
+          const label = answer === true ? adopt : answer
+          return Array.flatMap(choices, (choice) => (choice.label === label ? [choice.adoption] : []))
+        })
+      : []
+  if (!Array.isArrayNonEmpty(adoptions))
     return TraitAdoptionOutcome.make({
       status: TraitAdoptionStatus.cases.Dismissed.make({}),
       instructions: "Stop. Do not ask again or call evolve."
     })
   return TraitAdoptionOutcome.make({
-    status: TraitAdoptionStatus.cases.Approved.make({ evolutions: Array.map(adopted, ({ evolution }) => evolution) }),
-    instructions: `The user approved only these traits. ${save} Do not ask again about any other proposed trait.`
+    status: TraitAdoptionStatus.cases.Approved.make({ adoptions }),
+    instructions: `The user approved only these changes. ${save} Do not ask again about any other proposed change.`
   })
 })

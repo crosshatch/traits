@@ -42,9 +42,6 @@ export class InvalidYamlError extends S.TaggedError<InvalidYamlError>()("Invalid
   }
 }
 
-const isLine = S.is(Line)
-const isColumn = S.is(Column)
-
 export const parse = <T extends S.Top>(schema: T) => {
   const decode = S.decodeUnknownEffect(S.toCodecJson(schema), { onExcessProperty: "error" })
   return Effect.fn("Frontmatter.parse")(function* (input: Input) {
@@ -64,8 +61,8 @@ export const parse = <T extends S.Top>(schema: T) => {
         const column = position?.col
         return InvalidYamlError.make({
           path: input.path,
-          line: isLine(line) ? line : undefined,
-          column: isColumn(column) ? column : undefined,
+          line: S.is(Line)(line) ? line : undefined,
+          column: S.is(Column)(column) ? column : undefined,
           cause
         })
       }

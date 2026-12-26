@@ -4,7 +4,7 @@ import { Digest } from "effect/crypto"
 import { ChildProcessSpawner } from "effect/process"
 
 import { Database, DatabaseError } from "../Database/index.ts"
-import { GitRoot } from "../Git/GitRoot.ts"
+import { GitRoot } from "../Git/index.ts"
 import * as Input from "../Input/index.ts"
 import * as Report from "../Report/index.ts"
 import { Dismissal, Findings } from "../Review/index.ts"

@@ -1,7 +1,7 @@
 import { Array, ConfigProvider, Effect, FileSystem, Layer, Path, Schema as S } from "effect"
 import { CliError } from "effect/cli"
 
-import { GitRoot } from "../Git/GitRoot.ts"
+import { GitRoot } from "../Git/index.ts"
 
 export class EnvFileNotFoundError extends S.TaggedError<EnvFileNotFoundError>()("EnvFileNotFoundError", {
   dotenv: S.String.annotateKey({ description: "The file as it was named." }),

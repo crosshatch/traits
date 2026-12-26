@@ -3,7 +3,7 @@ import { Clock, Duration, Effect, Fiber, Result } from "effect"
 import { AiError } from "effect/ai"
 import { TestClock } from "effect/testing"
 
-import { retryRateLimited } from "../Decision/retryRateLimited.ts"
+import { retryRateLimited } from "../Provider/index.ts"
 
 it.effect("retries only rate limits with bounded waits and attempts", () =>
   Effect.gen(function* () {

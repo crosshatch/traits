@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm"
 import { Array, DateTime, Effect, FileSystem, HashMap, Path, pipe } from "effect"
 
 import * as Database from "../Database/index.ts"
-import { GitRoot } from "../Git/GitRoot.ts"
+import { GitRoot } from "../Git/index.ts"
 import * as Input from "../Input/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
 import { Digest } from "../schema/index.ts"

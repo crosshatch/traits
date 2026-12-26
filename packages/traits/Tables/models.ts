@@ -1,14 +1,14 @@
 import { integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
 
-import type { DecisionModelProvider } from "../TraitsConfig/index.ts"
+import type { ModelProvider } from "../Provider/index.ts"
 
-/** A decision model that has assessed something. */
+/** A model that something saved here came from. */
 export type models = typeof models
 export const models = sqliteTable(
   "models",
   {
     id: integer().primaryKey({ autoIncrement: true }),
-    provider: text().$type<DecisionModelProvider>().notNull(),
+    provider: text().$type<ModelProvider>().notNull(),
     /** The provider's model ID. */
     model: text().notNull()
   },

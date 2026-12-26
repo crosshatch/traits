@@ -2,11 +2,10 @@ import { assert, describe, it } from "@effect/vitest"
 import { Array, Deferred, Effect, Layer, Order, pipe, Record, Result, Schema as S, Stream, String } from "effect"
 import { AiError, Decision, DecisionModel } from "effect/ai"
 
-import { AllowanceStore, DecisionSpend } from "../Allowance/index.ts"
+import { AllowanceStore, Spend } from "../Allowance/index.ts"
 import { type Check, CheckProgress, decideConformance, trackPack } from "../Check/index.ts"
 import type { Database } from "../Database/index.ts"
-import * as Batches from "../Decision/Batches.ts"
-import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
+import { Batches, DecisionPolicy, DecisionSpend } from "../Decision/index.ts"
 import { Digest, Reason, TokenCount, Money } from "../schema/index.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
 import * as Trait from "../Trait/index.ts"
@@ -17,7 +16,7 @@ import * as TempAllowance from "./TempAllowance.ts"
 
 const config = Layer.effect(
   TraitsConfig.CurrentTraitsConfig,
-  pipe({ models: { decision: "openai/example" } }, S.decodeEffect(TraitsConfig.TraitsConfig), Effect.orDie)
+  pipe({ models: { decision: "openai/example" } }, S.decodeEffect(TraitsConfig.TraitsConfig))
 )
 
 const policy: typeof DecisionPolicy.Service = {
@@ -55,7 +54,9 @@ const layerModel = (requests: Array<Request>, rejects: (questions: ReadonlyArray
         const decoded = yield* pipe(
           request.state,
           S.decodeUnknownEffect(S.Struct({ sources: S.Array(S.Struct({ text: S.String })) })),
-          Effect.orDie
+          Effect.mapError(() =>
+            AiError.make({ module: "Test", method: "decide", reason: AiError.InvalidRequestError.make({}) })
+          )
         )
         const texts = Array.map(decoded.sources, (source) => source.text)
         requests.push({ texts, questions, evidence: request.decisions.s1_t1?.instructions })
@@ -95,7 +96,7 @@ const trait = (path: string) => ({
 
 describe("decision spend", () => {
   it("defaults omitted spend fields to zero", () => {
-    assert.deepEqual(DecisionSpend.DecisionSpend.make({ requests: 1 }), {
+    assert.deepEqual(Spend.Spend.make({ requests: 1 }), {
       requests: 1,
       tokens: { input: 0, output: 0 },
       cost: 0,
@@ -116,9 +117,9 @@ describe("decision spend", () => {
         // The nanodollar sum is safe but cannot round-trip through a USD number.
         [{ cost: Money.Usd.make(9_007_199) }, { cost: Money.Usd.make(0.25474099) }]
       ] as const) {
-        const first = DecisionSpend.DecisionSpend.make(a)
-        const second = DecisionSpend.DecisionSpend.make(b)
-        const total = yield* Effect.result(DecisionSpend.add(first, second))
+        const first = Spend.Spend.make(a)
+        const second = Spend.Spend.make(b)
+        const total = yield* Effect.result(Spend.add(first, second))
         assert.isTrue(Result.isFailure(total))
       }
     })
@@ -148,7 +149,7 @@ describe("decision spend", () => {
         usage: DecisionModel.DecisionUsage.make({ inputTokens: -1 }),
         metadata: {}
       })
-      assert.deepEqual(unpriced, DecisionSpend.DecisionSpend.make({ requests: 1, unpricedRequests: 1 }))
+      assert.deepEqual(unpriced, Spend.Spend.make({ requests: 1, unpricedRequests: 1 }))
     })
   )
 
@@ -229,14 +230,14 @@ describe("decision batching", () => {
         decisions: { a: question, b: question }
       }).pipe(Batches.collect, Effect.provideService(DecisionModel.DecisionModel, model), Effect.flip)
       assert.deepInclude(failure, {
-        _tag: "DecisionModelError",
+        _tag: "ProviderError",
         problem: "Model",
         model: { provider: "openai", model: "example" }
       })
       assert.propertyVal(failure, "cause", cause)
       assert.strictEqual(calls, 1)
       const spend = yield* AllowanceStore.sessionSpend
-      assert.deepEqual(spend, DecisionSpend.DecisionSpend.make({}))
+      assert.deepEqual(spend, Spend.Spend.make({}))
     }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config]))
   )
 
@@ -249,7 +250,7 @@ describe("decision batching", () => {
           calls++
           // A concurrent request consumes the remaining allowance while this request is in flight.
           yield* AllowanceStore.record(
-            DecisionSpend.DecisionSpend.make({
+            Spend.Spend.make({
               requests: 1,
               tokens: { input: TokenCount.make(1) },
               cost: Money.Usd.make(10)

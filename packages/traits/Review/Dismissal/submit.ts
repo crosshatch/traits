@@ -1,6 +1,7 @@
 import { Array, Effect, Iterable, Result, Schema as S } from "effect"
 
 import * as Input from "../../Input/index.ts"
+import { sameModelReference } from "../../Provider/index.ts"
 import * as Report from "../../Report/index.ts"
 import { type Digest, Reason, type WorkspacePath } from "../../schema/index.ts"
 import * as Trait from "../../Trait/index.ts"
@@ -39,7 +40,7 @@ export const submit = Effect.fn("Review.dismiss")(function* ({ dismissals }: Sub
     yield* Effect.gen(function* () {
       const config = yield* TraitsConfig.CurrentTraitsConfig
       const model = config.models.decision
-      if (publishedModel === undefined || !TraitsConfig.sameDecisionModel(publishedModel, model)) return
+      if (publishedModel === undefined || !sameModelReference(publishedModel, model)) return
       const selected = yield* Input.select
       const resolved = yield* Trait.traits
       const paths = new Set(selected)

@@ -1,6 +1,6 @@
 import { Array, Effect, Option } from "effect"
 
-import { GitRoot } from "../Git/GitRoot.ts"
+import { GitRoot } from "../Git/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import { which } from "../util/which.ts"
 import { Needs } from "./Needs.ts"

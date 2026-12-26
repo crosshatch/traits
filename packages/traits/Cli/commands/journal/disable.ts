@@ -2,7 +2,7 @@ import { Console, Effect, FileSystem, Path, Runtime, Schema as S } from "effect"
 import { CliError, Command, Flag, Prompt } from "effect/cli"
 
 import { Journal } from "../../../Evolution/index.ts"
-import { GitRoot } from "../../../Git/GitRoot.ts"
+import { GitRoot } from "../../../Git/index.ts"
 import * as CliUtil from "../../CliUtil.ts"
 import * as Display from "../../Display.ts"
 

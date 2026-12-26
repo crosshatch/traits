@@ -205,7 +205,7 @@ describe("command startup", () => {
       assert.isTrue(Exit.isSuccess(result))
       assert.include(
         lines,
-        "Would delete 0 of 0 saved assessments.\n  0 file no longer checked\n  0 trait no longer present\n  0 decision model no longer configured\n  0 earlier version of a file or a trait's criteria"
+        "Would delete 0 of 0 saved assessments.\n  0 file no longer checked\n  0 trait no longer present\n  0 decision model no longer configured\n  0 earlier version of a file or a trait's criteria\nWould delete 0 of 0 saved comparisons of traits."
       )
     })
   )

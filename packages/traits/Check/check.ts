@@ -1,10 +1,9 @@
 import { Array, Effect, Option, Predicate, Record, Ref, Result, Stream } from "effect"
 
-import { type Assessment, IncompleteAssessmentReason } from "../Assessment/index.ts"
-import * as AssessmentStore from "../AssessmentStore.ts"
-import type { DecisionModelError } from "../Decision/DecisionModelError.ts"
-import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
+import { type Assessment, AssessmentStore, IncompleteAssessmentReason } from "../Assessment/index.ts"
+import { DecisionPolicy } from "../Decision/index.ts"
 import * as Input from "../Input/index.ts"
+import type { ProviderError } from "../Provider/index.ts"
 import { PositionRange, type WorkspacePath } from "../schema/index.ts"
 import * as Segment from "../Segmentation/Segment.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
@@ -31,7 +30,7 @@ export const check = Effect.gen(function* () {
   const traits = yield* Trait.traits
   const assessable = Array.getSomes(Array.map(traits, AssessableTrait.make))
 
-  const rejection = yield* Ref.make(Option.none<DecisionModelError>())
+  const rejection = yield* Ref.make(Option.none<ProviderError>())
   const paths = assessable.length === 0 ? [] : yield* Input.select
   // Unread files all share the same path exclusions.
   const excludedByPath = TraitResult.TraitResult.cases.Excluded.make({ by: "path" })

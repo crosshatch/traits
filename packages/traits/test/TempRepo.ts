@@ -1,7 +1,7 @@
 import { Effect, FileSystem, Layer, Path, pipe, Record, Schema as S } from "effect"
 import { ChildProcess } from "effect/process"
 
-import { GitRoot } from "../Git/GitRoot.ts"
+import { GitRoot } from "../Git/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
 
@@ -38,10 +38,6 @@ export const layer = (root: string, selection: Partial<typeof TraitsConfig.Trait
     Layer.succeed(GitRoot, { root, main: undefined }),
     Layer.effect(
       TraitsConfig.CurrentTraitsConfig,
-      pipe(
-        { models: { decision: "openai/gpt" }, ...selection },
-        S.decodeEffect(TraitsConfig.TraitsConfig),
-        Effect.orDie
-      )
+      pipe({ models: { decision: "openai/gpt" }, ...selection }, S.decodeEffect(TraitsConfig.TraitsConfig))
     )
   )

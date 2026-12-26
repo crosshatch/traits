@@ -3,7 +3,7 @@ import { Array } from "effect"
 import { PositionRange, type WorkspacePath } from "../schema/index.ts"
 import * as Format from "../util/Format.ts"
 import type { FindingId } from "./Deviation.ts"
-import type { Finding } from "./Finding.ts"
+import { Finding } from "./Finding.ts"
 import type { Report } from "./Report.ts"
 
 export interface Comparison {
@@ -30,13 +30,13 @@ export const make = ({
   readonly after: Report | undefined
   readonly acceptedIds?: ReadonlySet<FindingId> | undefined
 }): Comparison => {
-  const previous = Array.filter(before.findings, ({ verdict }) => verdict._tag === "Deviation")
-  const current = Array.filter(after?.findings ?? [], ({ verdict }) => verdict._tag === "Deviation")
+  const previous = Array.filter(before.findings, Finding.guards.Deviation)
+  const current = Array.filter(after?.findings ?? [], Finding.guards.Deviation)
   const remainingKeys = new Set(Array.map(current, findingKey))
   const accepted = new Set<string>()
   if (acceptedIds === undefined) {
     for (const finding of after?.findings ?? []) {
-      if (finding.verdict._tag === "Dismissed") accepted.add(findingKey(finding))
+      if (finding._tag === "Dismissed") accepted.add(findingKey(finding))
     }
   }
   const incomplete = after?.incomplete ?? []
@@ -46,9 +46,7 @@ export const make = ({
   let unverified = 0
   for (const finding of previous) {
     const key = findingKey(finding)
-    const { verdict } = finding
-    if (acceptedIds === undefined ? accepted.has(key) : verdict._tag === "Deviation" && acceptedIds.has(verdict.id))
-      dismissed++
+    if (acceptedIds === undefined ? accepted.has(key) : acceptedIds.has(finding.id)) dismissed++
     else if (remainingKeys.has(key)) remaining++
     else if (unfinished.has(pair(finding.path, finding.trait))) unverified++
   }

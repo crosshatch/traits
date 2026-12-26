@@ -12,4 +12,4 @@ purpose: Keep validation failures typed in the Effect error channel when externa
 +return yield* pipe(hex, S.decodeEffect(Digest))
 ```
 
-`makeEffect` stays where omitted fields take constructor defaults, as in `DecisionSpend.makeEffect({ requests: 1, tokens })`.
+`makeEffect` stays where omitted fields take constructor defaults, as in `Spend.makeEffect({ requests: 1, tokens })`.

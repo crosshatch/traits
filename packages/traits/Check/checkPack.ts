@@ -1,6 +1,6 @@
 import { Array, Effect, Option, Ref, Stream } from "effect"
 
-import type { DecisionModelError } from "../Decision/DecisionModelError.ts"
+import type { ProviderError } from "../Provider/index.ts"
 import { CheckProgress } from "./CheckProgress.ts"
 import * as SegmentResult from "./CheckResult/SegmentResult.ts"
 import * as Conformance from "./Conformance/decideConformance.ts"
@@ -12,7 +12,7 @@ export const checkPack = Effect.fn("Check.checkPack")(function* ({
   rejection
 }: {
   readonly pack: Conformance.Question
-  readonly rejection: Ref.Ref<Option.Option<DecisionModelError>>
+  readonly rejection: Ref.Ref<Option.Option<ProviderError>>
 }) {
   const outstanding = Array.map(
     pack.segments,
@@ -47,7 +47,7 @@ export const checkPack = Effect.fn("Check.checkPack")(function* ({
     Stream.catchTags({
       AllowanceError: (error) =>
         error.reason._tag === "Exhausted" ? rest(SegmentResult.allowanceExhausted) : Stream.fail(error),
-      DecisionModelError: (error) =>
+      ProviderError: (error) =>
         rejection.pipe(Ref.set(Option.some(error)), Effect.as(rest(SegmentResult.unavailable)), Stream.unwrap)
     }),
     Stream.filter(Array.isReadonlyArrayNonEmpty)

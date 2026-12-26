@@ -11,13 +11,10 @@ export const OffsetRange = S.Struct({
   .annotate({ description: "A half-open range of zero-based UTF-16 code unit offsets." })
   .check(S.makeFilter(({ start, end }) => start <= end, { message: "The end offset must be at or after the start." }))
 
-/** Whether a value is a valid range. */
-export const is = S.is(OffsetRange)
-
 /** Undefined when the bounds form no valid range. */
 export const fromBounds = (start: number, end: number): OffsetRange | undefined => {
   const offsets = { start, end }
-  return is(offsets) ? offsets : undefined
+  return S.is(OffsetRange)(offsets) ? offsets : undefined
 }
 
 /** Whether the second range lies wholly within the first. */

@@ -1,8 +1,7 @@
 import { Schema as S } from "effect"
 import { Command, Flag } from "effect/cli"
 
-import { Money } from "../../../schema/index.ts"
-import { dotenv, optional, unpriced, Verbose } from "../../Flags.ts"
+import { allowance, dotenv, optional, unpriced, Verbose } from "../../Flags.ts"
 import * as Handler from "../../Handler.ts"
 
 const flags = {
@@ -10,14 +9,7 @@ const flags = {
     Flag.withDefault(false),
     Flag.withDescription("Review deviations for false positives with read access. Cannot be combined with fix flags.")
   ),
-  allowance: Flag.String("allowance").pipe(
-    Flag.withSchema(Money.UsdLimitFromString),
-    Flag.withMetavar("usd"),
-    Flag.withDescription(
-      "Save a weekly USD limit shared across worktrees, such as 2.50. Use 0 to block spending or -1 for no limit. Provider-reported costs from the last seven days count. In-flight requests may exceed the limit. Required on the first run unless the terminal can prompt."
-    ),
-    optional
-  ),
+  allowance,
   unpriced,
   dotenv,
   fixUncertain: Flag.Boolean("fix-uncertain").pipe(

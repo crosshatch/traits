@@ -1,6 +1,7 @@
 import { Array, Schema as S } from "effect"
 
 import { DatabaseError } from "../Database/index.ts"
+import { ModelRole } from "../Provider/index.ts"
 import { TraitResolutionError } from "../Trait/index.ts"
 import { TraitsConfig } from "../TraitsConfig/index.ts"
 import * as CauseUtil from "../util/CauseUtil.ts"
@@ -14,8 +15,13 @@ export const PreflightIssue = S.TaggedUnion({
   ConfigMissing: { path: S.String },
   /** The configuration file is not JSON or does not decode as a Traits configuration. */
   ConfigInvalid: { path: S.String, cause: S.instanceOf(S.SchemaError) },
-  /** The environment lacks variables that the credentials of the configured decision model's provider are read from. */
-  CredentialsMissing: { path: S.String, provider: S.String, variables: S.Array(S.String) },
+  /** The environment lacks variables that the credentials of a configured model's provider are read from. */
+  CredentialsMissing: {
+    path: S.String,
+    role: ModelRole,
+    provider: S.String,
+    variables: S.Array(S.String)
+  },
   /** A local database could not be opened or does not hold the current schema. */
   DatabaseUnusable: { cause: DatabaseError },
   /** Git does not ignore the local database files. */
@@ -36,8 +42,8 @@ export const describe: (issue: PreflightIssue) => string = PreflightIssue.match(
     `There is no Traits configuration at ${path}. If migrating an existing project, follow "Coming from an earlier release" in node_modules/traits/docs/SETUP.md. Otherwise, create it as JSON that conforms to this JSON Schema, asking the user for any value you cannot determine:\n\n${JsonSchema.make(TraitsConfig, "Traits configuration")}`,
   ConfigInvalid: ({ path, cause }) =>
     `The Traits configuration at ${path} is invalid.\n\n${cause.message}\n\nCorrect it to conform to this JSON Schema, changing nothing else:\n\n${JsonSchema.make(TraitsConfig, "Traits configuration")}`,
-  CredentialsMissing: ({ path, provider, variables }) =>
-    `The decision model in ${path} is served by ${provider}, whose credentials are read from environment variables that are not set: ${Array.join(variables, ", ")}. Ask the user to set them in the environment Traits is started from, or in a .env file at the project root, without sharing the values with you. If Traits runs as an MCP server, then ask the user to restart it afterwards.`,
+  CredentialsMissing: ({ path, role, provider, variables }) =>
+    `The ${role} model in ${path} is served by ${provider}, whose credentials are read from environment variables that are not set: ${Array.join(variables, ", ")}. Ask the user to set them in the environment Traits is started from, or in a .env file at the project root, without sharing the values with you. If Traits runs as an MCP server, then ask the user to restart it afterwards.`,
   DatabaseUnusable: ({ cause }) =>
     `${cause.message}\n\nCheck the file's permissions and follow "Check the local databases" in node_modules/traits/docs/SETUP.md. If Traits runs as an MCP server, then ask the user to restart it afterwards, since its tools stay unavailable until it can open the database.`,
   DatabaseNotIgnored: () =>

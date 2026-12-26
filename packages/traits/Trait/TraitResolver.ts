@@ -1,7 +1,7 @@
 import { Array, Cause, Effect, FileSystem, Path, PathFilter, pipe, Schema as S } from "effect"
 import { CliError } from "effect/cli"
 
-import { GitRoot } from "../Git/GitRoot.ts"
+import { GitRoot } from "../Git/index.ts"
 import * as Input from "../Input/index.ts"
 import { Digest } from "../schema/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
@@ -13,13 +13,23 @@ import * as TraitLocation from "./TraitLocation.ts"
 const parse = Frontmatter.parse(TraitFrontmatter)
 
 /** A trait is pinned by its criteria, which are all the decision model judges by. Other edits leave its pin unchanged. */
+export const pin = Effect.fn("Trait.pin")(function* ({
+  path,
+  content
+}: {
+  readonly path: string
+  readonly content: Trait
+}) {
+  const criteria = yield* pipe(content, S.decodeEffect(TraitCriteria))
+  const digest = yield* pipe(criteria, Digest.fromJson(TraitCriteria))
+  const pin = yield* pipe({ path, digest }, S.decodeEffect(Input.FilePin))
+  return { pin, content } satisfies Input.ResolvedFile<Trait>
+})
+
 export const resolve = Effect.fn("Trait.resolve")(function* (input: Input.Input) {
   const { frontmatter, body } = yield* parse(input)
   const content = yield* Trait.makeEffect(body === "" ? frontmatter : { ...frontmatter, body })
-  const criteria = yield* TraitCriteria.makeEffect(content)
-  const digest = yield* pipe(criteria, Digest.fromJson(TraitCriteria))
-  const pin = yield* pipe({ path: input.path, digest }, S.decodeEffect(Input.FilePin))
-  return { pin, content } satisfies Input.ResolvedFile<Trait>
+  return yield* pin({ path: input.path, content })
 })
 
 export const TraitFiles = Trait.pipe(Input.ResolvedFile, S.Array).check(

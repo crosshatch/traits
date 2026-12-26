@@ -16,8 +16,8 @@ export const printSummary = Effect.fnUntraced(function* (
       lines.push(`${Format.pluralize(deviations, "deviation")} across ${Format.pluralize(files, "file")}`)
   }
   if (include !== "deviations") {
-    const segments = Array.countBy(report.findings, ({ verdict }) => verdict._tag === "Uncertain")
-    if (segments > 0) lines.push(`${Format.pluralize(segments, "uncertain finding")}.`)
+    const uncertain = Array.countBy(report.findings, (finding) => finding._tag === "Uncertain")
+    if (uncertain > 0) lines.push(`${Format.pluralize(uncertain, "uncertain finding")}.`)
   }
   if (lines.length > 0) yield* Display.log(Array.join(lines, "\n"), include !== "uncertain")
 })

@@ -39,7 +39,7 @@ Effect.gen(function* () {
     assert.equal(Str.split(result.stderr, marker).length - 1, requests)
     const stats = /peak=(?<peak>\d+) loaded=(?<loaded>.*)/u.exec(result.stderr)
     assert.ok(stats?.groups)
-    assert.doesNotMatch(stats.groups.loaded!, /drizzle-kit|cloudflare|openrouter/u)
+    assert.doesNotMatch(stats.groups.loaded!, /cloudflare|openrouter/u)
     if (requests === 0) assert.doesNotMatch(stats.groups.loaded!, /gpt-tokenizer|oxc-parser|openai/u)
     else {
       assert.match(stats.groups.loaded!, /gpt-tokenizer/u)

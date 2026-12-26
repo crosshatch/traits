@@ -1,0 +1,89 @@
+import { and, eq, sql } from "drizzle-orm"
+import { Array, Effect } from "effect"
+
+import * as Database from "../Database/index.ts"
+import type { ModelReference } from "../Provider/index.ts"
+import type { Reason } from "../schema/index.ts"
+import { T } from "../Tables/index.ts"
+import type { DigestPair } from "../util/DigestPair.ts"
+import type { Relation } from "./Relation.ts"
+
+/** What the decision model said of a pair of traits, and why a review dismissed it, when one did. */
+export interface Answer {
+  readonly relation: Relation
+  readonly probability: T.comparisons["$inferSelect"]["probability"]
+  readonly dismissed?: T.comparisons["$inferSelect"]["dismissed"]
+}
+
+/** What the model has already said of each pair, by the pair's key. */
+export const lookup = Effect.fn("ComparisonStore.lookup")(function* ({
+  model,
+  pairs
+}: {
+  readonly model: ModelReference
+  readonly pairs: ReadonlyArray<DigestPair>
+}) {
+  const saved = new Map<string, Answer>()
+  if (pairs.length === 0) return saved
+  const db = yield* Database.Database
+  const row = yield* Database.findModel(model).pipe(Database.attempt)
+  if (row === undefined) return saved
+  for (const chunk of Array.chunksOf(pairs, 400)) {
+    const rows = yield* db
+      .select()
+      .from(T.comparisons)
+      .where(and(eq(T.comparisons.model, row.id), sql`(${T.comparisons.first}, ${T.comparisons.second}) IN ${chunk}`))
+      .pipe(Database.attempt)
+    for (const { first, second, relation, probability, dismissed } of rows) {
+      saved.set(`${first}:${second}`, { relation, probability, dismissed })
+    }
+  }
+  return saved
+})
+
+/** Saves what the model said of each pair, replacing what it said before. */
+export const record = Effect.fn("ComparisonStore.record")(function* (
+  model: ModelReference,
+  comparisons: ReadonlyArray<{ readonly pair: DigestPair; readonly answer: Answer }>
+) {
+  if (!Array.isReadonlyArrayNonEmpty(comparisons)) return
+  const db = yield* Database.Database
+  yield* Effect.gen(function* () {
+    const row = yield* Database.saveModel(model)
+    if (row === undefined) return
+    for (const {
+      pair: [first, second],
+      answer: { relation, probability }
+    } of comparisons) {
+      yield* db
+        .insert(T.comparisons)
+        .values({ model: row.id, first, second, relation, probability })
+        .onConflictDoUpdate({
+          target: [T.comparisons.model, T.comparisons.first, T.comparisons.second],
+          set: { relation, probability }
+        })
+    }
+  }).pipe(Database.transaction)
+})
+
+/** Keep the model's answer for inspection when a review finds the pair compatible. */
+export const dismiss = Effect.fn("ComparisonStore.dismiss")(function* (
+  model: ModelReference,
+  reviews: ReadonlyArray<{ readonly pair: DigestPair; readonly reason: Reason }>
+) {
+  if (reviews.length === 0) return
+  const db = yield* Database.Database
+  yield* Effect.gen(function* () {
+    const row = yield* Database.findModel(model)
+    if (row === undefined) return
+    for (const {
+      pair: [first, second],
+      reason
+    } of reviews) {
+      yield* db
+        .update(T.comparisons)
+        .set({ dismissed: reason })
+        .where(and(eq(T.comparisons.model, row.id), eq(T.comparisons.first, first), eq(T.comparisons.second, second)))
+    }
+  }).pipe(Database.transaction)
+})

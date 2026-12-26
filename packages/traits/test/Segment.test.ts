@@ -6,10 +6,10 @@ import * as Segment from "../Segmentation/Segment.ts"
 
 describe("segment schema and accessors", () => {
   it("validates half-open offsets and checks them against the source", () => {
-    assert.isTrue(OffsetRange.is({ start: 0, end: 0 }))
-    assert.isFalse(OffsetRange.is({ start: -1, end: 1 }))
-    assert.isFalse(OffsetRange.is({ start: 1.5, end: 2 }))
-    assert.isFalse(OffsetRange.is({ start: 2, end: 1 }))
+    assert.isTrue(S.is(OffsetRange.OffsetRange)({ start: 0, end: 0 }))
+    assert.isFalse(S.is(OffsetRange.OffsetRange)({ start: -1, end: 1 }))
+    assert.isFalse(S.is(OffsetRange.OffsetRange)({ start: 1.5, end: 2 }))
+    assert.isFalse(S.is(OffsetRange.OffsetRange)({ start: 2, end: 1 }))
 
     const input = { path: "example", content: "abc" }
     const segment = S.is(Segment.Segment)

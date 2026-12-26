@@ -1,12 +1,10 @@
 import { Schema as S } from "effect"
 
-import type { Deviation } from "../Report/Deviation.ts"
 import type { FilePin, Threshold } from "../schema/index.ts"
-import type { Dismissal } from "./Dismissal.ts"
 import { SegmentAssessment, verdict } from "./SegmentAssessment.ts"
 
 /** A deviation or dismissal tied to the exact versions of the source and of the trait's criteria assessed together. */
-export interface PinnedAssessment<T extends Deviation | Dismissal> {
+export interface PinnedAssessment<T> {
   readonly file: FilePin.FilePin
   readonly trait: FilePin.FilePin
   readonly value: T

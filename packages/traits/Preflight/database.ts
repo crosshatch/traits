@@ -2,7 +2,7 @@ import { Array, Effect, Layer, Result, String } from "effect"
 import { ChildProcess } from "effect/process"
 
 import * as Database from "../Database/index.ts"
-import { GitRoot } from "../Git/GitRoot.ts"
+import { GitRoot } from "../Git/index.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
 import { PreflightIssue } from "./PreflightIssue.ts"
 

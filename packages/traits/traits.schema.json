@@ -17,6 +17,10 @@
         "decision": {
           "type": "string",
           "pattern": "^(?:openai|openrouter|cloudflare)\\/[\\s\\S]*?$"
+        },
+        "embedding": {
+          "type": "string",
+          "pattern": "^(?:openai|openrouter|cloudflare)\\/[\\s\\S]*?$"
         }
       },
       "required": ["decision"],

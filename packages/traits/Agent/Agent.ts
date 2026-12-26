@@ -1,7 +1,7 @@
 import { type Cause, Context, Duration, Effect, Layer, Ref, Sink, Stream, String } from "effect"
 import { ChildProcessSpawner } from "effect/process"
 
-import { GitRoot } from "../Git/GitRoot.ts"
+import { GitRoot } from "../Git/index.ts"
 import { TelemetryConstants } from "../Telemetry/index.ts"
 import { type AgentPermission, CurrentTraitsConfig, presetOf, resolveAgent } from "../TraitsConfig/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"

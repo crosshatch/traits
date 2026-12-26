@@ -3,7 +3,7 @@ import { McpSchema, Tool, Toolkit } from "effect/ai"
 
 import { AllowanceChangedError, AllowanceError } from "../Allowance/index.ts"
 import { Database, DatabaseError } from "../Database/index.ts"
-import { GitRoot } from "../Git/GitRoot.ts"
+import { GitRoot } from "../Git/index.ts"
 import { FileAccessError } from "../schema/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"

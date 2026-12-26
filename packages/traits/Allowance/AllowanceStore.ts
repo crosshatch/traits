@@ -10,17 +10,15 @@ import { AllowanceChangedError } from "./AllowanceChangedError.ts"
 import { AllowanceError } from "./AllowanceError.ts"
 import { AllowanceWindow } from "./AllowanceWindow.ts"
 import * as Balance from "./Balance.ts"
-import * as DecisionSpend from "./DecisionSpend.ts"
+import * as Spend from "./Spend.ts"
 import type { UnpricedPolicy } from "./UnpricedPolicy.ts"
 
 const decodeLimit = SchemaParser.decodeEffect(Money.UsdLimitFromNanodollars.pipe(S.NullishOr))
-const StoredSpend = DecisionSpend.DecisionSpend.mapFields(Struct.assign({ cost: Money.UsdFromNanodollars }))
+const StoredSpend = Spend.Spend.mapFields(Struct.assign({ cost: Money.UsdFromNanodollars }))
 const decodeSpend = SchemaParser.decodeEffect(StoredSpend)
 
 const readSpend = (row: typeof StoredSpend.Encoded | undefined) =>
-  (row === undefined ? DecisionSpend.DecisionSpend.makeEffect({}) : decodeSpend(row)).pipe(
-    Effect.mapError(Database.invalidData)
-  )
+  (row === undefined ? Spend.Spend.makeEffect({}) : decodeSpend(row)).pipe(Effect.mapError(Database.invalidData))
 
 export interface PendingUnpriced {
   readonly count: number
@@ -197,11 +195,7 @@ export const configure = Effect.fn("AllowanceStore.configure")(
 )
 
 /** Record one completed model request against this session and the allowance. */
-export const record = Effect.fn("AllowanceStore.record")(function* ({
-  tokens,
-  cost,
-  unpricedRequests
-}: DecisionSpend.DecisionSpend) {
+export const record = Effect.fn("AllowanceStore.record")(function* ({ tokens, cost, unpricedRequests }: Spend.Spend) {
   const db = yield* Database.Database
   const { id } = yield* TraitsSession.TraitsSession
   const created = yield* Clock.currentTimeMillis

@@ -18,12 +18,13 @@ import { AiError, DecisionModel } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
 
 import { Agent, AgentError, AgentErrorReason } from "../Agent/index.ts"
-import { AllowanceError, AllowanceStore, DecisionSpend } from "../Allowance/index.ts"
+import { AllowanceError, AllowanceStore, Spend } from "../Allowance/index.ts"
 import * as Assessment from "../Assessment/index.ts"
+import { SegmentRow } from "../Assessment/index.ts"
 import * as Check from "../Check/index.ts"
 import { Database, DatabaseError } from "../Database/index.ts"
-import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
-import { GitRoot } from "../Git/GitRoot.ts"
+import { DecisionPolicy } from "../Decision/index.ts"
+import { GitRoot } from "../Git/index.ts"
 import { Input } from "../Input/index.ts"
 import * as Report from "../Report/index.ts"
 import { Dismissal } from "../Review/index.ts"
@@ -40,7 +41,7 @@ import {
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import { Segment } from "../Segmentation/Segment.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
-import { SegmentRow, T } from "../Tables/index.ts"
+import { T } from "../Tables/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as JsonString from "../util/JsonString.ts"
@@ -196,8 +197,8 @@ describe("check results", () => {
       assert.deepEqual<unknown>(
         Array.map(assessment.segments, (segment) => Assessment.verdict(Threshold.standard, segment)),
         [
-          Report.Verdict.cases.Uncertain.make({ reason: "applicability" }),
-          Report.Verdict.cases.Uncertain.make({ reason: "conformance" }),
+          Assessment.Verdict.cases.Uncertain.make({ reason: "applicability" }),
+          Assessment.Verdict.cases.Uncertain.make({ reason: "conformance" }),
           { _tag: "Deviation" }
         ]
       )
@@ -219,13 +220,13 @@ describe("shared cutoff pair", () => {
       }
       const score = S.decodeEffect(Assessment.SegmentAssessment)
       for (const [applicability, conformance, result] of [
-        [0.44, 0.5, Report.Verdict.cases.NotApplicable.make({})],
-        [0.45, 0.1, Report.Verdict.cases.Uncertain.make({ reason: "applicability" })],
-        [0.5, 0.5, Report.Verdict.cases.Uncertain.make({ reason: "applicability" })],
+        [0.44, 0.5, Assessment.Verdict.cases.NotApplicable.make({})],
+        [0.45, 0.1, Assessment.Verdict.cases.Uncertain.make({ reason: "applicability" })],
+        [0.5, 0.5, Assessment.Verdict.cases.Uncertain.make({ reason: "applicability" })],
         [0.55, 0.44, { _tag: "Deviation" }],
-        [0.55, 0.45, Report.Verdict.cases.Uncertain.make({ reason: "conformance" })],
-        [0.9, 0.5, Report.Verdict.cases.Uncertain.make({ reason: "conformance" })],
-        [1, 0.55, Report.Verdict.cases.Conforming.make({})]
+        [0.55, 0.45, Assessment.Verdict.cases.Uncertain.make({ reason: "conformance" })],
+        [0.9, 0.5, Assessment.Verdict.cases.Uncertain.make({ reason: "conformance" })],
+        [1, 0.55, Assessment.Verdict.cases.Conforming.make({})]
       ] as const) {
         const segment = yield* score({ scores: TestScores.make(applicability, conformance) })
         assert.deepEqual<unknown>(Assessment.verdict(Threshold.standard, segment), result)
@@ -238,15 +239,18 @@ describe("shared cutoff pair", () => {
       const dismissed = yield* score({ scores: TestScores.make(1, 0.1), dismissed: "Fixture" })
       assert.deepEqual(
         Assessment.verdict(Threshold.standard, dismissed),
-        Report.Verdict.cases.Dismissed.make({ reason: Reason.make("Fixture") })
+        Assessment.Verdict.cases.Dismissed.make({ reason: Reason.make("Fixture") })
       )
       assert.isFalse(pipe(dismissed, Assessment.deviates(Threshold.standard)))
       const unconditional = yield* score({ scores: TestScores.make(1, 0.5) })
       assert.deepEqual(
         Assessment.verdict(Threshold.standard, unconditional),
-        Report.Verdict.cases.Uncertain.make({ reason: "conformance" })
+        Assessment.Verdict.cases.Uncertain.make({ reason: "conformance" })
       )
-      assert.deepEqual(Assessment.verdict(custom.threshold, unconditional), Report.Verdict.cases.Conforming.make({}))
+      assert.deepEqual(
+        Assessment.verdict(custom.threshold, unconditional),
+        Assessment.Verdict.cases.Conforming.make({})
+      )
     })
   )
 })
@@ -340,7 +344,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
           Effect.provide(state)
         )
       const unpriced = yield* TempAllowance.reset(Money.Usd.make(1)).pipe(
-        Effect.andThen(AllowanceStore.record(DecisionSpend.DecisionSpend.make({ requests: 1, unpricedRequests: 1 }))),
+        Effect.andThen(AllowanceStore.record(Spend.Spend.make({ requests: 1, unpricedRequests: 1 }))),
         Effect.andThen(runCheck()),
         Effect.provide(state),
         Effect.flip
@@ -512,7 +516,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
           })
         })
       }).pipe(Effect.flip)
-      assert.strictEqual(unfunded._tag, "DecisionModelError")
+      assert.strictEqual(unfunded._tag, "ProviderError")
       assert.include(unfunded.message, "OPENAI_API_KEY")
       assert.include(unfunded.message, "openai said: Insufficient credits.")
       const untouched = yield* saved
@@ -1203,14 +1207,14 @@ describe("segment results", () => {
       const cutoff = yield* pipe([0.1, 0.5], S.decodeEffect(Threshold.Threshold))
       assert.deepEqual(
         Assessment.verdict(cutoff, boundary.success),
-        Report.Verdict.cases.Uncertain.make({ reason: "conformance" })
+        Assessment.Verdict.cases.Uncertain.make({ reason: "conformance" })
       )
       const lower = yield* read({ conforming: 0.05, deviation: 0.4, inapplicable: 0.55 })
       assert.isTrue(Result.isSuccess(lower))
       if (Result.isSuccess(lower))
         assert.deepEqual(
           Assessment.verdict(Threshold.standard, lower.success),
-          Report.Verdict.cases.Uncertain.make({ reason: "applicability" })
+          Assessment.Verdict.cases.Uncertain.make({ reason: "applicability" })
         )
       const below = yield* read({ conforming: 0.025, deviation: 0.225, inapplicable: 0.75 })
       assert.deepEqual<unknown>(

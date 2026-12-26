@@ -5,20 +5,29 @@ content:
   - \bTrait[A-Z]\w*\b
   - mapFields
   - V\.extract
-subject: Schemas that represent Trait itself for a particular lifecycle stage or use, such as a draft, frontmatter, guidance, criteria or revision view. Excludes schema transformations of anything other than Trait.
-assertion: "Declare each Trait view as a variant of the VariantSchema in packages/traits/Trait/Trait.ts: set its fields there with V.FieldOnly or V.FieldExcept and take its schema from V.extract in that file. Do not build a view as a parallel schema through mapFields, pick/omit, extension of another Trait schema or a separate S.Struct. A field that only one stage uses, such as the draft-only directory, belongs only to that stage's variants."
-purpose: One source of field definitions keeps shared fields, checks and descriptions consistent across Trait views and keeps a stage-only field, such as draft placement, out of saved frontmatter.
+subject: Schemas that represent Trait itself for a particular lifecycle stage or use, such as a frontmatter, guidance, criteria, claim or revision view. Excludes schema transformations of anything other than Trait, and schemas that pair a Trait with data outside the trait definition, such as an evolution draft's placement directory, which hold the Trait as a named field.
+assertion: "Declare each Trait view as a variant of the VariantSchema in packages/traits/Trait/Trait.ts: set its fields there with V.FieldOnly or V.FieldExcept and take its schema from V.extract in that file. Do not build a view as a parallel schema through mapFields, pick/omit, extension of another Trait schema or a separate S.Struct. A field that only one stage uses, such as the revision-only reason, belongs only to that stage's variants."
+purpose: One source of field definitions keeps shared fields, checks and descriptions consistent across Trait views and keeps a stage-only field, such as a revision's reason, out of saved frontmatter.
 ---
 
 ```diff
--export const TraitDraft = Trait.mapFields((fields) => ({
--  ...fields,
--  directory: WorkspacePath.pipe(S.optionalKey)
+-export const TraitRevision = TraitFrontmatter.mapFields((fields) => ({
+-  ...Struct.pick(fields, ["subject", "assertion"]),
+-  trait: WorkspacePath,
+-  reason: Reason
 -}))
 +const Definition = V.Struct({
 +  // ...
-+  directory: WorkspacePath.pipe(S.optionalKey, V.FieldOnly(["draft"]))
++  trait: V.Field({ revision: WorkspacePath }),
++  reason: Reason.pipe(V.FieldOnly(["revision"]))
 +})
 +
-+export const TraitDraft = V.extract(Definition, "draft")
++export const TraitRevision = V.extract(Definition, "revision")
+```
+
+Placement is not a Trait view. A draft holds the Trait as a named field beside its directory:
+
+```ts
+// Evolution/Evolution.ts
+export const TraitDraft = S.Struct({ directory, trait: Trait })
 ```

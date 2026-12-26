@@ -1,4 +1,9 @@
-import { Record, Schema as S } from "effect"
+import { Schema as S } from "effect"
+
+import type { CustomAgent } from "./CustomAgent.ts"
+
+export type AgentPresetName = typeof AgentPresetName.Type
+export const AgentPresetName = S.Literals(["opencode", "claude", "codex", "grok", "copilot"])
 
 export const agentPresets = {
   opencode: {
@@ -31,7 +36,4 @@ export const agentPresets = {
     read: ["--silent", "--deny-tool=write"],
     edit: ["--allow-tool=write"]
   }
-} as const
-
-export type AgentPresetName = typeof AgentPresetName.Type
-export const AgentPresetName = S.Literals(Record.keys(agentPresets))
+} as const satisfies Record<AgentPresetName, CustomAgent>

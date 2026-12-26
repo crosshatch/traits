@@ -5,6 +5,7 @@ import { DecisionModel } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
 
 import { Agent } from "../Agent/index.ts"
+import { pruneAssessments } from "../Assessment/index.ts"
 import * as Check from "../Check/index.ts"
 import * as Database from "../Database/index.ts"
 import * as Input from "../Input/index.ts"
@@ -47,7 +48,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
           { ...current, model: "openai/other" },
           { ...current, path: "gone.ts", traitPath: "traits/gone.md", model: "openai/other" }
         ])
-        const prune = (dryRun: boolean) => Database.Prune.assessments({ dryRun })
+        const prune = (dryRun: boolean) => pruneAssessments({ dryRun })
         const key = Struct.omit<TestDatabase.SavedAssessment, ["assessment"]>(["assessment"])
         const saved = Effect.map(TestDatabase.assessments, Array.map(key))
         const all = yield* saved
@@ -96,7 +97,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
           complete: true
         })
         yield* db.insert(T.assessments).values(Array.makeBy(1200, row))
-        const pruned = yield* Database.Prune.assessments({ dryRun: false })
+        const pruned = yield* pruneAssessments({ dryRun: false })
         assert.deepEqual(pruned, { file: 400, trait: 0, model: 0, superseded: 799, kept: 1 })
         const left = yield* db.select({ fileDigest: T.assessments.fileDigest }).from(T.assessments)
         assert.deepEqual(left, [{ fileDigest: file.digest }])
@@ -147,7 +148,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         const reasked = questions
         assert.isAbove(reasked, asked)
         const before = yield* db.$count(T.assessments)
-        const pruned = yield* Database.Prune.assessments({ dryRun: false })
+        const pruned = yield* pruneAssessments({ dryRun: false })
         assert.isAbove(pruned.trait, 0)
         assert.isAbove(pruned.superseded, 0)
         const after = yield* db.$count(T.assessments)

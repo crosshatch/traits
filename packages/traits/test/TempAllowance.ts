@@ -3,7 +3,7 @@ import { Effect, FileSystem, Layer } from "effect"
 
 import { AllowanceStore } from "../Allowance/index.ts"
 import { Database } from "../Database/index.ts"
-import { GitRoot } from "../Git/GitRoot.ts"
+import { GitRoot } from "../Git/index.ts"
 import { LocalDatabase } from "../Local/index.ts"
 import type { Money } from "../schema/index.ts"
 import { T } from "../Tables/index.ts"

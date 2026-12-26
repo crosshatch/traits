@@ -1,7 +1,6 @@
 import { Array, Effect, FileSystem, Path, pipe, String } from "effect"
 
-import * as GitFiles from "./Git/GitFiles.ts"
-import { GitRoot } from "./Git/GitRoot.ts"
+import { GitFiles, GitRoot } from "./Git/index.ts"
 import { GlobPatterns, type WorkspacePath } from "./schema/index.ts"
 import { CurrentTraitsConfig } from "./TraitsConfig/index.ts"
 

@@ -203,9 +203,60 @@ longer checked, of traits that no longer exist, of decision models other than
 the configured one and of earlier versions of files and of traits' criteria.
 Dismissals are deleted with their assessments.
 
+It also deletes the saved comparisons of traits that
+[`traits tensions`](#finding-tensions-between-traits) would not reuse.
+
 Returning to a deleted version, such as by switching branches or reverting, asks
 the decision model again. The worktrees of a repository share the database, so
 pruning from one checkout also deletes what only another worktree would reuse.
+
+## Finding tensions between traits
+
+A tension arises when two traits duplicate, contradict or overlap one another in
+a way that warrants revising one or both. Two traits can apply to the same code
+without creating a tension if they govern different aspects of it.
+
+```sh
+traits tensions            # report tensions
+traits tensions --resolve  # have the agent resolve them, then check again
+```
+
+Traits compares every trait with every other and asks the decision model how
+each pair relates:
+
+| Relation        | Meaning                                                                   |
+| --------------- | ------------------------------------------------------------------------- |
+| `duplicate`     | Both traits require the same practice of the same subjects.               |
+| `contradiction` | Some subject falls under both traits and cannot satisfy both.             |
+| `overlap`       | One trait partly repeats, narrows or extends the other on the same point. |
+
+Tensions that share a trait are reported as one group. A proposed tension with
+probability at or below 50% is shown as uncertain. These pairs are excluded from
+automatic resolution and do not cause a failing exit code. The command exits
+with 1 when open tensions remain and 2 when a comparison or resolution could not
+finish.
+
+Answers are saved in `traits.sqlite`, each kept by the decision model, the
+comparison criteria and the digests of the two traits' `path`, `content`,
+`subject`, `assertion` and `purpose`. The first run asks about every pair, which
+grows with the square of the number of traits. A later run asks only about the
+pairs holding a trait whose wording changed. Comparisons count against the
+allowance.
+
+With `--resolve`, the configured agent reads each group with read access and
+proposes changes: merging duplicates, separating overlapping scopes, and
+settling a contradiction only where the repository shows which trait holds.
+Traits applies them the way `evolve` does, recording each in the journal when it
+is on, and refuses a change to any trait outside the reported groups.
+
+The resolver explains its changes and can defer a pair when it lacks evidence.
+Deferred pairs remain open. When the agent identifies a false positive, Traits
+saves the dismissal reason alongside the original comparison. Use
+`traits tensions --verbose` to inspect dismissed pairs. Changing either claim,
+the decision model or the comparison criteria makes the pair eligible again.
+
+[`proposeTraits`](#editing-traits-through-mcp) makes the same comparison for
+each trait a proposed change would write.
 
 ## GitHub Action
 
@@ -331,51 +382,103 @@ the latter warrants a proposal.
 
 Routine and uncertain interactions return `{}`. An unanswered decision returns
 `{ "skipped": "unanswered" }`. When the model selects derivation with at least
-65% confidence, `reflect` runs the configured agent with read access to draft
-one trait per distinct practice, up to four. Agent usage is billed separately
-from the decision model allowance. A missing agent or an invalid reply produces
-a tool error before any proposal is shown.
-
-The drafting agent receives the summary, schema, collection choices and drafting
-instructions. It can read the repository. Traits does not send the conversation.
-The agent drafts one minimal, self-contained trait for each distinct practice at
-the scope supported by the feedback. Most feedback yields one. A review location
-is usually an example. A request to use a pattern-matching API on a switch in a
-server module can also guide similar branching in a parser. If the reviewer
-specifies “only in server handlers,” keep that restriction. An explicitly
-one-off edit does not establish a convention.
+65% confidence, `reflect` compares the summary with every existing trait, one
+decision per trait, and returns the traits it may repeat, contradict or refine.
+These comparisons count against the allowance and are not saved. Without funding
+or when the model cannot be reached, `reflect` returns no related traits.
 
 ```json
 {
-  "directory": "style.traits",
-  "trait": {
-    "name": "document-type-aliases",
-    "subject": "Domain comments on type aliases paired with a value of the same name.",
-    "assertion": "Attach the comment as JSDoc above the type alias.",
-    "purpose": "Show the domain explanation when readers hover over the type."
-  }
+  "related": [
+    {
+      "trait": "style.traits/document-types.md",
+      "relation": "refines",
+      "probability": 0.82
+    }
+  ],
+  "directories": ["style.traits"],
+  "instructions": "Draft one minimal, self-contained trait…"
 }
 ```
 
-`reflect` returns the validated drafts to the calling agent. Before asking you,
-the agent checks each draft against the conversation, corrects scope and
-exceptions, and drops unsupported suggestions. It passes every complete reviewed
-draft to `proposeTraits` in one call, including drafts left pending by earlier
-messages. `proposeTraits` requests approval for up to four traits at once
-without running another model or writing files. The form has one checkbox per
-trait. Check the traits to adopt and submit. The client then passes each
-approved evolution unchanged to its own `evolve` call, so every trait keeps its
-own reason, and calls `check` when available. Unchecked traits are dropped.
-Declining, cancelling or leaving every box unchecked ends the proposal. If the
-form fails, the client reports the failure and stops.
+| Relation      | Meaning                                                             |
+| ------------- | ------------------------------------------------------------------- |
+| `covered`     | The trait already requires the practice.                            |
+| `contradicts` | Following the feedback would violate the trait.                     |
+| `refines`     | The feedback would narrow or extend the trait, or add an exception. |
+
+Traits does not draft. The calling agent drafts from the conversation, which
+Traits never receives, following the returned instructions: one minimal,
+self-contained trait for each distinct practice at the scope supported by the
+feedback. Most feedback yields one. A review location is usually an example. A
+request to use a pattern-matching API on a switch in a server module can also
+guide similar branching in a parser. If the reviewer specifies “only in server
+handlers,” keep that restriction. An explicitly one-off edit does not establish
+a convention.
+
+The relations are estimates from the summary alone. The agent reads each related
+trait before drafting. Where a trait already covers the practice it proposes
+nothing. Where the practice contradicts or refines a trait, it proposes a change
+to that trait instead of a second trait for the same practice.
+
+The agent passes every change to `proposeTraits` in one call, including changes
+left pending by earlier messages. A change is what `evolve` takes. A new trait
+has only `after`, with a directory:
+
+```json
+{
+  "after": [
+    {
+      "directory": "style.traits",
+      "trait": {
+        "name": "document-type-aliases",
+        "subject": "Domain comments on type aliases paired with a value of the same name.",
+        "assertion": "Attach the comment as JSDoc above the type alias.",
+        "purpose": "Show the domain explanation when readers hover over the type."
+      }
+    }
+  ],
+  "reason": "Hover should show the domain explanation."
+}
+```
+
+A change to existing traits lists every trait file it replaces in `before` and
+their complete replacements in `after`. One replacement for one file revises it,
+one for several merges them, several for one splits it, and none removes it.
+
+`proposeTraits` compares each trait a change would write with every trait the
+change keeps, as [`traits tensions`](#finding-tensions-between-traits) does,
+reusing saved answers. It then requests approval for up to four changes at once
+without writing files. Each question says what the change replaces and names any
+trait it would still be in tension with. Without funding or a working setup the
+changes are shown without that comparison. The form has one checkbox per change.
+Check the changes to adopt and submit. The client then passes each approved
+evolution unchanged to its own `evolve` call, so every change keeps its own
+reason, and calls `check` when available. Unchecked changes are dropped.
+Declining, cancelling or adopting nothing ends the proposal. If the form fails,
+the client reports the failure and stops.
+
+A change that would be in tension with existing traits is not put to the user
+straight away. `proposeTraits` returns a `Reconcile` status listing each such
+change with its tensions, and asks the client to draft one to three alternative
+changes that settle them: for a duplicate, keeping one trait or merging the two;
+for a contradiction, keeping the trait the conversation supports or narrowing
+one; for an overlap, extracting the shared practice into a trait of its own or
+narrowing one. The client calls `proposeTraits` again with each such change
+given as `{ "change": …, "alternatives": [ … ] }`. Each alternative is compared
+like any change, and the question shows the change as proposed, each alternative
+as Option 1, 2 or 3 with any tension it would still leave, and two more answers.
+Keep both saves the change as first proposed and records that its traits can
+stand together: the client passes the returned `dismissals` to `evolve` with the
+evolution, and the pair is no longer reported until either trait's wording
+changes. Skip drops the change.
 
 By default (`"elicitation": "auto"`), Traits uses MCP forms for adoption and
 allowances when supported. Otherwise it asks the agent to use its interactive
-question UI or ask in chat, with one Adopt or Skip question per trait. Set
+question UI or ask in chat, with one question per change. Set
 `"elicitation": "client"` in `traits.json` to always use the agent, including
 when a harness silently answers forms. The agent must get explicit approval
-before calling `evolve`. Derivation does not resolve overlap with existing
-traits or change files.
+before calling `evolve`.
 
 The server lists `reflect` only in funded parent sessions. A parent can still
 use `proposeTraits` if screening used up the allowance. Child agents cannot call

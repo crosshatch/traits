@@ -1,6 +1,6 @@
 import { Array, Record, Result, Schema as S, Stream } from "effect"
 
-import * as Batches from "../../Decision/Batches.ts"
+import { Batches } from "../../Decision/index.ts"
 import { PositionRange, WorkspacePath } from "../../schema/index.ts"
 import * as Segment from "../../Segmentation/Segment.ts"
 import { trackPack } from "../CheckProgress.ts"

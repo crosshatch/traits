@@ -1,15 +1,15 @@
 import { Array, Record, Schema as S, Struct } from "effect"
 
 import { type Dismissal, isDismissalValid, type PinnedAssessment } from "../../Assessment/index.ts"
+import { ModelReferenceFromString } from "../../Provider/index.ts"
 import { PositionRange, Threshold, WorkspacePath } from "../../schema/index.ts"
 import { TraitFiles } from "../../Trait/index.ts"
-import { DecisionModelFromString } from "../../TraitsConfig/index.ts"
 import { FileResult } from "./FileResult.ts"
 import { assessment, isDismissible } from "./TraitResult.ts"
 
 export type CheckContext = typeof CheckContext.Type
 export const CheckContext = S.Struct({
-  model: DecisionModelFromString,
+  model: ModelReferenceFromString,
   threshold: Threshold.Threshold,
   traits: TraitFiles
 })

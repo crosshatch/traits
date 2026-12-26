@@ -1,0 +1,30 @@
+import { SqliteClient } from "@effect/sql-sqlite-node"
+import * as SqliteDrizzle from "drizzle-orm/effect-sqlite-node"
+import { Effect, Layer } from "effect"
+
+import * as Database from "../../../Database/index.ts"
+import { LocalDatabase } from "../../../Local/index.ts"
+import { relations, T } from "../../../Tables/index.ts"
+import { embeddings } from "../Tables/embeddings.ts"
+
+const database = Effect.gen(function* () {
+  const client = yield* SqliteClient.SqliteClient
+  const db = yield* SqliteDrizzle.makeWithDefaults({ relations })
+  yield* Effect.gen(function* () {
+    const existing = yield* client`SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'embeddings'`
+    if (existing.length > 0) return
+    const { generateDrizzleJson, generateMigration } = yield* Effect.promise(() => import("drizzle-kit/payload/sqlite"))
+    const empty = yield* Effect.promise(() => generateDrizzleJson({}))
+    const current = yield* Effect.promise(() => generateDrizzleJson({ ...T, embeddings }))
+    const statements = yield* Effect.promise(() => generateMigration(empty, current))
+    yield* Effect.forEach(statements, (statement) => client.unsafe(statement), { discard: true, concurrency: 1 })
+  }).pipe(client.withTransaction)
+  return db
+}).pipe(Database.attempt, Layer.effect(Database.Database))
+
+/**
+ * A new database in a directory, holding the project's tables and the embeddings table beside them. The project's own
+ * database has no embeddings table and refuses to open with one, so anything here that saves embeddings runs on this.
+ */
+export const layerAt = (directory: string) =>
+  Layer.fresh(database).pipe(Layer.provide(LocalDatabase.clientAt(directory)))

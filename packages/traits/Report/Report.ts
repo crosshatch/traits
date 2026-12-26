@@ -16,7 +16,6 @@ import { IncompleteCheck } from "./FileFindings.ts"
 import * as Finding from "./Finding.ts"
 import { FindingIdGenerator } from "./FindingIdGenerator.ts"
 import { uncertain } from "./Uncertain.ts"
-import { Verdict } from "./Verdict.ts"
 
 export type ReportResults = typeof ReportResults.Type
 export const ReportResults = S.Struct({
@@ -65,14 +64,13 @@ export const make = Effect.fnUntraced(function* ({
       for (const segment of assessment.segments) {
         const { location, scores } = segment
         const result = verdict(threshold, segment)
-        findings.push({
-          path,
-          trait,
-          threshold,
-          scores,
-          ...(location && { location }),
-          verdict: result._tag === "Deviation" ? Verdict.cases.Deviation.make({ id: nextId(), dismissible }) : result
-        })
+        const context = { path, trait, threshold, ...(location && { location }) }
+        if (result._tag === "Deviation") {
+          S.asserts(Finding.DeviationScores, scores)
+          findings.push({ ...context, scores, ...result, id: nextId(), dismissible })
+        } else {
+          findings.push({ ...context, scores, ...result })
+        }
         if ((result._tag === "Deviation" || result._tag === "Uncertain") && !guidanceByTrait.has(trait)) {
           guidanceByTrait.set(trait, content)
         }
@@ -84,8 +82,7 @@ export const make = Effect.fnUntraced(function* ({
   return { findings, incomplete, guidance }
 })
 
-export const hasUncertain = (report: Report) =>
-  Array.some(report.findings, ({ verdict }) => verdict._tag === "Uncertain")
+export const hasUncertain = (report: Report) => Array.some(report.findings, (finding) => finding._tag === "Uncertain")
 
 export const needsAttention = (report: Report | undefined): boolean =>
   report !== undefined && (hasIncomplete(report) || hasDeviations(report) || hasUncertain(report))
@@ -128,13 +125,13 @@ export const hasUnfundedChecks = (report: Report): boolean =>
   Array.some(report.incomplete, ({ check }) => check.reason._tag === "AllowanceExhausted")
 
 export const hasDeviations = (report: Report): boolean =>
-  Array.some(report.findings, ({ verdict }) => verdict._tag === "Deviation")
+  Array.some(report.findings, (finding) => finding._tag === "Deviation")
 
 export const counts = (report: Report | undefined) => {
   const paths = new Set<WorkspacePath>()
   let deviations = 0
-  for (const { path, verdict } of report?.findings ?? []) {
-    if (verdict._tag !== "Deviation") continue
+  for (const { path, _tag } of report?.findings ?? []) {
+    if (_tag !== "Deviation") continue
     deviations++
     paths.add(path)
   }
@@ -149,8 +146,8 @@ export const render = Effect.fnUntraced(function* (report: Report) {
   const lines: Array<string> = []
   for (const tag of ["Dismissed", "Deviation"] as const) {
     for (const finding of report.findings) {
-      if (finding.verdict._tag !== tag) continue
-      const line = yield* Finding.render(finding, tag === "Dismissed" ? "dismissed" : "deviation")
+      if (finding._tag !== tag) continue
+      const line = yield* Finding.render(finding)
       lines.push(line)
     }
   }

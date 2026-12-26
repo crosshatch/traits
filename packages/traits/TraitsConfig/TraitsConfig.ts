@@ -1,6 +1,6 @@
 import { Context, Effect, FileSystem, Layer, Path, pipe, Schema as S } from "effect"
 
-import { GitRoot } from "../Git/GitRoot.ts"
+import { GitRoot } from "../Git/index.ts"
 import { Threshold, GlobPatterns } from "../schema/index.ts"
 import * as JsonString from "../util/JsonString.ts"
 import { AgentConfig } from "./AgentConfig.ts"

@@ -1,12 +1,12 @@
 import { NodeServices } from "@effect/platform-node"
 import { Array, Effect, FileSystem, Layer, pipe, Schema as S } from "effect"
 
-import { SegmentAssessment } from "../Assessment/index.ts"
+import { SegmentAssessment, SegmentRow } from "../Assessment/index.ts"
 import { Database } from "../Database/index.ts"
 import { LocalDatabase } from "../Local/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
-import { SegmentRow, T } from "../Tables/index.ts"
-import { DecisionModelFromString } from "../TraitsConfig/index.ts"
+import { ModelReferenceFromString } from "../Provider/index.ts"
+import { T } from "../Tables/index.ts"
 
 export const layerAt = (directory: string) => LocalDatabase.layerAt(directory).pipe(Layer.provide(NodeServices.layer))
 
@@ -42,7 +42,7 @@ export const assessments = Database.use((db) =>
       Effect.flatMap(
         Effect.forEach(
           Effect.fnUntraced(function* ({ segments, complete, baselined, by, ...row }) {
-            const model: string = yield* pipe(by, S.encodeEffect(DecisionModelFromString))
+            const model: string = yield* pipe(by, S.encodeEffect(ModelReferenceFromString))
             const encoded = yield* pipe(
               Array.map(segments, SegmentRow.toAssessment),
               S.encodeUnknownEffect(S.Array(SegmentAssessment))
@@ -57,8 +57,7 @@ export const assessments = Database.use((db) =>
           }),
           { concurrency: 1 }
         )
-      ),
-      Effect.orDie
+      )
     )
 )
 
@@ -68,7 +67,7 @@ export const seed = Effect.fn("TestDatabase.seed")(function* (rows: ReadonlyArra
   yield* db.delete(T.models)
   for (const { assessment, model, ...row } of rows) {
     const segments = yield* pipe(assessment.segments, S.decodeEffect(S.Array(SegmentAssessment)))
-    const by = yield* pipe(model, S.decodeUnknownEffect(DecisionModelFromString))
+    const by = yield* pipe(model, S.decodeUnknownEffect(ModelReferenceFromString))
     const [of] = yield* db
       .insert(T.models)
       .values(by)
@@ -83,4 +82,4 @@ export const seed = Effect.fn("TestDatabase.seed")(function* (rows: ReadonlyArra
     const rows = Array.map(segments, SegmentRow.fromAssessment)
     yield* db.insert(T.segments).values(Array.map(rows, (row) => ({ assessment: saved.id, ...row })))
   }
-}, Effect.orDie)
+})

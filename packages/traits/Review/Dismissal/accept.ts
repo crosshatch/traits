@@ -1,8 +1,8 @@
 import { Array, Effect, Equal } from "effect"
 
 import * as Check from "../../Check/index.ts"
+import { type ModelReference, sameModelReference } from "../../Provider/index.ts"
 import { TelemetryConstants } from "../../Telemetry/index.ts"
-import { sameDecisionModel, type DecisionModel } from "../../TraitsConfig/index.ts"
 import type { DismissalProposal } from "./DismissalProposal.ts"
 import { save } from "./save.ts"
 
@@ -12,11 +12,11 @@ export const accept = Effect.fn("Review.acceptDismissals")(
     proposals,
     current
   }: {
-    readonly model: DecisionModel
+    readonly model: ModelReference
     readonly proposals: ReadonlyArray<DismissalProposal>
     readonly current: Check.CheckResult
   }) {
-    if (proposals.length === 0 || !sameDecisionModel(model, current.model)) return []
+    if (proposals.length === 0 || !sameModelReference(model, current.model)) return []
     const eligible = Check.dismissible(current)
     const candidates = Array.filter(proposals, ({ dismissal: { file, trait } }) => {
       const target = eligible(file.path, trait.path)

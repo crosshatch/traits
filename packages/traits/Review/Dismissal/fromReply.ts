@@ -1,7 +1,7 @@
 import { Array, Effect, Record, Result, Schema as S, String } from "effect"
 
 import type { PinnedAssessment } from "../../Assessment/index.ts"
-import * as Batches from "../../Decision/Batches.ts"
+import { Batches } from "../../Decision/index.ts"
 import { type FindingId, type Deviation, pinDismissal } from "../../Report/index.ts"
 import { Reason } from "../../schema/index.ts"
 import { TelemetryConstants } from "../../Telemetry/index.ts"

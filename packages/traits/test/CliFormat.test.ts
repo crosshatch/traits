@@ -3,7 +3,7 @@ import { stripVTControlCharacters } from "node:util"
 import { assert, describe, it } from "@effect/vitest"
 import { Array, String } from "effect"
 
-import { DecisionSpend } from "../Allowance/index.ts"
+import { Spend } from "../Allowance/index.ts"
 import * as Display from "../Cli/Display.ts"
 import * as Progress from "../Cli/Progress.ts"
 import { Offset, TokenCount, Money, WorkspacePath } from "../schema/index.ts"
@@ -125,7 +125,7 @@ describe("terminal margins", () => {
   })
 })
 
-describe(DecisionSpend.render, () => {
+describe(Spend.render, () => {
   const spend = {
     requests: 2,
     tokens: { input: TokenCount.make(179620), output: TokenCount.make(26354) },
@@ -134,15 +134,12 @@ describe(DecisionSpend.render, () => {
   }
 
   it("shows the token breakdown only in verbose mode", () => {
-    assert.strictEqual(DecisionSpend.render(spend), "$0.003772")
-    assert.strictEqual(DecisionSpend.render(spend, true), "$0.003772 · 179,620 tokens in · 26,354 out")
+    assert.strictEqual(Spend.render(spend), "$0.003772")
+    assert.strictEqual(Spend.render(spend, true), "$0.003772 · 179,620 tokens in · 26,354 out")
   })
 
   it("distinguishes reported USD costs from missing prices", () => {
-    assert.strictEqual(DecisionSpend.render({ ...spend, unpricedRequests: 1 }), "$0.003772 (partial)")
-    assert.strictEqual(
-      DecisionSpend.render({ ...spend, cost: Money.Usd.make(0), unpricedRequests: 2 }),
-      "cost unavailable"
-    )
+    assert.strictEqual(Spend.render({ ...spend, unpricedRequests: 1 }), "$0.003772 (partial)")
+    assert.strictEqual(Spend.render({ ...spend, cost: Money.Usd.make(0), unpricedRequests: 2 }), "cost unavailable")
   })
 })

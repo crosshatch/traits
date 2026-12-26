@@ -34,12 +34,27 @@ describe("reporting", () => {
     assert.isFalse(pipe({ ...results, guidance: {} }, S.is(Report.Report)))
   })
 
+  it("requires positive applicability and a conformance score for deviations", () => {
+    const valid = S.is(Report.Finding.Finding)
+    const deviation = {
+      _tag: "Deviation",
+      path: "file.ts",
+      trait: "example",
+      threshold: Threshold.standard,
+      id: 1,
+      dismissible: true
+    }
+    assert.isTrue(valid({ ...deviation, scores: TestScores.make(1, 0) }))
+    assert.isFalse(valid({ ...deviation, scores: TestScores.make(0) }))
+    assert.isFalse(valid({ ...deviation, scores: { ...TestScores.make(0), conformance: 0 } }))
+  })
+
   it("preserves the score constraint in assessments, findings and uncertain segments", () => {
     const finding = {
       path: "file.ts",
       trait: "example",
       threshold: Threshold.standard,
-      verdict: { _tag: "NotApplicable" }
+      _tag: "NotApplicable"
     }
     const segment = { path: "file.ts", reason: "applicability" }
     for (const [scores, valid] of [
@@ -133,7 +148,7 @@ describe("reporting", () => {
       assert.isDefined(report)
       assert.isFalse(pipe({ ...report, findings: undefined }, S.is(Report.Report)))
       assert.deepEqual(
-        Array.map(report.findings, ({ verdict }) => verdict._tag),
+        Array.map(report.findings, (finding) => finding._tag),
         ["Uncertain", "Deviation", "Dismissed", "Conforming"]
       )
       assert.deepEqual(Report.counts(report), { deviations: 1, files: 1, incomplete: 0 })
@@ -163,9 +178,11 @@ describe("reporting", () => {
       const deviation = {
         path: "file.ts",
         trait: "example",
-        scores: TestScores.make(1, 0.1),
+        scores: TestScores.applicable(0.1),
         threshold: Threshold.standard,
-        verdict: { _tag: "Deviation", id: 1, dismissible: true }
+        _tag: "Deviation",
+        id: 1,
+        dismissible: true
       } as const
       const before = yield* make({ findings: [deviation], incomplete: [], guidance: {} })
       const changed = yield* make({
@@ -198,7 +215,8 @@ describe("reporting", () => {
             trait: deviation.trait,
             scores: TestScores.make(1, 0.1),
             threshold: Threshold.standard,
-            verdict: { _tag: "Dismissed", reason: evidence }
+            _tag: "Dismissed",
+            reason: evidence
           }
         ]
       })
@@ -263,7 +281,7 @@ describe("reporting", () => {
       )
       const report = yield* Report.make(run).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(report)
-      assert.deepEqual(report.findings[3]?.verdict, Report.Verdict.cases.Uncertain.make({ reason: "conformance" }))
+      assert.include(report.findings[3], { _tag: "Uncertain", reason: "conformance" })
       assert.deepEqual(Report.forReview(report), { files: [], guidance: {} })
       assert.deepEqual<unknown>(Report.uncertain(report), {
         "traits/example.md": {
@@ -358,7 +376,7 @@ describe("reporting", () => {
       const report = yield* Report.make(run).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(report)
       assert.deepEqual(
-        Array.map(report.findings, ({ verdict }) => verdict._tag),
+        Array.map(report.findings, (finding) => finding._tag),
         ["Conforming", "NotApplicable"]
       )
       assert.isFalse(Report.needsAttention(report))
@@ -406,10 +424,7 @@ describe("reporting", () => {
         [1, 2]
       )
       const summary = Report.forReview(report)
-      assert.deepEqual(
-        report.findings[0]?.verdict,
-        Report.Verdict.cases.Deviation.make({ id: Report.FindingId.make(1), dismissible: false })
-      )
+      assert.include(report.findings[0], { _tag: "Deviation", id: Report.FindingId.make(1), dismissible: false })
       const json = yield* pipe(summary, JsonString.encode(Report.ReviewInput))
       const serialized = yield* pipe(json, JsonString.decode(S.Unknown))
       assert.deepEqual<unknown>(serialized, {

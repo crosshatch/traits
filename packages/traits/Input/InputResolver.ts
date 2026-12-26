@@ -1,7 +1,7 @@
 import { Cause, Effect, FileSystem, Function, Path, pipe, Schema as S } from "effect"
 import { CliError } from "effect/cli"
 
-import { GitRoot } from "../Git/GitRoot.ts"
+import { GitRoot } from "../Git/index.ts"
 import { GlobPatterns, Input, WorkspacePath } from "../schema/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import * as WorkspaceFiles from "../WorkspaceFiles.ts"

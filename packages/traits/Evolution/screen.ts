@@ -1,7 +1,7 @@
 import { Effect, Result, Schema as S } from "effect"
 import { Decision } from "effect/ai"
 
-import * as Batches from "../Decision/Batches.ts"
+import { Batches } from "../Decision/index.ts"
 import { Checks } from "../schema/index.ts"
 import { TelemetryConstants } from "../Telemetry/index.ts"
 

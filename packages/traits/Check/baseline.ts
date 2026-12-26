@@ -1,6 +1,6 @@
 import { Array, Effect, Number } from "effect"
 
-import * as AssessmentStore from "../AssessmentStore.ts"
+import { AssessmentStore } from "../Assessment/index.ts"
 import * as Input from "../Input/index.ts"
 import * as Trait from "../Trait/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"

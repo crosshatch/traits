@@ -33,7 +33,7 @@ import { printReport } from "../Cli/commands/check/printReport.ts"
 import { Verbose } from "../Cli/Flags.ts"
 import { DatabaseProvider } from "../Database/index.ts"
 import * as Evolution from "../Evolution/index.ts"
-import * as GitRoot from "../Git/GitRoot.ts"
+import * as Git from "../Git/index.ts"
 import { LocalDatabase } from "../Local/index.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
@@ -52,7 +52,7 @@ import * as TestScores from "./TestScores.ts"
 import * as TestTracer from "./TestTracer.ts"
 
 const project = Layer.mergeAll(
-  GitRoot.layer,
+  Git.layer,
   TraitsSession.layer,
   Layer.succeed(DatabaseProvider, LocalDatabase.layerFromGitRoot)
 )
@@ -107,9 +107,11 @@ const report = pipe(
       {
         path: "file.ts",
         trait: "traits/different-filename.md",
-        scores: TestScores.make(1, 0.1),
+        scores: TestScores.applicable(0.1),
         threshold: Threshold.standard,
-        verdict: { _tag: "Deviation", id: 1, dismissible: true }
+        _tag: "Deviation",
+        id: 1,
+        dismissible: true
       }
     ],
     guidance: { "traits/different-filename.md": { purpose: "Explain why.", assertion: "Check this." } }
@@ -127,7 +129,8 @@ const uncertainReport = pipe(
         trait: "traits/example.md",
         threshold: Threshold.standard,
         scores: TestScores.make(0.5, 1),
-        verdict: { _tag: "Uncertain", reason: "applicability" }
+        _tag: "Uncertain",
+        reason: "applicability"
       }
     ]
   },
@@ -148,21 +151,22 @@ describe("check --review", () => {
               trait: "traits/different-filename.md",
               scores: TestScores.make(1, 0.1),
               threshold: Threshold.standard,
-              verdict: { _tag: "Dismissed", reason: "Already encoded." }
+              _tag: "Dismissed",
+              reason: "Already encoded."
             },
             {
               path: "file.ts",
               trait: "another",
               scores: TestScores.make(1, 0.9),
               threshold: Threshold.standard,
-              verdict: { _tag: "Conforming" }
+              _tag: "Conforming"
             },
             {
               path: "file.ts",
               trait: "other",
               scores: TestScores.make(0),
               threshold: Threshold.standard,
-              verdict: { _tag: "NotApplicable" }
+              _tag: "NotApplicable"
             }
           ]
         },
@@ -211,7 +215,7 @@ describe("check --review", () => {
     Effect.gen(function* () {
       const deviation = {
         trait: "traits/different-filename.md",
-        scores: TestScores.make(1, 0.1),
+        scores: TestScores.applicable(0.1),
         threshold: Threshold.standard
       }
       const location = { start: { line: 2, column: 1 }, end: { line: 3, column: 1 } }
@@ -220,8 +224,8 @@ describe("check --review", () => {
         {
           incomplete: [incomplete],
           findings: [
-            { path: "a.ts", ...deviation, verdict: { _tag: "Deviation", id: 1, dismissible: true } },
-            { path: "b.ts", ...deviation, location, verdict: { _tag: "Deviation", id: 2, dismissible: true } }
+            { path: "a.ts", ...deviation, _tag: "Deviation", id: 1, dismissible: true },
+            { path: "b.ts", ...deviation, location, _tag: "Deviation", id: 2, dismissible: true }
           ],
           guidance
         },
@@ -885,7 +889,7 @@ describe("check --review", () => {
       for (const [reason, tag, exitCode] of [
         [AiError.RateLimitError.make({ retryAfter: Duration.hours(1) }), "IncompleteCheckError", 2],
         [AiError.ContentPolicyError.make({ description: "private input" }), "IncompleteCheckError", 2],
-        [AiError.QuotaExhaustedError.make({}), "DecisionModelError", 3]
+        [AiError.QuotaExhaustedError.make({}), "ProviderError", 3]
       ] as const) {
         const messages: Array<string> = []
         const model = yield* DecisionModel.make({

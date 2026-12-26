@@ -4,15 +4,15 @@ import { eq } from "drizzle-orm"
 import { Effect, FileSystem, Layer, pipe, Schema as S, String } from "effect"
 import { Digest as CryptoDigest } from "effect/crypto"
 
+import { AssessmentStore } from "../Assessment/index.ts"
 import * as Assessment from "../Assessment/index.ts"
-import * as AssessmentStore from "../AssessmentStore.ts"
 import { Database } from "../Database/index.ts"
+import { ModelReferenceFromString } from "../Provider/index.ts"
 import { FindingId } from "../Report/index.ts"
 import { Dismissal } from "../Review/index.ts"
 import { Threshold, Digest, type PositionRange, Reason, WorkspacePath } from "../schema/index.ts"
 import { T } from "../Tables/index.ts"
 import * as Trait from "../Trait/index.ts"
-import { DecisionModelFromString } from "../TraitsConfig/index.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 import * as TestScores from "./TestScores.ts"
 import * as TestTrait from "./TestTrait.ts"
@@ -26,8 +26,8 @@ const resolve = (fields: Partial<typeof Trait.Trait.Encoded>) =>
     Effect.flatMap(TestTrait.resolve)
   )
 const fixtures = Effect.gen(function* () {
-  const model = yield* pipe("openrouter/vendor/example", S.decodeEffect(DecisionModelFromString))
-  const other = yield* pipe("openai/example", S.decodeEffect(DecisionModelFromString))
+  const model = yield* pipe("openrouter/vendor/example", S.decodeEffect(ModelReferenceFromString))
+  const other = yield* pipe("openai/example", S.decodeEffect(ModelReferenceFromString))
   const digest = yield* pipe("content", Digest.fromJson(S.String))
   const changed = yield* pipe("changed", Digest.fromJson(S.String))
   const example = yield* resolve({})

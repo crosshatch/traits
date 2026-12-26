@@ -1,18 +1,17 @@
 import { type Array, Record, Schema as S } from "effect"
 
-import { SegmentScores, verdict } from "../Assessment/index.ts"
+import { SegmentScores, UncertaintyReason, verdict } from "../Assessment/index.ts"
 import * as Check from "../Check/index.ts"
 import { PositionRange, Threshold, WorkspacePath } from "../schema/index.ts"
 import { Trait } from "../Trait/index.ts"
 import type { Report } from "./Report.ts"
-import { Verdict } from "./Verdict.ts"
 
 export type UncertainSegment = typeof UncertainSegment.Type
 export const UncertainSegment = S.Struct({
   scores: SegmentScores,
   path: WorkspacePath,
   location: PositionRange.PositionRange.pipe(S.optionalKey),
-  reason: Verdict.cases.Uncertain.fields.reason
+  reason: UncertaintyReason
 })
   .annotate({ description: "A segment whose subject or assertion score falls between the cutoffs." })
   .check(
@@ -36,9 +35,8 @@ export const uncertain = (report: Report): Readonly<Record<WorkspacePath, Uncert
     { readonly range: Threshold.Threshold; readonly segments: Array.NonEmptyArray<UncertainSegment> }
   >()
   for (const finding of report.findings) {
-    if (finding.verdict._tag !== "Uncertain") continue
-    const { trait, threshold, verdict, ...segment } = finding
-    const entry = { ...segment, reason: verdict.reason }
+    if (finding._tag !== "Uncertain") continue
+    const { trait, threshold, _tag, ...entry } = finding
     const group = groups.get(trait)
     if (group !== undefined) group.segments.push(entry)
     else groups.set(trait, { range: threshold, segments: [entry] })

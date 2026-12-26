@@ -17,9 +17,10 @@ by a filter have no segment scores.
 
 The MCP `check` tool keeps its default response compact. Pass
 `{ "verbose": true }` to include `report.findings` even when the run passes.
-Each entry gives the path, trait, optional source range, scores, threshold and
-verdict. A `Dismissed` verdict includes the reason. Only a `Deviation` verdict
-has an ID and a `dismissible` flag. Both modes publish a new set of IDs.
+Each entry gives the path, trait, optional source range, scores and threshold.
+Read the outcome from `finding._tag`. A `Dismissed` or `Uncertain` finding
+includes `reason`. Only a `Deviation` finding has an `id` and a `dismissible`
+flag. Both modes publish a new set of IDs.
 
 Verbose MCP responses also include guidance for passing traits. To read the
 latest successful check without issuing new IDs or spending allowance, call MCP

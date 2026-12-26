@@ -1,7 +1,7 @@
 import { Effect, Match, Number } from "effect"
 
 import { Agent } from "../../../Agent/index.ts"
-import { AllowanceStore, DecisionSpend } from "../../../Allowance/index.ts"
+import { AllowanceStore, Spend } from "../../../Allowance/index.ts"
 import { Money } from "../../../schema/index.ts"
 import * as Display from "../../Display.ts"
 import { Verbose } from "../../Flags.ts"
@@ -21,6 +21,6 @@ export const printSpend = Effect.gen(function* () {
     Match.orElse(() => "")
   )
   if (status.warning !== undefined) yield* Display.diagnostic(`Warning: ${status.warning}`, true)
-  const footer = `${DecisionSpend.render(spend, verbose)}${spawned ? " + unknown agent costs" : ""}${weekly}`
+  const footer = `${Spend.render(spend, verbose)}${spawned ? " + unknown agent costs" : ""}${weekly}`
   yield* Display.diagnostic(Display.styleStderr("dim", footer))
 })

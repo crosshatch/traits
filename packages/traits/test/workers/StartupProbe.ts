@@ -6,9 +6,8 @@ const loaded = new Set<string>()
 registerHooks({
   load(url, context, next) {
     const dependency =
-      /\/node_modules\/(?<name>drizzle-kit|gpt-tokenizer|oxc-parser|@effect\/ai-(?:openai|cloudflare|openrouter))\//u.exec(
-        url
-      )?.groups?.name
+      /\/node_modules\/(?<name>gpt-tokenizer|oxc-parser|@effect\/ai-(?:openai|cloudflare|openrouter))\//u.exec(url)
+        ?.groups?.name
     if (dependency !== undefined) loaded.add(dependency)
     return next(url, context)
   }

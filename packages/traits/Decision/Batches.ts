@@ -1,17 +1,17 @@
 import { Array, Effect, pipe, Record, Result, Schema as S, SchemaIssue, Stream } from "effect"
 import { type AiError, Decision, DecisionModel } from "effect/ai"
 
-import { type AllowanceError, AllowanceStore, DecisionSpend } from "../Allowance/index.ts"
+import { type AllowanceError, AllowanceStore } from "../Allowance/index.ts"
 import type { DatabaseError } from "../Database/index.ts"
+import { ProviderError, retryRateLimited } from "../Provider/index.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
 import { TelemetryConstants } from "../Telemetry/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import { chunksByWeight } from "../util/chunksByWeight.ts"
 import { BatchOversizedError } from "./BatchOversizedError.ts"
-import { DecisionModelError } from "./DecisionModelError.ts"
 import { DecisionPolicy } from "./DecisionPolicy.ts"
+import * as DecisionSpend from "./DecisionSpend.ts"
 import { DecisionSpendError } from "./DecisionSpendError.ts"
-import { retryRateLimited } from "./retryRateLimited.ts"
 
 const encodeQuestion = S.encodeEffect(S.fromJsonString(S.Unknown))
 
@@ -53,7 +53,7 @@ const weigh = Effect.fnUntraced(function* <Input extends S.Constraint, D extends
   return { questions, remaining: policy.maxRequestTokens - inputTokens }
 })
 
-/** Ask one funded request and record what it spent. A failure only the user can fix becomes a `DecisionModelError`. */
+/** Ask one funded request and record what it spent. A failure only the user can fix becomes an `ProviderError`. */
 const send = Effect.fn("Batches.send")(
   function* <Input extends S.Constraint, D extends Decisions>(options: Options<Input, D>) {
     const model = yield* DecisionModel.DecisionModel
@@ -81,7 +81,7 @@ const send = Effect.fn("Batches.send")(
   Effect.catchTags({
     AiError: Effect.fnUntraced(function* (error) {
       const config = yield* CurrentTraitsConfig
-      return yield* DecisionModelError.fromAiError(error, config.models.decision) ?? error
+      return yield* ProviderError.fromAiError(error, { role: "decision", model: config.models.decision }) ?? error
     })
   })
 )
@@ -115,7 +115,7 @@ export const stream = Effect.fn("Batches.stream")(function* <Input extends S.Con
 
   type Asked<E = never> = Stream.Stream<
     Batch<D>,
-    AllowanceError | DatabaseError | DecisionModelError | E,
+    AllowanceError | DatabaseError | ProviderError | E,
     Input["EncodingServices"]
   >
 

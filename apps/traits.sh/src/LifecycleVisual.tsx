@@ -31,7 +31,7 @@ const visuals = {
       <div className="visual-dialog-body">
         <strong>Remember this preference?</strong>
         <p>Use built-in case guards when testing or filtering tagged unions.</p>
-        <span className="visual-footnote">Conflicts? Review the proposed changes before approving.</span>
+        <span className="visual-footnote">Tensions? Review the proposed changes before approving.</span>
         <div className="visual-choice visual-choice-selected">
           <span className="visual-radio">●</span>
           <div>
@@ -152,7 +152,7 @@ export const LifecycleVisual = (props: { readonly step: LifecycleStep }) => (
           feedback:
             "A user’s chat correction replaces a manual _tag comparison with Outcome.guards.Fail in a code diff.",
           remember:
-            "An illustrative dialog proposes a case-guard trait and offers Approve, Edit, and Skip. Conflicting changes require review; approved traits are saved as project Markdown for future sessions. No real trait is being saved.",
+            "An illustrative dialog proposes a case-guard trait and offers Approve, Edit, and Skip. Tensions between traits require review; approved traits are saved as project Markdown for future sessions. No real trait is being saved.",
           review:
             "New code is cross-referenced with three traits: the manual tag comparison needs review, Array.filter follows the Effect-utilities trait, and the React-state trait does not apply.",
           correct:

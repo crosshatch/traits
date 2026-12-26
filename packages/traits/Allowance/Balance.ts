@@ -2,7 +2,7 @@ import { Effect, Schema as S } from "effect"
 
 import { Money } from "../schema/index.ts"
 import { AllowanceErrorReason } from "./AllowanceError.ts"
-import { DecisionSpend } from "./DecisionSpend.ts"
+import { Spend } from "./Spend.ts"
 import { UnpricedPolicy, unpricedWarning } from "./UnpricedPolicy.ts"
 
 export type Balance = typeof Balance.Type
@@ -10,7 +10,7 @@ export const Balance = S.Struct({
   limit: Money.UsdLimit.pipe(S.UndefinedOr),
   paused: S.Boolean,
   unpriced: UnpricedPolicy,
-  spend: DecisionSpend,
+  spend: Spend,
   /** Remaining USD, or -1 when unlimited. */
   available: Money.UsdLimit,
   blockedByPrice: S.Boolean,
@@ -33,7 +33,7 @@ export const make = Effect.fnUntraced(function* ({
   readonly limit: Money.UsdLimit | undefined
   readonly paused: boolean
   readonly unpriced: UnpricedPolicy
-  readonly spend: DecisionSpend
+  readonly spend: Spend
   readonly pending: number
 }) {
   const missingPrice = limit !== undefined && limit !== Money.Unlimited && spend.unpricedRequests > 0

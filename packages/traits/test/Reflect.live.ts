@@ -8,7 +8,7 @@ import { FetchHttpClient } from "effect/http"
 import { AllowanceStore } from "../Allowance/index.ts"
 import { DatabaseProvider } from "../Database/index.ts"
 import { screen } from "../Evolution/index.ts"
-import * as GitRoot from "../Git/GitRoot.ts"
+import * as Git from "../Git/index.ts"
 import { ProjectStore, EnvFile, LocalDatabase } from "../Local/index.ts"
 import * as Preflight from "../Preflight/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
@@ -71,11 +71,11 @@ Effect.gen(function* () {
     Preflight.layer.pipe(
       Layer.provideMerge(
         ProjectStore.layer.pipe(
-          Layer.provideMerge([GitRoot.layer, TraitsSession.layer]),
+          Layer.provideMerge([Git.layer, TraitsSession.layer]),
           Layer.provideMerge(Layer.succeed(DatabaseProvider, LocalDatabase.layerFromGitRoot))
         )
       ),
-      Layer.provide(EnvFile.layer().pipe(Layer.provideMerge(GitRoot.layer))),
+      Layer.provide(EnvFile.layer().pipe(Layer.provideMerge(Git.layer))),
       Layer.provideMerge(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer, Digest.layerWebCrypto))
     )
   ),

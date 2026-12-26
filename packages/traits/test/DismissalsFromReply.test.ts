@@ -5,7 +5,7 @@ import { CliError } from "effect/cli"
 
 import * as Allowance from "../Allowance/index.ts"
 import * as Check from "../Check/index.ts"
-import { DecisionPolicy } from "../Decision/DecisionPolicy.ts"
+import { DecisionPolicy } from "../Decision/index.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
 import { Money } from "../schema/index.ts"
@@ -15,7 +15,7 @@ import * as TestScores from "./TestScores.ts"
 
 const config = Layer.effect(
   TraitsConfig.CurrentTraitsConfig,
-  pipe({ models: { decision: "openai/example" } }, S.decodeEffect(TraitsConfig.TraitsConfig), Effect.orDie)
+  pipe({ models: { decision: "openai/example" } }, S.decodeEffect(TraitsConfig.TraitsConfig))
 )
 
 const findings = Effect.fnUntraced(function* (count: number) {

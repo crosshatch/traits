@@ -2,7 +2,6 @@ import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import {
   Array,
-  Cause,
   ConfigProvider,
   Context,
   Effect,
@@ -26,20 +25,19 @@ import type { HttpClient } from "effect/http"
 import { ChildProcess } from "effect/process"
 import { TestClock } from "effect/testing"
 
-import { Agent } from "../Agent/index.ts"
 import {
   AllowanceError,
   AllowanceErrorReason,
   AllowanceStore,
   AllowanceWindow,
-  DecisionSpend,
+  Spend,
   unpricedWarning
 } from "../Allowance/index.ts"
 import { IncompleteAssessmentReason } from "../Assessment/index.ts"
 import { CheckResult } from "../Check/index.ts"
 import { Database, DatabaseProvider } from "../Database/index.ts"
-import { derive, InvalidProposalError, Journal, Lineage, TraitDrafts } from "../Evolution/index.ts"
-import { GitRoot } from "../Git/GitRoot.ts"
+import { EvolveInput, Journal, Lineage, place, TraitChanges } from "../Evolution/index.ts"
+import { GitRoot } from "../Git/index.ts"
 import { LocalDatabase } from "../Local/index.ts"
 import * as Mcp from "../Mcp/index.ts"
 import PackageJson from "../package.json" with { type: "json" }
@@ -48,20 +46,17 @@ import * as Report from "../Report/index.ts"
 import { Findings } from "../Review/index.ts"
 import { Digest, Reason, TokenCount, Money } from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
+import * as Tension from "../Tension/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 import * as UpdateNotice from "../UpdateNotice.ts"
 import * as ContextUtil from "../util/ContextUtil.ts"
-import * as JsonString from "../util/JsonString.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
 import * as Registry from "./Registry.ts"
 import * as TempAllowance from "./TempAllowance.ts"
 import * as TempRepo from "./TempRepo.ts"
-import * as TestAgent from "./TestAgent.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 import * as TestScores from "./TestScores.ts"
-
-const encodeDrafts = JsonString.encode(S.toEncoded(TraitDrafts))
 
 const commit = Effect.fnUntraced(function* (root: string) {
   yield* ChildProcess.make("git", ["-C", root, "add", "--", "."]).pipe(ProcessUtil.run, ProcessUtil.checked)
@@ -137,6 +132,23 @@ const formClient = (elicit: McpSchema.McpReverseClient["elicit"], clientId = 1) 
   })
 }
 
+/** Each change as a proposal of its own, in tension with the given tensions that name a trait it would write. */
+const proposals = (changes: ReadonlyArray<EvolveInput>, tensions: ReadonlyArray<Tension.Tension> = []) =>
+  Effect.forEach(
+    changes,
+    (change) =>
+      Effect.map(place(change), (placed) => {
+        const written = new Set(Array.map(placed.proposed, ({ pin }) => pin.path))
+        return {
+          original: {
+            placed,
+            tensions: Array.filter(tensions, ({ first, second }) => written.has(first) || written.has(second))
+          }
+        }
+      }),
+    { concurrency: 1 }
+  )
+
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (it) => {
   it("limits each tool to its declared failure types", () => {
     const funding = AllowanceError.make({ reason: AllowanceErrorReason.cases.Exhausted.make({}) })
@@ -162,14 +174,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       )
     }
   })
-
-  it.effect("encodes reflection timeouts with their original message", () =>
-    Effect.gen(function* () {
-      const timeout = new Cause.TimeoutError("Operation timed out after '100ms'")
-      const encoded = yield* pipe(timeout, S.encodeEffect(S.toCodecJson(Mcp.Reflect.Reflect.failureSchema)))
-      assert.deepEqual<unknown>(encoded, { _tag: "TimeoutError", message: timeout.message })
-    })
-  )
 
   it.effect("checks preludes at startup and rechecks the workspace before asking for funding", () =>
     Effect.gen(function* () {
@@ -235,13 +239,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const { services } = yield* setup()
       const limit = Money.Usd.make(1)
       yield* AllowanceStore.set(undefined, limit).pipe(Effect.provide(services))
-      yield* AllowanceStore.record(DecisionSpend.DecisionSpend.make({ requests: 1, unpricedRequests: 1 })).pipe(
+      yield* AllowanceStore.record(Spend.Spend.make({ requests: 1, unpricedRequests: 1 })).pipe(
         Effect.provide(services)
       )
       yield* TestClock.adjust(1000)
-      yield* AllowanceStore.record(DecisionSpend.DecisionSpend.make({ requests: 1, cost: limit })).pipe(
-        Effect.provide(services)
-      )
+      yield* AllowanceStore.record(Spend.Spend.make({ requests: 1, cost: limit })).pipe(Effect.provide(services))
 
       // Start with both blockers in place and no file events to trigger a refresh.
       const client = yield* McpTest.makeClient(Mcp.layer, { protocols: [McpProtocol.v2025_11_25] }).pipe(
@@ -502,13 +504,21 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         "Adopt the trait “document-types”?\n\nApplies to: Public types\n\nAssertion: Document exported types.\n\nRuns an agent before each check.\n\nSave in: traits/ (create)"
       const second =
         "Adopt the trait “name-errors”?\n\nGuidance only: Recognize errors by name.\n\nSave in: repository root"
-      const traits = yield* pipe([candidate, other], S.decodeEffect(TraitDrafts))
-      const namesakes = yield* pipe([other, { ...other, directory: "traits" }], S.decodeEffect(TraitDrafts))
+      const adding = (draft: typeof candidate | typeof other) => ({ after: [draft], reason: draft.trait.purpose })
+      const changes = yield* pipe([adding(candidate), adding(other)], S.decodeUnknownEffect(S.Array(EvolveInput)))
+      const namesakes = yield* pipe(
+        [adding(other), adding({ ...other, directory: "traits" })],
+        S.decodeUnknownEffect(TraitChanges)
+      )
       assert.lengthOf(namesakes, 2)
       const propose = (
         elicit: McpSchema.McpReverseClient["elicit"],
         selection?: Parameters<typeof TempRepo.layer>[1]
-      ) => Mcp.TraitAdoption.propose(traits).pipe(Effect.provide([formClient(elicit), TempRepo.layer("/", selection)]))
+      ) =>
+        proposals(changes).pipe(
+          Effect.flatMap(Mcp.TraitAdoption.propose),
+          Effect.provide([formClient(elicit), TempRepo.layer("/", selection)])
+        )
       const review = yield* propose(() => Effect.die("Unexpected native prompt"), { elicitation: "client" })
       if (review.status._tag !== "Review") return assert.fail("Expected a review")
       assert.include(review.instructions, "native interactive question")
@@ -520,7 +530,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         [question, second]
       )
       assert.deepEqual<unknown>(
-        Array.map(review.status.proposals, ({ evolution }) => evolution),
+        Array.map(review.status.proposals, ({ adoptions }) => adoptions.Adopt?.evolution),
         [
           { after: [candidate], reason: candidate.trait.purpose },
           { after: [other], reason: other.trait.purpose }
@@ -550,12 +560,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const partial = yield* accept({ "traits/document-types": false, "name-errors": true })
       if (partial.status._tag !== "Approved") return assert.fail("Expected approval")
       assert.include(partial.instructions, "Call evolve separately")
-      assert.deepEqual<unknown>(partial.status.evolutions, [{ after: [other], reason: other.trait.purpose }])
+      assert.deepEqual<unknown>(partial.status.adoptions, [
+        { evolution: { after: [other], reason: other.trait.purpose } }
+      ])
       const approved = yield* accept({ "traits/document-types": true, "name-errors": true })
       if (approved.status._tag !== "Approved") return assert.fail("Expected approval")
-      assert.deepEqual<unknown>(approved.status.evolutions, [
-        { after: [candidate], reason: candidate.trait.purpose },
-        { after: [other], reason: other.trait.purpose }
+      assert.deepEqual<unknown>(approved.status.adoptions, [
+        { evolution: { after: [candidate], reason: candidate.trait.purpose } },
+        { evolution: { after: [other], reason: other.trait.purpose } }
       ])
       for (const reply of [
         McpSchema.ElicitDeclineResult.make({ action: "decline" }),
@@ -579,69 +591,194 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     })
   )
 
-  it.effect("rejects malformed candidates before asking for approval", () =>
-    Effect.gen(function* () {
-      const root = yield* TempRepo.make({})
-      for (const reply of [
-        "not JSON",
-        "{}",
-        "[]",
-        '{"directory":"traits","trait":{"name":"a","purpose":"Test"}}',
-        '[{"name":"a","purpose":"Test","directory":"traits"}]',
-        '[{"trait":{"name":"a","purpose":"Test"}}]',
-        '[{"directory":"traits","trait":{"name":"a","purpose":"Test"},"unexpected":true}]',
-        '[{"directory":"unknown","trait":{"name":"a","purpose":"Test"}}]',
-        '[{"directory":".git/project.traits","trait":{"name":"a","purpose":"Test"}}]',
-        '[{"directory":"../outside.traits","trait":{"name":"a","purpose":"Test"}}]',
-        '[{"directory":"traits","trait":{"name":"a","purpose":"Test"}},{"directory":"traits","trait":{"name":"a","purpose":"Other"}}]',
-        '[{"directory":"traits","trait":{"name":"a","purpose":"Test"}},{"directory":"unknown","trait":{"name":"b","purpose":"Test"}}]',
-        `[${Array.join(
-          Array.map(
-            ["a", "b", "c", "d", "e"],
-            (name) => `{"directory":"traits","trait":{"name":"${name}","purpose":"Test"}}`
-          ),
-          ","
-        )}]`
-      ]) {
-        const error = yield* derive("Use Match.").pipe(
+  it.effect(
+    "describes a change to existing traits by what it replaces and what it would still be in tension with",
+    () =>
+      Effect.gen(function* () {
+        const file = (name: string) => `---\nname: ${name}\npurpose: Test.\n---\n`
+        const root = yield* TempRepo.make({
+          "traits/a.md": file("a"),
+          "traits/b.md": file("b"),
+          "c.trait.md": file("c")
+        })
+        const changes = yield* pipe(
+          [
+            {
+              before: ["traits/a.md", "traits/b.md"],
+              after: [{ trait: { name: "b", purpose: "Test.", assertion: "Do both." } }],
+              reason: "They say the same thing."
+            },
+            {
+              before: ["c.trait.md"],
+              after: [{ trait: { name: "d", purpose: "One." } }, { trait: { name: "e", purpose: "Two." } }],
+              reason: "Two practices."
+            },
+            { before: ["traits/a.md"], reason: "Obsolete." }
+          ],
+          S.decodeEffect(S.Array(EvolveInput))
+        )
+        const tension = yield* pipe(
+          { first: "traits/b.md", second: "c.trait.md", relation: "overlap", probability: 0.8 },
+          S.decodeEffect(Tension.Tension)
+        )
+        const inTension = yield* proposals(changes, [tension]).pipe(
+          Effect.flatMap(Mcp.TraitAdoption.propose),
+          Effect.provide([formClient(() => Effect.die("Unexpected native prompt")), TempRepo.layer(root)])
+        )
+        if (inTension.status._tag !== "Reconcile") return assert.fail("Expected a reconciliation")
+        assert.deepEqual<unknown>(inTension.status.changes, [{ change: changes[0], tensions: [tension] }])
+        assert.include(inTension.instructions, "Do not ask the user yet.")
+        assert.include(inTension.instructions, "For an overlap, extract the shared practice")
+        assert.notInclude(inTension.instructions, "For a contradiction")
+        assert.include(inTension.instructions, "{ change, alternatives }")
+        const narrowed = yield* pipe(
+          {
+            before: ["traits/a.md", "traits/b.md"],
+            after: [{ trait: { name: "b", purpose: "Test.", subject: "Errors", assertion: "Do both." } }],
+            reason: "Leave the rest to c."
+          },
+          S.decodeEffect(EvolveInput)
+        )
+        const reconciling = (
+          elicit: McpSchema.McpReverseClient["elicit"],
+          selection?: { readonly elicitation: "client" }
+        ) =>
+          Effect.gen(function* () {
+            const [first, ...rest] = yield* proposals(changes, [tension])
+            if (first === undefined) return assert.fail("Expected a proposal")
+            const placed = yield* place(narrowed)
+            return yield* Mcp.TraitAdoption.propose([{ ...first, alternatives: [{ placed, tensions: [] }] }, ...rest])
+          }).pipe(Effect.provide([formClient(elicit), TempRepo.layer(root, selection)]))
+        const review = yield* reconciling(() => Effect.die("Unexpected native prompt"), { elicitation: "client" })
+        if (review.status._tag !== "Review") return assert.fail("Expected a review")
+        assert.deepEqual(
+          Array.map(review.status.proposals, ({ prompt }) => prompt.question),
+          [
+            "How should this change settle its tension with existing traits?\n\nProposed: Merge traits/a.md and traits/b.md into “b”\n\nAssertion: Do both.\n\nSave as: traits/b.md\n\nReason: They say the same thing.\n\nIn tension with c.trait.md: overlap (0.80).\n\nOption 1: Merge traits/a.md and traits/b.md into “b”\n\nApplies to: Errors\n\nAssertion: Do both.\n\nSave as: traits/b.md\n\nReason: Leave the rest to c.\n\nKeep both adopts the change as first proposed and records that its traits can stand together, so the tension is no longer reported.",
+            "Split c.trait.md into “d” and “e”?\n\n“d”\n\nGuidance only: One.\n\nSave as: d.trait.md\n\n“e”\n\nGuidance only: Two.\n\nSave as: e.trait.md\n\nReason: Two practices.",
+            "Remove traits/a.md?\n\nReason: Obsolete."
+          ]
+        )
+        assert.deepEqual(
+          Array.map(review.status.proposals, ({ prompt }) => Array.map(prompt.options, ({ label }) => label)),
+          [
+            ["Option 1", "Keep both", "Skip"],
+            ["Adopt", "Skip"],
+            ["Adopt", "Skip"]
+          ]
+        )
+        const dismissals = [
+          {
+            first: "traits/b.md",
+            second: "c.trait.md",
+            reason: "The user chose to keep both when adopting the change."
+          }
+        ]
+        assert.deepEqual<unknown>(review.status.proposals[0]?.adoptions, {
+          "Option 1": { evolution: narrowed },
+          "Keep both": { evolution: changes[0], dismissals }
+        })
+        const answer = (choice: string) =>
+          reconciling(() =>
+            Effect.succeed(
+              McpSchema.ElicitAcceptResult.make({
+                action: "accept",
+                content: { "traits/b.md": choice, "d.trait.md": true, "traits/a.md": false }
+              })
+            )
+          )
+        const kept = yield* answer("Keep both")
+        if (kept.status._tag !== "Approved") return assert.fail("Expected approval")
+        assert.deepEqual<unknown>(kept.status.adoptions, [
+          { evolution: changes[0], dismissals },
+          { evolution: changes[1] }
+        ])
+        const settled = yield* answer("Option 1")
+        if (settled.status._tag !== "Approved") return assert.fail("Expected approval")
+        assert.deepEqual<unknown>(settled.status.adoptions, [{ evolution: narrowed }, { evolution: changes[1] }])
+        const unknown = yield* pipe(
+          { before: ["traits/missing.md"], reason: "Remove." },
+          S.decodeEffect(EvolveInput),
+          Effect.flatMap(place),
           Effect.provide(TempRepo.layer(root)),
-          Effect.provideService(
-            Agent,
-            TestAgent.make(({ permission }) => {
-              assert.strictEqual(permission, "read")
-              return Effect.succeed(reply)
-            })
-          ),
           Effect.flip
         )
-        assert.instanceOf(error, InvalidProposalError)
-        assert.instanceOf(error.cause, S.SchemaError)
-        assert.isTrue(pipe(error, S.is(Mcp.Reflect.Reflect.failureSchema)))
-      }
-    })
+        assert.deepInclude(unknown, {
+          _tag: "EvolutionError",
+          reason: { _tag: "UnknownTrait", path: "traits/missing.md" }
+        })
+        const homeless = yield* pipe(
+          { after: [{ trait: { name: "homeless", purpose: "Test" } }], reason: "Add." },
+          S.decodeEffect(EvolveInput),
+          Effect.flatMap(place),
+          Effect.provide(TempRepo.layer(root)),
+          Effect.flip
+        )
+        assert.deepInclude(homeless, {
+          _tag: "EvolutionError",
+          reason: { _tag: "MissingDirectory", name: "homeless" }
+        })
+      })
   )
 
-  it.effect("presents only the reviewed drafts without rescreening or rerunning the agent", () =>
+  it("rejects malformed changes before asking for approval", () => {
+    const adding = (name: string, directory?: string) => ({
+      after: [{ ...(directory && { directory }), trait: { name, purpose: "Test" } }],
+      reason: "Test"
+    })
+    for (const changes of [
+      {},
+      [],
+      [{ reason: "Test" }],
+      [{ after: [{ directory: "traits", trait: { name: "a", purpose: "Test" } }] }],
+      [adding("a", "../outside.traits")],
+      Array.map(["a", "b", "c", "d", "e"], (name) => adding(name, "traits")),
+      [{ change: adding("a", "traits"), alternatives: [] }],
+      [
+        {
+          change: adding("a", "traits"),
+          alternatives: Array.map(["b", "c", "d", "e"], (name) => adding(name, "traits"))
+        }
+      ]
+    ])
+      assert.isFalse(S.is(TraitChanges)(changes))
+    assert.isTrue(
+      S.is(TraitChanges)([
+        adding("a", "traits"),
+        { before: ["traits/b.md", "traits/c.md"], after: adding("b").after, reason: "Merge." },
+        {
+          change: adding("c", "traits"),
+          alternatives: [{ before: ["traits/c.md"], after: adding("c").after, reason: "Revise." }]
+        }
+      ])
+    )
+  })
+
+  it.effect("returns the related traits for drafting, then proposes the client's change without rescreening", () =>
     Effect.gen(function* () {
       let requests = 0
-      const { client, root, services, readJournal, fs, path } = yield* setup(
+      const choice = (name: string, chosen: string, values: Record<string, number>) => ({
+        name,
+        type: "choice",
+        choice: chosen,
+        confidence: values[chosen],
+        probabilities: Array.map(Record.toEntries(values), ([value, probability]) => ({ value, probability }))
+      })
+      const screened = (probability: number) =>
+        choice("convention", probability > 0.5 ? "derive" : "skip", { derive: probability, skip: 1 - probability })
+      const answers = [
+        screened(0.65),
+        choice("t0", "refines", { covered: 0.1, contradicts: 0.1, refines: 0.7, unrelated: 0.1 }),
+        choice("c0", "contradiction", { duplicate: 0, contradiction: 0.9, overlap: 0, distinct: 0.1 }),
+        screened(0.649),
+        screened(0.1)
+      ]
+      const { client, root, services, readJournal } = yield* setup(
         Registry.layer(() => {
           requests++
-          const probability = [0.65, 0.649, 0.1][requests - 1]!
           return Response.json({
             model: "gpt",
-            answers: [
-              {
-                name: "convention",
-                type: "choice",
-                choice: probability > 0.5 ? "derive" : "skip",
-                confidence: Math.max(probability, 1 - probability),
-                probabilities: [
-                  { value: "derive", probability },
-                  { value: "skip", probability: 1 - probability }
-                ]
-              }
-            ],
+            answers: [answers[requests - 1]],
             usage: {
               input_tokens: 30,
               input_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 },
@@ -652,22 +789,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           })
         })
       )
-      const candidate = {
-        directory: "traits",
-        trait: { name: "document-types", purpose: "Help readers.", assertion: "Document type aliases." }
-      }
-      yield* TempRepo.write({
-        root,
-        file: "traits.json",
-        content: '{"models":{"decision":"openai/gpt"},"agent":{"command":"node","read":["draft.cjs"]}}'
-      })
-      const encoded = yield* encodeDrafts([candidate])
-      const draft = String.stripMargin(`
-      | const fs = require("node:fs")
-      | fs.writeFileSync("prompt", fs.readFileSync(0), { flag: "wx" })
-      | console.log(JSON.stringify(${encoded}))
-      `)
-      yield* TempRepo.write({ root, file: "draft.cjs", content: draft })
+      yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
       const instructions = yield* Mcp.instructions.pipe(Effect.provide(services))
       const reflect = (insight: string) => client.callTool({ name: "reflect", arguments: { insight } })
       const feedback = "The user asked for JSDoc on type aliases so hover shows domain documentation."
@@ -684,47 +806,80 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         assert.include(guidance, "Do not wait for implementation approval or combine messages")
         assert.include(guidance, "Skip replies that only accept or decline a pending trait proposal")
       }
-      const proposal = yield* reflect(feedback)
-      const result = yield* pipe(proposal.structuredContent, S.decodeUnknownEffect(Mcp.Reflect.Reflect.successSchema))
-      assert.deepEqual<unknown>(result.drafts, [candidate])
-      assert.notProperty(result, "evolution")
-      assert.notProperty(result, "status")
-      assert.include(result.instructions ?? "", "original conversation")
+      const reflection = yield* reflect(feedback)
+      const result = yield* pipe(reflection.structuredContent, S.decodeUnknownEffect(Mcp.Reflect.Reflect.successSchema))
+      assert.deepEqual<unknown>(result.related, [{ trait: "traits/example.md", relation: "refines", probability: 0.7 }])
+      assert.deepEqual<unknown>(result.directories, ["traits"])
+      assert.notProperty(result, "drafts")
+      assert.include(result.instructions ?? "", "minimal, self-contained")
+      assert.include(result.instructions ?? "", "lists that trait in before")
+      assert.include(result.instructions ?? "", "one fenced diff per comparison")
       assert.include(result.instructions ?? "", "proposeTraits")
-      const reviewed = {
-        directory: candidate.directory,
-        trait: { ...candidate.trait, assertion: "Document public type aliases." }
+      assert.strictEqual(requests, 2)
+
+      const change = {
+        after: [
+          {
+            directory: "traits",
+            trait: { name: "document-types", purpose: "Help readers.", assertion: "Document public type aliases." }
+          }
+        ],
+        reason: "Hover shows domain documentation."
       }
-      const response = yield* client.callTool({ name: "proposeTraits", arguments: { traits: [reviewed] } })
-      const { status } = yield* pipe(
-        response.structuredContent,
-        S.decodeUnknownEffect(Mcp.ProposeTraits.ProposeTraits.successSchema)
+      const proposeTraits = (changes: ReadonlyArray<unknown>) =>
+        client
+          .callTool({ name: "proposeTraits", arguments: { changes } })
+          .pipe(
+            Effect.flatMap(({ structuredContent }) =>
+              pipe(structuredContent, S.decodeUnknownEffect(Mcp.ProposeTraits.ProposeTraits.successSchema))
+            )
+          )
+      const inTension = yield* proposeTraits([change])
+      if (inTension.status._tag !== "Reconcile") return assert.fail("Expected a reconciliation")
+      assert.deepEqual<unknown>(
+        Array.map(inTension.status.changes, ({ change, tensions }) => ({
+          change,
+          tensions: Array.map(tensions, ({ second, relation }) => `${second} ${relation}`)
+        })),
+        [{ change, tensions: ["traits/example.md contradiction"] }]
       )
+      assert.include(inTension.instructions, "For a contradiction")
+      assert.strictEqual(requests, 3)
+      const replacing = {
+        before: ["traits/example.md"],
+        after: change.after,
+        reason: "Documentation on hover replaces the old rule."
+      }
+      const { status } = yield* proposeTraits([{ change, alternatives: [replacing] }])
       if (status._tag !== "Review") return assert.fail("Expected a review")
       const [proposed, ...rest] = status.proposals
       if (proposed === undefined) return assert.fail("Expected a proposal")
       assert.lengthOf(rest, 0)
-      const { prompt: asked, evolution } = proposed
-      assert.include(asked.question, reviewed.trait.assertion)
-      assert.notInclude(asked.question, candidate.trait.assertion)
+      const { prompt: asked, adoptions } = proposed
+      assert.include(asked.question, "Proposed: Adopt the trait “document-types”")
       assert.include(asked.question, "Save in: traits/")
-      assert.include(asked.options[0]?.next ?? "", "Call evolve")
-      assert.deepEqual<unknown>(evolution, {
-        after: [reviewed],
-        reason: candidate.trait.purpose
-      })
-      assert.strictEqual(requests, 1)
+      assert.include(asked.question, "In tension with traits/example.md: contradiction (0.90).")
+      assert.include(asked.question, "Option 1: Replace traits/example.md with “document-types”")
+      assert.deepEqual(
+        Array.map(asked.options, ({ label }) => label),
+        ["Option 1", "Keep both", "Skip"]
+      )
+      assert.include(asked.options[1]?.next ?? "", "Keep both")
+      assert.deepEqual<unknown>(adoptions["Option 1"]?.evolution, replacing)
+      assert.strictEqual(requests, 3)
+      const keptBoth = adoptions["Keep both"]
+      if (keptBoth === undefined) return assert.fail("Expected a keep-both adoption")
+      const saved = yield* client.callTool({ name: "evolve", arguments: keptBoth })
+      assert.deepEqual(saved.structuredContent, { before: [], after: ["traits/document-types.md"] })
+      const detection = yield* Trait.traits.pipe(
+        Effect.flatMap((traits) => Tension.detect({ traits })),
+        Effect.provide(TempRepo.layer(root)),
+        Effect.provide(services)
+      )
+      assert.isEmpty(detection.tensions)
+      assert.lengthOf(detection.dismissed, 1)
+      assert.strictEqual(requests, 3)
 
-      const prompt = yield* fs.readFileString(path.join(root, "prompt"))
-      assert.include(prompt, feedback)
-      assert.include(prompt, 'Available directories:\n [\n  "traits"\n]')
-      assert.include(prompt, "minimal, self-contained")
-      assert.include(prompt, "explicit limits")
-      assert.include(prompt, "repository conventions")
-      assert.notInclude(prompt, "project.traits")
-      assert.notInclude(prompt, "std.traits")
-      assert.include(prompt, "one fenced diff per comparison")
-      assert.include(prompt, '"assertion"')
       const uncertain = yield* reflect("Maybe change this?")
       assert.deepEqual(uncertain.structuredContent, {})
       const routine = yield* reflect("The user asked for the status of a pull request.")
@@ -732,11 +887,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       yield* AllowanceStore.set(Money.Unlimited, Money.Usd.make(1)).pipe(Effect.provide(services))
       const exhausted = yield* Effect.flip(reflect(feedback))
       assert.include(exhausted.message, "not found")
-      assert.strictEqual(requests, 3)
+      assert.strictEqual(requests, 5)
       const balance = yield* AllowanceStore.status.pipe(Effect.provide(services))
-      assert.strictEqual(balance.spend.unpricedRequests, 3)
+      assert.strictEqual(balance.spend.unpricedRequests, 5)
       const history = yield* readJournal
-      assert.strictEqual(history.evolutions.size, 0)
+      assert.strictEqual(history.evolutions.size, 1)
     })
   )
 
@@ -775,14 +930,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     })
   )
 
-  it.effect("requires a single evolution argument on the evolve tool", () =>
+  it.effect("requires only the evolution argument on the evolve tool", () =>
     Effect.gen(function* () {
       const { client } = yield* setup()
       const { tools } = yield* client.listTools()
       const { inputSchema } = Option.getOrThrow(Array.findFirst(tools, (tool) => tool.name === "evolve"))
       assert.strictEqual(inputSchema.type, "object")
       assert.deepEqual<unknown>(inputSchema.required, ["evolution"])
-      assert.hasAllKeys(inputSchema.properties, ["evolution"])
+      assert.hasAllKeys(inputSchema.properties, ["evolution", "dismissals"])
     })
   )
 
@@ -1100,15 +1255,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         directory: "style.traits",
         trait: { name: "spacing", path: "**/*.ts", purpose: "Readability." }
       }
-      const reply = yield* encodeDrafts([candidate])
-      const drafts = yield* derive("Use spaces.").pipe(
-        Effect.provide(TempRepo.layer(root)),
-        Effect.provideService(
-          Agent,
-          TestAgent.make(() => Effect.succeed(reply))
-        )
+      const changes = yield* pipe(
+        [{ after: [candidate], reason: candidate.trait.purpose }],
+        S.decodeEffect(S.Array(EvolveInput))
       )
-      const proposal = yield* Mcp.TraitAdoption.propose(drafts).pipe(
+      const proposal = yield* proposals(changes).pipe(
+        Effect.flatMap(Mcp.TraitAdoption.propose),
         Effect.provide(
           formClient(({ message }) => {
             assert.match(message, /Save in: style\.traits\/$/u)
@@ -1122,7 +1274,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         ),
         Effect.provideService(GitRoot, { root, main: undefined })
       )
-      const evolution = proposal.status._tag === "Approved" ? proposal.status.evolutions[0] : undefined
+      const evolution = proposal.status._tag === "Approved" ? proposal.status.adoptions[0]?.evolution : undefined
       if (evolution === undefined) return assert.fail("Expected approval")
       const saved = yield* client.callTool({ name: "evolve", arguments: { evolution } })
       assert.deepEqual(saved.structuredContent, { before: [], after: ["style.traits/spacing.md"] })
@@ -1139,15 +1291,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       yield* TempRepo.write({ root, file: "std.traits/style.md", content: "---\nname: style\npurpose: Style.\n---\n" })
       const folder = path.join(root, "project.traits")
       const candidate = { directory: "project.traits", trait: { name: "accounting", purpose: "Preserve charges." } }
-      const reply = yield* encodeDrafts([candidate])
-      const drafts = yield* derive("Preserve charges.").pipe(
-        Effect.provide(TempRepo.layer(root)),
-        Effect.provideService(
-          Agent,
-          TestAgent.make(() => Effect.succeed(reply))
-        )
+      const changes = yield* pipe(
+        [{ after: [candidate], reason: candidate.trait.purpose }],
+        S.decodeEffect(S.Array(EvolveInput))
       )
-      const proposal = yield* Mcp.TraitAdoption.propose(drafts).pipe(
+      const proposal = yield* proposals(changes).pipe(
+        Effect.flatMap(Mcp.TraitAdoption.propose),
         Effect.provide(
           formClient(({ message }) => {
             assert.match(message, /Save in: project\.traits\/ \(create\)$/u)
@@ -1163,7 +1312,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       )
       const before = yield* fs.exists(folder)
       assert.isFalse(before)
-      const evolution = proposal.status._tag === "Approved" ? proposal.status.evolutions[0] : undefined
+      const evolution = proposal.status._tag === "Approved" ? proposal.status.adoptions[0]?.evolution : undefined
       if (evolution === undefined) return assert.fail("Expected approval")
       const saved = yield* client.callTool({ name: "evolve", arguments: { evolution } })
       assert.deepEqual(saved.structuredContent, { before: [], after: ["project.traits/accounting.md"] })
@@ -1486,6 +1635,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       })
       const session = yield* promptSession
       const automatic = yield* Effect.flip(session.requestFunding)
+      if (automatic._tag !== "AllowanceError") return assert.fail("Expected an allowance error")
       assert.strictEqual(automatic.reason._tag, "Unpriced")
     }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(1)), formClient(() => Effect.die("Unexpected prompt"))]))
   )
@@ -1528,7 +1678,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
 
   it.effect("offers the native missing-price form on explicit resume instead of requesting a top-up", () =>
     Effect.gen(function* () {
-      yield* AllowanceStore.record(DecisionSpend.DecisionSpend.make({ requests: 1, unpricedRequests: 1 }))
+      yield* AllowanceStore.record(Spend.Spend.make({ requests: 1, unpricedRequests: 1 }))
       const session = yield* promptSession
       const client = formClient(({ message }) => {
         assert.include(message, "Clear acknowledges")
@@ -1585,7 +1735,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const changed = yield* answer(stale, "warn")
       assert.isTrue(changed.isError)
       const clear = yield* ask()
-      yield* AllowanceStore.record(DecisionSpend.DecisionSpend.make({ requests: 1, unpricedRequests: 1 })).pipe(
+      yield* AllowanceStore.record(Spend.Spend.make({ requests: 1, unpricedRequests: 1 })).pipe(
         Effect.provide(services)
       )
       const cleared = yield* answer(clear, "clear")
@@ -1722,8 +1872,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           assert.strictEqual(findings.snapshot()?.report.incomplete[0]?.check.reason._tag, "InvalidResponseError")
           const balance = yield* AllowanceStore.status
           assert.strictEqual(balance.limit, limit)
-          if (limit === 1)
-            yield* AllowanceStore.record(DecisionSpend.DecisionSpend.make({ requests: 1, cost: Money.Usd.make(1) }))
+          if (limit === 1) yield* AllowanceStore.record(Spend.Spend.make({ requests: 1, cost: Money.Usd.make(1) }))
         }
       }).pipe(Effect.provide([handlers, client]), Effect.provide(services))
       assert.lengthOf(messages, 2)
@@ -1910,11 +2059,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         },
         S.decodeEffect(CheckResult)
       )
-      const first = (yield* findings.publish(checkResult))?.findings[0]?.verdict
+      const first = (yield* findings.publish(checkResult))?.findings[0]
       assert(first?._tag === "Deviation")
       assert.isFalse(first.dismissible)
       assert.strictEqual(findings.resolve(first.id), "NotDismissible")
-      const second = (yield* findings.publish(checkResult))?.findings[0]?.verdict
+      const second = (yield* findings.publish(checkResult))?.findings[0]
       assert(second?._tag === "Deviation")
       assert.strictEqual(second.id, first.id + 1)
       assert.isUndefined(findings.resolve(first.id))
@@ -2002,7 +2151,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual<unknown>(snapshot.files, [{ path: "a.ts", digest }])
       assert.deepEqual<unknown>(snapshot.excluded, [{ path: "a.ts", trait: "traits/filtered.md", by: "content" }])
       assert.deepEqual(
-        Array.map(snapshot.report.findings, (item) => item.verdict._tag),
+        Array.map(snapshot.report.findings, (item) => item._tag),
         ["Conforming", "NotApplicable"]
       )
       assert.deepEqual<unknown>(snapshot.report.findings[0]?.scores.probabilities, probabilities)
@@ -2143,18 +2292,22 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       yield* runCheck()
       const inspect = () =>
         client.callTool({ name: "inspect", arguments: { path: "a.ts" } }).pipe(
-          Effect.flatMap((result) => pipe(result.structuredContent, S.decodeUnknownEffect(Mcp.Inspect.InspectResult))),
-          Effect.map((result) => result.snapshot?.report.findings[0]?.verdict)
+          Effect.flatMap((result) =>
+            pipe(
+              result.structuredContent,
+              S.decodeUnknownEffect(Mcp.Inspect.InspectResult, { onExcessProperty: "error" })
+            )
+          ),
+          Effect.map((result) => result.snapshot?.report.findings[0])
         )
       const deviation = yield* inspect()
       const fixture = Reason.make("Encoded fixture")
-      assert.deepEqual(
-        deviation,
-        Report.Verdict.cases.Deviation.make({ id: Report.FindingId.make(3), dismissible: true })
-      )
+      assert.include(deviation, { _tag: "Deviation", id: Report.FindingId.make(3), dismissible: true })
       const accepted = yield* dismiss(3)
       const dismissed = yield* inspect()
-      assert.deepEqual(dismissed, Report.Verdict.cases.Dismissed.make({ reason: fixture }))
+      assert.include(dismissed, { _tag: "Dismissed", reason: fixture })
+      assert.notProperty(dismissed, "id")
+      assert.notProperty(dismissed, "dismissible")
       assert.deepEqual(accepted.structuredContent, { accepted: [3], rejected: [] })
       const duplicate = yield* dismiss(3)
       assert.deepEqual(duplicate.structuredContent, {
@@ -2174,7 +2327,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           trait: "traits/example.md",
           scores: TestScores.make(1, 0.1),
           threshold: [0.45, 0.55],
-          verdict: Report.Verdict.cases.Dismissed.make({ reason: fixture })
+          _tag: "Dismissed",
+          reason: fixture
         }
       ])
       assert.isEmpty(detail.report!.files)

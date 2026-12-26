@@ -1,22 +1,16 @@
-import { Record, type Result, Schema as S } from "effect"
+import type { Result } from "effect"
 import { type AiError, Decision } from "effect/ai"
 
-import type { DecisionSpendError } from "../../Decision/DecisionSpendError.ts"
-import { Probability } from "../../schema/index.ts"
+import { conformanceCriteria } from "../../Assessment/index.ts"
+import type { DecisionSpendError } from "../../Decision/index.ts"
 import { TraitCriteria } from "../../Trait/index.ts"
 import type { PreparedTrait } from "../PreparedTrait.ts"
 
 /** Pack-local indices keep provider question IDs short regardless of trait path length. */
 export const key = (source: number, trait: number) => `s${source}_t${trait}` as const
 
-const criteria = {
-  conforming: "The subject is present in the target excerpt and it meets the assertion.",
-  deviation: "The target excerpt deviates from the assertion.",
-  "not-applicable": "The target excerpt contains no subject governed by the trait."
-}
-
 /** Asks whether one target excerpt abides by the trait. Only the fields the model judges by are sent. */
-export type ConformanceDecision = Decision.Classify<keyof typeof criteria>
+export type ConformanceDecision = Decision.Classify<keyof typeof conformanceCriteria>
 export type ConformanceAnswer = Decision.Answer<ConformanceDecision>
 export type ConformanceOutcome = Result.Result<
   ConformanceAnswer,
@@ -33,11 +27,5 @@ export const make = ({ resolved, enrichment }: PreparedTrait, id: number): Confo
       ...(enrichment === undefined ? {} : { enrichment }),
       trait: TraitCriteria.make(resolved.content)
     },
-    criteria
+    criteria: conformanceCriteria
   })
-
-/** Preserve the model's probability for each conformance label. */
-export type ConformanceProbabilities = ConformanceAnswer["probabilities"]
-export const ConformanceProbabilities = S.Struct(
-  Record.map(criteria, () => Probability)
-) satisfies S.Schema<ConformanceProbabilities>

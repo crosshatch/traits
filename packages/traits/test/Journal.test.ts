@@ -11,7 +11,7 @@ import {
   Lineage,
   RecordedEvolution
 } from "../Evolution/index.ts"
-import { GitRoot } from "../Git/GitRoot.ts"
+import { GitRoot } from "../Git/index.ts"
 import * as Input from "../Input/index.ts"
 import { Reason } from "../schema/index.ts"
 import * as JsonString from "../util/JsonString.ts"

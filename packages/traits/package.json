@@ -34,12 +34,12 @@
     "access": "public"
   },
   "scripts": {
-    "benchmark": "node test/startup.ts",
-    "schema": "node test/writeSchema.ts"
+    "benchmark": "node test/startup.ts"
   },
   "dependencies": {
     "@effect/ai-cloudflare": "catalog:",
     "@effect/ai-openai": "catalog:",
+    "@effect/ai-openai-compat": "catalog:",
     "@effect/ai-openrouter": "catalog:",
     "@effect/platform-node": "catalog:",
     "@effect/sql-sqlite-node": "catalog:",

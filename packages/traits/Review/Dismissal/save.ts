@@ -2,10 +2,11 @@ import { eq } from "drizzle-orm"
 import { Effect, pipe } from "effect"
 
 import * as Assessment from "../../Assessment/index.ts"
+import { SegmentRow } from "../../Assessment/index.ts"
 import * as Database from "../../Database/index.ts"
+import type { ModelReference } from "../../Provider/index.ts"
 import type { Threshold } from "../../schema/index.ts"
-import { SegmentRow, T } from "../../Tables/index.ts"
-import type { DecisionModel } from "../../TraitsConfig/index.ts"
+import { T } from "../../Tables/index.ts"
 import type { DismissalProposal } from "./DismissalProposal.ts"
 
 /** Apply proposals in order so only the first dismissal of each segment succeeds. */
@@ -14,7 +15,7 @@ export const save = Effect.fn("Review.saveDismissals")(function* ({
   threshold,
   proposals
 }: {
-  readonly model: DecisionModel
+  readonly model: ModelReference
   readonly threshold: Threshold.Threshold
   readonly proposals: ReadonlyArray<DismissalProposal>
 }) {

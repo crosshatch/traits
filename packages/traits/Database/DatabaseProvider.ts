@@ -1,6 +1,6 @@
 import { Context, type FileSystem, type Layer, type Path } from "effect"
 
-import type { GitRoot } from "../Git/GitRoot.ts"
+import type { GitRoot } from "../Git/index.ts"
 import type { Database } from "./Database.ts"
 import type { DatabaseError } from "./DatabaseError.ts"
 

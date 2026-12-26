@@ -1,7 +1,7 @@
 import { Array, Effect, Exit, FileSystem, Option, Path, pipe, Schema as S, String } from "effect"
 import { ChildProcess } from "effect/process"
 
-import { GitRoot } from "../Git/GitRoot.ts"
+import { GitRoot } from "../Git/index.ts"
 import * as Input from "../Input/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
 import { atLeastOne, GitCommitHash, Reason, WorkspacePath } from "../schema/index.ts"
@@ -88,10 +88,9 @@ export const evolve = Effect.fn("Evolution.evolve")(
         if (directory === undefined) {
           if (first === undefined)
             return yield* EvolutionError.make({ reason: EvolutionErrorReason.cases.MissingDirectory.make({ name }) })
-          const suffix = String.endsWith(first, ".trait.md") ? ".trait.md" : ".md"
-          file = existing?.path ?? String.replace(first, /[^/]+$/u, name + suffix)
+          file = existing?.path ?? Trait.TraitLocation.sibling({ of: first, name })
         } else if (directory === ".") {
-          file = `${name}.trait.md`
+          file = Trait.TraitLocation.file({ directory, name })
         } else {
           if (!Trait.TraitLocation.accepts({ directory, existingDirectories }))
             return yield* EvolutionError.make({
@@ -115,7 +114,7 @@ export const evolve = Effect.fn("Evolution.evolve")(
                 reason: EvolutionErrorReason.cases.IrregularDirectory.make({ directory })
               })
           }
-          file = `${directory}/${name}${Trait.TraitLocation.isTraitDirectory(directory) ? ".md" : ".trait.md"}`
+          file = Trait.TraitLocation.file({ directory, name })
         }
         if (destinations.has(file))
           return yield* EvolutionError.make({

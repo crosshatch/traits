@@ -8,11 +8,11 @@ import {
   AllowanceErrorReason,
   AllowanceStore,
   AllowanceWindow,
-  DecisionSpend,
+  Spend,
   watchChanges
 } from "../Allowance/index.ts"
 import { Database } from "../Database/index.ts"
-import { GitRoot } from "../Git/GitRoot.ts"
+import { GitRoot } from "../Git/index.ts"
 import { LocalDatabase } from "../Local/index.ts"
 import { TokenCount, Money } from "../schema/index.ts"
 import { T } from "../Tables/index.ts"
@@ -20,7 +20,7 @@ import * as TraitsSession from "../TraitsSession.ts"
 import * as TempAllowance from "./TempAllowance.ts"
 
 const used = (cost: Money.Usd, inputTokens = TokenCount.make(1)) =>
-  DecisionSpend.DecisionSpend.make({
+  Spend.Spend.make({
     requests: 1,
     tokens: { input: inputTokens },
     cost
@@ -80,7 +80,7 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
     Effect.gen(function* () {
       const weekly = yield* AllowanceStore.status
       const session = yield* AllowanceStore.sessionSpend
-      const empty = DecisionSpend.DecisionSpend.make({})
+      const empty = Spend.Spend.make({})
       assert.deepEqual(weekly.spend, empty)
       assert.deepEqual(session, empty)
     }).pipe(Effect.provide(store))
@@ -89,10 +89,10 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
   it.effect("decodes weekly and session totals at nanodollar precision", () =>
     Effect.gen(function* () {
       yield* AllowanceStore.record(used(Money.Usd.make(0.000000001)))
-      yield* AllowanceStore.record(DecisionSpend.DecisionSpend.make({ requests: 1, unpricedRequests: 1 }))
+      yield* AllowanceStore.record(Spend.Spend.make({ requests: 1, unpricedRequests: 1 }))
       const weekly = yield* AllowanceStore.status
       const session = yield* AllowanceStore.sessionSpend
-      const expected = DecisionSpend.DecisionSpend.make({
+      const expected = Spend.Spend.make({
         requests: 2,
         tokens: { input: TokenCount.make(1) },
         cost: Money.Usd.make(0.000000001),
@@ -222,12 +222,9 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
       const theirs = yield* AllowanceStore.sessionSpend.pipe(
         Effect.provideService(TraitsSession.TraitsSession, { id: "other", inherited: false })
       )
-      const expected = yield* DecisionSpend.add(
-        used(Money.Usd.make(0)),
-        used(Money.Usd.make(0.002), TokenCount.make(500))
-      )
+      const expected = yield* Spend.add(used(Money.Usd.make(0)), used(Money.Usd.make(0.002), TokenCount.make(500)))
       assert.deepEqual(mine, expected)
-      assert.deepEqual(theirs, DecisionSpend.DecisionSpend.make({}))
+      assert.deepEqual(theirs, Spend.Spend.make({}))
     }).pipe(Effect.provide(store))
   )
 

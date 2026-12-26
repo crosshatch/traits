@@ -1,0 +1,62 @@
+import { Array, Effect, Predicate, String } from "effect"
+
+import type { ResolvedFile } from "../../Input/index.ts"
+import type { Trait } from "../../Trait/index.ts"
+import * as Embeddings from "./Embeddings.ts"
+import * as Vector from "./Vector.ts"
+
+const relatedLimit = 10
+
+/** What a trait is embedded by as a whole: its name as words, what it is about, what it asserts and why. */
+export const embeddingText = ({ name, subject, assertion, purpose }: Trait) =>
+  Array.join(
+    Array.filter([String.replaceAll(name, "-", " "), subject, assertion, purpose], Predicate.isNotUndefined),
+    "\n"
+  )
+
+/** One trait as a search finds it: by all it says and, when it has one, by its subject alone. */
+export interface TraitIndexEntry {
+  readonly trait: ResolvedFile<Trait>
+  readonly whole: Vector.Vector
+  readonly subject: Vector.Vector | undefined
+}
+
+/**
+ * The traits a search can find, each with its embeddings. It holds the traits as they were when it was made and no
+ * others, so one made from the current traits never finds a trait since changed or removed.
+ */
+export interface TraitIndex {
+  readonly entries: ReadonlyArray<TraitIndexEntry>
+}
+
+/** Embeds the traits not embedded before and gives the index of them all. */
+export const make = Effect.fn("TraitIndex.make")(function* (traits: ReadonlyArray<ResolvedFile<Trait>>) {
+  const subjects = Array.flatMap(traits, ({ content }, position) =>
+    content.subject === undefined ? [] : [{ position, text: content.subject }]
+  )
+  const vectors = yield* Embeddings.embed([
+    ...Array.map(traits, ({ content }) => embeddingText(content)),
+    ...Array.map(subjects, ({ text }) => text)
+  ])
+  const subjectOf = new Map(
+    Array.map(subjects, ({ position }, offset) => [position, vectors[traits.length + offset]!] as const)
+  )
+  return {
+    entries: Array.map(traits, (trait, position) => ({
+      trait,
+      whole: vectors[position]!,
+      subject: subjectOf.get(position)
+    }))
+  } satisfies TraitIndex
+})
+
+/** The indexed traits nearest some text, nearest first: the ones it may repeat, refine or contradict. */
+export const nearest = Effect.fn("TraitIndex.nearest")(function* (index: TraitIndex, text: string) {
+  if (index.entries.length === 0) return []
+  const [query] = yield* Embeddings.embed([text])
+  if (query === undefined) return []
+  return Array.map(
+    Vector.nearest({ query, candidates: index.entries, vector: ({ whole }) => whole, limit: relatedLimit }),
+    ({ item }) => item.trait
+  )
+})

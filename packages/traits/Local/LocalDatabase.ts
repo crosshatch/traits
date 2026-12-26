@@ -1,15 +1,14 @@
 import { SqliteClient } from "@effect/sql-sqlite-node"
 import { lte } from "drizzle-orm"
 import * as SqliteDrizzle from "drizzle-orm/effect-sqlite-node"
-import { Array, Clock, Effect, FileSystem, Layer, Path, Schema as S, String } from "effect"
+import { Array, Clock, Effect, FileSystem, Layer, Path, Schema as S, Semaphore } from "effect"
 import { Reactivity } from "effect/reactivity"
 import { SqlSchema } from "effect/sql"
 
 import { AllowanceWindow } from "../Allowance/index.ts"
 import * as Database from "../Database/index.ts"
-import { GitRoot } from "../Git/GitRoot.ts"
+import { GitRoot } from "../Git/index.ts"
 import { relations, T } from "../Tables/index.ts"
-import { schema } from "./schema.ts"
 
 const stat = Effect.fnUntraced(function* (file: string) {
   const fs = yield* FileSystem.FileSystem
@@ -49,15 +48,15 @@ const definitions = SqlSchema.findAll({
     )
 })
 
-// SQLite strips trailing semicolons when storing CREATE statements.
-const expected = new Set(Array.map(schema, (statement) => String.replace(statement, /;\s*$/u, "")))
-const current = (actual: ReadonlyArray<string>) =>
-  actual.length === expected.size && Array.every(actual, (statement) => expected.has(statement))
+const opening = Semaphore.makeUnsafe(1)
 
 /** The Drizzle database over the supplied client, with the current schema. */
 const database = Effect.gen(function* () {
   const client = yield* SqliteClient.SqliteClient
   const db = yield* SqliteDrizzle.makeWithDefaults({ relations })
+  const { generateDrizzleJson, generateMigration, pushSchema } = yield* Effect.promise(
+    () => import("drizzle-kit/payload/sqlite")
+  )
   // Check under the write lock so concurrent CLI and MCP launches initialize an empty store only once.
   yield* Effect.gen(function* () {
     const actual = yield* definitions().pipe(
@@ -66,8 +65,43 @@ const database = Effect.gen(function* () {
         SchemaError: Database.invalidData
       })
     )
+    const services = yield* Effect.context()
+    const runPromise = Effect.runPromiseWith(services)
+    const push = (signal: AbortSignal) =>
+      pushSchema(T, {
+        query: <Row>(query: string, params?: Array<unknown>) =>
+          client.unsafe(query, params).pipe(
+            Effect.map((rows) => Array.fromIterable(rows) as Array<Row>),
+            (effect) => runPromise(effect, { signal })
+          ),
+        run: (query) => client.unsafe(query).pipe(Effect.asVoid, (effect) => runPromise(effect, { signal })),
+        batch: (statements) =>
+          Effect.forEach(statements, (query) => client.unsafe(query), { discard: true, concurrency: 1 }).pipe(
+            (effect) => runPromise(effect, { signal })
+          )
+      })
+    const drift = Effect.fnUntraced(function* (plan: Database.DatabaseSchemaPlan) {
+      const empty = yield* Effect.promise(() => generateDrizzleJson({}))
+      const current = yield* Effect.promise(() => generateDrizzleJson(T))
+      const expected = yield* Effect.promise(() => generateMigration(empty, current))
+      return yield* Database.DatabaseError.make({
+        reason: Database.DatabaseErrorReason.cases.SchemaDrift.make({
+          path: client.config.filename,
+          actual,
+          expected,
+          plan
+        })
+      })
+    })
+    const statements = yield* Effect.tryPromise({
+      try: (signal) => push(signal).then((schema) => schema.sqlStatements),
+      catch: (cause) =>
+        S.is(Database.DatabaseErrorReason.cases.Query.fields.cause)(cause)
+          ? cause
+          : Database.DatabaseSchemaPlan.cases.Underivable.make({ cause })
+    }).pipe(Effect.catchTags({ Underivable: drift }))
     if (Array.isReadonlyArrayEmpty(actual)) {
-      for (const statement of schema)
+      for (const statement of statements)
         yield* client.unsafe(statement).pipe(
           Effect.mapError((cause) =>
             Database.DatabaseError.make({
@@ -75,47 +109,11 @@ const database = Effect.gen(function* () {
             })
           )
         )
-    } else if (!current(actual)) {
-      // Older stores may use equivalent SQL. Only ask Drizzle for a migration plan on a mismatch.
-      const { pushSchema } = yield* Effect.promise(() => import("drizzle-kit/payload/sqlite"))
-      const services = yield* Effect.context()
-      const runPromise = Effect.runPromiseWith(services)
-      const push = (signal: AbortSignal) =>
-        pushSchema(T, {
-          query: <Row>(query: string, params?: Array<unknown>) =>
-            client.unsafe(query, params).pipe(
-              Effect.map((rows) => Array.fromIterable(rows) as Array<Row>),
-              (effect) => runPromise(effect, { signal })
-            ),
-          run: (query) => client.unsafe(query).pipe(Effect.asVoid, (effect) => runPromise(effect, { signal })),
-          batch: (statements) =>
-            Effect.forEach(statements, (query) => client.unsafe(query), { discard: true, concurrency: 1 }).pipe(
-              (effect) => runPromise(effect, { signal })
-            )
-        })
-      const drift = Effect.fnUntraced(function* (plan: Database.DatabaseSchemaPlan) {
-        return yield* Database.DatabaseError.make({
-          reason: Database.DatabaseErrorReason.cases.SchemaDrift.make({
-            path: client.config.filename,
-            actual,
-            expected: schema,
-            plan
-          })
-        })
-      })
-      const statements = yield* Effect.tryPromise({
-        try: (signal) => push(signal).then((schema) => schema.sqlStatements),
-        catch: (cause) =>
-          S.is(Database.DatabaseErrorReason.cases.Query.fields.cause)(cause)
-            ? cause
-            : Database.DatabaseSchemaPlan.cases.Underivable.make({ cause })
-      }).pipe(Effect.catchTags({ Underivable: drift }))
-      if (Array.isArrayNonEmpty(statements))
-        return yield* drift(Database.DatabaseSchemaPlan.cases.Statements.make({ statements }))
-    }
+    } else if (Array.isArrayNonEmpty(statements))
+      return yield* drift(Database.DatabaseSchemaPlan.cases.Statements.make({ statements }))
     const now = yield* Clock.currentTimeMillis
     yield* db.delete(T.usage).where(lte(T.usage.created, now - AllowanceWindow))
-  }).pipe(client.withTransaction)
+  }).pipe(client.withTransaction, opening.withPermits(1))
   return db
 }).pipe(Database.attempt, Layer.effect(Database.Database))
 

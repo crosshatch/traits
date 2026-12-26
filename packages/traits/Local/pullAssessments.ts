@@ -1,7 +1,7 @@
 import { Array, Effect, FileSystem, Option, Order, pipe, String } from "effect"
 import { ChildProcess } from "effect/process"
 
-import { GitRoot } from "../Git/GitRoot.ts"
+import { GitRoot } from "../Git/index.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
 import { copyAssessments } from "./copyAssessments.ts"
 

@@ -1,8 +1,8 @@
 import { Schema as S } from "effect"
 
-import { ConformanceProbabilities } from "../Check/Conformance/ConformanceDecision.ts"
-import { Verdict } from "../Report/Verdict.ts"
 import { Threshold, PositionRange, Probability, Reason } from "../schema/index.ts"
+import { ConformanceProbabilities } from "./ConformanceProbabilities.ts"
+import { Verdict } from "./Verdict.ts"
 
 export type SegmentScores = typeof SegmentScores.Type
 export const SegmentScores = S.Struct({
@@ -52,7 +52,7 @@ export const verdict = (
   if (assertion === "uncertain") return Verdict.cases.Uncertain.make({ reason: "conformance" })
   if (assertion === "below") {
     if (dismissed !== undefined) return Verdict.cases.Dismissed.make({ reason: dismissed })
-    return { _tag: "Deviation" } as const
+    return Verdict.cases.Deviation.make({})
   }
   return Verdict.cases.Conforming.make({})
 }

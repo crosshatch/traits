@@ -1,10 +1,9 @@
-import { Effect, Layer } from "effect"
+import { Effect } from "effect"
 import { DecisionModel as AiDecisionModel } from "effect/ai"
 
-import * as DecisionModel from "../DecisionModel.ts"
+import { DecisionModel } from "../Decision/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
-import { PreflightError } from "./PreflightError.ts"
-import { PreflightIssue } from "./PreflightIssue.ts"
+import { requireCredentials } from "./credentials.ts"
 
 /** The configured decision model, failing with the issue that names the credentials it lacks. */
 export const model = Effect.gen(function* () {
@@ -12,13 +11,6 @@ export const model = Effect.gen(function* () {
   const path = yield* TraitsConfig.path
   const { decision } = config.models
   return DecisionModel.layer(decision).pipe(
-    Layer.catchTag("CredentialsError", ({ variables }) =>
-      Layer.effect(
-        AiDecisionModel.DecisionModel,
-        PreflightError.make({
-          issues: [PreflightIssue.cases.CredentialsMissing.make({ path, provider: decision.provider, variables })]
-        })
-      )
-    )
+    requireCredentials(AiDecisionModel.DecisionModel, { path, role: "decision", provider: decision.provider })
   )
 }).pipe(Effect.withSpan("Preflight.model"))
