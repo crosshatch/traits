@@ -3,7 +3,10 @@ import { Effect, Schema as S, String } from "effect"
 import { Atom } from "effect/reactivity"
 
 /** The browser refused clipboard access, such as without a user gesture or permission; the button reports that copying is unavailable. */
-class ClipboardWriteError extends S.TaggedError<ClipboardWriteError>()("ClipboardWriteError", { cause: S.Defect() }) {}
+class ClipboardWriteError extends S.TaggedError<ClipboardWriteError, { readonly brand: unique symbol }>()(
+  "ClipboardWriteError",
+  { cause: S.Defect() }
+) {}
 
 const statusAtom = Atom.family((_compact: boolean) => Atom.make("Paste into your coding agent"))
 const copyAtom = Atom.family((compact: boolean) =>

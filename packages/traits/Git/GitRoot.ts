@@ -17,7 +17,7 @@ export class GitRoot extends Context.Service<
 >()("traits/Git/GitRoot") {}
 
 /** The starting directory is not inside a Git repository or worktree, so there is no root to find. */
-export class GitRootError extends S.TaggedError<GitRootError>()("GitRootError", {
+export class GitRootError extends S.TaggedError<GitRootError, { readonly brand: unique symbol }>()("GitRootError", {
   start: S.String.annotateKey({ description: "The directory the search for a Git root started from." })
 }) {
   override get message() {
@@ -28,7 +28,10 @@ export class GitRootError extends S.TaggedError<GitRootError>()("GitRootError", 
   }
 }
 
-export class InvalidWorktreeListError extends S.TaggedError<InvalidWorktreeListError>()("InvalidWorktreeListError", {
+export class InvalidWorktreeListError extends S.TaggedError<
+  InvalidWorktreeListError,
+  { readonly brand: unique symbol }
+>()("InvalidWorktreeListError", {
   root: S.String
 }) {
   override get message() {

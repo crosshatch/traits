@@ -22,9 +22,12 @@ export const EvolutionErrorReason = S.TaggedUnion({
 })
 
 /** A set of trait files could not be replaced as asked. */
-export class EvolutionError extends S.TaggedError<EvolutionError>()("EvolutionError", {
-  reason: EvolutionErrorReason
-}) {
+export class EvolutionError extends S.TaggedError<EvolutionError, { readonly brand: unique symbol }>()(
+  "EvolutionError",
+  {
+    reason: EvolutionErrorReason
+  }
+) {
   override get message() {
     return EvolutionErrorReason.match(this.reason, {
       OverlappingProposals: ({ path }) =>

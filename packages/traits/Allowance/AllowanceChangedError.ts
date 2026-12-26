@@ -1,7 +1,10 @@
 import { Runtime, Schema as S } from "effect"
 import { CliError } from "effect/cli"
 
-export class AllowanceChangedError extends S.TaggedError<AllowanceChangedError>()("AllowanceChangedError", {}) {
+export class AllowanceChangedError extends S.TaggedError<AllowanceChangedError, { readonly brand: unique symbol }>()(
+  "AllowanceChangedError",
+  {}
+) {
   override readonly [Runtime.errorExitCode] = 3
 
   override get message() {

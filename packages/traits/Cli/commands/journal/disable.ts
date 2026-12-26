@@ -6,10 +6,10 @@ import { GitRoot } from "../../../Git/index.ts"
 import * as CliUtil from "../../CliUtil.ts"
 import * as Display from "../../Display.ts"
 
-export class DisableRequiresConfirmationError extends S.TaggedError<DisableRequiresConfirmationError>()(
-  "DisableRequiresConfirmationError",
-  {}
-) {
+export class DisableRequiresConfirmationError extends S.TaggedError<
+  DisableRequiresConfirmationError,
+  { readonly brand: unique symbol }
+>()("DisableRequiresConfirmationError", {}) {
   override readonly [CliError.userMessage] = `Turning the journal off deletes ${Journal.filename}. Pass --yes to confirm when there is no prompt to answer.`
   override readonly [Runtime.errorExitCode] = 3
 }

@@ -1,3 +1,4 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- The fake GitHub API is a real HTTP server.
 import { createServer, type Server } from "node:http"
 import { fileURLToPath } from "node:url"
 
@@ -30,6 +31,7 @@ const serve = (status: number, artifacts: ReadonlyArray<unknown>) =>
           url.searchParams.get("name") === "traits-decisions-default" &&
           request.headers.authorization === "Bearer secret"
         response.writeHead(matches ? status : 404, { "content-type": "application/json" })
+        // oxlint-disable-next-line effecttsgo/global-json -- The fake GitHub API responds from a Node request handler.
         response.end(JSON.stringify({ artifacts }))
       })
       server.listen(0, "127.0.0.1", () => resume(Effect.succeed(server)))

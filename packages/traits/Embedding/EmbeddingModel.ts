@@ -3,26 +3,23 @@ import { EmbeddingModel } from "effect/ai"
 
 import { DeferredClient, type ModelReference, ProviderClient, type ProviderLayers } from "../Provider/index.ts"
 
-const compatible = Effect.fnUntraced(function* (
-  client: (typeof ProviderClient)[ProviderClient.CompatibleClientName],
-  model: string
-) {
-  const loadClient = yield* client
-  return Effect.gen(function* () {
-    const { OpenAiEmbeddingModel } = yield* Effect.promise(() => import("@effect/ai-openai-compat"))
-    const clientLayer = yield* loadClient
-    return OpenAiEmbeddingModel.layer({ model }).pipe(Layer.provide(clientLayer))
-  })
+const compatible = Effect.fnUntraced(function* (client: ProviderClient.CompatibleClient, model: string) {
+  const clientLayer = yield* client
+  return Effect.promise(() => import("@effect/ai-openai-compat")).pipe(
+    Effect.map(({ OpenAiEmbeddingModel }) => OpenAiEmbeddingModel.layer({ model })),
+    Layer.unwrap,
+    Layer.provide(clientLayer)
+  )
 })
 
 const layers = {
   openai: Effect.fn("EmbeddingModel.openai")(function* (model: string) {
     const client = yield* ProviderClient.openai
-    return Effect.gen(function* () {
-      const { OpenAiEmbeddingModel } = yield* Effect.promise(() => import("@effect/ai-openai"))
-      const clientLayer = yield* client
-      return OpenAiEmbeddingModel.layer({ model }).pipe(Layer.provide(clientLayer))
-    })
+    return Effect.promise(() => import("@effect/ai-openai")).pipe(
+      Effect.map(({ OpenAiEmbeddingModel }) => OpenAiEmbeddingModel.layer({ model })),
+      Layer.unwrap,
+      Layer.provide(client)
+    )
   }),
   openrouter: Effect.fn("EmbeddingModel.openrouter")(function* (model: string) {
     return yield* compatible(ProviderClient.openrouterCompatible, model)
@@ -37,8 +34,8 @@ export const layer = ({ provider, model }: ModelReference) =>
   Layer.effect(
     EmbeddingModel.EmbeddingModel,
     Effect.gen(function* () {
-      const load = yield* layers[provider](model)
-      const client = yield* DeferredClient.make(EmbeddingModel.EmbeddingModel, load)
+      const modelLayer = yield* layers[provider](model)
+      const client = yield* DeferredClient.make(EmbeddingModel.EmbeddingModel, modelLayer)
       return yield* EmbeddingModel.make({
         embedMany: ({ inputs }) =>
           Effect.flatMap(client, (model) => model.embedMany(inputs)).pipe(

@@ -21,27 +21,36 @@ import { printSpend } from "./printSpend.ts"
 import { printSummary } from "./printSummary.ts"
 
 /** The report has already been printed. This carries the exit code for a run that found suspicions. */
-export class SuspicionsFoundError extends S.TaggedError<SuspicionsFoundError>()("SuspicionsFoundError", {}) {
+export class SuspicionsFoundError extends S.TaggedError<SuspicionsFoundError, { readonly brand: unique symbol }>()(
+  "SuspicionsFoundError",
+  {}
+) {
   override readonly [CliError.userMessage] = "Suspicions were found."
   override readonly [Runtime.errorExitCode] = 1
 }
 
 /** The report has already been printed. This carries the exit code for a run that left contradicting traits unchecked. */
-export class ContradictionsFoundError extends S.TaggedError<ContradictionsFoundError>()(
-  "ContradictionsFoundError",
-  {}
-) {
+export class ContradictionsFoundError extends S.TaggedError<
+  ContradictionsFoundError,
+  { readonly brand: unique symbol }
+>()("ContradictionsFoundError", {}) {
   override readonly [CliError.userMessage] =
     "Traits contradict each other and were not checked. Run traits tensions to see them."
   override readonly [Runtime.errorExitCode] = 1
 }
 
-export class ReviewWithFixError extends S.TaggedError<ReviewWithFixError>()("ReviewWithFixError", {}) {
+export class ReviewWithFixError extends S.TaggedError<ReviewWithFixError, { readonly brand: unique symbol }>()(
+  "ReviewWithFixError",
+  {}
+) {
   override readonly [CliError.userMessage] = "--review cannot be combined with --fix-violations or --fix-uncertain."
   override readonly [Runtime.errorExitCode] = 3
 }
 
-export class LoopRequiresFixError extends S.TaggedError<LoopRequiresFixError>()("LoopRequiresFixError", {}) {
+export class LoopRequiresFixError extends S.TaggedError<LoopRequiresFixError, { readonly brand: unique symbol }>()(
+  "LoopRequiresFixError",
+  {}
+) {
   override readonly [CliError.userMessage] = "--loop requires --fix-violations or --fix-uncertain."
   override readonly [Runtime.errorExitCode] = 3
 }
@@ -150,14 +159,14 @@ const run = Effect.fnUntraced(
         )
       }
       if (remaining.incompleteComparisons !== undefined)
-        return yield* new IncompleteCheckError({
-          reason: IncompleteCheckErrorReason.IncompleteComparisons({
+        return yield* IncompleteCheckError.make({
+          reason: IncompleteCheckErrorReason.cases.IncompleteComparisons.make({
             count: remaining.incompleteComparisons.unanswered
           })
         })
       if (Report.hasIncomplete(remaining))
-        return yield* new IncompleteCheckError({
-          reason: IncompleteCheckErrorReason.IncompleteChecks({ count: remaining.incomplete.length })
+        return yield* IncompleteCheckError.make({
+          reason: IncompleteCheckErrorReason.cases.IncompleteChecks.make({ count: remaining.incomplete.length })
         })
       if (Report.hasSuspicions(remaining)) return yield* SuspicionsFoundError.make({})
       if (remaining.contradictions !== undefined) return yield* ContradictionsFoundError.make({})

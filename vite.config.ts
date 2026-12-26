@@ -31,6 +31,7 @@ export default defineConfig({
       { name: "custom", specifier: "./oxlints/oxlints.ts" }
     ],
     options: { typeAware: true, typeCheck: true },
+    overrides: [{ files: ["oxlints/**"], rules: { "effecttsgo/node-builtin-import": "off" } }],
     plugins: ["eslint", "typescript", "unicorn", "import", "oxc", "promise", "vitest", "effecttsgo"],
     categories: {
       correctness: "error",
@@ -208,17 +209,8 @@ export default defineConfig({
         },
         (_, name) => [name, "error"] as const
       ),
-      "effecttsgo/effect-succeed-with-void": "off",
       "effecttsgo/experimental-api-usage": "off",
-      "effecttsgo/layer-merge-all-with-dependencies": "off",
-      "effecttsgo/lazy-effect": "off",
       "effecttsgo/missing-pipeable-signature": "off",
-      "effecttsgo/node-builtin-import": "off",
-      "effecttsgo/prefer-schema-tagged-error": "off",
-      "effecttsgo/global-json": "off",
-      "effecttsgo/global-json-in-effect": "off",
-      "effecttsgo/return-effect-in-gen": "off",
-      "effecttsgo/schema-class-missing-brand": "off",
       "effecttsgo/strict-effect-provide": "off",
       "effecttsgo/unstable-api-usage": "off",
       "typescript/consistent-type-imports": ["error", { fixStyle: "inline-type-imports", prefer: "type-imports" }],

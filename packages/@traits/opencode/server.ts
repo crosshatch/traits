@@ -12,9 +12,12 @@ export interface TraitsReport {
 }
 
 /** A trait the model broke; the reason is shown to it so it can correct course. */
-export class TraitSuspicionError extends S.TaggedError<TraitSuspicionError>()("TraitSuspicionError", {
-  reason: S.String
-}) {
+export class TraitSuspicionError extends S.TaggedError<TraitSuspicionError, { readonly brand: unique symbol }>()(
+  "TraitSuspicionError",
+  {
+    reason: S.String
+  }
+) {
   override get message() {
     return this.reason
   }
@@ -80,6 +83,7 @@ export const withNotes = (result: Tool.Result, notes: ReadonlyArray<string>): To
       (items) => items
     ),
     Match.orElse(() =>
+      // oxlint-disable-next-line effecttsgo/global-json -- Tool results are built synchronously for the opencode hook.
       output === undefined ? [] : [text(typeof output === "string" ? output : JSON.stringify(output))]
     )
   )

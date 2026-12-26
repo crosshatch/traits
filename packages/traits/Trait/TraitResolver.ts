@@ -40,10 +40,13 @@ export const TraitFiles = Trait.pipe(Input.ResolvedFile, S.Array).check(
   )
 )
 
-export class TraitResolutionError extends S.TaggedError<TraitResolutionError>()("TraitResolutionError", {
-  path: S.String,
-  cause: S.Defect()
-}) {
+export class TraitResolutionError extends S.TaggedError<TraitResolutionError, { readonly brand: unique symbol }>()(
+  "TraitResolutionError",
+  {
+    path: S.String,
+    cause: S.Defect()
+  }
+) {
   override get message() {
     return `The trait at ${this.path} could not be resolved.`
   }

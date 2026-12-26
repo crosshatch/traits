@@ -200,6 +200,7 @@ export const evolve = Effect.fn("Evolution.evolve")(
       after: Array.map(replacements, ({ file, content }) => ({ path: file, content })),
       reason
     }
+    // oxlint-disable-next-line effecttsgo/return-effect-in-gen -- The journal append is flattened inside the uninterruptible region.
     return Journal.append(change).pipe(Effect.as({ before, after: Array.map(replacements, ({ file }) => file) }))
   },
   (prepare) => Effect.uninterruptibleMask((restore) => restore(prepare).pipe(Effect.flatten, Effect.scoped)),

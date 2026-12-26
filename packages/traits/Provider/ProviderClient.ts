@@ -1,6 +1,8 @@
-import { Effect } from "effect"
+import type { OpenAiClient } from "@effect/ai-openai-compat"
+import { Effect, Layer } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
 
+import type { CredentialsError } from "./Credentials.ts"
 import * as Endpoint from "./Endpoint.ts"
 
 const compatible = (options: {
@@ -8,39 +10,42 @@ const compatible = (options: {
   readonly apiUrl: string
   readonly transformClient?: ((client: HttpClient.HttpClient) => HttpClient.HttpClient) | undefined
 }) =>
-  Effect.map(
-    Effect.promise(() => import("@effect/ai-openai-compat")),
-    ({ OpenAiClient }) => OpenAiClient.layer(options)
+  Effect.promise(() => import("@effect/ai-openai-compat")).pipe(
+    Effect.map(({ OpenAiClient }) => OpenAiClient.layer(options)),
+    Layer.unwrap
   )
 
 /**
- * Each provider's client layer in two steps: yielding one reads the credentials, failing with the ones that are missing,
- * and gives an effect that imports the provider's package and builds the layer. A run answered from what is saved never
- * takes the second step, so the package is never loaded.
+ * Each provider's client layer: yielding one reads the credentials, failing with the ones that are missing, and gives a
+ * layer that imports the provider's package when it is built. A run answered from what is saved never builds it, so the
+ * package is never loaded.
  */
 export const openai = Effect.map(Endpoint.openai, (options) =>
-  Effect.map(
-    Effect.promise(() => import("@effect/ai-openai")),
-    ({ OpenAiClient }) => OpenAiClient.layer(options)
+  Effect.promise(() => import("@effect/ai-openai")).pipe(
+    Effect.map(({ OpenAiClient }) => OpenAiClient.layer(options)),
+    Layer.unwrap
   )
 )
 
 export const openrouter = Effect.map(Endpoint.openrouter, ({ apiKey }) =>
-  Effect.map(
-    Effect.promise(() => import("@effect/ai-openrouter")),
-    ({ OpenRouterClient }) => OpenRouterClient.layer({ apiKey })
+  Effect.promise(() => import("@effect/ai-openrouter")).pipe(
+    Effect.map(({ OpenRouterClient }) => OpenRouterClient.layer({ apiKey })),
+    Layer.unwrap
   )
 )
 
 export const cloudflare = Effect.map(Endpoint.cloudflare, ({ apiKey, accountId, gatewayId }) =>
-  Effect.map(
-    Effect.promise(() => import("@effect/ai-cloudflare")),
-    ({ CloudflareClient }) => CloudflareClient.layer({ apiKey, accountId, gatewayId })
+  Effect.promise(() => import("@effect/ai-cloudflare")).pipe(
+    Effect.map(({ CloudflareClient }) => CloudflareClient.layer({ apiKey, accountId, gatewayId })),
+    Layer.unwrap
   )
 )
 
-/** The names of the client layers that reach a provider through its OpenAI-compatible API. */
-export type CompatibleClientName = "openrouterCompatible" | "cloudflareCompatible"
+/** A provider's client layer through its OpenAI-compatible API, given once the provider's credentials are read. */
+export type CompatibleClient = Effect.Effect<
+  Layer.Layer<OpenAiClient.OpenAiClient, never, HttpClient.HttpClient>,
+  CredentialsError
+>
 
 /** OpenRouter through its OpenAI-compatible API, for what its own client does not offer. */
 export const openrouterCompatible = Effect.map(Endpoint.openrouter, compatible)

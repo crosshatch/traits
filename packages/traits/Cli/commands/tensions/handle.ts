@@ -14,12 +14,18 @@ import { printSpend } from "../check/printSpend.ts"
 import type { Args } from "./tensions.ts"
 
 /** The tensions have already been printed. This carries the exit code for a run that found some. */
-export class TensionsFoundError extends S.TaggedError<TensionsFoundError>()("TensionsFoundError", {}) {
+export class TensionsFoundError extends S.TaggedError<TensionsFoundError, { readonly brand: unique symbol }>()(
+  "TensionsFoundError",
+  {}
+) {
   override readonly [CliError.userMessage] = "Tensions were found."
   override readonly [Runtime.errorExitCode] = 1
 }
 
-export class IncompleteComparisonError extends S.TaggedError<IncompleteComparisonError>()("IncompleteComparisonError", {
+export class IncompleteComparisonError extends S.TaggedError<
+  IncompleteComparisonError,
+  { readonly brand: unique symbol }
+>()("IncompleteComparisonError", {
   unanswered: S.Int
 }) {
   override readonly [Runtime.errorExitCode] = 2

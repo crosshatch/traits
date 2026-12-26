@@ -9,7 +9,10 @@ export const ExtractionErrorReason = S.TaggedUnion({
   AmbiguousEvidence: {}
 })
 
-export class DismissalExtractionError extends S.TaggedError<DismissalExtractionError>()("DismissalExtractionError", {
+export class DismissalExtractionError extends S.TaggedError<
+  DismissalExtractionError,
+  { readonly brand: unique symbol }
+>()("DismissalExtractionError", {
   reason: ExtractionErrorReason
 }) {
   override readonly [Runtime.errorExitCode] = 2

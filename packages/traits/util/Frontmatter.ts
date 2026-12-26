@@ -4,7 +4,10 @@ import * as Yaml from "yaml"
 
 import { Column, type Input, Line } from "../schema/index.ts"
 
-export class MissingFrontmatterError extends S.TaggedError<MissingFrontmatterError>()("MissingFrontmatterError", {
+export class MissingFrontmatterError extends S.TaggedError<
+  MissingFrontmatterError,
+  { readonly brand: unique symbol }
+>()("MissingFrontmatterError", {
   path: S.String
 }) {
   override get message() {
@@ -12,21 +15,24 @@ export class MissingFrontmatterError extends S.TaggedError<MissingFrontmatterErr
   }
 }
 
-export class UnterminatedFrontmatterError extends S.TaggedError<UnterminatedFrontmatterError>()(
-  "UnterminatedFrontmatterError",
-  { path: S.String }
-) {
+export class UnterminatedFrontmatterError extends S.TaggedError<
+  UnterminatedFrontmatterError,
+  { readonly brand: unique symbol }
+>()("UnterminatedFrontmatterError", { path: S.String }) {
   override get message() {
     return "Frontmatter is missing its closing delimiter"
   }
 }
 
-export class InvalidYamlError extends S.TaggedError<InvalidYamlError>()("InvalidYamlError", {
-  path: S.String,
-  line: Line.pipe(S.optional),
-  column: Column.pipe(S.optional),
-  cause: S.Defect()
-}) {
+export class InvalidYamlError extends S.TaggedError<InvalidYamlError, { readonly brand: unique symbol }>()(
+  "InvalidYamlError",
+  {
+    path: S.String,
+    line: Line.pipe(S.optional),
+    column: Column.pipe(S.optional),
+    cause: S.Defect()
+  }
+) {
   override get message() {
     const column = this.column === undefined ? "" : `, column ${this.column}`
     const where = this.line === undefined ? "" : ` at line ${this.line}${column}`

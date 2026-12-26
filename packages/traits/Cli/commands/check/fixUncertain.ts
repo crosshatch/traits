@@ -18,8 +18,8 @@ export const fixUncertain = Effect.fn("Cli.Check.fixUncertain")(function* (repor
     Progress.withAgentProgress,
     Effect.catchTags({
       TimeoutError: (cause) =>
-        new IncompleteCheckError({
-          reason: IncompleteCheckErrorReason.AgentTimeout({ cause, activity: "Refine" })
+        IncompleteCheckError.make({
+          reason: IncompleteCheckErrorReason.cases.AgentTimeout.make({ cause, activity: "Refine" })
         })
     })
   )

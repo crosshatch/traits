@@ -12,9 +12,12 @@ export const AllowanceErrorReason = S.TaggedUnion({
   PromptFailed: { cause: McpSchema.ElicitationDeclined }
 })
 
-export class AllowanceError extends S.TaggedError<AllowanceError>()("AllowanceError", {
-  reason: AllowanceErrorReason
-}) {
+export class AllowanceError extends S.TaggedError<AllowanceError, { readonly brand: unique symbol }>()(
+  "AllowanceError",
+  {
+    reason: AllowanceErrorReason
+  }
+) {
   override get [Runtime.errorExitCode]() {
     return this.reason._tag === "Exhausted" ? 2 : 3
   }

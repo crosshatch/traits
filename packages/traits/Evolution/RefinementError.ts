@@ -10,9 +10,12 @@ export const RefinementErrorReason = S.TaggedUnion({
   UnexpectedRefinement: { trait: WorkspacePath }
 })
 
-export class RefinementError extends S.TaggedError<RefinementError>()("RefinementError", {
-  reason: RefinementErrorReason
-}) {
+export class RefinementError extends S.TaggedError<RefinementError, { readonly brand: unique symbol }>()(
+  "RefinementError",
+  {
+    reason: RefinementErrorReason
+  }
+) {
   override readonly [Runtime.errorExitCode] = 2
 
   override get message() {

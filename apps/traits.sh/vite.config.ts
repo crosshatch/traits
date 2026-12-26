@@ -1,4 +1,5 @@
 /* oxlint-disable effecttsgo/async-function */
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Vite plugins run outside Effect.
 import { readFile } from "node:fs/promises"
 
 import { pipe, String } from "effect"

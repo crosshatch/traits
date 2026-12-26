@@ -15,9 +15,12 @@ export const TensionResolutionErrorReason = S.TaggedUnion({
   }
 })
 
-export class TensionResolutionError extends S.TaggedError<TensionResolutionError>()("TensionResolutionError", {
-  reason: TensionResolutionErrorReason
-}) {
+export class TensionResolutionError extends S.TaggedError<TensionResolutionError, { readonly brand: unique symbol }>()(
+  "TensionResolutionError",
+  {
+    reason: TensionResolutionErrorReason
+  }
+) {
   override readonly [Runtime.errorExitCode] = 2
 
   override get message() {

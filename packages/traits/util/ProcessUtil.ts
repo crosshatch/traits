@@ -15,7 +15,9 @@ import { type ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { ProcessExit } from "../schema/index.ts"
 
-export class ProcessError extends S.TaggedError<ProcessError>()("ProcessError", { exit: ProcessExit }) {
+export class ProcessError extends S.TaggedError<ProcessError, { readonly brand: unique symbol }>()("ProcessError", {
+  exit: ProcessExit
+}) {
   override get message() {
     const { executable, args, exitCode, stderr } = this.exit
     const command = Array.join([executable, ...args], " ")

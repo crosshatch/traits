@@ -18,7 +18,7 @@ const problem = Match.type<AiError.AiErrorReason>().pipe(
 )
 
 /** A model's provider turns every request away until the user fixes something only they can. The message says what, for an agent to pass on. */
-export class ProviderError extends S.TaggedError<ProviderError>()("ProviderError", {
+export class ProviderError extends S.TaggedError<ProviderError, { readonly brand: unique symbol }>()("ProviderError", {
   role: ModelRole,
   model: ModelReference,
   cause: S.Defect(),

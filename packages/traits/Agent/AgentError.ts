@@ -11,7 +11,9 @@ export const AgentErrorReason = S.TaggedUnion({
   EmptyReply: {}
 })
 
-export class AgentError extends S.TaggedError<AgentError>()("AgentError", { reason: AgentErrorReason }) {
+export class AgentError extends S.TaggedError<AgentError, { readonly brand: unique symbol }>()("AgentError", {
+  reason: AgentErrorReason
+}) {
   override readonly [Runtime.errorExitCode] = 2
 
   override get message() {

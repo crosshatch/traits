@@ -23,7 +23,7 @@ export const DatabaseErrorReason = S.TaggedUnion({
   Query: { cause: S.Union([SqlError, EffectDrizzleQueryError]) }
 })
 
-export class DatabaseError extends S.TaggedError<DatabaseError>()("DatabaseError", {
+export class DatabaseError extends S.TaggedError<DatabaseError, { readonly brand: unique symbol }>()("DatabaseError", {
   reason: DatabaseErrorReason
 }) {
   override readonly [Runtime.errorExitCode] = 3

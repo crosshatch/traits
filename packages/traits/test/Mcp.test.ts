@@ -1864,6 +1864,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       let prompts = 0
       const client = formClient((request) => {
         prompts++
+        // oxlint-disable-next-line effecttsgo/global-json -- A synchronous assertion inside the elicitation handler.
         assert.include(JSON.stringify("requestedSchema" in request && request.requestedSchema), "-1")
         return Effect.succeed(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "-1" } }))
       })
@@ -2174,7 +2175,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     const digest = yield* pipe("export {}", Digest.fromJson(S.String))
     const database = Effect.provide(pipe(services, Context.pick(Database)))
     const saved = TestDatabase.assessments.pipe(
-      Effect.map((rows) => JSON.stringify(rows)),
+      Effect.flatMap(S.encodeUnknownEffect(S.fromJsonString(S.Unknown))),
       database
     )
     const runCheck = client.callTool({ name: "check", arguments: {} })

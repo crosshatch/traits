@@ -19,7 +19,7 @@ export const codegen = Command.make("codegen").pipe(
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const dest = path.resolve("packages/traits/traits.schema.json")
-      const jsonSchema = JsonSchema.make(TraitsConfig, "Traits configuration")
+      const jsonSchema = yield* JsonSchema.make(TraitsConfig, "Traits configuration")
       const formatted = yield* Effect.promise(() => format(dest, jsonSchema, config.fmt))
       if (Array.isReadonlyArrayNonEmpty(formatted.errors)) {
         return yield* CliError.UserError.make({ cause: `Failed to format "${dest}"` })

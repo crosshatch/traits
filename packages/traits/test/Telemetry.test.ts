@@ -12,7 +12,9 @@ import { Dismissal } from "../Review/index.ts"
 import * as Telemetry from "../Telemetry/index.ts"
 import * as TraitsEnv from "../TraitsEnv.ts"
 
-class RejectedError extends S.TaggedError<RejectedError>()("RejectedError", { message: S.String }) {}
+class RejectedError extends S.TaggedError<RejectedError, { readonly brand: unique symbol }>()("RejectedError", {
+  message: S.String
+}) {}
 
 const services = Layer.mergeAll(
   NodeServices.layer,

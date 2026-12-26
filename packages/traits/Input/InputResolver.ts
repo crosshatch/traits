@@ -6,10 +6,13 @@ import { GlobPatterns, Input, WorkspacePath } from "../schema/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import * as WorkspaceFiles from "../WorkspaceFiles.ts"
 
-export class InputResolutionError extends S.TaggedError<InputResolutionError>()("InputResolutionError", {
-  path: WorkspacePath,
-  cause: S.Defect()
-}) {
+export class InputResolutionError extends S.TaggedError<InputResolutionError, { readonly brand: unique symbol }>()(
+  "InputResolutionError",
+  {
+    path: WorkspacePath,
+    cause: S.Defect()
+  }
+) {
   override get message() {
     return `The file ${this.path} could not be resolved.`
   }

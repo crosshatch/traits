@@ -18,10 +18,13 @@ export const JournalIntegrityErrorReason = S.TaggedUnion({
   }
 })
 
-export class JournalIntegrityError extends S.TaggedError<JournalIntegrityError>()("JournalIntegrityError", {
-  /** The integrity check that failed and the values involved. */
-  reason: JournalIntegrityErrorReason
-}) {
+export class JournalIntegrityError extends S.TaggedError<JournalIntegrityError, { readonly brand: unique symbol }>()(
+  "JournalIntegrityError",
+  {
+    /** The integrity check that failed and the values involved. */
+    reason: JournalIntegrityErrorReason
+  }
+) {
   override get message() {
     return JournalIntegrityErrorReason.match(this.reason, {
       IncompleteEntry: () => "The last traits.journal entry is missing its final blank line.",

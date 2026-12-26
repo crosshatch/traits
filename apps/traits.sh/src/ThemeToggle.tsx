@@ -3,7 +3,10 @@ import { Array, Effect, Schema as S } from "effect"
 import { Atom } from "effect/reactivity"
 
 /** The browser refused to store the chosen theme, such as in a private window; the toggle still applies for this page. */
-class ThemeStorageError extends S.TaggedError<ThemeStorageError>()("ThemeStorageError", { cause: S.Defect() }) {}
+class ThemeStorageError extends S.TaggedError<ThemeStorageError, { readonly brand: unique symbol }>()(
+  "ThemeStorageError",
+  { cause: S.Defect() }
+) {}
 
 const toggleAtom = Atom.fn(
   Effect.fn("ThemeToggle.toggle")(function* () {

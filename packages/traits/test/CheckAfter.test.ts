@@ -569,7 +569,7 @@ describe("check --review", () => {
         assert.isTrue(Array.some(messages, String.includes("Fixed: 0.")))
       }
       const stored = yield* TestDatabase.assessments.pipe(
-        Effect.map((value) => JSON.stringify(value)),
+        Effect.flatMap(S.encodeUnknownEffect(S.fromJsonString(S.Unknown))),
         Effect.provide(saved)
       )
       const dismissed = editedContent === "bad" && expected === 0
@@ -889,8 +889,8 @@ describe("check --review", () => {
       [1, "1 check could not be completed."],
       [2, "2 checks could not be completed."]
     ] as const) {
-      const error = new IncompleteCheckError({
-        reason: IncompleteCheckErrorReason.IncompleteChecks({ count })
+      const error = IncompleteCheckError.make({
+        reason: IncompleteCheckErrorReason.cases.IncompleteChecks.make({ count })
       })
       assert.strictEqual(CliError.getUserMessage(error), message)
       assert.strictEqual(Runtime.getErrorExitCode(error), 2)

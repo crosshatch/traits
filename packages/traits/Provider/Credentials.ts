@@ -3,9 +3,12 @@ import { Array, Config, Effect, Record, Schema as S } from "effect"
 import type { ModelProvider } from "./ModelProvider.ts"
 
 /** The environment lacks variables that the provider's credentials are read from. */
-export class CredentialsError extends S.TaggedError<CredentialsError>()("CredentialsError", {
-  variables: S.Array(S.String).annotateKey({ description: "The variables that are unset or empty." })
-}) {
+export class CredentialsError extends S.TaggedError<CredentialsError, { readonly brand: unique symbol }>()(
+  "CredentialsError",
+  {
+    variables: S.Array(S.String).annotateKey({ description: "The variables that are unset or empty." })
+  }
+) {
   override get message() {
     return `These environment variables are not set: ${Array.join(this.variables, ", ")}.`
   }

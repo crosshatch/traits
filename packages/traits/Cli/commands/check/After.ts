@@ -42,8 +42,11 @@ export const run = Effect.fn("Cli.Check.after")(function* ({
     Progress.withAgentProgress,
     Effect.catchTags({
       TimeoutError: (cause) =>
-        new IncompleteCheckError({
-          reason: IncompleteCheckErrorReason.AgentTimeout({ cause, activity: mode === "fix" ? "Fix" : "Review" })
+        IncompleteCheckError.make({
+          reason: IncompleteCheckErrorReason.cases.AgentTimeout.make({
+            cause,
+            activity: mode === "fix" ? "Fix" : "Review"
+          })
         })
     })
   )
@@ -52,7 +55,9 @@ export const run = Effect.fn("Cli.Check.after")(function* ({
   const extraction = yield* Review.Dismissal.fromReply(byId, reply).pipe(
     Effect.catchTags({
       AiError: (cause) =>
-        new IncompleteCheckError({ reason: IncompleteCheckErrorReason.DismissalExtractionFailed({ cause }) })
+        IncompleteCheckError.make({
+          reason: IncompleteCheckErrorReason.cases.DismissalExtractionFailed.make({ cause })
+        })
     }),
     Effect.result
   )
