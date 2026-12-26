@@ -29,12 +29,13 @@ export const CheckReply = S.Struct({
   report: S.Struct({
     files: Report.ReviewInput.fields.files,
     guidance: Report.Report.fields.guidance,
+    contradictions: Report.Report.fields.contradictions,
     uncertain: S.Record(WorkspacePath, Report.Uncertain).check(S.isMinProperties(1)).pipe(S.optionalKey),
     findings: S.NonEmptyArray(Report.Finding.Finding).pipe(S.optionalKey)
   })
     .annotateKey({
       description:
-        "The deviations, with the guidance of each trait they deviate from, unfinished checks and uncertain subject or assertion scores. Verbose reports also include every assessed segment in findings. Findings and uncertain segments carry probabilities in scores.applicability and scores.conformance."
+        "The deviations, with the guidance of each trait they deviate from, unfinished checks, contradicting traits and uncertain subject or assertion scores. Verbose reports also include every assessed segment in findings. Findings and uncertain segments carry probabilities in scores.applicability and scores.conformance."
     })
     .pipe(S.optionalKey)
 })
@@ -57,7 +58,8 @@ export const Check = Tool.make("check", {
   description: String.stripMargin(`
   | Call this tool whenever a project file or directory changes, or a command runs that may have changed one, including your own fixes. If unsure whether anything changed, call it. Investigate every newly reported deviation, including metatrait findings in existing traits. A deviation says that something within its location deviates from the trait, or something in the file when it has no location. Verify each against all of that source and its trait. Fix confirmed deviations with minimal behavior-preserving edits. Use evolve for authorized trait changes and preserve scope and exceptions. Never weaken a trait to silence a finding.
   | Checks files against traits, the project's conventions. Results are cached per file except for traits with preludes, which gather fresh evidence on each check. Set verbose to true for all assessed segments and trait guidance. Use inspect to query the latest successful check without rerunning it. The first check that needs a prelude or a model request asks the user for a weekly USD allowance shared across worktrees. When more work needs funding, the user is asked to top it off. If they decline either prompt, unfunded checks are incomplete and paid tools are hidden across worktrees until explicitly resumed. Tell the user they can ask to resume Traits. If prompt is returned, follow its instructions and submit the explicit answer via setAllowance.
-  | Returns { report }, with report omitted by default when there are no deviations, incomplete checks or uncertain matches. In verbose mode each entry in report.findings includes scores and a verdict whose _tag identifies the outcome. Dismissed findings already pass. It lists each file's deviations and incomplete checks, plus guidance for each trait they deviate from.
+  | Returns { report }, with report omitted by default when there are no deviations, incomplete checks, contradictions or uncertain matches. In verbose mode each entry in report.findings includes scores and a verdict whose _tag identifies the outcome. Dismissed findings already pass. It lists each file's deviations and incomplete checks, plus guidance for each trait they deviate from.
+  | report.contradictions lists pairs of traits that contradict each other, so no file can satisfy both. Those traits are not checked until the contradiction is resolved, and guidance includes both traits of each pair. Do not edit source for them. Resolve each contradiction first: propose revising, merging or narrowing the traits with proposeTraits, or keep both if the user says they do not conflict. Then check again.
   | Trait references and keys in guidance and uncertain are workspace-relative trait file paths. report.uncertain groups uncertain scores by trait. Each group lists every uncertain segment in the order checked in its segments array. Check the source against the subject for reason "applicability" or the assertion for "conformance". If the wording is ambiguous, propose a trait revision with concrete examples. Never fix source or dismiss based on these matches alone.
   | Conformance is the probability that the assertion holds given that the subject applies. Deviations fall below the lower cutoff. Incomplete checks are informational: never edit on their basis. The next call retries incomplete checks. For RateLimitError, wait retryAfterSeconds when provided. If the provider rejected the input or schema, address the cause before retrying. If any remain when you report your work, tell the user which and why.
   | Before rechecking, call dismiss once for all verified false positives with dismissible set to true. A dismissal passes the finding's whole location, or the whole file when it has none, so first confirm that nothing there deviates from the trait. Give each ID and concrete evidence. Check for rejections. IDs expire on acceptance or the next successful check.
@@ -115,6 +117,7 @@ export const layer = toolkit.toLayer(
             report: {
               files: review.files,
               guidance,
+              ...(full.contradictions && { contradictions: full.contradictions }),
               ...(uncertain && { uncertain }),
               ...(verbose && Array.isReadonlyArrayNonEmpty(full.findings) && { findings: full.findings })
             }

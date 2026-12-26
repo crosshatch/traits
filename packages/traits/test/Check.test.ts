@@ -53,6 +53,17 @@ import * as TestTrait from "./TestTrait.ts"
 
 const digest = Digest.Digest.make(String.repeat("a", 64))
 
+const distinct = (decisions: Record<string, unknown>) =>
+  Effect.succeed({
+    answers: Record.map(decisions, () => ({
+      _tag: "Classify" as const,
+      label: "distinct",
+      probabilities: { duplicate: 0, contradiction: 0, overlap: 0, distinct: 1 }
+    })),
+    metadata: { openrouter: { cost: 0 } },
+    usage: { inputTokens: 1, outputTokens: 0 }
+  })
+
 /** Validate the way the state and report are decoded, where an unknown key is an error. */
 const accepts = (schema: Parameters<typeof S.decodeUnknownExit>[0]) => {
   const decode = S.decodeUnknownExit(schema, { onExcessProperty: "error" })
@@ -320,6 +331,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
               DecisionModel.DecisionModel,
               DecisionModel.make({
                 decide: ({ decisions }) => {
+                  if (decisions.c0 !== undefined) return distinct(decisions)
                   requests++
                   assert.strictEqual(Record.size(decisions), (requests % 2 === 1 ? 4 : 1) * (generation === 1 ? 2 : 1))
                   assert.deepInclude(decisions.s0_t0?.instructions, { enrichment: `Evidence ${generation}` })
@@ -483,7 +495,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
           Effect.provideService(TraitsConfig.CurrentTraitsConfig, settings),
           Effect.provide([
             DefaultSegmenter.layer,
-            Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({ decide: () => answer }))
+            Layer.effect(
+              DecisionModel.DecisionModel,
+              DecisionModel.make({
+                decide: ({ decisions }) => (decisions.c0 === undefined ? answer : distinct(decisions))
+              })
+            )
           ]),
           Effect.provideService(GitRoot, { root, main: undefined }),
           Effect.provide(state)
@@ -913,6 +930,83 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       }
       assert.deepEqual<unknown>(files["a.ts"]?.traits, unassessed)
       assert.deepEqual<unknown>(files["docs/.hidden.md"]?.traits, unassessed)
+    })
+  )
+
+  it.effect("skips the traits that contradict one another and checks them all when comparison fails", () =>
+    Effect.gen(function* () {
+      const traits = yield* Effect.forEach(
+        [
+          { name: "spread", purpose: "Example", assertion: "Spread shared fields." },
+          { name: "nest", purpose: "Example", assertion: "Nest shared fields." }
+        ],
+        (fields) => pipe(fields, S.decodeEffect(Trait.Trait), Effect.flatMap(TestTrait.resolve)),
+        { concurrency: "unbounded" }
+      )
+      const inputs = yield* pipe([{ path: "a.ts", content: "target" }], S.decodeEffect(S.Array(Input)))
+      const config = yield* pipe(
+        { models: { decision: "openai/example" }, include: ["a.ts"] },
+        S.decodeEffect(TraitsConfig.TraitsConfig)
+      )
+      const root = yield* TempRepo.make({})
+      yield* TestTrait.write({ root, traits: Array.map(traits, ({ content }) => content), inputs })
+      const unavailable = AiError.make({ module: "Test", method: "decide", reason: AiError.UnknownError.make({}) })
+      const run = (relate: boolean) => {
+        const comparison = relate
+          ? Effect.succeed({
+              answers: {
+                c0: {
+                  _tag: "Classify" as const,
+                  label: "contradiction",
+                  probabilities: { duplicate: 0, contradiction: 0.9, overlap: 0, distinct: 0.1 }
+                }
+              },
+              metadata: { openrouter: { cost: 0 } },
+              usage: { inputTokens: 1, outputTokens: 0 }
+            })
+          : unavailable
+        return Check.check.pipe(
+          Effect.provideService(Agent, TestAgent.unexpected),
+          Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
+          Effect.provide([
+            TempAllowance.layer(Money.Usd.make(10)),
+            DefaultSegmenter.layer,
+            Layer.effect(
+              DecisionModel.DecisionModel,
+              DecisionModel.make({
+                decide: ({ decisions }) =>
+                  decisions.c0 === undefined
+                    ? Effect.succeed({
+                        answers: Record.map(decisions, () => ({
+                          _tag: "Classify" as const,
+                          label: "conforming",
+                          probabilities: { conforming: 1, deviation: 0, "not-applicable": 0 }
+                        })),
+                        metadata: { openrouter: { cost: 0 } },
+                        usage: { inputTokens: 1, outputTokens: 0 }
+                      })
+                    : comparison
+              })
+            )
+          ]),
+          Effect.provideService(GitRoot, { root, main: undefined }),
+          Effect.provide(TestDatabase.temporary)
+        )
+      }
+      const failed = yield* run(false)
+      assert.notProperty(failed, "contradictions")
+      assert.strictEqual(failed.files["a.ts"]?.traits["traits/spread.md"]?._tag, "Assessed")
+      const { contradictions, files } = yield* run(true)
+      assert.lengthOf(contradictions ?? [], 1)
+      assert.deepEqual(
+        new Set([contradictions?.[0]?.first, contradictions?.[0]?.second]),
+        new Set(["traits/spread.md", "traits/nest.md"])
+      )
+      assert.strictEqual(contradictions?.[0]?.relation, "contradiction")
+      assert.deepEqual<unknown>(files["a.ts"]?.traits, {
+        "traits/spread.md": Check.TraitResult.cases.Contradicting.make({}),
+        "traits/nest.md": Check.TraitResult.cases.Contradicting.make({})
+      })
     })
   )
 

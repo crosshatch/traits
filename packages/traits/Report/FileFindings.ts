@@ -1,4 +1,4 @@
-import { Array, Record, Schema as S } from "effect"
+import { Array, Schema as S } from "effect"
 
 import { IncompleteAssessmentReason } from "../Assessment/index.ts"
 import { atLeastOne, WorkspacePath } from "../schema/index.ts"
@@ -24,7 +24,7 @@ export const FileFindings = atLeastOne(
   }
 ).annotate({ description: "Everything to act on or know about one file." })
 
-/** The agent needs only open deviations, their guidance and unfinished checks. */
+/** The agent needs only open deviations it can fix, their guidance and unfinished checks. Contradicting traits are not checked, but their guidance is kept. */
 export type ReviewInput = typeof ReviewInput.Type
 export const ReviewInput = S.Struct({
   files: S.Array(FileFindings),
@@ -41,11 +41,17 @@ export const forReview = (report: Report): ReviewInput => {
   for (const { path, check } of report.incomplete) {
     file(path).incomplete.push(check)
   }
+  const guide = (path: WorkspacePath) => {
+    const trait = report.guidance[path]
+    if (trait !== undefined) guidance[path] = trait
+  }
+  for (const { first, second } of report.contradictions ?? []) {
+    guide(first)
+    guide(second)
+  }
   for (const { path, deviation } of deviations(report)) {
     file(path).deviations.push(deviation)
-    if (Record.has(guidance, deviation.trait)) continue
-    const trait = report.guidance[deviation.trait]
-    if (trait !== undefined) guidance[deviation.trait] = trait
+    guide(deviation.trait)
   }
   return {
     files: Array.flatMap(Array.fromIterable(files), ([path, { deviations, incomplete }]): Array<FileFindings> => {

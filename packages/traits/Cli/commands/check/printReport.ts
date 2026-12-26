@@ -12,6 +12,8 @@ export const printReport = Effect.fnUntraced(function* (report: Report.Report | 
   if (report === undefined) return
   const verbose = yield* Verbose
   const display = yield* Display.stdout
+  for (const { first, second, probability } of report.contradictions ?? [])
+    yield* Console.log(`Contradicting traits, not checked (${probability.toFixed(2)})\n  ${first}\n  ${second}\n`)
   const rows: Array<FindingsTable.Row<FindingStatus.FindingStatus>> = []
   for (const { path, trait, location, scores, threshold, verdict } of report.findings) {
     if (verdict._tag === "Uncertain") continue

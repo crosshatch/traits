@@ -3,6 +3,7 @@ import { Array, Record, Schema as S, Struct } from "effect"
 import { type Dismissal, isDismissalValid, type PinnedAssessment } from "../../Assessment/index.ts"
 import { ModelReferenceFromString } from "../../Provider/index.ts"
 import { PositionRange, Threshold, WorkspacePath } from "../../schema/index.ts"
+import { Tension } from "../../Tension/Tension.ts"
 import { TraitFiles } from "../../Trait/index.ts"
 import { FileResult } from "./FileResult.ts"
 import { assessment, isDismissible } from "./TraitResult.ts"
@@ -19,7 +20,9 @@ export type CheckResult = typeof CheckResult.Type
 export const CheckResult = CheckContext.mapFields(
   Struct.assign({
     /** Keyed by workspace-relative input path. */
-    files: S.Record(WorkspacePath, FileResult)
+    files: S.Record(WorkspacePath, FileResult),
+    /** Pairs of traits that contradict each other, so no file can satisfy both. */
+    contradictions: S.NonEmptyArray(Tension).pipe(S.optionalKey)
   })
 ).check(
   S.makeFilter(({ threshold, files, traits }) => {

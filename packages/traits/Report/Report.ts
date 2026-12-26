@@ -9,6 +9,7 @@ import {
 } from "../Assessment/index.ts"
 import * as Check from "../Check/index.ts"
 import { PositionRange, type Reason, WorkspacePath } from "../schema/index.ts"
+import { Tension } from "../Tension/Tension.ts"
 import { type Trait, TraitGuidance } from "../Trait/index.ts"
 import * as Format from "../util/Format.ts"
 import type { FindingId, Deviation } from "./Deviation.ts"
@@ -27,19 +28,24 @@ export const ReportResults = S.Struct({
 export type Report = typeof Report.Type
 export const Report = ReportResults.mapFields(
   Struct.assign({
-    guidance: S.Record(WorkspacePath, TraitGuidance)
+    guidance: S.Record(WorkspacePath, TraitGuidance),
+    /** Pairs of traits that contradict each other. Neither is checked until the pair is resolved. */
+    contradictions: S.NonEmptyArray(Tension).pipe(S.optionalKey)
   })
 ).check(
-  S.makeFilter(({ findings, incomplete }) => findings.length > 0 || incomplete.length > 0, {
-    message: "A report needs at least one finding or unfinished check."
-  })
+  S.makeFilter(
+    ({ findings, incomplete, contradictions }) =>
+      findings.length > 0 || incomplete.length > 0 || contradictions !== undefined,
+    { message: "A report needs at least one finding, unfinished check or contradiction." }
+  )
 )
 
 /** Collect every assessed segment, including passes and saved dismissals. */
 export const make = Effect.fnUntraced(function* ({
   threshold,
   traits,
-  files: results
+  files: results,
+  contradictions
 }: Check.CheckResult): Effect.fn.Return<Report | undefined, never, FindingIdGenerator> {
   const nextId = yield* FindingIdGenerator
   const findings: Array<Finding.Finding> = []
@@ -79,16 +85,21 @@ export const make = Effect.fnUntraced(function* ({
       }
     }
   }
-  if (findings.length === 0 && incomplete.length === 0) return undefined
+  if (findings.length === 0 && incomplete.length === 0 && contradictions === undefined) return undefined
+  const contradicting = new Set(Array.flatMap(contradictions ?? [], ({ first, second }) => [first, second]))
+  for (const { pin, content } of traits) {
+    if (contradicting.has(pin.path)) guidanceByTrait.set(pin.path, content)
+  }
   const guidance = Record.fromIterableWith(guidanceByTrait, ([trait, content]) => [trait, TraitGuidance.make(content)])
-  return { findings, incomplete, guidance }
+  return { findings, incomplete, guidance, ...(contradictions && { contradictions }) }
 })
 
 export const hasUncertain = (report: Report) =>
   Array.some(report.findings, ({ verdict }) => verdict._tag === "Uncertain")
 
 export const needsAttention = (report: Report | undefined): boolean =>
-  report !== undefined && (hasIncomplete(report) || hasDeviations(report) || hasUncertain(report))
+  report !== undefined &&
+  (hasIncomplete(report) || hasDeviations(report) || hasUncertain(report) || report.contradictions !== undefined)
 
 /** The finding supplies the source coordinates. Only the explanation comes from the agent. */
 export const pinDismissal = (
@@ -130,6 +141,7 @@ export const hasUnfundedChecks = (report: Report): boolean =>
 export const hasDeviations = (report: Report): boolean =>
   Array.some(report.findings, ({ verdict }) => verdict._tag === "Deviation")
 
+/** Whether any deviation is from a trait outside every contradiction, so an edit can settle it. */
 export const counts = (report: Report | undefined) => {
   const paths = new Set<WorkspacePath>()
   let deviations = 0

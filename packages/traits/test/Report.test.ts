@@ -169,6 +169,64 @@ describe("reporting", () => {
     })
   )
 
+  it.effect("reports contradicting traits with their guidance whether or not anything deviates", () =>
+    Effect.gen(function* () {
+      const contradicting = { _tag: "Contradicting" } as const
+      const contradiction = {
+        first: "traits/example.md",
+        second: "traits/other.md",
+        relation: "contradiction",
+        probability: 0.9
+      } as const
+      const decode = (third: unknown) =>
+        pipe(
+          {
+            model: "openai/example",
+            threshold: Threshold.standard,
+            traits: [example, other, { pin: { path: "traits/third.md", digest }, content: other.content }],
+            files: {
+              "file.ts": {
+                digest,
+                traits: {
+                  "traits/example.md": contradicting,
+                  "traits/other.md": contradicting,
+                  "traits/third.md": third
+                }
+              }
+            },
+            contradictions: [contradiction]
+          },
+          S.decodeUnknownEffect(Check.CheckResult),
+          Effect.flatMap(Report.make),
+          Effect.provide(Report.FindingIdGenerator.layer)
+        )
+      const guidance = {
+        "traits/example.md": { purpose: "Explain why.", assertion: "Check this.", body: "Details." },
+        "traits/other.md": { purpose: "Other.", assertion: "Check that." }
+      }
+      const passing = yield* decode({
+        _tag: "Assessed",
+        assessment: { segments: [{ scores: TestScores.make(1, 0.9) }] }
+      })
+      assert.isDefined(passing)
+      assert.deepEqual<unknown>(passing.contradictions, [contradiction])
+      assert.isFalse(Report.hasDeviations(passing))
+      assert.isTrue(Report.needsAttention(passing))
+      assert.deepEqual<unknown>(Report.forReview(passing), { files: [], guidance })
+      const deviating = yield* decode({
+        _tag: "Assessed",
+        assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] }
+      })
+      assert.isDefined(deviating)
+      const review = Report.forReview(deviating)
+      assert.deepEqual(
+        Array.map(review.files[0]?.deviations ?? [], ({ trait }) => trait),
+        ["traits/third.md"]
+      )
+      assert.hasAllKeys(review.guidance, ["traits/example.md", "traits/other.md", "traits/third.md"])
+    })
+  )
+
   it.effect("compares replacements, dismissals and unfinished checks separately", () =>
     Effect.gen(function* () {
       const make = S.decodeEffect(Report.Report)

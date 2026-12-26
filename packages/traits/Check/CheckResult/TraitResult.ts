@@ -15,6 +15,8 @@ export const TraitResult = S.TaggedUnion({
   Excluded: { by: ExclusionCause },
   /** Every segment was assessed. */
   Assessed: { assessment: Assessment },
+  /** The trait contradicts another trait, so it is not assessed until the two are reconciled. */
+  Contradicting: {},
   /** The assessment could not finish. Segments assessed before it stopped keep their findings. */
   Incomplete: { reason: IncompleteAssessmentReason.IncompleteAssessmentReason, partial: Assessment.pipe(S.optionalKey) }
 })

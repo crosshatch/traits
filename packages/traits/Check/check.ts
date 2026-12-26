@@ -9,6 +9,8 @@ import * as Segment from "../Segmentation/Segment.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
 import { TelemetryConstants } from "../Telemetry/index.ts"
+import { detect } from "../Tension/detect.ts"
+import type { Tension } from "../Tension/Tension.ts"
 import * as Trait from "../Trait/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import { chunksByWeight } from "../util/chunksByWeight.ts"
@@ -30,6 +32,11 @@ export const check = Effect.gen(function* () {
   const traits = yield* Trait.traits
   const assessable = Array.getSomes(Array.map(traits, AssessableTrait.make))
 
+  const contradictions = yield* detect({ traits }).pipe(
+    Effect.map(({ tensions }) => Array.filter(tensions, ({ relation }) => relation === "contradiction")),
+    Effect.orElseSucceed(() => Array.empty<Tension>())
+  )
+  const contradicting = new Set(Array.flatMap(contradictions, ({ first, second }) => [first, second]))
   const rejection = yield* Ref.make(Option.none<ProviderError>())
   const paths = assessable.length === 0 ? [] : yield* Input.select
   // Unread files all share the same path exclusions.
@@ -64,9 +71,15 @@ export const check = Effect.gen(function* () {
     }> = []
     const target = { model, file }
     const applicable = Array.flatMap(matched, ({ resolved, matchesContent }) => {
-      if (matchesContent(input.content)) return [resolved]
-      traitResults[resolved.pin.path] = TraitResult.TraitResult.cases.Excluded.make({ by: "content" })
-      return []
+      if (!matchesContent(input.content)) {
+        traitResults[resolved.pin.path] = TraitResult.TraitResult.cases.Excluded.make({ by: "content" })
+        return []
+      }
+      if (contradicting.has(resolved.pin.path)) {
+        traitResults[resolved.pin.path] = TraitResult.TraitResult.cases.Contradicting.make({})
+        return []
+      }
+      return [resolved]
     })
     const cached = yield* AssessmentStore.lookup({ target, threshold: config.threshold, traits: applicable })
     for (const resolved of applicable) {
@@ -202,6 +215,7 @@ export const check = Effect.gen(function* () {
     model,
     threshold: config.threshold,
     traits,
-    files: Record.fromEntries(files)
+    files: Record.fromEntries(files),
+    ...(Array.isArrayNonEmpty(contradictions) && { contradictions })
   } satisfies CheckResult
 }).pipe(Effect.withSpan("Check.check"))

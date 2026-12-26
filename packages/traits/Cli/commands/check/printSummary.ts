@@ -10,6 +10,10 @@ export const printSummary = Effect.fnUntraced(function* (
 ) {
   if (report === undefined) return
   const lines: Array<string> = []
+  if (include !== "uncertain" && report.contradictions !== undefined)
+    lines.push(
+      `${Format.pluralize(report.contradictions.length, "contradiction")} between traits; those traits were not checked.`
+    )
   if (include !== "uncertain") {
     const { deviations, files } = Report.counts(report)
     if (deviations > 0)
