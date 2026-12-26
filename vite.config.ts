@@ -68,7 +68,6 @@ export default defineConfig({
             "no-inline-comments",
             "no-magic-numbers",
             "no-negated-condition",
-            "no-nested-ternary",
             "no-param-reassign",
             "no-plusplus",
             "no-shadow",
