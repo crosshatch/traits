@@ -1,4 +1,4 @@
-import { Runtime, Schema as S } from "effect"
+import { Runtime, Schema as S, type SchemaIssue } from "effect"
 import { McpSchema } from "effect/ai"
 import { CliError } from "effect/cli"
 
@@ -8,7 +8,7 @@ export const AllowanceErrorReason = S.TaggedUnion({
   Exhausted: {},
   Paused: {},
   Unpriced: {},
-  TooLarge: {},
+  TooLarge: { cause: S.instanceOf(S.SchemaError) },
   PromptFailed: { cause: McpSchema.ElicitationDeclined }
 })
 
@@ -44,3 +44,6 @@ export class AllowanceError extends S.TaggedError<AllowanceError, { readonly bra
 
 export const promptFailed = (cause: McpSchema.ElicitationDeclined) =>
   AllowanceError.make({ reason: AllowanceErrorReason.cases.PromptFailed.make({ cause }) })
+
+export const tooLarge = (issue: SchemaIssue.Issue) =>
+  AllowanceError.make({ reason: AllowanceErrorReason.cases.TooLarge.make({ cause: new S.SchemaError(issue) }) })

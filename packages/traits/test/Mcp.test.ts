@@ -724,17 +724,16 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         const settled = yield* answer("Option 1")
         if (settled.status._tag !== "Approved") return assert.fail("Expected approval")
         assert.deepEqual<unknown>(settled.status.adoptions, [{ evolution: narrowed, expected }, split])
-        const unknown = yield* pipe(
+        const unreadable = yield* pipe(
           { before: ["traits/missing.md"], reason: "Remove." },
           S.decodeEffect(EvolveInput),
           Effect.flatMap(place),
           Effect.provide(TempRepo.layer(root)),
           Effect.flip
         )
-        assert.deepInclude(unknown, {
-          _tag: "EvolutionError",
-          reason: { _tag: "UnknownTrait", path: "traits/missing.md" }
-        })
+        if (unreadable._tag !== "EvolutionError") return assert.fail(unreadable.message)
+        assert.strictEqual(unreadable.reason._tag, "UnreadableTrait")
+        assert.match(unreadable.message, /^Could not read trait traits\/missing\.md: /u)
         const homeless = yield* pipe(
           { after: [{ trait: { name: "homeless", purpose: "Test" } }], reason: "Add." },
           S.decodeEffect(EvolveInput),

@@ -1,4 +1,4 @@
-import { Array, pipe, Predicate, Record, String } from "effect"
+import { Array, Option, pipe, Predicate, Record, String } from "effect"
 import type { ESTree, Scope, SourceCode, Variable } from "vite-plus/lint/plugins"
 
 /** Resolve an identifier node to its binding by walking lexical scopes upward. */
@@ -276,7 +276,7 @@ const isNode = (value: unknown): value is ESTree.Node =>
   Predicate.hasProperty(value, "type") && Predicate.isString(value.type)
 
 /** Visit every descendant of `node`. Return false from `visit` to skip a node's children. */
-function walk(node: ESTree.Node, visit: (node: ESTree.Node) => boolean): void {
+export function walk(node: ESTree.Node, visit: (node: ESTree.Node) => boolean): void {
   if (!visit(node)) {
     return
   }
@@ -384,7 +384,7 @@ export function resolveInitializer(
 }
 
 /** The generator passed to `Effect.gen(...)`, or null when `node` is not such a call. */
-function genFunction(node: ESTree.Node, names: EffectModuleNames): ESTree.Function | null {
+export function genFunction(node: ESTree.Node, names: EffectModuleNames): ESTree.Function | null {
   if (moduleCallName({ node, names, module: "Effect" }) !== "gen" || node.type !== "CallExpression") {
     return null
   }
@@ -411,4 +411,33 @@ export function makeGenerator(make: ESTree.Expression, names: EffectModuleNames)
     receiver = pipeReceiver(expression)
   }
   return genFunction(expression, names)
+}
+
+/**
+ * The steps that run before `call` when it is an argument of a pipeline: `x.pipe(a, call)`,
+ * `pipe(x, a, call)`, or `Effect.fn("name")(body, a, call)`, including earlier `.pipe(...)` receivers.
+ */
+export function precedingSteps(call: ESTree.Node): readonly ESTree.Node[] {
+  const parent = call.parent
+  if (parent?.type !== "CallExpression") {
+    return []
+  }
+  const index = Option.getOrElse(
+    Array.findFirstIndex(parent.arguments, (argument) => argument === call),
+    () => -1
+  )
+  if (index < 0) {
+    return []
+  }
+  const steps: ESTree.Node[] = []
+  let receiver = pipeReceiver(parent)
+  while (receiver !== null) {
+    steps.push(receiver)
+    if (receiver.type === "CallExpression") {
+      steps.push(...receiver.arguments)
+    }
+    receiver = pipeReceiver(receiver)
+  }
+  steps.push(...parent.arguments.slice(0, index))
+  return steps
 }

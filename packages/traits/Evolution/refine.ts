@@ -28,7 +28,9 @@ export const refine = Effect.fn("Evolution.refine")(function* (groups: Readonly<
   const proposals = yield* pipe(
     reply,
     JsonString.decode(Proposals),
-    Effect.mapError(() => RefinementError.make({ reason: RefinementErrorReason.cases.InvalidRefinements.make({}) }))
+    Effect.mapError((cause) =>
+      RefinementError.make({ reason: RefinementErrorReason.cases.InvalidRefinements.make({ cause }) })
+    )
   )
   const previous = new Map(Array.map(before, (item) => [item.pin.path, item] as const))
   const changes = []

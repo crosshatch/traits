@@ -6,7 +6,7 @@ import { WorkspacePath } from "../schema/index.ts"
 export type RefinementErrorReason = typeof RefinementErrorReason.Type
 export const RefinementErrorReason = S.TaggedUnion({
   TraitDefinitionsChanged: {},
-  InvalidRefinements: {},
+  InvalidRefinements: { cause: S.instanceOf(S.SchemaError) },
   UnexpectedRefinement: { trait: WorkspacePath }
 })
 
@@ -21,7 +21,8 @@ export class RefinementError extends S.TaggedError<RefinementError, { readonly b
   override get message() {
     return RefinementErrorReason.match(this.reason, {
       TraitDefinitionsChanged: () => "Trait definitions changed while preparing refinements. Review the edits.",
-      InvalidRefinements: () => "Expected a JSON array of trait refinements with a reason for each change.",
+      InvalidRefinements: ({ cause }) =>
+        `Expected a JSON array of trait refinements with a reason for each change. ${cause.message}`,
       UnexpectedRefinement: ({ trait }) => `Unexpected refinement for ${trait}. Only clarify uncertain wording once.`
     })
   }

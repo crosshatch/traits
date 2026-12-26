@@ -54,8 +54,12 @@ const layerModel = (requests: Array<Request>, rejects: (questions: ReadonlyArray
         const decoded = yield* pipe(
           request.state,
           S.decodeUnknownEffect(S.Struct({ sources: S.Array(S.Struct({ text: S.String })) })),
-          Effect.mapError(() =>
-            AiError.make({ module: "Test", method: "decide", reason: AiError.InvalidRequestError.make({}) })
+          Effect.mapError((error) =>
+            AiError.make({
+              module: "Test",
+              method: "decide",
+              reason: AiError.InvalidRequestError.make({ description: error.message })
+            })
           )
         )
         const texts = Array.map(decoded.sources, (source) => source.text)

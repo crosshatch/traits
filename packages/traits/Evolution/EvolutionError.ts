@@ -1,6 +1,7 @@
 import { Schema as S } from "effect"
 
 import { WorkspaceDirectory, WorkspacePath } from "../schema/index.ts"
+import * as CauseUtil from "../util/CauseUtil.ts"
 
 export type EvolutionErrorReason = typeof EvolutionErrorReason.Type
 export const EvolutionErrorReason = S.TaggedUnion({
@@ -8,6 +9,7 @@ export const EvolutionErrorReason = S.TaggedUnion({
   OverlappingProposals: { path: WorkspacePath },
   StaleApproval: {},
   UnknownTrait: { path: WorkspacePath },
+  UnreadableTrait: { path: WorkspacePath, cause: S.Defect() },
   IrregularFile: { path: WorkspacePath },
   ChangedBeforeRefinement: { path: WorkspacePath },
   AmbiguousReplacement: { name: S.String },
@@ -35,6 +37,7 @@ export class EvolutionError extends S.TaggedError<EvolutionError, { readonly bra
       StaleApproval: () => "The approved inputs have changed. Review the current files and propose the edit again.",
       DuplicateBefore: () => "Duplicate trait in before.",
       UnknownTrait: ({ path }) => `Unknown trait: ${path}.`,
+      UnreadableTrait: ({ path, cause }) => `Could not read trait ${path}: ${CauseUtil.rootMessage(cause)}`,
       IrregularFile: ({ path }) => `Expected a regular workspace file: ${path}.`,
       ChangedBeforeRefinement: ({ path }) => `Trait changed before refinement: ${path}.`,
       AmbiguousReplacement: ({ name }) => `Specify a directory for ambiguous replacement: ${name}.`,

@@ -8,6 +8,7 @@ import {
   AllowanceErrorReason,
   AllowanceStore,
   Balance,
+  tooLarge,
   UnpricedPolicy,
   unpricedWarning
 } from "../Allowance/index.ts"
@@ -146,9 +147,7 @@ const applyAnswer = Effect.fnUntraced(function* ({
       Effect.catchTags({ AllowanceChangedError: () => Effect.void }),
       Effect.andThen(latestOutcome)
     )
-  const amount = yield* Money.increase(limit, value).pipe(
-    Effect.mapError(() => AllowanceError.make({ reason: AllowanceErrorReason.cases.TooLarge.make({}) }))
-  )
+  const amount = yield* Money.increase(limit, value).pipe(Effect.mapError(tooLarge))
   return yield* AllowanceStore.configure({
     expected: balance,
     unpriced: unpriced ?? balance.unpriced,

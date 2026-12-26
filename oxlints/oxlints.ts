@@ -21,6 +21,7 @@ import { noUnsafeDictionaryType } from "./no_unsafe_dictionary_type.ts"
 import { noWidenThenAssert } from "./no_widen_then_assert.ts"
 import { preferEffectMatch } from "./prefer_effect_match.ts"
 import { preferTaggedErrorHandling } from "./prefer_tagged_error_handling.ts"
+import { requireCauseWhenNarrowing } from "./require_cause_when_narrowing.ts"
 import { requireEffectAllExplicitConcurrency } from "./require_effect_all_explicit_concurrency.ts"
 import { requireOperationSpan } from "./require_operation_span.ts"
 import { requireReadonlyTypeMembers } from "./require_readonly_type_members.ts"
@@ -53,6 +54,7 @@ export default definePlugin({
     "no-widen-then-assert": noWidenThenAssert,
     "prefer-effect-match": preferEffectMatch,
     "prefer-tagged-error-handling": preferTaggedErrorHandling,
+    "require-cause-when-narrowing": requireCauseWhenNarrowing,
     "require-effect-all-explicit-concurrency": requireEffectAllExplicitConcurrency,
     "require-operation-span": requireOperationSpan,
     "require-readonly-type-members": requireReadonlyTypeMembers,

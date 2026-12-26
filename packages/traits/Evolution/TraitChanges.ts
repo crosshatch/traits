@@ -58,7 +58,9 @@ export const place = Effect.fn("Evolution.place")(function* (change: EvolveInput
         Effect.flatMap((source) =>
           Effect.all({ trait: Trait.resolve(source), version: Input.pin(source) }, { concurrency: "unbounded" })
         ),
-        Effect.mapError(() => EvolutionError.make({ reason: EvolutionErrorReason.cases.UnknownTrait.make({ path }) }))
+        Effect.mapError((cause) =>
+          EvolutionError.make({ reason: EvolutionErrorReason.cases.UnreadableTrait.make({ path, cause }) })
+        )
       ),
     { concurrency: 1 }
   )
