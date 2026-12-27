@@ -63,7 +63,7 @@ const decisionModel = (requests: Array<number>) =>
                 probabilities: { duplicate: 0, contradiction: 0, overlap: 0, distinct: 0, [label]: 1 }
               }
             }),
-            metadata: { openrouter: { cost: 1 } },
+            metadata: { cost: 1 },
             usage: { inputTokens: 1, outputTokens: 1 }
           }
         })

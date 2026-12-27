@@ -49,7 +49,7 @@ const decisionModel = Layer.effect(
             ]
           })
         ),
-        metadata: { openrouter: { cost: 0 } },
+        metadata: { cost: 0 },
         usage: { inputTokens: 1, outputTokens: 1 }
       })
   })

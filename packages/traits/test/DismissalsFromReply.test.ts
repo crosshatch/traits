@@ -150,7 +150,7 @@ describe("dismissal extraction", () => {
                 }
               }
             },
-            metadata: { openrouter: { cost: 1 } },
+            metadata: { cost: 1 },
             usage: { inputTokens: 10, outputTokens: 2 }
           })
         }
@@ -193,7 +193,7 @@ describe("dismissal extraction", () => {
                 decide: () =>
                   Effect.succeed({
                     answers: { finding1: answer(1), finding2: answer(probability) },
-                    metadata: { openrouter: { cost: 1 } },
+                    metadata: { cost: 1 },
                     usage: { inputTokens: 10, outputTokens: 2 }
                   })
               })

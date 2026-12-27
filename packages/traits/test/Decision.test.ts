@@ -78,7 +78,7 @@ const layerModel = (requests: Array<Request>, rejects: (questions: ReadonlyArray
               ]
             })
           ),
-          metadata: { openrouter: { cost: 1 } },
+          metadata: { cost: 1 },
           usage: { inputTokens: 10, outputTokens: 3 }
         }
       })
@@ -132,11 +132,11 @@ describe("decision spend", () => {
   it.effect("distinguishes a free request from an unpriced request", () =>
     Effect.gen(function* () {
       const usage = DecisionModel.DecisionUsage.make({ inputTokens: 12, outputTokens: 3 })
-      const free = yield* DecisionSpend.make({ outcomes: {}, usage, metadata: { openrouter: { cost: 0 } } })
+      const free = yield* DecisionSpend.make({ outcomes: {}, usage, metadata: { cost: 0 } })
       const paid = yield* DecisionSpend.make({
         outcomes: {},
         usage,
-        metadata: { openrouter: { cost: 0.003123456 } }
+        metadata: { cost: 0.003123456 }
       })
       assert.strictEqual(paid.cost, 0.003123456)
       assert.strictEqual(paid.unpricedRequests, 0)
@@ -167,7 +167,7 @@ describe("decision spend", () => {
           decide: () =>
             Effect.succeed({
               answers: {},
-              metadata: { openrouter: { cost: 0.25 } },
+              metadata: { cost: 0.25 },
               usage
             })
         })
@@ -365,7 +365,7 @@ describe("decision batching", () => {
               label: "conforming",
               probabilities: { conforming: 1, violating: 0, "not-applicable": 0 }
             })),
-            metadata: { openrouter: { cost: 1 } },
+            metadata: { cost: 1 },
             usage: { inputTokens: 1, outputTokens: 1 }
           }
         })

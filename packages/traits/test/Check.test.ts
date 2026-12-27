@@ -60,7 +60,7 @@ const distinct = (decisions: Record<string, unknown>) =>
       label: "distinct",
       probabilities: { duplicate: 0, contradiction: 0, overlap: 0, distinct: 1 }
     })),
-    metadata: { openrouter: { cost: 0 } },
+    metadata: { cost: 0 },
     usage: { inputTokens: 1, outputTokens: 0 }
   })
 
@@ -350,7 +350,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
                       label: "conforming",
                       probabilities: { conforming: 1, violating: 0, "not-applicable": 0 }
                     })),
-                    metadata: { openrouter: { cost: 1 } },
+                    metadata: { cost: 1 },
                     usage: { inputTokens: 1, outputTokens: 0 }
                   })
                 }
@@ -489,7 +489,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
             probabilities: { conforming: 0.1, violating: 0.9, "not-applicable": 0 }
           }
         },
-        metadata: { openrouter: { cost: 1 } },
+        metadata: { cost: 1 },
         usage: { inputTokens: 1, outputTokens: 0 }
       })
       const runCheck = ({
@@ -749,7 +749,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
                         label: "violating",
                         probabilities: { conforming: 0, violating: 1, "not-applicable": 0 }
                       })),
-                      metadata: { openrouter: { cost: 1 } },
+                      metadata: { cost: 1 },
                       usage: { inputTokens: 1, outputTokens: 0 }
                     })
                   }
@@ -993,7 +993,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
                   probabilities: { duplicate: 0, contradiction: 0.9, overlap: 0, distinct: 0.1 }
                 }
               },
-              metadata: { openrouter: { cost: 0 } },
+              metadata: { cost: 0 },
               usage: { inputTokens: 1, outputTokens: 0 }
             })
           : unavailable
@@ -1014,7 +1014,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
                           label: "conforming",
                           probabilities: { conforming: 1, violating: 0, "not-applicable": 0 }
                         })),
-                        metadata: { openrouter: { cost: 0 } },
+                        metadata: { cost: 0 },
                         usage: { inputTokens: 1, outputTokens: 0 }
                       })
                     : comparison
@@ -1175,7 +1175,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
                         label: "conforming",
                         probabilities: { conforming: 1, violating: 0, "not-applicable": 0 }
                       })),
-                      metadata: { openrouter: { cost: 1 } },
+                      metadata: { cost: 1 },
                       usage: { inputTokens: 1, outputTokens: 0 }
                     })
             })
@@ -1251,7 +1251,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
                           label: "conforming",
                           probabilities: { conforming: 1, violating: 0, "not-applicable": 0 }
                         })),
-                        metadata: { openrouter: { cost: 1 } },
+                        metadata: { cost: 1 },
                         usage: { inputTokens: 1, outputTokens: 0 }
                       })
               })
