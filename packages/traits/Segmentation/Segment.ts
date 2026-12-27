@@ -14,7 +14,12 @@ export const Segment = S.Struct({
     S.makeFilter(
       ({ input, offsets }) =>
         offsets === undefined || (offsets.start < offsets.end && offsets.end <= input.content.length),
-      { message: "A segment range must be nonempty and within the input." }
+      {
+        identifier: "SegmentWithinInput",
+        title: "Segment within input",
+        description: "A segment's offsets are nonempty and lie within its input.",
+        message: "A segment range must be nonempty and within the input."
+      }
     )
   )
 

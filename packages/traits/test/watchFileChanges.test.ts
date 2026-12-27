@@ -16,7 +16,7 @@ describe(watchFileChanges, () => {
         withWatcher((_, options) =>
           Stream.unwrap(
             Effect.gen(function* () {
-              yield* Effect.sleep(10)
+              yield* Effect.sleep("10 millis")
               options?.onReady?.()
               yield* Queue.offer(events, { _tag: "Update", path: "file" })
               return Stream.fromQueue(events)

@@ -18,25 +18,43 @@ export function resolveIdentifier(
 }
 
 /** Effect modules whose members the Effect rules recognize. */
-export type EffectModule = "Context" | "Effect" | "HttpClient" | "Layer" | "ManagedRuntime" | "Schedule" | "Stream"
+export type EffectModule =
+  | "Cause"
+  | "Config"
+  | "Context"
+  | "Effect"
+  | "HttpClient"
+  | "HttpServerResponse"
+  | "Layer"
+  | "ManagedRuntime"
+  | "Schedule"
+  | "Schema"
+  | "Stream"
 
 const effectModules: ReadonlySet<string> = new Set<EffectModule>([
+  "Cause",
+  "Config",
   "Context",
   "Effect",
   "HttpClient",
+  "HttpServerResponse",
   "Layer",
   "ManagedRuntime",
   "Schedule",
+  "Schema",
   "Stream"
 ])
 
 /** Barrels that re-export Effect modules as named exports. */
-const moduleBarrels: ReadonlySet<string> = new Set(["effect", "effect/http"])
+const moduleBarrels: ReadonlySet<string> = new Set(["effect", "effect/http", "effect/unstable/http"])
 
 /** The module a namespace import of `source` binds: `effect/Schedule` or `effect/http/HttpClient`. */
 function namespaceModule(source: string): string {
   if (pipe(source, String.startsWith("effect/http/"))) {
     return pipe(source, String.slice("effect/http/".length))
+  }
+  if (pipe(source, String.startsWith("effect/unstable/http/"))) {
+    return pipe(source, String.slice("effect/unstable/http/".length))
   }
   return pipe(source, String.startsWith("effect/")) ? pipe(source, String.slice("effect/".length)) : ""
 }

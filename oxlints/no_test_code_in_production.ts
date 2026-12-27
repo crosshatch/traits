@@ -1,7 +1,8 @@
 import { Array, pipe, Predicate, String } from "effect"
 import { defineRule, type ESTree } from "vite-plus/lint/plugins"
 
-const testDirectories: ReadonlySet<string> = new Set(["test", "tests", "__tests__"])
+import { isTestCode, testDirectories } from "./shared/test_code.ts"
+
 const testNamePatterns = Array.map(
   [
     "^layer(?:Test|Fake|Mock|Stub)",
@@ -12,7 +13,6 @@ const testNamePatterns = Array.map(
   ],
   (pattern) => new RegExp(pattern, "u")
 )
-const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/u
 
 function exportedName(node: ESTree.ModuleExportName): string {
   return node.type === "Literal" ? node.value : node.name
@@ -57,8 +57,7 @@ export const noTestCodeInProduction = defineRule({
     schema: []
   },
   create(context) {
-    const segments = pipe(context.filename, String.replaceAll("\\", "/"), String.split("/"))
-    if (TEST_FILE.test(context.filename) || Array.some(segments, (segment) => testDirectories.has(segment))) {
+    if (isTestCode(context.filename)) {
       return {}
     }
 

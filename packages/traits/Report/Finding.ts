@@ -26,6 +26,9 @@ export const Finding = S.Struct({
   verdict: FindingVerdict
 }).check(
   S.makeFilter(({ scores, verdict }) => verdict._tag !== "Suspicion" || scores.conformance !== undefined, {
+    identifier: "SuspicionConformance",
+    title: "Suspicion conformance",
+    description: "A suspicion carries the conformance score it was judged by.",
     message: "A suspicion needs a positive applicability and a conformance score."
   })
 )

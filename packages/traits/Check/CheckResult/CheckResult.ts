@@ -27,18 +27,25 @@ export const CheckResult = S.Struct({
   incompleteComparisons: IncompleteComparisons.pipe(S.optionalKey),
   contradictions: S.NonEmptyArray(Tension).pipe(S.optionalKey)
 }).check(
-  S.makeFilter(({ context: { threshold, traits }, files }) => {
-    const paths = new Set(Array.map(traits, ({ pin }) => pin.path))
-    for (const file of Record.values(files)) {
-      for (const [path, outcome] of Record.toEntries(file.traits)) {
-        if (!paths.has(path)) return `Unknown trait path: ${path}.`
-        const result = assessment(outcome)
-        if (result !== undefined && Array.some(result.segments, (segment) => !isDismissalValid(threshold, segment)))
-          return "Only a suspicious segment can be dismissed."
+  S.makeFilter(
+    ({ context: { threshold, traits }, files }) => {
+      const paths = new Set(Array.map(traits, ({ pin }) => pin.path))
+      for (const file of Record.values(files)) {
+        for (const [path, outcome] of Record.toEntries(file.traits)) {
+          if (!paths.has(path)) return `Unknown trait path: ${path}.`
+          const result = assessment(outcome)
+          if (result !== undefined && Array.some(result.segments, (segment) => !isDismissalValid(threshold, segment)))
+            return "Only a suspicious segment can be dismissed."
+        }
       }
+      return true
+    },
+    {
+      identifier: "CheckResultConsistency",
+      title: "Check result consistency",
+      description: "Every outcome names a selected trait, and only suspicious segments carry dismissals."
     }
-    return true
-  })
+  )
 )
 
 /** Whether any check stopped because the allowance ran out. */

@@ -36,7 +36,12 @@ export const TraitFiles = Trait.pipe(Input.ResolvedFile, S.Array).check(
   S.makeFilter(
     (traits) =>
       new Set(Array.map(traits, ({ pin }) => pin.path)).size === traits.length ||
-      "Each trait file must have a unique path."
+      "Each trait file must have a unique path.",
+    {
+      identifier: "UniqueTraitPaths",
+      title: "Unique trait paths",
+      description: "No two resolved trait files share a path."
+    }
   )
 )
 

@@ -13,6 +13,9 @@ export const PositionRange = S.Struct({
   .annotate({ description: "Inclusive start and exclusive end, with one-based lines and UTF-16 columns." })
   .check(
     S.makeFilter(({ start, end }) => before(start, end), {
+      identifier: "OrderedPositions",
+      title: "Ordered positions",
+      description: "The exclusive end position follows the start position.",
       message: "The exclusive end must follow the start."
     })
   )

@@ -8,10 +8,19 @@ const roundNanodollars = (amount: number) => Math.round(amount * scale)
 export type Usd = typeof Usd.Type
 export const Usd = S.Finite.check(
   S.isGreaterThanOrEqualTo(0),
-  S.makeFilter((value) => {
-    const units = roundNanodollars(value)
-    return (Number.isSafeInteger(units) && units / scale === value) || "Expected USD with at most nine decimal places."
-  })
+  S.makeFilter(
+    (value) => {
+      const units = roundNanodollars(value)
+      return (
+        (Number.isSafeInteger(units) && units / scale === value) || "Expected USD with at most nine decimal places."
+      )
+    },
+    {
+      identifier: "NanodollarPrecision",
+      title: "Nanodollar precision",
+      description: "A USD amount with at most nine decimal places."
+    }
+  )
 ).pipe(S.brand("traits/schema/Usd"))
 
 /** A USD spending limit or -1 for explicitly unlimited spending. */
@@ -22,7 +31,11 @@ export const toNanodollars = (amount: UsdLimit) => (amount === Unlimited ? Unlim
 
 /** USD encoded as an exact integer number of nanodollars in SQLite. */
 export const UsdFromNanodollars = S.Int.check(
-  S.makeFilter((units) => roundNanodollars(units / scale) === units || "Expected an exact USD amount.")
+  S.makeFilter((units) => roundNanodollars(units / scale) === units || "Expected an exact USD amount.", {
+    identifier: "ExactNanodollars",
+    title: "Exact nanodollars",
+    description: "A whole number of nanodollars that converts to USD and back unchanged."
+  })
 ).pipe(
   S.decodeTo(
     Usd,

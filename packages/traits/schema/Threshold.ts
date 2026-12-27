@@ -7,6 +7,9 @@ export const Threshold = S.Tuple([Probability, Probability])
   .annotate({ description: "The lower and upper cutoffs between which a score is uncertain." })
   .check(
     S.makeFilter(([lower, upper]) => lower <= upper, {
+      identifier: "OrderedCutoffs",
+      title: "Ordered cutoffs",
+      description: "The lower cutoff does not exceed the upper cutoff.",
       message: "The lower cutoff must not exceed the upper cutoff."
     })
   )

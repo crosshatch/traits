@@ -9,7 +9,14 @@ export const OffsetRange = S.Struct({
   end: Offset
 })
   .annotate({ description: "A half-open range of zero-based UTF-16 code unit offsets." })
-  .check(S.makeFilter(({ start, end }) => start <= end, { message: "The end offset must be at or after the start." }))
+  .check(
+    S.makeFilter(({ start, end }) => start <= end, {
+      identifier: "OrderedOffsets",
+      title: "Ordered offsets",
+      description: "The end offset is at or after the start offset.",
+      message: "The end offset must be at or after the start."
+    })
+  )
 
 /** Undefined when the bounds form no valid range. */
 export const fromBounds = (start: number, end: number): OffsetRange | undefined => {

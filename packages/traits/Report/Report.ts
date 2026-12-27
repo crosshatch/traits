@@ -39,7 +39,12 @@ export const Report = ReportResults.mapFields(
       incomplete.length > 0 ||
       contradictions !== undefined ||
       incompleteComparisons !== undefined,
-    { message: "A report needs at least one finding, unfinished check or contradiction." }
+    {
+      identifier: "NonEmptyReport",
+      title: "Nonempty report",
+      description: "A report has at least one finding, unfinished check or contradiction.",
+      message: "A report needs at least one finding, unfinished check or contradiction."
+    }
   )
 )
 

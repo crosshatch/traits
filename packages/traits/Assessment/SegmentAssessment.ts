@@ -13,6 +13,9 @@ export const SegmentScores = S.Struct({
   conformance: Probability.pipe(S.optionalKey)
 }).check(
   S.makeFilter(({ applicability, conformance }) => (applicability === 0) === (conformance === undefined), {
+    identifier: "ConformanceWhenApplicable",
+    title: "Conformance when applicable",
+    description: "Conformance is scored exactly when the trait applies to the segment.",
     message: "Conformance must be present exactly when applicability is positive."
   })
 )

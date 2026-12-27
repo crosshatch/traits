@@ -508,7 +508,7 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
               Effect.gen(function* () {
                 if (timing === "after") {
                   options?.onReady?.()
-                  yield* Effect.sleep(10)
+                  yield* Effect.sleep("10 millis")
                 }
                 return yield* PlatformError.systemError({
                   _tag: "PermissionDenied",

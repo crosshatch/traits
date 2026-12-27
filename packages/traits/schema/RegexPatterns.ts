@@ -23,7 +23,12 @@ export const RegexPattern = S.String.annotate({
           return false
         }
       },
-      { message: "Expected a valid regular expression" }
+      {
+        identifier: "ValidRegex",
+        title: "Valid regular expression",
+        description: "A pattern that compiles as a JavaScript regular expression in Unicode mode.",
+        message: "Expected a valid regular expression"
+      }
     )
   )
   .pipe(S.brand("traits/schema/RegexPattern"))
