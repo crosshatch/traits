@@ -1,3 +1,10 @@
+---
+title: Telemetry
+description: What Traits reports about its own work, and how to turn it off.
+section: Reference
+order: 6
+---
+
 # Telemetry
 
 Traits reports anonymous traces of its own work, so that we can tell how many

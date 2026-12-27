@@ -1,12 +1,12 @@
 import { defineRule, type ESTree } from "vite-plus/lint/plugins"
 
-import { unwrapNode } from "./shared/effect_modules.ts"
+import { unwrapExpression } from "./shared/effect_modules.ts"
 
 const alternativeName = /^(?:layer)?(?:Test|Fake|Stub|Mock)$/u
 const liveNames: ReadonlySet<string> = new Set(["Live", "layer"])
 
 const liveReference = (node: ESTree.Node): string | null => {
-  const expression = unwrapNode(node)
+  const expression = unwrapExpression(node)
   if (expression.type === "ArrowFunctionExpression" && expression.expression) {
     return liveReference(expression.body)
   }

@@ -11,15 +11,26 @@ export interface TraitsReport {
   readonly context?: ReadonlyArray<string> | undefined
 }
 
-/** A trait the model broke; the reason is shown to it so it can correct course. */
+/** What the model did that may break a trait. */
+export type TraitSuspicionErrorReason = typeof TraitSuspicionErrorReason.Type
+export const TraitSuspicionErrorReason = S.TaggedUnion({
+  /** A tool call that may break the trait if it runs. */
+  ToolCall: {},
+  /** A file a tool wrote that may break the trait. */
+  WrittenFile: {}
+})
+
+/** A trait the model may have broken, with the correction shown to it so it can correct course. */
 export class TraitSuspicionError extends S.TaggedError<TraitSuspicionError, { readonly brand: unique symbol }>()(
   "TraitSuspicionError",
   {
-    reason: S.String
+    trait: S.String,
+    correction: S.String,
+    reason: TraitSuspicionErrorReason
   }
 ) {
   override get message() {
-    return this.reason
+    return `${this.trait}: ${this.correction}`
   }
 }
 
@@ -129,7 +140,12 @@ export const make = (check: Check) =>
         "execute.before",
         Effect.fn("TraitsPlugin.beforeTool")(function* (event) {
           const verdict = yield* check({ _tag: "Tool", event }).pipe(
-            Effect.mapError((suspicion) => Tool.Error.make({ message: suspicion.message })),
+            Effect.catchReason(
+              "TraitSuspicionError",
+              "ToolCall",
+              (_, suspicion) => Tool.Error.make({ message: suspicion.message }),
+              (_, suspicion) => Effect.die(suspicion)
+            ),
             Effect.catchDefect((defect) =>
               Effect.logError("Tool guard crashed", defect).pipe(
                 Effect.andThen(
@@ -158,9 +174,12 @@ export const make = (check: Check) =>
         return fs.readFileString(file).pipe(
           Effect.flatMap((content) => check({ _tag: "Artifact", artifact: { path: file, content } })),
           Effect.map((report) => Result.succeed(report?.context ?? [])),
-          Effect.catchTags({
-            TraitSuspicionError: ({ reason }) => Effect.succeed(Result.fail(`- ${shown}: ${reason}`))
-          }),
+          Effect.catchReason(
+            "TraitSuspicionError",
+            "WrittenFile",
+            (_, suspicion) => Effect.succeed(Result.fail(`- ${shown}: ${suspicion.message}`)),
+            (_, suspicion) => Effect.die(suspicion)
+          ),
           Effect.catchCause((cause) =>
             Effect.logError("Trait check of a written file failed", file, cause).pipe(
               Effect.as(Result.fail(`- ${shown}: The trait check failed to run on this file`))

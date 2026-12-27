@@ -10,7 +10,7 @@ import {
   moduleMemberName,
   precedingSteps,
   returnedExpressions,
-  unwrapNode,
+  unwrapExpression,
   walk,
   type EffectModuleNames,
   type FunctionNode
@@ -55,12 +55,14 @@ function isErrorConstruction(
   names: EffectModuleNames
 ): node is ESTree.NewExpression | ESTree.CallExpression {
   if (node.type === "NewExpression") {
-    return unwrapNode(node.callee).type === "Identifier" || unwrapNode(node.callee).type === "MemberExpression"
+    return (
+      unwrapExpression(node.callee).type === "Identifier" || unwrapExpression(node.callee).type === "MemberExpression"
+    )
   }
   if (node.type !== "CallExpression") {
     return false
   }
-  const callee = unwrapNode(node.callee)
+  const callee = unwrapExpression(node.callee)
   if (
     callee.type !== "MemberExpression" ||
     callee.computed ||
@@ -69,7 +71,7 @@ function isErrorConstruction(
   ) {
     return false
   }
-  const owner = unwrapNode(callee.object)
+  const owner = unwrapExpression(callee.object)
   const ownerName = ownerNameOf(owner)
   if (ownerName === null || !/^[A-Z]/u.test(ownerName)) {
     return false
@@ -80,7 +82,7 @@ function isErrorConstruction(
 /** Whether any argument is an object literal with a `cause` property or a spread that may supply one. */
 function passesCause(node: ESTree.NewExpression | ESTree.CallExpression): boolean {
   return Array.some(node.arguments, (argument) => {
-    const expression = unwrapNode(argument)
+    const expression = unwrapExpression(argument)
     return (
       expression.type === "ObjectExpression" &&
       Array.some(
@@ -98,7 +100,7 @@ function constructedErrors(
 ): readonly (ESTree.NewExpression | ESTree.CallExpression)[] {
   const found: (ESTree.NewExpression | ESTree.CallExpression)[] = []
   const consider = (node: ESTree.Node) => {
-    const expression = unwrapNode(node)
+    const expression = unwrapExpression(node)
     if (expression.type === "YieldExpression" && expression.argument !== null) {
       consider(expression.argument)
       return
@@ -134,7 +136,7 @@ function constructedErrors(
 
 /** Whether `node` is a call of a tap operator, or the operator itself. */
 function isTapStep(node: ESTree.Node, names: EffectModuleNames): boolean {
-  const expression = unwrapNode(node)
+  const expression = unwrapExpression(node)
   const member =
     moduleCallName({ node: expression, names, module: "Effect" }) ??
     moduleMemberName({ node: expression, names, module: "Effect" })
@@ -181,7 +183,7 @@ export const requireCauseWhenNarrowing = defineRule({
         if (Array.some(earlier, (step) => isTapStep(step, names))) {
           return
         }
-        const callee = unwrapNode(constructed.callee)
+        const callee = unwrapExpression(constructed.callee)
         const errorName =
           callee.type === "MemberExpression"
             ? context.sourceCode.getText(callee.object)

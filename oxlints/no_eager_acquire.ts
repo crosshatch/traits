@@ -6,8 +6,7 @@ import {
   moduleCallName,
   resolveIdentifier,
   returnedExpressions,
-  unwrapExpression,
-  unwrapNode
+  unwrapExpression
 } from "./shared/effect_modules.ts"
 
 const isWithin = (node: ESTree.Node, ancestor: ESTree.Node): boolean => {
@@ -34,7 +33,7 @@ export const noEagerAcquire = defineRule({
   create(context) {
     const names = collectEffectModuleNames(context.sourceCode.ast)
     const existsOutside = (node: ESTree.Node, thunk: ESTree.Node): boolean => {
-      const expression = unwrapNode(node)
+      const expression = unwrapExpression(node)
       if (expression.type === "ThisExpression") {
         return true
       }

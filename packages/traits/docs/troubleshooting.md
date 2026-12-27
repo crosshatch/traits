@@ -1,0 +1,76 @@
+---
+title: Troubleshooting
+description: Setup problems Traits reports, and what to do about each.
+section: Running Traits
+order: 5
+---
+
+# Troubleshooting
+
+Before every check, and when the MCP server starts, Traits checks the setup it
+can check without spending anything: the configuration, that credentials are
+set, the local database, Git's ignore rules, every trait file and the agent.
+These checks cannot tell whether the provider accepts the credentials or whether
+the agent is signed in.
+
+The server reports problems in its startup instructions, which your agent reads
+and can act on. The CLI prints them and exits with code 3. Restart the server
+after fixing anything in its environment, such as `.env`, or after repairing the
+database.
+
+## Setup problems
+
+| Problem                  | What to do                                                                                                                                   |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| No configuration         | Create `traits.json`; see [install](install.md). For a project on an earlier release, follow "Coming from an earlier release" in `SETUP.md`. |
+| Invalid configuration    | Correct `traits.json` against its schema. The message gives the failing setting.                                                             |
+| Credentials missing      | Set the provider's variables in the environment or `.env`; see [traits.json](configuration.md#models).                                       |
+| Database unusable        | Check the permissions of `traits.sqlite`, then follow "Check the local databases" in `SETUP.md`.                                             |
+| Database not ignored     | Add `/traits.sqlite` and `/traits.sqlite-*` to the root `.gitignore`, and untrack the files. This is a warning.                              |
+| Invalid trait            | Fix the trait file the message names; see [the trait format](trait-format.md).                                                               |
+| No agent configured      | Set `agent` in `traits.json`, for a feature that needs one; see [the agent](configuration.md#agent).                                         |
+| Agent not executable     | Install the agent's command, or correct `agent`. Without a feature that needs it, this is a warning.                                         |
+| Agent lacks a permission | Add `read`, or `edit` for fixes, to a custom `agent` command.                                                                                |
+
+Preludes, review, refinement and tension resolution need an agent with read
+access, and CLI fixes one with edit access.
+
+## Common problems
+
+**The agent has no `check` tool.** Traits is paused. If `setAllowance` is
+listed, ask your agent to resume Traits; see
+[pausing and resuming](mcp.md#pausing-and-resuming). If your client still shows
+an old list of tools, refresh it or reconnect. If no Traits tools appear at all,
+look at the harness's MCP server logs.
+
+**The agent reports that Traits cannot check files.** Read the configuration or
+credential problem it reports, fix it, and restart the server.
+
+**The provider rejects requests.** The check stops with exit code 3. Check the
+API key, the account's credits and that the model in `traits.json` exists at
+that provider.
+
+**Checks are rate limited.** Traits retries a rate-limited request up to five
+times, then reports the check incomplete. Run it again later, or lower
+`concurrency` in `traits.json`.
+
+**The weekly cost is incomplete.** A provider left out a price. Check
+`spend.unpricedRequests` in `npx traits allowance status`, and see
+[missing prices](allowance.md#missing-prices).
+
+**Forms fail or disappear.** Set `"elicitation": "client"` in `traits.json` to
+have the agent ask you directly; see [questions](mcp.md#questions).
+
+**The first check is expensive.** Every file and trait is new to it. Pull the
+GitHub Action's decisions with `traits pull`, or take the codebase as it stands
+with `traits baseline`; see [saved decisions](local-database.md).
+
+**Every command fails outside a repository.** Traits works inside a Git
+checkout. Only `--help`, `--version` and `traits telemetry` work elsewhere.
+
+## Upgrading
+
+When a later release is out, the MCP server tells your agent, and checks keep
+working in the meantime. Ask your agent to upgrade Traits with `SETUP.md`, which
+covers migrating configuration, traits and the local database from earlier
+releases, or update the package yourself and restart the server.

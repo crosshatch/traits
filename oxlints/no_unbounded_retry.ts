@@ -11,7 +11,6 @@ import {
   moduleMemberName,
   resolveIdentifier,
   unwrapExpression,
-  unwrapNode,
   type EffectModuleNames
 } from "./shared/effect_modules.ts"
 
@@ -305,13 +304,13 @@ function isTimeoutOf({
 /** Whether a later step of the pipeline that `call` runs in is an Effect timeout. */
 function hasLaterTimeout(call: ESTree.CallExpression, names: EffectModuleNames): boolean {
   const isTimeoutStep = (step: ESTree.Node): boolean => {
-    const member = moduleCallName({ node: unwrapNode(step), names, module: "Effect" })
+    const member = moduleCallName({ node: unwrapExpression(step), names, module: "Effect" })
     return member !== null && timeouts.has(member)
   }
   let current: ESTree.Node = call
   for (;;) {
     let parent: ESTree.Node | null = current.parent
-    while (parent !== null && unwrapNode(parent) !== parent) {
+    while (parent !== null && unwrapExpression(parent) !== parent) {
       current = parent
       parent = parent.parent
     }

@@ -116,24 +116,10 @@ export function collectEffectModuleNames(program: ESTree.Program): EffectModuleN
   return names
 }
 
-/** Strip parentheses, type assertions and instantiation expressions from an expression. */
-export function unwrapExpression(expression: ESTree.Expression): ESTree.Expression {
-  let current = expression
-  while (
-    current.type === "ParenthesizedExpression" ||
-    current.type === "TSAsExpression" ||
-    current.type === "TSSatisfiesExpression" ||
-    current.type === "TSTypeAssertion" ||
-    current.type === "TSNonNullExpression" ||
-    current.type === "TSInstantiationExpression"
-  ) {
-    current = current.expression
-  }
-  return current
-}
-
-/** Like {@link unwrapExpression}, for any node. */
-export function unwrapNode(node: ESTree.Node): ESTree.Node {
+/** Strip parentheses, type assertions and instantiation expressions from a node. */
+export function unwrapExpression(expression: ESTree.Expression): ESTree.Expression
+export function unwrapExpression(node: ESTree.Node): ESTree.Node
+export function unwrapExpression(node: ESTree.Node): ESTree.Node {
   let current = node
   while (
     current.type === "ParenthesizedExpression" ||

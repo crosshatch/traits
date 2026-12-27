@@ -1,0 +1,156 @@
+/* oxlint-disable effecttsgo/async-function -- Vite calls these plugin hooks as async functions. */
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Vite plugins run outside Effect.
+import { readdir, readFile } from "node:fs/promises"
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Vite plugins run outside Effect.
+import path from "node:path"
+
+import { Array, Option, Order, pipe, Predicate, Record, String } from "effect"
+import type { PluginOption } from "vite-plus"
+
+import { sections } from "./Vocabulary.ts"
+
+// Every docs page as plain Markdown, for agents: `/docs/<slug>.md`, and an
+// index of them at `/llms.txt`. Served from content/docs in dev and emitted
+// as files in a build.
+
+const frontmatter = /^---\n(?<fields>[\s\S]*?)\n---\n+/u
+
+interface Page {
+  readonly slug: string
+  readonly rank: readonly [number, number]
+  readonly title: string
+  readonly description: string
+  readonly text: string
+}
+
+const fields = (block: string) =>
+  Record.fromEntries(
+    Array.flatMap(String.split(block, "\n"), (line) =>
+      Option.match(String.indexOf(line, ":"), {
+        onNone: () => [],
+        onSome: (index) => [
+          [String.trim(String.slice(line, 0, index)), String.trim(String.slice(line, index + 1))] as const
+        ]
+      })
+    )
+  )
+
+// Island directives read as plain Markdown: a tab's label becomes a bold
+// line, a callout's title a bold lead, and the rest of the fences go. The
+// specimen only illustrates, so it is dropped.
+const plainMarkdown = (text: string) =>
+  pipe(
+    text,
+    String.replace(/^:{3,}Tab\{label="(?<label>[^"]*)"\}\n/gmu, "**$<label>**\n"),
+    String.replace(/^:{3,}Callout\{[^}]*?title="(?<title>[^"]*)"[^}]*\}\n/gmu, "**$<title>.** "),
+    String.replace(/^:{2,}\w*(?:\{[^}]*\})?\n/gmu, ""),
+    String.replace(/\n{3,}/gu, "\n\n")
+  )
+
+const readingOrder = Order.combine(
+  Order.mapInput(Order.Number, (page: Page) => page.rank[0]),
+  Order.mapInput(Order.Number, (page: Page) => page.rank[1])
+)
+
+const readPages = async (directory: string): Promise<ReadonlyArray<Page>> => {
+  const entries = await readdir(directory)
+  const names = Array.filter(entries, (name) => String.endsWith(name, ".md"))
+  const pages = await Promise.all(
+    Array.map(names, async (name) => {
+      const source = await readFile(path.join(directory, name), "utf8")
+      const match = frontmatter.exec(source)
+      if (match === null) return undefined
+      const meta = fields(match.groups?.fields ?? "")
+      return {
+        slug: String.slice(name, 0, -".md".length),
+        title: meta.title ?? name,
+        description: meta.description ?? "",
+        rank: [(sections as ReadonlyArray<string | undefined>).indexOf(meta.section), Number(meta.order)] as const,
+        text: plainMarkdown(String.slice(source, match[0].length))
+      }
+    })
+  )
+  // Reading order: by section, then by `order` within it.
+  return Array.sort(Array.filter(pages, Predicate.isNotUndefined), readingOrder)
+}
+
+const llms = (origin: string, pages: ReadonlyArray<Page>) =>
+  Array.join(
+    [
+      "# Traits",
+      "",
+      "> Fix the pattern, not the line. Traits turns your feedback into traits your agent keeps, checks every change against, and sharpens as it goes.",
+      "",
+      "## Setup",
+      "",
+      `- [SETUP.md](${origin}/SETUP.md): Instructions for an agent to set up Traits in a project or migrate it from an earlier release.`,
+      "",
+      "## Docs",
+      "",
+      ...Array.map(pages, (page) => `- [${page.title}](${origin}/docs/${page.slug}.md): ${page.description}`),
+      ""
+    ],
+    "\n"
+  )
+
+const markdownPage = /^\/docs\/(?<slug>[\w-]+)\.md$/u
+
+export const docsText = (options: {
+  readonly content: string
+  readonly setup: string
+  readonly origin: string
+}): PluginOption => {
+  let directory = ""
+  let setup = ""
+  return {
+    name: "traits:docs-text",
+    configResolved(config) {
+      directory = path.resolve(config.root, options.content)
+      setup = path.resolve(config.root, options.setup)
+    },
+    configureServer(server) {
+      // oxlint-disable-next-line max-params -- Connect calls middleware with the request, the response and the next handler.
+      server.middlewares.use((request, response, next) => {
+        const url = request.url === undefined ? "" : Array.headNonEmpty(String.split(request.url, "?"))
+        if (url === "/SETUP.md") {
+          readFile(setup, "utf8")
+            .then((text) => {
+              response.setHeader("Content-Type", "text/markdown; charset=utf-8")
+              return response.end(text)
+            })
+            // oxlint-disable-next-line promise/no-callback-in-promise -- Connect takes a failed request's error through `next`.
+            .catch(next)
+          return undefined
+        }
+        const slug = markdownPage.exec(url)?.groups?.slug
+        if (url !== "/llms.txt" && slug === undefined) return next()
+        readPages(directory)
+          .then((pages) => {
+            const text =
+              slug === undefined
+                ? llms(options.origin, pages)
+                : Array.findFirst(pages, (candidate) => candidate.slug === slug).pipe(
+                    Option.map((page) => page.text),
+                    Option.getOrUndefined
+                  )
+            // oxlint-disable-next-line promise/no-callback-in-promise -- Connect hands a request it does not serve on through `next`, once the pages are read.
+            if (text === undefined) return next()
+            response.setHeader("Content-Type", `text/${slug === undefined ? "plain" : "markdown"}; charset=utf-8`)
+            return response.end(text)
+          })
+          // oxlint-disable-next-line promise/no-callback-in-promise -- Connect takes a failed request's error through `next`.
+          .catch(next)
+      })
+    },
+    async generateBundle() {
+      // Only the client build writes files to serve.
+      if (this.environment.name !== "client") return
+      const pages = await readPages(directory)
+      for (const page of pages) {
+        this.emitFile({ type: "asset", fileName: `docs/${page.slug}.md`, source: page.text })
+      }
+      this.emitFile({ type: "asset", fileName: "llms.txt", source: llms(options.origin, pages) })
+      this.emitFile({ type: "asset", fileName: "SETUP.md", source: await readFile(setup, "utf8") })
+    }
+  }
+}

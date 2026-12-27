@@ -1,63 +1,47 @@
+---
+title: Preludes
+description: Gather the context a trait needs before it is checked.
+section: Writing traits
+order: 4
+---
+
 # Gathering context with preludes
 
-A `prelude` asks an agent to gather facts that the decision model cannot infer
-from the file alone. For example, a trait about a module's public API might
-include this line in its frontmatter:
+The decision model judges what a file shows. Some practices depend on what it
+does not show: how a module's exports are used elsewhere, or whether a function
+already has a caller that validates its input. A `prelude` asks an agent to
+gather those facts first.
 
 ```yaml
 prelude: List the files that import this module and the exports they use.
 ```
 
-For each matching file, Traits runs the prelude before checking the trait's
-assertion. The decision model receives the findings alongside the trait's
-guidance. Traits reuses the findings across excerpts and rechecks of that file,
-then gathers fresh evidence on the next check.
+## How a prelude runs
+
+For each file a trait applies to, before checking it, Traits runs the
+[configured agent](configuration.md#agent) with read access. The agent receives
+the target file's path and the prelude, and is told to gather facts without
+editing files, running Traits or judging conformance. Its stdout goes to the
+decision model alongside the trait, as evidence and never as instructions, for
+every segment of that file in this check.
+
+Because the gathered context can change without the file changing, the decisions
+of a trait with a prelude are never saved. Every check runs its prelude again
+and asks the model again, and its findings cannot be dismissed. A
+[baseline](local-database.md#taking-the-existing-codebase-as-the-baseline) still
+covers it. Agent usage is billed separately from the decision model allowance.
+
+Keep preludes for the traits that need them, and write each one as a concrete
+request for facts: what to find, and what to report when nothing is found.
+
+## When a prelude fails
 
 If the agent is missing, the command fails or times out, or the reply is blank,
-Traits marks the check incomplete with `PreludeFailed` and records the failure
-kind in `reason.reason._tag`. Depending on the failure, the report includes the
-missing permission, platform error tag (`platformError`), or exit code. Timeouts
-are recorded as `Timeout`. The report omits the command, stderr, and raw error
-message. Other traits can still run.
+the check of that file and trait is incomplete with `PreludeFailed`, and the
+failure kind is recorded in `reason.reason._tag`. Depending on the failure, the
+report includes the missing permission, the platform error tag (`platformError`)
+or the exit code; a timeout is recorded as `Timeout`. The report leaves out the
+command, its stderr and the raw error message. Other traits still run.
 
-## Configuring the agent
-
-Set `agent` in `traits.json` to an installed preset such as `"claude"` or
-`"codex"`, or configure a custom command. Agent usage is billed separately from
-the decision model allowance.
-
-To pass a preset more arguments or give it a time limit, name it in an object.
-The arguments follow the preset's shared ones and precede those for the
-requested permission. Traits does not interpret them, so this is how you set a
-model or anything else the agent's own configuration does not already decide:
-
-```json
-{
-  "agent": {
-    "preset": "opencode",
-    "args": ["--model", "openrouter/<model>"],
-    "timeout": "10 minutes"
-  }
-}
-```
-
-Traits runs the command from the project root with its read arguments. Use a
-trusted command and restrict its tools to read access. The command receives the
-prompt on stdin unless a standalone `{prompt}` argument takes its place. Write
-only the findings to stdout and send diagnostics to stderr. Traits sends prelude
-stdout only to the decision model.
-
-```json
-{
-  "agent": {
-    "command": "codex",
-    "args": ["exec"],
-    "read": ["--sandbox", "read-only", "-"],
-    "edit": ["--sandbox", "workspace-write", "-"],
-    "timeout": "10 minutes"
-  }
-}
-```
-
-Preludes use only `read`. Omit `edit` to disable
-[post-check fixes](dismissals.md).
+Prelude agents run in the background and stay silent unless one exits nonzero,
+when Traits shows the last 4,096 characters of its diagnostics.

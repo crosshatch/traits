@@ -1,9 +1,9 @@
 import { defineRule, type ESTree } from "vite-plus/lint/plugins"
 
-import { unwrapNode } from "./shared/effect_modules.ts"
+import { unwrapExpression } from "./shared/effect_modules.ts"
 
 const isLength = (node: ESTree.Node): boolean => {
-  const expression = unwrapNode(node)
+  const expression = unwrapExpression(node)
   return (
     expression.type === "MemberExpression" &&
     !expression.computed &&

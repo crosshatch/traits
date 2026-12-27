@@ -9,7 +9,6 @@ import {
   returnedExpressions,
   staticMembers,
   unwrapExpression,
-  unwrapNode,
   type EffectModuleNames,
   type FunctionNode
 } from "./shared/effect_modules.ts"
@@ -27,7 +26,7 @@ function isServiceClass(node: ESTree.Class, names: EffectModuleNames): boolean {
   }
   let current: ESTree.Node = unwrapExpression(node.superClass)
   while (current.type === "CallExpression") {
-    const callee = unwrapExpression(current.callee)
+    const callee: ESTree.Node = unwrapExpression(current.callee)
     for (const [module, factories] of serviceFactories) {
       const member = moduleMemberName({ node: callee, names, module })
       if (member !== null && factories.has(member)) {
@@ -52,7 +51,7 @@ function isServiceReference({
   if (node === null || node === undefined) {
     return false
   }
-  const expression = unwrapNode(node)
+  const expression = unwrapExpression(node)
   if (expression.type === "ThisExpression") {
     return thisIsClass
   }
@@ -64,7 +63,7 @@ function isServiceYield(node: ESTree.Node | null | undefined, className: string 
   if (node === null || node === undefined) {
     return false
   }
-  const expression = unwrapNode(node)
+  const expression = unwrapExpression(node)
   return (
     expression.type === "YieldExpression" &&
     expression.delegate &&
@@ -110,7 +109,7 @@ function forwardedMethod({
   if (node === null || node === undefined) {
     return null
   }
-  let expression = unwrapNode(node)
+  let expression = unwrapExpression(node)
   if (expression.type === "YieldExpression" && expression.delegate && expression.argument !== null) {
     expression = unwrapExpression(expression.argument)
   }

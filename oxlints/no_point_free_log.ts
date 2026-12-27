@@ -5,8 +5,7 @@ import {
   collectEffectModuleNames,
   type EffectModuleNames,
   moduleMemberName,
-  unwrapExpression,
-  unwrapNode
+  unwrapExpression
 } from "./shared/effect_modules.ts"
 
 const indexedIterators: ReadonlySet<string> = new Set(["flatMap", "forEach", "map"])
@@ -25,7 +24,7 @@ const memberName = (node: ESTree.Node): string | null =>
   node.type === "MemberExpression" && !node.computed && node.property.type === "Identifier" ? node.property.name : null
 
 const loggerName = (node: ESTree.Node, names: EffectModuleNames): string | null => {
-  const expression = unwrapNode(node)
+  const expression = unwrapExpression(node)
   const method = memberName(expression)
   if (method === null || expression.type !== "MemberExpression") {
     return null

@@ -4,51 +4,57 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="description" content="Teach your agent to code like you." />
-    <meta name="theme-color" content="#faf4e3" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#241d28" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f7f6f3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f0e0d" media="(prefers-color-scheme: dark)" />
     <script>
       try {
         const theme = localStorage.getItem("traits-theme")
         if (theme === "light" || theme === "dark") {
           document.documentElement.dataset.theme = theme
           for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
-            meta.content = theme === "dark" ? "#241d28" : "#faf4e3"
+            meta.content = theme === "dark" ? "#0f0e0d" : "#f7f6f3"
           }
         }
       } catch {}
     </script>
-    <title>Traits — Teach your agent to code like you</title>
     <link rel="canonical" href="https://traits.sh/" />
-    <link rel="icon" type="image/svg+xml" href="/traits-mark.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon-light.svg" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/svg+xml" href="/favicon-dark.svg" media="(prefers-color-scheme: dark)" />
+    <link rel="stylesheet" href="/src/styles.css" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Traits" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:url" content="https://traits.sh/" />
-    <meta property="og:title" content="Traits — Teach your agent to code like you" />
-    <meta property="og:description" content="Teach your agent to code like you." />
-    <meta property="og:image" content="https://traits.sh/og-v3.png" />
-    <meta property="og:image:secure_url" content="https://traits.sh/og-v3.png" />
+    <meta property="og:title" content="Traits — Fix the pattern, not the line" />
+    <meta
+      property="og:description"
+      content="Fix the pattern, not the line. Traits turns your feedback into traits your agent keeps, checks every change against, and sharpens as it goes."
+    />
+    <meta property="og:image" content="https://traits.sh/og-v6.png" />
+    <meta property="og:image:secure_url" content="https://traits.sh/og-v6.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="Traits with an ornamental initial T on a dark plum background framed in gold. Teach your agent to code like you. By Crosshatch Labs. traits.sh."
+      content="The Traits mark and wordmark on warm stone, with the tagline Fix the pattern, not the line. traits.sh."
     />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:site" content="@CrosshatchDev" />
     <meta name="twitter:creator" content="@harrysolovay" />
-    <meta name="twitter:title" content="Traits — Teach your agent to code like you" />
-    <meta name="twitter:description" content="Teach your agent to code like you." />
-    <meta name="twitter:image" content="https://traits.sh/og-v3.png" />
+    <meta name="twitter:title" content="Traits — Fix the pattern, not the line" />
+    <meta
+      name="twitter:description"
+      content="Fix the pattern, not the line. Traits turns your feedback into traits your agent keeps, checks every change against, and sharpens as it goes."
+    />
+    <meta name="twitter:image" content="https://traits.sh/og-v6.png" />
     <meta
       name="twitter:image:alt"
-      content="Traits with an ornamental initial T on a dark plum background framed in gold. Teach your agent to code like you. By Crosshatch Labs. traits.sh."
+      content="The Traits mark and wordmark on warm stone, with the tagline Fix the pattern, not the line. traits.sh."
     />
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <div id="root"><!--app-html--></div>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

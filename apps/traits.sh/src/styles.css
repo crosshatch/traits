@@ -1,0 +1,399 @@
+@import "@fontsource/instrument-serif/400.css";
+@import "@fontsource/instrument-serif/400-italic.css";
+@import "@fontsource/marcellus-sc/latin-400.css";
+@import "@fontsource-variable/inter-tight/wght.css";
+@import "tailwindcss";
+
+/*
+ * OpenMono Kinky (anomalyco/openmono, SIL OFL 1.1, public/fonts/OpenMono-OFL.txt),
+ * cut down to Latin, punctuation, arrows, maths and box drawing with its
+ * OpenType tables whole. It sets everything a machine reads or a hand presses:
+ * code, commands, tabs, labels. The fallback is Menlo stretched to OpenMono's
+ * metrics, so nothing reflows when the font arrives.
+ */
+@font-face {
+  font-family: "OpenMono Kinky";
+  src: url("/fonts/openmono-kinky-regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "OpenMono Kinky";
+  src: url("/fonts/openmono-kinky-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "OpenMono Kinky";
+  src: url("/fonts/openmono-kinky-medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "OpenMono Kinky";
+  src: url("/fonts/openmono-kinky-bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "OpenMono Kinky Fallback";
+  src: local("Menlo"), local("Consolas"), local("DejaVu Sans Mono"), local("Courier New");
+  size-adjust: 99.66%;
+  ascent-override: 92%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+}
+
+/*
+ * The Traits design language. Every colour, font and size the views
+ * use is a token here, so a utility such as `bg-paper`, `text-accent` or
+ * `font-mono` means the same thing everywhere. Colours switch between light
+ * and dark through `light-dark()`, so no utility needs a `dark:` variant.
+ */
+@theme {
+  /* Only the brand's colours exist: no Tailwind palette. */
+  --color-*: initial;
+
+  /* Stone: warm greys, ink on paper */
+  --color-paper: light-dark(#f7f6f3, #0f0e0d);
+  --color-ink: light-dark(#1c1b19, #ecebe8);
+  --color-muted: light-dark(#6f6c66, #9a968f);
+  --color-faint: light-dark(#a19d95, #67635d);
+  --color-rule: light-dark(#e4e1da, #262422);
+
+  /* Fills: surfaces are set apart by tone, not borders */
+  --color-fill: light-dark(#efede8, #1c1b19);
+  --color-fill-strong: light-dark(#e7e4dd, #2a2825);
+
+  /* The one accent: links, focus, the active place */
+  --color-accent: light-dark(#b5492a, #ec8a66);
+  --color-accent-soft: color-mix(in srgb, var(--color-paper), var(--color-accent) 12%);
+  --color-selection: color-mix(in srgb, var(--color-paper), var(--color-accent) 22%);
+
+  /* States: what passes and what is suspicious */
+  --color-pass: light-dark(#4b6b3f, #9cc28c);
+  --color-pass-soft: color-mix(in srgb, var(--color-paper), var(--color-pass) 12%);
+  --color-fail: light-dark(#a8432f, #e8907f);
+  --color-fail-soft: color-mix(in srgb, var(--color-paper), var(--color-fail) 12%);
+
+  --font-*: initial;
+  /*
+   * Three voices. The sans carries headings and prose, set tight: Helvetica
+   * Neue where the system has it, Inter Tight (downloaded only where it
+   * doesn't) elsewhere. The serif is an accent, in italic: a tagline, a
+   * quotation, a drop cap. The mono sets the interface.
+   */
+  --font-sans: "Helvetica Neue", "Inter Tight Variable", Helvetica, Arial, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-wordmark: "Marcellus SC", Georgia, serif;
+  --font-mono: "OpenMono Kinky", "OpenMono Kinky Fallback", ui-monospace, Menlo, monospace;
+  --default-font-family: var(--font-sans);
+  --default-mono-font-family: var(--font-mono);
+
+  /*
+   * The type scale. Sizes carry no line height: text keeps the line height
+   * around it unless a `leading-*` utility sets one. One-off sizes in the
+   * views are written as arbitrary values until they join the scale.
+   */
+  --text-*: initial;
+  --text-fine: 0.6rem;
+  --text-caption: 0.65rem;
+  --text-eyebrow: 0.7rem;
+  --text-small: 0.75rem;
+  --text-ui: 0.8rem;
+  --text-note: 0.85rem;
+  --text-compact: 0.9rem;
+  --text-body: 1rem;
+  --text-lead: 1.05rem;
+  --text-subhead: 1.65rem;
+
+  --radius-*: initial;
+
+  /* `max-sm:` is a phone, `max-md:` a narrow tablet, `max-lg:` below desktop, `max-xl:` below a wide screen. */
+  --breakpoint-*: initial;
+  --breakpoint-sm: 641px;
+  --breakpoint-md: 761px;
+  --breakpoint-lg: 901px;
+  --breakpoint-xl: 1201px;
+}
+
+@layer base {
+  :root {
+    color: var(--color-ink);
+    background: var(--color-paper);
+    color-scheme: light dark;
+    font-synthesis: none;
+    line-height: normal;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+
+    /* Syntax colours for the docs' code blocks (see src/docs/HighlightVite.ts): mostly ink, one accent. */
+    --code-foreground: var(--color-ink);
+    --code-token-comment: var(--color-faint);
+    --code-token-keyword: var(--color-accent);
+    --code-token-string: var(--color-pass);
+    --code-token-string-expression: var(--color-pass);
+    --code-token-constant: var(--color-ink);
+    --code-token-function: var(--color-ink);
+    --code-token-parameter: var(--color-ink);
+    --code-token-punctuation: var(--color-muted);
+    --code-token-link: var(--color-accent);
+  }
+  /* The theme toggle and index.html's pre-paint script set `data-theme`. */
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 2rem;
+  }
+  body {
+    min-width: 320px;
+  }
+  a,
+  button {
+    transition:
+      color 150ms ease,
+      background-color 150ms ease,
+      opacity 150ms ease;
+  }
+  a {
+    text-underline-offset: 0.25em;
+    text-decoration-thickness: 1px;
+  }
+  a:hover {
+    color: var(--color-accent);
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+    opacity: 0.4;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+  }
+  ::selection {
+    background: var(--color-selection);
+  }
+  /* Body copy: set a hair tight, with no orphan on the last line. */
+  body {
+    letter-spacing: -0.011em;
+  }
+  p {
+    margin-block: 1em;
+    line-height: 1.65;
+    text-wrap: pretty;
+  }
+  /* Headings: medium weight, drawn in close, as display type. */
+  h1,
+  h2,
+  h3 {
+    font-weight: 500;
+    text-wrap: balance;
+  }
+  code,
+  kbd,
+  samp,
+  pre,
+  .font-mono {
+    letter-spacing: 0;
+  }
+  /*
+   * Ligatures are for code. Commands, labels and prose in the mono face keep
+   * every character its own; a listing opts in with `ligatures`.
+   */
+  code,
+  kbd,
+  samp,
+  pre,
+  .font-mono {
+    font-variant-ligatures: none;
+    font-feature-settings: "calt" 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+
+/*
+ * Buttons and disclosures show keyboard focus in the accent instead of a ring,
+ * which browsers also draw when focus returns to them after a dialog or menu
+ * closes. Unlayered, so it wins over the views' own text colours.
+ */
+:is(button, summary):focus-visible {
+  outline: none;
+  color: var(--color-accent);
+}
+
+/*
+ * What utilities can't say well: ornaments drawn with pseudo-elements, and
+ * animation choreography that depends on several elements' state. The views
+ * mark the elements these rules hook into with plain class names.
+ */
+@utility ligatures {
+  font-variant-ligatures: contextual common-ligatures;
+  font-feature-settings: "calt" 1;
+}
+
+/*
+ * The mark's engraving on live text, in its font units: a 22-unit contour and
+ * 14-unit lines every 40, tiled from the engraved T's origin so the lines run
+ * on from it unbroken. The tile is the line period times √2; the offset moves
+ * the tile from the text's top (the face's 1995-unit ascent above the
+ * baseline) to the T's left edge, 1223 units and the word's `--tracking` back.
+ */
+@utility hatched {
+  color: transparent;
+  -webkit-text-stroke: calc(22em / 2048) var(--color-ink);
+  background-image: linear-gradient(
+    135deg,
+    var(--color-ink) 0 17.5%,
+    transparent 17.5% 50%,
+    var(--color-ink) 50% 67.5%,
+    transparent 67.5%
+  );
+  background-size: calc(40em * 1.41421 / 2048) calc(40em * 1.41421 / 2048);
+  background-position: calc(772em / 2048 - var(--tracking, 0em)) 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+@layer components {
+  /* Each landing chapter's heading and content rise in as they scroll into view. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .chapter > * {
+        animation: chapter-enter linear both;
+        animation-timeline: view();
+        animation-range: entry 0% entry 40%;
+      }
+    }
+  }
+
+  /* The hero's glow and its frame, which fades out in the middle. */
+  .hero::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+  }
+  .hero::before {
+    inset: 0;
+    background: radial-gradient(
+      ellipse at 50% 30%,
+      color-mix(in srgb, var(--color-accent) 7%, transparent),
+      transparent 60%
+    );
+  }
+}
+
+/* Docs tabs (src/docs/Tabs.ts): every panel is rendered; the active one shows. */
+.doc-tab-panels > [role="tabpanel"] {
+  display: none;
+}
+.doc-tab-panels[data-active="0"] > [role="tabpanel"]:nth-of-type(1),
+.doc-tab-panels[data-active="1"] > [role="tabpanel"]:nth-of-type(2),
+.doc-tab-panels[data-active="2"] > [role="tabpanel"]:nth-of-type(3),
+.doc-tab-panels[data-active="3"] > [role="tabpanel"]:nth-of-type(4),
+.doc-tab-panels[data-active="4"] > [role="tabpanel"]:nth-of-type(5),
+.doc-tab-panels[data-active="5"] > [role="tabpanel"]:nth-of-type(6),
+.doc-tab-panels[data-active="6"] > [role="tabpanel"]:nth-of-type(7),
+.doc-tab-panels[data-active="7"] > [role="tabpanel"]:nth-of-type(8),
+.doc-tab-panels[data-active="8"] > [role="tabpanel"]:nth-of-type(9),
+.doc-tab-panels[data-active="9"] > [role="tabpanel"]:nth-of-type(10) {
+  display: block;
+}
+
+/* The docs' search dialog (src/docs/SearchBox.ts) fades and lifts in. */
+.docs-search-backdrop,
+.docs-search-popup {
+  transition:
+    opacity 140ms ease-out,
+    translate 140ms ease-out;
+}
+.docs-search-backdrop[data-starting-style],
+.docs-search-backdrop[data-ending-style],
+.docs-search-popup[data-starting-style],
+.docs-search-popup[data-ending-style] {
+  opacity: 0;
+}
+.docs-search-popup[data-starting-style],
+.docs-search-popup[data-ending-style] {
+  translate: 0 -0.5rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .docs-search-backdrop,
+  .docs-search-popup {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .doc-heading:target {
+    animation: heading-flash 1.6s ease-out;
+  }
+}
+@keyframes heading-flash {
+  from {
+    background-color: var(--color-accent-soft);
+  }
+}
+@media print {
+  :root {
+    color-scheme: light;
+  }
+  .doc-link[href^="http"]::after {
+    content: " (" attr(href) ")";
+    color: var(--color-muted);
+    font-size: 0.85em;
+    word-break: break-all;
+  }
+  pre {
+    white-space: pre-wrap;
+  }
+}
+.doc-prose {
+  counter-reset: doc-section;
+}
+.doc-prose h2.doc-heading::before {
+  counter-increment: doc-section;
+  content: counter(doc-section, decimal-leading-zero);
+  margin-right: 0.75em;
+  font-family: var(--font-mono);
+  font-size: 0.42em;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  vertical-align: 0.55em;
+  color: var(--color-faint);
+}
+@keyframes menu-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+@keyframes chapter-enter {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}

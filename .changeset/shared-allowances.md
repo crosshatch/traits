@@ -17,4 +17,4 @@ Missing prices block further requests under a finite limit by default. Use
 `traits allowance set --unpriced warn` or the MCP policy prompt to count only
 known costs. Actual charges can then exceed the limit. The GitHub Action also
 accepts `unpriced`. Existing stores need the policy column described in
-`docs/SETUP.md`. Only verbose summaries show token counts.
+`SETUP.md`. Only verbose summaries show token counts.

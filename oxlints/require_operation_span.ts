@@ -16,7 +16,6 @@ import {
   serviceClass,
   serviceMakes,
   unwrapExpression,
-  unwrapNode,
   type EffectModuleNames,
   type FunctionNode
 } from "./shared/effect_modules.ts"
@@ -50,7 +49,7 @@ function hasSpan({
     if (current.type !== "CallExpression") {
       return false
     }
-    const callee = unwrapNode(current.callee)
+    const callee = unwrapExpression(current.callee)
     if (callee.type !== "Identifier") {
       return false
     }
@@ -61,7 +60,7 @@ function hasSpan({
 
 /** Whether an expression evaluates to an Effect: an `Effect.*` call, or a pipe with an `Effect.*` step. */
 function isEffectCall(node: ESTree.Node, names: EffectModuleNames): boolean {
-  let expression = unwrapNode(node)
+  let expression = unwrapExpression(node)
   let receiver = pipeReceiver(expression)
   while (receiver !== null) {
     if (
@@ -69,8 +68,8 @@ function isEffectCall(node: ESTree.Node, names: EffectModuleNames): boolean {
       Array.some(
         expression.arguments,
         (step) =>
-          moduleCallName({ node: unwrapNode(step), names, module: "Effect" }) !== null ||
-          moduleMemberName({ node: unwrapNode(step), names, module: "Effect" }) !== null
+          moduleCallName({ node: unwrapExpression(step), names, module: "Effect" }) !== null ||
+          moduleMemberName({ node: unwrapExpression(step), names, module: "Effect" }) !== null
       )
     ) {
       return true
@@ -81,7 +80,7 @@ function isEffectCall(node: ESTree.Node, names: EffectModuleNames): boolean {
   if (expression.type !== "CallExpression") {
     return false
   }
-  const callee = unwrapNode(expression.callee)
+  const callee = unwrapExpression(expression.callee)
   if (moduleCallName({ node: expression, names, module: "Effect" }) !== null) {
     return true
   }
@@ -106,7 +105,7 @@ function operationOf({
   readonly names: EffectModuleNames
   readonly sourceCode: SourceCode
 }): ESTree.Node | null {
-  const expression = unwrapNode(value)
+  const expression = unwrapExpression(value)
   if (isOperation(expression, names)) {
     return expression
   }
@@ -117,7 +116,7 @@ function operationOf({
   if (initializer === null) {
     return null
   }
-  const resolved = unwrapNode(initializer)
+  const resolved = unwrapExpression(initializer)
   return isOperation(resolved, names) ? resolved : null
 }
 
@@ -133,7 +132,7 @@ function returnedObjects(generator: ESTree.Function, sourceCode: SourceCode): re
     }
     let expression = unwrapExpression(statement.argument)
     if (expression.type === "CallExpression") {
-      const callee = unwrapNode(expression.callee)
+      const callee = unwrapExpression(expression.callee)
       const [argument] = expression.arguments
       if (
         callee.type === "MemberExpression" &&

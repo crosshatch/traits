@@ -1,6 +1,6 @@
 import { defineRule } from "vite-plus/lint/plugins"
 
-import { collectEffectModuleNames, isFunction, moduleCallName, unwrapNode } from "./shared/effect_modules.ts"
+import { collectEffectModuleNames, isFunction, moduleCallName, unwrapExpression } from "./shared/effect_modules.ts"
 
 /** Require `Effect.fn` to name its span. */
 export const requireNamedEffectFn = defineRule({
@@ -22,7 +22,7 @@ export const requireNamedEffectFn = defineRule({
         if (
           moduleCallName({ node, names, module: "Effect" }) === "fn" &&
           first !== undefined &&
-          isFunction(unwrapNode(first))
+          isFunction(unwrapExpression(first))
         ) {
           context.report({ node, messageId: "unnamed" })
         }

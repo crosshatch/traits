@@ -37,13 +37,13 @@ export const PreflightIssue = S.TaggedUnion({
 /** What is wrong and how to fix it, for an agent to act on or pass on to the user. */
 export const describe: (issue: PreflightIssue) => string = PreflightIssue.match({
   ConfigMissing: ({ path, schema }) =>
-    `There is no Traits configuration at ${path}. If migrating an existing project, follow "Coming from an earlier release" in node_modules/traits/docs/SETUP.md. Otherwise, create it as JSON that conforms to this JSON Schema, asking the user for any value you cannot determine:\n\n${schema}`,
+    `There is no Traits configuration at ${path}. If migrating an existing project, follow "Coming from an earlier release" in node_modules/traits/SETUP.md. Otherwise, create it as JSON that conforms to this JSON Schema, asking the user for any value you cannot determine:\n\n${schema}`,
   ConfigInvalid: ({ path, cause, schema }) =>
     `The Traits configuration at ${path} is invalid.\n\n${cause.message}\n\nCorrect it to conform to this JSON Schema, changing nothing else:\n\n${schema}`,
   CredentialsMissing: ({ path, role, provider, variables }) =>
     `The ${role} model in ${path} is served by ${provider}, whose credentials are read from environment variables that are not set: ${Array.join(variables, ", ")}. Ask the user to set them in the environment Traits is started from, or in a .env file at the project root, without sharing the values with you. If Traits runs as an MCP server, then ask the user to restart it afterwards.`,
   DatabaseUnusable: ({ cause }) =>
-    `${cause.message}\n\nCheck the file's permissions and follow "Check the local databases" in node_modules/traits/docs/SETUP.md. If Traits runs as an MCP server, then ask the user to restart it afterwards, since its tools stay unavailable until it can open the database.`,
+    `${cause.message}\n\nCheck the file's permissions and follow "Check the local databases" in node_modules/traits/SETUP.md. If Traits runs as an MCP server, then ask the user to restart it afterwards, since its tools stay unavailable until it can open the database.`,
   DatabaseNotIgnored: () =>
     "Add /traits.sqlite and /traits.sqlite-* to the root .gitignore and ensure the database files are untracked.",
   TraitInvalid: ({ cause }) => `The trait at ${cause.path} is invalid: ${CauseUtil.rootMessage(cause.cause)}`,

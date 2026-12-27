@@ -1,13 +1,13 @@
 import { Array, Predicate } from "effect"
 import { defineRule, type ESTree } from "vite-plus/lint/plugins"
 
-import { collectEffectModuleNames, moduleCallName, unwrapNode } from "./shared/effect_modules.ts"
+import { collectEffectModuleNames, moduleCallName, unwrapExpression } from "./shared/effect_modules.ts"
 import { isTestCode } from "./shared/test_code.ts"
 
 const timeoutText = /tim(?:ed|e)\s*out|timeout|waiting for|gave up/iu
 
 const texts = (node: ESTree.Node): ReadonlyArray<string> => {
-  const expression = unwrapNode(node)
+  const expression = unwrapExpression(node)
   if (expression.type === "Literal") {
     return Predicate.isString(expression.value) ? [expression.value] : []
   }

@@ -4,7 +4,7 @@ import { Plugin } from "@opencode/plugin/effect"
 import { AbsolutePath, Location, OpenCode } from "@opencode/sdk/effect"
 import { Array, DateTime, Effect, FileSystem, flow, Option, Path, pipe, Schema as S, String } from "effect"
 
-import { type Check, make, TraitSuspicionError } from "../server.ts"
+import { type Check, make, TraitSuspicionError, TraitSuspicionErrorReason } from "../server.ts"
 
 /** A value as JSON text, for asserting on what a result contains. */
 const toJson = flow(S.encodeUnknownEffect(S.fromJsonString(S.Unknown)), Effect.orDie)
@@ -88,7 +88,14 @@ layer(NodeServices.layer, { excludeTestServices: true })("plugin in an embedded 
     "stops a call its guard rejects before the tool runs",
     Effect.fn(function* () {
       const { info, runs } = yield* run(
-        (params) => (params._tag === "Tool" ? TraitSuspicionError.make({ reason: "probe is blocked" }) : Effect.void),
+        (params) =>
+          params._tag === "Tool"
+            ? TraitSuspicionError.make({
+                trait: "no-probe",
+                correction: "probe is blocked",
+                reason: TraitSuspicionErrorReason.cases.ToolCall.make({})
+              })
+            : Effect.void,
         callProbe
       )
       assert.strictEqual(runs, 0)
@@ -124,7 +131,13 @@ layer(NodeServices.layer, { excludeTestServices: true })("plugin in an embedded 
         if (params._tag !== "Artifact") return Effect.void
         const { content } = params.artifact
         checked.push(content)
-        return usesVar(content) ? TraitSuspicionError.make({ reason: "use const, not var" }) : Effect.void
+        return usesVar(content)
+          ? TraitSuspicionError.make({
+              trait: "prefer-const",
+              correction: "use const, not var",
+              reason: TraitSuspicionErrorReason.cases.WrittenFile.make({})
+            })
+          : Effect.void
       }, script)
       const state = info.state as { readonly bad: unknown; readonly good: unknown } | undefined
       const bad = yield* toJson(state?.bad ?? null)
@@ -149,7 +162,11 @@ layer(NodeServices.layer, { excludeTestServices: true })("plugin in an embedded 
         if (params._tag !== "Artifact") return Effect.void
         if (pipe(params.artifact.path, String.endsWith("c.ts"))) return Effect.die("boom")
         return usesVar(params.artifact.content)
-          ? TraitSuspicionError.make({ reason: "use const, not var" })
+          ? TraitSuspicionError.make({
+              trait: "prefer-const",
+              correction: "use const, not var",
+              reason: TraitSuspicionErrorReason.cases.WrittenFile.make({})
+            })
           : Effect.void
       }, script)
       const patch = pipe(
@@ -160,7 +177,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("plugin in an embedded 
       )
       const recorded = yield* toJson(results)
       assert.isDefined(patch, recorded)
-      assert.include(patch, "- b.ts: use const, not var")
+      assert.include(patch, "- b.ts: prefer-const: use const, not var")
       assert.include(patch, "- c.ts: The trait check failed to run on this file")
     }),
     30_000

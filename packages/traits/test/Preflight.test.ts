@@ -37,7 +37,7 @@ layer(
 
       const missing = yield* failure
       assert.strictEqual(missing.issues[0]._tag, "ConfigMissing")
-      assert.include(missing.message, "docs/SETUP.md")
+      assert.include(missing.message, "traits/SETUP.md")
 
       yield* fs.writeFileString(config, `{"models":{"decision":"unknown/model"}}`)
       const invalid = yield* failure

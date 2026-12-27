@@ -19,6 +19,7 @@
     "dist/package.json",
     "dist/bin/licenses.md",
     "docs/**/*.md",
+    "SETUP.md",
     "std.traits/**/*.md",
     "traits.schema.json",
     "!/test/**",

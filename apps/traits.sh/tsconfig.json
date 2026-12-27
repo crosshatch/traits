@@ -1,14 +1,13 @@
 {
   "compilerOptions": {
-    "jsx": "react-jsx",
     "lib": ["DOM", "DOM.Iterable", "ESNext"],
     "module": "Preserve",
     "moduleResolution": "Bundler",
     "noEmit": true,
     "target": "ESNext",
-    "types": ["node", "vite-plus/client"]
+    "types": ["node", "vite-plus/client", "effect/ui/html/HtmlServerViteDocument", "effect/ui/html/MarkdownContent"]
   },
   "exclude": ["dist", "node_modules"],
   "extends": "../../tsconfig.base.json",
-  "include": ["*.ts", "package.json", "src/**/*.ts", "src/**/*.tsx"]
+  "include": ["*.ts", "package.json", "src/**/*.ts"]
 }

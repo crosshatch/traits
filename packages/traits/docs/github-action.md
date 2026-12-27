@@ -1,3 +1,10 @@
+---
+title: GitHub Action
+description: Check traits in CI, paying only for what changed.
+section: Running Traits
+order: 2
+---
+
 # GitHub Action
 
 The action checks a repository against its traits in GitHub Actions. Runs share
@@ -8,9 +15,8 @@ changed since an earlier run.
 
 1. Commit `traits.json` and your trait files.
 2. Add an `OPENROUTER_API_KEY` Actions secret to the repository. For another
-   provider, pass its
-   [credentials](https://github.com/crosshatch/traits/blob/main/packages/traits/docs/SETUP.md)
-   through the step's `env` instead.
+   provider, pass its [credentials](configuration.md#models) through the step's
+   `env` instead.
 3. Save this workflow as `.github/workflows/traits.yml`. Replace `<commit-sha>`
    with the full SHA of a Traits revision containing the
    [action](https://github.com/crosshatch/traits/blob/main/action.yml).
@@ -124,7 +130,7 @@ the next run checks the whole codebase again unless you take a baseline again
 first.
 
 To reuse the newest snapshot on your own machine, run `traits pull`. See
-[Pulling decisions from the GitHub Action](README.md#pulling-decisions-from-the-github-action).
+[Pulling decisions from the GitHub Action](local-database.md#pulling-decisions-from-the-github-action).
 
 ## The reviewer
 
@@ -135,9 +141,9 @@ which reported suspicions are false positives. It is off unless you set
 
 ### Choosing the agent
 
-The reviewer is whatever [agent](preludes.md#configuring-the-agent) the run is
-configured with. The action knows nothing about any particular one, so your
-workflow does three things:
+The reviewer is whatever [agent](configuration.md#agent) the run is configured
+with. The action knows nothing about any particular one, so your workflow does
+three things:
 
 1. **Install it** in a step before the action.
 2. **Name it.** Leave the `agent` input out to use the `agent` setting in
