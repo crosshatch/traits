@@ -29,6 +29,7 @@ export type EffectModule =
   | "HttpServerResponse"
   | "Layer"
   | "ManagedRuntime"
+  | "Match"
   | "Schedule"
   | "Schema"
   | "Stream"
@@ -44,6 +45,7 @@ const effectModules: ReadonlySet<string> = new Set<EffectModule>([
   "HttpServerResponse",
   "Layer",
   "ManagedRuntime",
+  "Match",
   "Schedule",
   "Schema",
   "Stream"
