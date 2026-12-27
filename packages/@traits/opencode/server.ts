@@ -127,7 +127,7 @@ export const make = (check: Check) =>
 
       yield* ctx.tool.hook(
         "execute.before",
-        Effect.fn(function* (event) {
+        Effect.fn("TraitsPlugin.beforeTool")(function* (event) {
           const verdict = yield* check({ _tag: "Tool", event }).pipe(
             Effect.mapError((suspicion) => Tool.Error.make({ message: suspicion.message })),
             Effect.catchDefect((defect) =>
@@ -183,7 +183,7 @@ export const make = (check: Check) =>
 
       yield* ctx.tool.hook(
         "execute.after",
-        Effect.fn(function* (event) {
+        Effect.fn("TraitsPlugin.afterTool")(function* (event) {
           const context = pending.get(event.id) ?? []
           pending.delete(event.id)
           const inner = event.tool === codeModeTool && !event.codemode ? scripts.get(event.messageID) : undefined

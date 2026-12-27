@@ -58,6 +58,7 @@ import { preferTaggedErrorHandling } from "./prefer_tagged_error_handling.ts"
 import { requireCauseWhenNarrowing } from "./require_cause_when_narrowing.ts"
 import { requireEffectAllExplicitConcurrency } from "./require_effect_all_explicit_concurrency.ts"
 import { requireFilterMetadata } from "./require_filter_metadata.ts"
+import { requireNamedEffectFn } from "./require_named_effect_fn.ts"
 import { requireOperationSpan } from "./require_operation_span.ts"
 import { requireReadonlyTypeMembers } from "./require_readonly_type_members.ts"
 import { restrictDisableComments } from "./restrict_disable_comments.ts"
@@ -126,6 +127,7 @@ export default definePlugin({
     "require-cause-when-narrowing": requireCauseWhenNarrowing,
     "require-effect-all-explicit-concurrency": requireEffectAllExplicitConcurrency,
     "require-filter-metadata": requireFilterMetadata,
+    "require-named-effect-fn": requireNamedEffectFn,
     "require-operation-span": requireOperationSpan,
     "require-readonly-type-members": requireReadonlyTypeMembers,
     "restrict-disable-comments": restrictDisableComments,

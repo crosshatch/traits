@@ -35,7 +35,11 @@ export default defineConfig({
       { files: ["oxlints/**"], rules: { "effecttsgo/node-builtin-import": "off" } },
       {
         files: ["**/test/**", "**/*.test.ts"],
-        rules: { "custom/no-get-or-throw": "off", "custom/no-message-chains": "off" }
+        rules: {
+          "custom/no-get-or-throw": "off",
+          "custom/no-message-chains": "off",
+          "custom/require-named-effect-fn": "off"
+        }
       },
       { files: ["packages/traits/test/workers/StartupProbe.ts"], rules: { "max-params": "off" } },
       { files: ["packages/traits/Local/LocalDatabase.ts"], rules: { "custom/no-effect-run": "off" } }
