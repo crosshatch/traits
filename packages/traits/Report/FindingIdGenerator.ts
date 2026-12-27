@@ -1,4 +1,4 @@
-import { Context, Layer } from "effect"
+import { Context, Layer, MutableRef } from "effect"
 
 import { FindingId } from "./Suspicion.ts"
 
@@ -8,6 +8,6 @@ export class FindingIdGenerator extends Context.Service<FindingIdGenerator, () =
 ) {}
 
 export const layer = Layer.sync(FindingIdGenerator, () => {
-  let next = 1
-  return () => FindingId.make(next++)
+  const next = MutableRef.make(1)
+  return () => FindingId.make(MutableRef.getAndIncrement(next))
 })

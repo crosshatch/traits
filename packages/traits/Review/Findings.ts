@@ -1,4 +1,4 @@
-import { Array, Context, Effect, Layer } from "effect"
+import { Array, Context, Effect, Layer, MutableRef } from "effect"
 
 import type { PinnedAssessment } from "../Assessment/index.ts"
 import type * as Check from "../Check/index.ts"
@@ -24,32 +24,33 @@ export const layer = Layer.effect(
   Findings,
   Effect.gen(function* () {
     const nextId = yield* Report.FindingIdGenerator.FindingIdGenerator
-    let current = new Map<Report.FindingId, PinnedAssessment<Report.Suspicion> | "NotDismissible">()
-    let snapshot: Snapshot.Snapshot | undefined
+    const current = MutableRef.make(new Map<Report.FindingId, PinnedAssessment<Report.Suspicion> | "NotDismissible">())
+    const snapshot = MutableRef.make<Snapshot.Snapshot | undefined>(undefined)
     const publish = Effect.fnUntraced(
       function* (checkResult: Check.CheckResult) {
         const report = yield* Report.make(checkResult)
-        snapshot = Snapshot.fromCheckResult(checkResult, report)
-        current = Report.indexFindings({ report, checkResult, ineligible: "NotDismissible" })
+        MutableRef.set(snapshot, Snapshot.fromCheckResult(checkResult, report))
+        MutableRef.set(current, Report.indexFindings({ report, checkResult, ineligible: "NotDismissible" }))
         return report
       },
       Effect.provideService(Report.FindingIdGenerator.FindingIdGenerator, nextId)
     )
     return {
       publish,
-      snapshot: () => snapshot,
-      resolve: (id) => current.get(id),
+      snapshot: () => MutableRef.get(snapshot),
+      resolve: (id) => MutableRef.get(current).get(id),
       dismiss: (reasons) => {
-        if (snapshot === undefined || reasons.size === 0) return
-        for (const id of reasons.keys()) current.delete(id)
-        const findings = Array.map(snapshot.report.findings, (finding) => {
+        const latest = MutableRef.get(snapshot)
+        if (latest === undefined || reasons.size === 0) return
+        for (const id of reasons.keys()) MutableRef.get(current).delete(id)
+        const findings = Array.map(latest.report.findings, (finding) => {
           const { verdict } = finding
           if (verdict._tag !== "Suspicion") return finding
           const reason = reasons.get(verdict.metadata.id)
           if (reason === undefined) return finding
           return { ...finding, verdict: Report.Finding.FindingVerdict.cases.Dismissed.make({ reason }) }
         })
-        snapshot = { ...snapshot, report: { ...snapshot.report, findings } }
+        MutableRef.set(snapshot, { ...latest, report: { ...latest.report, findings } })
       }
     }
   })
