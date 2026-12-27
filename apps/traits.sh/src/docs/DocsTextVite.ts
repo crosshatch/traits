@@ -79,7 +79,7 @@ const llms = (origin: string, pages: ReadonlyArray<Page>) =>
     [
       "# Traits",
       "",
-      "> Fix the pattern, not the line. Traits turns your feedback into traits your agent keeps, checks every change against, and sharpens as it goes.",
+      "> Correct the pattern, not the occurrence. Traits turns your feedback into traits your agent keeps, checks every change against, and sharpens as it goes.",
       "",
       "## Setup",
       "",

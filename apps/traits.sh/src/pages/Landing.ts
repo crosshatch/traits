@@ -27,7 +27,7 @@ export const Landing = Html.component({
     HtmlHead.meta({
       name: "description",
       content:
-        "Fix the pattern, not the line. Traits turns your feedback into traits your agent keeps, checks every change against, and sharpens as it goes."
+        "Correct the pattern, not the occurrence. Traits turns your feedback into traits your agent keeps, checks every change against, and sharpens as it goes."
     })
   ],
   view: (h) =>
@@ -89,7 +89,7 @@ export const Landing = Html.component({
                         .class(
                           "mt-[0.4rem] block font-serif text-balance text-[clamp(2.4rem,5vw,3.75rem)] leading-[1.05] tracking-[-0.025em] text-ink max-sm:mt-0 max-sm:text-[clamp(2rem,9vw,2.6rem)]"
                         )
-                        .children("Fix the pattern, not the line.")
+                        .children("Correct the pattern, not the occurrence.")
                     ),
                   h.p
                     .class(
