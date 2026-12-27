@@ -31,7 +31,11 @@ export default defineConfig({
       { name: "custom", specifier: "./oxlints/oxlints.ts" }
     ],
     options: { typeAware: true, typeCheck: true },
-    overrides: [{ files: ["oxlints/**"], rules: { "effecttsgo/node-builtin-import": "off" } }],
+    overrides: [
+      { files: ["oxlints/**"], rules: { "effecttsgo/node-builtin-import": "off" } },
+      { files: ["**/test/**", "**/*.test.ts"], rules: { "custom/no-message-chains": "off" } },
+      { files: ["packages/traits/test/workers/StartupProbe.ts"], rules: { "max-params": "off" } }
+    ],
     plugins: ["eslint", "typescript", "unicorn", "import", "oxc", "promise", "vitest", "effecttsgo"],
     categories: {
       correctness: "error",
@@ -58,7 +62,6 @@ export default defineConfig({
             "max-depth",
             "max-lines",
             "max-lines-per-function",
-            "max-params",
             "max-statements",
             "no-console",
             "no-continue",
@@ -194,6 +197,7 @@ export default defineConfig({
           (name) => [name, "off"] as const
         )
       ),
+      "max-params": ["error", { max: 2 }],
       "import/extensions": ["error", "always", { ignorePackages: true }],
       "import/no-cycle": ["error", { ignoreTypes: true }],
       "import/no-duplicates": ["error", { preferInline: true }],

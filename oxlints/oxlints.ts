@@ -2,9 +2,11 @@ import { definePlugin } from "vite-plus/lint/plugins"
 
 import { noChainedTypeAssertions } from "./no_chained_type_assertions.ts"
 import { noForbiddenTermInSymbolNames } from "./no_forbidden_term_in_symbol_names.ts"
+import { noGlobalData } from "./no_global_data.ts"
 import { noInstanceof } from "./no_instanceof.ts"
 import { noManualEffectErrorTag } from "./no_manual_effect_error_tag.ts"
 import { noManualTaggedType } from "./no_manual_tagged_type.ts"
+import { noMessageChains } from "./no_message_chains.ts"
 import { noObjectParameters } from "./no_object_parameters.ts"
 import { noOrDieInServiceConstruction } from "./no_ordie_in_service_construction.ts"
 import { noPackageSelfImport } from "./no_package_self_import.ts"
@@ -35,9 +37,11 @@ export default definePlugin({
   rules: {
     "no-chained-type-assertions": noChainedTypeAssertions,
     "no-forbidden-term-in-symbol-names": noForbiddenTermInSymbolNames,
+    "no-global-data": noGlobalData,
     "no-instanceof": noInstanceof,
     "no-manual-effect-error-tag": noManualEffectErrorTag,
     "no-manual-tagged-type": noManualTaggedType,
+    "no-message-chains": noMessageChains,
     "no-object-parameters": noObjectParameters,
     "no-ordie-in-service-construction": noOrDieInServiceConstruction,
     "no-package-self-import": noPackageSelfImport,
