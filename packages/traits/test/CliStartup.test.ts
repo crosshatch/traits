@@ -218,6 +218,10 @@ describe("command startup", () => {
       const status = yield* start({ args: ["journal", "status"], canPrompt: false })
       assert.isTrue(Exit.isSuccess(status.result))
       assert.include(status.lines, "The journal is off. Turn it on with `traits journal enable`.")
+      assert.include(
+        status.lines,
+        "Warning: `traits journal` is experimental. It may change or be removed in any release."
+      )
       const enabled = yield* start({ args: ["journal", "enable"], canPrompt: false })
       assert.isTrue(Exit.isSuccess(enabled.result))
       assert.include(enabled.lines, "The journal is on. Commit traits.journal with the trait files it records.")

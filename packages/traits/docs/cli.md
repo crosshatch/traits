@@ -123,8 +123,10 @@ traits journal status    # say whether they are recorded
 traits journal disable   # stop, and delete traits.journal
 ```
 
-`disable` asks for confirmation when `traits.journal` exists. Pass `--yes` where
-there is no prompt to answer. See [the journal](journal.md).
+The journal is experimental: every `traits journal` command warns that it may
+change or be removed in any release. `disable` asks for confirmation when
+`traits.journal` exists. Pass `--yes` where there is no prompt to answer. See
+[the journal](journal.md).
 
 ## traits telemetry
 

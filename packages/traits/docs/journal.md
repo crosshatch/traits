@@ -7,6 +7,9 @@ order: 2
 
 # Journal
 
+The journal is experimental. It may change or be removed in any release, and
+every `traits journal` command says so when it runs.
+
 Traits can record each change made through `evolve` or `--fix-uncertain` in
 `traits.journal`. The journal is off until you turn it on:
 

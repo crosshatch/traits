@@ -77,17 +77,17 @@ export const diagnostic = Effect.fnUntraced(function* (text: string, endSection?
   yield* Console.error(format({ display, text, endSection: endSection ?? false }))
 })
 
+/** A diagnostic that the command goes on after. */
+export const warning = (text: string, endSection?: boolean) =>
+  diagnostic(`${styleStderr("yellowBright", "Warning:")} ${text}`, endSection)
+
 export const updateWarning = Effect.gen(function* () {
   const notice = yield* UpdateNotice.UpdateNotice
-  if (Option.isSome(notice)) {
-    const prefix = styleStderr("yellowBright", "Warning:")
-    yield* diagnostic(`${prefix} ${notice.value}`, true)
-  }
+  if (Option.isSome(notice)) yield* warning(notice.value, true)
 })
 
 /** The warnings of the setup check that let the command run. */
 export const setupWarnings = Effect.gen(function* () {
   const warnings = yield* Preflight.Warnings
-  const prefix = styleStderr("yellowBright", "Warning:")
-  for (const warning of warnings) yield* diagnostic(`${prefix} ${Preflight.describe(warning)}`)
+  for (const issue of warnings) yield* warning(Preflight.describe(issue))
 })

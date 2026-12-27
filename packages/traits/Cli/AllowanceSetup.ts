@@ -6,8 +6,8 @@ import { Money } from "../schema/index.ts"
 import * as CliUtil from "./CliUtil.ts"
 import * as Display from "./Display.ts"
 
-export const warnUnlimited = Display.diagnostic(
-  `${Display.styleStderr("yellowBright", "Warning:")} Weekly allowance is unlimited. Set a limit with \`traits allowance set --usd 5\`.`
+export const warnUnlimited = Display.warning(
+  "Weekly allowance is unlimited. Set a limit with `traits allowance set --usd 5`."
 )
 
 /** Saves the allowance given by the flag. Without one, asks for an allowance the first time the checkout is checked. */

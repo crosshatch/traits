@@ -38,8 +38,8 @@ export const disable = Command.make("disable", {
       if (!yes) {
         const canPrompt = yield* CliUtil.canPrompt
         if (!canPrompt) return yield* DisableRequiresConfirmationError.make({})
-        yield* Display.diagnostic(
-          `${Display.styleStderr("yellowBright", "Warning:")} Turning the journal off deletes ${Journal.filename}, which holds every recorded version of the traits and the reason for each change. Only what is committed can be recovered, from Git.`
+        yield* Display.warning(
+          `Turning the journal off deletes ${Journal.filename}, which holds every recorded version of the traits and the reason for each change. Only what is committed can be recovered, from Git.`
         )
         const confirmed = yield* Prompt.Confirm({
           message: `Delete ${Journal.filename} and turn the journal off?`,
