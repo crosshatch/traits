@@ -6,7 +6,7 @@ import { Anywhere } from "../components/Anywhere.ts"
 import { Chapter } from "../components/Chapter.ts"
 import { stamp } from "../components/Classes.ts"
 import { Header } from "../components/Header.ts"
-import { LoopSteps } from "../components/LoopSteps.ts"
+import { LoopSteps, LoopTrack } from "../components/LoopSteps.ts"
 import { Mark, MarkLetter } from "../components/Mark.ts"
 import { Socials } from "../components/Socials.ts"
 import { DocsLink, Start } from "../components/Start.ts"
@@ -68,7 +68,7 @@ export const Landing = Html.component({
                       h.span
                         .class(stamp)
                         .attr("title", "The trait format and the CLI may change between releases.")
-                        .children("Alpha")
+                        .children("Beta")
                     ),
                   h.h1
                     .class(
@@ -132,7 +132,7 @@ export const Landing = Html.component({
                   title: "The loop",
                   tint: "light-dark(#3f6f6a, #8cc2bb)",
                   lead: "Five steps. Your agent runs them all, and asks you only when a trait is kept or changed."
-                }).children(LoopSteps(h))
+                }).children(LoopTrack(h), LoopSteps(h))
               )
             ),
           Anywhere(h)

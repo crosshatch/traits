@@ -2,14 +2,13 @@ import { Array, Match, pipe, String } from "effect"
 import type { Html } from "effect/ui/html"
 
 import { Chapter } from "./Chapter.ts"
-import { eyebrow } from "./Classes.ts"
 import { links } from "./Start.ts"
 
 type TraitField = {
   readonly name: string
   readonly value: string
   readonly description: string
-  // The field's hue: its key and number in full, its row washed faintly.
+  // The field's hue: its key and its row's left edge.
   readonly tint: string
 }
 
@@ -79,17 +78,8 @@ const fields: ReadonlyArray<TraitField> = [
   }
 ]
 
-// A field's row, marker, key and bullets take their colour from
-// `--field-color`, its tint; the row's wash deepens under the pointer.
-const fieldColor = [
-  "[--field-color:var(--tint)] bg-[color-mix(in_srgb,var(--color-paper),var(--tint)_5%)]",
-  "hover:bg-[color-mix(in_srgb,var(--color-paper),var(--tint)_11%)] focus-within:bg-[color-mix(in_srgb,var(--color-paper),var(--tint)_11%)]"
-]
-
 // The specimen's monospaced lines, a little smaller on wide screens.
 const specimenText = "text-[clamp(0.9rem,1.25vw,1rem)] leading-[1.6rem] max-md:text-body"
-
-const Key = <M>(h: Html.H<M>, key: string) => h.span.class("text-(--field-color)").children(`${key}:`)
 
 const diffLine = (line: string) =>
   Match.value(line).pipe(
@@ -103,42 +93,27 @@ const diffLine = (line: string) =>
 
 const Delimiter = <M>(h: Html.H<M>) =>
   h.pre
-    .class(
-      specimenText,
-      "mx-4 py-1 pr-6 pl-[calc(3.5rem+2px)] text-muted max-md:mx-[0.3rem] max-md:pl-[calc(2.75rem+2px)]"
-    )
+    .class(specimenText, "m-0 px-[calc(1.5rem+2px)] py-2 text-faint max-md:px-[calc(1rem+2px)]")
     .children(h.code("---"))
-
-const rowPadding = (field: TraitField, explained: boolean) => {
-  if (field.name === "body") {
-    return "mt-[0.85rem] mr-6 mb-3 bg-fill px-4 py-[0.85rem] max-md:mr-3 max-md:px-[0.65rem]"
-  }
-  return explained ? "pt-[0.65rem] pr-6 pb-[0.3rem] max-md:pr-3" : "py-[0.65rem] pr-6 max-md:pr-3"
-}
 
 const TraitFieldRow = <M>(
   h: Html.H<M>,
-  { field, number, explained }: { readonly field: TraitField; readonly number: string; readonly explained: boolean }
+  { field, explained }: { readonly field: TraitField; readonly explained: boolean }
 ) => [
   field.name === "body" && Delimiter(h).key("body-delimiter"),
   h.div
     .class(
-      "relative mx-4 my-[0.65rem] grid grid-cols-[3.5rem_minmax(0,1fr)] transition-colors duration-150",
-      "last:mb-4 max-md:mx-[0.3rem] max-md:grid-cols-[2.75rem_minmax(0,1fr)] max-md:last:mb-[0.3rem]",
-      ...fieldColor
+      "trait-field grid gap-x-[2ch] border-l-2 border-rule border-l-(--tint) px-6 py-[0.85rem] transition-colors duration-150",
+      "md:grid-cols-[11ch_minmax(0,1fr)] max-md:px-4 [.trait-field+&]:border-t",
+      "hover:bg-[color-mix(in_srgb,transparent,var(--tint)_7%)] focus-within:bg-[color-mix(in_srgb,transparent,var(--tint)_7%)]"
     )
     .style({ "--tint": field.tint })
     .key(field.name)
     .children(
-      h.span
-        .class(
-          "mt-[0.45rem] grid min-h-11 w-11 place-items-center self-start justify-self-center text-ui text-(--field-color) tabular-nums"
-        )
-        .attr("aria-hidden", "true")
-        .children(number),
-      h.div.class("min-w-0").children(
+      field.name !== "body" && h.span.class(specimenText, "font-mono text-(--tint)").children(`${field.name}:`),
+      h.div.class("min-w-0", field.name === "body" && "md:col-span-2").children(
         h.pre
-          .class(specimenText, "min-w-0 whitespace-pre-wrap wrap-anywhere", rowPadding(field, explained))
+          .class(specimenText, "m-0 min-w-0 whitespace-pre-wrap wrap-anywhere")
           .id(`anatomy-field-${field.name}`)
           .children(
             h.code(
@@ -149,18 +124,16 @@ const TraitFieldRow = <M>(
                       .key(line)
                       .children(index > 0 && "\n", line)
                   )
-                : [Key(h, field.name), " ", field.value]
+                : field.value
             )
           ),
-        explained &&
-          h.p.class("mt-0 mr-6 mb-[0.9rem] text-body leading-[1.6] text-muted max-md:mr-3").children(field.description)
+        explained && h.p.class("mt-[0.35rem] mb-0 text-body leading-[1.6] text-muted").children(field.description)
       )
     )
 ]
 
 /**
- * A trait, each field beside what it means: every field, or only those named,
- * numbered in order.
+ * A trait, each field beside what it means: every field, or only those named.
  */
 export const TraitSpecimen = <M>(
   h: Html.H<M>,
@@ -172,36 +145,24 @@ export const TraitSpecimen = <M>(
 ) => {
   const shown =
     options.only === undefined ? fields : Array.filter(fields, (field) => options.only!.includes(field.name))
-  const complete = shown.length === fields.length
   return h.div
     .class("overflow-hidden bg-fill")
     .attr(
       "aria-label",
-      complete
+      shown.length === fields.length
         ? "A complete trait with explanations alongside each of its eight fields"
         : `A trait's ${shown.length} central fields, each with an explanation`
     )
     .children(
-      h.div
-        .class("flex items-end justify-between gap-4 bg-fill-strong pr-5 pl-4 max-md:pr-3 max-md:pl-[0.3rem]")
-        .children(
-          h.span
-            .class("mt-2 bg-fill px-4 pt-[0.55rem] pb-[0.6rem] font-mono text-note text-ink wrap-anywhere")
-            .children("colocate-small-domain-errors.md"),
-          h.span
-            .class(eyebrow, "pb-[0.6rem] text-small text-faint max-sm:hidden")
-            .children(complete ? "A trait, in full" : "A trait, at its core")
-        ),
-      Delimiter(h).class("mt-4"),
-      ...Array.map(shown, (field, index) =>
-        TraitFieldRow(h, {
-          field,
-          number: pipe(`${index + 1}`, String.padStart(2, "0")),
-          explained: options.explained ?? true
-        })
-      ),
+      h.p
+        .class(
+          "m-0 border-b border-rule px-[calc(1.5rem+2px)] py-3 font-mono text-note text-muted wrap-anywhere max-md:px-[calc(1rem+2px)]"
+        )
+        .children("colocate-small-domain-errors.md"),
+      Delimiter(h).class("mt-2"),
+      ...Array.map(shown, (field) => TraitFieldRow(h, { field, explained: options.explained ?? true })),
       // Without a body the front matter still closes.
-      !Array.some(shown, (field) => field.name === "body") && Delimiter(h).class("mb-4")
+      !Array.some(shown, (field) => field.name === "body") && Delimiter(h).class("mb-2")
     )
 }
 

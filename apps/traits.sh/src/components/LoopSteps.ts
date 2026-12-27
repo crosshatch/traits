@@ -1,9 +1,40 @@
-import { Array } from "effect"
+import { Array, String } from "effect"
 import type { Html } from "effect/ui/html"
 
-import { steps } from "../domain/lifecycle/LifecycleStep.ts"
+import { type LifecycleStep, steps } from "../domain/lifecycle/LifecycleStep.ts"
 import { subhead } from "./Classes.ts"
 import { LoopDrawing } from "./LoopDrawing.ts"
+
+const numerals = ["i", "ii", "iii", "iv", "v"]
+
+const stepId = (step: LifecycleStep) => `step-${String.toLowerCase(step.title)}`
+
+/** The loop at a glance: its five steps on one line, each linked to its row, ending where it turns back. */
+export const LoopTrack = <M>(h: Html.H<M>) =>
+  h.nav
+    .class("mb-[clamp(2rem,4vw,3.5rem)] flex items-center gap-4 max-sm:gap-3")
+    .attr("aria-label", "Steps of the loop")
+    .children(
+      ...Array.flatMap(steps, (step, index) => [
+        h.a
+          .class(
+            "group flex shrink-0 items-baseline gap-[0.6rem] no-underline",
+            "font-mono text-small tracking-[0.1em] text-muted uppercase transition-colors hover:text-ink"
+          )
+          .key(step.title)
+          .style({ "--tint": step.tint })
+          .attr("href", `#${stepId(step)}`)
+          .children(
+            h.span
+              .class("font-serif text-[1.25rem] leading-none tracking-normal text-(--tint) normal-case italic")
+              .attr("aria-hidden", "true")
+              .children(`${Array.getUnsafe(numerals, index)}.`),
+            h.span.class("max-md:sr-only").children(step.title)
+          ),
+        h.span.class("h-px min-w-3 flex-1 bg-rule").key(`${step.title}-rule`).attr("aria-hidden", "true")
+      ]),
+      h.span.class("shrink-0 text-[1.1rem] leading-none text-faint").attr("aria-hidden", "true").children("\u21BA")
+    )
 
 /**
  * The loop, one step per row: its words, then its drawing to their right on
@@ -21,6 +52,7 @@ export const LoopSteps = <M>(h: Html.H<M>) =>
             "lg:grid-cols-2 lg:gap-x-24"
           )
           .key(step.title)
+          .id(stepId(step))
           .style({ "--tint": step.tint })
           .children(
             h.div.class("max-lg:text-center").children(
@@ -28,7 +60,7 @@ export const LoopSteps = <M>(h: Html.H<M>) =>
                 h.span
                   .class("font-serif text-[1.8rem] leading-none text-(--tint) italic max-sm:text-[1.6rem]")
                   .attr("aria-hidden", "true")
-                  .children(`${Array.getUnsafe(["i", "ii", "iii", "iv", "v"], index)}.`),
+                  .children(`${Array.getUnsafe(numerals, index)}.`),
                 h.span.class("font-mono text-note tracking-[0.1em] text-muted uppercase").children(step.title)
               ),
               h.h3.class(subhead, "mt-0 mb-4 text-[2.1rem] max-sm:text-[1.6rem]").children(step.heading),

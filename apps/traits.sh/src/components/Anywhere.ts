@@ -34,7 +34,7 @@ export const Anywhere = <M>(h: Html.H<M>) =>
   Chapter(h, {
     id: "anywhere",
     number: 3,
-    title: "Use traits everywhere",
+    title: "Traits Integrations",
     tint: "light-dark(#7a5cd0, #a996f2)",
     lead: "Inside your agent, at your terminal, and on every pull request. All three read the same traits and share the same saved decisions."
   })

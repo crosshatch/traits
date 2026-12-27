@@ -369,6 +369,15 @@
     }
   }
 
+  .mark-flow {
+    display: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .mark-flow {
+      display: inline;
+      animation: mark-flow 10s linear infinite;
+    }
+  }
   .loop-step::before {
     content: "";
     position: absolute;
@@ -450,6 +459,15 @@
         animation-name: draw-stroke;
       }
     }
+  }
+}
+
+@keyframes mark-flow {
+  from {
+    stroke-dashoffset: var(--offset);
+  }
+  to {
+    stroke-dashoffset: calc(var(--offset) - 100);
   }
 }
 

@@ -1,3 +1,4 @@
+import { Array } from "effect"
 import type { Html } from "effect/ui/html"
 
 // Marcellus SC's T in font units: 1223 wide, its cap 1442 tall above the baseline.
@@ -11,16 +12,50 @@ const loop =
 const crossing =
   "M704 -452L687 -466L672 -481L656 -495L641 -510L626 -525L611 -540L596 -555L581 -570L566 -585L550 -599L535 -614L518 -628"
 
+const Flow = <M>(h: Html.H<M>) =>
+  h.g.children(
+    ...Array.map([28, 23, 18, 13, 8, 3], (length) =>
+      h.path
+        .class("mark-flow")
+        .key(`${length}`)
+        .style({ "--offset": `${length / 2}` })
+        .attrs({
+          d: loop,
+          stroke: "color-mix(in srgb, var(--color-accent), white 70%)",
+          "stroke-width": "46",
+          "stroke-dasharray": `${length} ${50 - length}`,
+          opacity: ".1",
+          pathLength: "100"
+        })
+    )
+  )
+
 const art = <M>(h: Html.H<M>, engraved: boolean) => [
   h.path.attrs({ d: loop, stroke: "var(--color-accent)", "stroke-width": "46" }),
   ...(engraved
     ? [
+        Flow(h),
         h.path.attrs({ d: letter, stroke: "var(--color-ink)", "stroke-width": "22" }),
         h.path.attrs({ d: hatching, stroke: "var(--color-ink)", "stroke-width": "14" })
       ]
     : [h.path.attrs({ d: letter, fill: "var(--color-ink)" })]),
   h.path.attrs({ d: crossing, stroke: "var(--color-paper)", "stroke-width": "110" }),
-  h.path.attrs({ d: crossing, stroke: "var(--color-accent)", "stroke-width": "46" })
+  h.path.attrs({ d: crossing, stroke: "var(--color-accent)", "stroke-width": "46" }),
+  ...(engraved
+    ? [
+        h.mask
+          .attrs({
+            id: "mark-crossing",
+            maskUnits: "userSpaceOnUse",
+            x: "0",
+            y: "-1442",
+            width: "1223",
+            height: "1442"
+          })
+          .children(h.path.attrs({ d: crossing, stroke: "white", "stroke-width": "46" })),
+        h.g.attr("mask", "url(#mark-crossing)").children(Flow(h))
+      ]
+    : [])
 ]
 
 /** The Traits mark, sized by its caller: the solid T with the loop woven through it. */
