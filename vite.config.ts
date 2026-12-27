@@ -37,7 +37,8 @@ export default defineConfig({
         files: ["**/test/**", "**/*.test.ts"],
         rules: { "custom/no-get-or-throw": "off", "custom/no-message-chains": "off" }
       },
-      { files: ["packages/traits/test/workers/StartupProbe.ts"], rules: { "max-params": "off" } }
+      { files: ["packages/traits/test/workers/StartupProbe.ts"], rules: { "max-params": "off" } },
+      { files: ["packages/traits/Local/LocalDatabase.ts"], rules: { "custom/no-effect-run": "off" } }
     ],
     plugins: ["eslint", "typescript", "unicorn", "import", "oxc", "promise", "vitest", "effecttsgo"],
     categories: {

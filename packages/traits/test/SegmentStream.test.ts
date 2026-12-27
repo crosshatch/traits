@@ -61,6 +61,22 @@ describe("segment stream windowing", () => {
       )
     })
   )
+
+  it.effect("fails with a SegmentationError when the token budget cannot fit a single character", () =>
+    Effect.gen(function* () {
+      const input = { path: "wide.txt", content: "ab" }
+      const error = yield* Stream.runCollect(SegmentStream.fromInput(input)).pipe(
+        Effect.flip,
+        Effect.provideService(SegmentationPolicy, { maxTokens: 1, overlapTokens: 0 }),
+        Effect.provideService(TokenCounter, {
+          fits: (value, limit) => value.length * 2 <= limit,
+          count: (value) => value.length * 2
+        })
+      )
+      assert.strictEqual(error._tag, "SegmentationError")
+      assert.strictEqual(error.path, "wide.txt")
+    })
+  )
 })
 
 describe("segment stream packing", () => {

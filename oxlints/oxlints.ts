@@ -42,6 +42,7 @@ import { noTautologicalAssertion } from "./no_tautological_assertion.ts"
 import { noTestCodeInProduction } from "./no_test_code_in_production.ts"
 import { noTestLifecycleHooks } from "./no_test_lifecycle_hooks.ts"
 import { noTestRunnerDetection } from "./no_test_runner_detection.ts"
+import { noThrowStatement } from "./no_throw_statement.ts"
 import { noTimeoutDieInTests } from "./no_timeout_die_in_tests.ts"
 import { noTryCatch } from "./no_try_catch.ts"
 import { noUnboundedRetry } from "./no_unbounded_retry.ts"
@@ -109,6 +110,7 @@ export default definePlugin({
     "no-test-code-in-production": noTestCodeInProduction,
     "no-test-lifecycle-hooks": noTestLifecycleHooks,
     "no-test-runner-detection": noTestRunnerDetection,
+    "no-throw-statement": noThrowStatement,
     "no-timeout-die-in-tests": noTimeoutDieInTests,
     "no-try-catch": noTryCatch,
     "no-unbounded-retry": noUnboundedRetry,

@@ -1,9 +1,9 @@
-import { Effect, Option, Stream, String } from "effect"
+import { Effect, Option, Result, Stream, String } from "effect"
 
 import type { Input } from "../../Input/index.ts"
 import { Offset, type OffsetRange } from "../../schema/index.ts"
 import type { Segment } from "../Segment.ts"
-import type { SegmentationError } from "../SegmentationError.ts"
+import { SegmentationError } from "../SegmentationError.ts"
 import { SegmentationPolicy } from "../SegmentationPolicy.ts"
 import { TokenCounter } from "../TokenCounter.ts"
 import * as Splitter from "./Splitter.ts"
@@ -20,7 +20,7 @@ export const fromBoundaries = Effect.fnUntraced(function* (input: Input, boundar
   return Stream.fromIteratorSucceed(
     segments({ input, boundaries: offsets, split: Splitter.make({ content: input.content, policy, counter }) }),
     1
-  )
+  ).pipe(Stream.mapEffect(Effect.fromResult))
 }, Stream.unwrap)
 
 export const fromInput = (input: Input) => fromBoundaries(input, () => [])
@@ -73,12 +73,23 @@ function* segments({
   readonly input: Input
   readonly boundaries: Iterable<number>
   readonly split: Splitter.Splitter
-}): Generator<Segment> {
+}): Generator<Result.Result<Segment, SegmentationError>> {
   const { length } = input.content
 
-  function* emit(from: number, to: number): Generator<Segment> {
-    for (const [start, end] of split(from, to))
-      yield between(input, { start: Offset.make(start), end: Offset.make(end) })
+  function* emit(from: number, to: number): Generator<Result.Result<Segment, SegmentationError>> {
+    for (const piece of split(from, to)) {
+      if (Result.isFailure(piece)) {
+        yield Result.fail(
+          SegmentationError.make({
+            path: input.path,
+            cause: `The token budget cannot fit the character at offset ${piece.failure}.`
+          })
+        )
+        return
+      }
+      const [start, end] = piece.success
+      yield Result.succeed(between(input, { start: Offset.make(start), end: Offset.make(end) }))
+    }
   }
 
   let start = 0

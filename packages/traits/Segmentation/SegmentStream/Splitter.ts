@@ -1,4 +1,4 @@
-import { String } from "effect"
+import { Result, String } from "effect"
 
 import { largestFitting } from "../../util/largestFitting.ts"
 import { splitsPair } from "../../util/splitsPair.ts"
@@ -7,8 +7,8 @@ import type { TokenCounter } from "../TokenCounter.ts"
 
 type Range = readonly [start: number, end: number]
 
-/** Splits a range of `content` into ranges that fit the token budget: the whole range when it fits, otherwise overlapping windows. */
-export type Splitter = (start: number, end: number) => Generator<Range>
+/** Splits a range of `content` into ranges that fit the token budget: the whole range when it fits, otherwise overlapping windows. Fails with the offset of the first character too large to fit alone, then stops. */
+export type Splitter = (start: number, end: number) => Generator<Result.Result<Range, number>>
 
 export const make = ({
   content,
@@ -29,10 +29,10 @@ export const make = ({
       }
     })
 
-  return function* (start: number, end: number): Generator<Range> {
+  return function* (start: number, end: number): Generator<Result.Result<Range, number>> {
     // Probe incrementally so even a single enormous unit can be consumed lazily.
     const size = windowSize(start, end)
-    if (size === end - start) yield [start, end]
+    if (size === end - start) yield Result.succeed([start, end])
     else yield* windows({ start, end, firstSize: size })
   }
 
@@ -44,7 +44,7 @@ export const make = ({
     readonly start: number
     readonly end: number
     readonly firstSize: number
-  }): Generator<Range> {
+  }): Generator<Result.Result<Range, number>> {
     let cursor = start
     let previousEnd = start
     while (cursor < end) {
@@ -53,7 +53,10 @@ export const make = ({
       let stop = from + size
       if (splitsPair(content, stop)) stop--
       if (stop <= previousEnd) {
-        if (from === previousEnd) throw new RangeError("Token budget cannot fit a single character")
+        if (from === previousEnd) {
+          yield Result.fail(from)
+          return
+        }
         cursor = previousEnd
         continue
       }
@@ -68,7 +71,7 @@ export const make = ({
         )
           stop -= afterBreak.length
       }
-      yield [from, stop]
+      yield Result.succeed([from, stop])
       if (stop === end) return
       previousEnd = stop
       const overlap = largestFitting({

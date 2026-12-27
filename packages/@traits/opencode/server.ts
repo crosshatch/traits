@@ -95,10 +95,8 @@ export const withNotes = (result: Tool.Result, notes: ReadonlyArray<string>): To
 }
 
 /** The context a file's check returned, or the line that tells the model what is wrong with the file. */
-type FileOutcome = Result.Result<ReadonlyArray<string>, string>
-
 /** List the context from successful checks before any suspicions. */
-const fileNotes = (outcomes: ReadonlyArray<FileOutcome>) => {
+const fileNotes = (outcomes: ReadonlyArray<Result.Result<ReadonlyArray<string>, string>>) => {
   const [contexts, problems] = Array.separate(outcomes)
   const notes = Array.flatten(contexts)
   if (Array.isReadonlyArrayNonEmpty(problems)) {
@@ -151,7 +149,10 @@ export const make = (check: Check) =>
       )
 
       /** Checks one file, a crash counting as a suspicion of that file. */
-      const checkFile = (directory: string, file: AbsolutePath): Effect.Effect<FileOutcome> => {
+      const checkFile = (
+        directory: string,
+        file: AbsolutePath
+      ): Effect.Effect<Result.Result<ReadonlyArray<string>, string>> => {
         const relative = path.relative(directory, file)
         const shown = relative === "" ? file : relative
         return fs.readFileString(file).pipe(

@@ -18,6 +18,10 @@ tester.run("no-effect-run", noEffectRun, {
   invalid: [
     { code: 'import { Effect } from "effect"; Effect.runSync(program);', errors: [error("runSync")] },
     { code: 'import * as E from "effect/Effect"; await E.runPromise(program);', errors: [error("runPromise")] },
-    { code: 'import { Effect } from "effect"; Effect.runFork(program);', errors: [error("runFork")] }
+    { code: 'import { Effect } from "effect"; Effect.runFork(program);', errors: [error("runFork")] },
+    {
+      code: 'import { Effect } from "effect"; const run = Effect.runPromiseWith(services);',
+      errors: [error("runPromiseWith")]
+    }
   ]
 })
