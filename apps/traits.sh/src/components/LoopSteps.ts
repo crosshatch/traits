@@ -1,22 +1,9 @@
 import { Array } from "effect"
 import type { Html } from "effect/ui/html"
 
-import { type LifecycleStep, steps } from "../domain/lifecycle/LifecycleStep.ts"
+import { steps } from "../domain/lifecycle/LifecycleStep.ts"
 import { subhead } from "./Classes.ts"
-
-// An engraving in two masked layers, so its ink follows the theme and its accent the step's tint.
-const Illustration = <M>(h: Html.H<M>, { name, description }: LifecycleStep["illustration"]) =>
-  h.figure
-    .class("relative m-0 aspect-[4/3] w-full")
-    .attrs({ role: "img", "aria-label": description })
-    .children(
-      ...Array.map(["ink", "accent"] as const, (layer) =>
-        h.span
-          .class("absolute inset-0", layer === "ink" ? "bg-ink" : "bg-(--tint)")
-          .key(layer)
-          .style({ mask: `url(/loop/${name}-${layer}.webp) center / contain no-repeat` })
-      )
-    )
+import { LoopDrawing } from "./LoopDrawing.ts"
 
 /**
  * The loop, one step per row: its words, then its drawing to their right on
@@ -58,7 +45,7 @@ export const LoopSteps = <M>(h: Html.H<M>) =>
                     "bg-[radial-gradient(closest-side,light-dark(color-mix(in_srgb,var(--tint)_16%,transparent),color-mix(in_srgb,var(--tint)_6%,transparent)),transparent)]"
                   )
                   .attr("aria-hidden", "true"),
-                Illustration(h, step.illustration)
+                LoopDrawing(h, step.illustration)
               )
           )
       )

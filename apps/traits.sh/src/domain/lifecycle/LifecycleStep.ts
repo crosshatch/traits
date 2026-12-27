@@ -2,10 +2,10 @@ export interface LifecycleStep {
   readonly title: string
   readonly heading: string
   readonly description: string
-  /** The step's own colour: its numeral, the accent of its engraving and the glow behind it. */
+  /** The step's own colour: its numeral, the accent of its drawing and the glow behind it. */
   readonly tint: string
   readonly illustration: {
-    /** The engraving's file stem under public/loop/: `<name>-ink.webp` and `<name>-accent.webp`. */
+    /** Which of `LoopDrawing`'s drawings the step shows. */
     readonly name: "reflect" | "propose" | "check" | "fix" | "revise"
     readonly description: string
   }
@@ -53,7 +53,8 @@ export const steps: ReadonlyArray<LifecycleStep> = [
     tint: "var(--color-pass)",
     illustration: {
       name: "fix",
-      description: "Engraved lines of code; one is struck through and a pen nib writes its replacement in the accent."
+      description:
+        "Three lines of code; the middle one is struck through and its replacement sits beneath it in the accent."
     }
   },
   {

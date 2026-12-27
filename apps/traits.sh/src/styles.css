@@ -426,6 +426,50 @@
       }
     }
   }
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .loop-drawing {
+        view-timeline-name: --loop-drawing;
+      }
+      .draw-fade,
+      .draw-slide,
+      .draw-stroke {
+        animation: linear both;
+        animation-timeline: --loop-drawing;
+        animation-range: cover var(--from) cover var(--to);
+      }
+      .draw-fade {
+        animation-name: draw-fade;
+      }
+      .draw-slide {
+        animation-name: draw-slide;
+      }
+      .draw-stroke {
+        stroke-dasharray: 1;
+        stroke-linecap: butt;
+        animation-name: draw-stroke;
+      }
+    }
+  }
+}
+
+@keyframes draw-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes draw-slide {
+  from {
+    opacity: 0;
+    translate: var(--shift);
+  }
+}
+
+@keyframes draw-stroke {
+  from {
+    stroke-dashoffset: 1;
+  }
 }
 
 @keyframes field-enter {
