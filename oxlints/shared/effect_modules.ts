@@ -19,8 +19,10 @@ export function resolveIdentifier(
 
 /** Effect modules whose members the Effect rules recognize. */
 export type EffectModule =
+  | "Cache"
   | "Cause"
   | "Config"
+  | "Console"
   | "Context"
   | "Effect"
   | "HttpClient"
@@ -32,8 +34,10 @@ export type EffectModule =
   | "Stream"
 
 const effectModules: ReadonlySet<string> = new Set<EffectModule>([
+  "Cache",
   "Cause",
   "Config",
+  "Console",
   "Context",
   "Effect",
   "HttpClient",
