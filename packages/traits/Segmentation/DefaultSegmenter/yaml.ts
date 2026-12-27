@@ -1,4 +1,4 @@
-import { String } from "effect"
+import { String, Array } from "effect"
 import { isCollection, isPair, LineCounter, Composer, Parser, type YAMLMap, type YAMLSeq } from "yaml"
 
 import * as SegmentStream from "../SegmentStream/SegmentStream.ts"
@@ -28,6 +28,7 @@ export const yaml: SegmentStreamFactory = (input) =>
     for (const document of new Composer({ uniqueKeys: false }).compose(tokens)) {
       yield document.range[0]
       // Leave malformed documents intact for the token window fallback.
-      if (document.errors.length === 0 && isCollection(document.contents)) yield* visit(document.contents)
+      if (Array.isReadonlyArrayEmpty(document.errors) && isCollection(document.contents))
+        yield* visit(document.contents)
     }
   })

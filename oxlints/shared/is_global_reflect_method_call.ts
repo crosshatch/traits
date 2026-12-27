@@ -1,3 +1,4 @@
+import { Array } from "effect"
 import type { ESTree, SourceCode } from "vite-plus/lint/plugins"
 
 import { resolveVariable } from "./resolve_variable.ts"
@@ -10,7 +11,7 @@ function isGlobalReflect(sourceCode: SourceCode, expression: ESTree.Expression):
     return true
   }
   const variable = resolveVariable(sourceCode, expression)
-  return variable === null || variable.defs.length === 0
+  return variable === null || Array.isReadonlyArrayEmpty(variable.defs)
 }
 
 /** Reports whether a call target names one method on the global Reflect object. */

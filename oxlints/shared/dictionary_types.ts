@@ -85,7 +85,7 @@ function isUnappliedReferenceTo(type: ESTree.TSType, name: string): boolean {
     typeReferenceName(unwrapped) === name &&
     (unwrapped.typeArguments === null ||
       unwrapped.typeArguments === undefined ||
-      unwrapped.typeArguments.params.length === 0)
+      Array.isReadonlyArrayEmpty(unwrapped.typeArguments.params))
   )
 }
 
@@ -115,7 +115,7 @@ function isEffectivelyEmptyMember(member: ESTree.TSSignature): boolean {
 }
 
 function isEffectivelyEmptyTypeLiteral(type: ESTree.TSTypeLiteral): boolean {
-  return type.members.length === 0 || Array.every(type.members, isEffectivelyEmptyMember)
+  return Array.isReadonlyArrayEmpty(type.members) || Array.every(type.members, isEffectivelyEmptyMember)
 }
 
 function isEffectivelyEmptyInterface(declarations: readonly ESTree.TSInterfaceDeclaration[]): boolean {
@@ -125,8 +125,8 @@ function isEffectivelyEmptyInterface(declarations: readonly ESTree.TSInterfaceDe
   const [type] = declarations
   return (
     type !== undefined &&
-    type.extends.length === 0 &&
-    (type.body.body.length === 0 || Array.every(type.body.body, isEffectivelyEmptyMember))
+    Array.isReadonlyArrayEmpty(type.extends) &&
+    (Array.isReadonlyArrayEmpty(type.body.body) || Array.every(type.body.body, isEffectivelyEmptyMember))
   )
 }
 
@@ -216,7 +216,7 @@ function unsafeDirectValue({
     if (unsafeMembers.includes("any")) {
       return "any"
     }
-    return unsafeMembers.length > 0 && Array.every(unsafeMembers, (member) => member !== null)
+    return Array.isReadonlyArrayNonEmpty(unsafeMembers) && Array.every(unsafeMembers, (member) => member !== null)
       ? (unsafeMembers[0] ?? null)
       : null
   }
@@ -381,7 +381,7 @@ export function classifyWideningTarget(type: ESTree.TSType, environment: TypeEnv
     if (Array.some(unwrapped.members, (member) => member.type === "TSIndexSignature")) {
       return { kind: "open dictionary" }
     }
-    return unwrapped.members.length > 0 ? { kind: "anonymous object" } : null
+    return Array.isReadonlyArrayNonEmpty(unwrapped.members) ? { kind: "anonymous object" } : null
   }
   if (unwrapped.type === "TSMappedType") {
     return { kind: "open dictionary" }
@@ -568,7 +568,7 @@ export function isPopulatedObjectExpression(expression: ESTree.Expression): bool
   ) {
     current = current.expression
   }
-  return current.type === "ObjectExpression" && current.properties.length > 0
+  return current.type === "ObjectExpression" && Array.isReadonlyArrayNonEmpty(current.properties)
 }
 
 export function isKnownEvidenceExpression(expression: ESTree.Expression): boolean {

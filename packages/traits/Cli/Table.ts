@@ -20,7 +20,7 @@ export const render = <A>({
   readonly columns: ReadonlyArray<Column<A>>
   readonly details?: ((row: A) => ReadonlyArray<string> | undefined) | undefined
 }): string => {
-  if (rows.length === 0 || columns.length === 0) return ""
+  if (Array.isReadonlyArrayEmpty(rows) || Array.isReadonlyArrayEmpty(columns)) return ""
   const headers = Array.map(columns, (column) => column.header ?? "")
   const widths = Array.map(headers, CliOutput.displayWidth)
   const body = Array.map(rows, (row) => {
@@ -58,7 +58,7 @@ export const render = <A>({
       )
   }
   for (const row of body) {
-    if (stacked && lines.length > 0) lines.push("")
+    if (stacked && Array.isReadonlyArrayNonEmpty(lines)) lines.push("")
     lines.push(Display.indent({ display, text: line(Array.take(row.cells, inline)) }))
     for (const cell of Array.drop(row.cells, inline)) lines.push(`  ${Display.indent({ display, text: cell })}`)
     for (const detail of row.details ?? []) lines.push(`  ${Display.indent({ display, text: detail })}`)

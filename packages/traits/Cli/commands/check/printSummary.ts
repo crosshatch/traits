@@ -23,5 +23,5 @@ export const printSummary = Effect.fnUntraced(function* (
     const uncertain = Array.countBy(report.findings, ({ verdict }) => verdict._tag === "Uncertain")
     if (uncertain > 0) lines.push(`${Format.pluralize(uncertain, "uncertain finding")}.`)
   }
-  if (lines.length > 0) yield* Display.log(Array.join(lines, "\n"), include !== "uncertain")
+  if (Array.isReadonlyArrayNonEmpty(lines)) yield* Display.log(Array.join(lines, "\n"), include !== "uncertain")
 })

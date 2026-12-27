@@ -1,6 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-node"
 import * as SqliteDrizzle from "drizzle-orm/effect-sqlite-node"
-import { Effect, Layer } from "effect"
+import { Effect, Layer, Array } from "effect"
 
 import * as Database from "../../../Database/index.ts"
 import { LocalDatabase } from "../../../Local/index.ts"
@@ -12,7 +12,7 @@ const database = Effect.gen(function* () {
   const db = yield* SqliteDrizzle.makeWithDefaults({ relations })
   yield* Effect.gen(function* () {
     const existing = yield* client`SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'embeddings'`
-    if (existing.length > 0) return
+    if (Array.isReadonlyArrayNonEmpty(existing)) return
     const { generateDrizzleJson, generateMigration } = yield* Effect.promise(() => import("drizzle-kit/payload/sqlite"))
     const empty = yield* Effect.promise(() => generateDrizzleJson({}))
     const current = yield* Effect.promise(() => generateDrizzleJson({ ...T, embeddings }))

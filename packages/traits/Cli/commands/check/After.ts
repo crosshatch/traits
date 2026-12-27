@@ -1,4 +1,4 @@
-import { Array, Effect, Result } from "effect"
+import { Array, Effect, Result, String } from "effect"
 
 import { Agent } from "../../../Agent/index.ts"
 import * as Check from "../../../Check/index.ts"
@@ -51,7 +51,7 @@ export const run = Effect.fn("Cli.Check.after")(function* ({
     })
   )
   yield* Display.endSection
-  if (mode === "review" && reply.length > 0) yield* Display.diagnostic(reply, true)
+  if (mode === "review" && String.isNonEmpty(reply)) yield* Display.diagnostic(reply, true)
   const extraction = yield* Review.Dismissal.fromReply(byId, reply).pipe(
     Effect.catchTags({
       AiError: (cause) =>

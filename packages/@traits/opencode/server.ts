@@ -79,7 +79,7 @@ export const withNotes = (result: Tool.Result, notes: ReadonlyArray<string>): To
   const existing = Match.value(content ?? []).pipe(
     Match.when(Match.string, (value) => [text(value)]),
     Match.when(
-      (items) => items.length > 0,
+      (items) => Array.isReadonlyArrayNonEmpty(items),
       (items) => items
     ),
     Match.orElse(() =>
@@ -101,7 +101,7 @@ type FileOutcome = Result.Result<ReadonlyArray<string>, string>
 const fileNotes = (outcomes: ReadonlyArray<FileOutcome>) => {
   const [contexts, problems] = Array.separate(outcomes)
   const notes = Array.flatten(contexts)
-  if (problems.length > 0) {
+  if (Array.isReadonlyArrayNonEmpty(problems)) {
     notes.push(
       Array.join(
         [
@@ -143,7 +143,7 @@ export const make = (check: Check) =>
               )
             )
           )
-          if (verdict?.context !== undefined && verdict.context.length > 0) {
+          if (verdict?.context !== undefined && Array.isReadonlyArrayNonEmpty(verdict.context)) {
             pending.set(event.id, verdict.context)
           }
           if (event.tool === codeModeTool && !event.codemode) scripts.set(event.messageID, [])
@@ -171,7 +171,7 @@ export const make = (check: Check) =>
       /** Checks each file the call wrote. */
       const checkWritten = Effect.fnUntraced(function* (event: CompletedCall) {
         const paths = writtenPaths(event)
-        if (paths.length === 0) return []
+        if (Array.isReadonlyArrayEmpty(paths)) return []
         // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The plugin API types session errors as `unknown`; a failure here is unexpected, so it becomes a defect.
         const session = yield* ctx.session.get({ sessionID: event.sessionID }).pipe(Effect.orDie)
         const { directory } = session.location
@@ -198,7 +198,7 @@ export const make = (check: Check) =>
           const own = [...context, ...fileNotes(outcomes)]
           if (event.codemode) scripts.get(event.messageID)?.push(...own)
           const notes = [...own, ...(inner ?? [])]
-          if (notes.length > 0) event.result = withNotes(event.result, notes)
+          if (Array.isReadonlyArrayNonEmpty(notes)) event.result = withNotes(event.result, notes)
         })
       )
     }, Effect.provide(NodeServices.layer))

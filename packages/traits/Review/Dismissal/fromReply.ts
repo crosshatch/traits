@@ -13,7 +13,7 @@ export const fromReply = Effect.fn("Review.dismissalsFromReply")(
   function* (findings: ReadonlyMap<FindingId, PinnedAssessment<Suspicion>>, reply: string) {
     yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsDismissalsCandidates, findings.size)
     const dismissals: Array<DismissalProposal> = []
-    if (reply.length === 0 || findings.size === 0) return dismissals
+    if (String.isEmpty(reply) || findings.size === 0) return dismissals
     const lines = Record.fromEntries(
       Array.map(String.split(reply, /\r?\n/u), (text, index) => [`line${index + 1}`, String.trim(text)] as const)
     )

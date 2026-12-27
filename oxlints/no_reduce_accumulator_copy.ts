@@ -97,7 +97,7 @@ function isGlobalCopyOwner({
     return false
   }
   const variable = resolveArrayBinding(sourceCode, node)
-  return variable === null || variable.defs.length === 0
+  return variable === null || Array.isReadonlyArrayEmpty(variable.defs)
 }
 
 /** Reject non-spread copies of reducer accumulators; pair with oxc/no-accumulating-spread. */

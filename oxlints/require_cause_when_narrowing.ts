@@ -39,7 +39,7 @@ function ignoresError(handler: FunctionNode, sourceCode: SourceCode): boolean {
       Array.some(candidate.identifiers, (identifier) => identifier === parameter)
     )
   )
-  return variable !== undefined && variable.references.length === 0
+  return variable !== undefined && Array.isReadonlyArrayEmpty(variable.references)
 }
 
 const ownerNameOf = (owner: ESTree.Node): string | null => {

@@ -1,4 +1,4 @@
-import { Option, pipe, String } from "effect"
+import { Option, pipe, String, Array } from "effect"
 import { defineRule, type ESTree, type Location, type SourceCode } from "vite-plus/lint/plugins"
 
 import { isExpressionWrapper, unwrapWrappers } from "./shared/expression_wrappers.ts"
@@ -24,7 +24,7 @@ const propertyName = (member: ESTree.MemberExpression): string | undefined =>
 
 const isGetterCall = (call: ESTree.CallExpression, member: ESTree.MemberExpression): boolean => {
   const name = propertyName(member)
-  return call.arguments.length === 0 && name !== undefined && /^get[A-Z]/u.test(name)
+  return Array.isReadonlyArrayEmpty(call.arguments) && name !== undefined && /^get[A-Z]/u.test(name)
 }
 
 type Chain = {

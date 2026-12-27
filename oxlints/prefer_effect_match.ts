@@ -1,3 +1,4 @@
+import { Array } from "effect"
 import { defineRule, type ESTree } from "vite-plus/lint/plugins"
 
 const equalityOperators = new Set(["==", "===", "!=", "!=="])
@@ -14,7 +15,7 @@ export const preferEffectMatch = defineRule({
   },
   createOnce(context) {
     const isLiteral = (node: ESTree.Node): boolean =>
-      node.type === "Literal" || (node.type === "TemplateLiteral" && node.expressions.length === 0)
+      node.type === "Literal" || (node.type === "TemplateLiteral" && Array.isReadonlyArrayEmpty(node.expressions))
 
     const comparedValue = (node: ESTree.Expression): string | undefined => {
       if (node.type !== "BinaryExpression" || !equalityOperators.has(node.operator)) {

@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm"
-import { Context, Effect, Layer, RcMap, Schedule, Semaphore } from "effect"
+import { Context, Effect, Layer, RcMap, Schedule, Semaphore, Array } from "effect"
 import { SecureRandom } from "effect/crypto"
 
 import * as Database from "../Database/index.ts"
@@ -40,7 +40,7 @@ export const layer = Effect.gen(function* () {
             .set(next)
             .where(and(eq(T.locks.key, key), eq(T.locks.holder, held.holder)))
             .returning({ key: T.locks.key })
-    return claimed.length > 0
+    return Array.isReadonlyArrayNonEmpty(claimed)
   })
   return ProjectLock.of({
     withLock: (key) => (effect) => {

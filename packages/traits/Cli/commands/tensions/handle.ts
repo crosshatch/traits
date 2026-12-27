@@ -66,13 +66,15 @@ const print = Effect.fnUntraced(function* ({
       yield* Display.log(`Dismissed ${first} / ${second} — ${reason}`)
   }
   const summary = `${Format.pluralize(tensions.length, "tension")} in ${Format.pluralize(compared, "pair")} of traits, ${Format.count(asked)} newly compared. ${uncertain.length} uncertain, ${dismissed.length} dismissed.`
-  yield* Display.log(tensions.length === 0 ? Display.style({ display, color: "green", text: summary }) : summary)
+  yield* Display.log(
+    Array.isReadonlyArrayEmpty(tensions) ? Display.style({ display, color: "green", text: summary }) : summary
+  )
 })
 
 const run = Effect.fnUntraced(
   function* (args: Args) {
     let detection = yield* Tension.detect({ traits: yield* Trait.traits })
-    if (args.resolve && detection.tensions.length > 0) {
+    if (args.resolve && Array.isReadonlyArrayNonEmpty(detection.tensions)) {
       yield* print(detection)
       yield* Display.diagnostic(
         `Resolving ${Format.pluralize(Tension.groups(detection.tensions).length, "group")} of tensions…`,
@@ -95,7 +97,7 @@ const run = Effect.fnUntraced(
     } else yield* print(detection)
     const { unanswered } = detection.counts
     if (unanswered > 0) return yield* IncompleteComparisonError.make({ unanswered })
-    if (detection.tensions.length > 0) return yield* TensionsFoundError.make({})
+    if (Array.isReadonlyArrayNonEmpty(detection.tensions)) return yield* TensionsFoundError.make({})
   },
   Effect.onExit(() => printSpend)
 )

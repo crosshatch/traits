@@ -185,7 +185,7 @@ function callbackForward(callback: ESTree.Node | undefined, parameters: Readonly
     return null
   }
   const [returned, ...others] = returnedExpressions(callback)
-  if (returned === undefined || others.length > 0) {
+  if (returned === undefined || Array.isReadonlyArrayNonEmpty(others)) {
     return null
   }
   const [parameter] = callback.params
@@ -311,7 +311,7 @@ function staticForward({
     return null
   }
   const [returned, ...others] = returnedExpressions(node)
-  if (returned === undefined || others.length > 0) {
+  if (returned === undefined || Array.isReadonlyArrayNonEmpty(others)) {
     return null
   }
   if (node.body?.type === "BlockStatement" && node.body.body.length !== 1) {

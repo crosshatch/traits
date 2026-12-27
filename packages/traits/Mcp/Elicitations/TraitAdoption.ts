@@ -52,8 +52,8 @@ const statement = (change: Evolution.EvolveInput) => {
     " and "
   )
   const files = Array.join(before, " and ")
-  if (before.length === 0) return `Adopt the ${after.length === 1 ? "trait" : "traits"} ${names}`
-  if (after.length === 0) return `Remove ${files}`
+  if (Array.isReadonlyArrayEmpty(before)) return `Adopt the ${after.length === 1 ? "trait" : "traits"} ${names}`
+  if (Array.isReadonlyArrayEmpty(after)) return `Remove ${files}`
   if (before.length > 1 && after.length === 1) return `Merge ${files} into ${names}`
   if (before.length === 1 && after.length > 1) return `Split ${files} into ${names}`
   return `Replace ${files} with ${names}`
@@ -91,7 +91,7 @@ const describe = Effect.fn("TraitAdoption.describe")(function* (
       [
         title,
         ...Array.flatten(traits),
-        before.length > 0 ? `Reason: ${change.reason}` : undefined,
+        Array.isReadonlyArrayNonEmpty(before) ? `Reason: ${change.reason}` : undefined,
         ...Array.map(
           tensions,
           ({ first, second, relation, probability }) =>
@@ -165,21 +165,22 @@ const adoption = ({ change, expected }: Evolution.PlacedChange): EvolveParameter
 })
 
 const choices = ({ original, alternatives = [] }: Proposal): ReadonlyArray<Choice> => {
-  if (alternatives.length === 0) return [{ label: adopt, adoption: adoption(original.placed) }]
+  if (Array.isReadonlyArrayEmpty(alternatives)) return [{ label: adopt, adoption: adoption(original.placed) }]
   const dismissals = Array.map(original.tensions, ({ first, second }) => ({ first, second, reason: kept }))
   return [
     ...Array.map(alternatives, ({ placed }, index) => ({
       label: `Option ${index + 1}`,
       adoption: adoption(placed)
     })),
-    original.tensions.length > 0
+    Array.isReadonlyArrayNonEmpty(original.tensions)
       ? { label: keepBoth, adoption: { ...adoption(original.placed), dismissals } }
       : { label: asProposed, adoption: adoption(original.placed) }
   ]
 }
 
 const question = Effect.fnUntraced(function* ({ original, alternatives = [] }: Proposal) {
-  if (alternatives.length === 0) return yield* describe(original, `${statement(original.placed.change)}?`)
+  if (Array.isReadonlyArrayEmpty(alternatives))
+    return yield* describe(original, `${statement(original.placed.change)}?`)
   const proposed = yield* describe(original, `Proposed: ${statement(original.placed.change)}`)
   const options = yield* Effect.forEach(
     alternatives,
@@ -191,7 +192,7 @@ const question = Effect.fnUntraced(function* ({ original, alternatives = [] }: P
       "How should this change settle its tension with existing traits?",
       proposed,
       ...options,
-      original.tensions.length > 0
+      Array.isReadonlyArrayNonEmpty(original.tensions)
         ? "Keep both adopts the change as first proposed and records that its traits can stand together, so the tension is no longer reported."
         : "As proposed adopts the change as first proposed."
     ],
@@ -206,7 +207,7 @@ const question = Effect.fnUntraced(function* ({ original, alternatives = [] }: P
  */
 export const propose = Effect.fn("TraitAdoption.propose")(function* (proposals: ReadonlyArray<Proposal>) {
   const inTension = Array.flatMap(proposals, ({ original, alternatives = [] }) =>
-    alternatives.length === 0 && original.tensions.length > 0
+    Array.isReadonlyArrayEmpty(alternatives) && Array.isReadonlyArrayNonEmpty(original.tensions)
       ? [{ change: original.placed.change, tensions: original.tensions }]
       : []
   )
@@ -229,7 +230,7 @@ export const propose = Effect.fn("TraitAdoption.propose")(function* (proposals: 
           const title = proposalTitle(original.placed)
           return [
             proposalKey(index),
-            alternatives.length > 0
+            Array.isReadonlyArrayNonEmpty(alternatives)
               ? S.Literals([skip.label, ...Array.map(choices, ({ label }) => label)]).annotate({
                   title,
                   default: skip.label

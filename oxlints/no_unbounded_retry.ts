@@ -218,7 +218,7 @@ function scheduleBound(reader: ScheduleReader, expression: ESTree.Expression): B
   const args = expressionArguments(node)
   const [self, ...rest] = args ?? []
   // Data-first combinators take the schedule first: `Schedule.upTo(schedule, { times: 3 })`.
-  if (self === undefined || rest.length === 0) {
+  if (self === undefined || Array.isReadonlyArrayEmpty(rest)) {
     return "unknown"
   }
   return applyCombinator({ reader, current: scheduleBound(reader, self), member, args: rest })

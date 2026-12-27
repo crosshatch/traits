@@ -26,6 +26,6 @@ export const agent = Effect.gen(function* () {
   }
   return {
     issues: Array.map(uses, (use) => PreflightIssue.cases.AgentNotExecutable.make({ command, use })),
-    warnings: uses.length === 0 ? [PreflightIssue.cases.AgentNotExecutable.make({ command })] : []
+    warnings: Array.isReadonlyArrayEmpty(uses) ? [PreflightIssue.cases.AgentNotExecutable.make({ command })] : []
   }
 }).pipe(Effect.withSpan("Preflight.agent"))

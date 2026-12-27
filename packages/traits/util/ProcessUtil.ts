@@ -6,6 +6,7 @@ import {
   type PlatformError,
   Predicate,
   Redacted,
+  Result,
   Schema as S,
   Stream,
   String
@@ -30,14 +31,13 @@ export class ProcessError extends S.TaggedError<ProcessError, { readonly brand: 
 }
 
 /** Whether a process with this ID exists on this machine, including one this process may not signal. */
-export const isAlive = (pid: number) => {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (cause) {
-    return Predicate.hasProperty(cause, "code") && cause.code === "EPERM"
-  }
-}
+export const isAlive = (pid: number) =>
+  Result.try(() => process.kill(pid, 0)).pipe(
+    Result.match({
+      onSuccess: () => true,
+      onFailure: (cause) => Predicate.hasProperty(cause, "code") && cause.code === "EPERM"
+    })
+  )
 
 interface ProcessResult {
   readonly exit: ProcessExit

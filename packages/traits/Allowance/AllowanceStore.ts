@@ -1,5 +1,5 @@
 import { and, count, eq, gt, isNull, lte, max, min, sql, type SQL } from "drizzle-orm"
-import { Clock, Context, Effect, Option, Schema as S, SchemaParser, Struct } from "effect"
+import { Clock, Context, Effect, Option, Schema as S, SchemaParser, Struct, Array } from "effect"
 
 import * as Database from "../Database/index.ts"
 import { Money } from "../schema/index.ts"
@@ -153,7 +153,7 @@ const save = Effect.fnUntraced(function* ({
             and(eq(T.allowances.id, 1), eq(T.allowances.nanodollars, Money.toNanodollars(expectedLimit)), unchanged)
           )
   const rows = yield* write.returning().pipe(Database.attempt)
-  if (rows.length === 0) return yield* AllowanceChangedError.make({})
+  if (Array.isReadonlyArrayEmpty(rows)) return yield* AllowanceChangedError.make({})
 })
 
 /** Decision model usage for this session, including child processes that inherited its ID. */

@@ -98,7 +98,7 @@ const trackAgent = (mode: "background" | "inline" | "verbose") =>
       return track({ task, name, inline: mode === "inline" }).pipe(
         Effect.provideService(AgentLog, mode === "background" ? undefined : agentLog),
         Effect.tapErrorTag("AgentError", ({ reason }) =>
-          mode === "background" && reason._tag === "NonZeroExit" && reason.diagnostics.length > 0
+          mode === "background" && reason._tag === "NonZeroExit" && String.isNonEmpty(reason.diagnostics)
             ? Display.diagnostic(reason.diagnostics)
             : Effect.void
         )
@@ -243,7 +243,7 @@ export const checks = Effect.fn("Progress.checks")(function* <A, E, R>(checks: E
           for (const check of checks) active.add(check)
         },
         finish: (checks, suspicions) => {
-          if (suspicions.length > 0) recent = Array.take([...suspicions, ...recent], maxChecks)
+          if (Array.isReadonlyArrayNonEmpty(suspicions)) recent = Array.take([...suspicions, ...recent], maxChecks)
           for (const check of checks) active.delete(check)
           done += checks.length
         },

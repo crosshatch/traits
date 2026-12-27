@@ -75,7 +75,7 @@ export const withDismissals = (
   checkResult: CheckResult,
   accepted: ReadonlyArray<PinnedAssessment<Dismissal>>
 ): CheckResult => {
-  if (accepted.length === 0) return checkResult
+  if (Array.isReadonlyArrayEmpty(accepted)) return checkResult
   const files = { ...checkResult.files }
   for (const [path, items] of Map.groupBy(accepted, ({ file }) => file.path)) {
     const file = files[path]

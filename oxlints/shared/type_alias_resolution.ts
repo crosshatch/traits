@@ -197,7 +197,7 @@ export function hasVisibleTypeBinding({
 }): boolean {
   return (
     lexicalTypeParameterNames(use, environment.visitorKeys).has(name) ||
-    nearestTypeBindings({ name, use, environment }).length > 0
+    Array.isReadonlyArrayNonEmpty(nearestTypeBindings({ name, use, environment }))
   )
 }
 

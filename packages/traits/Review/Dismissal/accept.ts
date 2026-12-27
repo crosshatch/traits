@@ -16,13 +16,13 @@ export const accept = Effect.fn("Review.acceptDismissals")(
     readonly proposals: ReadonlyArray<DismissalProposal>
     readonly current: Check.CheckResult
   }) {
-    if (proposals.length === 0 || !sameModelReference(model, current.context.model)) return []
+    if (Array.isReadonlyArrayEmpty(proposals) || !sameModelReference(model, current.context.model)) return []
     const eligible = Check.dismissible(current)
     const candidates = Array.filter(proposals, ({ dismissal: { file, trait } }) => {
       const target = eligible(file.path, trait.path)
       return target !== undefined && target.file.digest === file.digest && Equal.equals(target.trait, trait)
     })
-    if (candidates.length === 0) return []
+    if (Array.isReadonlyArrayEmpty(candidates)) return []
     return yield* save({ model, threshold: current.context.threshold, proposals: candidates })
   },
   (effect, { proposals }) =>

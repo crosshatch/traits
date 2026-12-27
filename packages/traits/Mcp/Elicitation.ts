@@ -39,7 +39,7 @@ export const make = Effect.fn("Elicitation.make")(function* <
       Array.filter(
         [
           "Ask the user with your native interactive question UI, or in chat if unavailable. Use question verbatim as the whole question text. Do not paraphrase, shorten, restyle or add to it, and do not move any of it into option descriptions or previews.",
-          options.length > 0
+          Array.isReadonlyArrayNonEmpty(options)
             ? "Offer exactly the listed options by label. Wait for an explicit answer, then follow that option's next. Never infer an answer."
             : "Wait for an explicit answer. Never infer one.",
           instructions

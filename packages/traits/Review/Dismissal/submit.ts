@@ -36,7 +36,7 @@ export const submit = Effect.fn("Review.dismiss")(function* ({ dismissals }: Sub
     return [{ findingId: id, dismissal: Report.pinDismissal(versioned, entry.reason) }]
   })
   const accepted: Array<Report.FindingId> = []
-  if (items.length > 0) {
+  if (Array.isReadonlyArrayNonEmpty(items)) {
     yield* Effect.gen(function* () {
       const config = yield* TraitsConfig.CurrentTraitsConfig
       const model = config.models.decision
@@ -64,7 +64,7 @@ export const submit = Effect.fn("Review.dismiss")(function* ({ dismissals }: Sub
         if (Result.isFailure(current)) reasons.set(item.findingId, "Unreadable")
         else if (current.success === file.digest) candidates.push(item)
       }
-      if (candidates.length === 0) return
+      if (Array.isReadonlyArrayEmpty(candidates)) return
       const saved = yield* save({ model, threshold: config.threshold, proposals: candidates })
       for (const { findingId: id } of saved) {
         accepted.push(id)

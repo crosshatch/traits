@@ -33,7 +33,10 @@ export default defineConfig({
     options: { typeAware: true, typeCheck: true },
     overrides: [
       { files: ["oxlints/**"], rules: { "effecttsgo/node-builtin-import": "off" } },
-      { files: ["**/test/**", "**/*.test.ts"], rules: { "custom/no-message-chains": "off" } },
+      {
+        files: ["**/test/**", "**/*.test.ts"],
+        rules: { "custom/no-get-or-throw": "off", "custom/no-message-chains": "off" }
+      },
       { files: ["packages/traits/test/workers/StartupProbe.ts"], rules: { "max-params": "off" } }
     ],
     plugins: ["eslint", "typescript", "unicorn", "import", "oxc", "promise", "vitest", "effecttsgo"],

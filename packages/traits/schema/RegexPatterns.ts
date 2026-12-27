@@ -1,4 +1,4 @@
-import { Array, Schema as S } from "effect"
+import { Array, Result, Schema as S } from "effect"
 
 import { isNonBlankPattern } from "./checks.ts"
 
@@ -14,22 +14,12 @@ export const RegexPattern = S.String.annotate({
   .check(
     isNonBlankPattern,
     S.isMaxLength(500),
-    S.makeFilter(
-      (source: string) => {
-        try {
-          compile(source)
-          return true
-        } catch {
-          return false
-        }
-      },
-      {
-        identifier: "ValidRegex",
-        title: "Valid regular expression",
-        description: "A pattern that compiles as a JavaScript regular expression in Unicode mode.",
-        message: "Expected a valid regular expression"
-      }
-    )
+    S.makeFilter((source: string) => Result.isSuccess(Result.try(() => compile(source))), {
+      identifier: "ValidRegex",
+      title: "Valid regular expression",
+      description: "A pattern that compiles as a JavaScript regular expression in Unicode mode.",
+      message: "Expected a valid regular expression"
+    })
   )
   .pipe(S.brand("traits/schema/RegexPattern"))
 

@@ -12,7 +12,7 @@ export const baseline = Effect.gen(function* () {
   const model = config.models.decision
   const traits = yield* Trait.traits
   const assessable = Array.getSomes(Array.map(traits, AssessableTrait.make))
-  const paths = assessable.length === 0 ? [] : yield* Input.select
+  const paths = Array.isReadonlyArrayEmpty(assessable) ? [] : yield* Input.select
   const added = yield* Effect.forEach(
     paths,
     Effect.fnUntraced(function* (path) {

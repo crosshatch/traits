@@ -1251,8 +1251,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           arguments: {
             evolution: {
               reason: "Replace.",
-              ...(before.length > 0 && { before }),
-              ...(names.length > 0 && {
+              ...(Array.isReadonlyArrayNonEmpty(before) && { before }),
+              ...(Array.isReadonlyArrayNonEmpty(names) && {
                 after: Array.map(names, (name) => ({ trait: { name, purpose: "Replacement." } }))
               })
             }
@@ -1949,7 +1949,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         // The unfunded pass must not replace the last published result while the form is open.
         assert.strictEqual(
           findings.snapshot()?.report.incomplete[0]?.check.reason._tag,
-          messages.length === 0 ? undefined : "InvalidResponseError"
+          Array.isReadonlyArrayEmpty(messages) ? undefined : "InvalidResponseError"
         )
         messages.push(message)
         return Effect.succeed(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "1" } }))

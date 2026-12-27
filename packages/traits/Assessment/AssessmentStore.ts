@@ -60,7 +60,7 @@ export const lookup = Effect.fn("AssessmentStore.lookup")(function* ({
   readonly traits: ReadonlyArray<ResolvedFile<Trait>>
 }) {
   const pins = Array.map(traits, ({ pin }) => [pin.path, pin.digest])
-  if (pins.length === 0) return (): SavedAssessment | "baselined" | undefined => undefined
+  if (Array.isReadonlyArrayEmpty(pins)) return (): SavedAssessment | "baselined" | undefined => undefined
   const db = yield* Database.Database
   const rows = yield* db.query.assessments
     .findMany({
@@ -107,7 +107,7 @@ export const record = Effect.fn("AssessmentStore.record")(function* (
       Array.filter(
         updates,
         ({ resolved, segments, complete }) =>
-          resolved.content.prelude === undefined && (complete || segments.length > 0)
+          resolved.content.prelude === undefined && (complete || Array.isReadonlyArrayNonEmpty(segments))
       ),
       Effect.fnUntraced(function* ({ resolved, segments, complete }) {
         const [row] = yield* db

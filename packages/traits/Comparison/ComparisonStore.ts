@@ -24,7 +24,7 @@ export const lookup = Effect.fn("ComparisonStore.lookup")(function* ({
   readonly pairs: ReadonlyArray<DigestPair>
 }) {
   const saved = new Map<string, Answer>()
-  if (pairs.length === 0) return saved
+  if (Array.isReadonlyArrayEmpty(pairs)) return saved
   const db = yield* Database.Database
   const row = yield* Database.findModel(model).pipe(Database.attempt)
   if (row === undefined) return saved
@@ -71,7 +71,7 @@ export const dismiss = Effect.fn("ComparisonStore.dismiss")(function* (
   model: ModelReference,
   reviews: ReadonlyArray<{ readonly pair: DigestPair; readonly reason: Reason }>
 ) {
-  if (reviews.length === 0) return
+  if (Array.isReadonlyArrayEmpty(reviews)) return
   const db = yield* Database.Database
   yield* Effect.gen(function* () {
     const row = yield* Database.findModel(model)

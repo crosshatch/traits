@@ -82,7 +82,7 @@ export const layer = Layer.effect(
           })
         }
         const reply = String.trim(stdout)
-        if (permission === "read" && reply.length === 0)
+        if (permission === "read" && String.isEmpty(reply))
           return yield* AgentError.make({ reason: AgentErrorReason.cases.EmptyReply.make({}) })
         return reply
       })

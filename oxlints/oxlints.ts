@@ -7,9 +7,11 @@ import { noChainedTypeAssertions } from "./no_chained_type_assertions.ts"
 import { noEffectIgnoreThenAs } from "./no_effect_ignore_then_as.ts"
 import { noEffectRun } from "./no_effect_run.ts"
 import { noForbiddenTermInSymbolNames } from "./no_forbidden_term_in_symbol_names.ts"
+import { noGetOrThrow } from "./no_get_or_throw.ts"
 import { noGlobalData } from "./no_global_data.ts"
 import { noInstanceof } from "./no_instanceof.ts"
 import { noInvisibleUnicode } from "./no_invisible_unicode.ts"
+import { noLengthComparison } from "./no_length_comparison.ts"
 import { noManualEffectErrorTag } from "./no_manual_effect_error_tag.ts"
 import { noManualTaggedType } from "./no_manual_tagged_type.ts"
 import { noMessageChains } from "./no_message_chains.ts"
@@ -28,6 +30,7 @@ import { noStaticEffectServiceForwarders } from "./no_static_effect_service_forw
 import { noTautologicalAssertion } from "./no_tautological_assertion.ts"
 import { noTestCodeInProduction } from "./no_test_code_in_production.ts"
 import { noTestRunnerDetection } from "./no_test_runner_detection.ts"
+import { noTryCatch } from "./no_try_catch.ts"
 import { noUnboundedRetry } from "./no_unbounded_retry.ts"
 import { noUnknownParameters } from "./no_unknown_parameters.ts"
 import { noUnknownTypeAliases } from "./no_unknown_type_aliases.ts"
@@ -57,9 +60,11 @@ export default definePlugin({
     "no-effect-ignore-then-as": noEffectIgnoreThenAs,
     "no-effect-run": noEffectRun,
     "no-forbidden-term-in-symbol-names": noForbiddenTermInSymbolNames,
+    "no-get-or-throw": noGetOrThrow,
     "no-global-data": noGlobalData,
     "no-instanceof": noInstanceof,
     "no-invisible-unicode": noInvisibleUnicode,
+    "no-length-comparison": noLengthComparison,
     "no-manual-effect-error-tag": noManualEffectErrorTag,
     "no-manual-tagged-type": noManualTaggedType,
     "no-message-chains": noMessageChains,
@@ -78,6 +83,7 @@ export default definePlugin({
     "no-tautological-assertion": noTautologicalAssertion,
     "no-test-code-in-production": noTestCodeInProduction,
     "no-test-runner-detection": noTestRunnerDetection,
+    "no-try-catch": noTryCatch,
     "no-unbounded-retry": noUnboundedRetry,
     "no-unknown-parameters": noUnknownParameters,
     "no-unknown-type-aliases": noUnknownTypeAliases,

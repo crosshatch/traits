@@ -35,7 +35,7 @@ export const check = Effect.gen(function* () {
   const contradictions = Array.filter(tensions, ({ relation }) => relation === "contradiction")
   const contradicting = new Set(Array.flatMap(contradictions, ({ first, second }) => [first, second]))
   const rejection = yield* Ref.make(Option.none<ProviderError>())
-  const paths = assessable.length === 0 ? [] : yield* Input.select
+  const paths = Array.isReadonlyArrayEmpty(assessable) ? [] : yield* Input.select
   // Unread files all share the same path exclusions.
   const excludedByPath = TraitResult.TraitResult.cases.Excluded.make({ by: "path" })
   const excludedByContent = TraitResult.TraitResult.cases.Excluded.make({ by: "content" })

@@ -11,7 +11,7 @@ import type { Tension } from "./Tension.ts"
  */
 export const detectChanges = Effect.fn("Tension.detectChanges")(function* (changes: ReadonlyArray<PlacedChange>) {
   const proposed = Array.flatMap(changes, ({ proposed }) => proposed)
-  if (proposed.length === 0) return Array.empty<Tension>()
+  if (Array.isReadonlyArrayEmpty(proposed)) return Array.empty<Tension>()
   const focus = new Set(Array.map(proposed, ({ pin }) => pin.path))
   const replaced = new Set(Array.flatMap(changes, ({ change }) => change.before ?? []))
   const traits = yield* Trait.traits

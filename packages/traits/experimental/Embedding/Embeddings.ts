@@ -32,7 +32,7 @@ export const embed = Effect.fn("Embeddings.embed")(function* (texts: ReadonlyArr
   const config = yield* CurrentTraitsConfig
   const configured = config.models.embedding
   if (configured === undefined) return yield* EmbeddingUnconfiguredError.make({})
-  if (texts.length === 0) return Array.empty<Vector.Vector>()
+  if (Array.isReadonlyArrayEmpty(texts)) return Array.empty<Vector.Vector>()
   const db = yield* Database.Database
   const digests = yield* Effect.forEach(texts, digest, { concurrency: "unbounded" })
   const textOf = new Map(Array.zip(digests, texts))

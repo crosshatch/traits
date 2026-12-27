@@ -27,7 +27,7 @@ export const render = (status: FindingStatus, display: Display.Display) => {
 }
 
 export const renderDefinitions = (shown: ReadonlyArray<FindingStatus>, display: Display.Display) => {
-  if (shown.length === 0) return ""
+  if (Array.isReadonlyArrayEmpty(shown)) return ""
   const unique = new Set(shown)
   const entries = Array.filter(Record.toEntries(statuses), ([status]) => unique.has(status))
   const body = Table.render({

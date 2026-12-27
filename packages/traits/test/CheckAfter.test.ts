@@ -559,7 +559,7 @@ describe("check --review", () => {
         assert.strictEqual(source, "bad")
         assert.isFalse(edited)
       }
-      if (evidence.length > 0) {
+      if (String.isNonEmpty(evidence)) {
         assert.notInclude(Array.join(output, "\n"), evidence)
         assert.strictEqual(pipe(messages, Array.join("\n"), String.includes(evidence)), mode === "review")
       }

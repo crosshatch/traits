@@ -35,8 +35,8 @@ export const Report = ReportResults.mapFields(
 ).check(
   S.makeFilter(
     ({ findings, incomplete, contradictions, incompleteComparisons }) =>
-      findings.length > 0 ||
-      incomplete.length > 0 ||
+      Array.isReadonlyArrayNonEmpty(findings) ||
+      Array.isReadonlyArrayNonEmpty(incomplete) ||
       contradictions !== undefined ||
       incompleteComparisons !== undefined,
     {
@@ -94,8 +94,8 @@ export const make = Effect.fnUntraced(function* ({
     }
   }
   if (
-    findings.length === 0 &&
-    incomplete.length === 0 &&
+    Array.isReadonlyArrayEmpty(findings) &&
+    Array.isReadonlyArrayEmpty(incomplete) &&
     contradictions === undefined &&
     incompleteComparisons === undefined
   )
@@ -154,7 +154,7 @@ export const indexFindings = <const A = never>({
 
 /** Whether any check could not finish, so the run cannot vouch for what it left out. */
 export const hasIncomplete = (report: Report): boolean =>
-  report.incomplete.length > 0 || report.incompleteComparisons !== undefined
+  Array.isReadonlyArrayNonEmpty(report.incomplete) || report.incompleteComparisons !== undefined
 
 export const hasUnfundedChecks = (report: Report): boolean =>
   Array.some(report.incomplete, ({ check }) => check.reason._tag === "AllowanceExhausted")

@@ -54,7 +54,7 @@ export const trackPack =
             checks.push(check)
           }
           for (const name of Record.keys(outcomes)) pending.delete(name)
-          if (checks.length > 0) progress.finish(checks, suspicions)
+          if (Array.isReadonlyArrayNonEmpty(checks)) progress.finish(checks, suspicions)
         })
 
         progress.start(Array.fromIterable(pending.values()))

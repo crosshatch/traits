@@ -134,7 +134,7 @@ function typesHaveSameSyntax({
 function isDefinitelyObjectType(type: ESTree.TSType): boolean {
   const unwrapped = unwrapTypeParentheses(type)
   if (unwrapped.type === "TSTypeLiteral") {
-    return unwrapped.members.length > 0
+    return Array.isReadonlyArrayNonEmpty(unwrapped.members)
   }
   if (unwrapped.type === "TSIntersectionType") {
     return Array.every(unwrapped.types, isDefinitelyObjectType)

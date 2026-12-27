@@ -21,7 +21,7 @@ const sameTraits = S.toEquivalence(Trait.TraitFiles)
 
 /** Has the agent propose how to settle each group of tensions, and applies what it proposes. */
 export const resolve = Effect.fn("Tension.resolve")(function* (tensions: ReadonlyArray<Tension>) {
-  if (tensions.length === 0) return []
+  if (Array.isReadonlyArrayEmpty(tensions)) return []
   const originalTraits = yield* Trait.traits
   const agent = yield* Agent
   const grouped = groups(tensions)
