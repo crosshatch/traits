@@ -7,8 +7,8 @@ import type { ModelReference } from "../Provider/index.ts"
 import type { Threshold } from "../schema/index.ts"
 import { SegmentRow, T } from "../Tables/index.ts"
 import type { Trait } from "../Trait/index.ts"
-import { type Assessment, isDismissalValid } from "./Assessment.ts"
-import type { SegmentAssessment } from "./SegmentAssessment.ts"
+import type { Assessment } from "./Assessment.ts"
+import { isDismissalValid, type SegmentAssessment } from "./SegmentAssessment.ts"
 
 interface AssessmentTarget {
   readonly model: ModelReference

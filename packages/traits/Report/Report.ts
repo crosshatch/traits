@@ -60,7 +60,7 @@ export const make = Effect.fnUntraced(function* ({
   const incomplete: Array<Report["incomplete"][number]> = []
   const guidanceByTrait = new Map<WorkspacePath, Trait>()
   for (const [path, file] of Record.toEntries(results)) {
-    if (file.digest === undefined) continue
+    if (file.read._tag === "Unread") continue
     for (const { pin, content } of traits) {
       const trait = pin.path
       const outcome = Record.has(file.traits, trait) ? file.traits[trait] : undefined

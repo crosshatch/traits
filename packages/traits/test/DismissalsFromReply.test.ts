@@ -21,7 +21,7 @@ const config = Layer.effect(
 const findings = Effect.fnUntraced(function* (count: number) {
   const digest = String.repeat("a", 64)
   const file = {
-    digest,
+    read: { _tag: "Read", digest },
     traits: {
       "traits/example.md": {
         _tag: "Assessed",

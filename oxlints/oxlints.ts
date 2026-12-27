@@ -64,7 +64,6 @@ import { requireReadonlyTypeMembers } from "./require_readonly_type_members.ts"
 import { restrictDisableComments } from "./restrict_disable_comments.ts"
 import { schemaAsS } from "./schema_as_s.ts"
 import { stripMarginMultilineText } from "./strip_margin_multiline_text.ts"
-import { throwInEffectGen } from "./throw_in_effect_gen.ts"
 
 export default definePlugin({
   meta: { name: "custom" },
@@ -132,7 +131,6 @@ export default definePlugin({
     "require-readonly-type-members": requireReadonlyTypeMembers,
     "restrict-disable-comments": restrictDisableComments,
     "schema-as-s": schemaAsS,
-    "strip-margin-multiline-text": stripMarginMultilineText,
-    "throw-in-effect-gen": throwInEffectGen
+    "strip-margin-multiline-text": stripMarginMultilineText
   }
 })

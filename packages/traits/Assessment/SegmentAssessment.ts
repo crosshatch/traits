@@ -66,3 +66,6 @@ export const isSuspicious =
     assessment: SegmentAssessment
   ): assessment is SegmentAssessment & { readonly scores: SegmentScores & { readonly conformance: Probability } } =>
     verdict(threshold, assessment)._tag === "Suspicion"
+
+export const isDismissalValid = (threshold: Threshold.Threshold, segment: SegmentAssessment) =>
+  segment.dismissed === undefined || verdict(threshold, segment)._tag === "Dismissed"

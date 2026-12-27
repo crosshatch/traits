@@ -29,22 +29,26 @@ export const dependencies = [
   Digest.Digest
 ]
 
+export type ReflectOutcome = typeof ReflectOutcome.Type
+export const ReflectOutcome = S.TaggedUnion({
+  None: {},
+  Skipped: {},
+  Draft: {
+    related: S.Array(Evolution.RelatedTrait).annotateKey({
+      description:
+        "Existing traits the feedback may repeat, contradict or refine, most probable first, as judged from the summary alone."
+    }),
+    directories: S.Array(WorkspaceDirectory).annotateKey({ description: "The directories that already hold traits." }),
+    instructions: S.String
+  }
+})
+
 export const Reflect = Tool.make("reflect", {
-  description: `${reflectionInstructions} Summarize new feedback without deciding whether it merits a trait. Preserve terse corrections and questions. Cover every distinct practice the message raises. For each, separate the example from the stated scope and flag any potential behavior change. Do not invent preferences or rationale. Omit secrets, personal details and raw transcripts. Screening and comparison use the shared allowance. A confident decision compares the feedback with every existing trait and returns the ones it may repeat, contradict or refine, with instructions for drafting the change to propose from the conversation. Follow returned instructions. Never retry a dismissal. {} means no proposal. If skipped, continue without retrying or requesting funding. This tool never changes traits.`,
+  description: `${reflectionInstructions} Summarize new feedback without deciding whether it merits a trait. Preserve terse corrections and questions. Cover every distinct practice the message raises. For each, separate the example from the stated scope and flag any potential behavior change. Do not invent preferences or rationale. Omit secrets, personal details and raw transcripts. Screening and comparison use the shared allowance. A confident decision compares the feedback with every existing trait and returns the ones it may repeat, contradict or refine, with instructions for drafting the change to propose from the conversation. Follow returned instructions. Never retry a dismissal. None means no proposal. Skipped means screening went unanswered: continue without retrying or requesting funding. Draft carries the instructions to follow. This tool never changes traits.`,
   parameters: Evolution.ScreenInput,
   success: S.Struct({
     warning: S.String.pipe(S.optionalKey),
-    related: S.Array(Evolution.RelatedTrait)
-      .annotateKey({
-        description:
-          "Existing traits the feedback may repeat, contradict or refine, most probable first, as judged from the summary alone."
-      })
-      .pipe(S.optionalKey),
-    directories: S.Array(WorkspaceDirectory)
-      .annotateKey({ description: "The directories that already hold traits." })
-      .pipe(S.optionalKey),
-    instructions: S.String.pipe(S.optionalKey),
-    skipped: S.Literal("unanswered").pipe(S.optionalKey)
+    outcome: ReflectOutcome
   }),
   failure: S.Union([
     ProcessError,
@@ -89,15 +93,15 @@ export const layer = toolkit.toLayer({
     const decision = yield* Evolution.screen(value)
     const { warning } = yield* AllowanceStore.status
     const warnings = warning === undefined ? {} : { warning }
-    if (decision === "unanswered") return { ...warnings, skipped: decision }
-    if (decision === "skip") return warnings
+    if (decision === "unanswered") return { ...warnings, outcome: ReflectOutcome.cases.Skipped.make({}) }
+    if (decision === "skip") return { ...warnings, outcome: ReflectOutcome.cases.None.make({}) }
     const traits = yield* related(value.insight)
     const files = yield* Trait.discover
-    return {
-      ...warnings,
-      ...(Array.isReadonlyArrayNonEmpty(traits) && { related: traits }),
+    const outcome = ReflectOutcome.cases.Draft.make({
+      related: traits,
       directories: Trait.TraitLocation.directoriesWithTraits(files),
       instructions: drafting
-    }
+    })
+    return { ...warnings, outcome }
   }, Effect.provide(Preflight.layer))
 })

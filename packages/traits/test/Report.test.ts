@@ -91,7 +91,12 @@ describe("reporting", () => {
       const run = yield* pipe(
         {
           context: { model: "openai/example", threshold: Threshold.standard, traits },
-          files: { "file.ts": { digest, traits: { "traits/example.md": assessed, "traits/other.md": assessed } } }
+          files: {
+            "file.ts": {
+              read: { _tag: "Read", digest },
+              traits: { "traits/example.md": assessed, "traits/other.md": assessed }
+            }
+          }
         },
         S.decodeEffect(Check.CheckResult)
       )
@@ -119,7 +124,7 @@ describe("reporting", () => {
           },
           files: {
             "file.ts": {
-              digest,
+              read: { _tag: "Read", digest },
               traits: {
                 "traits/example.md": {
                   _tag: "Assessed",
@@ -188,7 +193,7 @@ describe("reporting", () => {
             },
             files: {
               "file.ts": {
-                digest,
+                read: { _tag: "Read", digest },
                 traits: {
                   "traits/example.md": contradicting,
                   "traits/other.md": contradicting,
@@ -308,7 +313,7 @@ describe("reporting", () => {
           },
           files: {
             "first.ts": {
-              digest,
+              read: { _tag: "Read", digest },
               traits: {
                 "traits/example.md": {
                   _tag: "Assessed",
@@ -323,7 +328,7 @@ describe("reporting", () => {
               }
             },
             "second.ts": {
-              digest,
+              read: { _tag: "Read", digest },
               traits: {
                 "traits/example.md": {
                   _tag: "Assessed",
@@ -379,7 +384,7 @@ describe("reporting", () => {
           },
           files: {
             "first.ts": {
-              digest,
+              read: { _tag: "Read", digest },
               traits: {
                 "traits/example.md": {
                   _tag: "Assessed",
@@ -418,7 +423,7 @@ describe("reporting", () => {
           },
           files: {
             "clean.ts": {
-              digest,
+              read: { _tag: "Read", digest },
               traits: {
                 "traits/example.md": {
                   _tag: "Assessed",
@@ -453,9 +458,12 @@ describe("reporting", () => {
             traits: [{ ...example, content: { ...example.content, subject: "Callbacks" } }, other]
           },
           files: {
-            "clean.ts": { digest, traits: { "traits/example.md": excluded, "traits/other.md": excluded } },
+            "clean.ts": {
+              read: { _tag: "Read", digest },
+              traits: { "traits/example.md": excluded, "traits/other.md": excluded }
+            },
             "example.ts": {
-              digest,
+              read: { _tag: "Read", digest },
               traits: {
                 "traits/example.md": {
                   _tag: "Assessed",
@@ -556,11 +564,11 @@ describe("reporting", () => {
           },
           files: {
             "a.ts": {
-              digest,
+              read: { _tag: "Read", digest },
               traits: { "traits/example.md": { _tag: "Incomplete", reason }, "traits/other.md": excluded }
             },
             "b.ts": {
-              digest,
+              read: { _tag: "Read", digest },
               traits: {
                 "traits/example.md": {
                   _tag: "Incomplete",

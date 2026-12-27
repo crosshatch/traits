@@ -14,7 +14,7 @@ export const request = Effect.fn("AllowanceAmount.request")(
     readonly description: string
   }) {
     const instructions =
-      "Offer USD 1, 5, 25, -1 (unlimited), a custom USD amount, or decline. Return the user's choice via setAllowance with answer: { requestId, value }. Use a number in USD, -1 for unlimited, or the string 'decline' or 'cancel'. Optionally include answer.unpriced only if the user explicitly selects block or warn. Never assume consent."
+      "Offer USD 1, 5, 25, -1 (unlimited), a custom USD amount, or decline. Return the user's choice via setAllowance with answer: { requestId, prompt: { _tag: 'Amount', choice } }. Use choice { _tag: 'Fund', value } with a number in USD or -1 for unlimited, { _tag: 'Decline' } or { _tag: 'Cancel' }. Include choice.unpriced with Fund only if the user explicitly selects block or warn. Never assume consent."
     const choice = yield* Elicitation.make({
       message,
       instructions,

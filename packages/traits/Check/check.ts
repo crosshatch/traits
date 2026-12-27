@@ -17,7 +17,7 @@ import * as AssessableTrait from "./AssessableTrait.ts"
 import { checkPack } from "./checkPack.ts"
 import { CheckProgress } from "./CheckProgress.ts"
 import type { CheckResult } from "./CheckResult/CheckResult.ts"
-import type { FileResult } from "./CheckResult/FileResult.ts"
+import { FileRead, FileResult } from "./CheckResult/FileResult.ts"
 import type { SegmentResult } from "./CheckResult/SegmentResult.ts"
 import * as TraitResult from "./CheckResult/TraitResult.ts"
 import * as PreparedTrait from "./PreparedTrait.ts"
@@ -40,9 +40,7 @@ export const check = Effect.gen(function* () {
   const excludedByPath = TraitResult.TraitResult.cases.Excluded.make({ by: "path" })
   const excludedByContent = TraitResult.TraitResult.cases.Excluded.make({ by: "content" })
   const excludedByBaseline = TraitResult.TraitResult.cases.Excluded.make({ by: "baseline" })
-  const excluded: FileResult = {
-    traits: Record.fromIterableWith(assessable, ({ resolved }) => [resolved.pin.path, excludedByPath])
-  }
+  const unreadTraits = Record.fromIterableWith(assessable, ({ resolved }) => [resolved.pin.path, excludedByPath])
   // Count file/trait pairs, including pairs completed entirely from cache.
   let cachedAssessments = 0
   let pendingAssessments = 0
@@ -59,7 +57,13 @@ export const check = Effect.gen(function* () {
       }
     }
     if (!Array.isArrayNonEmpty(matched)) {
-      return { count: 0, run: Effect.succeed([path, excluded] as const) }
+      return {
+        count: 0,
+        run: Effect.succeed([
+          path,
+          FileResult.make({ read: FileRead.cases.Unread.make({}), traits: unreadTraits })
+        ] as const)
+      }
     }
     const input = yield* Input.read(path)
     const file = yield* Input.pin(input)
@@ -190,7 +194,10 @@ export const check = Effect.gen(function* () {
       } else {
         for (const { resolved } of pending) traitResults[resolved.pin.path] = excludedByContent
       }
-      return [path, { digest: file.digest, traits: traitResults }] as const
+      return [
+        path,
+        FileResult.make({ read: FileRead.cases.Read.make({ digest: file.digest }), traits: traitResults })
+      ] as const
     })
     return { count: Array.reduce(work, 0, (total, item) => total + item.count), run }
   })

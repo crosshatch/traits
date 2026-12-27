@@ -61,12 +61,12 @@ export const dismissible = (checkResult: CheckResult) => {
     const source = checkResult.files[path]
     const resolved = versions.get(traitPath)
     if (
-      source?.digest === undefined ||
+      source?.read._tag !== "Read" ||
       resolved === undefined ||
       !isDismissible(source.traits[resolved.pin.path], resolved.content)
     )
       return undefined
-    return { file: { path, digest: source.digest }, trait: resolved.pin }
+    return { file: { path, digest: source.read.digest }, trait: resolved.pin }
   }
 }
 

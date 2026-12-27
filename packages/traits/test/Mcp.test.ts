@@ -405,7 +405,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       if (request._tag !== "InputRequired") return yield* Effect.die("Expected a delegated question")
       const repeated = yield* session.resume
       assert.deepEqual(repeated, request)
-      const answer = { requestId: request.requestId, value: Money.Unlimited } as const
+      const answer = {
+        requestId: request.requestId,
+        prompt: Mcp.AllowancePrompts.PromptAnswer.cases.Amount.make({
+          choice: Mcp.AllowancePrompts.AmountChoice.cases.Fund.make({ value: Money.Unlimited })
+        })
+      }
       const other = formClient(() => Effect.die("Unexpected prompt"), 2)
       const foreign = yield* session.submit(answer).pipe(Effect.provide(other), Effect.flip)
       assert.strictEqual(foreign._tag, "AllowanceChangedError")
@@ -435,7 +440,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         file: "traits.json",
         content: '{"models":{"decision":"openai/gpt"},"elicitation":"client"}'
       })
-      const answer = Effect.fnUntraced(function* (value: "cancel" | "decline" | -1) {
+      const answer = Effect.fnUntraced(function* (choice: typeof Mcp.AllowancePrompts.AmountChoice.Encoded) {
         const question = yield* client.callTool({ name: "setAllowance", arguments: {} })
         const { status } = yield* pipe(
           question.structuredContent,
@@ -444,19 +449,19 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         if (status._tag !== "InputRequired") return yield* Effect.die("Expected a delegated question")
         const result = yield* client.callTool({
           name: "setAllowance",
-          arguments: { answer: { requestId: status.requestId, value } }
+          arguments: { answer: { requestId: status.requestId, prompt: { _tag: "Amount", choice } } }
         })
         return result.structuredContent
       })
-      const cancelled = yield* answer("cancel")
+      const cancelled = yield* answer({ _tag: "Cancel" })
       assert.deepEqual(cancelled, { status: Mcp.AllowancePrompts.AllowanceOutcome.cases.Cancelled.make({}) })
       const afterCancel = yield* AllowanceStore.status.pipe(Effect.provide(services))
       assert.isFalse(afterCancel.paused)
-      const declined = yield* answer("decline")
+      const declined = yield* answer({ _tag: "Decline" })
       assert.deepEqual(declined, { status: Mcp.AllowancePrompts.AllowanceOutcome.cases.Declined.make({}) })
       const afterDecline = yield* AllowanceStore.status.pipe(Effect.provide(services))
       assert.isTrue(afterDecline.paused)
-      const resumed = yield* answer(-1)
+      const resumed = yield* answer({ _tag: "Fund", value: -1 })
       assert.deepEqual(resumed, { status: Mcp.AllowancePrompts.AllowanceOutcome.cases.Available.make({}) })
       const afterResume = yield* AllowanceStore.status.pipe(Effect.provide(services))
       assert.strictEqual(afterResume.limit, -1)
@@ -854,14 +859,19 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         assert.include(guidance, "Skip replies that only accept or decline a pending trait proposal")
       }
       const reflection = yield* reflect(feedback)
-      const result = yield* pipe(reflection.structuredContent, S.decodeUnknownEffect(Mcp.Reflect.Reflect.successSchema))
-      assert.deepEqual<unknown>(result.related, [{ trait: "traits/example.md", relation: "refines", probability: 0.7 }])
-      assert.deepEqual<unknown>(result.directories, ["traits"])
-      assert.notProperty(result, "drafts")
-      assert.include(result.instructions ?? "", "minimal, self-contained")
-      assert.include(result.instructions ?? "", "lists that trait in before")
-      assert.include(result.instructions ?? "", "one fenced diff per comparison")
-      assert.include(result.instructions ?? "", "proposeTraits")
+      const { outcome } = yield* pipe(
+        reflection.structuredContent,
+        S.decodeUnknownEffect(Mcp.Reflect.Reflect.successSchema)
+      )
+      if (outcome._tag !== "Draft") return assert.fail("Expected a draft")
+      assert.deepEqual<unknown>(outcome.related, [
+        { trait: "traits/example.md", relation: "refines", probability: 0.7 }
+      ])
+      assert.deepEqual<unknown>(outcome.directories, ["traits"])
+      assert.include(outcome.instructions, "minimal, self-contained")
+      assert.include(outcome.instructions, "lists that trait in before")
+      assert.include(outcome.instructions, "one fenced diff per comparison")
+      assert.include(outcome.instructions, "proposeTraits")
       assert.strictEqual(requests, 2)
 
       const change = {
@@ -928,9 +938,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.strictEqual(requests, 3)
 
       const uncertain = yield* reflect("Maybe change this?")
-      assert.deepEqual(uncertain.structuredContent, {})
+      assert.deepEqual(uncertain.structuredContent, { outcome: { _tag: "None" } })
       const routine = yield* reflect("The user asked for the status of a pull request.")
-      assert.deepEqual(routine.structuredContent, {})
+      assert.deepEqual(routine.structuredContent, { outcome: { _tag: "None" } })
       yield* AllowanceStore.set(Money.Unlimited, Money.Usd.make(1)).pipe(Effect.provide(services))
       const exhausted = yield* Effect.flip(reflect(feedback))
       assert.include(exhausted.message, "not found")
@@ -965,7 +975,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         name: "reflect",
         arguments: { insight: "Use JSDoc for type documentation." }
       })
-      assert.deepEqual(result.structuredContent, { skipped: "unanswered" })
+      assert.deepEqual(result.structuredContent, { outcome: { _tag: "Skipped" } })
       const balance = yield* AllowanceStore.status.pipe(Effect.provide(services))
       assert.strictEqual(balance.spend.unpricedRequests, 1)
       yield* AllowanceStore.configure({ expected: balance, unpriced: "warn" }).pipe(Effect.provide(services))
@@ -973,7 +983,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         name: "reflect",
         arguments: { insight: "Use JSDoc for type documentation." }
       })
-      assert.deepEqual(warned.structuredContent, { skipped: "unanswered", warning: unpricedWarning })
+      assert.deepEqual(warned.structuredContent, { outcome: { _tag: "Skipped" }, warning: unpricedWarning })
     })
   )
 
@@ -1812,25 +1822,25 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         assert.include(status.instructions, "Actual spending may exceed")
         return status.requestId
       })
-      const answer = (requestId: string, value: string | number) =>
-        client.callTool({ name: "setAllowance", arguments: { answer: { requestId, value } } })
+      const answer = (requestId: string, prompt: typeof Mcp.AllowancePrompts.PromptAnswer.Encoded) =>
+        client.callTool({ name: "setAllowance", arguments: { answer: { requestId, prompt } } })
       const wrong = yield* ask()
-      const rejected = yield* answer(wrong, 25)
+      const rejected = yield* answer(wrong, { _tag: "Amount", choice: { _tag: "Fund", value: 25 } })
       assert.isTrue(rejected.isError)
       const cancelled = yield* ask()
-      yield* answer(cancelled, "cancel")
+      yield* answer(cancelled, { _tag: "Unpriced", choice: { _tag: "Cancel" } })
       const unchanged = yield* AllowanceStore.status.pipe(Effect.provide(services))
       assert.strictEqual(unchanged.unpriced, "block")
       assert.strictEqual(unchanged.limit, 1)
       const stale = yield* ask()
       yield* AllowanceStore.set(unchanged.limit, Money.Usd.make(2)).pipe(Effect.provide(services))
-      const changed = yield* answer(stale, "warn")
+      const changed = yield* answer(stale, { _tag: "Unpriced", choice: { _tag: "Policy", unpriced: "warn" } })
       assert.isTrue(changed.isError)
       const clear = yield* ask()
       yield* AllowanceStore.record(Spend.Spend.make({ requests: 1, unpricedRequests: 1 })).pipe(
         Effect.provide(services)
       )
-      const cleared = yield* answer(clear, "clear")
+      const cleared = yield* answer(clear, { _tag: "Unpriced", choice: { _tag: "Clear" } })
       assert.deepEqual(cleared.structuredContent, {
         status: Mcp.AllowancePrompts.AllowanceOutcome.cases.UnpricedCleared.make({
           count: 1,
@@ -1839,14 +1849,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       })
       const blocked = yield* AllowanceStore.status.pipe(Effect.provide(services))
       assert.isTrue(blocked.blockedByPrice)
-      const repeated = yield* answer(clear, "clear")
+      const repeated = yield* answer(clear, { _tag: "Unpriced", choice: { _tag: "Clear" } })
       assert.isTrue(repeated.isError)
       const id = yield* ask({ configureUnpriced: true })
-      const enabled = yield* answer(id, "warn")
+      const enabled = yield* answer(id, { _tag: "Unpriced", choice: { _tag: "Policy", unpriced: "warn" } })
       assert.deepEqual(enabled.structuredContent, {
         status: Mcp.AllowancePrompts.AllowanceOutcome.cases.PolicySet.make({ unpriced: "warn" })
       })
-      const replay = yield* answer(id, "block")
+      const replay = yield* answer(id, { _tag: "Unpriced", choice: { _tag: "Policy", unpriced: "block" } })
       assert.isTrue(replay.isError)
       const { tools } = yield* client.listTools()
       assert.include(
@@ -2018,7 +2028,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         const { prompt } = yield* pipe(unsupported.structuredContent, S.decodeUnknownEffect(Mcp.Check.CheckReply))
         assert.isDefined(prompt)
         assert.include(prompt.instructions, "provider may charge")
-        const answer = { requestId: prompt.requestId, value: 1 }
+        const answer = { requestId: prompt.requestId, prompt: { _tag: "Amount", choice: { _tag: "Fund", value: 1 } } }
         const funded = yield* client.callTool({ name: "setAllowance", arguments: { answer } })
         assert.deepEqual(funded.structuredContent, {
           status: Mcp.AllowancePrompts.AllowanceOutcome.cases.Available.make({})
@@ -2078,7 +2088,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         assert.include(increase.instructions, "$1.00 USD")
         yield* client.callTool({
           name: "setAllowance",
-          arguments: { answer: { requestId: increase.requestId, value: 0.5 } }
+          arguments: {
+            answer: { requestId: increase.requestId, prompt: { _tag: "Amount", choice: { _tag: "Fund", value: 0.5 } } }
+          }
         })
         const afterIncrease = yield* AllowanceStore.status.pipe(Effect.provide(services))
         assert.strictEqual(afterIncrease.limit, 1.5)
@@ -2142,7 +2154,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           },
           files: {
             "a.ts": {
-              digest,
+              read: { _tag: "Read", digest },
               traits: {
                 "traits/example.md": {
                   _tag: "Assessed",

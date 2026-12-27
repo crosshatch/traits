@@ -60,7 +60,7 @@ const project = Layer.mergeAll(
 const encodeConfig = JsonString.encode(S.toEncoded(TraitsConfig))
 const digest = String.repeat("a", 64)
 const assessed = {
-  digest,
+  read: { _tag: "Read", digest },
   traits: {
     "traits/different-filename.md": {
       _tag: "Assessed",
@@ -279,7 +279,7 @@ describe("check --review", () => {
           context: { model: "openai/example", threshold: Threshold.standard, traits: before.context.traits },
           files: {
             "a.ts": {
-              digest,
+              read: { _tag: "Read", digest },
               traits: {
                 "traits/different-filename.md": {
                   _tag: "Incomplete",

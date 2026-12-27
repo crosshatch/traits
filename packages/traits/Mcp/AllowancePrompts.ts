@@ -1,4 +1,4 @@
-import { Context, Data, Effect, Layer, Option, pipe, Predicate, Ref, Schema as S, Semaphore, type Types } from "effect"
+import { Context, Data, Effect, Layer, Match, Option, pipe, Ref, Schema as S, Semaphore, type Types } from "effect"
 import { McpSchema } from "effect/ai"
 import { SecureRandom } from "effect/crypto"
 
@@ -19,17 +19,43 @@ import * as AllowanceInit from "./Elicitations/AllowanceInit.ts"
 import * as AllowanceTopOff from "./Elicitations/AllowanceTopOff.ts"
 import * as Unpriced from "./Elicitations/Unpriced.ts"
 
+export type AmountChoice = typeof AmountChoice.Type
+export const AmountChoice = S.TaggedUnion({
+  /** Raise the limit by a USD amount, or -1 for unlimited. */
+  Fund: {
+    value: Money.UsdLimit,
+    unpriced: UnpricedPolicy.annotateKey({
+      description:
+        "The missing-price policy the user explicitly selected with the amount. Omission preserves the current policy."
+    }).pipe(S.optionalKey)
+  },
+  /** Decline funding, pausing paid work. */
+  Decline: {},
+  /** Dismiss the prompt without changing anything. */
+  Cancel: {}
+})
+
+export type UnpricedChoice = typeof UnpricedChoice.Type
+export const UnpricedChoice = S.TaggedUnion({
+  /** Set the missing-price policy. */
+  Policy: { unpriced: UnpricedPolicy },
+  /** Acknowledge the pending missing prices once, when the prompt offers it. */
+  Clear: {},
+  /** Dismiss the prompt without changing anything. */
+  Cancel: {}
+})
+
+/** The answer to whichever prompt is open, tagged by the prompt it answers. */
+export type PromptAnswer = typeof PromptAnswer.Type
+export const PromptAnswer = S.TaggedUnion({
+  Amount: { choice: AmountChoice },
+  Unpriced: { choice: UnpricedChoice }
+})
+
 export type AllowanceAnswer = typeof AllowanceAnswer.Type
 export const AllowanceAnswer = S.Struct({
   requestId: S.NonEmptyString,
-  unpriced: UnpricedPolicy.annotateKey({
-    description:
-      "The missing-price policy explicitly selected with a USD amount. Omission preserves the current policy."
-  }).pipe(S.optionalKey),
-  value: S.Union([Money.UsdLimit, UnpricedPolicy, S.Literals(["decline", "cancel", "clear"])]).annotateKey({
-    description:
-      "The user’s answer to an amount prompt (USD, -1 for unlimited, decline or cancel) or a policy prompt (block, warn, clear if offered, or cancel)."
-  })
+  prompt: PromptAnswer
 })
 
 export type AllowanceOutcome = typeof AllowanceOutcome.Type
@@ -129,28 +155,26 @@ const openAmount = Effect.fnUntraced(function* (clientId: number) {
 
 const applyAnswer = Effect.fnUntraced(function* ({
   balance,
-  value,
-  unpriced
+  choice
 }: {
   readonly balance: Balance.Balance
-  readonly value: Money.UsdLimit | "decline" | "cancel"
-  readonly unpriced?: UnpricedPolicy | undefined
+  readonly choice: AmountChoice
 }) {
   const { cancelled } = yield* PromptSession
   const { limit } = balance
-  if (value === "cancel") {
+  if (choice._tag === "Cancel") {
     yield* Ref.set(cancelled, true)
     return AllowanceOutcome.cases.Cancelled.make({})
   }
-  if (value === "decline")
+  if (choice._tag === "Decline")
     return yield* AllowanceStore.pause(limit).pipe(
       Effect.catchTags({ AllowanceChangedError: () => Effect.void }),
       Effect.andThen(latestOutcome)
     )
-  const amount = yield* Money.increase(limit, value).pipe(Effect.mapError(tooLarge))
+  const amount = yield* Money.increase(limit, choice.value).pipe(Effect.mapError(tooLarge))
   return yield* AllowanceStore.configure({
     expected: balance,
-    unpriced: unpriced ?? balance.unpriced,
+    unpriced: choice.unpriced ?? balance.unpriced,
     limit: amount
   }).pipe(Effect.catchTags({ AllowanceChangedError: () => Effect.void }), Effect.andThen(latestOutcome))
 })
@@ -179,36 +203,44 @@ const prompt = Effect.fn("AllowancePrompts.prompt")(function* (balance: Balance.
   yield* Ref.set(open, Option.none())
   const { limit, unpriced } = balance
   const result = yield* limit === undefined ? AllowanceInit.request : AllowanceTopOff.request
-  if (result.action !== "client")
-    return yield* result.action === "accept"
-      ? applyAnswer({ balance, value: result.value, unpriced: result.unpriced })
-      : applyAnswer({ balance, value: result.action })
-  const details =
-    limit === undefined
-      ? ""
-      : `\nCurrent weekly limit: ${Money.format(limit)} USD. Submit only the increase. -1 removes the limit.`
-  return yield* delegate({
-    context: { clientId, balance, subject: PromptSubject.Amount() },
-    instructions: `${Elicitation.text(result)}${details}\nCurrent missing-price policy: ${unpriced}.`
-  })
+  if (result.action === "client") {
+    const details =
+      limit === undefined
+        ? ""
+        : `\nCurrent weekly limit: ${Money.format(limit)} USD. Submit only the increase. -1 removes the limit.`
+    return yield* delegate({
+      context: { clientId, balance, subject: PromptSubject.Amount() },
+      instructions: `${Elicitation.text(result)}${details}\nCurrent missing-price policy: ${unpriced}.`
+    })
+  }
+  const choice = Match.value(result).pipe(
+    Match.discriminatorsExhaustive("action")({
+      accept: ({ value, unpriced }) =>
+        AmountChoice.cases.Fund.make({ value, ...(unpriced !== undefined && { unpriced }) }),
+      decline: () => AmountChoice.cases.Decline.make({}),
+      cancel: () => AmountChoice.cases.Cancel.make({})
+    })
+  )
+  return yield* applyAnswer({ balance, choice })
 })
 
 const applyUnpricedChoice = Effect.fnUntraced(function* ({
   balance,
   pending,
-  unpriced
+  choice
 }: {
   readonly balance: Balance.Balance
   readonly pending: AllowanceStore.PendingUnpriced
-  readonly unpriced: UnpricedPolicy | "clear"
+  readonly choice: UnpricedChoice
 }) {
-  if (unpriced === "clear") {
+  if (choice._tag === "Cancel") return AllowanceOutcome.cases.Cancelled.make({})
+  if (choice._tag === "Clear") {
     if (pending.count === 0) return yield* AllowanceChangedError.make({})
     const count = yield* pending.clear
     return AllowanceOutcome.cases.UnpricedCleared.make({ count, warning: unpricedWarning })
   }
-  yield* AllowanceStore.configure({ expected: balance, unpriced })
-  return AllowanceOutcome.cases.PolicySet.make({ unpriced })
+  yield* AllowanceStore.configure({ expected: balance, unpriced: choice.unpriced })
+  return AllowanceOutcome.cases.PolicySet.make({ unpriced: choice.unpriced })
 })
 
 const promptUnpriced = Effect.fn("AllowancePrompts.promptUnpriced")(function* (balance: Balance.Balance) {
@@ -223,7 +255,10 @@ const promptUnpriced = Effect.fn("AllowancePrompts.promptUnpriced")(function* (b
       instructions: Elicitation.text(result)
     })
   if (result.action !== "accept") return AllowanceOutcome.cases.Cancelled.make({})
-  return yield* applyUnpricedChoice({ balance, pending, unpriced: result.content.unpriced })
+  const { unpriced } = result.content
+  const choice =
+    unpriced === "clear" ? UnpricedChoice.cases.Clear.make({}) : UnpricedChoice.cases.Policy.make({ unpriced })
+  return yield* applyUnpricedChoice({ balance, pending, choice })
 })
 
 /** Ask about missing prices without changing the limit or pause state. */
@@ -234,7 +269,7 @@ export const configureUnpriced = Effect.gen(function* () {
 })
 
 /** Apply this client's answer to its open question. Fails if the question or the allowance changed since it was asked. */
-export const submit = Effect.fn("AllowancePrompts.submit")(function* ({ requestId, value, unpriced }: AllowanceAnswer) {
+export const submit = Effect.fn("AllowancePrompts.submit")(function* ({ requestId, prompt }: AllowanceAnswer) {
   const { inherited } = yield* TraitsSession.TraitsSession
   if (inherited) return AllowanceOutcome.cases.Inherited.make({})
   const { open } = yield* PromptSession
@@ -245,18 +280,14 @@ export const submit = Effect.fn("AllowancePrompts.submit")(function* ({ requestI
   const { balance, subject } = asked.value.context
   yield* Ref.set(open, Option.none())
   const latest = yield* AllowanceStore.status
-  if (!unchanged(balance, latest) || (unpriced !== undefined && !Predicate.isNumber(value)))
-    return yield* AllowanceChangedError.make({})
-  if (value === "block" || value === "warn" || value === "clear") {
-    if (subject._tag === "Amount") return yield* AllowanceChangedError.make({})
-    return yield* applyUnpricedChoice({ balance, pending: subject.pending, unpriced: value })
-  }
+  if (!unchanged(balance, latest)) return yield* AllowanceChangedError.make({})
   if (subject._tag === "Unpriced") {
-    if (value === "decline" || value === "cancel") return AllowanceOutcome.cases.Cancelled.make({})
-    return yield* AllowanceChangedError.make({})
+    if (prompt._tag !== "Unpriced") return yield* AllowanceChangedError.make({})
+    return yield* applyUnpricedChoice({ balance, pending: subject.pending, choice: prompt.choice })
   }
-  if (latest.available !== 0 || latest.blockedByPrice) return yield* AllowanceChangedError.make({})
-  return yield* applyAnswer({ balance, value, unpriced })
+  if (prompt._tag !== "Amount" || latest.available !== 0 || latest.blockedByPrice)
+    return yield* AllowanceChangedError.make({})
+  return yield* applyAnswer({ balance, choice: prompt.choice })
 }, exclusive)
 
 /** Recheck funding after an unfunded pass and prompt only if this session can raise the limit. */

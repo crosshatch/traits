@@ -90,25 +90,19 @@ describe("check results", () => {
                 }
               ]
             },
-            files: { [path]: { digest, traits: { "traits/example.md": excluded } } }
+            files: { [path]: { read: { _tag: "Read", digest }, traits: { "traits/example.md": excluded } } }
           },
           accepts(Check.CheckResult)
         )
       )
     }
-    assert.isTrue(pipe({ digest, traits: { "traits/example.md": excluded } }, accepts(Check.FileResult)))
-    assert.isFalse(pipe({ digest, traits: { "../example.md": excluded } }, accepts(Check.FileResult)))
-    assert.isFalse(pipe({ digest, traits: {} }, accepts(Check.FileResult)))
-  })
-
-  it("omits the digest exactly when every trait excludes a file by path", () => {
-    const valid = accepts(Check.FileResult)
-    const traits = { "traits/example.md": { _tag: "Excluded", by: "path" } }
-    const mixed = { ...traits, "traits/other.md": { _tag: "Excluded", by: "content" } }
-    assert.isTrue(valid({ traits }))
-    assert.isFalse(valid({ digest, traits }))
-    assert.isFalse(valid({ traits: mixed }))
-    assert.isTrue(valid({ digest, traits: mixed }))
+    assert.isTrue(
+      pipe({ read: { _tag: "Read", digest }, traits: { "traits/example.md": excluded } }, accepts(Check.FileResult))
+    )
+    assert.isFalse(
+      pipe({ read: { _tag: "Read", digest }, traits: { "../example.md": excluded } }, accepts(Check.FileResult))
+    )
+    assert.isFalse(pipe({ read: { _tag: "Read", digest }, traits: {} }, accepts(Check.FileResult)))
   })
 
   it("accepts snapshots with repeated names at distinct paths", () => {
@@ -130,7 +124,12 @@ describe("check results", () => {
     const source = (name: string) => ({ pin: file, content: { name, purpose: "Example" } })
     const valid = accepts(Check.CheckResult)
     const context = { model: "openai/example", threshold: Threshold.standard, traits: [source("example")] }
-    const files = (key: string) => ({ "file.ts": { digest, traits: { [key]: { _tag: "Excluded", by: "content" } } } })
+    const files = (key: string) => ({
+      "file.ts": {
+        read: { _tag: "Read", digest },
+        traits: { [key]: { _tag: "Excluded", by: "content" } }
+      }
+    })
     assert.isTrue(valid({ context, files: files(file.path) }))
     assert.isFalse(valid({ context, files: files("example") }))
     assert.isFalse(
@@ -165,7 +164,9 @@ describe("check results", () => {
           threshold,
           traits: [{ pin: { path: "traits/example.md", digest }, content: { name: "example", purpose: "Example" } }]
         },
-        files: { "file.ts": { digest, traits: { "traits/example.md": example } } }
+        files: {
+          "file.ts": { read: { _tag: "Read", digest }, traits: { "traits/example.md": example } }
+        }
       })
       assert.isTrue(valid(run([0.6, 0.7])))
       assert.isFalse(valid(run(Threshold.standard)))
@@ -526,9 +527,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       assert.deepEqual<unknown>(first.files["b.ts"]?.traits, {
         "traits/example.md": Check.TraitResult.cases.Excluded.make({ by: "content" })
       })
-      assert.deepEqual<unknown>(first.files["c.md"], {
-        traits: { "traits/example.md": Check.TraitResult.cases.Excluded.make({ by: "path" }) }
-      })
+      assert.deepEqual<unknown>(
+        first.files["c.md"],
+        Check.FileResult.make({
+          read: Check.FileRead.cases.Unread.make({}),
+          traits: { "traits/example.md": Check.TraitResult.cases.Excluded.make({ by: "path" }) }
+        })
+      )
       const recorded = yield* saved
       assert.isEmpty(recorded)
 
@@ -645,7 +650,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
               }
             ]
           },
-          files: { [source]: { digest, traits: { "traits/example.md": { _tag: "Assessed", assessment } } } }
+          files: {
+            [source]: {
+              read: { _tag: "Read", digest },
+              traits: { "traits/example.md": { _tag: "Assessed", assessment } }
+            }
+          }
         },
         S.decodeEffect(Check.CheckResult)
       )
@@ -833,7 +843,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
           },
           files: {
             [input.path]: {
-              digest: file.fileDigest,
+              read: { _tag: "Read", digest: file.fileDigest },
               traits: {
                 [resolved.pin.path]: {
                   _tag: "Incomplete",

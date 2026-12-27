@@ -11,5 +11,5 @@ export const request = (current: UnpricedPolicy, pending: number) =>
         title: "Missing prices"
       })
     }),
-    instructions: `Offer Block, Warn, ${pending > 0 ? "Clear once, " : ""}and Cancel. Wait for explicit consent. Submit setAllowance with answer: { requestId, value } using block, warn, ${pending > 0 ? "clear, " : ""}or cancel. Do not infer consent from a request to resume.`
+    instructions: `Offer Block, Warn, ${pending > 0 ? "Clear once, " : ""}and Cancel. Wait for explicit consent. Submit setAllowance with answer: { requestId, prompt: { _tag: 'Unpriced', choice } } using choice { _tag: 'Policy', unpriced: 'block' } or { _tag: 'Policy', unpriced: 'warn' }, ${pending > 0 ? "{ _tag: 'Clear' }, " : ""}or { _tag: 'Cancel' }. Do not infer consent from a request to resume.`
   }).pipe(Effect.mapError(promptFailed))

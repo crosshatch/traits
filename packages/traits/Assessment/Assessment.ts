@@ -1,7 +1,7 @@
 import { Schema as S } from "effect"
 
-import type { FilePin, Threshold } from "../schema/index.ts"
-import { SegmentAssessment, verdict } from "./SegmentAssessment.ts"
+import type { FilePin } from "../schema/index.ts"
+import { SegmentAssessment } from "./SegmentAssessment.ts"
 
 /** A suspicion or dismissal tied to the exact versions of the source and of the trait's criteria assessed together. */
 export interface PinnedAssessment<T> {
@@ -9,9 +9,6 @@ export interface PinnedAssessment<T> {
   readonly trait: FilePin.FilePin
   readonly value: T
 }
-
-export const isDismissalValid = (threshold: Threshold.Threshold, segment: SegmentAssessment) =>
-  segment.dismissed === undefined || verdict(threshold, segment)._tag === "Dismissed"
 
 /** The model's assessment of one trait against one file, segment by segment. */
 export type Assessment = typeof Assessment.Type
