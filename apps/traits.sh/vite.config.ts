@@ -3,13 +3,46 @@
 import { readFile } from "node:fs/promises"
 
 import { pipe, String } from "effect"
-import { createServer, defineConfig, type ViteDevServer } from "vite-plus"
+import { createServer, defineConfig, type Plugin, type ViteDevServer } from "vite-plus"
 
 import type * as Prerender from "./src/prerender.tsx"
 
-let renderer: Promise<ViteDevServer> | undefined
-
 const setupGuide = new URL("../../packages/traits/docs/SETUP.md", import.meta.url)
+
+const prerenderPlugin = (): Plugin => {
+  let renderer: Promise<ViteDevServer> | undefined
+  return {
+    name: "traits.sh:prerender",
+    configureServer(server) {
+      server.watcher.on("change", () => {
+        void renderer?.then((rendering) => rendering.environments.ssr.moduleGraph.invalidateAll())
+      })
+    },
+    async transformIndexHtml(html) {
+      renderer ??= createServer({
+        root: import.meta.dirname,
+        configFile: false,
+        appType: "custom",
+        logLevel: "error",
+        server: { middlewareMode: true, ws: false, watch: null }
+      })
+      const server = await renderer
+      const { prerender } = (await server.ssrLoadModule("/src/prerender.tsx")) as typeof Prerender
+      const placeholder = '<div id="root"></div>'
+      if (!pipe(html, String.includes(placeholder))) {
+        return html
+      }
+      // Escape replacement-string tokens so rendered dollar sequences stay literal.
+      const replacement = pipe(`<div id="root">${prerender()}</div>`, String.replaceAll("$", "$$$$"))
+      return pipe(html, String.replace(placeholder, replacement))
+    },
+    async closeBundle() {
+      const closing = renderer
+      renderer = undefined
+      await closing?.then((server) => server.close())
+    }
+  }
+}
 
 export default defineConfig({
   root: import.meta.dirname,
@@ -33,36 +66,6 @@ export default defineConfig({
         this.emitFile({ type: "asset", fileName: "SETUP.md", source: await readFile(setupGuide, "utf8") })
       }
     },
-    {
-      name: "traits.sh:prerender",
-      configureServer(server) {
-        server.watcher.on("change", () => {
-          void renderer?.then((rendering) => rendering.environments.ssr.moduleGraph.invalidateAll())
-        })
-      },
-      async transformIndexHtml(html) {
-        renderer ??= createServer({
-          root: import.meta.dirname,
-          configFile: false,
-          appType: "custom",
-          logLevel: "error",
-          server: { middlewareMode: true, ws: false, watch: null }
-        })
-        const server = await renderer
-        const { prerender } = (await server.ssrLoadModule("/src/prerender.tsx")) as typeof Prerender
-        const placeholder = '<div id="root"></div>'
-        if (!pipe(html, String.includes(placeholder))) {
-          return html
-        }
-        // Escape replacement-string tokens so rendered dollar sequences stay literal.
-        const replacement = pipe(`<div id="root">${prerender()}</div>`, String.replaceAll("$", "$$$$"))
-        return pipe(html, String.replace(placeholder, replacement))
-      },
-      async closeBundle() {
-        const closing = renderer
-        renderer = undefined
-        await closing?.then((server) => server.close())
-      }
-    }
+    prerenderPlugin()
   ]
 })
