@@ -186,7 +186,7 @@ export const Start = Html.component({
 export const DocsLink = <M>(h: Html.H<M>) =>
   h.a
     .class(
-      "bg-ink px-5 py-[0.75rem] font-mono text-note tracking-[0.1em] text-paper uppercase no-underline transition-colors hover:bg-accent hover:text-paper"
+      "px-3 py-[0.75rem] font-mono text-note tracking-[0.1em] text-muted uppercase no-underline transition-colors hover:text-accent"
     )
     .attr("href", links.docs)
     .children("Docs for humans ", h.span.attr("aria-hidden", "true").children("→"))

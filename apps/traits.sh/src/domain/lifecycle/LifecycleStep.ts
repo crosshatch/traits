@@ -20,7 +20,7 @@ export const steps: ReadonlyArray<LifecycleStep> = [
     tint: "light-dark(#3f6f6a, #8cc2bb)",
     illustration: {
       name: "reflect",
-      description: "An engraved hand sifts a stream of words through a sieve; one, in the accent, stays caught."
+      description: "Lines of text pass through a dotted screen; one, in the accent, stays caught on it."
     }
   },
   {
@@ -31,7 +31,7 @@ export const steps: ReadonlyArray<LifecycleStep> = [
     tint: "var(--color-accent)",
     illustration: {
       name: "propose",
-      description: "An engraved seal stamp presses an accent wax seal onto a card of text."
+      description: "A line in the accent reaches a fork: one branch joins a stack of kept lines, the other fades out."
     }
   },
   {
@@ -42,7 +42,7 @@ export const steps: ReadonlyArray<LifecycleStep> = [
     tint: "light-dark(#4f6a8a, #93b0d4)",
     illustration: {
       name: "check",
-      description: "An engraved magnifying glass over lines of code; one line under the lens is in the accent."
+      description: "A plain lens over three lines of code; the line under the lens is in the accent."
     }
   },
   {
@@ -64,7 +64,7 @@ export const steps: ReadonlyArray<LifecycleStep> = [
     tint: "light-dark(#94701d, #d9b25e)",
     illustration: {
       name: "revise",
-      description: "Two engraved ribbons, one in the accent, untangle from a knot into calm parallel lines."
+      description: "Two lines join into one, which splits into two again; one of the new lines is in the accent."
     }
   }
 ]

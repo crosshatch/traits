@@ -107,7 +107,7 @@ export const DocPage = Html.component({
             Prose(h, doc.document),
             h.div
               .class(
-                "mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-rule pt-5 font-mono text-small text-muted print:hidden"
+                "mt-16 flex flex-wrap items-center justify-center gap-4 border-t border-rule pt-5 font-mono text-small text-muted print:hidden"
               )
               .children(
                 h.a

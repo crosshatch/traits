@@ -5,7 +5,6 @@ import { Html, HtmlHead } from "effect/ui/html"
 import { Anywhere } from "../components/Anywhere.ts"
 import { Chapter } from "../components/Chapter.ts"
 import { stamp } from "../components/Classes.ts"
-import { Cost } from "../components/Cost.ts"
 import { Header } from "../components/Header.ts"
 import { LoopSteps } from "../components/LoopSteps.ts"
 import { Mark, MarkLetter } from "../components/Mark.ts"
@@ -27,7 +26,7 @@ export const Landing = Html.component({
     HtmlHead.meta({
       name: "description",
       content:
-        "Correct the pattern, not the occurrence. Traits turns your feedback into traits your agent keeps, checks every change against, and sharpens as it goes."
+        "Fix the pattern instead of the occurrence. Traits turns your feedback into traits your agent keeps, checks every change against, and sharpens as it goes."
     })
   ],
   view: (h) =>
@@ -42,11 +41,12 @@ export const Landing = Html.component({
         .children(
           h.section
             .class(
-              "hero relative isolate grid min-h-0 grid-cols-[minmax(0,1fr)] items-center px-6 pt-40 pb-36 text-center",
+              "hero relative isolate grid min-h-[min(100svh,62rem)] grid-cols-[minmax(0,1fr)] items-center px-6 pt-[clamp(5.5rem,calc(20svh-4.5rem),10rem)] pb-[clamp(2.5rem,calc(16svh-3.4rem),9rem)] text-center",
               "max-sm:px-4 max-sm:py-14"
             )
             .attr("aria-labelledby", "hero-title")
             .children(
+              h.div.class("hero-hatch").attr("aria-hidden", "true"),
               // The header across the top of the frame. Phones put the links
               // and theme in a row under the docs link.
               Header(h, {
@@ -63,7 +63,7 @@ export const Landing = Html.component({
                 )
                 .children(
                   h.p
-                    .class("mt-0 mb-6 max-sm:mb-0")
+                    .class("mt-0 mb-[clamp(0.5rem,calc(5svh-1.3rem),1.5rem)] max-sm:mb-0")
                     .children(
                       h.span
                         .class(stamp)
@@ -72,7 +72,7 @@ export const Landing = Html.component({
                     ),
                   h.h1
                     .class(
-                      "mt-0 mb-4 font-wordmark text-[clamp(4.5rem,11vw,9rem)] leading-none font-normal tracking-(--tracking) [--tracking:0.04em]",
+                      "mt-0 mb-[clamp(0.5rem,1.8svh,1rem)] font-wordmark text-[clamp(3.5rem,min(11vw,calc(24svh-4.5rem)),9rem)] leading-none font-normal tracking-(--tracking) [--tracking:0.04em]",
                       "max-sm:text-[clamp(3.2rem,min(15vw,11svh),5rem)]"
                     )
                     .attrs({ id: "hero-title", "aria-label": "Traits" })
@@ -82,18 +82,18 @@ export const Landing = Html.component({
                     ),
                   h.p
                     .class(
-                      "mx-auto mt-0 mb-8 max-w-[850px] text-[clamp(1.4rem,2.6vw,2rem)] leading-[1.4] max-sm:text-[clamp(1.3rem,4.8vw,1.7rem)]"
+                      "mx-auto mt-0 mb-[clamp(0.75rem,calc(6svh-1.4rem),2rem)] max-w-[850px] text-[clamp(1.4rem,2.6vw,2rem)] leading-[1.4] max-sm:text-[clamp(1.3rem,4.8vw,1.7rem)]"
                     )
                     .children(
                       h.em
                         .class(
-                          "mt-[0.4rem] block font-serif text-balance text-[clamp(2.4rem,5vw,3.75rem)] leading-[1.05] tracking-[-0.025em] text-ink max-sm:mt-0 max-sm:text-[clamp(2rem,9vw,2.6rem)]"
+                          "mt-[0.4rem] block font-serif text-balance text-[clamp(2rem,min(5vw,calc(10svh-1.9rem)),3.75rem)] leading-[1.05] tracking-[-0.025em] text-ink max-sm:mt-0 max-sm:text-[clamp(2rem,9vw,2.6rem)]"
                         )
-                        .children("Correct the pattern, not the occurrence.")
+                        .children("Fix the pattern instead of the occurrence.")
                     ),
                   h.p
                     .class(
-                      "mx-auto my-0 max-w-[48rem] text-balance text-[1.3rem] leading-[1.85] tracking-[-0.015em] max-sm:text-[1.1rem] max-sm:leading-[1.85]"
+                      "mx-auto my-0 max-w-[48rem] text-balance text-[1.3rem] leading-[clamp(2rem,4.4svh,2.4rem)] tracking-[-0.015em] max-sm:text-[1.1rem] max-sm:leading-[1.85]"
                     )
                     .children(
                       "Your feedback becomes ",
@@ -104,31 +104,38 @@ export const Landing = Html.component({
                       h.a.class(stamp).attr("href", "#anywhere").children("any coding agent"),
                       " that speaks MCP."
                     ),
-                  h.div.class("mt-12 max-sm:mt-6"),
+                  h.div.class("mt-[clamp(1rem,calc(10svh-2.6rem),3rem)] max-sm:mt-6"),
                   Start(h, { key: "hero-start" }),
-                  h.div.class("mt-8 flex justify-center max-sm:mt-2").children(DocsLink(h)),
+                  h.div
+                    .class("mt-[clamp(1rem,calc(10svh-2.85rem),2.75rem)] flex justify-center max-sm:mt-4")
+                    .children(DocsLink(h)),
                   h.div
                     .class("hidden items-center justify-center gap-6 max-sm:flex")
                     .children(Socials(h), ThemeToggle(h, { key: "hero-theme-phone" }))
                 )
             )
         ),
-      h.main.id("guide").children(
-        TraitAnatomy(h),
-        h.div.class("bg-fill [&_.chapter]:border-transparent [&+.chapter]:border-transparent").children(
-          h.div.class("[--color-fill:var(--color-paper)]").children(
-            Chapter(h, {
-              id: "lifecycle",
-              number: 2,
-              title: "The loop",
-              lead: "Five steps. Your agent runs them all, and asks you only when a trait is kept or changed."
-            }).children(LoopSteps(h))
-          )
-        ),
-        Anywhere(h),
-        h.div
-          .class("bg-fill [&_.chapter]:border-transparent")
-          .children(h.div.class("[--color-fill:var(--color-paper)]").children(Cost(h)))
-      )
+      h.main
+        .class("overflow-x-clip")
+        .id("guide")
+        .children(
+          TraitAnatomy(h),
+          h.div
+            .class(
+              "overflow-x-clip bg-fill [&_.chapter]:border-transparent [&_.chapter]:pb-0 [&+.chapter]:border-transparent"
+            )
+            .children(
+              h.div.class("[--color-fill:var(--color-paper)]").children(
+                Chapter(h, {
+                  id: "lifecycle",
+                  number: 2,
+                  title: "The loop",
+                  tint: "light-dark(#3f6f6a, #8cc2bb)",
+                  lead: "Five steps. Your agent runs them all, and asks you only when a trait is kept or changed."
+                }).children(LoopSteps(h))
+              )
+            ),
+          Anywhere(h)
+        )
     )
 })

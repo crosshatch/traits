@@ -67,7 +67,7 @@ const Elsewhere = <M>(h: Html.H<M>, key: string) =>
 const Rail = <M>(h: Html.H<M>, options: { readonly outline: ReadonlyArray<Anchor>; readonly active: string | null }) =>
   h.aside
     .class(
-      "sticky top-14 col-start-3 row-start-2 grid max-h-[calc(100svh-3.5rem)] gap-10 self-start overflow-y-auto py-10 pr-6 pl-8 max-xl:hidden print:hidden"
+      "sticky top-14 col-start-3 row-start-2 grid max-h-[calc(100svh-3.5rem)] gap-10 self-start overflow-y-auto py-10 pr-6 pl-8 max-xl:hidden print:hidden scrollbar-block"
     )
     .children(Socials(h, { stacked: true }), OnThisPage(h, options))
 
@@ -116,7 +116,7 @@ export const DocsLayout = <M>(
     .children(
       h.aside
         .class(
-          "sticky top-14 row-start-2 flex h-[calc(100svh-3.5rem)] self-start print:hidden flex-col gap-10 overflow-x-hidden overflow-y-auto border-r border-rule px-7 py-8 max-lg:hidden"
+          "sticky top-14 row-start-2 flex h-[calc(100svh-3.5rem)] self-start print:hidden flex-col gap-10 overflow-x-hidden overflow-y-auto border-r border-rule px-7 py-8 max-lg:hidden scrollbar-block"
         )
         .children(
           h.nav.class("flex-1").attr("aria-label", "Docs").children(Pages(h, options.current)),

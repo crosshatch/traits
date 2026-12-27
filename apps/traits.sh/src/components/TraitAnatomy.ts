@@ -1,19 +1,13 @@
-import { Array, Match, pipe, Predicate, String } from "effect"
-import type { View } from "effect/ui"
+import { Array, Match, pipe, String } from "effect"
 import type { Html } from "effect/ui/html"
 
-import { SiteRoute } from "../routes.ts"
 import { Chapter } from "./Chapter.ts"
-import { eyebrow, smallNote } from "./Classes.ts"
-
-type FieldValue =
-  | string
-  | { readonly items: ReadonlyArray<string> }
-  | { readonly entries: ReadonlyArray<readonly [key: string, value: FieldValue]> }
+import { eyebrow } from "./Classes.ts"
+import { links } from "./Start.ts"
 
 type TraitField = {
   readonly name: string
-  readonly value: FieldValue
+  readonly value: string
   readonly description: string
   // The field's hue: its key and number in full, its row washed faintly.
   readonly tint: string
@@ -30,8 +24,6 @@ const body = String.stripMargin(`
 |+  }) {}
 |\`\`\`
 `)
-
-const fieldsGuide = SiteRoute.Doc.href({ params: { slug: "traits" } })
 
 const fields: ReadonlyArray<TraitField> = [
   {
@@ -75,7 +67,7 @@ const fields: ReadonlyArray<TraitField> = [
   {
     name: "prelude",
     tint: "light-dark(#4f6a8a, #93b0d4)",
-    value: { items: ["For each error type this file declares, list the other files that use it."] },
+    value: "For each error type this file declares, list the other files that use it.",
     description:
       "Setup for an agent to carry out before the trait is checked, to gather supporting data or trigger side effects."
   },
@@ -98,38 +90,6 @@ const fieldColor = [
 const specimenText = "text-[clamp(0.9rem,1.25vw,1rem)] leading-[1.6rem] max-md:text-body"
 
 const Key = <M>(h: Html.H<M>, key: string) => h.span.class("text-(--field-color)").children(`${key}:`)
-
-const Block = <M>(h: Html.H<M>, nested: boolean) =>
-  h.span.class("flex w-fit max-w-full flex-col gap-[0.15rem]", nested ? "indent-0" : "mt-[0.15rem]")
-
-// A hanging indent, so wrapped lines start under the text, not the bullet.
-const hanging = "block pl-[2ch] -indent-[2ch]"
-
-const FieldValueView = <M>(
-  h: Html.H<M>,
-  { value, nested = false }: { readonly value: FieldValue; readonly nested?: boolean }
-): View.Content<M> | string =>
-  Predicate.isString(value)
-    ? value
-    : Block(h, nested).children(
-        "items" in value
-          ? Array.map(value.items, (item) =>
-              h.span
-                .class(hanging)
-                .key(item)
-                .children(h.span.class("text-(--field-color)/70").attr("aria-hidden", "true").children("- "), item)
-            )
-          : Array.map(value.entries, ([key, entry]) =>
-              h.span
-                .class(hanging)
-                .key(key)
-                .children(
-                  Key(h, key),
-                  Predicate.isString(entry) && " ",
-                  FieldValueView(h, { value: entry, nested: true })
-                )
-            )
-      )
 
 const diffLine = (line: string) =>
   Match.value(line).pipe(
@@ -182,18 +142,14 @@ const TraitFieldRow = <M>(
           .id(`anatomy-field-${field.name}`)
           .children(
             h.code(
-              field.name === "body" && Predicate.isString(field.value)
+              field.name === "body"
                 ? Array.map(String.split(field.value, "\n"), (line, index) =>
                     h.span
                       .class(diffLine(line))
                       .key(line)
                       .children(index > 0 && "\n", line)
                   )
-                : [
-                    Key(h, field.name),
-                    Predicate.isString(field.value) && " ",
-                    FieldValueView(h, { value: field.value })
-                  ]
+                : [Key(h, field.name), " ", field.value]
             )
           ),
         explained &&
@@ -253,7 +209,8 @@ export const TraitAnatomy = <M>(h: Html.H<M>) =>
   Chapter(h, {
     id: "anatomy",
     number: 1,
-    title: "Anatomy of a Trait",
+    title: "The “Trait”",
+    tint: "var(--color-accent)",
     lead: "A trait is a reusable preference your agent learns from your feedback. It describes what matters to you and gives future work context that takes judgment to apply."
   }).children(
     h.blockquote
@@ -266,10 +223,14 @@ export const TraitAnatomy = <M>(h: Html.H<M>) =>
         h.span.class("text-accent").attr("aria-hidden", "true").children("\u201D")
       ),
     h.div.children(TraitSpecimen(h, { explained: false, only: ["subject", "assertion", "purpose", "prelude"] })),
-    h.p
-      .class(smallNote, "mt-6 mb-0 px-1")
-      .children(
-        "Four of its eight fields. The others name it, scope it to files, and give it examples. ",
-        h.a.class("text-accent no-underline hover:text-ink").attr("href", fieldsGuide).children("Every field →")
-      )
+    h.p.class("mt-6 mb-0 px-1 text-right text-[1.15rem] leading-[1.65] text-muted").children(
+      h.a
+        .class("text-accent no-underline hover:text-ink")
+        .attrs({
+          href: `${links.repo}/blob/main/packages/traits/Trait/Trait.ts`,
+          target: "_blank",
+          rel: "noopener noreferrer"
+        })
+        .children("See the ", h.code.class("font-mono text-[0.88em]").children("Trait"), " schema’s source of truth →")
+    )
   )

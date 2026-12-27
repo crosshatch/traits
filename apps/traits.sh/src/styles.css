@@ -72,7 +72,7 @@
   /* The one accent: links, focus, the active place */
   --color-accent: light-dark(#b5492a, #ec8a66);
   --color-accent-soft: color-mix(in srgb, var(--color-paper), var(--color-accent) 12%);
-  --color-selection: color-mix(in srgb, var(--color-paper), var(--color-accent) 22%);
+  --color-selection: color-mix(in srgb, transparent, light-dark(#7a5cd0, #a996f2) 16%);
 
   /* States: what passes and what is suspicious */
   --color-pass: light-dark(#4b6b3f, #9cc28c);
@@ -277,6 +277,42 @@
   background-clip: text;
 }
 
+@utility title-sweep {
+  width: fit-content;
+  max-width: 100%;
+  padding-bottom: 0.12em;
+  padding-right: 0.08em;
+  color: transparent;
+  background-image: linear-gradient(
+    95deg,
+    var(--color-ink) 45%,
+    color-mix(in srgb, var(--chapter-tint) 70%, var(--color-ink)) 110%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+@utility scrollbar-block {
+  &::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    border-radius: 0;
+    background: color-mix(in srgb, var(--color-faint) 55%, transparent);
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background: var(--color-faint);
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--color-faint) 55%, transparent) transparent;
+  }
+}
+
 @layer components {
   /* Each landing chapter's heading and content rise in as they scroll into view. */
   @supports (animation-timeline: view()) {
@@ -303,6 +339,115 @@
       color-mix(in srgb, var(--color-accent) 7%, transparent),
       transparent 60%
     );
+  }
+
+  .hero-hatch {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    mask-image:
+      radial-gradient(ellipse 62% 58% at 50% 46%, transparent 52%, #000 100%),
+      linear-gradient(#000 50%, transparent 94%);
+    mask-composite: intersect;
+  }
+  .hero-hatch::before {
+    --period: 13px;
+    content: "";
+    position: absolute;
+    inset: -40px;
+    background-image: repeating-linear-gradient(
+      135deg,
+      light-dark(rgb(28 27 25 / 0.14), rgb(236 235 232 / 0.1)) 0 1px,
+      transparent 1px var(--period)
+    );
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-hatch::before {
+      animation: hatch-drift 10s linear infinite;
+    }
+  }
+
+  .loop-step::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-block: 0;
+    inset-inline: calc(50% - 50vw);
+    pointer-events: none;
+    opacity: 0.6;
+    background: radial-gradient(
+      ellipse 48% 85% at 68% 50%,
+      light-dark(color-mix(in srgb, var(--tint) 14%, transparent), color-mix(in srgb, var(--tint) 8%, transparent)),
+      transparent
+    );
+  }
+  @media (width < 64rem) {
+    .loop-step::before {
+      background-image: radial-gradient(
+        ellipse 80% 55% at 50% 68%,
+        light-dark(color-mix(in srgb, var(--tint) 14%, transparent), color-mix(in srgb, var(--tint) 8%, transparent)),
+        transparent
+      );
+    }
+  }
+  .chapter-glow::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-block: 0;
+    inset-inline: calc(50% - 50vw);
+    pointer-events: none;
+    background:
+      linear-gradient(90deg, transparent 8%, color-mix(in srgb, var(--chapter-tint) 55%, transparent), transparent 92%)
+        top / 100% 1px no-repeat,
+      radial-gradient(
+        ellipse 50% 22rem at 50% 0,
+        color-mix(in srgb, var(--chapter-tint) 11%, transparent),
+        transparent
+      );
+  }
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .chapter-glow::before {
+        animation: field-enter linear both;
+        animation-timeline: view();
+        animation-range: entry 10% entry 70%;
+      }
+    }
+  }
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .loop-step::before {
+        animation: step-light linear both;
+        animation-timeline: view();
+        animation-range: cover 5% cover 95%;
+      }
+    }
+  }
+}
+
+@keyframes field-enter {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes step-light {
+  0%,
+  100% {
+    opacity: 0.1;
+  }
+  35%,
+  65% {
+    opacity: 1;
+  }
+}
+
+@keyframes hatch-drift {
+  to {
+    translate: calc(var(--period) * 1.41421) 0;
   }
 }
 

@@ -4,8 +4,6 @@ import type { Html } from "effect/ui/html"
 import { type LifecycleStep, steps } from "../domain/lifecycle/LifecycleStep.ts"
 import { subhead } from "./Classes.ts"
 
-const numerals = ["i", "ii", "iii", "iv", "v"]
-
 // An engraving in two masked layers, so its ink follows the theme and its accent the step's tint.
 const Illustration = <M>(h: Html.H<M>, { name, description }: LifecycleStep["illustration"]) =>
   h.figure
@@ -32,25 +30,27 @@ export const LoopSteps = <M>(h: Html.H<M>) =>
       ...Array.map(steps, (step, index) =>
         h.li
           .class(
-            "grid items-center gap-10 border-t border-rule py-16 first:border-t-0 first:pt-4 last:pb-0",
+            "loop-step relative isolate grid items-center gap-10 border-t border-rule py-16 first:border-t-0 first:pt-4 max-lg:gap-6 max-lg:py-12 max-lg:first:pt-4",
             "lg:grid-cols-2 lg:gap-x-24"
           )
           .key(step.title)
           .style({ "--tint": step.tint })
           .children(
-            h.div.children(
-              h.p.class("m-0 mb-5 flex items-baseline gap-4").children(
+            h.div.class("max-lg:text-center").children(
+              h.p.class("m-0 mb-5 flex items-baseline gap-4 max-lg:justify-center").children(
                 h.span
                   .class("font-serif text-[1.8rem] leading-none text-(--tint) italic max-sm:text-[1.6rem]")
                   .attr("aria-hidden", "true")
-                  .children(`${Array.getUnsafe(numerals, index)}.`),
+                  .children(`${Array.getUnsafe(["i", "ii", "iii", "iv", "v"], index)}.`),
                 h.span.class("font-mono text-note tracking-[0.1em] text-muted uppercase").children(step.title)
               ),
               h.h3.class(subhead, "mt-0 mb-4 text-[2.1rem] max-sm:text-[1.6rem]").children(step.heading),
-              h.p.class("m-0 max-w-[32rem] text-[1.15rem] leading-[1.65] text-muted").children(step.description)
+              h.p
+                .class("m-0 max-w-[32rem] text-[1.15rem] leading-[1.65] text-muted max-lg:mx-auto max-lg:text-balance")
+                .children(step.description)
             ),
             h.div
-              .class("relative isolate w-full max-w-[30rem] justify-self-center")
+              .class("relative isolate w-full max-w-[30rem] justify-self-center max-lg:max-w-[19rem]")
               .children(
                 h.span
                   .class(

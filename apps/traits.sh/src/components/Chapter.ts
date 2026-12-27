@@ -11,7 +11,13 @@ import { chapterTitle, eyebrow } from "./Classes.ts"
  */
 export const Chapter = <M>(
   h: Html.H<M>,
-  options: { readonly id: string; readonly number: number; readonly title: string; readonly lead: string }
+  options: {
+    readonly id: string
+    readonly number: number
+    readonly title: string
+    readonly lead: string
+    readonly tint: string
+  }
 ) =>
   h.section
     .class(
@@ -19,6 +25,7 @@ export const Chapter = <M>(
       "py-[clamp(5rem,9vw,8rem)]"
     )
     .id(options.id)
+    .style({ "--chapter-tint": options.tint })
     .attr("aria-labelledby", `${options.id}-title`)
     .children(
       h.div
@@ -26,9 +33,9 @@ export const Chapter = <M>(
         .children(
           h.div.children(
             h.p
-              .class(eyebrow, "m-0 mb-4 text-note text-accent")
+              .class(eyebrow, "m-0 mb-4 text-note text-(--chapter-tint)")
               .children(pipe(`${options.number}`, String.padStart(2, "0"))),
-            h.h2.class(chapterTitle, "m-0 text-balance").id(`${options.id}-title`).children(options.title)
+            h.h2.class(chapterTitle, "title-sweep m-0 text-balance").id(`${options.id}-title`).children(options.title)
           ),
           h.p
             .class(
