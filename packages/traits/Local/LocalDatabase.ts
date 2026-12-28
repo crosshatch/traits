@@ -42,8 +42,7 @@ const definitions = SqlSchema.findAll({
   Request: S.Void,
   Result: S.Struct({ sql: S.String }),
   execute: () =>
-    Effect.flatMap(
-      SqliteClient.SqliteClient,
+    SqliteClient.SqliteClient.use(
       (client) =>
         client`SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY tbl_name, type DESC, name`
     )
