@@ -2,6 +2,7 @@ import { Schema as S } from "effect"
 
 import { ModelReferenceFromString } from "../Provider/index.ts"
 
+/** The models Traits asks, one for each role a model plays. */
 export type ModelConfig = typeof ModelConfig.Type
 export const ModelConfig = S.Struct({
   /** The model that matches subjects and assesses assertions. */

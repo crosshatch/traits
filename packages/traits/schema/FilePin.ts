@@ -4,6 +4,7 @@ import * as Digest from "./Digest.ts"
 import type { Input } from "./Input.ts"
 import { WorkspacePath } from "./WorkspacePath.ts"
 
+/** A specific version of a workspace file, identified by its path and content digest. */
 export type FilePin = typeof FilePin.Type
 export const FilePin = S.Struct({
   path: WorkspacePath,

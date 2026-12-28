@@ -3,6 +3,7 @@ import { Schema as S } from "effect"
 import { WorkspaceDirectory, WorkspacePath } from "../schema/index.ts"
 import * as CauseUtil from "../util/CauseUtil.ts"
 
+/** Why a change to trait files was rejected or could not be applied. */
 export type EvolutionErrorReason = typeof EvolutionErrorReason.Type
 export const EvolutionErrorReason = S.TaggedUnion({
   DuplicateBefore: {},

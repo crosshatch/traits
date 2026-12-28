@@ -19,6 +19,7 @@ import * as AllowanceInit from "./Elicitations/AllowanceInit.ts"
 import * as AllowanceTopOff from "./Elicitations/AllowanceTopOff.ts"
 import * as Unpriced from "./Elicitations/Unpriced.ts"
 
+/** The user's answer to a prompt for funding. */
 export type AmountChoice = typeof AmountChoice.Type
 export const AmountChoice = S.TaggedUnion({
   /** Raise the limit by a USD amount, or -1 for unlimited. */
@@ -35,6 +36,7 @@ export const AmountChoice = S.TaggedUnion({
   Cancel: {}
 })
 
+/** The user's answer to a prompt about missing prices. */
 export type UnpricedChoice = typeof UnpricedChoice.Type
 export const UnpricedChoice = S.TaggedUnion({
   /** Set the missing-price policy. */
@@ -52,12 +54,14 @@ export const PromptAnswer = S.TaggedUnion({
   Unpriced: { choice: UnpricedChoice }
 })
 
+/** A client's answer to the prompt identified by its request. */
 export type AllowanceAnswer = typeof AllowanceAnswer.Type
 export const AllowanceAnswer = S.Struct({
   requestId: S.NonEmptyString,
   prompt: PromptAnswer
 })
 
+/** What became of an allowance request: a prompt to answer, a setting applied, or the resulting availability. */
 export type AllowanceOutcome = typeof AllowanceOutcome.Type
 export const AllowanceOutcome = S.TaggedUnion({
   InputRequired: { requestId: S.String, instructions: S.String },

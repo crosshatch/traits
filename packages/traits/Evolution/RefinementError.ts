@@ -3,6 +3,7 @@ import { CliError } from "effect/cli"
 
 import { WorkspacePath } from "../schema/index.ts"
 
+/** Why an agent's refinements of traits could not be used. */
 export type RefinementErrorReason = typeof RefinementErrorReason.Type
 export const RefinementErrorReason = S.TaggedUnion({
   TraitDefinitionsChanged: {},

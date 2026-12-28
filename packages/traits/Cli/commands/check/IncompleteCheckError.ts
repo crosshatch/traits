@@ -8,6 +8,7 @@ import * as Format from "../../../util/Format.ts"
 type CheckActivity = typeof CheckActivity.Type
 const CheckActivity = S.Literals(["Review", "Fix", "Refine"])
 
+/** Why a check command stopped before its results were complete. */
 export type IncompleteCheckErrorReason = typeof IncompleteCheckErrorReason.Type
 export const IncompleteCheckErrorReason = S.TaggedUnion({
   IncompleteComparisons: { count: S.Int },

@@ -2,6 +2,7 @@ import { Schema as S } from "effect"
 
 import type { CustomAgent } from "./CustomAgent.ts"
 
+/** The name of a built-in agent preset. */
 export type AgentPresetName = typeof AgentPresetName.Type
 export const AgentPresetName = S.Literals(["opencode", "claude", "codex", "grok", "copilot"])
 

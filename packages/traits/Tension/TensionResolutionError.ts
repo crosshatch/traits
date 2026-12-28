@@ -4,6 +4,7 @@ import { CliError } from "effect/cli"
 import { EvolutionError } from "../Evolution/index.ts"
 import { WorkspacePath } from "../schema/index.ts"
 
+/** Why an agent's changes to resolve tensions could not be applied. */
 export type TensionResolutionErrorReason = typeof TensionResolutionErrorReason.Type
 export const TensionResolutionErrorReason = S.TaggedUnion({
   TraitDefinitionsChanged: {},

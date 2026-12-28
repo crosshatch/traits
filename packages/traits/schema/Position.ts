@@ -4,6 +4,7 @@ import { Column } from "./Column.ts"
 import { Line } from "./Line.ts"
 import type { Offset } from "./Offset.ts"
 
+/** A line and column in a file. */
 export type Position = typeof Position.Type
 export const Position = S.Struct({
   line: Line,

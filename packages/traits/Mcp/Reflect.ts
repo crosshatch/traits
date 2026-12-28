@@ -29,6 +29,7 @@ export const dependencies = [
   Digest.Digest
 ]
 
+/** What screening feedback concluded: nothing to propose, screening skipped, or a change to draft. */
 export type ReflectOutcome = typeof ReflectOutcome.Type
 export const ReflectOutcome = S.TaggedUnion({
   None: {},

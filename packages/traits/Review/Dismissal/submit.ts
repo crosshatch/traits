@@ -10,11 +10,13 @@ import { Findings } from "../Findings.ts"
 import type { DismissalProposal } from "./DismissalProposal.ts"
 import { save } from "./save.ts"
 
+/** Findings to dismiss as false positives, each with its reason. */
 export type SubmitInput = typeof SubmitInput.Type
 export const SubmitInput = S.Struct({
   dismissals: S.NonEmptyArray(S.Struct({ id: Report.FindingId, reason: Reason }))
 })
 
+/** Why a submitted dismissal was not accepted. */
 export type RejectionReason = typeof RejectionReason.Type
 export const RejectionReason = S.Literals(["Stale", "Duplicate", "NotDismissible", "Unreadable"])
 

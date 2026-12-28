@@ -1,6 +1,7 @@
 import { Match, Runtime, Schema as S } from "effect"
 import { CliError } from "effect/cli"
 
+/** Why dismissals could not be extracted from an agent's reply. */
 export type ExtractionErrorReason = typeof ExtractionErrorReason.Type
 export const ExtractionErrorReason = S.TaggedUnion({
   ReplyTooLarge: {},

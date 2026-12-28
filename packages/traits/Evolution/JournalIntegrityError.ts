@@ -3,6 +3,7 @@ import { Schema as S } from "effect"
 import { FilePin, WorkspacePath } from "../schema/index.ts"
 import { digests } from "./CommonFields.ts"
 
+/** How the journal failed verification. */
 export type JournalIntegrityErrorReason = typeof JournalIntegrityErrorReason.Type
 export const JournalIntegrityErrorReason = S.TaggedUnion({
   /** The last journal record lacks its terminating newline. */

@@ -7,6 +7,7 @@ import { Trait } from "../Trait/index.ts"
 import type { Report } from "./Report.ts"
 import { UncertainSegment } from "./UncertainSegment.ts"
 
+/** The segments one trait scored uncertainly, with its subject, assertion and cutoffs. */
 export type Uncertain = typeof Uncertain.Type
 export const Uncertain = S.Struct({
   subject: Trait.fields.subject,

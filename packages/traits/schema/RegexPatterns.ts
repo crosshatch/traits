@@ -6,6 +6,7 @@ import { isNonBlankPattern } from "./checks.ts"
 const cache = new Map<string, RegExp>()
 const compile = (source: string) => cache.getOrInsertComputed(source, (pattern) => new RegExp(pattern, "mu"))
 
+/** A valid regular expression that matches anywhere in some text. */
 export type RegexPattern = typeof RegexPattern.Type
 export const RegexPattern = S.String.annotate({
   description:
@@ -23,6 +24,7 @@ export const RegexPattern = S.String.annotate({
   )
   .pipe(S.brand("traits/schema/RegexPattern"))
 
+/** Regular expressions that text matches when it matches any one of them. */
 export type RegexPatterns = typeof RegexPatterns.Type
 export const RegexPatterns = S.Union([RegexPattern, S.NonEmptyArray(RegexPattern)]).annotate({
   description:

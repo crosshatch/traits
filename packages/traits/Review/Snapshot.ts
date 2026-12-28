@@ -11,6 +11,7 @@ const Exclusion = S.Struct({
   by: Check.ExclusionCause
 })
 
+/** The results of the latest successful check, as tools inspect and dismiss against them. */
 export type Snapshot = typeof Snapshot.Type
 export const Snapshot = S.Struct({
   checkContext: Check.CheckContext,
@@ -46,6 +47,7 @@ export const fromCheckResult = (checkResult: Check.CheckResult, report: Report |
   }
 }
 
+/** The file, trait and location that narrow a snapshot to matching results. */
 export type SnapshotFilter = typeof SnapshotFilter.Type
 export const SnapshotFilter = S.Struct({
   path: WorkspacePath.pipe(S.optionalKey),

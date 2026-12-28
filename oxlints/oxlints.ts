@@ -80,6 +80,7 @@ import { requireFilterMetadata } from "./require_filter_metadata.ts"
 import { requireNamedEffectFn } from "./require_named_effect_fn.ts"
 import { requireOperationSpan } from "./require_operation_span.ts"
 import { requireReadonlyTypeMembers } from "./require_readonly_type_members.ts"
+import { requireSchemaTypeDocs } from "./require_schema_type_docs.ts"
 import { requireServiceMemberDocs } from "./require_service_member_docs.ts"
 import { restrictDisableComments } from "./restrict_disable_comments.ts"
 import { schemaAsS } from "./schema_as_s.ts"
@@ -168,6 +169,7 @@ export default definePlugin({
     "require-named-effect-fn": requireNamedEffectFn,
     "require-operation-span": requireOperationSpan,
     "require-readonly-type-members": requireReadonlyTypeMembers,
+    "require-schema-type-docs": requireSchemaTypeDocs,
     "require-service-member-docs": requireServiceMemberDocs,
     "restrict-disable-comments": restrictDisableComments,
     "schema-as-s": schemaAsS,

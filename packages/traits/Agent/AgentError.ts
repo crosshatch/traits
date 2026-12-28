@@ -3,6 +3,7 @@ import { CliError } from "effect/cli"
 
 import { AgentPermission } from "../TraitsConfig/index.ts"
 
+/** Why an agent run failed. */
 export type AgentErrorReason = typeof AgentErrorReason.Type
 export const AgentErrorReason = S.TaggedUnion({
   NotConfigured: { permission: AgentPermission },

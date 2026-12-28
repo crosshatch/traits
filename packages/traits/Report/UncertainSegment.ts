@@ -3,6 +3,7 @@ import { Schema as S } from "effect"
 import { SegmentScores, UncertaintyReason } from "../Assessment/index.ts"
 import { PositionRange, WorkspacePath } from "../schema/index.ts"
 
+/** A segment whose subject or assertion score falls between the cutoffs. */
 export type UncertainSegment = typeof UncertainSegment.Type
 export const UncertainSegment = S.Struct({
   scores: SegmentScores,

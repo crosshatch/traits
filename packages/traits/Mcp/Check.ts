@@ -29,6 +29,7 @@ import * as ContextUtil from "../util/ContextUtil.ts"
 import { ProcessError } from "../util/ProcessUtil.ts"
 import { AllowanceOutcome, PromptSession, requestFunding } from "./AllowancePrompts.ts"
 
+/** The check tool's result: the report when there is something to act on, with any warning or funding prompt. */
 export type CheckReply = typeof CheckReply.Type
 export const CheckReply = S.Struct({
   warning: S.String.pipe(S.optionalKey),

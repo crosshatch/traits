@@ -8,6 +8,7 @@ import { TraitFiles } from "../../Trait/index.ts"
 import { FileResult } from "./FileResult.ts"
 import { assessment, isDismissible } from "./TraitResult.ts"
 
+/** The decision model, threshold and traits a check ran with. */
 export type CheckContext = typeof CheckContext.Type
 export const CheckContext = S.Struct({
   model: ModelReferenceFromString,

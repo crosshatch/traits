@@ -14,6 +14,7 @@ const save =
 type ChangeInTension = typeof ChangeInTension.Type
 const ChangeInTension = S.Struct({ change: Evolution.EvolveInput, tensions: S.Array(Tension.Tension) })
 
+/** How far proposed trait changes got: approved, awaiting reconciliation or review, dismissed, or failed. */
 export type TraitAdoptionStatus = typeof TraitAdoptionStatus.Type
 export const TraitAdoptionStatus = S.TaggedUnion({
   Approved: { adoptions: S.Array(EvolveParameters) },
@@ -25,6 +26,7 @@ export const TraitAdoptionStatus = S.TaggedUnion({
   Failed: {}
 })
 
+/** The status of proposed trait changes with instructions for what to do next. */
 export type TraitAdoptionOutcome = typeof TraitAdoptionOutcome.Type
 export const TraitAdoptionOutcome = S.Struct({ status: TraitAdoptionStatus, instructions: S.String })
 

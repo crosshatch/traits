@@ -5,6 +5,7 @@ import { AllowanceErrorReason } from "./AllowanceError.ts"
 import { Spend } from "./Spend.ts"
 import { UnpricedPolicy, unpricedWarning } from "./UnpricedPolicy.ts"
 
+/** The state of the weekly allowance: its limit, what is spent and left, and whether spending is paused or blocked. */
 export type Balance = typeof Balance.Type
 export const Balance = S.Struct({
   limit: Money.UsdLimit.pipe(S.UndefinedOr),

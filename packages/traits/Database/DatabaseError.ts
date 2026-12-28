@@ -12,6 +12,7 @@ export const DatabaseSchemaPlan = S.TaggedUnion({
   Underivable: { cause: S.Unknown }
 })
 
+/** Why opening, initializing or querying the store failed. */
 export type DatabaseErrorReason = typeof DatabaseErrorReason.Type
 export const DatabaseErrorReason = S.TaggedUnion({
   /** An existing store does not hold the current schema. */

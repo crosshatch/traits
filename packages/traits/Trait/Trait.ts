@@ -10,6 +10,7 @@ import * as WorkspaceFiles from "../WorkspaceFiles.ts"
 import * as TraitLocation from "./TraitLocation.ts"
 import { TraitResolutionError } from "./TraitResolutionError.ts"
 
+/** A descriptive kebab-case trait name. */
 export type TraitName = typeof TraitName.Type
 export const TraitName = S.String.check(Checks.isKebabCasePattern).pipe(S.brand("traits/Trait/TraitName")).annotate({
   description: "A descriptive kebab-case trait name starting with a letter, without a redundant trait- prefix."
@@ -63,31 +64,37 @@ const Definition = V.Struct({
   reason: Reason.pipe(V.FieldOnly(["revision"]))
 })
 
+/** A complete trait definition combining its frontmatter and optional Markdown body. */
 export type Trait = typeof Trait.Type
 export const Trait = V.extract(Definition, "trait").annotate({
   description: "A complete trait definition combining its frontmatter and optional Markdown body."
 })
 
+/** The trait's name and purpose, with optional file filters, subject, assertion and prelude. */
 export type TraitFrontmatter = typeof TraitFrontmatter.Type
 export const TraitFrontmatter = V.extract(Definition, "frontmatter").annotate({
   description: "The trait's name and purpose, with optional file filters, subject, assertion, and prelude."
 })
 
+/** The trait's requirements, purpose and supporting context for reviewing findings. */
 export type TraitGuidance = typeof TraitGuidance.Type
 export const TraitGuidance = V.extract(Definition, "guidance").annotate({
   description: "The trait's requirements, purpose, and supporting context for reviewing findings."
 })
 
+/** The criteria for determining whether a trait applies and its assertion holds. */
 export type TraitCriteria = typeof TraitCriteria.Type
 export const TraitCriteria = V.extract(Definition, "criteria").annotate({
   description: "The criteria for determining whether a trait applies and its assertion holds."
 })
 
+/** What a trait requires and of what, which is all that one trait is compared with another by. */
 export type TraitClaim = typeof TraitClaim.Type
 export const TraitClaim = V.extract(Definition, "claim").annotate({
   description: "What a trait requires and of what, which is all that one trait is compared with another by."
 })
 
+/** Proposed changes to a trait file's subject or assertion and the reason for them. */
 export type TraitRevision = typeof TraitRevision.Type
 export const TraitRevision = V.extract(Definition, "revision").annotate({
   description:

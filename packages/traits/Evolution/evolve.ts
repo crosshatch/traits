@@ -13,6 +13,7 @@ import { TraitReplacement } from "./Evolution.ts"
 import { EvolutionError, EvolutionErrorReason } from "./EvolutionError.ts"
 import * as Journal from "./Journal.ts"
 
+/** A change to trait files: the files to replace, the definitions to save in their place, and the reason. */
 export type EvolveInput = typeof EvolveInput.Type
 export const EvolveInput = atLeastOne(
   { before: S.NonEmptyArray(WorkspacePath), after: S.NonEmptyArray(TraitReplacement) },

@@ -3,6 +3,7 @@ import { Effect, Schema as S } from "effect"
 import { Checks } from "../schema/index.ts"
 import { timeout } from "./CommonFields.ts"
 
+/** An agent run through a custom command with its own arguments. */
 export type CustomAgent = typeof CustomAgent.Type
 export const CustomAgent = S.Struct({
   /** The agent executable or wrapper script to run from the project root. */

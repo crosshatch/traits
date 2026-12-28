@@ -3,6 +3,7 @@ import { Digest as CryptoDigest } from "effect/crypto"
 
 import * as JsonString from "../util/JsonString.ts"
 
+/** The SHA-256 digest of a value's canonical JSON, as 64 lowercase hexadecimal characters. */
 export type Digest = typeof Digest.Type
 export const Digest = S.String.check(
   S.isPattern(/^[0-9a-f]{64}$/u, {

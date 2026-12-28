@@ -2,6 +2,7 @@ import { Array, Function, Glob, pipe, Schema as S, String } from "effect"
 
 import { isNonBlankPattern } from "./checks.ts"
 
+/** A glob pattern for /-separated paths relative to some directory. */
 export type GlobPattern = typeof GlobPattern.Type
 export const GlobPattern = S.String.check(isNonBlankPattern, S.isMaxLength(500))
   .pipe(S.brand("traits/schema/GlobPattern"))
@@ -10,6 +11,7 @@ export const GlobPattern = S.String.check(isNonBlankPattern, S.isMaxLength(500))
       "A glob pattern for /-separated paths relative to some directory, such as **/*.{ts,tsx}: * matches within one name, ? one character, [abc] one of a set, ** any number of whole directories, and {a,b} either alternative. A pattern ending in / matches everything under that directory. Names starting with . are matched like any other, and malformed syntax matches literally."
   })
 
+/** Glob patterns that a path matches when it matches any one of them. */
 export type GlobPatterns = typeof GlobPatterns.Type
 export const GlobPatterns = S.Union([GlobPattern, S.NonEmptyArray(GlobPattern)]).annotate({
   description:

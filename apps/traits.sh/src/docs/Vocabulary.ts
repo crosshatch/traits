@@ -14,17 +14,18 @@ export const sections = [
   "Reference"
 ] as const
 
-export const Section = S.Literals(sections)
+/** The section of the documentation a page belongs to. */
 export type Section = typeof Section.Type
+export const Section = S.Literals(sections)
 
 /** Flat `key: value` lines between `---` fences. Values are strings. */
+export type DocFrontmatter = typeof DocFrontmatter.Type
 export const DocFrontmatter = S.Struct({
   title: S.String,
   description: S.String,
   section: Section,
   order: S.FiniteFromString
 })
-export type DocFrontmatter = typeof DocFrontmatter.Type
 
 /**
  * Components placed in the prose:

@@ -6,6 +6,7 @@ import * as JsonString from "../util/JsonString.ts"
 import { AgentConfig } from "./AgentConfig.ts"
 import { ModelConfig } from "./ModelConfig.ts"
 
+/** The project's Traits configuration file. */
 export type TraitsConfig = typeof TraitsConfig.Type
 export const TraitsConfig = S.Struct({
   /** The JSON Schema editors validate the file against, such as ./node_modules/traits/traits.schema.json. */

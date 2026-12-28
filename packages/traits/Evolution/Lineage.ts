@@ -10,6 +10,7 @@ import { JournalIntegrityError, JournalIntegrityErrorReason } from "./JournalInt
 export type AdjacencyIndex = typeof AdjacencyIndex.Type
 export const AdjacencyIndex = S.HashMap(FilePin.FilePin, FilePin.FilePin.pipe(S.Array, S.Array))
 
+/** The trait versions and evolutions a journal records, indexed by the versions each version came from and led to. */
 export type Lineage = typeof Lineage.Type
 export const Lineage = S.Struct({
   versions: S.HashMap(FilePin.FilePin, S.String),

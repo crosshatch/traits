@@ -5,6 +5,7 @@ import { Batches } from "../Decision/index.ts"
 import { Checks } from "../schema/index.ts"
 import { TelemetryConstants } from "../Telemetry/index.ts"
 
+/** User feedback to screen for a reusable convention. */
 export type ScreenInput = typeof ScreenInput.Type
 export const ScreenInput = S.Struct({
   insight: S.String.check(Checks.isNonBlankPattern, S.isMaxLength(4_000)).annotateKey({

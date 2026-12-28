@@ -5,8 +5,8 @@ import { Command } from "effect/ui"
  * What a copy button shows: the clipboard took the text, refused it (such as
  * without permission), or two seconds passed and the button is back at rest.
  */
-export const CopyStatus = S.Literals(["Copied", "Copy unavailable", "Idle"])
 export type CopyStatus = typeof CopyStatus.Type
+export const CopyStatus = S.Literals(["Copied", "Copy unavailable", "Idle"])
 
 export class ClipboardWriteError extends S.TaggedError<ClipboardWriteError, { readonly brand: unique symbol }>()(
   "ClipboardWriteError",

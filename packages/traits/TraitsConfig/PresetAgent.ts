@@ -3,6 +3,7 @@ import { Effect, Schema as S } from "effect"
 import { AgentPresetName } from "./AgentPresets.ts"
 import { timeout } from "./CommonFields.ts"
 
+/** An agent preset with extra arguments or a timeout. */
 export type PresetAgent = typeof PresetAgent.Type
 export const PresetAgent = S.Struct({
   /** The preset to run. */

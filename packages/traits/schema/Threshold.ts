@@ -2,6 +2,7 @@ import { Match, Schema as S } from "effect"
 
 import { Probability } from "./Probability.ts"
 
+/** The lower and upper cutoffs between which a score is uncertain. */
 export type Threshold = typeof Threshold.Type
 export const Threshold = S.Tuple([Probability, Probability])
   .annotate({ description: "The lower and upper cutoffs between which a score is uncertain." })

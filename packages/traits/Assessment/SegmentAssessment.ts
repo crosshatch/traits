@@ -4,6 +4,7 @@ import { Threshold, PositionRange, Probability, Reason } from "../schema/index.t
 import { ConformanceProbabilities } from "./ConformanceProbabilities.ts"
 import { Verdict } from "./Verdict.ts"
 
+/** The decision model's scores for one segment against one trait. */
 export type SegmentScores = typeof SegmentScores.Type
 export const SegmentScores = S.Struct({
   probabilities: ConformanceProbabilities,

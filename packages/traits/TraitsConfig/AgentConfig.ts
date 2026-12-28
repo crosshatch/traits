@@ -4,9 +4,11 @@ import { AgentPresetName, agentPresets } from "./AgentPresets.ts"
 import { CustomAgent } from "./CustomAgent.ts"
 import { PresetAgent } from "./PresetAgent.ts"
 
+/** Whether an agent run may only read the project or also edit it. */
 export type AgentPermission = typeof AgentPermission.Type
 export const AgentPermission = S.Literals(["read", "edit"])
 
+/** The agent setting: a preset name, a preset with extra arguments, or a custom command. */
 export type AgentConfig = typeof AgentConfig.Type
 export const AgentConfig = S.Union([AgentPresetName, PresetAgent, CustomAgent])
 
