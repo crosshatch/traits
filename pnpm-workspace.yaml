@@ -1,9 +1,9 @@
 packages:
-  - packages/traits
   - action
-  - packages/@traits/opencode
   - apps/telemetry.traits.sh
   - apps/traits.sh
+  - packages/@traits/opencode
+  - packages/traits
 
 allowBuilds:
   "@parcel/watcher": false
@@ -14,9 +14,9 @@ catalog:
   "@alchemy.run/axiom": ^2.0.0-beta.88
   "@alchemy.run/cloudflare": ^2.0.0-beta.88
   "@alchemy.run/github": ^2.0.0-beta.88
-  "@distilled.cloud/github": ^1.0.0-rc.23
   "@changesets/changelog-github": ^2.0.1
   "@changesets/cli": ^3.2.0
+  "@distilled.cloud/github": ^1.0.0-rc.23
   "@effect/ai-amazon-bedrock": 4.2.2
   "@effect/ai-anthropic": 4.2.2
   "@effect/ai-cloudflare": 4.2.2
@@ -54,9 +54,9 @@ minimumReleaseAgeExclude:
   - "@fontsource-variable/inter-tight@6.0.1"
 
 overrides:
-  "@effect/sql-d1": ^4.2.2
   "@effect/platform-node": "catalog:"
   "@effect/platform-node-shared": ^4.2.2
+  "@effect/sql-d1": ^4.2.2
   effect: "catalog:"
   vite@*: "catalog:"
   vitest@*: "catalog:"

@@ -84,7 +84,6 @@ import { stripMarginMultilineText } from "./strip_margin_multiline_text.ts"
 export default definePlugin({
   meta: { name: "custom" },
   rules: {
-    "no-live-layer-alias": noLiveLayerAlias,
     "no-assertionless-test": noAssertionlessTest,
     "no-blanket-catch-default": noBlanketCatchDefault,
     "no-cause-in-http-response": noCauseInHttpResponse,
@@ -100,6 +99,7 @@ export default definePlugin({
     "no-instanceof": noInstanceof,
     "no-invisible-unicode": noInvisibleUnicode,
     "no-length-comparison": noLengthComparison,
+    "no-live-layer-alias": noLiveLayerAlias,
     "no-locale-compare": noLocaleCompare,
     "no-loose-satisfies-record": noLooseSatisfiesRecord,
     "no-managed-runtime-in-effect": noManagedRuntimeInEffect,

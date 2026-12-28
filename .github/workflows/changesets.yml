@@ -1,8 +1,8 @@
 name: Changesets
 on:
-  workflow_dispatch:
   push:
     branches: [main]
+  workflow_dispatch:
 concurrency: ${{ github.workflow }}-${{ github.ref }}
 jobs:
   changesets:
@@ -10,8 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      id-token: write
       contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -22,18 +22,18 @@ jobs:
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
-          node-version-file: .node-version
           cache: pnpm
+          node-version-file: .node-version
           registry-url: https://registry.npmjs.org
       - run: npm install --global npm@11
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
+          commit-message: version packages
           github-token: ${{ secrets.MADHATCHER_PAT }}
+          pr-draft: create
+          pr-title: version packages
+          publish-script: pnpm changeset publish
           push-with-git-cli: true
           version-script: bash -c "pnpm changeset version && pnpm format"
-          publish-script: pnpm changeset publish
-          commit-message: version packages
-          pr-title: version packages
-          pr-draft: create

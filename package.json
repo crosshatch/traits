@@ -4,14 +4,14 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
-    "tasks": "node tasks/main.ts",
-    "traits": "traits",
+    "build": "tsrs -b tsconfig.json && vp build packages/traits",
     "changeset": "changeset",
+    "check": "vp check && pnpm build && pnpm test",
     "format": "vp fmt .",
     "prepare": "effect-tsgo patch --no-typescript --oxlint --tsrs",
-    "build": "tsrs -b tsconfig.json && vp build packages/traits",
-    "check": "vp check && pnpm build && pnpm test",
-    "test": "vp test run"
+    "tasks": "node tasks/main.ts",
+    "test": "vp test run",
+    "traits": "traits"
   },
   "devDependencies": {
     "@alchemy.run/cloudflare": "catalog:",

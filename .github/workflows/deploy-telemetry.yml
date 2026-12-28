@@ -3,7 +3,7 @@ name: Deploy Telemetry
 on:
   push:
     branches: [main]
-    paths: ["apps/telemetry.traits.sh/**", ".github/workflows/deploy-telemetry.yml"]
+    paths: [".github/workflows/deploy-telemetry.yml", "apps/telemetry.traits.sh/**"]
   workflow_dispatch:
 
 permissions:

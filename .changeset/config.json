@@ -10,8 +10,8 @@
     }
   ],
   "commit": false,
-  "format": false,
   "fixed": [],
+  "format": false,
   "ignore": ["@traits/action"],
   "linked": [],
   "updateInternalDependencies": "patch"

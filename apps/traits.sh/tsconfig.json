@@ -5,7 +5,7 @@
     "moduleResolution": "Bundler",
     "noEmit": true,
     "target": "ESNext",
-    "types": ["node", "vite-plus/client", "effect/ui/html/HtmlServerViteDocument", "effect/ui/html/MarkdownContent"]
+    "types": ["effect/ui/html/HtmlServerViteDocument", "effect/ui/html/MarkdownContent", "node", "vite-plus/client"]
   },
   "exclude": ["dist", "node_modules"],
   "extends": "../../tsconfig.base.json",

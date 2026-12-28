@@ -1,12 +1,12 @@
 {
   "files": [],
   "references": [
-    { "path": "./packages/traits" },
     { "path": "./action" },
-    { "path": "./packages/@traits/opencode" },
-    { "path": "./packages/@traits/opencode/test" },
     { "path": "./apps/telemetry.traits.sh" },
     { "path": "./apps/traits.sh" },
+    { "path": "./packages/@traits/opencode" },
+    { "path": "./packages/@traits/opencode/test" },
+    { "path": "./packages/traits" },
     { "path": "./tsconfig.node.json" }
   ]
 }

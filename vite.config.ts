@@ -8,7 +8,7 @@ const ignorePatterns = ["**/.worktrees/**", "repos/**"]
 
 export default defineConfig({
   fmt: {
-    ignorePatterns: [...ignorePatterns, "**/*traits/*.md", "**/*.trait.md", "prev/**"],
+    ignorePatterns: [...ignorePatterns, "**/*.trait.md", "**/*traits/*.md", "prev/**"],
     overrides: [
       {
         files: ["**/*.md"],
@@ -24,11 +24,19 @@ export default defineConfig({
     trailingComma: "none"
   },
   lint: {
+    categories: {
+      correctness: "error",
+      pedantic: "error",
+      perf: "error",
+      restriction: "error",
+      style: "error",
+      suspicious: "error"
+    },
     extends: [recommended],
     ignorePatterns,
     jsPlugins: [
-      { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" },
-      { name: "custom", specifier: "./oxlints/oxlints.ts" }
+      { name: "custom", specifier: "./oxlints/oxlints.ts" },
+      { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }
     ],
     options: { typeAware: true, typeCheck: true },
     overrides: [
@@ -44,15 +52,7 @@ export default defineConfig({
       { files: ["packages/traits/test/workers/StartupProbe.ts"], rules: { "max-params": "off" } },
       { files: ["packages/traits/Local/LocalDatabase.ts"], rules: { "custom/no-effect-run": "off" } }
     ],
-    plugins: ["eslint", "typescript", "unicorn", "import", "oxc", "promise", "vitest", "effecttsgo"],
-    categories: {
-      correctness: "error",
-      pedantic: "error",
-      perf: "error",
-      restriction: "error",
-      style: "error",
-      suspicious: "error"
-    },
+    plugins: ["effecttsgo", "eslint", "import", "oxc", "promise", "typescript", "unicorn", "vitest"],
     rules: {
       ...Record.fromEntries(
         Array.map(
@@ -62,9 +62,32 @@ export default defineConfig({
             "complexity",
             "curly",
             "default-case",
+            "effecttsgo/api-stability-leak",
+            "eslint/array-callback-return",
+            "eslint/class-methods-use-this",
+            "eslint/new-cap",
+            "eslint/no-redeclare",
+            "eslint/no-use-before-define",
+            "eslint/one-var",
+            "eslint/prefer-rest-params",
             "func-names",
             "func-style",
             "id-length",
+            "import/consistent-type-specifier-style",
+            "import/exports-last",
+            "import/group-exports",
+            "import/max-dependencies",
+            "import/namespace",
+            "import/no-anonymous-default-export",
+            "import/no-default-export",
+            "import/no-empty-named-blocks",
+            "import/no-named-export",
+            "import/no-namespace",
+            "import/no-nodejs-modules",
+            "import/no-relative-parent-imports",
+            "import/no-unassigned-import",
+            "import/prefer-default-export",
+            "import/unambiguous",
             "init-declarations",
             "max-classes-per-file",
             "max-depth",
@@ -92,45 +115,22 @@ export default defineConfig({
             "no-useless-return",
             "no-void",
             "no-warning-comments",
+            "oxc/no-async-await",
+            "oxc/no-barrel-file",
+            "oxc/no-map-spread",
+            "oxc/no-optional-chaining",
+            "oxc/no-rest-spread-properties",
             "prefer-const",
             "prefer-destructuring",
+            "promise/catch-or-return",
+            "promise/prefer-await-to-callbacks",
+            "promise/prefer-await-to-then",
             "radix",
             "require-await",
             "require-yield",
             "sort-imports",
             "sort-keys",
             "symbol-description",
-            "effecttsgo/api-stability-leak",
-            "eslint/array-callback-return",
-            "eslint/class-methods-use-this",
-            "eslint/new-cap",
-            "eslint/no-redeclare",
-            "eslint/no-use-before-define",
-            "eslint/one-var",
-            "eslint/prefer-rest-params",
-            "import/consistent-type-specifier-style",
-            "import/exports-last",
-            "import/group-exports",
-            "import/max-dependencies",
-            "import/namespace",
-            "import/no-anonymous-default-export",
-            "import/no-default-export",
-            "import/no-empty-named-blocks",
-            "import/no-named-export",
-            "import/no-namespace",
-            "import/no-nodejs-modules",
-            "import/no-relative-parent-imports",
-            "import/no-unassigned-import",
-            "import/prefer-default-export",
-            "import/unambiguous",
-            "oxc/no-async-await",
-            "oxc/no-barrel-file",
-            "oxc/no-map-spread",
-            "oxc/no-optional-chaining",
-            "oxc/no-rest-spread-properties",
-            "promise/catch-or-return",
-            "promise/prefer-await-to-callbacks",
-            "promise/prefer-await-to-then",
             "typescript/array-type",
             "typescript/ban-ts-comment",
             "typescript/ban-types",
@@ -142,8 +142,8 @@ export default defineConfig({
             "typescript/explicit-module-boundary-types",
             "typescript/method-signature-style",
             "typescript/no-confusing-void-expression",
-            "typescript/no-dynamic-delete",
             "typescript/no-duplicate-type-constituents",
+            "typescript/no-dynamic-delete",
             "typescript/no-empty-interface",
             "typescript/no-empty-object-type",
             "typescript/no-explicit-any",
@@ -178,11 +178,10 @@ export default defineConfig({
             "unicorn/number-literal-case",
             "unicorn/numeric-separators-style",
             "unicorn/prefer-array-flat",
-            "unicorn/prefer-number-coercion",
-            "unicorn/throw-new-error",
             "unicorn/prefer-dom-node-append",
             "unicorn/prefer-dom-node-remove",
             "unicorn/prefer-global-this",
+            "unicorn/prefer-number-coercion",
             "unicorn/prefer-number-properties",
             "unicorn/prefer-optional-catch-binding",
             "unicorn/prefer-query-selector",
@@ -193,6 +192,7 @@ export default defineConfig({
             "unicorn/prefer-top-level-await",
             "unicorn/require-module-specifiers",
             "unicorn/switch-case-braces",
+            "unicorn/throw-new-error",
             "vitest/no-importing-vitest-globals",
             "vitest/no-standalone-expect",
             "vitest/prefer-expect-assertions",
@@ -205,16 +205,16 @@ export default defineConfig({
           (name) => [name, "off"] as const
         )
       ),
-      "max-params": ["error", { max: 2 }],
       "import/extensions": ["error", "always", { ignorePackages: true }],
       "import/no-cycle": ["error", { ignoreTypes: true }],
       "import/no-duplicates": ["error", { preferInline: true }],
+      "max-params": ["error", { max: 2 }],
       "typescript/no-namespace": ["error", { allowDeclarations: true }],
       "unicorn/catch-error-name": ["error", { name: "cause" }],
       ...Record.mapEntries(
         {
-          ...presets.correctness.rules,
           ...presets.antipattern.rules,
+          ...presets.correctness.rules,
           ...presets.effectNative.rules,
           ...presets.style.rules
         },
@@ -244,24 +244,24 @@ export default defineConfig({
   },
   test: {
     projects: [
-      "oxlints/vite.config.ts",
       {
         test: {
           alias: { vitest: import.meta.resolve("vite-plus/test") },
-          server: { deps: { inline: ["@effect/vitest"] } },
-          name: "traits",
-          include: ["packages/traits/**/*.test.ts"]
-        }
-      },
-      {
-        test: {
-          alias: { vitest: import.meta.resolve("vite-plus/test") },
-          server: { deps: { inline: ["@effect/vitest"] } },
+          include: ["action/**/*.test.ts"],
           name: "@traits/action",
-          include: ["action/**/*.test.ts"]
+          server: { deps: { inline: ["@effect/vitest"] } }
         }
       },
-      "packages/@traits/opencode/vite.config.ts"
+      "oxlints/vite.config.ts",
+      "packages/@traits/opencode/vite.config.ts",
+      {
+        test: {
+          alias: { vitest: import.meta.resolve("vite-plus/test") },
+          include: ["packages/traits/**/*.test.ts"],
+          name: "traits",
+          server: { deps: { inline: ["@effect/vitest"] } }
+        }
+      }
     ]
   }
 })

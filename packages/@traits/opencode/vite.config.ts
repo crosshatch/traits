@@ -6,9 +6,9 @@ export default defineConfig({
   root: import.meta.dirname,
   test: {
     alias: { vitest: import.meta.resolve("vite-plus/test") },
-    server: { deps: { inline: ["@effect/vitest"] } },
     include: ["**/*.test.ts"],
     name: PackageJson.name,
-    passWithNoTests: true
+    passWithNoTests: true,
+    server: { deps: { inline: ["@effect/vitest"] } }
   }
 })
