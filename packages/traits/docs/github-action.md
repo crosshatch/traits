@@ -129,6 +129,9 @@ since. The baseline lives only in the snapshot: once every snapshot has expired,
 the next run checks the whole codebase again unless you take a baseline again
 first.
 
+A snapshot is the decision part of [the local database](local-database.md), so a
+run in CI and a check on a laptop read decisions in the same form.
+
 To reuse the newest snapshot on your own machine, run `traits pull`. See
 [Pulling decisions from the GitHub Action](local-database.md#pulling-decisions-from-the-github-action).
 

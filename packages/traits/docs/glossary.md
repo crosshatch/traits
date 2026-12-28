@@ -43,11 +43,19 @@ lasts while the file, the trait's criteria and the model are unchanged. See
 **Evolution.** One change to traits: the files it replaces, their replacements
 and a reason. See [approving traits](adopting.md).
 
+**Hydration.** Adding decisions made elsewhere to the local database, with
+`traits pull`, `traits baseline` or the GitHub Action's snapshot. See
+[the local database](local-database.md).
+
 **Incomplete check.** A file and trait the check could not finish, retried on
 the next run.
 
 **Journal.** `traits.journal`, the committed history of every version of every
 trait and why it changed. See [the journal](journal.md).
+
+**Local database.** `traits.sqlite`, the one file where every Traits process in
+a repository saves decisions, loads decisions made elsewhere and coordinates
+with the others. See [the local database](local-database.md).
 
 **Metatrait.** A trait whose `path` matches trait files, so it checks traits.
 See [metatraits](metatraits.md).
