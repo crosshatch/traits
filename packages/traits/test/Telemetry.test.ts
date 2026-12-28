@@ -12,9 +12,11 @@ import { Dismissal } from "../Review/index.ts"
 import * as Telemetry from "../Telemetry/index.ts"
 import * as TraitsEnv from "../TraitsEnv.ts"
 
-class RejectedError extends S.TaggedError<RejectedError, { readonly brand: unique symbol }>()("RejectedError", {
-  message: S.String
-}) {}
+class RejectedError extends S.TaggedError<RejectedError, { readonly brand: unique symbol }>()("RejectedError", {}) {
+  override get message() {
+    return "private"
+  }
+}
 
 const services = Layer.mergeAll(
   NodeServices.layer,
@@ -71,7 +73,7 @@ layer(services)("Telemetry", (it) => {
         variables: Record<string, string>,
         during: Effect.Effect<void, never, Requirements | TraitsEnv.TraitsEnv> = Effect.void
       ) =>
-        RejectedError.make({ message: "private" }).pipe(
+        RejectedError.make({}).pipe(
           Effect.asVoid,
           Effect.withSpan("Use", {
             attributes: {

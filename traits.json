@@ -45,6 +45,8 @@
       "domain-types-for-complete-record-storage": "y:c4a2e84719b9191f9415558c5c8a930468bb5fc392ec67fd805b06ffae97456c",
       "effect-clock-for-database-time": "y:763eaddb24e63ba3560b9ad86e8476c69437cf09e71d114241084ae4835f29d9",
       "effect-foreach-for-collection-results": "y:d50420838e06babdd2a91a44f6bbbafad5e0b36f4e9aaf6921d7132af3d330f5",
+      "effect-native-cancellation": "y:29c56147720739ea96365e58f3db8083475877caa8880fd85546f5f4e761a013",
+      "effect-retry-and-schedules": "y:4b1d1e2319831b9307140b3a46543cdb9e8048f233d17060e98b56a906995b1a",
       "effectful-schema-construction-from-external-values": "y:48d7dfa83ecbfab7fd832bc8f82a5e8765fe94bdad5c06d50099531110757da7",
       "environment-services-in-environment-directories": "y:119cde820865fa8bca9a2947580f5020e1d592d1a271f86e15b0fb2cfbb37bd2",
       "established-domain-terms-in-names": "y:b04c38a86f361289b291753fe85e233e252ee027ca482d4d9b9ecc830d7932af",
