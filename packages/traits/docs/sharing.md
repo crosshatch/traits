@@ -197,6 +197,44 @@ has fetched the submodule, with `git clone --recurse-submodules` or
 warns about them, and fails with `--frozen`. In CI, have the checkout step fetch
 submodules too; see [the GitHub Action](github-action.md#shared-traits).
 
+### Committing rulings on a submodule's traits
+
+A ruling in `traits.json` is on the definition a trait file holds in your
+working tree. When you edit a trait inside the submodule and rule on it, a fresh
+clone gets your ruling only if it also gets that edit. If the edit is not
+committed in the submodule, the project does not record that commit, or the
+commit was never pushed, CI sees an older definition and reports the trait as
+awaiting review.
+
+`traits inheritance verify` catches this before the commit. It compares the
+rulings staged in `traits.json` with those of the last commit, and for each
+submodule whose rulings changed it fails when:
+
+- the submodule has uncommitted changes;
+- the commit checked out in the submodule is not the one staged for it; or
+- that commit is on none of the submodule's remote branches.
+
+It names the submodule and the command to run. It reads only local Git state, so
+a commit counts as pushed as of your last fetch or push.
+
+Run it from a pre-commit hook. In `.git/hooks/pre-commit`, made executable:
+
+```sh
+#!/bin/sh
+npx traits inheritance verify
+```
+
+With [Husky](https://typicode.github.io/husky/), put the same command in
+`.husky/pre-commit`. With [Lefthook](https://lefthook.dev), add it to
+`lefthook.yml`:
+
+```yaml
+pre-commit:
+  commands:
+    traits-inheritance:
+      run: npx traits inheritance verify
+```
+
 ### Moving your own traits into a shared repository
 
 Traits you already check against can move to a shared repository without

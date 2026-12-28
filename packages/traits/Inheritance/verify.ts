@@ -1,0 +1,70 @@
+import { Array, Effect, FileSystem, Path, pipe, Record, Schema as S, String } from "effect"
+import { ChildProcess } from "effect/process"
+
+import { GitFiles, GitRoot } from "../Git/index.ts"
+import { GitCommitHash } from "../schema/index.ts"
+import { filename, InheritanceConfig } from "../TraitsConfig/index.ts"
+import * as JsonString from "../util/JsonString.ts"
+import * as ProcessUtil from "../util/ProcessUtil.ts"
+import { SubmoduleProblem, type UnpublishedSubmodule, UnpublishedSubmoduleError } from "./UnpublishedSubmoduleError.ts"
+
+/**
+ * Fails when the staged configuration changes rulings on traits of a submodule whose current state a fresh clone would
+ * not get: the submodule has uncommitted changes, the commit it has checked out is not the one staged for it, or that
+ * commit is on none of its remote-tracking branches. Rulings are compared with those of the last commit, where a
+ * configuration that is missing or does not decode counts as having none. Only local Git state is read, so a commit
+ * counts as pushed as of the last fetch or push. Submodules that are not checked out are passed over.
+ */
+export const verify = Effect.gen(function* () {
+  const { root } = yield* GitRoot
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const git = (directory: string, args: ReadonlyArray<string>) =>
+    ChildProcess.make("git", ["-C", directory, ...args]).pipe(ProcessUtil.run)
+  const output = (directory: string, args: ReadonlyArray<string>) =>
+    git(directory, args).pipe(ProcessUtil.checked, Effect.map(String.trim))
+  const rulings = Effect.fnUntraced(function* (revision: string) {
+    const { exit, stdout } = yield* git(root, ["show", `${revision}:${filename}`])
+    if (exit.exitCode !== 0) {
+      return undefined
+    }
+    const document = yield* pipe(stdout, JsonString.decode(S.JsonObject))
+    const { enabled, disabled } = yield* pipe(document.inheritance ?? {}, S.decodeUnknownEffect(InheritanceConfig))
+    return { ...Record.map(disabled, (digest) => `n:${digest}`), ...Record.map(enabled, (digest) => `y:${digest}`) }
+  })
+  const staged = yield* rulings("")
+  if (staged === undefined) {
+    return
+  }
+  const committed = yield* rulings("HEAD").pipe(Effect.orElseSucceed(() => undefined))
+  const changed = Array.filter(Record.keys(staged), (file) => staged[file] !== committed?.[file])
+  const submodules = yield* GitFiles.submodules
+  const problems = yield* Effect.forEach(
+    Array.filter(submodules, (submodule) => Array.some(changed, String.startsWith(`${submodule}/`))),
+    Effect.fnUntraced(function* (submodule) {
+      const directory = path.join(root, submodule)
+      if (!(yield* fs.exists(path.join(directory, ".git")))) {
+        return Array.empty<UnpublishedSubmodule>()
+      }
+      const status = yield* output(directory, ["status", "--porcelain"])
+      if (String.isNonEmpty(status)) {
+        return [{ submodule, problem: SubmoduleProblem.cases.Uncommitted.make({}) }]
+      }
+      const head = yield* output(directory, ["rev-parse", "HEAD"])
+      const commit = yield* pipe(head, S.decodeEffect(GitCommitHash))
+      const index = yield* output(root, ["rev-parse", `:${submodule}`])
+      const remotes = yield* output(directory, ["for-each-ref", "--contains", head, "--count=1", "refs/remotes"])
+      return [
+        ...(index === head ? [] : [{ submodule, problem: SubmoduleProblem.cases.Unstaged.make({}) }]),
+        ...(String.isNonEmpty(remotes)
+          ? []
+          : [{ submodule, problem: SubmoduleProblem.cases.Unpushed.make({ commit }) }])
+      ]
+    }),
+    { concurrency: 4 }
+  )
+  const unpublished = Array.flatten(problems)
+  if (Array.isArrayNonEmpty(unpublished)) {
+    return yield* UnpublishedSubmoduleError.make({ submodules: unpublished })
+  }
+}).pipe(Effect.withSpan("Inheritance.verify"))

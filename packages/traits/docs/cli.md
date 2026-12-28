@@ -89,6 +89,7 @@ traits inheritance review                             # after an upgrade
 traits inheritance status
 traits inheritance disable std.traits/tabs.md         # change one ruling
 traits inheritance enable std.traits/tabs.md
+traits inheritance verify                             # in a pre-commit hook
 ```
 
 `review` goes through the traits without a ruling, one at a time. For each it
@@ -122,6 +123,12 @@ submodule or package of every reviewed trait is looked in.
 `enable` and `disable` give a ruling on one trait file, whatever ruling it had,
 on the definition the file holds now. They compare and check nothing first, so
 use `review` to see what a trait duplicates and flags before ruling on it.
+
+`verify` is for a pre-commit hook. It exits with `3` when the rulings staged in
+`traits.json` changed for a submodule whose current state a fresh clone would
+not get: uncommitted changes, a commit that is not staged, or one that was not
+pushed. It calls neither the model nor the network. See
+[committing rulings on a submodule's traits](sharing.md#committing-rulings-on-a-submodules-traits).
 
 ## traits list
 

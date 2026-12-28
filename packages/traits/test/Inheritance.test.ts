@@ -369,4 +369,69 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Inherita
       assert.deepEqual(removed.traitFiles, ["traits/local.md"])
     })
   )
+
+  it.effect("verifies that staged rulings are on submodule traits a fresh clone would get", () =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path
+      const root = yield* TempRepo.make({
+        "traits.json": `{ "models": { "decision": "openai/gpt" } }`,
+        "vendor/traits/shared.md": definition("shared")
+      })
+      const vendor = path.join(root, "vendor")
+      const git = (directory: string, args: ReadonlyArray<string>) =>
+        ChildProcess.make("git", [
+          "-C",
+          directory,
+          "-c",
+          "user.name=t",
+          "-c",
+          "user.email=t@example.com",
+          ...args
+        ]).pipe(ProcessUtil.run, ProcessUtil.checked)
+      const rule = (digit: string) =>
+        TempRepo.write({
+          root,
+          file: "traits.json",
+          content: `{ "models": { "decision": "openai/gpt" }, "inheritance": { "vendor/traits": { "shared": "y:${pipe(digit, String.repeat(64))}" } } }`
+        }).pipe(Effect.andThen(git(root, ["add", "traits.json"])))
+      const expectProblems = (expected: ReadonlyArray<string>) =>
+        Inheritance.verify.pipe(
+          Effect.match({
+            onSuccess: () => Array.empty<string>(),
+            onFailure: (error) =>
+              error._tag === "UnpublishedSubmoduleError"
+                ? Array.map(error.submodules, ({ submodule, problem }) => `${submodule}: ${problem._tag}`)
+                : [error._tag]
+          }),
+          Effect.map((actual) => assert.deepEqual(actual, expected)),
+          Effect.provideService(GitRoot, { root, main: undefined })
+        )
+      yield* git(vendor, ["init", "--quiet"])
+      yield* git(vendor, ["add", "."])
+      yield* git(vendor, ["commit", "--quiet", "-m", "shared"])
+      yield* git(vendor, ["update-ref", "refs/remotes/origin/main", "HEAD"])
+      yield* git(root, ["add", "traits.json", "vendor"])
+      yield* git(root, ["commit", "--quiet", "-m", "project"])
+      yield* expectProblems([])
+
+      yield* rule("a")
+      yield* expectProblems([])
+
+      yield* TempRepo.write({ root: vendor, file: "traits/shared.md", content: definition("shared", "Changed.") })
+      yield* expectProblems(["vendor: Uncommitted"])
+
+      yield* git(vendor, ["commit", "--quiet", "-am", "change"])
+      yield* expectProblems(["vendor: Unstaged", "vendor: Unpushed"])
+
+      yield* git(root, ["add", "vendor"])
+      yield* expectProblems(["vendor: Unpushed"])
+
+      yield* git(vendor, ["update-ref", "refs/remotes/origin/main", "HEAD"])
+      yield* expectProblems([])
+
+      yield* git(root, ["commit", "--quiet", "-m", "ruling"])
+      yield* TempRepo.write({ root: vendor, file: "traits/shared.md", content: definition("shared", "Again.") })
+      yield* expectProblems([])
+    })
+  )
 })

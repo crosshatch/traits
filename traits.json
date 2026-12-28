@@ -44,6 +44,7 @@
       "domain-noun-type-names": "y:45914f3839d4b7e0e9a73b14534ec7ace88ad1530139e34c19d1a5bfc85c9df7",
       "domain-types-for-complete-record-storage": "y:c4a2e84719b9191f9415558c5c8a930468bb5fc392ec67fd805b06ffae97456c",
       "effect-clock-for-database-time": "y:763eaddb24e63ba3560b9ad86e8476c69437cf09e71d114241084ae4835f29d9",
+      "effect-foreach-for-collection-results": "y:d50420838e06babdd2a91a44f6bbbafad5e0b36f4e9aaf6921d7132af3d330f5",
       "effectful-schema-construction-from-external-values": "y:48d7dfa83ecbfab7fd832bc8f82a5e8765fe94bdad5c06d50099531110757da7",
       "environment-services-in-environment-directories": "y:119cde820865fa8bca9a2947580f5020e1d592d1a271f86e15b0fb2cfbb37bd2",
       "established-domain-terms-in-names": "y:b04c38a86f361289b291753fe85e233e252ee027ca482d4d9b9ecc830d7932af",
@@ -94,6 +95,7 @@
       "trait-examples-as-single-diff": "y:6146c926234912408a63f16eac7f3aa591d704cdd7612f0607bc3646b0587f00",
       "transport-independent-domain-logic": "y:bc1fe8e71462589fae996a5b7816ef2f834bbc48382caa62f6dc6c9e5e08b76e",
       "truthiness-guards-for-optional-object-spreads": "y:a3c21be5de0bb231533348131b9bab376c880cf930d198cf18902654981cea6c",
+      "whole-operation-error-translation": "y:aedadf0fe256a6dc77a269345029adb745b250c05d619fa5ae1724f1d97b1e33",
       "workspace-packages-first": "y:e3496ef1bc7324f9dc13f08d1da6a8024e37817abfbbb26de5f81d9a363c3013",
       "yield-effectable-errors-directly": "y:03addf8751dd411e77e2dd19da58106d491796ce8476c868e8dd5ed009bf41e6"
     }

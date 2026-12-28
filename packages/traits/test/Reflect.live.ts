@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
-import { Console, Effect, Layer } from "effect"
+import { Array, Console, Effect, Layer } from "effect"
 import { Digest } from "effect/crypto"
 import { FetchHttpClient } from "effect/http"
 
@@ -59,15 +59,16 @@ const cases = [
 Effect.gen(function* () {
   const balance = yield* AllowanceStore.status
   assert.ok(!balance.paused && balance.available !== 0, "Reflection is paused.")
-  const failures: Array<string> = []
-  for (const [insight, expected] of cases) {
-    const actual = yield* screen({ insight })
-    yield* Console.log(`${actual} — ${insight}`)
-    if (expected !== actual) {
-      failures.push(insight)
-    }
-  }
-  assert.deepEqual(failures, [], "Unexpected reflection decisions")
+  const mismatches = yield* Effect.forEach(
+    cases,
+    Effect.fnUntraced(function* ([insight, expected]) {
+      const actual = yield* screen({ insight })
+      yield* Console.log(`${actual} — ${insight}`)
+      return expected === actual ? [] : [insight]
+    }),
+    { concurrency: 1 }
+  )
+  assert.deepEqual(Array.flatten(mismatches), [], "Unexpected reflection decisions")
 }).pipe(
   Effect.provide(
     Preflight.layer.pipe(
