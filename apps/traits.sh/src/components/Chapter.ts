@@ -2,12 +2,13 @@ import { pipe, String } from "effect"
 import type { Html } from "effect/ui/html"
 
 import { chapterTitle, eyebrow } from "./Classes.ts"
+import { OutArrow } from "./OutArrow.ts"
 
 /**
- * A chapter of the field guide, in the landing's one column: a hairline, then
- * its number, its title and its lead beneath, then whatever is chained with
- * `.children(...)`. The `chapter` class lets a surrounding band hide the
- * hairline.
+ * A chapter of the field guide, in the landing's one column: its number, its
+ * title and its lead beneath, which may end in a link out of the site, then
+ * whatever is chained with `.children(...)`. The `chapter` class lets a
+ * surrounding band adjust its spacing.
  */
 export const Chapter = <M>(
   h: Html.H<M>,
@@ -17,11 +18,15 @@ export const Chapter = <M>(
     readonly title: string
     readonly lead: string
     readonly tint: string
+    readonly link?: {
+      readonly label: string
+      readonly href: string
+    }
   }
 ) =>
   h.section
     .class(
-      "chapter relative z-1 mx-auto w-[min(1100px,calc(100%-4rem))] border-t border-rule max-sm:w-[calc(100%-2.5rem)]",
+      "chapter relative z-1 mx-auto w-[min(1100px,calc(100%-4rem))] max-sm:w-[calc(100%-2.5rem)]",
       "py-[clamp(5rem,9vw,8rem)]"
     )
     .id(options.id)
@@ -41,6 +46,14 @@ export const Chapter = <M>(
             .class(
               "mt-6 mb-0 max-w-[40rem] text-[1.35rem] leading-[1.55] tracking-[-0.015em] text-pretty text-muted max-sm:text-[1.15rem]"
             )
-            .children(options.lead)
+            .children(
+              options.lead,
+              options.link && " ",
+              options.link &&
+                h.a
+                  .class("whitespace-nowrap text-accent no-underline hover:underline")
+                  .attrs({ href: options.link.href, target: "_blank", rel: "noopener noreferrer" })
+                  .children(options.link.label, OutArrow(h))
+            )
         )
     )

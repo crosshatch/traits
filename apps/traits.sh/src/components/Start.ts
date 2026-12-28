@@ -85,7 +85,7 @@ export const Start = Html.component({
             h.button
               .class(
                 "py-[0.65rem] text-small tracking-[0.1em] uppercase transition-colors duration-150",
-                status === "Copied" ? "text-pass" : "text-muted group-hover:text-accent"
+                status === "Copied" ? "text-pass" : "text-muted group-hover:text-accent group-active:text-ink"
               )
               .attrs({ type: "button", "aria-label": "Copy" })
               .on("click", StartMessage.ClickedCopy())

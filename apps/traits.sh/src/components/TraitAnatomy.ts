@@ -172,26 +172,19 @@ export const TraitAnatomy = <M>(h: Html.H<M>) =>
     number: 1,
     title: "The “Trait”",
     tint: "var(--color-accent)",
+    link: { label: "See schema", href: `${links.repo}/blob/main/packages/traits/Trait/Trait.ts` },
     lead: "A trait is a reusable preference your agent learns from your feedback. It describes what matters to you and gives future work context that takes judgment to apply."
-  }).children(
-    h.blockquote
-      .class(
-        "mt-0 mb-14 max-w-[60rem] font-serif text-[clamp(1.6rem,3.2vw,2.4rem)] leading-[1.25] tracking-[-0.01em] text-pretty italic"
-      )
-      .children(
-        h.span.class("text-accent").attr("aria-hidden", "true").children("\u201C"),
-        "Keep small errors beside the operations that produce them, unless ownership or dependencies justify separating them.",
-        h.span.class("text-accent").attr("aria-hidden", "true").children("\u201D")
-      ),
-    h.div.children(TraitSpecimen(h, { explained: false, only: ["subject", "assertion", "purpose", "prelude"] })),
-    h.p.class("mt-6 mb-0 px-1 text-right text-[1.3rem] leading-[1.65] text-muted").children(
-      h.a
-        .class("text-accent no-underline hover:text-ink")
-        .attrs({
-          href: `${links.repo}/blob/main/packages/traits/Trait/Trait.ts`,
-          target: "_blank",
-          rel: "noopener noreferrer"
-        })
-        .children("See the ", h.code.class("font-mono text-[0.88em]").children("Trait"), " schema’s source of truth →")
+  })
+    .class("chapter-field")
+    .children(
+      h.blockquote
+        .class(
+          "mt-0 mb-14 max-w-[60rem] font-serif text-[clamp(1.6rem,3.2vw,2.4rem)] leading-[1.25] tracking-[-0.01em] text-pretty italic"
+        )
+        .children(
+          h.span.class("text-accent").attr("aria-hidden", "true").children("\u201C"),
+          "Keep small errors beside the operations that produce them, unless ownership or dependencies justify separating them.",
+          h.span.class("text-accent").attr("aria-hidden", "true").children("\u201D")
+        ),
+      h.div.children(TraitSpecimen(h, { explained: false, only: ["subject", "assertion", "purpose", "prelude"] }))
     )
-  )

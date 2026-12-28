@@ -41,7 +41,7 @@ export const Landing = Html.component({
         .children(
           h.section
             .class(
-              "hero relative isolate grid min-h-[min(100svh,62rem)] grid-cols-[minmax(0,1fr)] items-center px-6 pt-[clamp(5.5rem,calc(20svh-4.5rem),10rem)] pb-[clamp(2.5rem,calc(16svh-3.4rem),9rem)] text-center",
+              "hero relative isolate grid min-h-[min(100svh,62rem)] border-b border-rule grid-cols-[minmax(0,1fr)] items-center px-6 pt-[clamp(5.5rem,calc(20svh-4.5rem),10rem)] pb-[clamp(2.5rem,calc(16svh-3.4rem),9rem)] text-center",
               "max-sm:px-4 max-sm:py-14"
             )
             .attr("aria-labelledby", "hero-title")
@@ -120,21 +120,19 @@ export const Landing = Html.component({
         .id("guide")
         .children(
           TraitAnatomy(h),
-          h.div
-            .class(
-              "overflow-x-clip bg-fill [&_.chapter]:border-transparent [&_.chapter]:pb-0 [&+.chapter]:border-transparent"
+          h.div.class("overflow-x-clip bg-fill [&_.chapter]:pb-0").children(
+            h.div.class("[--color-fill:var(--color-paper)]").children(
+              Chapter(h, {
+                id: "lifecycle",
+                number: 2,
+                title: "The loop",
+                tint: "light-dark(#3f6f6a, #8cc2bb)",
+                lead: "Five steps. Your agent runs them all, and asks you only when a trait is kept or changed."
+              })
+                .class("chapter-field")
+                .children(LoopTrack(h), LoopSteps(h))
             )
-            .children(
-              h.div.class("[--color-fill:var(--color-paper)]").children(
-                Chapter(h, {
-                  id: "lifecycle",
-                  number: 2,
-                  title: "The loop",
-                  tint: "light-dark(#3f6f6a, #8cc2bb)",
-                  lead: "Five steps. Your agent runs them all, and asks you only when a trait is kept or changed."
-                }).children(LoopTrack(h), LoopSteps(h))
-              )
-            ),
+          ),
           Anywhere(h)
         )
     )

@@ -370,8 +370,12 @@
   }
 
   .copy-spot {
+    --copy-shade: var(--copy-tint);
     position: relative;
     isolation: isolate;
+  }
+  .copy-spot:active {
+    --copy-shade: var(--color-ink);
   }
   .copy-spot::before,
   .copy-spot::after {
@@ -385,15 +389,19 @@
   .copy-spot::before {
     z-index: -1;
     inset: -1px;
-    background-image: radial-gradient(11rem circle at var(--copy-x) var(--copy-y), var(--copy-tint), transparent);
+    background-image: radial-gradient(
+      26rem circle at var(--copy-x) var(--copy-y),
+      color-mix(in srgb, var(--copy-shade) 75%, transparent),
+      color-mix(in srgb, var(--copy-shade) 40%, transparent)
+    );
   }
   .copy-spot::after {
     z-index: 1;
     inset: 0;
     background-image: radial-gradient(
-      16rem circle at var(--copy-x) var(--copy-y),
-      color-mix(in srgb, var(--copy-tint) 16%, transparent),
-      transparent
+      26rem circle at var(--copy-x) var(--copy-y),
+      color-mix(in srgb, var(--copy-shade) 6%, transparent),
+      color-mix(in srgb, var(--copy-shade) 3%, transparent)
     );
   }
   .copy-spot[data-lit="true"]::before,
@@ -431,6 +439,57 @@
         light-dark(color-mix(in srgb, var(--tint) 14%, transparent), color-mix(in srgb, var(--tint) 8%, transparent)),
         transparent
       );
+    }
+  }
+  /*
+   * A chapter's field: a soft glow in its tint and a fainter gold one, which
+   * drift slowly behind the heading, and a patch of the hero's hatch fading
+   * out beside it.
+   */
+  .chapter-field::before,
+  .chapter-field::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-inline: calc(50% - 50vw);
+    pointer-events: none;
+  }
+  .chapter-field::before {
+    inset-block: 0;
+    background:
+      radial-gradient(
+        ellipse 38rem 24rem at 76% 13rem,
+        light-dark(
+          color-mix(in srgb, var(--chapter-tint) 11%, transparent),
+          color-mix(in srgb, var(--chapter-tint) 8%, transparent)
+        ),
+        transparent 70%
+      ),
+      radial-gradient(
+        ellipse 30rem 22rem at 16% 36rem,
+        light-dark(rgb(224 182 58 / 0.1), rgb(217 178 94 / 0.06)),
+        transparent 70%
+      );
+  }
+  .chapter-field::after {
+    --period: 13px;
+    --tile: calc(var(--period) * 1.41421);
+    top: 0;
+    height: 30rem;
+    background-image: repeating-linear-gradient(
+      135deg,
+      light-dark(rgb(28 27 25 / 0.1), rgb(236 235 232 / 0.07)) 0 1px,
+      transparent 1px var(--period)
+    );
+    background-size: var(--tile) var(--tile);
+    mask-image: radial-gradient(ellipse 34rem 20rem at 82% 38%, #000, transparent 72%);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .chapter-field::before {
+      animation: field-drift 18s ease-in-out infinite alternate;
+    }
+    .chapter-field::after {
+      animation: hatch-slide 10s linear infinite;
     }
   }
   .chapter-glow::before {
@@ -536,6 +595,21 @@
   35%,
   65% {
     opacity: 1;
+  }
+}
+
+@keyframes field-drift {
+  from {
+    translate: -2rem 0.75rem;
+  }
+  to {
+    translate: 2.5rem -1rem;
+  }
+}
+
+@keyframes hatch-slide {
+  to {
+    background-position: var(--tile) 0;
   }
 }
 

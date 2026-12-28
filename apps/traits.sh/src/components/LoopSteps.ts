@@ -9,10 +9,13 @@ const numerals = ["i", "ii", "iii", "iv", "v"]
 
 const stepId = (step: LifecycleStep) => `step-${String.toLowerCase(step.title)}`
 
-/** The loop at a glance: its five steps on one line, each linked to its row, ending where it turns back. */
+/**
+ * The loop at a glance: its five steps on one line, each linked to its row,
+ * ending where it turns back. Hidden on screens too narrow for the step names.
+ */
 export const LoopTrack = <M>(h: Html.H<M>) =>
   h.nav
-    .class("mb-[clamp(2rem,4vw,3.5rem)] flex items-center gap-4 max-sm:gap-3")
+    .class("mb-[clamp(2rem,4vw,3.5rem)] flex items-center gap-4 max-lg:mb-16 max-md:hidden")
     .attr("aria-label", "Steps of the loop")
     .children(
       ...Array.flatMap(steps, (step, index) => [
@@ -29,7 +32,7 @@ export const LoopTrack = <M>(h: Html.H<M>) =>
               .class("font-serif text-[1.25rem] leading-none tracking-normal text-(--tint) normal-case italic")
               .attr("aria-hidden", "true")
               .children(`${Array.getUnsafe(numerals, index)}.`),
-            h.span.class("max-md:sr-only").children(step.title)
+            h.span.children(step.title)
           ),
         h.span.class("h-px min-w-3 flex-1 bg-rule").key(`${step.title}-rule`).attr("aria-hidden", "true")
       ]),
