@@ -10,9 +10,7 @@ export const Position = S.Struct({
   column: Column
 })
 
-const PositionParts = S.TemplateLiteralParser([Line, ":", Column])
-
-export const PositionFromString = PositionParts.pipe(
+export const PositionFromString = S.TemplateLiteralParser([Line, ":", Column]).pipe(
   S.decodeTo(
     S.toType(Position),
     SchemaTransformation.transform({

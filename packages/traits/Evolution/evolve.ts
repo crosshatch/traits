@@ -23,8 +23,6 @@ export const EvolveInput = atLeastOne(
   }
 )
 
-const sameTrait = S.toEquivalence(Input.ResolvedFile(Trait.Trait))
-
 /** Replace a set of trait files together. Stage beside each target so links never cross devices. */
 export const evolve = Effect.fn("Evolution.evolve")(
   function* (
@@ -82,7 +80,9 @@ export const evolve = Effect.fn("Evolution.evolve")(
         }
         if (refinement !== undefined) {
           const current = yield* Effect.option(Trait.resolve(source))
-          if (!Option.exists(current, (current) => sameTrait(refinement, current))) {
+          if (
+            !Option.exists(current, (current) => S.toEquivalence(Input.ResolvedFile(Trait.Trait))(refinement, current))
+          ) {
             return yield* EvolutionError.make({
               reason: EvolutionErrorReason.cases.ChangedBeforeRefinement.make({ path: file })
             })

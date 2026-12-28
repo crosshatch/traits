@@ -7,8 +7,6 @@ import { assert, layer } from "@effect/vitest"
 import { Effect, FileSystem, Path, Predicate, Stream, String } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
-const script = fileURLToPath(new URL("../findSnapshot.ts", import.meta.url))
-
 const artifact = (run: {
   readonly id: number
   readonly created_at: string
@@ -54,7 +52,7 @@ const find = Effect.fnUntraced(function* (status: number, artifacts: ReadonlyArr
   yield* fs.writeFileString(output, "")
   const api = yield* serve(status, artifacts)
   const handle = yield* spawner.spawn(
-    ChildProcess.make(process.execPath, [script], {
+    ChildProcess.make(process.execPath, [fileURLToPath(new URL("../findSnapshot.ts", import.meta.url))], {
       extendEnv: true,
       env: {
         GITHUB_API_URL: api,

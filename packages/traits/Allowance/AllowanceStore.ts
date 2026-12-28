@@ -1,5 +1,5 @@
 import { and, count, eq, gt, isNull, lte, max, min, sql, type SQL } from "drizzle-orm"
-import { Clock, Context, Effect, Option, Schema as S, SchemaParser, Array } from "effect"
+import { Array, Clock, Context, Effect, Option, pipe, Schema as S, SchemaParser } from "effect"
 
 import * as Database from "../Database/index.ts"
 import { Money } from "../schema/index.ts"
@@ -13,11 +13,10 @@ import * as Balance from "./Balance.ts"
 import * as Spend from "./Spend.ts"
 import type { UnpricedPolicy } from "./UnpricedPolicy.ts"
 
-const decodeLimit = SchemaParser.decodeEffect(Money.UsdLimitFromNanodollars.pipe(S.NullishOr))
-const decodeSpend = SchemaParser.decodeEffect(Spend.StoredSpend)
-
 const readSpend = (row: typeof Spend.StoredSpend.Encoded | undefined) =>
-  (row === undefined ? Spend.Spend.makeEffect({}) : decodeSpend(row)).pipe(Effect.mapError(Database.invalidData))
+  (row === undefined ? Spend.Spend.makeEffect({}) : pipe(row, SchemaParser.decodeEffect(Spend.StoredSpend))).pipe(
+    Effect.mapError(Database.invalidData)
+  )
 
 export interface PendingUnpriced {
   readonly count: number
@@ -75,7 +74,11 @@ const read = Effect.gen(function* () {
     .select({ ...totals, oldest: min(T.usage.created), pending: sql<number>`count(*) filter (where ${pending})` })
     .from(T.usage)
     .where(gt(T.usage.created, now - AllowanceWindow))
-  const limit = yield* decodeLimit(saved?.nanodollars).pipe(Effect.mapError(Database.invalidData))
+  const limit = yield* pipe(
+    saved?.nanodollars,
+    SchemaParser.decodeEffect(Money.UsdLimitFromNanodollars.pipe(S.NullishOr)),
+    Effect.mapError(Database.invalidData)
+  )
   const spend = yield* readSpend(usage)
   const balance = yield* Balance.make({
     limit: limit ?? undefined,

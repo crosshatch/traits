@@ -89,8 +89,6 @@ const fromCurrentDirectory = Effect.fnUntraced(function* (patterns: ReadonlyArra
   )
 })
 
-const sameResult = S.toEquivalence(Check.CheckResult)
-
 const run = Effect.fnUntraced(
   function* (args: Args) {
     let before: Check.CheckResult
@@ -180,7 +178,7 @@ const run = Effect.fnUntraced(
         if (pass >= args.loop) {
           yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsStopReason, "pass_limit")
           yield* Display.diagnostic(`Fix pass limit reached (${pass}).`, true)
-        } else if (sameResult(before, verified)) {
+        } else if (S.toEquivalence(Check.CheckResult)(before, verified)) {
           yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsStopReason, "unchanged")
           yield* Display.diagnostic("Stopping because the check result is unchanged.", true)
         } else {

@@ -6,10 +6,9 @@ import { noEffectRun } from "./no_effect_run.ts"
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } })
 const error = (runner: string) => ({ messageId: "run", data: { runner } })
 
-tester.run("no-effect-run", noEffectRun, {
+new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run("no-effect-run", noEffectRun, {
   valid: [
     'import { Effect } from "effect"; export const program = Effect.succeed(1);',
     'import { NodeRuntime } from "@effect/platform-node"; NodeRuntime.runMain(program);',

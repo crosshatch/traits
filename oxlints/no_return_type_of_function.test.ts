@@ -6,19 +6,21 @@ import { noReturnTypeOfFunction } from "./no_return_type_of_function.ts"
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } })
-
-tester.run("no-return-type-of-function", noReturnTypeOfFunction, {
-  valid: [
-    "interface Options { readonly split: Splitter }",
-    "type Result<F extends (...args: never) => unknown> = ReturnType<F>",
-    "const match = Match.withReturnType<string>()"
-  ],
-  invalid: [
-    {
-      code: "interface Options { readonly split: ReturnType<typeof Splitter.make> }",
-      errors: [{ messageId: "named" }]
-    },
-    { code: "type Handle = ReturnType<typeof setTimeout>", errors: [{ messageId: "named" }] }
-  ]
-})
+new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run(
+  "no-return-type-of-function",
+  noReturnTypeOfFunction,
+  {
+    valid: [
+      "interface Options { readonly split: Splitter }",
+      "type Result<F extends (...args: never) => unknown> = ReturnType<F>",
+      "const match = Match.withReturnType<string>()"
+    ],
+    invalid: [
+      {
+        code: "interface Options { readonly split: ReturnType<typeof Splitter.make> }",
+        errors: [{ messageId: "named" }]
+      },
+      { code: "type Handle = ReturnType<typeof setTimeout>", errors: [{ messageId: "named" }] }
+    ]
+  }
+)

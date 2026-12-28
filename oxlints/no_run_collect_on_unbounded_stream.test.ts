@@ -6,21 +6,24 @@ import { noRunCollectOnUnboundedStream } from "./no_run_collect_on_unbounded_str
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } })
 const error = { messageId: "unbounded" }
 
-tester.run("no-run-collect-on-unbounded-stream", noRunCollectOnUnboundedStream, {
-  valid: [
-    'import { Stream } from "effect"; Stream.fromQueue(queue).pipe(Stream.take(5), Stream.runCollect);',
-    'import { Stream } from "effect"; Stream.runCollect(Stream.fromQueue(queue).pipe(Stream.take(5)));',
-    'import { Stream } from "effect"; Stream.fromIterable(xs).pipe(Stream.runCollect);',
-    'import { Stream } from "effect"; Stream.fromQueue(queue).pipe(Stream.runForEach(log));'
-  ],
-  invalid: [
-    { code: 'import { Stream } from "effect"; Stream.fromQueue(queue).pipe(Stream.runCollect);', errors: [error] },
-    {
-      code: 'import { Stream } from "effect"; Stream.runCollect(Stream.fromPubSub(hub).pipe(Stream.map(f)));',
-      errors: [error]
-    }
-  ]
-})
+new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run(
+  "no-run-collect-on-unbounded-stream",
+  noRunCollectOnUnboundedStream,
+  {
+    valid: [
+      'import { Stream } from "effect"; Stream.fromQueue(queue).pipe(Stream.take(5), Stream.runCollect);',
+      'import { Stream } from "effect"; Stream.runCollect(Stream.fromQueue(queue).pipe(Stream.take(5)));',
+      'import { Stream } from "effect"; Stream.fromIterable(xs).pipe(Stream.runCollect);',
+      'import { Stream } from "effect"; Stream.fromQueue(queue).pipe(Stream.runForEach(log));'
+    ],
+    invalid: [
+      { code: 'import { Stream } from "effect"; Stream.fromQueue(queue).pipe(Stream.runCollect);', errors: [error] },
+      {
+        code: 'import { Stream } from "effect"; Stream.runCollect(Stream.fromPubSub(hub).pipe(Stream.map(f)));',
+        errors: [error]
+      }
+    ]
+  }
+)

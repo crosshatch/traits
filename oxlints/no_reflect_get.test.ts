@@ -6,10 +6,9 @@ import { noReflectGet } from "./no_reflect_get.ts"
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } })
 const error = { messageId: "reflectGet" }
 
-tester.run("no-reflect-get", noReflectGet, {
+new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run("no-reflect-get", noReflectGet, {
   valid: [
     "const value = owner.property;",
     "const value = owner[key];",

@@ -6,16 +6,18 @@ import { Effect, FileSystem, Path, Stream, String } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { TestClock } from "effect/testing"
 
-const worker = fileURLToPath(new URL("workers/ProjectLockWorker.ts", import.meta.url))
-
 const spawn = (mode: "increment" | "hang" | "take", directory: string) =>
   ChildProcessSpawner.ChildProcessSpawner.use((spawner) =>
     spawner.spawn(
-      ChildProcess.make(process.execPath, [worker, mode], {
-        cwd: directory,
-        env: { DO_NOT_TRACK: "1" },
-        extendEnv: true
-      })
+      ChildProcess.make(
+        process.execPath,
+        [fileURLToPath(new URL("workers/ProjectLockWorker.ts", import.meta.url)), mode],
+        {
+          cwd: directory,
+          env: { DO_NOT_TRACK: "1" },
+          extendEnv: true
+        }
+      )
     )
   )
 

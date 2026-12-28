@@ -2,6 +2,7 @@ import { Duration, Effect, Schedule } from "effect"
 import { AiError } from "effect/ai"
 
 /** The longest wait a provider can ask for before the request fails instead, such as for a daily limit. */
+// oxlint-disable-next-line custom/no-single-use-module-bindings -- Names a documented limit, as a literal constant would.
 const maxRetryAfter = Duration.minutes(1)
 
 const rateLimitBackoff = Schedule.exponential("1 second").pipe(

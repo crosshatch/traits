@@ -6,10 +6,9 @@ import { noObjectParameters } from "./no_object_parameters.ts"
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } })
 const error = { messageId: "objectParameter" }
 
-tester.run("no-object-parameters", noObjectParameters, {
+new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run("no-object-parameters", noObjectParameters, {
   valid: [
     "type Alias = object;",
     "function f(value: Alias) {}",

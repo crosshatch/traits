@@ -6,10 +6,9 @@ import { noGlobalData } from "./no_global_data.ts"
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } })
 const error = (name: string) => ({ messageId: "globalData", data: { name } })
 
-tester.run("no-global-data", noGlobalData, {
+new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run("no-global-data", noGlobalData, {
   valid: [
     "export const limits = { max: 10 };",
     "export const names = ['a', 'b']; console.log(names.length);",

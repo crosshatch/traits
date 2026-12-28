@@ -44,6 +44,7 @@ import { noRunCollectOnUnboundedStream } from "./no_run_collect_on_unbounded_str
 import { noRuntimeTypeof } from "./no_runtime_typeof.ts"
 import { noSchemaGuardConstant } from "./no_schema_guard_constant.ts"
 import { noSequentialEffectAll } from "./no_sequential_effect_all.ts"
+import { noSingleUseModuleBindings } from "./no_single_use_module_bindings.ts"
 import { noStaticEffectServiceForwarders } from "./no_static_effect_service_forwarders.ts"
 import { noTautologicalAssertion } from "./no_tautological_assertion.ts"
 import { noTestCodeInProduction } from "./no_test_code_in_production.ts"
@@ -129,6 +130,7 @@ export default definePlugin({
     "no-runtime-typeof": noRuntimeTypeof,
     "no-schema-guard-constant": noSchemaGuardConstant,
     "no-sequential-effect-all": noSequentialEffectAll,
+    "no-single-use-module-bindings": noSingleUseModuleBindings,
     "no-static-effect-service-forwarders": noStaticEffectServiceForwarders,
     "no-tautological-assertion": noTautologicalAssertion,
     "no-test-code-in-production": noTestCodeInProduction,

@@ -14,8 +14,6 @@ import * as TestDatabase from "./TestDatabase.ts"
 const trait = (name: string, assertion: string) =>
   `---\nname: ${name}\npurpose: Consistency.\nsubject: Error classes\nassertion: ${assertion}\n---\n`
 
-const Instructions = S.Struct({ trait: S.Struct({ assertion: S.String }) })
-
 /** Relates feedback to a trait by the words of the trait's assertion. */
 const decisionModel = Layer.effect(
   DecisionModel.DecisionModel,
@@ -24,7 +22,9 @@ const decisionModel = Layer.effect(
       Effect.succeed({
         answers: Record.fromEntries(
           Array.flatMap(Record.toEntries(decisions), ([name, { instructions }]) => {
-            const assertion = S.is(Instructions)(instructions) ? instructions.trait.assertion : ""
+            const assertion = S.is(S.Struct({ trait: S.Struct({ assertion: S.String }) }))(instructions)
+              ? instructions.trait.assertion
+              : ""
             const [label, probability] = Match.value(assertion).pipe(
               Match.when(String.includes("suffix"), () => ["covered", 0.9] as const),
               Match.when(String.includes("Never"), () => ["contradicts", 0.6] as const),

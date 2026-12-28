@@ -6,10 +6,9 @@ import { noTryCatch } from "./no_try_catch.ts"
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } })
 const error = { messageId: "tryCatch" }
 
-tester.run("no-try-catch", noTryCatch, {
+new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run("no-try-catch", noTryCatch, {
   valid: [
     'import { Result } from "effect"; const valid = Result.isSuccess(Result.try(() => new RegExp(source)));',
     'import { Effect } from "effect"; const parsed = Effect.try({ try: () => JSON.parse(text), catch: (cause) => new ParseError({ cause }) });'

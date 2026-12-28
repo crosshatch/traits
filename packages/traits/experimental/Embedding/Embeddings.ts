@@ -14,7 +14,6 @@ import * as Vector from "./Vector.ts"
 /** How long an embedding nothing has read is kept. */
 export const retention = Duration.days(30)
 
-const refreshAfter = Duration.toMillis(Duration.days(1))
 const lookupSize = 500
 const requestSize = 96
 
@@ -58,7 +57,7 @@ export const embed = Effect.fn("Embeddings.embed")(function* (texts: ReadonlyArr
         .pipe(Database.attempt)
       for (const row of rows) {
         vectors.set(row.digest, row.vector)
-        if (row.used < now - refreshAfter) {
+        if (row.used < now - Duration.toMillis(Duration.days(1))) {
           stale.push(row.id)
         }
       }

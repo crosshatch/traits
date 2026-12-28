@@ -6,19 +6,22 @@ import { noEffectIgnoreThenAs } from "./no_effect_ignore_then_as.ts"
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } })
 const error = { messageId: "ignoreThenAs" }
 const imports = 'import { Effect, pipe } from "effect";'
 
-tester.run("no-effect-ignore-then-as", noEffectIgnoreThenAs, {
-  valid: [
-    `${imports} program.pipe(Effect.as(1));`,
-    `${imports} program.pipe(Effect.ignore);`,
-    `${imports} program.pipe(Effect.as(1), Effect.ignore);`,
-    `${imports} program.pipe(Effect.ignore, Effect.tap(log), Effect.as(1));`
-  ],
-  invalid: [
-    { code: `${imports} program.pipe(Effect.ignore, Effect.as(1));`, errors: [error] },
-    { code: `${imports} pipe(program, Effect.ignore, Effect.as(undefined));`, errors: [error] }
-  ]
-})
+new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run(
+  "no-effect-ignore-then-as",
+  noEffectIgnoreThenAs,
+  {
+    valid: [
+      `${imports} program.pipe(Effect.as(1));`,
+      `${imports} program.pipe(Effect.ignore);`,
+      `${imports} program.pipe(Effect.as(1), Effect.ignore);`,
+      `${imports} program.pipe(Effect.ignore, Effect.tap(log), Effect.as(1));`
+    ],
+    invalid: [
+      { code: `${imports} program.pipe(Effect.ignore, Effect.as(1));`, errors: [error] },
+      { code: `${imports} pipe(program, Effect.ignore, Effect.as(undefined));`, errors: [error] }
+    ]
+  }
+)

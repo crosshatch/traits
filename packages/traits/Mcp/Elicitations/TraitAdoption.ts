@@ -139,8 +139,6 @@ const choose = (label: string) => ({
   next: `Call evolve with this proposal's adoption for “${label}”, unchanged, as its arguments.`
 })
 
-const kept = Reason.make("The user chose to keep both when adopting the change.")
-
 const settling = {
   duplicate: "For a duplicate, keep one of the traits by replacing the other with it, or merge them into one.",
   contradiction:
@@ -180,7 +178,11 @@ const choices = ({ original, alternatives = [] }: Proposal): ReadonlyArray<Choic
   if (Array.isReadonlyArrayEmpty(alternatives)) {
     return [{ label: adopt, adoption: adoption(original.placed) }]
   }
-  const dismissals = Array.map(original.tensions, ({ first, second }) => ({ first, second, reason: kept }))
+  const dismissals = Array.map(original.tensions, ({ first, second }) => ({
+    first,
+    second,
+    reason: Reason.make("The user chose to keep both when adopting the change.")
+  }))
   return [
     ...Array.map(alternatives, ({ placed }, index) => ({
       label: `Option ${index + 1}`,

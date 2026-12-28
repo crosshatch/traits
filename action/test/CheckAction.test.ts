@@ -11,9 +11,6 @@ import * as TempRepo from "traits/test/TempRepo.ts"
 import * as TestDatabase from "traits/test/TestDatabase.ts"
 import * as OfflineProvider from "traits/test/workers/OfflineProvider.ts"
 
-const action = fileURLToPath(new URL("../main.ts", import.meta.url))
-const provider = import.meta.resolve("traits/test/workers/OfflineProviderPreload.ts")
-
 layer(NodeServices.layer)("the GitHub Action's check script", (it) => {
   it.effect(
     "caches only assessments outside the checkout, and asks again only for what changed",
@@ -36,13 +33,13 @@ layer(NodeServices.layer)("the GitHub Action's check script", (it) => {
           const before = yield* fs.readDirectory(repo)
           yield* fs.writeFileString(output, "")
           const handle = yield* spawner.spawn(
-            ChildProcess.make(process.execPath, [action], {
+            ChildProcess.make(process.execPath, [fileURLToPath(new URL("../main.ts", import.meta.url))], {
               cwd: repo,
               extendEnv: true,
               env: {
                 RUNNER_TEMP: runner,
                 GITHUB_OUTPUT: output,
-                NODE_OPTIONS: `--import=${provider}`,
+                NODE_OPTIONS: `--import=${import.meta.resolve("traits/test/workers/OfflineProviderPreload.ts")}`,
                 CI: "true",
                 DO_NOT_TRACK: "1",
                 OPENAI_API_KEY: "test",

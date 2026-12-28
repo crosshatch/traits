@@ -6,10 +6,9 @@ import { noRuntimeTypeof } from "./no_runtime_typeof.ts"
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } })
 const error = { messageId: "runtimeTypeof" }
 
-tester.run("no-runtime-typeof", noRuntimeTypeof, {
+new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run("no-runtime-typeof", noRuntimeTypeof, {
   valid: [
     'const isServer = typeof document === "undefined"',
     'const missing = "undefined" !== typeof process',

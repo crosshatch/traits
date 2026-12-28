@@ -6,10 +6,9 @@ import { noLengthComparison } from "./no_length_comparison.ts"
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } })
 const error = { messageId: "length" }
 
-tester.run("no-length-comparison", noLengthComparison, {
+new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run("no-length-comparison", noLengthComparison, {
   valid: [
     'import { Array } from "effect"; if (Array.isReadonlyArrayNonEmpty(items)) use(items);',
     'import { String } from "effect"; const blank = String.isEmpty(text);',

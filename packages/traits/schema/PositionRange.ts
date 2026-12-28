@@ -20,9 +20,7 @@ export const PositionRange = S.Struct({
     })
   )
 
-const PositionRangeParts = S.TemplateLiteralParser([PositionFromString, "-", PositionFromString])
-
-export const PositionRangeFromString = PositionRangeParts.pipe(
+export const PositionRangeFromString = S.TemplateLiteralParser([PositionFromString, "-", PositionFromString]).pipe(
   S.decodeTo(
     S.toType(PositionRange),
     SchemaTransformation.transform({

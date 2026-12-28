@@ -10,6 +10,7 @@ const details =
 
 export const reflectionInstructions = `${firstLine}\n${details}`
 
+// oxlint-disable-next-line custom/no-single-use-module-bindings -- custom/strip-margin-multiline-text requires a variable.
 const usage = String.stripMargin(`
 | ${details}
 | Use only the Traits tools currently listed.

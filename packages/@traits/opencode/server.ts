@@ -58,14 +58,11 @@ export type CompletedCall = Extract<ToolHooks["execute.after"], { readonly statu
 /** The Code Mode tool a model calls with a script; the script's own tool calls run inside it. */
 export const codeModeTool = "execute"
 
-// What a call wrote, read the way core reads it: the `FileDiff.Info` list a tool reports in `metadata.files`, or, for
-// the built-in `write`, which reports none, its input's path. Core does not export its reader publicly.
-const FilesMetadata = S.Struct({ files: S.Array(FileDiff.Info) })
-const WriteInput = S.Struct({ path: S.String })
-
 /** Paths a completed call left files at, as the tool reported them; deleted files are left out. */
 export const writtenPaths = (event: CompletedCall): ReadonlyArray<string> => {
-  const reported = pipe(event.result.metadata, S.decodeUnknownOption(FilesMetadata))
+  // What a call wrote, read the way core reads it: the `FileDiff.Info` list a tool reports in `metadata.files`, or, for
+  // the built-in `write`, which reports none, its input's path. Core does not export its reader publicly.
+  const reported = pipe(event.result.metadata, S.decodeUnknownOption(S.Struct({ files: S.Array(FileDiff.Info) })))
   if (Option.isSome(reported)) {
     return pipe(
       reported.value.files,
@@ -78,7 +75,7 @@ export const writtenPaths = (event: CompletedCall): ReadonlyArray<string> => {
   }
   return pipe(
     event.input,
-    S.decodeUnknownOption(WriteInput),
+    S.decodeUnknownOption(S.Struct({ path: S.String })),
     Option.match({ onNone: () => [], onSome: ({ path }) => [path] })
   )
 }

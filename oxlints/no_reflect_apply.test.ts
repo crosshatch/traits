@@ -6,10 +6,9 @@ import { noReflectApply } from "./no_reflect_apply.ts"
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } })
 const error = { messageId: "reflectApply" }
 
-tester.run("no-reflect-apply", noReflectApply, {
+new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run("no-reflect-apply", noReflectApply, {
   valid: [
     "const value = operation.apply(owner, args);",
     "Reflect.get(owner, key);",

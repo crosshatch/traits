@@ -6,10 +6,9 @@ import { noLiveLayerAlias } from "./no_live_layer_alias.ts"
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } })
 const error = (name: string, live: string) => ({ messageId: "alias", data: { name, live } })
 
-tester.run("no-live-layer-alias", noLiveLayerAlias, {
+new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run("no-live-layer-alias", noLiveLayerAlias, {
   valid: [
     "class Clock { static layer = live; static Test = Layer.succeed(Clock, fake); }",
     "class Clock { static Test = this.layer.pipe(Layer.provide(fakeTime)); }"

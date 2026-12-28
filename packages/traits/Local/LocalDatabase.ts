@@ -49,6 +49,7 @@ const definitions = SqlSchema.findAll({
     )
 })
 
+// oxlint-disable-next-line custom/no-single-use-module-bindings -- One semaphore must serialize every opening.
 const opening = Semaphore.makeUnsafe(1)
 
 /** The Drizzle database over the supplied client, with the current schema. */

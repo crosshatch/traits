@@ -6,29 +6,31 @@ import { noTypeofMemberIndex } from "./no_typeof_member_index.ts"
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } })
-
 const provider = 'import * as ProviderClient from "./ProviderClient.ts"\n'
 
-tester.run("no-typeof-member-index", noTypeofMemberIndex, {
-  valid: [
-    `${provider}type Client = ProviderClient.CompatibleClient`,
-    "const group = [1, 2]\ntype Item = (typeof group)[number]",
-    'import { values } from "./values.ts"\ntype Item = (typeof values)[number]',
-    'const local = { a: 1 }\ntype A = (typeof local)["a"]'
-  ],
-  invalid: [
-    {
-      code: `${provider}type Client = (typeof ProviderClient)[ProviderClient.CompatibleClientName]`,
-      errors: [{ messageId: "named", data: { name: "ProviderClient" } }]
-    },
-    {
-      code: `${provider}type Client = (typeof ProviderClient)["openrouter" | "cloudflare"]`,
-      errors: [{ messageId: "named", data: { name: "ProviderClient" } }]
-    },
-    {
-      code: 'import { clients } from "./clients.ts"\ntype Client = (typeof clients)["openrouter"]',
-      errors: [{ messageId: "named", data: { name: "clients" } }]
-    }
-  ]
-})
+new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run(
+  "no-typeof-member-index",
+  noTypeofMemberIndex,
+  {
+    valid: [
+      `${provider}type Client = ProviderClient.CompatibleClient`,
+      "const group = [1, 2]\ntype Item = (typeof group)[number]",
+      'import { values } from "./values.ts"\ntype Item = (typeof values)[number]',
+      'const local = { a: 1 }\ntype A = (typeof local)["a"]'
+    ],
+    invalid: [
+      {
+        code: `${provider}type Client = (typeof ProviderClient)[ProviderClient.CompatibleClientName]`,
+        errors: [{ messageId: "named", data: { name: "ProviderClient" } }]
+      },
+      {
+        code: `${provider}type Client = (typeof ProviderClient)["openrouter" | "cloudflare"]`,
+        errors: [{ messageId: "named", data: { name: "ProviderClient" } }]
+      },
+      {
+        code: 'import { clients } from "./clients.ts"\ntype Client = (typeof clients)["openrouter"]',
+        errors: [{ messageId: "named", data: { name: "clients" } }]
+      }
+    ]
+  }
+)

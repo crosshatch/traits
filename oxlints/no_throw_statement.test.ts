@@ -6,10 +6,9 @@ import { noThrowStatement } from "./no_throw_statement.ts"
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } })
 const error = { messageId: "throwStatement" }
 
-tester.run("no-throw-statement", noThrowStatement, {
+new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run("no-throw-statement", noThrowStatement, {
   valid: [
     'import { Effect } from "effect"; const f = Effect.fail(new NotFound());',
     'import { Result } from "effect"; const split = (n: number) => (n < 0 ? Result.fail(n) : Result.succeed(n));'

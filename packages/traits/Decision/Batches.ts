@@ -13,8 +13,6 @@ import { DecisionPolicy } from "./DecisionPolicy.ts"
 import * as DecisionSpend from "./DecisionSpend.ts"
 import { DecisionSpendError } from "./DecisionSpendError.ts"
 
-const encodeQuestion = S.encodeEffect(S.fromJsonString(S.Unknown))
-
 type Decisions = Readonly<Record<string, Exclude<Decision.Any, Decision.Locate>>>
 type Entry<D extends Decisions> = readonly [name: string, decision: D[string]]
 
@@ -44,7 +42,9 @@ const weigh = Effect.fnUntraced(function* <Input extends S.Constraint, D extends
     Record.keys(options.decisions),
     <K extends string>(name: K) => {
       const entry: Entry<D> = [name, options.decisions[name]]
-      return encodeQuestion(Record.fromEntries([entry])).pipe(
+      return pipe(
+        Record.fromEntries([entry]),
+        S.encodeEffect(S.fromJsonString(S.Unknown)),
         Effect.map((json) => ({ entry, weight: counter.count(json) }))
       )
     },

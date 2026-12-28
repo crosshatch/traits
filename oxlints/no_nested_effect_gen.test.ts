@@ -6,10 +6,9 @@ import { noNestedEffectGen } from "./no_nested_effect_gen.ts"
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } })
 const error = { messageId: "nested" }
 
-tester.run("no-nested-effect-gen", noNestedEffectGen, {
+new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run("no-nested-effect-gen", noNestedEffectGen, {
   valid: [
     'import { Effect } from "effect"; Effect.gen(function* () { const a = yield* one; return a; });',
     'import { Effect } from "effect"; Effect.gen(function* () { yield* Effect.gen(function* () {}).pipe(Effect.scoped); });',

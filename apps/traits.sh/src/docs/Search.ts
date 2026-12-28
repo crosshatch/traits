@@ -87,8 +87,6 @@ export interface Result {
   readonly snippet: ReadonlyArray<string>
 }
 
-const escape = String.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")
-
 const snippetOf = (text: string, terms: ReadonlyArray<string>): ReadonlyArray<string> => {
   const lower = String.toLowerCase(text)
   const first = Math.min(...Array.getSomes(Array.map(terms, (term) => String.indexOf(lower, term))), text.length)
@@ -106,7 +104,10 @@ const snippetOf = (text: string, terms: ReadonlyArray<string>): ReadonlyArray<st
         )
   const window = String.slice(text, start, start + 140)
   const shown = `${start > 0 ? "…" : ""}${window}${start + 140 < text.length ? "…" : ""}`
-  return String.split(shown, new RegExp(`(${Array.join(Array.map(terms, escape), "|")})`, "iu"))
+  return String.split(
+    shown,
+    new RegExp(`(${Array.join(Array.map(terms, String.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")), "|")})`, "iu")
+  )
 }
 
 const byScore = Order.flip(Order.mapInput(Order.Number, ({ score }: { readonly score: number }) => score))

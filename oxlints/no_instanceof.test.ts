@@ -6,9 +6,7 @@ import { noInstanceof } from "./no_instanceof.ts"
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } })
-
-tester.run("no-instanceof", noInstanceof, {
+new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run("no-instanceof", noInstanceof, {
   valid: ["const ok = Predicate.isError(value)", "const ok = S.is(User)(value)", "const schema = S.instanceOf(URL)"],
   invalid: [
     {

@@ -6,10 +6,9 @@ import { noPointFreeLog } from "./no_point_free_log.ts"
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } })
 const error = (logger: string) => ({ messageId: "pointFree", data: { logger } })
 
-tester.run("no-point-free-log", noPointFreeLog, {
+new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run("no-point-free-log", noPointFreeLog, {
   valid: [
     "lines.forEach((line) => console.log(line));",
     'import { Effect } from "effect"; Effect.forEach(lines, (line) => Effect.log(line));',

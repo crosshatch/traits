@@ -27,15 +27,6 @@ const keyTarget = (
     Match.orElse(() => undefined)
   )
 
-const tab = Array.join(
-  [
-    "relative -mb-px shrink-0 border-b px-0 pt-0 pb-[0.4rem] font-mono text-small tracking-[0.04em]",
-    "border-transparent text-muted hover:text-ink",
-    "aria-selected:border-accent aria-selected:text-ink"
-  ],
-  " "
-)
-
 export const Tabs = Html.component({
   name: "DocTabs",
   props: S.Struct({ id: S.String, labels: S.Array(S.String) }),
@@ -70,7 +61,16 @@ export const Tabs = Html.component({
         .children(
           Array.map(labels.slice(0, count), (label, index) =>
             h.button
-              .class(tab)
+              .class(
+                Array.join(
+                  [
+                    "relative -mb-px shrink-0 border-b px-0 pt-0 pb-[0.4rem] font-mono text-small tracking-[0.04em]",
+                    "border-transparent text-muted hover:text-ink",
+                    "aria-selected:border-accent aria-selected:text-ink"
+                  ],
+                  " "
+                )
+              )
               .key(`${index}`)
               .ref(Array.getUnsafe(buttons, index))
               .attrs({

@@ -6,10 +6,9 @@ import { noMessageChains } from "./no_message_chains.ts"
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } })
 const error = (chain: string, depth: number) => ({ messageId: "chain", data: { chain, depth, maxDepth: 3 } })
 
-tester.run("no-message-chains", noMessageChains, {
+new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run("no-message-chains", noMessageChains, {
   valid: [
     "const city = order.customer.address;",
     "const city = order.customer.address.city;",

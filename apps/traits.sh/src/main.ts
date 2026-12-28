@@ -5,14 +5,12 @@ import { BrowserRouter, HtmlHydrate } from "effect/ui/html"
 import { App } from "./App.ts"
 import { SiteRoute } from "./routes.ts"
 
-const State = S.fromJsonString(S.JsonObject)
-
 // Adopts the DOM, Model and state that src/entry.server.ts rendered. The
 // route comes from the URL, the one the server rendered, and the Router
 // follows links between pages without reloading.
 pipe(
   document.getElementById("state")!.textContent,
-  S.decodeEffect(State),
+  S.decodeEffect(S.fromJsonString(S.JsonObject)),
   Effect.map((state) => HtmlHydrate.hydrate(App, Router.props(SiteRoute), document.getElementById("root")!, state)),
   Layer.unwrap,
   Layer.provide(BrowserRouter.layer({ routes: SiteRoute })),

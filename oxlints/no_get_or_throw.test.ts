@@ -6,10 +6,9 @@ import { noGetOrThrow } from "./no_get_or_throw.ts"
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } })
 const error = (member: string) => ({ messageId: "getOrThrow", data: { member } })
 
-tester.run("no-get-or-throw", noGetOrThrow, {
+new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run("no-get-or-throw", noGetOrThrow, {
   valid: [
     'import { Option } from "effect"; Option.getOrElse(value, () => 0);',
     'import { Option } from "effect"; Option.match(value, { onNone: () => 0, onSome: (n) => n });',

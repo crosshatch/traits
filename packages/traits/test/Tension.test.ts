@@ -39,8 +39,6 @@ const files = {
   "traits/d.md": trait({ name: "d", subject: "Pipelines", assertion: "Start with pipe." })
 }
 
-const Instructions = S.Struct({ other: S.Struct({ assertion: S.String }) })
-
 /** Relates two traits by the words of the second one's assertion, and counts the questions of each request. */
 const decisionModel = (requests: Array<number>) =>
   Layer.effect(
@@ -51,7 +49,9 @@ const decisionModel = (requests: Array<number>) =>
           requests.push(Record.size(decisions))
           return {
             answers: Record.map(decisions, ({ instructions }) => {
-              const assertion = S.is(Instructions)(instructions) ? instructions.other.assertion : ""
+              const assertion = S.is(S.Struct({ other: S.Struct({ assertion: S.String }) }))(instructions)
+                ? instructions.other.assertion
+                : ""
               const label = Match.value(assertion).pipe(
                 Match.when(String.includes("Never"), () => "contradiction" as const),
                 Match.when(String.includes("Always"), () => "duplicate" as const),

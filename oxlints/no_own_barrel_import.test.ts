@@ -6,9 +6,7 @@ import { noOwnBarrelImport } from "./no_own_barrel_import.ts"
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } })
-
-tester.run("no-own-barrel-import", noOwnBarrelImport, {
+new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run("no-own-barrel-import", noOwnBarrelImport, {
   valid: [
     'import { AllowanceError } from "./AllowanceError.ts"',
     'import { Allowance } from "../Allowance/index.ts"',

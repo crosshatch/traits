@@ -8,11 +8,6 @@ export interface Doc extends DocFrontmatter {
   readonly document: Markdown.Document
 }
 
-const modules = import.meta.glob<{ readonly default: unknown; readonly frontmatter: unknown }>(
-  "../../../../packages/traits/docs/*.md",
-  { eager: true }
-)
-
 const slugOf = (path: string) => pipe(path, String.split("/"), Array.lastNonEmpty, String.slice(0, -".md".length))
 
 // The page's title is its frontmatter's, so its own first `#` heading goes.
@@ -26,20 +21,27 @@ const bySectionThenOrder = Order.combine(
   Order.mapInput(Order.Number, (doc: Doc) => doc.order)
 )
 
-const decodeFrontmatter = S.decodeUnknownOption(DocFrontmatter)
-
 /** Every page, in reading order. */
 export const docs: ReadonlyArray<Doc> = Array.sort(
-  Array.flatMap(Record.toEntries(modules), ([path, module]) =>
-    Option.toArray(
-      decodeFrontmatter(module.frontmatter).pipe(
-        Option.map((frontmatter) => ({
-          ...frontmatter,
-          slug: slugOf(path),
-          document: withoutTitle(Markdown.decodeDocument(module.default))
-        }))
+  Array.flatMap(
+    Record.toEntries(
+      import.meta.glob<{ readonly default: unknown; readonly frontmatter: unknown }>(
+        "../../../../packages/traits/docs/*.md",
+        { eager: true }
       )
-    )
+    ),
+    ([path, module]) =>
+      Option.toArray(
+        pipe(
+          module.frontmatter,
+          S.decodeUnknownOption(DocFrontmatter),
+          Option.map((frontmatter) => ({
+            ...frontmatter,
+            slug: slugOf(path),
+            document: withoutTitle(Markdown.decodeDocument(module.default))
+          }))
+        )
+      )
   ),
   bySectionThenOrder
 )

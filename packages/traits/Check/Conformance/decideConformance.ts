@@ -12,14 +12,6 @@ export interface Question {
   readonly traits: Array.NonEmptyReadonlyArray<PreparedTrait>
 }
 
-const Source = S.Struct({
-  id: S.Int,
-  path: WorkspacePath,
-  /** Omitted when the excerpt is the whole file. */
-  location: PositionRange.PositionRange.pipe(S.optionalKey),
-  text: S.String
-})
-
 /** Share source text across questions and emit each request's answers as it returns, placed by segment and trait. */
 export const decideConformance = (pack: Question) => {
   const sources = Array.map(pack.segments, (segment, id) => {
@@ -41,7 +33,17 @@ export const decideConformance = (pack: Question) => {
     )
   )
   return Batches.stream({
-    input: S.Struct({ sources: S.NonEmptyArray(Source) }),
+    input: S.Struct({
+      sources: S.NonEmptyArray(
+        S.Struct({
+          id: S.Int,
+          path: WorkspacePath,
+          /** Omitted when the excerpt is the whole file. */
+          location: PositionRange.PositionRange.pipe(S.optionalKey),
+          text: S.String
+        })
+      )
+    }),
     value: { sources },
     decisions: Record.fromEntries(
       Array.flatMap(sources, ({ id }) =>

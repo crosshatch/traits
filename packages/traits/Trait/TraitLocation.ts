@@ -5,15 +5,13 @@ import type { WorkspaceDirectory, WorkspacePath } from "../schema/index.ts"
 
 const traitDirectoryPattern = "**/*traits"
 
-const traitDirectoryFilter = PathFilter.select([traitDirectoryPattern], { dot: true })
-
-const fileFilter = PathFilter.select([`${traitDirectoryPattern}/*.md`, "**/*.trait.md"], { dot: true })
-
 /** Whether a workspace-relative path is that of a file that holds a trait: Markdown directly inside *traits directories, or named *.trait.md anywhere. */
-export const isFile = (path: WorkspacePath) => !PathFilter.excludes(fileFilter, path)
+export const isFile = (path: WorkspacePath) =>
+  !PathFilter.excludes(PathFilter.select([`${traitDirectoryPattern}/*.md`, "**/*.trait.md"], { dot: true }), path)
 
 /** Whether every Markdown file directly inside a workspace-relative directory holds a trait: any directory whose name ends in traits. */
-export const isTraitDirectory = (directory: WorkspaceDirectory) => !PathFilter.excludes(traitDirectoryFilter, directory)
+export const isTraitDirectory = (directory: WorkspaceDirectory) =>
+  !PathFilter.excludes(PathFilter.select([traitDirectoryPattern], { dot: true }), directory)
 
 /** The path a trait is written to in a directory. Outside a *traits directory only the *.trait.md name marks it as a trait. */
 export const file = ({ directory, name }: { readonly directory: WorkspaceDirectory; readonly name: string }) =>

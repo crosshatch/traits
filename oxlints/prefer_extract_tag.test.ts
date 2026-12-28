@@ -6,9 +6,7 @@ import { preferExtractTag } from "./prefer_extract_tag.ts"
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } })
-
-tester.run("prefer-extract-tag", preferExtractTag, {
+new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run("prefer-extract-tag", preferExtractTag, {
   valid: [
     'type Request = Types.ExtractTag<AllowanceOutcome, "InputRequired">',
     'type Completed = Extract<Call, { readonly status: "completed" }>',

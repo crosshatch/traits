@@ -7,14 +7,13 @@ import { noUnboundedRetry } from "./no_unbounded_retry.ts"
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } })
 const imports = String.stripMargin(`
 |import { Effect, Schedule, Stream } from "effect";
 |import { HttpClient } from "effect/http";
 |`)
 const unbounded = [{ messageId: "unboundedRetry" }]
 
-tester.run("no-unbounded-retry", noUnboundedRetry, {
+new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run("no-unbounded-retry", noUnboundedRetry, {
   valid: [
     {
       code: String.stripMargin(`${imports}

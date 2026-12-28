@@ -6,9 +6,7 @@ import { noInvisibleUnicode } from "./no_invisible_unicode.ts"
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } })
-
-tester.run("no-invisible-unicode", noInvisibleUnicode, {
+new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run("no-invisible-unicode", noInvisibleUnicode, {
   valid: [
     'const greeting = "hello";',
     'const escaped = "\\u200B";',
