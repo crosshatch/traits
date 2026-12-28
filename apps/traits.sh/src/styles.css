@@ -369,6 +369,38 @@
     }
   }
 
+  .copy-spot {
+    position: relative;
+    isolation: isolate;
+  }
+  .copy-spot::before,
+  .copy-spot::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    opacity: 0;
+    background-attachment: fixed;
+    transition: opacity 300ms ease;
+  }
+  .copy-spot::before {
+    z-index: -1;
+    inset: -1px;
+    background-image: radial-gradient(11rem circle at var(--copy-x) var(--copy-y), var(--copy-tint), transparent);
+  }
+  .copy-spot::after {
+    z-index: 1;
+    inset: 0;
+    background-image: radial-gradient(
+      16rem circle at var(--copy-x) var(--copy-y),
+      color-mix(in srgb, var(--copy-tint) 16%, transparent),
+      transparent
+    );
+  }
+  .copy-spot[data-lit="true"]::before,
+  .copy-spot[data-lit="true"]::after {
+    opacity: 1;
+  }
+
   .mark-flow {
     display: none;
   }

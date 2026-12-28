@@ -1,6 +1,6 @@
 import { Array, Match, Schema as S, String } from "effect"
-import { Command, Component, UiSchema } from "effect/ui"
-import { Html, HtmlCommand } from "effect/ui/html"
+import { Command, UiSchema } from "effect/ui"
+import { Html } from "effect/ui/html"
 
 import { CopyStatus, CopyText } from "../clipboard/commands/CopyText.ts"
 import { SiteRoute } from "../routes.ts"
@@ -16,34 +16,15 @@ export const links = {
 export const docSource = (slug: string) =>
   `https://github.com/crosshatch/traits/edit/main/packages/traits/docs/${slug}.md`
 
-const Way = S.Literals(["agent", "terminal"])
-type Way = typeof Way.Type
-const order = Way.literals
-
-// Two ways to start, each one text: what the reader sees is what they copy.
-const ways = {
-  agent: [
-    "Set up or upgrade Traits here with https://traits.sh/SETUP.md. Keep my package manager. Ask before choosing or replacing anything."
-  ],
-  terminal: ["npm install --save-dev traits", "claude mcp add --scope project traits -- npx traits mcp"]
-} as const satisfies Record<Way, ReadonlyArray<string>>
-const Tabs = Array.map(order, (way) => Html.ref(`Start.${way}`, "button"))
+const prompt =
+  "Set up or upgrade Traits here with https://traits.sh/SETUP.md. Keep my package manager. Ask before choosing or replacing anything."
 
 const StartMessage = UiSchema.TaggedEnum({
-  ChoseWay: { way: Way },
-  PressedTabKey: { key: S.String },
+  MovedPointer: { x: S.Finite, y: S.Finite },
+  LeftPointer: {},
   ClickedCopy: {},
   ChangedStatus: { status: CopyStatus }
 })
-
-// With two tabs, every arrow goes to the other one.
-const keyTarget = (key: string, way: Way): Way | undefined =>
-  Match.value(key).pipe(
-    Match.when("Home", () => "agent" as const),
-    Match.when("End", () => "terminal" as const),
-    Match.whenOr("ArrowLeft", "ArrowRight", () => (way === "agent" ? "terminal" : "agent")),
-    Match.orElse(() => undefined)
-  )
 
 // An address may only wrap before a slash of its path, never inside
 // "https://", and is printed in the accent.
@@ -58,29 +39,6 @@ const Address = <M>(h: Html.H<M>, url: string) => {
     )
 }
 
-const Line = <M>(h: Html.H<M>, { way, line }: { readonly way: Way; readonly line: string }) =>
-  h.span
-    .class(
-      "block",
-      // A prompt the reader sees but does not copy.
-      way === "terminal" && "pl-[2ch] -indent-[2ch] before:text-muted before:content-['$_']"
-    )
-    .children(
-      ...Array.map(String.split(line, /(?<address>https:\S+?)(?=\.?(?:\s|$))/u), (part, index) =>
-        index % 2 === 1 ? Address(h, part) : part
-      )
-    )
-
-// The tabs sit in the copy box's header as plain words: the chosen way in ink.
-const tab = Array.join(
-  [
-    "py-[0.65rem] text-small tracking-[0.1em] uppercase transition-colors duration-150",
-    "text-faint hover:text-muted",
-    "aria-selected:text-ink"
-  ],
-  " "
-)
-
 const hint = (status: CopyStatus) =>
   Match.value(status).pipe(
     Match.when("Copied", () => "copied"),
@@ -89,69 +47,45 @@ const hint = (status: CopyStatus) =>
     Match.exhaustive
   )
 
-/** The hero's way in: start with an agent or a terminal, then the links. */
+/** The hero's way in: the setup prompt for a coding agent, copied on a press. */
 export const Start = Html.component({
   name: "Start",
-  model: S.Struct({ way: Way, status: CopyStatus }),
+  model: S.Struct({ status: CopyStatus, lit: S.Boolean, x: S.Finite, y: S.Finite }),
   message: StartMessage
 }).make({
-  init: () => ({ way: "agent" as const, status: "Idle" as const }),
+  init: () => ({ status: "Idle" as const, lit: false, x: 0, y: 0 }),
   update: {
-    ChoseWay: ($, { way }) => $.evolve({ way, status: "Idle" }),
-    PressedTabKey: ($, { key }) => {
-      const way = keyTarget(key, $.model.way)
-      if (way === undefined) {
-        return $.model
-      }
-      return $.evolve({ way, status: "Idle" }).run(
-        HtmlCommand.focus(Array.getUnsafe(Tabs, order.indexOf(way)), () => Component.noop)
-      )
-    },
+    MovedPointer: ($, { x, y }) => $.evolve({ lit: true, x, y }),
+    LeftPointer: ($) => $.evolve({ lit: false }),
     ClickedCopy: ($) =>
-      $.run(
-        CopyText.make({ text: Array.join(ways[$.model.way], "\n") }).pipe(
-          Command.map((status) => StartMessage.ChangedStatus({ status }))
-        )
-      ),
+      $.run(CopyText.make({ text: prompt }).pipe(Command.map((status) => StartMessage.ChangedStatus({ status })))),
     ChangedStatus: ($, { status }) => $.evolve({ status })
   },
-  view: (h, { status, way }) =>
+  view: (h, { lit, status, x, y }) =>
     // As wide as the copy box's longest line (67ch) and its padding, in its own ch.
     h.div
-      .class("mx-auto w-[calc(67ch+2.5rem)] max-w-full text-left font-mono text-[0.95rem] max-sm:text-note")
+      .class(
+        "copy-spot group mx-auto w-[calc(67ch+2.5rem)] max-w-full text-left font-mono text-[0.95rem] max-sm:text-note"
+      )
+      .style({
+        "--copy-tint": status === "Copied" ? "var(--color-pass)" : "var(--color-accent)",
+        "--copy-x": `${x}px`,
+        "--copy-y": `${y}px`
+      })
+      .attr("data-lit", `${lit}`)
+      .on("pointermove", ({ pointerType, x, y }) =>
+        pointerType === "touch" ? undefined : StartMessage.MovedPointer({ x, y })
+      )
+      .on("pointerleave", StartMessage.LeftPointer())
       .children(
         h.div.class("overflow-hidden bg-fill").children(
-          // The header: the two ways in, and the copy button.
+          // The header: who the prompt is for, and the copy button.
           h.div.class("flex items-center justify-between gap-4 bg-fill-strong px-5 max-sm:px-4").children(
-            h.div
-              .class("flex gap-5")
-              .attrs({ role: "tablist", "aria-label": "Start with an agent or a terminal" })
-              .on(
-                "keydown",
-                ({ key }) => (keyTarget(key, way) === undefined ? undefined : StartMessage.PressedTabKey({ key })),
-                { preventDefault: true }
-              )
-              .children(
-                Array.map(order, (key, index) =>
-                  h.button
-                    .class(tab)
-                    .key(key)
-                    .ref(Array.getUnsafe(Tabs, index))
-                    .attrs({
-                      type: "button",
-                      role: "tab",
-                      "aria-selected": `${way === key}`,
-                      "aria-controls": "start-command",
-                      tabindex: way === key ? "0" : "-1"
-                    })
-                    .on("click", StartMessage.ChoseWay({ way: key }))
-                    .children(key)
-                )
-              ),
+            h.span.class("py-[0.65rem] text-small tracking-[0.1em] text-ink uppercase").children("agent"),
             h.button
               .class(
                 "py-[0.65rem] text-small tracking-[0.1em] uppercase transition-colors duration-150",
-                status === "Copied" ? "text-pass" : "text-muted hover:text-ink"
+                status === "Copied" ? "text-pass" : "text-muted group-hover:text-accent"
               )
               .attrs({ type: "button", "aria-label": "Copy" })
               .on("click", StartMessage.ClickedCopy())
@@ -160,18 +94,16 @@ export const Start = Html.component({
           // The prompt itself, which copies on a press too.
           h.button
             .class(
-              "block w-full px-5 py-4 text-left leading-[1.75] text-ink outline-offset-[-2px] hover:bg-fill-strong max-sm:px-4",
-              "[overflow-wrap:anywhere] transition-colors duration-150"
+              "block w-full px-5 py-4 text-left leading-[1.75] text-ink outline-offset-[-2px] max-sm:px-4",
+              "[overflow-wrap:anywhere]"
             )
-            .id("start-command")
-            .attrs({
-              type: "button",
-              role: "tabpanel",
-              "aria-label":
-                way === "agent" ? "Copy the setup prompt for your coding agent" : "Copy the terminal commands"
-            })
+            .attrs({ type: "button", "aria-label": "Copy the setup prompt for your coding agent" })
             .on("click", StartMessage.ClickedCopy())
-            .children(...Array.map(ways[way], (line) => Line(h, { way, line }))),
+            .children(
+              ...Array.map(String.split(prompt, /(?<address>https:\S+?)(?=\.?(?:\s|$))/u), (part, index) =>
+                index % 2 === 1 ? Address(h, part) : part
+              )
+            ),
           h.span
             .class("sr-only")
             .attr("role", "status")
