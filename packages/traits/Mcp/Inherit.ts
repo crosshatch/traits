@@ -26,7 +26,7 @@ export const InheritParameters = S.Struct({
   }).pipe(S.optionalKey),
   ruling: Inheritance.Ruling.annotateKey({
     description:
-      "A ruling the user gave explicitly. To answer a prompt, give the path and digest of the candidate the previous call returned. To change a ruling already given, such as disabling a trait that is enabled or enabling one that was disabled, give the path and leave out the digest."
+      "A ruling the user gave explicitly. One that answers a prompt holds the path and digest of the candidate the previous call returned. One without a digest changes a ruling already given, such as disabling a trait that is enabled or enabling one that was disabled, and is on the definition the file holds now."
   }).pipe(S.optionalKey)
 })
 

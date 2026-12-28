@@ -46,6 +46,24 @@ the directory and it walks you through the same rounds with the
 [`inherit`](mcp-tools.md#inherit) tool, fixing what each enabled trait flags
 before the next.
 
+Name the directory the first time. Traits looks for shared traits only in the
+places `traits.json` already has rulings for, so a submodule or package you have
+just added is not noticed by `traits check`, `traits inheritance status` or a
+frozen check until its first review.
+
+To take a whole collection at once, add `--unattended`:
+
+```sh
+traits inheritance review shared --unattended
+```
+
+It enables every trait and disables the ones that duplicate a trait you already
+check against. It stops at a trait that contradicts one of yours, which needs
+your ruling, and when a check cannot be finished. Suspicions against the traits
+it enabled do not stop it: it names those traits when it ends and exits with
+`1`. Settle them with `traits check --fix-violations`, or add `--fix-violations`
+to the review.
+
 Each ruling, to enable or to disable, is saved in `traits.json` with a digest of
 the definition it was given on:
 
@@ -62,7 +80,10 @@ the definition it was given on:
 
 Rulings are grouped by the directory the trait files lie in, with `.` for the
 root of the project, and each file is named without its `.md`. Each value is `y`
-for an enabled trait or `n` for a disabled one, then the digest.
+for an enabled trait or `n` for a disabled one, then the digest. Traits writes
+`inheritance` as the last key of the file and leaves the order of the others as
+it found it. Changing a `y` to an `n` by hand, or back, is the same as running
+`traits inheritance disable` or `enable`.
 
 Commit it, so everyone who works on the project and CI check against the same
 traits. Within those places the usual rules decide what a trait is: Markdown
@@ -114,7 +135,11 @@ To change one ruling later, run `traits inheritance disable <trait>` or
 In CI, run `traits check --frozen`, which fails when a shared trait awaits
 review or cannot be read, or when `traits.json` still holds a ruling that no
 longer applies. No check changes `traits.json`. An upgrade then has to carry its
-rulings, the way a lockfile carries an install.
+rulings, the way a lockfile carries an install. Without `--frozen` those traits
+are left out with a warning and the check goes on with the rest, so a run can
+pass while checking against fewer traits than `traits.json` enables. The
+[GitHub Action](github-action.md#shared-traits) runs frozen unless you turn that
+off.
 
 `traits inheritance status` lists the enabled, disabled and pending traits, and
 `traits list traits` shows every trait file Traits checks against, shared ones
@@ -170,7 +195,21 @@ change only when someone updates the submodule and commits that. Until a clone
 has fetched the submodule, with `git clone --recurse-submodules` or
 `git submodule update --init`, its enabled traits cannot be read: `traits check`
 warns about them, and fails with `--frozen`. In CI, have the checkout step fetch
-submodules too.
+submodules too; see [the GitHub Action](github-action.md#shared-traits).
+
+### Moving your own traits into a shared repository
+
+Traits you already check against can move to a shared repository without
+starting over. Saved decisions and dismissals are keyed by a trait's subject,
+assertion, purpose and body, not by its path, so a trait that arrives through a
+submodule with the same wording reuses everything saved for it.
+
+1. Put the trait files in a collection of the shared repository and push it.
+2. Remove them from the project and add the repository as a submodule.
+3. Run `traits inheritance review <directory> --unattended` and commit
+   `traits.json`, `.gitmodules` and the submodule.
+4. If a [metatrait](metatraits.md) of yours names the old directory, such as one
+   about where traits belong, update it.
 
 ## Writing traits to be shared
 

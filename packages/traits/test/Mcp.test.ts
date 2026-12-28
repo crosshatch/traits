@@ -1510,7 +1510,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         assert.isTrue(rejected.isError)
       }
       const { structuredContent } = yield* propose([merge])
-      const { status } = yield* S.decodeUnknownEffect(Mcp.ProposeTraits.ProposeTraits.successSchema)(structuredContent)
+      const { status } = yield* pipe(
+        structuredContent,
+        S.decodeUnknownEffect(Mcp.ProposeTraits.ProposeTraits.successSchema)
+      )
       if (status._tag !== "Review") {
         return assert.fail("Expected delegated review")
       }

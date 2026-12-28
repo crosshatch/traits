@@ -39,10 +39,7 @@ traits allowance set --usd 5       # replace the weekly limit with $5
 Enter a decimal amount with up to nine fractional digits. Use `0` to block new
 charges or `-1` to remove the limit. Unlimited usage still incurs charges and is
 recorded. The status JSON uses `-1` for both `limit` and `available` when
-unlimited. An unattended first run needs an explicit `--allowance`. If upgrading
-from a token allowance, follow the
-[database setup instructions](https://github.com/crosshatch/traits/blob/main/packages/traits/SETUP.md#check-the-local-databases)
-first.
+unlimited. An unattended first run needs an explicit `--allowance`.
 
 For example, two requests costing $0.03 and $0.12 leave $2.35 of a $2.50
 allowance, regardless of the models or token counts. The normal summary shows

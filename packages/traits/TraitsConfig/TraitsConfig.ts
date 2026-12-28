@@ -41,7 +41,7 @@ export const TraitsConfig = S.Struct({
         "Project-relative globs that narrow which files are checked, such as packages/core/** or docs/*.md. By default, Traits checks files Git tracks or would track outside submodules. Trait discovery is independent of include."
     })
     .pipe(S.optionalKey),
-  /** The traits enabled or disabled from places Git does not list for the project, such as submodules and ignored directories. Managed with traits inheritance. */
+  /** The traits enabled or disabled from places Git does not list for the project, such as submodules and ignored directories, grouped by workspace-relative directory and named without .md. Managed with traits inheritance. */
   inheritance: InheritanceConfig.pipe(S.withDecodingDefaultKey(Effect.succeed({}))),
   /** Project-relative globs for files and directories to skip. These win over include and inheritance. */
   exclude: S.Array(GlobPatterns.GlobPattern)

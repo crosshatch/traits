@@ -78,17 +78,6 @@ When you are the one following this page:
 
 ## Coming from an earlier release
 
-Check scripts and hooks for `traits precommit`. Integrity checks now run as part
-of `traits check`, which may also incur charges. Confirm that cost with the user
-before adding a check to a hook.
-
-If the project already uses `traits.json`, validate it against the installed
-`traits.schema.json`. Preserve a numeric `threshold` by using it for both
-cutoffs, for example `0.6` becomes `[0.6, 0.6]`. Leave an omitted threshold
-unset. If the traits already use `assertion`, continue with
-[Check the local databases](#check-the-local-databases). Otherwise start at step
-4 below.
-
 Earlier releases were configured by a `traits.ts` module, kept traits with
 `requirement` and `applicability` in their frontmatter, and were started with
 `traits` alone. None of that is read any more, and nothing is checked until the
@@ -155,187 +144,29 @@ first four steps are done.
      `.claude/skills/traits`. It tells an agent to call `derive_trait` and
      `check_traits`, which no longer exist.
 
-6. [Check the local databases](#check-the-local-databases), then restart the
-   server.
+6. Restart the server. It creates a new `traits.sqlite` at the root of the
+   repository, and the first check asks the decision model about every file, so
+   tell the user before running it. `traits baseline` takes the codebase as it
+   stands in its place.
 
 ### Check the local databases
 
-Traits initializes an empty database. The setup agent handles changes to
-existing schemas before starting the new version.
+A project coming from an earlier release has no database to migrate: the new one
+is created when the server restarts. This section is for a `traits.sqlite` that
+Traits refuses or cannot open.
 
 Stop Traits CLI and MCP processes in all worktrees. Check the main checkout
 first, then each linked worktree. Skip missing or empty `traits.sqlite` files.
-Inspect each existing database with `sqlite3 -readonly traits.sqlite '.schema'`.
 
 When Traits refuses a store whose schema differs from the current one, its error
 names the file and shows the current schema, the schema of the file and the
-statements that would reconcile them. Use these for any difference not covered
-below. Keep the rows of `models`, `assessments` and `segments`, which hold past
-checks.
-
-- If `assessments` has `traitDigest`, follow
-  [Rename the trait digest of assessments](#rename-the-trait-digest-of-assessments)
-  below.
-- If `assessments` has `traitPath`, follow
-  [Drop the trait path of assessments](#drop-the-trait-path-of-assessments)
-  below.
-- If `segments` stores `applicability` and `conformance`, follow
-  [Reset the assessment store](#reset-the-assessment-store) below. A fresh store
-  includes the current allowance schema.
-- If `segments` has `conformingProbability`, `violatingProbability` and
-  `notApplicableProbability`, keep the store. Check
-  `PRAGMA table_info(allowances);`. The current table has `id`, nullable integer
-  `nanodollars`, a non-null `paused` flag, `unpriced` and `updated`. If it
-  already matches, skip the allowance table migration.
-
-Check `PRAGMA table_info(usage);` independently. If `acknowledged` is missing,
-save a verified SQLite backup outside the repository and run the following. All
-existing missing prices remain unacknowledged.
-
-```sql
-BEGIN IMMEDIATE;
-ALTER TABLE usage ADD COLUMN acknowledged INTEGER NOT NULL DEFAULT false;
-PRAGMA integrity_check;
-```
-
-Verify the usage totals against the backup and check that integrity returned
-`ok`. Run `COMMIT;` on success or `ROLLBACK;` on a mismatch.
-
-For a USD table missing only the policy column, save a verified SQLite `.backup`
-outside the repository. Run the following in one connection.
-
-```sql
-BEGIN IMMEDIATE;
-ALTER TABLE allowances ADD COLUMN unpriced TEXT NOT NULL DEFAULT 'block';
-PRAGMA integrity_check;
-```
-
-Verify that the limit, pause state and usage match the backup, the policy is
-`block` and the integrity check returned `ok`. Run `COMMIT;` on success or
-`ROLLBACK;` on a mismatch. Restart all clients.
-
-For a token-based table, first save a verified SQLite `.backup` outside the
-repository. Record the allowance row, pause state and usage totals. Preserve the
-existing `usage.cost` nanodollars and `usage.unpriced` counts. Never convert a
-token count into dollars using a guessed price.
-
-1. Preserve null (unset), `-1` (unlimited) and `0` (blocked). If an older build
-   stored unlimited as zero, keep it blocked unless the user explicitly confirms
-   unlimited. For a positive token limit ask for a new USD limit. Leave the
-   limit unset if the user has not chosen one. Check CI inputs and scripts for
-   old token amounts, including bare integers, before running them.
-2. In one SQLite connection start `BEGIN IMMEDIATE;`. For a nullable `tokens`
-   column and a `paused` flag, run the following. If the flag is named
-   `declined`, rename it to `paused` first.
-
-   ```sql
-   UPDATE allowances SET tokens = NULL WHERE tokens > 0;
-   ALTER TABLE allowances RENAME COLUMN tokens TO nanodollars;
-   ALTER TABLE allowances ADD COLUMN unpriced TEXT NOT NULL DEFAULT 'block';
-   PRAGMA integrity_check;
-   ```
-
-   For an older non-null `tokens` column, create a replacement table with the
-   current schema inside the transaction. Copy the ID and timestamp, carrying
-   over only the sentinel values above. Preserve any refusal from
-   `allowance_declines` as `paused = 1`, including a refusal before first
-   funding. Keep usage, assessments and dismissals intact. If the schema is
-   unfamiliar, stop and ask the user.
-
-3. If the user selected a USD amount, write the exact integer number of
-   nanodollars (one dollar is 1,000,000,000) without changing the pause flag.
-   Check the allowance row and usage totals against the backup and confirm
-   `PRAGMA integrity_check;` returns `ok`. Commit only after verification. Roll
-   back on mismatch. Restart all clients with the updated version and confirm
-   the result with `npx traits allowance status`.
-
-### Rename the trait digest of assessments
-
-Each assessment is saved under a digest of the trait's subject, assertion,
-purpose and optional body. The older store used a digest of the entire trait
-file. Assessments from that store no longer match. The first check asks the
-decision model about every file again, and earlier dismissals no longer apply.
-Tell the user before starting.
-
-Save a verified SQLite `.backup` outside the repository, then run the following
-in one connection.
-
-```sql
-BEGIN IMMEDIATE;
-ALTER TABLE assessments RENAME COLUMN traitDigest TO criteriaDigest;
-PRAGMA integrity_check;
-```
-
-Check that `assessments` holds as many rows as in the backup and that the
-integrity check returned `ok`. Run `COMMIT;` on success or `ROLLBACK;` on a
-mismatch. No check reads the earlier rows. `npx traits prune` deletes them.
-
-If the GitHub Action restores decisions saved by an earlier release, change its
-`cache-key` input to a fresh value such as `criteria`. Restart all clients.
-
-### Drop the trait path of assessments
-
-Each assessment is saved under the trait's criteria alone, so a trait that is
-moved, renamed or taken from another place keeps its assessments and dismissals.
-The older store also saved the trait's path. Rows that differ only in that path
-now describe the same assessment, and one of each group is kept: a complete one
-before a partial one, then the one with the most dismissals, then the newest.
-
-Save a verified SQLite `.backup` outside the repository, then run the following
-in one connection. `PRAGMA foreign_keys = OFF` has to come before the
-transaction, since rebuilding the table with foreign keys on deletes every
-segment.
-
-```sql
-PRAGMA foreign_keys = OFF;
-BEGIN IMMEDIATE;
-CREATE TEMP TABLE kept AS
-  SELECT id FROM (
-    SELECT a.id, row_number() OVER (
-      PARTITION BY a.path, a.model, a.fileDigest, a.criteriaDigest
-      ORDER BY a.complete DESC,
-        (SELECT count(*) FROM segments s
-          WHERE s.assessment = a.id AND s.dismissed IS NOT NULL) DESC,
-        a.id DESC
-    ) AS n
-    FROM assessments a
-  ) WHERE n = 1;
-UPDATE assessments SET baselined = 1
-  WHERE baselined = 0 AND id IN (SELECT id FROM kept) AND EXISTS (
-    SELECT 1 FROM assessments o
-    WHERE o.baselined = 1 AND o.path = assessments.path
-      AND o.model = assessments.model
-      AND o.fileDigest = assessments.fileDigest
-      AND o.criteriaDigest = assessments.criteriaDigest);
-DELETE FROM segments WHERE assessment NOT IN (SELECT id FROM kept);
-DELETE FROM assessments WHERE id NOT IN (SELECT id FROM kept);
-CREATE TABLE `__new_assessments` (
-  `id` integer PRIMARY KEY AUTOINCREMENT,
-  `path` text NOT NULL,
-  `model` integer NOT NULL,
-  `fileDigest` text NOT NULL,
-  `criteriaDigest` text NOT NULL,
-  `complete` integer NOT NULL,
-  `baselined` integer DEFAULT false NOT NULL,
-  CONSTRAINT `fk_assessments_model_models_id_fk` FOREIGN KEY (`model`) REFERENCES `models`(`id`) ON DELETE CASCADE,
-  CONSTRAINT `assessments_path_model_fileDigest_criteriaDigest_unique` UNIQUE(`path`,`model`,`fileDigest`,`criteriaDigest`)
-);
-INSERT INTO `__new_assessments`
-  SELECT `id`, `path`, `model`, `fileDigest`, `criteriaDigest`, `complete`, `baselined`
-  FROM `assessments`;
-DROP TABLE `assessments`;
-ALTER TABLE `__new_assessments` RENAME TO `assessments`;
-SELECT count(*) FROM segments
-  WHERE assessment NOT IN (SELECT id FROM assessments);
-PRAGMA foreign_key_check;
-PRAGMA integrity_check;
-```
-
-Check that no segment is left without an assessment, that the foreign key check
-returned nothing and that the integrity check returned `ok`. `assessments` holds
-fewer rows than the backup only by the merged groups. Run `COMMIT;` on success
-or `ROLLBACK;` on a mismatch, then `PRAGMA foreign_keys = ON;`. Restart all
-clients.
+statements that would reconcile them. Save a verified SQLite `.backup` outside
+the repository, then follow the error: run `PRAGMA foreign_keys = OFF` before
+opening a transaction, make the changes in one transaction, and before
+committing check `PRAGMA integrity_check` and `PRAGMA foreign_key_check`. Keep
+the rows of `models`, `assessments` and `segments`, which hold past checks. If
+the schema is unfamiliar, stop and ask the user, or
+[reset the assessment store](#reset-the-assessment-store).
 
 ### Reset the assessment store
 
@@ -347,8 +178,8 @@ clients.
    sidecars (if present) to a backup directory outside the repository. Check the
    main checkout first, then each linked worktree. Keep `traits.journal`, the
    trait files and `traits.json` in place.
-3. If the GitHub Action restores decisions from the old format, change its
-   `cache-key` input to a fresh value such as `probabilities`.
+3. If the GitHub Action restores decisions saved in the old format, change its
+   `cache-key` input to a fresh value.
 4. Restart Traits in the main checkout first. It creates a fresh database. Set
    the shared allowance again if prompted, then resume linked worktrees.
 

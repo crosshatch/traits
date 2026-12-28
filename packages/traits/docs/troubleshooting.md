@@ -84,6 +84,28 @@ A check never changes `traits.json`. Run `traits inheritance review`, or ask
 your agent to review inherited traits, to drop the rulings, and commit
 `traits.json`.
 
+**The GitHub Action fails before checking.** It runs frozen, so the cause is the
+same as above. Most often the workflow did not fetch the submodule that holds
+the enabled traits; see [shared traits](github-action.md#shared-traits).
+
+**A trait you enabled is not being checked against.** Run
+`traits inheritance status`. A pending trait changed since its ruling and an
+unreadable one cannot be found, and neither is checked against until settled.
+`traits list traits` shows every trait a check uses.
+
+**A new submodule's or package's traits are not found.** Traits looks only in
+places `traits.json` has rulings for. Name the directory once:
+`traits inheritance review <directory>`.
+
+**You moved or renamed a trait.** Its saved decisions and dismissals are kept,
+because they are keyed by the trait's subject, assertion, purpose and body.
+Editing any of those asks the model again.
+
+**The agent's Traits tools fail after an upgrade or a change to `traits.json`.**
+The MCP server keeps running the version it started with, which may not read a
+newer `traits.json` or database. Restart the server, or the agent session that
+owns it.
+
 **Every command fails outside a repository.** Traits works inside a Git
 checkout. Only `--help`, `--version` and `traits telemetry` work elsewhere.
 

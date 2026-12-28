@@ -2,8 +2,6 @@ import { Array, flow, Order, pipe, Record, Schema as S, SchemaTransformation, St
 
 import { Digest, WorkspacePath } from "../schema/index.ts"
 
-const byKey = Order.mapInput(Order.String, ([key]: readonly [string, unknown]) => key)
-
 const Rulings = S.Record(WorkspacePath, S.toType(Digest.Digest))
 
 /** The rulings given on traits from places Git does not list for the project, each kept with the digest of the definition it was given on. They are stored grouped under each directory by file name without the .md every trait file ends in, each as y or n, for enabled or disabled, then the digest. */
@@ -52,7 +50,7 @@ export const InheritanceConfig = S.Record(
             ...Array.map(Record.toEntries(disabled), ([file, digest]) => [file, ["n", ":", digest]] as const),
             ...Array.map(Record.toEntries(enabled), ([file, digest]) => [file, ["y", ":", digest]] as const)
           ],
-          Array.sort(byKey),
+          Array.sortWith(([key]) => key, Order.String),
           Array.groupBy(([file]) => (String.includes("/")(file) ? String.replace(file, /\/[^/]+$/u, "") : ".")),
           Record.map((entries) =>
             Record.fromEntries(
@@ -64,7 +62,7 @@ export const InheritanceConfig = S.Record(
             )
           ),
           Record.toEntries,
-          Array.sort(byKey),
+          Array.sortWith(([key]) => key, Order.String),
           Record.fromEntries
         )
       })

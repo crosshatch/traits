@@ -79,6 +79,32 @@ and the later copy wins.
 
 The `state-restored` output is `true` when the run restored saved decisions.
 
+### Shared traits
+
+A project that [inherits traits](sharing.md) from a submodule has to fetch it,
+since `actions/checkout` leaves submodules out unless asked. Fetch all of them
+with `submodules: true` on the checkout step, or only the one that holds traits:
+
+```yaml
+- uses: actions/checkout@v4
+  with:
+    persist-credentials: false
+- run: git submodule update --init --depth 1 shared
+```
+
+A submodule in a private repository needs credentials the workflow token does
+not have, such as a deploy key, and a submodule given as an SSH URL needs to be
+fetched over HTTPS or with a key. Traits published in a package need the package
+installed before the action runs.
+
+The action runs the check with `--frozen`. A shared trait that awaits review or
+cannot be read, or a ruling in `traits.json` that no longer applies, fails the
+run before anything is checked, with a message naming the traits. This is what
+keeps a missing submodule from passing quietly with fewer traits. Set
+`frozen: "false"` to leave such traits out with a warning. A frozen check looks
+only in the places `traits.json` has rulings for, so a newly added submodule is
+not noticed until its traits have been reviewed once.
+
 ## What one run does
 
 1. **Install.** The action sets up Node and installs the Traits CLI from its own
@@ -90,9 +116,9 @@ The `state-restored` output is `true` when the run restored saved decisions.
 3. **Restore.** It downloads that artifact, a `traits.sqlite` holding models,
    assessments and segments. A failed lookup or download only warns, and the run
    continues without saved decisions.
-4. **Check.** It runs `traits check` with a database of its own outside the
-   checkout. That database starts with the restored decisions, or with those of
-   a `traits.sqlite` in the checkout when there is one. Unchanged files and
+4. **Check.** It runs `traits check --frozen` with a database of its own outside
+   the checkout. That database starts with the restored decisions, or with those
+   of a `traits.sqlite` in the checkout when there is one. Unchanged files and
    traits reuse their decisions, including suspicions and dismissals. Anything
    else goes to the decision model, within the run's allowance.
 5. **Review.** With `review: "true"`, [the reviewer](#the-reviewer) reads each
