@@ -40,8 +40,8 @@ export const submit = Effect.fn("Review.dismiss")(function* ({ dismissals }: Sub
   const accepted: Array<Report.FindingId> = []
   if (Array.isReadonlyArrayNonEmpty(items)) {
     yield* Effect.gen(function* () {
-      const config = yield* TraitsConfig.CurrentTraitsConfig
-      const model = config.models.decision
+      const { models, threshold } = yield* TraitsConfig.CurrentTraitsConfig
+      const model = models.decision
       if (publishedModel === undefined || !sameModelReference(publishedModel, model)) {
         return
       }
@@ -77,7 +77,7 @@ export const submit = Effect.fn("Review.dismiss")(function* ({ dismissals }: Sub
       if (Array.isReadonlyArrayEmpty(candidates)) {
         return
       }
-      const saved = yield* save({ model, threshold: config.threshold, proposals: candidates })
+      const saved = yield* save({ model, threshold, proposals: candidates })
       for (const { findingId: id } of saved) {
         accepted.push(id)
         reasons.delete(id)

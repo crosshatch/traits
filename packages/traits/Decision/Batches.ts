@@ -30,7 +30,7 @@ interface Options<Input extends S.Constraint, D extends Decisions> {
 const weigh = Effect.fnUntraced(function* <Input extends S.Constraint, D extends Decisions>(
   options: Options<Input, D>
 ) {
-  const policy = yield* DecisionPolicy
+  const { maxRequestTokens } = yield* DecisionPolicy
   const counter = yield* TokenCounter
   const inputTokens = yield* pipe(
     options.value,
@@ -49,7 +49,7 @@ const weigh = Effect.fnUntraced(function* <Input extends S.Constraint, D extends
     },
     { concurrency: "unbounded" }
   )
-  return { questions, remaining: policy.maxRequestTokens - inputTokens }
+  return { questions, remaining: maxRequestTokens - inputTokens }
 })
 
 /** Ask one funded request and record what it spent. A failure only the user can fix becomes an `ProviderError`. */
@@ -79,8 +79,8 @@ const send = Effect.fn("Batches.send")(
   retryRateLimited,
   Effect.catchTags({
     AiError: Effect.fnUntraced(function* (error) {
-      const config = yield* CurrentTraitsConfig
-      return yield* ProviderError.fromAiError(error, { role: "decision", model: config.models.decision }) ?? error
+      const { models } = yield* CurrentTraitsConfig
+      return yield* ProviderError.fromAiError(error, { role: "decision", model: models.decision }) ?? error
     })
   })
 )
@@ -100,7 +100,7 @@ export const assertFits = Effect.fn("Batches.assertFits")(function* <Input exten
 export const stream = Effect.fn("Batches.stream")(function* <Input extends S.Constraint, D extends Decisions>(
   options: Options<Input, D>
 ) {
-  const policy = yield* DecisionPolicy
+  const { maxQuestions } = yield* DecisionPolicy
 
   // Avoid tokenizing unfunded work. An empty batch requires no allowance.
   if (!Record.isEmptyRecord(options.decisions)) {
@@ -109,7 +109,7 @@ export const stream = Effect.fn("Batches.stream")(function* <Input extends S.Con
   const { questions, remaining } = yield* weigh(options)
   const groups = Array.map(
     chunksByWeight(questions, {
-      maxItems: policy.maxQuestions,
+      maxItems: maxQuestions,
       maxWeight: Math.max(1, remaining),
       weight: (item) => item.weight
     }),

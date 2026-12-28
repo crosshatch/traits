@@ -9,8 +9,8 @@ import * as AssessableTrait from "./AssessableTrait.ts"
 
 /** Passes every file a check would assess, as it stands, for every trait as it stands, and gives how many pairs of a file and a trait were not in the baseline already. */
 export const baseline = Effect.gen(function* () {
-  const config = yield* CurrentTraitsConfig
-  const model = config.models.decision
+  const { models, concurrency } = yield* CurrentTraitsConfig
+  const model = models.decision
   const traits = yield* Trait.traits
   const assessable = Array.getSomes(Array.map(traits, AssessableTrait.make))
   const paths = Array.isReadonlyArrayEmpty(assessable) ? [] : yield* Input.select
@@ -28,7 +28,7 @@ export const baseline = Effect.gen(function* () {
         Array.flatMap(matched, ({ resolved, matchesContent }) => (matchesContent(input.content) ? [resolved] : []))
       )
     }),
-    { concurrency: config.concurrency }
+    { concurrency }
   )
   return Number.sumAll(added)
 }).pipe(Effect.withSpan("Check.baseline"))

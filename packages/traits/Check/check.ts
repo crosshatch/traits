@@ -24,11 +24,11 @@ import { CheckSelection, selects, unmatched, UnmatchedTraitSelectionError } from
 import * as PreparedTrait from "./PreparedTrait.ts"
 
 export const check = Effect.gen(function* () {
-  const config = yield* CurrentTraitsConfig
+  const { models, threshold, concurrency } = yield* CurrentTraitsConfig
   const segmenter = yield* Segmenter
-  const policy = yield* DecisionPolicy
+  const { maxPackSegments, maxPackTokens } = yield* DecisionPolicy
   const counter = yield* TokenCounter
-  const model = config.models.decision
+  const model = models.decision
   const selection = yield* CheckSelection
   const traits = yield* Trait.traits
   if (selection.traits !== undefined) {
@@ -102,7 +102,7 @@ export const check = Effect.gen(function* () {
       }
       return [resolved]
     })
-    const cached = yield* AssessmentStore.lookup({ target, threshold: config.threshold, traits: applicable })
+    const cached = yield* AssessmentStore.lookup({ target, threshold, traits: applicable })
     for (const resolved of applicable) {
       const saved = cached(resolved)
       if (saved === "baselined") {
@@ -136,8 +136,8 @@ export const check = Effect.gen(function* () {
       : []
     const packs = Array.flatMap(groups, (group) =>
       chunksByWeight(group, {
-        maxItems: policy.maxPackSegments,
-        maxWeight: policy.maxPackTokens,
+        maxItems: maxPackSegments,
+        maxWeight: maxPackTokens,
         weight: ({ segment }) => counter.count(Segment.content(segment))
       })
     )
@@ -228,7 +228,7 @@ export const check = Effect.gen(function* () {
     })
     return { count: Array.reduce(work, 0, (total, item) => total + item.count), run }
   })
-  const options = { concurrency: config.concurrency }
+  const options = { concurrency }
   // Only an interactive pass needs the full denominator before dispatching the first pack.
   const plans = progress === undefined ? undefined : yield* Effect.forEach(paths, plan, options)
   if (plans !== undefined) {
@@ -248,7 +248,7 @@ export const check = Effect.gen(function* () {
     return yield* rejected.value
   }
   return {
-    context: { model, threshold: config.threshold, traits },
+    context: { model, threshold, traits },
     files: Record.fromEntries(files),
     ...(counts.unanswered > 0 && {
       incompleteComparisons: { unanswered: counts.unanswered }

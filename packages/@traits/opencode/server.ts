@@ -196,8 +196,8 @@ export const make = (check: Check) =>
           return []
         }
         // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The plugin API types session errors as `unknown`; a failure here is unexpected, so it becomes a defect.
-        const session = yield* ctx.session.get({ sessionID: event.sessionID }).pipe(Effect.orDie)
-        const { directory } = session.location
+        const { location } = yield* ctx.session.get({ sessionID: event.sessionID }).pipe(Effect.orDie)
+        const { directory } = location
         const files = new Set(Array.map(paths, (written) => AbsolutePath.make(path.resolve(directory, written))))
         const checkOne = (file: AbsolutePath) => checkFile(directory, file)
         return yield* Effect.forEach(files, checkOne, { concurrency: "unbounded" })

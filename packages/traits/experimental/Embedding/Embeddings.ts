@@ -28,8 +28,8 @@ const digest = Effect.fnUntraced(function* (text: string) {
  * model. A failure only the user can fix becomes a `ProviderError`.
  */
 export const embed = Effect.fn("Embeddings.embed")(function* (texts: ReadonlyArray<string>) {
-  const config = yield* CurrentTraitsConfig
-  const configured = config.models.embedding
+  const { models } = yield* CurrentTraitsConfig
+  const configured = models.embedding
   if (configured === undefined) {
     return yield* EmbeddingUnconfiguredError.make({})
   }

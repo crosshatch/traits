@@ -9,28 +9,31 @@ export default class RelayWorker extends Cloudflare.Worker<RelayWorker>()(
   "RelayWorker",
   { main: import.meta.url, domain: "telemetry.traits.sh" },
   Effect.gen(function* () {
-    const traces = yield* Axiom.Dataset("Traces", {
+    const { otelTracesEndpoint, name } = yield* Axiom.Dataset("Traces", {
       name: "traits-traces",
       kind: "otel:traces:v1",
       description: "Traces reported by Traits"
     })
-    const url = yield* traces.otelTracesEndpoint
-    const dataset = yield* traces.name
-    const ingestToken = yield* Axiom.ApiToken("IngestToken", {
+    const url = yield* otelTracesEndpoint
+    const dataset = yield* name
+    const { token } = yield* Axiom.ApiToken("IngestToken", {
       name: "traits-ingest",
       description: "Ingest-only token for the traces reported by Traits",
-      datasetCapabilities: traces.name.pipe(Output.map((dataset) => ({ [dataset]: { ingest: ["create"] } })))
+      datasetCapabilities: name.pipe(Output.map((dataset) => ({ [dataset]: { ingest: ["create"] } })))
     })
-    const token = yield* ingestToken.token
+    const ingestToken = yield* token
     return {
       fetch: Telemetry.relay({
         signals: ["traces"],
         route: Effect.fn("RelayWorker.route")(function* () {
-          const bearer = yield* token
-          const name = yield* dataset
+          const bearer = yield* ingestToken
+          const datasetName = yield* dataset
           const endpoint = yield* url
           return [
-            { url: endpoint, headers: { authorization: `Bearer ${Redacted.value(bearer)}`, "x-axiom-dataset": name } }
+            {
+              url: endpoint,
+              headers: { authorization: `Bearer ${Redacted.value(bearer)}`, "x-axiom-dataset": datasetName }
+            }
           ]
         })
       })

@@ -58,8 +58,8 @@ const relate = (other: TraitClaim) =>
  * claim are duplicates without asking, and a pair the model left unanswered is absent from the comparisons.
  */
 export const compare = Effect.fn("Comparison.compare")(function* ({ traits, focus }: CompareOptions) {
-  const config = yield* CurrentTraitsConfig
-  const model = config.models.decision
+  const { models, concurrency } = yield* CurrentTraitsConfig
+  const model = models.decision
   const claimed = yield* Effect.forEach(
     traits,
     (trait) => Effect.map(Claim.fromTrait(trait.content), (claim) => ({ trait, ...claim })),
@@ -101,7 +101,7 @@ export const compare = Effect.fn("Comparison.compare")(function* ({ traits, focu
           )
         }).pipe(Stream.map((batch) => ({ questions, batch })))
       },
-      { concurrency: config.concurrency }
+      { concurrency }
     ),
     Stream.runForEach(
       Effect.fnUntraced(function* ({ questions, batch }) {

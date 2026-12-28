@@ -14,7 +14,7 @@ export const ScreenInput = S.Struct({
 })
 
 export const screen = Effect.fn("Evolution.screen")(function* (value: ScreenInput) {
-  const outcomes = yield* Batches.stream({
+  const { convention } = yield* Batches.stream({
     input: S.Struct({
       insight: S.String.annotateKey({
         description: "User feedback to assess for a reusable project convention."
@@ -34,12 +34,11 @@ export const screen = Effect.fn("Evolution.screen")(function* (value: ScreenInpu
       })
     }
   }).pipe(Batches.collect)
-  const outcome = outcomes.convention
-  if (outcome === undefined || Result.isFailure(outcome)) {
+  if (convention === undefined || Result.isFailure(convention)) {
     yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsReflectDecision, "unanswered")
     return "unanswered" as const
   }
-  const { label, probabilities } = outcome.success
+  const { label, probabilities } = convention.success
   const decision = label === "derive" && probabilities.derive >= 0.65 ? "derive" : "skip"
   yield* Effect.annotateCurrentSpan({
     [TelemetryConstants.TraitsReflectLabel]: label,

@@ -7,8 +7,8 @@ import { nextExpiry } from "./AllowanceStore.ts"
 
 /** Recheck availability after writes and each expiry while blocked, since missing prices can clear before funds return. */
 export const watchChanges = Effect.gen(function* () {
-  const db = yield* Database.Database
-  return watchFileChanges(db.$client.config.filename).pipe(
+  const { $client } = yield* Database.Database
+  return watchFileChanges($client.config.filename).pipe(
     // Start the expiry timer even if watching fails. Only debounce subsequent writes.
     Stream.ignore,
     Stream.peel(Sink.take<void>(1)),
