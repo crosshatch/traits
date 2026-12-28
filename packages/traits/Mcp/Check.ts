@@ -77,7 +77,10 @@ export const Check = Tool.make("check", {
   | A failure is not a clean check. Its message says how to fix the setup, or what only the user can fix, such as credentials or credits with the model's provider. Fix what you can, tell the user what you cannot, then call again.
   `),
   parameters: S.Struct({
-    verbose: S.Boolean.pipe(S.optionalKey),
+    verbose: S.Boolean.annotateKey({
+      description:
+        "Whether the report includes every assessed segment with its scores and verdict, and guidance for every trait."
+    }).pipe(S.optionalKey),
     files: GlobPatterns.GlobPatterns.annotateKey({
       description:
         "Workspace-relative paths or globs that narrow the check to the selected files they match. Every selected file is checked when omitted."
