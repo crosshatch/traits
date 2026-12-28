@@ -52,6 +52,7 @@
       "established-domain-terms-in-names": "y:b04c38a86f361289b291753fe85e233e252ee027ca482d4d9b9ecc830d7932af",
       "event-driven-change-detection-over-polling": "y:16a469955477acacc618d687c85c952c1b80714e4464920129417f11643037d6",
       "export-instances-instead-of-forwarding-wrappers": "y:7094ce1dbaf9352bed05d4abcaed37b2d8c6a84aa5781fca976032b2195029da",
+      "flow-for-forwarding-callbacks": "y:df55505c1e5fcff07b3bb3b008c7421b854fc40a737ae9e7637b425e6a50dbbf",
       "functions-live-with-the-data-they-work-on": "y:8375d12db377efa1644006646331a75e52f6141638419081a4a48bd035f30979",
       "guard-writes-that-depend-on-reads": "y:f5ff6c9638c37bb807794cd2f4e082d4dd7252092143aea13c77e74ce5b8c8e7",
       "hoist-shared-tagged-union-fields": "y:5b80e416f0f0bb57c96da57436990d89a528febbea7a35b53123558d2bdcf2d2",

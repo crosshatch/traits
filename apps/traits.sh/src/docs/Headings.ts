@@ -24,11 +24,6 @@ export const plainText = (content: ReadonlyArray<Markdown.Inline>): string =>
     ""
   )
 
-// GitHub's anchor for a heading, so the docs' existing `#…` links resolve:
-// lowercase, punctuation dropped, each space a hyphen.
-const slugify = (text: string) =>
-  pipe(text, String.toLowerCase, String.trim, String.replace(/[^\p{L}\p{N}\s_-]/gu, ""), String.replace(/\s/gu, "-"))
-
 export interface Anchor {
   readonly id: string
   readonly text: string
@@ -47,7 +42,15 @@ export const anchors = (document: Markdown.Document): ReadonlyMap<Markdown.Headi
       continue
     }
     const text = plainText(block.content)
-    const base = slugify(text)
+    // GitHub's anchor for a heading, so the docs' existing `#…` links resolve:
+    // lowercase, punctuation dropped, each space a hyphen.
+    const base = pipe(
+      text,
+      String.toLowerCase,
+      String.trim,
+      String.replace(/[^\p{L}\p{N}\s_-]/gu, ""),
+      String.replace(/\s/gu, "-")
+    )
     const count = seen.get(base) ?? 0
     seen.set(base, count + 1)
     result.set(block, { id: count === 0 ? base : `${base}-${count}`, text, level: block.level })

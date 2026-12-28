@@ -1,4 +1,4 @@
-import { Array, Effect, pipe, Record, Result, Schema as S, SchemaIssue, Stream } from "effect"
+import { Array, Effect, flow, pipe, Record, Result, Schema as S, SchemaIssue, Stream } from "effect"
 import { type AiError, Decision, DecisionModel } from "effect/ai"
 
 import { type AllowanceError, AllowanceStore, Spend } from "../Allowance/index.ts"
@@ -160,8 +160,8 @@ export const collect = Effect.fn("Batches.collect")(function* <D extends Decisio
   batches: Stream.Stream<Batch<D>, E, R>
 ) {
   const answered = yield* batches.pipe(
-    Stream.mapEffect((batch) =>
-      batch.pipe(
+    Stream.mapEffect(
+      flow(
         Result.mapError(({ error }) => error),
         Effect.fromResult
       )

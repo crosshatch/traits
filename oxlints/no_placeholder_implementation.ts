@@ -42,7 +42,7 @@ const normalize = (comment: ESTree.Comment): string =>
   pipe(
     comment.value,
     String.split("\n"),
-    Array.map((line) => pipe(line, String.replace(/^\s*\*?\s?/u, ""))),
+    Array.map(String.replace(/^\s*\*?\s?/u, "")),
     Array.join(" "),
     String.trim,
     String.toLowerCase

@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Array, Deferred, Effect, Layer, Order, pipe, Record, Result, Schema as S, Stream, String } from "effect"
+import { Array, Deferred, Effect, flow, Layer, Order, pipe, Record, Result, Schema as S, Stream, String } from "effect"
 import { AiError, Decision, DecisionModel } from "effect/ai"
 
 import { AllowanceStore, Spend } from "../Allowance/index.ts"
@@ -378,7 +378,7 @@ describe("decision batching", () => {
         value: {},
         decisions: { slow: question, fast: question }
       }).pipe(
-        Stream.map((batch) => batch.pipe(Result.getOrThrow, Record.keys)),
+        Stream.map(flow(Result.getOrThrow, Record.keys)),
         Stream.tap(() => Deferred.succeed(release, undefined)),
         Stream.runCollect,
         Effect.provideService(DecisionModel.DecisionModel, model),
