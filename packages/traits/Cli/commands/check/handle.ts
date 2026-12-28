@@ -1,11 +1,26 @@
-import { Effect, Layer, Match, Predicate, Result, Runtime, Schema as S } from "effect"
+import {
+  Array,
+  Effect,
+  FileSystem,
+  Layer,
+  Match,
+  Path,
+  pipe,
+  Predicate,
+  Result,
+  Runtime,
+  Schema as S,
+  String
+} from "effect"
 import { CliError } from "effect/cli"
 
 import { AllowanceStore } from "../../../Allowance/index.ts"
 import * as Check from "../../../Check/index.ts"
+import { GitRoot } from "../../../Git/index.ts"
 import { ProjectStore, EnvFile } from "../../../Local/index.ts"
 import * as Preflight from "../../../Preflight/index.ts"
 import * as Report from "../../../Report/index.ts"
+import { GlobPatterns } from "../../../schema/index.ts"
 import { TelemetryConstants } from "../../../Telemetry/index.ts"
 import * as Format from "../../../util/Format.ts"
 import * as AllowanceSetup from "../../AllowanceSetup.ts"
@@ -54,6 +69,23 @@ export class LoopRequiresFixError extends S.TaggedError<LoopRequiresFixError, { 
   override readonly [CliError.userMessage] = "--loop requires --fix-violations or --fix-uncertain."
   override readonly [Runtime.errorExitCode] = 3
 }
+
+/** The patterns as a check takes them, relative to the workspace root, from the ones a terminal gives relative to the current directory. */
+const fromCurrentDirectory = Effect.fnUntraced(function* (patterns: ReadonlyArray<string>) {
+  if (!Array.isReadonlyArrayNonEmpty(patterns)) return undefined
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const { root } = yield* GitRoot
+  const current = yield* fs.realPath(path.resolve())
+  return yield* pipe(
+    patterns,
+    Array.map((pattern) => {
+      const relative = path.relative(root, path.resolve(current, pattern))
+      return relative === "" ? "**" : pipe(relative, String.split(path.sep), Array.join("/"))
+    }),
+    S.decodeEffect(S.Array(GlobPatterns.GlobPattern))
+  )
+})
 
 const sameResult = S.toEquivalence(Check.CheckResult)
 
@@ -199,6 +231,13 @@ export default Effect.fn("Cli.Check")(function* (args: Args) {
   return yield* Display.setupWarnings.pipe(
     Effect.andThen(AllowanceSetup.ensure(args.allowance, args.unpriced)),
     Effect.andThen(run(args)),
+    Effect.provideServiceEffect(
+      Check.CheckSelection,
+      Effect.all(
+        { files: fromCurrentDirectory(args.paths), traits: fromCurrentDirectory(args.trait) },
+        { concurrency: "unbounded" }
+      )
+    ),
     Effect.provide(
       ProjectStore.layer.pipe(Layer.provideMerge(Preflight.withAgent), Layer.provideMerge(EnvFile.layer(args.dotenv)))
     ),

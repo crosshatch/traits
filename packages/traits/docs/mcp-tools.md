@@ -71,6 +71,13 @@ resolved, and the number of trait pairs that could not be compared.
 `verbose: true` adds every assessed segment with its scores and verdict. Results
 are cached per file, except for traits with [preludes](preludes.md).
 
+`files` and `traits` narrow one check to some of the files and traits the
+project selects. Each takes one workspace-relative path or glob, or a list of
+them, and a directory stands for everything under it. A `traits` pattern that
+matches no trait file fails. A narrowed check says nothing about the rest, and
+unchanged files cost nothing to recheck, so narrow to iterate on one trait or
+one area and finish with a check that gives neither.
+
 ## dismiss
 
 Marks verified false positives from the latest report as passing. Give each

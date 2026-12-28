@@ -23,10 +23,19 @@ whether its assertion holds.
 traits check
 traits check --allowance 2.50
 traits check --fix-violations --loop=3
+traits check packages/core "docs/*.md" --trait std.traits/reuse-branded-domain-types.md
 ```
+
+Paths narrow one run to some files, and `--trait` to some traits. Both take
+paths or globs relative to the current directory, and a directory stands for
+everything under it. They narrow what the project selects: a file that `include`
+leaves out or `exclude` removes stays unchecked, so passing a list of changed
+files is safe. Quote a glob to keep the shell from expanding it. Narrowed runs
+read and fill the same saved decisions as full ones.
 
 | Flag               | Meaning                                                                                                                                                          |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--trait path`     | Check only against these trait files. Repeat it to select more. Fails when one matches no trait file.                                                            |
 | `--allowance usd`  | Save a weekly USD limit shared across worktrees, such as `2.50`. `0` blocks spending and `-1` removes the limit. Required on the first run unless it can prompt. |
 | `--unpriced`       | Save how to handle missing prices: `block` (the default) stops further requests, `warn` counts only known costs.                                                 |
 | `--dotenv file`    | The `.env` file to read the model's credentials from. A variable already set in the environment wins.                                                            |

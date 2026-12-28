@@ -20,6 +20,7 @@ import type { CheckResult } from "./CheckResult/CheckResult.ts"
 import { FileRead, FileResult } from "./CheckResult/FileResult.ts"
 import type { SegmentResult } from "./CheckResult/SegmentResult.ts"
 import * as TraitResult from "./CheckResult/TraitResult.ts"
+import { CheckSelection, selects, unmatched, UnmatchedTraitSelectionError } from "./CheckSelection.ts"
 import * as PreparedTrait from "./PreparedTrait.ts"
 
 export const check = Effect.gen(function* () {
@@ -28,14 +29,30 @@ export const check = Effect.gen(function* () {
   const policy = yield* DecisionPolicy
   const counter = yield* TokenCounter
   const model = config.models.decision
+  const selection = yield* CheckSelection
   const traits = yield* Trait.traits
-  const assessable = Array.getSomes(Array.map(traits, AssessableTrait.make))
+  if (selection.traits !== undefined) {
+    const patterns = unmatched(
+      selection.traits,
+      Array.map(traits, ({ pin }) => pin.path)
+    )
+    if (Array.isArrayNonEmpty(patterns)) return yield* UnmatchedTraitSelectionError.make({ patterns })
+  }
+  const selected = selects(selection.traits)
+  const assessable = Array.getSomes(
+    Array.map(
+      Array.filter(traits, ({ pin }) => selected(pin.path)),
+      AssessableTrait.make
+    )
+  )
 
   const { tensions, counts } = yield* detect({ traits })
   const contradictions = Array.filter(tensions, ({ relation }) => relation === "contradiction")
   const contradicting = new Set(Array.flatMap(contradictions, ({ first, second }) => [first, second]))
   const rejection = yield* Ref.make(Option.none<ProviderError>())
-  const paths = Array.isReadonlyArrayEmpty(assessable) ? [] : yield* Input.select
+  const paths = Array.isReadonlyArrayEmpty(assessable)
+    ? []
+    : yield* Effect.map(Input.select, Array.filter(selects(selection.files)))
   // Unread files all share the same path exclusions.
   const excludedByPath = TraitResult.TraitResult.cases.Excluded.make({ by: "path" })
   const excludedByContent = TraitResult.TraitResult.cases.Excluded.make({ by: "content" })

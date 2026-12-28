@@ -5,7 +5,13 @@ import { HttpClient } from "effect/http"
 import { ChildProcessSpawner } from "effect/process"
 
 import { AllowanceError, AllowanceStore } from "../Allowance/index.ts"
-import { check, hasUnfunded, IncompleteComparisons } from "../Check/index.ts"
+import {
+  check,
+  CheckSelection,
+  hasUnfunded,
+  IncompleteComparisons,
+  UnmatchedTraitSelectionError
+} from "../Check/index.ts"
 import { Database, DatabaseError, DatabaseProvider } from "../Database/index.ts"
 import { GitRoot } from "../Git/index.ts"
 import { InputResolutionError } from "../Input/index.ts"
@@ -13,7 +19,7 @@ import * as Preflight from "../Preflight/index.ts"
 import { ProviderError } from "../Provider/index.ts"
 import * as Report from "../Report/index.ts"
 import { Findings } from "../Review/index.ts"
-import { FileAccessError, WorkspacePath } from "../schema/index.ts"
+import { FileAccessError, GlobPatterns, WorkspacePath } from "../schema/index.ts"
 import { SegmentationError } from "../Segmentation/SegmentationError.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
 import { Tension } from "../Tension/Tension.ts"
@@ -60,6 +66,7 @@ export const Check = Tool.make("check", {
   description: String.stripMargin(`
   | Call this tool whenever a project file or directory changes, or a command runs that may have changed one, including your own fixes. If unsure whether anything changed, call it. Investigate every newly reported suspicion, including metatrait findings in existing traits. A suspicion says that something within its location may violate the trait, or something in the file when it has no location. Verify each against all of that source and its trait. Fix confirmed violations with minimal behavior-preserving edits. Use evolve for authorized trait changes and preserve scope and exceptions. Never weaken a trait to silence a finding.
   | Checks files against traits, the project's conventions. Results are cached per file except for traits with preludes, which gather fresh evidence on each check. Set verbose to true for all assessed segments and trait guidance. Use inspect to query the latest successful check without rerunning it. The first check that needs a prelude or a model request asks the user for a weekly USD allowance shared across worktrees. When more work needs funding, the user is asked to top it off. If they decline either prompt, unfunded checks are incomplete and paid tools are hidden across worktrees until explicitly resumed. Tell the user they can ask to resume Traits. If prompt is returned, follow its instructions and submit the explicit answer via setAllowance.
+  | Give files or traits to narrow one check to some of the files and some of the traits the project selects: workspace-relative paths or globs, where a directory stands for everything under it. Use them to iterate on one trait or one area. Unchanged files cost nothing to recheck, so narrowing saves little otherwise, and a narrowed check says nothing about the rest: finish with a check that gives neither. A traits pattern that matches no trait file fails.
   | Returns { report }, with report omitted by default when there are no suspicions, incomplete checks, contradictions or uncertain matches. In verbose mode each entry in report.findings includes scores and a verdict whose _tag identifies the outcome. Dismissed findings already pass. It lists each file's suspicions and incomplete checks, plus guidance for each trait they violate.
   | report.incompleteComparisons counts unanswered trait pairs. Report this as an incomplete check even if files is empty.
   | report.contradictions lists pairs of traits that contradict each other, so no file can satisfy both. Those traits are not checked until the contradiction is resolved, and guidance includes both traits of each pair. Do not edit source for them. Resolve each contradiction first: propose revising, merging or narrowing the traits with proposeTraits, or keep both if the user says they do not conflict. Then check again.
@@ -69,7 +76,17 @@ export const Check = Tool.make("check", {
   | After fixes or dismissals, check again. Repeat for newly surfaced suspicions until no actionable findings remain. If blocked, report the unresolved findings and the specific blocker. Do not retry unchanged inputs without a reason.
   | A failure is not a clean check. Its message says how to fix the setup, or what only the user can fix, such as credentials or credits with the model's provider. Fix what you can, tell the user what you cannot, then call again.
   `),
-  parameters: S.Struct({ verbose: S.Boolean.pipe(S.optionalKey) }),
+  parameters: S.Struct({
+    verbose: S.Boolean.pipe(S.optionalKey),
+    files: GlobPatterns.GlobPatterns.annotateKey({
+      description:
+        "Check only the selected files these workspace-relative paths or globs match. Omit to check them all."
+    }).pipe(S.optionalKey),
+    traits: GlobPatterns.GlobPatterns.annotateKey({
+      description:
+        "Check only against the trait files these workspace-relative paths or globs match. Omit to check against them all."
+    }).pipe(S.optionalKey)
+  }),
   success: CheckReply,
   failure: S.Union([
     AllowanceError,
@@ -80,7 +97,8 @@ export const Check = Tool.make("check", {
     ProcessError,
     InputResolutionError,
     SegmentationError,
-    TraitResolutionError
+    TraitResolutionError,
+    UnmatchedTraitSelectionError
   ]),
   dependencies: [...dependencies, McpSchema.McpServerClient]
 })
@@ -96,8 +114,12 @@ export const layer = toolkit.toLayer(
     const session = yield* ContextUtil.pick(PromptSession)
     return {
       check: Effect.fn("Mcp.check")(
-        function* ({ verbose = false }) {
+        function* ({ verbose = false, files, traits }) {
           const attempt = check.pipe(
+            Effect.provideService(CheckSelection, {
+              files: files && Array.ensure(files),
+              traits: traits && Array.ensure(traits)
+            }),
             Effect.catchReason("AllowanceError", "Exhausted", (_, error) => Effect.succeed(error))
           )
           let checkResult = yield* attempt

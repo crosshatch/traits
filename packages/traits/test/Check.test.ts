@@ -965,6 +965,75 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
     })
   )
 
+  it.effect("narrows one check to the selected files and traits within what the project selects", () =>
+    Effect.gen(function* () {
+      const traits = yield* pipe(
+        [
+          { name: "first", purpose: "Example", assertion: "Check this." },
+          { name: "second", purpose: "Example", assertion: "Check that." }
+        ],
+        S.decodeEffect(S.Array(Trait.Trait))
+      )
+      const inputs = yield* pipe(
+        [
+          { path: "src/a.ts", content: "target" },
+          { path: "src/[id]/b.ts", content: "target" },
+          { path: "docs/c.md", content: "target" },
+          { path: "skipped/d.ts", content: "target" }
+        ],
+        S.decodeEffect(S.Array(Input))
+      )
+      const config = yield* pipe(
+        { models: { decision: "openai/example" }, include: ["src", "docs"] },
+        S.decodeEffect(TraitsConfig.TraitsConfig)
+      )
+      const root = yield* TempRepo.make({})
+      yield* TestTrait.write({ root, traits, inputs })
+      const unavailable = AiError.make({ module: "Test", method: "decide", reason: AiError.UnknownError.make({}) })
+      const patterns = S.decodeEffect(S.UndefinedOr(S.Array(GlobPatterns.GlobPattern)))
+      const run = (selection: { readonly files?: ReadonlyArray<string>; readonly traits?: ReadonlyArray<string> }) =>
+        Check.check.pipe(
+          Effect.provideServiceEffect(
+            Check.CheckSelection,
+            Effect.all(
+              { files: patterns(selection.files), traits: patterns(selection.traits) },
+              { concurrency: "unbounded" }
+            )
+          ),
+          Effect.provideService(Agent, TestAgent.unexpected),
+          Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
+          Effect.provide([
+            TempAllowance.layer(Money.Usd.make(10)),
+            DefaultSegmenter.layer,
+            Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({ decide: () => unavailable }))
+          ]),
+          Effect.provideService(GitRoot, { root, main: undefined }),
+          Effect.provide(TestDatabase.temporary)
+        )
+      const outcomes = (result: Check.CheckResult) => Record.map(result.files, (file) => Record.keys(file.traits))
+      const all = yield* run({})
+      assert.deepStrictEqual(outcomes(all), {
+        "docs/c.md": ["traits/first.md", "traits/second.md"],
+        "src/[id]/b.ts": ["traits/first.md", "traits/second.md"],
+        "src/a.ts": ["traits/first.md", "traits/second.md"]
+      })
+      const narrowed = yield* run({
+        files: ["src/[id]/b.ts", "docs", "skipped/**"],
+        traits: ["traits/sec*.md"]
+      })
+      assert.deepStrictEqual(outcomes(narrowed), {
+        "docs/c.md": ["traits/second.md"],
+        "src/[id]/b.ts": ["traits/second.md"]
+      })
+      assert.lengthOf(narrowed.context.traits, 2)
+      const none = yield* run({ files: ["absent"] })
+      assert.deepStrictEqual(outcomes(none), {})
+      const error = yield* Effect.flip(run({ traits: ["traits", "traits/third.md"] }))
+      assert.instanceOf(error, Check.UnmatchedTraitSelectionError)
+      assert.deepStrictEqual<ReadonlyArray<string>>(error.patterns, ["traits/third.md"])
+    })
+  )
+
   it.effect("skips the traits that contradict one another and checks them all when comparison fails", () =>
     Effect.gen(function* () {
       const traits = yield* Effect.forEach(
