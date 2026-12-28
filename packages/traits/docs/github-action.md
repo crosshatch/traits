@@ -68,6 +68,7 @@ and the later copy wins.
 | `unpriced`           | `block`            | What to do about missing prices. `warn` accepts charges beyond the limit.                                 |
 | `openrouter-api-key` | none               | OpenRouter credential for the decision model. The agent process inherits it.                              |
 | `review`             | `false`            | Ask the agent to review suspicions and dismiss false positives. It runs with its read arguments.          |
+| `frozen`             | `true`             | Fail before checking when a [shared trait](sharing.md) awaits review or cannot be read. `false` warns.    |
 | `baseline`           | `false`            | Take the codebase as it stands as the baseline, passing every trait, in place of checking. Needs `cache`. |
 | `agent`              | none               | The agent preset for this run, such as `opencode`, in place of `agent` in `traits.json`.                  |
 | `agent-args`         | none               | Extra arguments for that preset, one per line. Applies only with `agent`.                                 |

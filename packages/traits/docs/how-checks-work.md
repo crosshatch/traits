@@ -21,7 +21,7 @@ as possible and to say plainly when the answer is unclear.
    can satisfy both. See [tensions](tensions.md).
 3. **Selection.** Traits lists the files Git tracks or would track, narrowed by
    `include` and `exclude`, and pairs each file with the traits whose `path` and
-   `content` filters match it. See [scope](scope.md).
+   `content` filters match it. See [filters](filters-and-placement.md).
 4. **Saved decisions.** A pair that was decided before, for the same file
    content, trait criteria and decision model, reuses that decision without a
    request.

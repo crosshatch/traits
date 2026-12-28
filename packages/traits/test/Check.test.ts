@@ -450,8 +450,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         assert.strictEqual(requests, round * 2)
         const rows = yield* saved
         assert.deepEqual(
-          Array.map(rows, ({ path, traitPath }) => [path, traitPath]),
-          [[input.path, "traits/plain.md"]]
+          Array.map(rows, ({ path, criteriaDigest }) => [path, criteriaDigest]),
+          [[input.path, traits[3]?.pin.digest]]
         )
       }
     })
@@ -588,7 +588,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       })
       const target = yield* pipe("target", Digest.fromJson(S.String))
       const row = {
-        traitPath: "traits/example.md",
         model: "openai/example",
         fileDigest: target,
         criteriaDigest: resolved.pin.digest,
@@ -676,9 +675,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         [digest, changed, "openai/example"],
         [digest, digest, "openai/other"]
       ] as const) {
-        const current = [
-          { path: source, traitPath: "traits/example.md", model, fileDigest, criteriaDigest, assessment }
-        ]
+        const current = [{ path: source, model, fileDigest, criteriaDigest, assessment }]
         const after = yield* Effect.gen(function* () {
           yield* TestDatabase.seed(current)
           const report = yield* Report.make(before).pipe(Effect.provide(Report.FindingIdGenerator.layer))
@@ -1133,14 +1130,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const dynamic = yield* decode({
         name: "dynamic",
         purpose: "Example",
-        assertion: "Check this.",
+        assertion: "Check that.",
         path: "b.ts",
         prelude: "Find callers."
       })
       const filtered = yield* decode({
         name: "filtered",
         purpose: "Example",
-        assertion: "Check this.",
+        assertion: "Check those.",
         content: "target"
       })
       const inputs = yield* pipe(
@@ -1267,8 +1264,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       assert.isTrue(Exit.hasInterrupts(exit))
       const saved = yield* TestDatabase.assessments.pipe(Effect.provide(state))
       assert.deepEqual(
-        Array.map(saved, ({ path, traitPath }) => [path, traitPath]),
-        [["a.ts", "traits/open.md"]]
+        Array.map(saved, ({ path, criteriaDigest }) => [path, criteriaDigest]),
+        [["a.ts", open.pin.digest]]
       )
     })
   )

@@ -18,6 +18,10 @@ export const Tension = S.Struct({
   probability: Probability.annotateKey({ description: "The decision model's probability for the relation." })
 }).annotate({ description: "Two traits that duplicate, contradict or overlap one another." })
 
+/** Whether any of the tensions has the relation given. */
+export const hasRelation = (relation: TensionRelation) => (tensions: ReadonlyArray<Tension>) =>
+  Array.some(tensions, (tension) => tension.relation === relation)
+
 /** The tensions that link the same traits, directly or through others, to be resolved together. */
 export type TensionGroup = typeof TensionGroup.Type
 export const TensionGroup = S.Struct({ traits: S.Array(WorkspacePath), tensions: S.Array(Tension) })

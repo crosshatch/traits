@@ -18,6 +18,7 @@ loop.
 | `reflect`       | Screens a message for a lasting preference and finds related traits.    | Funded parent sessions only    |
 | `proposeTraits` | Asks you to approve drafted changes, after comparing them for tensions. | Parent sessions                |
 | `evolve`        | Adds, edits, splits, merges, renames or removes traits, with a reason.  | Parent sessions                |
+| `inherit`       | Returns the next shared trait to review, and records the ruling.        | Unpaused parent sessions       |
 | `check`         | Checks files against traits and reports suspicions.                     | Unless the allowance is paused |
 | `dismiss`       | Marks verified false positives from the latest check as passing.        | Always                         |
 | `inspect`       | Reads the last successful check without running it again.               | Always                         |
@@ -61,6 +62,34 @@ versions `proposeTraits` returned, so the save fails if a file changed since.
 `proposeTraits` returned them. It returns the paths read and written. With
 [the journal](cli.md#traits-journal) on, every version and the reason are
 recorded.
+
+## inherit
+
+Call it when the user asks to take traits from a submodule, a package or another
+directory, or when [shared traits](sharing.md) await review. It takes the next
+trait without a ruling and returns it as `next`: its `candidate`, with the
+definition and digest, the traits already checked against that it duplicates,
+contradicts or overlaps in `tensions`, and the files it would flag in `preview`.
+A trait that duplicates another, or that has a prelude, has no `preview`: it is
+not checked against until it is enabled, so a prelude never has an agent act on
+a definition you have not approved.
+
+Like `proposeTraits`, it asks you in a form when the client has one, and records
+your answer itself, returned as `recorded`. Otherwise it returns the question as
+a `prompt` for the agent to relay, and the agent calls again with `ruling`: the
+candidate's `path` and `digest` and whether it is `enabled`. A ruling is refused
+when the path is not a shared trait or the definition has changed since it was
+shown. After a trait is enabled, the agent checks against it and settles what it
+flags before calling again for the next.
+
+It also changes a ruling already given. Ask your agent to enable or disable one
+shared trait and it calls `inherit` with a `ruling` that has the `path` and no
+`digest`, which is recorded on the definition the file holds now.
+
+Give `directory` the first time traits are taken from a place. Rulings are saved
+in `traits.json`, and those that no longer apply are dropped from it and listed
+in `removed`. `remaining` counts the traits still without a ruling. Comparing
+and checking a candidate count against the [allowance](allowance.md).
 
 ## check
 

@@ -379,7 +379,6 @@ describe("check --review", () => {
     const digest = yield* pipe("bad", Digest.fromJson(S.String))
     const snapshot = (applicability: number, conformance = 0.1) => ({
       path: "file.ts",
-      traitPath: "traits/example.md",
       model: "openai/example",
       fileDigest: digest,
       criteriaDigest: resolved.pin.digest,

@@ -220,7 +220,7 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
       assert.deepEqual([balance.spend.cost, balance.available], [0.002, 0.001])
       const mine = yield* AllowanceStore.sessionSpend
       const theirs = yield* AllowanceStore.sessionSpend.pipe(
-        Effect.provideService(TraitsSession.TraitsSession, { id: "other", inherited: false })
+        Effect.provideService(TraitsSession.TraitsSession, { id: "other", nested: false })
       )
       const expected = yield* Spend.add(used(Money.Usd.make(0)), used(Money.Usd.make(0.002), TokenCount.make(500)))
       assert.deepEqual(mine, expected)

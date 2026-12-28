@@ -61,8 +61,8 @@ export const lookup = Effect.fn("AssessmentStore.lookup")(function* ({
   readonly threshold: Threshold.Threshold
   readonly traits: ReadonlyArray<ResolvedFile<Trait>>
 }) {
-  const pins = Array.map(traits, ({ pin }) => [pin.path, pin.digest])
-  if (Array.isReadonlyArrayEmpty(pins)) {
+  const digests = Array.dedupe(Array.map(traits, ({ pin }) => pin.digest))
+  if (Array.isReadonlyArrayEmpty(digests)) {
     return (): SavedAssessment | "baselined" | undefined => undefined
   }
   const db = yield* Database.Database
@@ -72,15 +72,15 @@ export const lookup = Effect.fn("AssessmentStore.lookup")(function* ({
         path,
         fileDigest: digest,
         by: model,
-        RAW: (row) => sql`(${row.traitPath}, ${row.criteriaDigest}) IN ${pins}`
+        criteriaDigest: { in: digests }
       },
-      columns: { traitPath: true, criteriaDigest: true, complete: true, baselined: true },
+      columns: { criteriaDigest: true, complete: true, baselined: true },
       with: { segments: { orderBy: { startLine: "asc", startColumn: "asc" } } }
     })
     .pipe(Database.attempt)
-  const byTrait = new Map(Array.map(rows, (row) => [`${row.criteriaDigest}:${row.traitPath}`, row] as const))
+  const byCriteria = new Map(Array.map(rows, (row) => [row.criteriaDigest, row] as const))
   return ({ content, pin }: ResolvedFile<Trait>): SavedAssessment | "baselined" | undefined => {
-    const row = byTrait.get(`${pin.digest}:${pin.path}`)
+    const row = byCriteria.get(pin.digest)
     if (row === undefined) {
       return undefined
     }
@@ -95,13 +95,7 @@ export const lookup = Effect.fn("AssessmentStore.lookup")(function* ({
   }
 })
 
-const assessmentKey = [
-  T.assessments.path,
-  T.assessments.traitPath,
-  T.assessments.model,
-  T.assessments.fileDigest,
-  T.assessments.criteriaDigest
-]
+const assessmentKey = [T.assessments.path, T.assessments.model, T.assessments.fileDigest, T.assessments.criteriaDigest]
 
 /** Saves newly assessed segments of a file, replacing whatever was saved at the same locations. */
 export const record = Effect.fn("AssessmentStore.record")(function* (
@@ -124,7 +118,7 @@ export const record = Effect.fn("AssessmentStore.record")(function* (
       Effect.fnUntraced(function* ({ resolved, segments, complete }) {
         const [row] = yield* db
           .insert(T.assessments)
-          .values({ ...saved, traitPath: resolved.pin.path, criteriaDigest: resolved.pin.digest, complete })
+          .values({ ...saved, criteriaDigest: resolved.pin.digest, complete })
           .onConflictDoUpdate({
             target: assessmentKey,
             // A partial save never takes away what another process has already completed.
@@ -184,7 +178,6 @@ export const baseline = Effect.fn("AssessmentStore.baseline")(function* (
           path,
           model: modelRow.id,
           fileDigest: digest,
-          traitPath: pin.path,
           criteriaDigest: pin.digest,
           complete: false,
           baselined: true

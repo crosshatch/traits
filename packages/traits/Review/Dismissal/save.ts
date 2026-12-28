@@ -30,7 +30,6 @@ export const save = Effect.fn("Review.saveDismissals")(function* ({
       where: {
         path: file.path,
         complete: true,
-        traitPath: trait.path,
         fileDigest: file.digest,
         criteriaDigest: trait.digest,
         by: model

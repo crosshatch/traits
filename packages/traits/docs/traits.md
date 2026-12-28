@@ -96,6 +96,6 @@ for practices that need judgment no excerpt can settle.
 
 ## Next
 
-- [Scope and placement](scope.md) covers which files a trait applies to and
-  where its file lives.
+- [Filters and placement](filters-and-placement.md) covers which files a trait
+  applies to and where its file lives.
 - [Writing good traits](writing-traits.md) covers wording that checks reliably.

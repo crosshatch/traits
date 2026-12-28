@@ -1,11 +1,12 @@
-import { Array, Effect, Exit, FileSystem, Option, Path, pipe, Schema as S, String } from "effect"
+import { Array, Effect, Exit, FileSystem, Option, Path, pipe, Record, Schema as S, String } from "effect"
 import { ChildProcess } from "effect/process"
 
-import { GitRoot } from "../Git/index.ts"
+import { GitFiles, GitRoot } from "../Git/index.ts"
 import * as Input from "../Input/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
-import { atLeastOne, FilePin, GitCommitHash, Reason, WorkspacePath } from "../schema/index.ts"
+import { atLeastOne, Digest, FilePin, GitCommitHash, Reason, WorkspacePath } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
+import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as AtomicFile from "../util/AtomicFile.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
@@ -24,7 +25,7 @@ export const EvolveInput = atLeastOne(
   }
 )
 
-/** Replace a set of trait files together. Stage beside each target so links never cross devices. */
+/** Replace a set of trait files together. Stage beside each target so links never cross devices. A trait saved in a submodule is enabled in the configuration with its new digest, and one removed from a submodule loses its entry. */
 export const evolve = Effect.fn("Evolution.evolve")(
   function* (
     input: EvolveInput,
@@ -52,6 +53,9 @@ export const evolve = Effect.fn("Evolution.evolve")(
     const path = yield* Path.Path
     const { root } = yield* GitRoot
     const traitFiles = yield* Trait.discover
+    const submodules = yield* GitFiles.submodules
+    const inSubmodule = (file: WorkspacePath) =>
+      Array.some(submodules, (submodule) => String.startsWith(file, `${submodule}/`))
     const discovered = new Set(traitFiles)
     const parse = Frontmatter.parse(Trait.TraitFrontmatter)
     const originals = yield* Effect.forEach(
@@ -148,8 +152,11 @@ export const evolve = Effect.fn("Evolution.evolve")(
         if (discovered.has(file) && !selected.has(file)) {
           return yield* EvolutionError.make({ reason: EvolutionErrorReason.cases.AlreadyExists.make({ path: file }) })
         }
-        destinations.add(file)
         const target = path.join(root, file)
+        if (inSubmodule(file) && !selected.has(file) && (yield* fs.exists(target))) {
+          return yield* EvolutionError.make({ reason: EvolutionErrorReason.cases.AlreadyExists.make({ path: file }) })
+        }
+        destinations.add(file)
         const text = yield* pipe(
           {
             frontmatter,
@@ -191,7 +198,40 @@ export const evolve = Effect.fn("Evolution.evolve")(
         Exit.isFailure(exit) ? fs.remove(target).pipe(Effect.orDie) : Effect.void
       )
     }
-    const updated = yield* Trait.discover
+    const inherited = Array.filter(replacements, ({ file }) => inSubmodule(file))
+    const dropped = Array.filter(before, (file) => inSubmodule(file) && !destinations.has(file))
+    let { inheritance } = yield* TraitsConfig.CurrentTraitsConfig
+    if (Array.isReadonlyArrayNonEmpty(inherited) || Array.isReadonlyArrayNonEmpty(dropped)) {
+      const accepted = yield* Effect.forEach(
+        inherited,
+        Effect.fnUntraced(function* ({ file }) {
+          const { content } = yield* Trait.read(file)
+          const digest = yield* pipe(content, Digest.fromJson(Trait.Trait))
+          return [file, digest] as const
+        }),
+        { concurrency: 1 }
+      )
+      const touched = new Set([...dropped, ...Array.map(inherited, ({ file }) => file)])
+      const retain = TraitsConfig.withoutRulings(touched)
+      const rulings = yield* Effect.acquireRelease(
+        TraitsConfig.updateInheritance((current) => {
+          const { enabled, disabled } = retain(current)
+          return { enabled: { ...enabled, ...Record.fromEntries(accepted) }, disabled }
+        }),
+        ({ previous }, exit) =>
+          Exit.isFailure(exit)
+            ? TraitsConfig.updateInheritance((current) => {
+                const { enabled, disabled } = retain(current)
+                return {
+                  enabled: { ...enabled, ...Record.filter(previous.enabled, (_, file) => touched.has(file)) },
+                  disabled: { ...disabled, ...Record.filter(previous.disabled, (_, file) => touched.has(file)) }
+                }
+              }).pipe(Effect.orDie)
+            : Effect.void
+      )
+      inheritance = rulings.current
+    }
+    const updated = yield* Trait.discover.pipe(TraitsConfig.withInheritance(inheritance))
     const visible = new Set(updated)
     for (const { file } of replacements) {
       if (!visible.has(file)) {

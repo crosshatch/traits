@@ -15,7 +15,7 @@ const list = (root: string, selection?: Parameters<typeof TempRepo.layer>[1]) =>
   )
 
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("WorkspaceFiles", (it) => {
-  it.effect("selects what Git would track, narrowed by include and exclude, and adds whitelisted traits", () =>
+  it.effect("selects what Git would track, narrowed by include and exclude, and leaves ignored traits out", () =>
     Effect.gen(function* () {
       const root = yield* TempRepo.make({
         ".gitignore": "node_modules/\nignored.ts\n",
@@ -44,16 +44,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Workspac
 
       const narrowed = yield* list(root, {
         include: ["docs", "src/**", "traits/*.md"],
-        exclude: ["docs/skip"],
-        whitelist: ["node_modules/dep"]
+        exclude: ["docs/skip"]
       })
       assert.deepEqual(narrowed, {
         files: ["docs/b.md", "src/y.trait.md", "traits/x.md"],
-        traitFiles: ["node_modules/dep/traits/z.md", "src/y.trait.md", "traits/x.md"]
+        traitFiles: ["src/y.trait.md", "traits/x.md"]
       })
-      const unignored = yield* list(root, { gitignore: false, exclude: ["node_modules/other"] })
-      assert.includeMembers([...unignored.files], ["ignored.ts", "node_modules/dep/index.js"])
-      assert.deepEqual(unignored.traitFiles, ["node_modules/dep/traits/z.md", "src/y.trait.md", "traits/x.md"])
     })
   )
 
@@ -62,23 +58,16 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Workspac
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const root = yield* TempRepo.make({
-        ".gitignore": "custom.env\n",
         ".env": "KEY=dummy",
         "app/.env": "KEY=dummy",
         ".env.example": "",
         "custom.env": "KEY=dummy"
       })
       yield* fs.symlink(path.join(root, ".env"), path.join(root, "alias.ts"))
-      const expected = { files: [".env.example", ".gitignore"], traitFiles: [] }
       const defaults = yield* list(root)
-      assert.deepEqual(defaults, expected)
-      const unignored = yield* list(root, { gitignore: false })
-      assert.deepEqual(unignored, {
-        files: [".env.example", ".gitignore", "custom.env"],
-        traitFiles: []
-      })
-      const excluded = yield* list(root, { gitignore: false, exclude: ["custom.env"] })
-      assert.deepEqual(excluded, expected)
+      assert.deepEqual(defaults, { files: [".env.example", "custom.env"], traitFiles: [] })
+      const excluded = yield* list(root, { exclude: ["custom.env"] })
+      assert.deepEqual(excluded, { files: [".env.example"], traitFiles: [] })
     })
   )
 
@@ -92,7 +81,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Workspac
       yield* fs.symlink(path.join(root, "skip/private.ts"), path.join(root, "alias.trait.md"))
       yield* fs.symlink(path.join(root, ".git/config"), path.join(root, "metadata"))
       yield* fs.symlink(path.join(outside, "private.ts"), path.join(root, "external.ts"))
-      const selected = yield* list(root, { gitignore: false, exclude: ["skip"], whitelist: ["alias.trait.md"] })
+      const selected = yield* list(root, { exclude: ["skip"] })
       assert.deepEqual(selected, { files: ["safe.ts"], traitFiles: [] })
     })
   )
@@ -111,7 +100,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Workspac
     })
   )
 
-  it.effect("only imports submodule traits when explicitly whitelisted", () =>
+  it.effect("leaves submodule traits out", () =>
     Effect.gen(function* () {
       const root = yield* TempRepo.make({ "vendor/traits/example.md": "", "vendor/a.ts": "" })
       // A gitlink is the superproject's index entry for a submodule.
@@ -125,11 +114,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Workspac
       ]).pipe(ProcessUtil.run, ProcessUtil.checked)
       const listed = yield* list(root)
       assert.deepEqual(listed, { files: [], traitFiles: [] })
-      const whitelisted = yield* list(root, { whitelist: ["vendor"] })
-      assert.deepEqual(whitelisted, {
-        files: [],
-        traitFiles: ["vendor/traits/example.md"]
-      })
     })
   )
 })

@@ -10,6 +10,7 @@ import * as AllowancePrompts from "./AllowancePrompts.ts"
 import * as Check from "./Check.ts"
 import * as Dismiss from "./Dismiss.ts"
 import * as Evolve from "./Evolve.ts"
+import * as Inherit from "./Inherit.ts"
 import * as Inspect from "./Inspect.ts"
 import * as ProposeTraits from "./ProposeTraits.ts"
 import * as Reflect from "./Reflect.ts"
@@ -21,6 +22,7 @@ export const toolkit = Toolkit.merge(
   Inspect.toolkit,
   Dismiss.toolkit,
   Evolve.toolkit,
+  Inherit.toolkit,
   Reflect.toolkit,
   ProposeTraits.toolkit,
   SetAllowance.toolkit
@@ -59,15 +61,16 @@ export const layer = toolkit.pipe(
           TraitsSession,
           AllowancePrompts.PromptSession
         )
-        const { inherited } = yield* TraitsSession
+        const { nested } = yield* TraitsSession
         return toolVisibility({
           toolkit,
           state: AllowancePrompts.availability.pipe(Effect.provide(context)),
           rules: {
             check: (state) => state !== "paused",
-            evolve: () => !inherited,
-            proposeTraits: () => !inherited,
-            reflect: (state) => !inherited && state === "active"
+            evolve: () => !nested,
+            inherit: (state) => !nested && state !== "paused",
+            proposeTraits: () => !nested,
+            reflect: (state) => !nested && state === "active"
           },
           changes: watchChanges.pipe(Stream.unwrap, Stream.provide(context))
         })
@@ -81,6 +84,7 @@ export const layer = toolkit.pipe(
       Inspect.layer,
       Dismiss.layer,
       Evolve.layer,
+      Inherit.layer,
       Reflect.layer,
       ProposeTraits.layer,
       SetAllowance.layer

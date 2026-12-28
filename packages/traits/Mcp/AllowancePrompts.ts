@@ -120,7 +120,7 @@ const exclusive = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   })
 
 const checkAvailability = Effect.gen(function* () {
-  const { inherited } = yield* TraitsSession.TraitsSession
+  const { nested } = yield* TraitsSession.TraitsSession
   const { cancelled, open } = yield* PromptSession
   const balance = yield* AllowanceStore.status
   if (balance.paused) {
@@ -138,7 +138,7 @@ const checkAvailability = Effect.gen(function* () {
   if (blocked._tag === "Unpriced") {
     return { state: "unpriced" } as const
   }
-  if (inherited || (yield* Ref.get(cancelled))) {
+  if (nested || (yield* Ref.get(cancelled))) {
     return { state: "paused" } as const
   }
   return { state: "prompt", balance } as const
@@ -287,8 +287,8 @@ const promptUnpriced = Effect.fn("AllowancePrompts.promptUnpriced")(function* (b
 
 /** Ask about missing prices without changing the limit or pause state. */
 export const configureUnpriced = Effect.gen(function* () {
-  const { inherited } = yield* TraitsSession.TraitsSession
-  if (inherited) {
+  const { nested } = yield* TraitsSession.TraitsSession
+  if (nested) {
     return AllowanceOutcome.cases.Inherited.make({})
   }
   return yield* AllowanceStore.status.pipe(Effect.flatMap(promptUnpriced), exclusive)
@@ -296,8 +296,8 @@ export const configureUnpriced = Effect.gen(function* () {
 
 /** Apply this client's answer to its open question. Fails if the question or the allowance changed since it was asked. */
 export const submit = Effect.fn("AllowancePrompts.submit")(function* ({ requestId, prompt }: AllowanceAnswer) {
-  const { inherited } = yield* TraitsSession.TraitsSession
-  if (inherited) {
+  const { nested } = yield* TraitsSession.TraitsSession
+  if (nested) {
     return AllowanceOutcome.cases.Inherited.make({})
   }
   const { open } = yield* PromptSession
@@ -348,8 +348,8 @@ export const requestFunding = exclusive(
 /** Ask how to handle missing prices before offering to increase an exhausted limit. */
 export const resume = exclusive(
   Effect.gen(function* () {
-    const { inherited } = yield* TraitsSession.TraitsSession
-    if (inherited) {
+    const { nested } = yield* TraitsSession.TraitsSession
+    if (nested) {
       return AllowanceOutcome.cases.Inherited.make({})
     }
     const { cancelled, open } = yield* PromptSession

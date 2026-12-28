@@ -22,7 +22,7 @@ layer(NodeServices.layer)("the GitHub Action's check script", (it) => {
         const runner = yield* fs.makeTempDirectoryScoped().pipe(Effect.flatMap(fs.realPath))
         const output = path.join(runner, "output")
         const cache = path.join(runner, "traits", "cache")
-        const config = '{"models":{"decision":"openai/example"},"include":["*.ts"]}'
+        const config = `{"models":{"decision":"openai/example"},"include":["*.ts"],"inheritance":{"node_modules/dep/traits":{"shared":"y:${String.repeat("0", 64)}"}}}`
         const repo = yield* TempRepo.make({
           "traits.json": config,
           "traits/example.md": "---\nname: example\npurpose: Example\nassertion: Avoid bad.\n---\n",
@@ -45,6 +45,7 @@ layer(NodeServices.layer)("the GitHub Action's check script", (it) => {
                 OPENAI_API_KEY: "test",
                 ALLOWANCE: "2",
                 REVIEW: "false",
+                FROZEN: "false",
                 AGENT: "",
                 CACHE: "true",
                 RESTORED: `${restored}`,
@@ -137,6 +138,10 @@ layer(NodeServices.layer)("the GitHub Action's check script", (it) => {
           return [saved?.nanodollars, usage]
         }).pipe(Effect.provide(TestDatabase.layerAt(repo)))
         assert.deepEqual(localState, [7_000_000_000, 0])
+
+        // The enabled trait of a package that is not installed is left out, and fails only a frozen run.
+        const frozen = yield* runCheck(false, { CACHE: "false", FROZEN: "true" })
+        assert.deepEqual<unknown>(frozen, { exitCode: 3, requests: 0, reported: "" })
       }).pipe(TestClock.withLive),
     120_000
   )

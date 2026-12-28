@@ -586,7 +586,7 @@ them, with a report for each trait: recall, false positives, the smallest margin
 from the cutoffs, known failures, and whether the trait lacks a `violation` case
 or a `clean` case. It differs from a check in two ways:
 
-- It covers traits added by `whitelist`, which a check does not treat as
+- It covers traits enabled under `inheritance`, which a check does not treat as
   targets. A project can then see how the traits it installed behave under its
   own decision model.
 - A failing case of a trait that the project does not own is reported and does
@@ -1030,8 +1030,8 @@ A later reading of the code added these:
   trait file, so editing a filter or the formatting made every saved assessment
   and dismissal of the trait stop applying. It now covers the subject, the
   assertion, the purpose and the body.
-- **A trait added by `whitelist` is not a check target.** Metatraits do not
-  check it, and neither would anything else that runs as part of a check.
+- **A trait enabled under `inheritance` is not a check target.** Metatraits do
+  not check it, and neither would anything else that runs as part of a check.
 - **Markdown anywhere under the top-level `traits/` tree is discovered as a
   trait.** A case file there cannot be Markdown.
 - **Refinement is asked to preserve known examples, and nothing checks that it

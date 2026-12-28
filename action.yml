@@ -17,6 +17,12 @@ inputs:
   review:
     description: Ask the agent to review suspicions for false positives. The agent runs read-only.
     default: "false"
+  frozen:
+    description:
+      Fail before checking when a trait from outside the project, such as one of a submodule, awaits review or cannot be
+      read, or when traits.json holds a ruling that no longer applies. Set it to false to leave such traits out with a
+      warning.
+    default: "true"
   baseline:
     description:
       Take the codebase as it stands as the baseline, which passes every trait without assessing it, in place of
@@ -85,6 +91,7 @@ runs:
         ALLOWANCE: ${{ inputs.allowance }}
         UNPRICED: ${{ inputs.unpriced }}
         REVIEW: ${{ inputs.review }}
+        FROZEN: ${{ inputs.frozen }}
         BASELINE: ${{ inputs.baseline }}
         AGENT: ${{ inputs.agent }}
         AGENT_ARGS: ${{ inputs.agent-args }}

@@ -25,6 +25,7 @@ export class UnmatchedTraitSelectionError extends S.TaggedError<
   override get [CliError.userMessage]() {
     return this.message
   }
+
   override readonly [Runtime.errorExitCode] = 3
 }
 

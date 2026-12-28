@@ -1,0 +1,372 @@
+import { NodeServices } from "@effect/platform-node"
+import { assert, layer } from "@effect/vitest"
+import { Array, Effect, FileSystem, Layer, Option, Path, pipe, Schema as S, String } from "effect"
+import { Digest as CryptoDigest } from "effect/crypto"
+import { ChildProcess } from "effect/process"
+
+import { evolve, Journal } from "../Evolution/index.ts"
+import { GitRoot } from "../Git/index.ts"
+import * as Inheritance from "../Inheritance/index.ts"
+import { Digest, Reason } from "../schema/index.ts"
+import * as Trait from "../Trait/index.ts"
+import * as TraitsConfig from "../TraitsConfig/index.ts"
+import * as ProcessUtil from "../util/ProcessUtil.ts"
+import * as TempRepo from "./TempRepo.ts"
+import * as TestDatabase from "./TestDatabase.ts"
+
+const definition = (name: string, assertion = "Functions are named.") =>
+  `---\nname: ${name}\nsubject: Functions.\nassertion: ${assertion}\npurpose: Names help readers.\n---\n`
+
+const configured = (root: string) =>
+  Layer.merge(TraitsConfig.layer, TestDatabase.lockAt(root)).pipe(
+    Layer.provideMerge(Layer.succeed(GitRoot, { root, main: undefined }))
+  )
+
+interface State {
+  readonly enabled: ReadonlyArray<string>
+  readonly disabled: ReadonlyArray<string>
+  readonly pending: ReadonlyArray<string>
+  readonly unreadable: ReadonlyArray<string>
+  readonly removed: ReadonlyArray<string>
+  readonly traitFiles: ReadonlyArray<string>
+}
+
+const state = (root: string, directory?: string) =>
+  Effect.all({ status: Inheritance.survey(directory), traitFiles: Trait.discover }, { concurrency: 1 }).pipe(
+    Effect.map(({ status: { pending, ...settled }, traitFiles }): State => ({
+      ...settled,
+      pending: Array.map(pending, ({ path, previous }) => (previous === undefined ? path : `${path} (${previous})`)),
+      traitFiles
+    })),
+    Effect.provide(configured(root))
+  )
+
+const expectState = ({ root, directory }: { readonly root: string; readonly directory?: string }, expected: State) =>
+  Effect.map(state(root, directory), (actual) => assert.deepEqual(actual, expected))
+
+const give = Effect.fnUntraced(
+  function* ({
+    path,
+    enabled,
+    directory
+  }: {
+    readonly root: string
+    readonly path: string
+    readonly enabled: boolean
+    readonly directory?: string
+  }) {
+    const { pending } = yield* Inheritance.survey(directory)
+    const candidate = Array.findFirst(pending, (candidate) => candidate.path === path)
+    if (Option.isNone(candidate)) {
+      return assert.fail(`Expected ${path} to be pending`)
+    }
+    yield* Inheritance.record({ path, digest: candidate.value.digest, enabled })
+  },
+  (effect, { root }) => Effect.provide(effect, configured(root))
+)
+
+layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Inheritance", (it) => {
+  it.effect("finds ignored traits in a directory and checks against them only once enabled", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const root = yield* TempRepo.make({
+        ".gitignore": "node_modules/\n",
+        "traits.json": `{ "models": { "decision": "openai/gpt" }, "exclude": ["skip"] }`,
+        "traits/local.md": definition("local"),
+        "node_modules/dep/traits/a.md": definition("a"),
+        "node_modules/dep/traits/b.md": definition("b"),
+        "node_modules/dep/traits/README.txt": "",
+        "node_modules/dep/node_modules/nested/traits/n.md": definition("n"),
+        "node_modules/other/traits/o.md": definition("o")
+      })
+      const a = "node_modules/dep/traits/a.md"
+      const b = "node_modules/dep/traits/b.md"
+
+      yield* expectState(
+        { root },
+        {
+          enabled: [],
+          disabled: [],
+          pending: [],
+          unreadable: [],
+          removed: [],
+          traitFiles: ["traits/local.md"]
+        }
+      )
+      yield* expectState(
+        { root, directory: "node_modules/dep" },
+        {
+          enabled: [],
+          disabled: [],
+          pending: [a, b],
+          unreadable: [],
+          removed: [],
+          traitFiles: ["traits/local.md"]
+        }
+      )
+
+      const outdated = yield* pipe("0", String.repeat(64), S.decodeEffect(Digest.Digest))
+      const stale = yield* Effect.flip(
+        Inheritance.record({ path: a, digest: outdated, enabled: true }).pipe(Effect.provide(configured(root)))
+      )
+      assert.strictEqual(stale._tag, "StaleRulingError")
+      const own = yield* Effect.flip(
+        Inheritance.record({ path: "traits/local.md", digest: outdated, enabled: true }).pipe(
+          Effect.provide(configured(root))
+        )
+      )
+      assert.strictEqual(own._tag, "NotInheritableError")
+      // The directory is needed only until a ruling names a file of the package.
+      yield* give({ root, path: a, enabled: true, directory: "node_modules/dep" })
+      yield* expectState(
+        { root },
+        {
+          enabled: [a],
+          disabled: [],
+          pending: [b],
+          unreadable: [],
+          removed: [],
+          traitFiles: [a, "traits/local.md"]
+        }
+      )
+
+      yield* give({ root, path: b, enabled: false })
+      const saved = yield* fs.readFileString(path.join(root, "traits.json"))
+      assert.match(
+        saved,
+        /^\{\n {2}"models": \{[^}]*\},\n {2}"exclude": \[\n {4}"skip"\n {2}\],\n {2}"inheritance": \{\n {4}"node_modules\/dep\/traits": \{\n {6}"a": "y:[0-9a-f]{64}",\n {6}"b": "n:[0-9a-f]{64}"\n {4}\}\n {2}\}\n\}\n$/u
+      )
+      yield* expectState(
+        { root },
+        {
+          enabled: [a],
+          disabled: [b],
+          pending: [],
+          unreadable: [],
+          removed: [],
+          traitFiles: [a, "traits/local.md"]
+        }
+      )
+
+      // A ruling without a digest is on the definition as it stands, and replaces the ruling already given.
+      yield* Inheritance.record({ path: a, enabled: false }).pipe(Effect.provide(configured(root)))
+      yield* Inheritance.record({ path: b, enabled: true }).pipe(Effect.provide(configured(root)))
+      yield* expectState(
+        { root },
+        { enabled: [b], disabled: [a], pending: [], unreadable: [], removed: [], traitFiles: [b, "traits/local.md"] }
+      )
+      yield* Inheritance.record({ path: a, enabled: true }).pipe(Effect.provide(configured(root)))
+      yield* Inheritance.record({ path: b, enabled: false }).pipe(Effect.provide(configured(root)))
+      yield* expectState(
+        { root },
+        { enabled: [a], disabled: [b], pending: [], unreadable: [], removed: [], traitFiles: [a, "traits/local.md"] }
+      )
+
+      // A changed definition is left out until it is reviewed again.
+      yield* fs.writeFileString(path.join(root, a), definition("a", "Functions are documented."))
+      yield* fs.writeFileString(path.join(root, b), definition("b", "Functions are short."))
+      yield* expectState(
+        { root },
+        {
+          enabled: [],
+          disabled: [],
+          pending: [`${a} (enabled)`, `${b} (disabled)`],
+          unreadable: [],
+          removed: [],
+          traitFiles: ["traits/local.md"]
+        }
+      )
+      yield* give({ root, path: b, enabled: true })
+      yield* give({ root, path: a, enabled: false })
+      yield* expectState(
+        { root },
+        {
+          enabled: [b],
+          disabled: [a],
+          pending: [],
+          unreadable: [],
+          removed: [],
+          traitFiles: [b, "traits/local.md"]
+        }
+      )
+
+      // A trait the package adds in another of its directories is found from the rulings already given.
+      const added = "node_modules/dep/src/added.trait.md"
+      yield* TempRepo.write({ root, file: added, content: definition("added") })
+      const upgraded = yield* state(root)
+      assert.deepEqual(upgraded.pending, [added])
+      yield* fs.remove(path.join(root, added))
+
+      yield* fs.remove(path.join(root, b))
+      yield* fs.writeFileString(path.join(root, a), "not a trait")
+      yield* expectState(
+        { root },
+        {
+          enabled: [],
+          disabled: [],
+          pending: [],
+          unreadable: [a],
+          removed: [b],
+          traitFiles: ["traits/local.md"]
+        }
+      )
+      const config = Effect.map(fs.readFileString(path.join(root, "traits.json")), String.includes('"b"'))
+      const kept = yield* config
+      assert.isTrue(kept)
+      yield* Inheritance.reconcile().pipe(Effect.provide(configured(root)))
+      const dropped = yield* config
+      assert.isFalse(dropped)
+      yield* expectState(
+        { root },
+        {
+          enabled: [],
+          disabled: [],
+          pending: [],
+          unreadable: [a],
+          removed: [],
+          traitFiles: ["traits/local.md"]
+        }
+      )
+    })
+  )
+
+  it.effect("drops rulings on files that have become the project's own", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const digest = String.repeat("0", 64)
+      const root = yield* TempRepo.make({
+        "traits.json": `{ "models": { "decision": "openai/gpt" }, "inheritance": { "traits": { "local": "y:${digest}" }, ".": { "notes": "n:${digest}" } } }`,
+        "traits/local.md": definition("local"),
+        "notes.md": ""
+      })
+      const found = yield* state(root)
+      assert.deepEqual(found.removed, ["notes.md", "traits/local.md"])
+      assert.deepEqual(found.traitFiles, ["traits/local.md"])
+      yield* Inheritance.reconcile().pipe(Effect.provide(configured(root)))
+      const saved = yield* fs.readFileString(path.join(root, "traits.json"))
+      assert.notInclude(saved, digest)
+    })
+  )
+
+  it.effect("finds submodule traits, leaves out excluded ones and ignores the project's own", () =>
+    Effect.gen(function* () {
+      const root = yield* TempRepo.make({
+        "traits.json": `{ "models": { "decision": "openai/gpt" }, "exclude": ["vendor/traits/skipped.md"] }`,
+        "traits/local.md": definition("local"),
+        "vendor/traits/shared.md": definition("shared"),
+        "vendor/traits/skipped.md": definition("skipped"),
+        "vendor/a.ts": ""
+      })
+      // A gitlink is the superproject's index entry for a submodule.
+      yield* ChildProcess.make("git", [
+        "-C",
+        root,
+        "update-index",
+        "--add",
+        "--cacheinfo",
+        "160000,1111111111111111111111111111111111111111,vendor"
+      ]).pipe(ProcessUtil.run, ProcessUtil.checked)
+      const found = yield* state(root, ".")
+      assert.deepEqual(found.pending, ["vendor/traits/shared.md"])
+      yield* give({ root, path: "vendor/traits/shared.md", enabled: true, directory: "." })
+      const enabled = yield* state(root)
+      assert.deepEqual(enabled.enabled, ["vendor/traits/shared.md"])
+      assert.deepEqual(enabled.traitFiles, ["traits/local.md", "vendor/traits/shared.md"])
+
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      yield* fs.remove(path.join(root, "vendor"), { recursive: true })
+      yield* fs.makeDirectory(path.join(root, "vendor"))
+      const unfetched = yield* state(root)
+      assert.deepEqual(unfetched.unreadable, ["vendor/traits/shared.md"])
+      assert.deepEqual(unfetched.removed, [])
+    })
+  )
+
+  it.effect("enables traits saved in a submodule, drops removed ones and refuses other ignored directories", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const root = yield* TempRepo.make({
+        "traits.json": `{ "models": { "decision": "openai/gpt" } }`,
+        ".gitignore": "ignored/\n",
+        "ignored/a.ts": "",
+        "traits/local.md": definition("local"),
+        "vendor/traits/shared.md": definition("shared")
+      })
+      yield* ChildProcess.make("git", [
+        "-C",
+        root,
+        "update-index",
+        "--add",
+        "--cacheinfo",
+        "160000,1111111111111111111111111111111111111111,vendor"
+      ]).pipe(ProcessUtil.run, ProcessUtil.checked)
+      const run = Effect.provide(configured(root))
+      yield* run(Journal.enable)
+      const trait = {
+        subject: "Functions.",
+        assertion: "Functions are named.",
+        purpose: Reason.make("Names help readers.")
+      }
+
+      yield* run(
+        evolve({
+          after: [{ directory: "vendor/traits", trait: { ...trait, name: Trait.TraitName.make("added") } }],
+          reason: Reason.make("Add a shared trait.")
+        })
+      )
+      const added = yield* state(root)
+      assert.deepEqual(added.enabled, ["vendor/traits/added.md"])
+      assert.deepEqual(added.traitFiles, ["traits/local.md", "vendor/traits/added.md"])
+      assert.deepEqual(added.pending, ["vendor/traits/shared.md"])
+
+      const taken = yield* run(
+        evolve({
+          after: [{ directory: "vendor/traits", trait: { ...trait, name: Trait.TraitName.make("shared") } }],
+          reason: Reason.make("Overwrite an unreviewed trait.")
+        }).pipe(Effect.flip)
+      )
+      assert.include(taken.message, "vendor/traits/shared.md")
+
+      yield* run(
+        evolve({
+          before: ["vendor/traits/added.md"],
+          after: [
+            {
+              trait: {
+                ...trait,
+                name: Trait.TraitName.make("added"),
+                assertion: "Functions are named for what they return."
+              }
+            }
+          ],
+          reason: Reason.make("Sharpen the shared trait.")
+        })
+      )
+      const revised = yield* state(root)
+      assert.deepEqual(revised.enabled, ["vendor/traits/added.md"])
+      assert.deepEqual(revised.traitFiles, ["traits/local.md", "vendor/traits/added.md"])
+
+      const refused = yield* run(
+        evolve({
+          after: [{ directory: "ignored/traits", trait: { ...trait, name: Trait.TraitName.make("hidden") } }],
+          reason: Reason.make("Add an ignored trait.")
+        }).pipe(Effect.flip)
+      )
+      assert.include(refused.message, "ignored/traits/hidden.md")
+      const left = yield* fs.exists(path.join(root, "ignored/traits/hidden.md"))
+      assert.isFalse(left)
+      const unchanged = yield* state(root)
+      assert.deepEqual(unchanged.enabled, ["vendor/traits/added.md"])
+
+      yield* run(evolve({ before: ["vendor/traits/added.md"], reason: Reason.make("Remove the shared trait.") }))
+      const removed = yield* state(root)
+      assert.deepEqual(removed.enabled, [])
+      assert.deepEqual(removed.unreadable, [])
+      assert.deepEqual(removed.traitFiles, ["traits/local.md"])
+    })
+  )
+})

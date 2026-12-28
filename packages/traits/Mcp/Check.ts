@@ -14,8 +14,10 @@ import {
 } from "../Check/index.ts"
 import { Database, DatabaseError, DatabaseProvider } from "../Database/index.ts"
 import { GitRoot } from "../Git/index.ts"
+import * as Inheritance from "../Inheritance/index.ts"
 import { InputResolutionError } from "../Input/index.ts"
 import * as Preflight from "../Preflight/index.ts"
+import * as ProjectLock from "../ProjectLock/index.ts"
 import { ProviderError } from "../Provider/index.ts"
 import * as Report from "../Report/index.ts"
 import { Findings } from "../Review/index.ts"
@@ -60,7 +62,8 @@ export const dependencies = [
   Digest.Digest,
   HttpClient.HttpClient,
   TraitsSession.TraitsSession,
-  Segmenter
+  Segmenter,
+  ProjectLock.ProjectLock
 ]
 
 export const Check = Tool.make("check", {
@@ -119,6 +122,7 @@ export const layer = toolkit.toLayer(
     return {
       check: Effect.fn("Mcp.check")(
         function* ({ verbose = false, files, traits }) {
+          const { removed } = yield* Inheritance.survey()
           const attempt = check.pipe(
             Effect.provideService(CheckSelection, {
               files: files && Array.ensure(files),
@@ -138,15 +142,21 @@ export const layer = toolkit.toLayer(
             }
             checkResult = yield* attempt
           }
+          const obsolete = Array.isReadonlyArrayNonEmpty(removed)
+            ? [
+                `traits.json holds rulings that no longer apply, about traits that are gone or are now the project's own: ${Array.join(removed, ", ")}. Call inherit to drop them, then tell the user to commit traits.json.`
+              ]
+            : []
           if (S.is(AllowanceError)(checkResult)) {
             if (prompt !== undefined) {
-              return { prompt }
+              return { ...(Array.isArrayNonEmpty(obsolete) && { warning: Array.join(obsolete, " ") }), prompt }
             }
             return yield* checkResult
           }
           const full = yield* findings.publish(checkResult)
-          const { warning } = yield* AllowanceStore.status
-          const warnings = warning === undefined ? {} : { warning }
+          const { warning: spending } = yield* AllowanceStore.status
+          const notices = [...(spending === undefined ? [] : [spending]), ...obsolete]
+          const warnings = Array.isArrayNonEmpty(notices) ? { warning: Array.join(notices, " ") } : {}
           if (full === undefined || (!verbose && !Report.needsAttention(full))) {
             return warnings
           }

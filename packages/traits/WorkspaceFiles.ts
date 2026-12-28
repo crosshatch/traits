@@ -3,24 +3,19 @@ import { Array, Effect, FileSystem, Path, pipe, String } from "effect"
 import { GitFiles, GitRoot } from "./Git/index.ts"
 import { GlobPatterns, type WorkspacePath } from "./schema/index.ts"
 import { CurrentTraitsConfig } from "./TraitsConfig/index.ts"
+import * as PathUtil from "./util/PathUtil.ts"
 
-/** The sorted paths that pass the filter, among those Git lists and the extra ones given. Leaves out .env files, Git internals and excluded paths, and links that lead anywhere but to another such path. */
-export const select = Effect.fn("WorkspaceFiles.select")(function* ({
-  filter,
-  extra = []
-}: {
-  readonly filter: (file: WorkspacePath) => boolean
-  readonly extra?: ReadonlyArray<WorkspacePath>
-}) {
-  const { exclude, gitignore } = yield* CurrentTraitsConfig
+/** The sorted paths that pass the filter, among those Git lists. Leaves out .env files, Git internals and excluded paths, and links that lead anywhere but to another such path. */
+export const select = Effect.fn("WorkspaceFiles.select")(function* (filter: (file: WorkspacePath) => boolean) {
+  const { exclude } = yield* CurrentTraitsConfig
   const { root } = yield* GitRoot
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const listed = yield* GitFiles.list({ gitignore })
+  const listed = yield* GitFiles.list
   const excluded = GlobPatterns.covering(exclude)
   const eligible = (file: WorkspacePath) =>
     path.basename(file) !== ".env" && !GitFiles.isInternal(file) && !excluded(file)
-  const visible = new Set([...listed, ...extra])
+  const visible = new Set(listed)
   const candidates = Array.sort(
     Array.filter(visible, (file) => filter(file) && eligible(file)),
     String.Order
@@ -43,7 +38,7 @@ export const select = Effect.fn("WorkspaceFiles.select")(function* ({
       if (path.isAbsolute(relative) || relative === ".." || String.startsWith(relative, `..${path.sep}`)) {
         return false
       }
-      const canonical = pipe(relative, String.split(path.sep), Array.join("/"))
+      const canonical = pipe(relative, PathUtil.slashed(path))
       return eligible(canonical) && visible.has(canonical)
     }),
     { concurrency: 16 }

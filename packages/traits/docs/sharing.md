@@ -9,8 +9,8 @@ order: 7
 
 A trait is a Markdown file, so traits are shared the way files are: in a Git
 repository or inside a package. Traits has no registry of its own. A project
-brings shared traits in with the tools it already uses, then names where they
-are in the `whitelist` of [traits.json](configuration.md).
+brings shared traits in with the tools it already uses, then decides which of
+them to check against with `traits inheritance`.
 
 There are two common shapes:
 
@@ -21,37 +21,104 @@ There are two common shapes:
   that repository as a Git submodule, and every project checks against the same
   practices.
 
-## How shared traits are found
+## How shared traits are enabled
 
 On its own, Traits looks for trait files only among the files Git tracks or
 would track. That leaves out ignored directories, such as `node_modules`, and
-submodules. `whitelist` adds trait files from those places:
+submodules. A trait in one of those places is checked against only once the
+project enables it. A trait is an instruction to the model and to your agent, so
+installing a package or updating a submodule never changes what is enforced
+until someone has reviewed it.
+
+Review the traits of a place by naming its directory:
+
+```sh
+traits inheritance review node_modules/some-library
+```
+
+The review goes through the traits one at a time. For each it shows the
+definition, the traits you already check against that it duplicates, contradicts
+or overlaps, and the files it would flag, then asks whether to enable it,
+disable it or skip it. A trait with a [prelude](preludes.md) is shown with the
+prelude in full and is checked against only after you enable it, since a prelude
+has an agent act on the definition. In an agent, ask it to inherit traits from
+the directory and it walks you through the same rounds with the
+[`inherit`](mcp-tools.md#inherit) tool, fixing what each enabled trait flags
+before the next.
+
+Each ruling, to enable or to disable, is saved in `traits.json` with a digest of
+the definition it was given on:
 
 ```json
 {
-  "whitelist": ["node_modules/some-library", "shared"]
+  "inheritance": {
+    "node_modules/some-library/traits": {
+      "close-handles": "y:3f1c…",
+      "tabs-over-spaces": "n:9b02…"
+    }
+  }
 }
 ```
 
-Each entry is a glob relative to the repository root, and a directory stands for
-everything under it. Within those places the usual rules decide what a trait is:
-Markdown directly inside a directory whose name ends in `traits`, and files
-named `*.trait.md`. See
-[where trait files live](scope.md#where-trait-files-live).
+Rulings are grouped by the directory the trait files lie in, with `.` for the
+root of the project, and each file is named without its `.md`. Each value is `y`
+for an enabled trait or `n` for a disabled one, then the digest.
 
-Whitelisting adds traits and nothing else. The files beside them are never
-checked, so a package's source is not judged against your traits, and shared
-trait files are not judged by your [metatraits](metatraits.md). `exclude` wins
-over `whitelist`, which is how to leave out one shared trait you disagree with:
+Commit it, so everyone who works on the project and CI check against the same
+traits. Within those places the usual rules decide what a trait is: Markdown
+directly inside a directory whose name ends in `traits`, and files named
+`*.trait.md`. See
+[where trait files live](filters-and-placement.md#where-trait-files-live).
 
-```json
-{
-  "whitelist": ["shared"],
-  "exclude": ["shared/traits/tabs-over-spaces.md"]
-}
-```
+Enabling adds traits and nothing else. The files beside them are never checked,
+so a package's source is not judged against your traits, and shared trait files
+are not judged by your [metatraits](metatraits.md). `exclude` wins over
+`inheritance`.
 
-`traits list traits` shows every trait file Traits found, shared ones included.
+### The states of a shared trait
+
+A shared trait is one in a place Git does not list for the project. Inheritance
+is how the project records its ruling on each, under `inheritance` in
+`traits.json`. At any time a shared trait is in one of four states:
+
+| State      | Meaning                                                                                                                                   | Checked against |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| Enabled    | Reviewed and accepted. It is under `inheritance` with `y` and its digest.                                                                 | Yes             |
+| Disabled   | Reviewed and turned down. It is under `inheritance` with `n` and its digest, so it is not asked about again.                              | No              |
+| Pending    | It has no ruling, or its definition has changed since the ruling. Nothing is saved for this state: it is worked out by comparing digests. | No              |
+| Unreadable | It has a ruling, but the file no longer parses as a trait, or is missing along with the place it came from.                               | No              |
+
+A review settles pending traits, and `traits check --frozen` passes only when
+none is pending or unreadable.
+
+A ruling on a trait that is gone no longer applies, and neither does one on a
+file that has become one of the project's own. A check warns about them, and the
+next review drops them from `traits.json`, in the CLI or in your agent. A
+missing trait counts as gone only when the place it came from is still there:
+its submodule has content, or its package is installed. Until then, as in a
+clone that has not fetched its submodules, the trait is unreadable and its
+ruling is kept.
+
+## When shared traits change
+
+When an upgrade adds a trait or changes one, its digest no longer matches a
+ruling. A new trait is not checked against, a changed one stops being checked
+against, and a changed one you disabled comes up again. `traits check` warns
+that traits await review, and `traits inheritance review` goes through them. No
+directory is needed then: the submodule or package of every reviewed trait is
+always looked in, so a trait added anywhere in it is found.
+
+To change one ruling later, run `traits inheritance disable <trait>` or
+`traits inheritance enable <trait>`, or ask your agent to.
+
+In CI, run `traits check --frozen`, which fails when a shared trait awaits
+review or cannot be read, or when `traits.json` still holds a ruling that no
+longer applies. No check changes `traits.json`. An upgrade then has to carry its
+rulings, the way a lockfile carries an install.
+
+`traits inheritance status` lists the enabled, disabled and pending traits, and
+`traits list traits` shows every trait file Traits checks against, shared ones
+included.
 
 ## Traits published with a library
 
@@ -65,32 +132,18 @@ To publish traits with a package:
 1. Put them in a collection in the package, such as `traits/`.
 2. Make sure the collection is published. In `package.json`, a `files` list must
    include it, such as `"traits/**/*.md"`.
-3. Tell users to add the package to their `whitelist`.
+3. Tell users to review them with `traits inheritance review`.
 
-To use them, install the package and whitelist it:
+To use them, install the package and review its traits:
 
-```json
-{
-  "whitelist": ["node_modules/some-library"]
-}
+```sh
+traits inheritance review node_modules/some-library
 ```
 
-Traits itself ships its standard traits this way, in `std.traits/` of the
-`traits` package.
-
-Where a package manager links packages into `node_modules` instead of copying
-them, as pnpm does, whitelist the directory the link points to. A link is
-followed only to a place that is itself whitelisted.
-
-```json
-{
-  "whitelist": ["node_modules/.pnpm/some-library@*/node_modules/some-library"]
-}
-```
-
-That path contains the version, and a saved decision is keyed by the trait's
-path, so each upgrade of the package decides its traits again for every file
-they apply to.
+Rulings are keyed by the path through `node_modules`, which stays the same
+across versions, so an upgrade asks only about the traits it added or changed.
+The traits of a package's own dependencies, under a nested `node_modules`, are
+not looked for unless you name that directory.
 
 ## Traits shared as a repository
 
@@ -105,40 +158,43 @@ team-practices/
     └── named-errors.md
 ```
 
-Add it to each project as a submodule and whitelist it:
+Add it to each project as a submodule and review its traits:
 
 ```sh
 git submodule add https://github.com/acme/team-practices shared
-```
-
-```json
-{
-  "whitelist": ["shared"]
-}
+traits inheritance review shared
 ```
 
 The project records the exact commit of the shared repository, so its traits
 change only when someone updates the submodule and commits that. Until a clone
 has fetched the submodule, with `git clone --recurse-submodules` or
-`git submodule update --init`, its traits are not found. In CI, have the
-checkout step fetch submodules too.
+`git submodule update --init`, its enabled traits cannot be read: `traits check`
+warns about them, and fails with `--frozen`. In CI, have the checkout step fetch
+submodules too.
 
 ## Writing traits to be shared
 
 - **Scope with `content`, not `path`.** A trait's `path` globs are relative to
   the root of the repository that uses the trait, whose layout you cannot know.
   A `content` expression, such as one matching an import of your library, works
-  in any project. See [scope](scope.md#which-files-a-trait-applies-to).
+  in any project. See
+  [filters](filters-and-placement.md#which-files-a-trait-applies-to).
 - **Keep each trait self-contained.** It is read without the rest of your
   repository, so put the examples it needs in its body.
-- **Treat a change of wording as a release.** Editing a trait's subject,
-  assertion, purpose or body makes every project that updates decide it again
-  for each file it applies to.
+- **Treat a change of wording as a release.** Any edit to a trait makes every
+  project that updates review it again, and editing its subject, assertion,
+  purpose or body makes them decide it again for each file it applies to.
 
 ## Changing a shared trait
 
 Change a shared trait where it comes from: in the library's repository or the
 shared one. An edit inside `node_modules` is lost on the next install, and an
 edit inside a submodule belongs to that repository and has to be committed and
-pushed there. For a practice that should differ in one project, exclude the
+pushed there. For a practice that should differ in one project, disable the
 shared trait and write your own.
+
+When an agent proposes a trait in a submodule, or a change to one you have
+enabled there, approving the proposal is the review: the trait is saved and
+enabled in `traits.json` with its new digest, and one that is removed loses its
+entry. Proposals in other ignored directories, such as `node_modules`, are
+refused.

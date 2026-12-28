@@ -75,5 +75,6 @@ content: '\bEffect\.gen\b'
 
 Markdown directly inside a directory whose name ends in `traits`, and files
 named `*.trait.md` anywhere, among the files Git tracks or would track, plus any
-that `whitelist` in `traits.json` adds and minus any that `exclude` removes. See
-[scope and placement](scope.md#where-trait-files-live).
+that `inheritance` in `traits.json` enables and minus any that `exclude`
+removes. See
+[filters and placement](filters-and-placement.md#where-trait-files-live).

@@ -55,7 +55,7 @@ export const assessments = Database.use((db) =>
   db.query.assessments
     .findMany({
       columns: { id: false, model: false },
-      orderBy: { path: "asc", traitPath: "asc", id: "asc" },
+      orderBy: { path: "asc", id: "asc" },
       with: { by: true, segments: { orderBy: { startLine: "asc", startColumn: "asc" } } }
     })
     .pipe(

@@ -49,7 +49,8 @@ export class EvolutionError extends S.TaggedError<EvolutionError, { readonly bra
       DuplicateReplacement: ({ path }) => `Duplicate replacement: ${path}.`,
       AlreadyExists: ({ path }) => `Trait already exists: ${path}.`,
       ChangedWhileEditing: ({ path }) => `Trait changed while editing: ${path}.`,
-      Unreachable: ({ path }) => `Replacement is ignored or excluded: ${path}.`
+      Unreachable: ({ path }) =>
+        `Replacement is ignored or excluded: ${path}. Save traits among the files Git lists or in a submodule.`
     })
   }
 }

@@ -38,6 +38,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Fetch the standard traits
+        run: |
+          git -c url.https://github.com/.insteadOf=git@github.com: \
+            submodule update --init --depth 1 std.traits
       - name: Install OpenCode
         if: inputs.review
         run: |

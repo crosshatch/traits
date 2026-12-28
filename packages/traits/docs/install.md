@@ -62,9 +62,8 @@ The rest of this page walks through setting it up by hand.
    root of the main worktree. A variable already set in the environment takes
    precedence. To read another file, add `--dotenv <file>` to the command.
    Custom filenames follow normal discovery rules. Add the file to `.gitignore`.
-   If Git already tracks it, you disable `gitignore`, or a trait whitelist
-   includes it, add its workspace-relative path to `exclude` in `traits.json`.
-   Exclude any hard links separately.
+   If Git already tracks it, add its workspace-relative path to `exclude` in
+   `traits.json`. Exclude any hard links separately.
 
 4. Add `.env`, `/traits.sqlite` and `/traits.sqlite-*` to the root `.gitignore`.
    `traits.sqlite` holds the [local database](local-database.md).

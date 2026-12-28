@@ -44,10 +44,10 @@ linked worktree of the repository open that same file. It has three roles.
 
 **A decision is paid for, so it is kept and shared.** Asking the model is the
 only part of Traits that costs money and time. A saved decision is keyed by what
-was judged, not by where or when: the file's path and content, the trait's path
-and criteria, and the decision model. Any process that meets the same three
-reuses it, whatever worktree, branch or session it runs in. Decisions for
-earlier versions are kept too, so switching back to a branch costs nothing.
+was judged, not by where or when: the file's path and content, the trait's
+criteria, and the decision model. Any process that meets the same three reuses
+it, whatever worktree, branch or session it runs in. Decisions for earlier
+versions are kept too, so switching back to a branch costs nothing.
 
 **There is no service to run.** Traits is never one long-lived program. A
 harness starts an MCP server for each session, the CLI runs and exits, an agent
@@ -122,11 +122,11 @@ temporary rollback journal during writes and removes it on commit.
 ## What identifies a decision
 
 Traits identifies the checked file by workspace path and content digest. It
-identifies the trait by workspace path and by a digest of its subject,
-assertion, purpose and optional Markdown body. The decision model sees all four,
-including examples in the body. Moving a trait or editing any of those fields
-invalidates reuse. Changes to the name or filters alone preserve saved
-decisions.
+identifies the trait by a digest of its subject, assertion, purpose and optional
+Markdown body alone. The decision model sees all four, including examples in the
+body. Editing any of those fields invalidates reuse. Moving or renaming a trait,
+or changing its filters, preserves saved decisions and dismissals, and so does
+taking the same trait from another place, such as a submodule.
 
 ## Pulling decisions from the GitHub Action
 
@@ -183,9 +183,9 @@ traits prune             # delete it
 
 `traits prune` keeps exactly what a check of the current checkout and
 `traits.json` would reuse. It deletes the assessments of files that are no
-longer checked, of traits that no longer exist, of decision models other than
-the configured one and of earlier versions of files and of traits' criteria.
-Dismissals are deleted with their assessments.
+longer checked, of decision models other than the configured one, of earlier
+versions of files and of criteria that no trait holds now. Dismissals are
+deleted with their assessments.
 
 It also deletes the saved comparisons of traits that
 [`traits tensions`](tensions.md) would not reuse.

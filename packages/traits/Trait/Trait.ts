@@ -1,4 +1,4 @@
-import { Array, Effect, FileSystem, Path, PathFilter, pipe, Schema as S } from "effect"
+import { Array, Effect, FileSystem, Path, pipe, Record, Schema as S, String } from "effect"
 import * as VariantSchema from "effect/schema/VariantSchema"
 
 import { GitRoot } from "../Git/index.ts"
@@ -117,7 +117,7 @@ export const pin = Effect.fn("Trait.pin")(function* ({
 
 export const resolve = Effect.fn("Trait.resolve")(function* (input: Input.Input) {
   const { frontmatter, body } = yield* pipe(input, Frontmatter.parse(TraitFrontmatter))
-  const content = yield* Trait.makeEffect(body === "" ? frontmatter : { ...frontmatter, body })
+  const content = yield* pipe(body === "" ? frontmatter : { ...frontmatter, body }, S.decodeEffect(Trait))
   return yield* pin({ path: input.path, content })
 })
 
@@ -133,22 +133,26 @@ export const read = Effect.fn("Trait.read")(
   (effect, file) => Effect.mapError(effect, (cause) => TraitResolutionError.make({ path: file, cause }))
 )
 
-/** The sorted paths of the trait files: those Git lists and those whitelist adds, apart from the excluded ones. */
+/** The sorted paths of the trait files: those Git lists, and those from elsewhere that inheritance enables and that still hold the definition that was enabled, apart from the excluded ones. */
 export const discover = Effect.gen(function* () {
-  const { whitelist } = yield* CurrentTraitsConfig
-  const { root } = yield* GitRoot
-  const fs = yield* FileSystem.FileSystem
-  const whitelisted = yield* Array.isReadonlyArrayNonEmpty(whitelist)
-    ? fs.glob(
-        PathFilter.select(
-          Array.flatMap(whitelist, (pattern) => [pattern, `${pattern}/**`]),
-          { dot: true }
-        ),
-        { root }
-      )
-    : Effect.succeed(Array.empty<string>())
-  return yield* WorkspaceFiles.select({ filter: TraitLocation.isFile, extra: whitelisted })
+  const { inheritance, exclude } = yield* CurrentTraitsConfig
+  const local = yield* WorkspaceFiles.select(TraitLocation.isFile)
+  const excluded = GlobPatterns.covering(exclude)
+  const inherited = yield* Effect.filter(
+    Array.filter(
+      Record.toEntries(inheritance.enabled),
+      ([file]) => TraitLocation.isFile(file) && !excluded(file) && !Array.contains(local, file)
+    ),
+    ([file, accepted]) =>
+      read(file).pipe(
+        Effect.flatMap(({ content }) => pipe(content, Digest.fromJson(Trait))),
+        Effect.map((current) => current === accepted),
+        Effect.catchTags({ TraitResolutionError: () => Effect.succeed(false) })
+      ),
+    { concurrency: 16 }
+  )
+  return Array.sort([...local, ...Array.map(inherited, ([file]) => file)], String.Order)
 }).pipe(Effect.withSpan("Trait.discover"))
 
-/** Every trait definition of the project: Markdown directly inside *traits directories, or named *.trait.md anywhere, among the files Git lists or whitelist adds. Fails on the first one that cannot be resolved. */
+/** Every trait definition of the project: Markdown directly inside *traits directories, or named *.trait.md anywhere, among the files Git lists and those inheritance enables. Fails on the first one that cannot be resolved. */
 export const traits = discover.pipe(Effect.flatMap(Effect.forEach(read, { concurrency: 16 })))

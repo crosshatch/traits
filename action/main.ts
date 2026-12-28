@@ -91,6 +91,7 @@ Effect.gen(function* () {
   const allowance = yield* Config.String("ALLOWANCE")
   const unpriced = yield* Config.String("UNPRICED").pipe(Config.withDefault("block"))
   const review = yield* Config.Boolean("REVIEW")
+  const frozen = yield* Config.Boolean("FROZEN").pipe(Config.withDefault(true))
   const baseline = yield* Config.Boolean("BASELINE").pipe(Config.withDefault(false))
   const agent = yield* Config.String("AGENT").pipe(Config.withDefault(""))
   const cache = yield* Config.Boolean("CACHE")
@@ -123,6 +124,9 @@ Effect.gen(function* () {
   const args = baseline ? [cli, "baseline"] : [cli, "check", "--allowance", allowance, "--unpriced", unpriced]
   if (review && !baseline) {
     args.push("--review")
+  }
+  if (frozen && !baseline) {
+    args.push("--frozen")
   }
   const status = yield* spawner.exitCode(
     ChildProcess.make(process.execPath, args, {

@@ -31,7 +31,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         const { pin } = yield* Trait.read("traits/example.md")
         const current = {
           path: "a.ts",
-          traitPath: "traits/example.md",
           model: "openai/gpt",
           fileDigest: file.digest,
           criteriaDigest: pin.digest,
@@ -43,9 +42,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
           { ...current, criteriaDigest: earlier },
           { ...current, fileDigest: String.repeat("1", 64), complete: false as const },
           { ...current, path: "gone.ts" },
-          { ...current, traitPath: "traits/gone.md" },
+          { ...current, criteriaDigest: String.repeat("2", 64) },
           { ...current, model: "openai/other" },
-          { ...current, path: "gone.ts", traitPath: "traits/gone.md", model: "openai/other" }
+          { ...current, path: "gone.ts", criteriaDigest: String.repeat("2", 64), model: "openai/other" }
         ])
         const prune = (dryRun: boolean) => pruneAssessments({ dryRun })
         const key = Struct.omit<TestDatabase.SavedAssessment, ["assessment"]>(["assessment"])
@@ -53,7 +52,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         const all = yield* saved
         assert.lengthOf(all, 8)
 
-        const unreachable = { file: 2, trait: 1, model: 1, superseded: 3, kept: 1 }
+        const unreachable = { file: 2, model: 1, superseded: 4, kept: 1 }
         const preview = yield* prune(true)
         assert.deepEqual(preview, unreachable)
         const untouched = yield* saved
@@ -71,7 +70,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         assert.strictEqual(segments, 1)
 
         const again = yield* prune(false)
-        assert.deepEqual(again, { file: 0, trait: 0, model: 0, superseded: 0, kept: 1 })
+        assert.deepEqual(again, { file: 0, model: 0, superseded: 0, kept: 1 })
         const kept = yield* saved
         assert.deepEqual(kept, [key(current)])
       }).pipe(Effect.provide([TempRepo.layer(root), TestDatabase.layerAt(root)]))
@@ -89,7 +88,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         assert.isDefined(model)
         const row = (index: number) => ({
           path: index % 3 === 0 ? "gone.ts" : "a.ts",
-          traitPath: "traits/example.md",
           model: model.id,
           fileDigest: index === 700 ? file.digest : `${index}`,
           criteriaDigest: pin.digest,
@@ -97,7 +95,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         })
         yield* db.insert(T.assessments).values(Array.makeBy(1200, row))
         const pruned = yield* pruneAssessments({ dryRun: false })
-        assert.deepEqual(pruned, { file: 400, trait: 0, model: 0, superseded: 799, kept: 1 })
+        assert.deepEqual(pruned, { file: 400, model: 0, superseded: 799, kept: 1 })
         const left = yield* db.select({ fileDigest: T.assessments.fileDigest }).from(T.assessments)
         assert.deepEqual(left, [{ fileDigest: file.digest }])
       }).pipe(Effect.provide([TempRepo.layer(root), TestDatabase.layerAt(root)]))
@@ -148,7 +146,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         assert.isAbove(reasked, asked)
         const before = yield* db.$count(T.assessments)
         const pruned = yield* pruneAssessments({ dryRun: false })
-        assert.isAbove(pruned.trait, 0)
         assert.isAbove(pruned.superseded, 0)
         const after = yield* db.$count(T.assessments)
         assert.strictEqual(after, pruned.kept)

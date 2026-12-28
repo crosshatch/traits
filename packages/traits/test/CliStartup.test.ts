@@ -151,6 +151,67 @@ describe("command startup", () => {
     })
   )
 
+  it.effect("fails a frozen check, and reports the status, while a trait from outside the project awaits review", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const shared = "node_modules/dep/traits/shared.md"
+      const config = `{"models":{"decision":"openai/gpt"},"inheritance":{"node_modules/dep/traits":{"shared":"y:${String.repeat("0", 64)}"}}}`
+      const files = {
+        ...configured,
+        "traits.json": config,
+        ".gitignore": `${configured[".gitignore"]}node_modules/\n`,
+        [shared]: '---\nname: shared\npath: "**/*.rs"\npurpose: Explain why.\nassertion: Check this.\n---\n'
+      }
+      const frozen = yield* start({ args: ["check", "--frozen"], canPrompt: true, files })
+      Runtime.defaultTeardown(frozen.result, (code) => assert.strictEqual(code, 3))
+      const output = Array.join(frozen.lines, "\n")
+      assert.include(output, `await review: ${shared}`)
+      assert.notInclude(output, "Weekly decision model allowance")
+      const kept = yield* fs.readFileString(path.join(frozen.root, "traits.json"))
+      assert.strictEqual(kept, config)
+
+      const status = yield* start({ args: ["inheritance", "status"], canPrompt: false, files })
+      assert.isTrue(Exit.isSuccess(status.result))
+      assert.include(
+        status.lines,
+        "0 enabled, 0 disabled, 1 pending, 0 unreadable, 0 removed. Review pending traits with `traits inheritance review`."
+      )
+
+      const unasked = yield* start({
+        args: ["inheritance", "review", "--allowance", "2", "--unpriced", "warn"],
+        canPrompt: false,
+        files
+      })
+      Runtime.defaultTeardown(unasked.result, (code) => assert.strictEqual(code, 3))
+      assert.include(Array.join(unasked.lines, "\n"), "--unattended")
+
+      const reviewed = yield* start({
+        args: ["inheritance", "review", "--unattended", "--allowance", "2", "--unpriced", "warn"],
+        canPrompt: false,
+        files
+      })
+      assert.isTrue(Exit.isSuccess(reviewed.result))
+      const review = Array.join(reviewed.lines, "\n")
+      assert.include(review, `Enabled ${shared}.`)
+      assert.include(review, "Reviewed 1 of 1 trait. Commit traits.json.")
+      const saved = yield* fs.readFileString(path.join(reviewed.root, "traits.json"))
+      assert.notInclude(saved, String.repeat("0", 64))
+      assert.include(saved, '"node_modules/dep/traits": {\n      "shared": "y:')
+
+      const disabled = yield* start({ args: ["inheritance", "disable", shared], canPrompt: false, files })
+      assert.isTrue(Exit.isSuccess(disabled.result))
+      assert.include(disabled.lines, `Disabled ${shared}, so it is not checked against. Commit traits.json.`)
+      const turned = yield* fs.readFileString(path.join(disabled.root, "traits.json"))
+      assert.match(turned, /"node_modules\/dep\/traits": \{\n {6}"shared": "n:/u)
+      const enabled = yield* start({ args: ["inheritance", "enable", shared], canPrompt: false, files })
+      assert.isTrue(Exit.isSuccess(enabled.result))
+      assert.include(Array.join(enabled.lines, "\n"), `Enabled ${shared}.`)
+      const own = yield* start({ args: ["inheritance", "enable", "traits/example.md"], canPrompt: false, files })
+      Runtime.defaultTeardown(own.result, (code) => assert.notStrictEqual(code, 0))
+    }).pipe(Effect.provide(NodeServices.layer))
+  )
+
   it.effect("reports broken storage", () =>
     Effect.gen(function* () {
       const files = { "traits.sqlite": "broken", "traits.json": configured["traits.json"], "a.ts": "" }
@@ -205,7 +266,7 @@ describe("command startup", () => {
       assert.isTrue(Exit.isSuccess(result))
       assert.include(
         lines,
-        "Would delete 0 of 0 saved assessments.\n  0 file no longer checked\n  0 trait no longer present\n  0 decision model no longer configured\n  0 earlier version of a file or a trait's criteria\nWould delete 0 of 0 saved comparisons of traits."
+        "Would delete 0 of 0 saved assessments.\n  0 file no longer checked\n  0 decision model no longer configured\n  0 earlier version of a file, or criteria no trait holds now\nWould delete 0 of 0 saved comparisons of traits."
       )
     })
   )

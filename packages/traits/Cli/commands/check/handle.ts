@@ -1,22 +1,9 @@
-import {
-  Array,
-  Effect,
-  FileSystem,
-  Layer,
-  Match,
-  Path,
-  pipe,
-  Predicate,
-  Result,
-  Runtime,
-  Schema as S,
-  String
-} from "effect"
+import { Array, Effect, Layer, Match, pipe, Predicate, Result, Runtime, Schema as S } from "effect"
 import { CliError } from "effect/cli"
 
 import { AllowanceStore } from "../../../Allowance/index.ts"
 import * as Check from "../../../Check/index.ts"
-import { GitRoot } from "../../../Git/index.ts"
+import * as Inheritance from "../../../Inheritance/index.ts"
 import { ProjectStore, EnvFile } from "../../../Local/index.ts"
 import * as Preflight from "../../../Preflight/index.ts"
 import * as Report from "../../../Report/index.ts"
@@ -27,6 +14,7 @@ import * as AllowanceSetup from "../../AllowanceSetup.ts"
 import * as Display from "../../Display.ts"
 import { Verbose } from "../../Flags.ts"
 import * as Progress from "../../Progress.ts"
+import * as WorkspaceRelative from "../../WorkspaceRelative.ts"
 import * as After from "./After.ts"
 import type { Args } from "./check.ts"
 import { fixUncertain } from "./fixUncertain.ts"
@@ -71,21 +59,39 @@ export class LoopRequiresFixError extends S.TaggedError<LoopRequiresFixError, { 
 }
 
 /** The patterns as a check takes them, relative to the workspace root, from the ones a terminal gives relative to the current directory. */
-const fromCurrentDirectory = Effect.fnUntraced(function* (patterns: ReadonlyArray<string>) {
+const selection = Effect.fnUntraced(function* (patterns: ReadonlyArray<string>) {
   if (!Array.isReadonlyArrayNonEmpty(patterns)) {
     return undefined
   }
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const { root } = yield* GitRoot
-  const current = yield* fs.realPath(path.resolve())
+  const relative = yield* Effect.forEach(patterns, WorkspaceRelative.fromCurrentDirectory, { concurrency: 1 })
   return yield* pipe(
-    patterns,
-    Array.map((pattern) => {
-      const relative = path.relative(root, path.resolve(current, pattern))
-      return relative === "" ? "**" : pipe(relative, String.split(path.sep), Array.join("/"))
-    }),
+    Array.map(relative, (pattern) => (pattern === "" ? "**" : pattern)),
     S.decodeEffect(S.Array(GlobPatterns.GlobPattern))
+  )
+})
+
+/** Traits from outside the project that await review or cannot be read are left out of the check, which a frozen check refuses to do. Nothing is changed either way. */
+const reviewed = Effect.fnUntraced(function* (frozen: boolean) {
+  const status = yield* Inheritance.survey()
+  if (Inheritance.isSettled(status)) {
+    return
+  }
+  const { unreadable, removed } = status
+  const pending = Array.map(status.pending, ({ path }) => path)
+  if (frozen) {
+    return yield* Inheritance.UnreviewedTraitsError.make({ pending, unreadable, removed })
+  }
+  const unchecked = Inheritance.unreviewed({ pending, unreadable, removed: [] })
+  if (Array.isArrayNonEmpty(unchecked)) {
+    yield* Display.warning(`${Array.join(unchecked, " ")} Until then they are not checked against.`)
+  }
+  yield* Effect.forEach(
+    Inheritance.unreviewed({ pending: [], unreadable: [], removed }),
+    (line) => Display.warning(line),
+    {
+      concurrency: 1,
+      discard: true
+    }
   )
 })
 
@@ -241,14 +247,12 @@ export default Effect.fn("Cli.Check")(function* (args: Args) {
     return yield* LoopRequiresFixError.make({})
   }
   return yield* Display.setupWarnings.pipe(
+    Effect.andThen(reviewed(args.frozen)),
     Effect.andThen(AllowanceSetup.ensure(args.allowance, args.unpriced)),
     Effect.andThen(run(args)),
     Effect.provideServiceEffect(
       Check.CheckSelection,
-      Effect.all(
-        { files: fromCurrentDirectory(args.paths), traits: fromCurrentDirectory(args.trait) },
-        { concurrency: "unbounded" }
-      )
+      Effect.all({ files: selection(args.paths), traits: selection(args.trait) }, { concurrency: "unbounded" })
     ),
     Effect.provide(
       ProjectStore.layer.pipe(Layer.provideMerge(Preflight.withAgent), Layer.provideMerge(EnvFile.layer(args.dotenv)))

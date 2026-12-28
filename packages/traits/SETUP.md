@@ -70,8 +70,8 @@ When you are the one following this page:
    root of the main worktree. A variable already set in the environment takes
    precedence. To read another file, add `--dotenv <file>` to the command.
    Custom filenames follow normal discovery rules. Add the file to `.gitignore`.
-   If Git already tracks it, you disable `gitignore`, or a trait whitelist
-   includes it, add its workspace-relative path to `exclude` in `traits.json`.
+   If Git already tracks it, add its
+   workspace-relative path to `exclude` in `traits.json`.
    Exclude any hard links separately.
 
 4. Add the server to the harness, as shown for each one below, and restart it.
@@ -109,7 +109,7 @@ first four steps are done.
    | -------------------------------------------- | -------------------------------------------------------------------------------- |
    | `layerDecisionModel`                         | `models.decision`, as `provider/model`                                           |
    | `excludes`                                   | `exclude`, with any absolute path made relative to the root of the repository    |
-   | `excludeGitignored`                          | `gitignore`                                                                      |
+   | `excludeGitignored`                          | Nothing. Files that `.gitignore` ignores are always left out.                   |
    | `decisionConcurrency`, `fileReadConcurrency` | Nothing. `concurrency` counts files checked at once, so leave it at its default. |
    | `layerLanguageModel`                         | Nothing. Ask the user whether to set `agent`, which the schema describes.        |
 
@@ -175,6 +175,9 @@ checks.
 
 - If `assessments` has `traitDigest`, follow
   [Rename the trait digest of assessments](#rename-the-trait-digest-of-assessments)
+  below.
+- If `assessments` has `traitPath`, follow
+  [Drop the trait path of assessments](#drop-the-trait-path-of-assessments)
   below.
 - If `segments` stores `applicability` and `conformance`, follow
   [Reset the assessment store](#reset-the-assessment-store) below. A fresh store
@@ -269,6 +272,70 @@ mismatch. No check reads the earlier rows. `npx traits prune` deletes them.
 
 If the GitHub Action restores decisions saved by an earlier release, change its
 `cache-key` input to a fresh value such as `criteria`. Restart all clients.
+
+### Drop the trait path of assessments
+
+Each assessment is saved under the trait's criteria alone, so a trait that is
+moved, renamed or taken from another place keeps its assessments and dismissals.
+The older store also saved the trait's path. Rows that differ only in that path
+now describe the same assessment, and one of each group is kept: a complete one
+before a partial one, then the one with the most dismissals, then the newest.
+
+Save a verified SQLite `.backup` outside the repository, then run the following
+in one connection. `PRAGMA foreign_keys = OFF` has to come before the
+transaction, since rebuilding the table with foreign keys on deletes every
+segment.
+
+```sql
+PRAGMA foreign_keys = OFF;
+BEGIN IMMEDIATE;
+CREATE TEMP TABLE kept AS
+  SELECT id FROM (
+    SELECT a.id, row_number() OVER (
+      PARTITION BY a.path, a.model, a.fileDigest, a.criteriaDigest
+      ORDER BY a.complete DESC,
+        (SELECT count(*) FROM segments s
+          WHERE s.assessment = a.id AND s.dismissed IS NOT NULL) DESC,
+        a.id DESC
+    ) AS n
+    FROM assessments a
+  ) WHERE n = 1;
+UPDATE assessments SET baselined = 1
+  WHERE baselined = 0 AND id IN (SELECT id FROM kept) AND EXISTS (
+    SELECT 1 FROM assessments o
+    WHERE o.baselined = 1 AND o.path = assessments.path
+      AND o.model = assessments.model
+      AND o.fileDigest = assessments.fileDigest
+      AND o.criteriaDigest = assessments.criteriaDigest);
+DELETE FROM segments WHERE assessment NOT IN (SELECT id FROM kept);
+DELETE FROM assessments WHERE id NOT IN (SELECT id FROM kept);
+CREATE TABLE `__new_assessments` (
+  `id` integer PRIMARY KEY AUTOINCREMENT,
+  `path` text NOT NULL,
+  `model` integer NOT NULL,
+  `fileDigest` text NOT NULL,
+  `criteriaDigest` text NOT NULL,
+  `complete` integer NOT NULL,
+  `baselined` integer DEFAULT false NOT NULL,
+  CONSTRAINT `fk_assessments_model_models_id_fk` FOREIGN KEY (`model`) REFERENCES `models`(`id`) ON DELETE CASCADE,
+  CONSTRAINT `assessments_path_model_fileDigest_criteriaDigest_unique` UNIQUE(`path`,`model`,`fileDigest`,`criteriaDigest`)
+);
+INSERT INTO `__new_assessments`
+  SELECT `id`, `path`, `model`, `fileDigest`, `criteriaDigest`, `complete`, `baselined`
+  FROM `assessments`;
+DROP TABLE `assessments`;
+ALTER TABLE `__new_assessments` RENAME TO `assessments`;
+SELECT count(*) FROM segments
+  WHERE assessment NOT IN (SELECT id FROM assessments);
+PRAGMA foreign_key_check;
+PRAGMA integrity_check;
+```
+
+Check that no segment is left without an assessment, that the foreign key check
+returned nothing and that the integrity check returned `ok`. `assessments` holds
+fewer rows than the backup only by the merged groups. Run `COMMIT;` on success
+or `ROLLBACK;` on a mismatch, then `PRAGMA foreign_keys = ON;`. Restart all
+clients.
 
 ### Reset the assessment store
 

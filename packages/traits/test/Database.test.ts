@@ -155,7 +155,6 @@ layer(NodeServices.layer)("Database", (it) => {
           .insert(T.assessments)
           .values({
             path: "a.ts",
-            traitPath: "traits/example.md",
             model: model.id,
             fileDigest: "f",
             criteriaDigest: "t",
@@ -179,7 +178,6 @@ layer(NodeServices.layer)("Database", (it) => {
       const worktree = yield* fs.makeTempDirectoryScoped().pipe(Effect.flatMap(fs.realPath))
       const row = {
         path: "a.ts",
-        traitPath: "traits/example.md",
         model: "openai/m",
         fileDigest: "f",
         criteriaDigest: "t",

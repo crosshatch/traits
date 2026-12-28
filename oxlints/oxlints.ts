@@ -1,6 +1,5 @@
 import { definePlugin } from "vite-plus/lint/plugins"
 
-import { blankLinesBetweenClassMethods } from "./blank_lines_between_class_methods.ts"
 import { noAssertionlessTest } from "./no_assertionless_test.ts"
 import { noBlanketCatchDefault } from "./no_blanket_catch_default.ts"
 import { noCauseInHttpResponse } from "./no_cause_in_http_response.ts"
@@ -89,7 +88,6 @@ import { stripMarginMultilineText } from "./strip_margin_multiline_text.ts"
 export default definePlugin({
   meta: { name: "custom" },
   rules: {
-    "blank-lines-between-class-methods": blankLinesBetweenClassMethods,
     "no-assertionless-test": noAssertionlessTest,
     "no-blanket-catch-default": noBlanketCatchDefault,
     "no-cause-in-http-response": noCauseInHttpResponse,

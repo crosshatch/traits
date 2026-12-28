@@ -59,7 +59,6 @@ export const copyAssessments = Effect.fn("Local.copyAssessments")(function* (dir
                 .where(
                   and(
                     eq(T.assessments.path, row.path),
-                    eq(T.assessments.traitPath, row.traitPath),
                     eq(T.assessments.model, model),
                     eq(T.assessments.fileDigest, row.fileDigest),
                     eq(T.assessments.criteriaDigest, row.criteriaDigest)

@@ -102,7 +102,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
           threshold: Threshold.standard,
           traits: [moved]
         })
-        assert.isUndefined(movedTrait(moved))
+        assert.deepEqual(movedTrait(moved), { assessment: fail, complete: true })
         const dynamicTrait = yield* Assessment.AssessmentStore.lookup({
           target,
           threshold: Threshold.standard,
@@ -155,14 +155,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
           { resolved: example, ...update },
           { resolved: revised, ...update }
         ])
-        const moved = { ...example, pin: { ...example.pin, path: "other/example.trait.md" } }
         const lookup = yield* Assessment.AssessmentStore.lookup({
           target,
           threshold: Threshold.standard,
-          traits: [revised, moved]
+          traits: [revised]
         })
         assert.isUndefined(lookup(example))
-        assert.isUndefined(lookup(moved))
         assert.deepEqual(lookup(revised), { assessment: fail, complete: true })
       }).pipe(Effect.provide(state))
     })
@@ -233,7 +231,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
     Effect.gen(function* () {
       const state = yield* Layer.build(TestDatabase.temporary)
       const { dismiss, pinned, target, example, fail } = yield* fixtures
-      const other = yield* resolve({ name: "other" })
+      const other = yield* resolve({ name: "other", assertion: "Check the other." })
       yield* Effect.gen(function* () {
         const db = yield* Database
         const update = { ...fail, complete: true }
@@ -386,8 +384,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         assert.isFalse(changedFile)
         const changedTrait = yield* dismiss({ ...dismissal, trait: { ...dismissal.trait, digest: changed } })
         assert.isFalse(changedTrait)
-        const movedTrait = yield* dismiss({ ...dismissal, trait: { ...dismissal.trait, path: "moved.trait.md" } })
-        assert.isFalse(movedTrait)
         const wrongModel = yield* dismiss(dismissal, other)
         assert.isFalse(wrongModel)
         const undismissed = yield* Assessment.AssessmentStore.lookup({

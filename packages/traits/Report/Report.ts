@@ -177,6 +177,17 @@ export const counts = (report: Report | undefined) => {
   return { suspicions, files: paths.size, incomplete: report?.incomplete.length ?? 0 }
 }
 
+/** The files with suspicions, each with how many it has. */
+export const suspicionsByFile = (report: Report | undefined) => {
+  const totals = new Map<WorkspacePath, number>()
+  for (const { path, verdict } of report?.findings ?? []) {
+    if (verdict._tag === "Suspicion") {
+      totals.set(path, (totals.get(path) ?? 0) + 1)
+    }
+  }
+  return Array.map([...totals], ([path, suspicions]) => ({ path, suspicions }))
+}
+
 /** Format findings and unfinished checks separately so an incomplete run cannot look clean. */
 export const render = Effect.fnUntraced(function* (report: Report) {
   const lines: Array<string> = []

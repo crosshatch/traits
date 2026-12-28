@@ -29,7 +29,7 @@ const agentLayer = (agent?: typeof TraitsConfig.AgentConfig.Encoded) =>
       )
       return Agent.layer.pipe(
         Layer.provide([
-          Layer.succeed(TraitsSession.TraitsSession, { id: "parent-run", inherited: false }),
+          Layer.succeed(TraitsSession.TraitsSession, { id: "parent-run", nested: false }),
           Layer.succeed(GitRoot, { root, main: root }),
           Layer.succeed(TraitsConfig.CurrentTraitsConfig, config)
         ])

@@ -95,7 +95,8 @@ the change. It chooses from the collections that already exist, a dedicated
 collection such as `style.traits`, or `"."` to place `<name>.trait.md` at the
 repository root, judging by the repository's ownership and package conventions.
 Conventions about traits themselves go in [metatraits](metatraits.md), with
-`path` filters that match trait files. See [scope and placement](scope.md).
+`path` filters that match trait files. See
+[filters and placement](filters-and-placement.md).
 
 For a change to existing traits, leaving out `directory` keeps outputs with an
 existing name in place and puts renamed or split outputs beside the first input.

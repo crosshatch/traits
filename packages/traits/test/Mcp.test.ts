@@ -38,6 +38,7 @@ import { CheckResult } from "../Check/index.ts"
 import { Database, DatabaseProvider } from "../Database/index.ts"
 import { EvolveInput, Journal, Lineage, PlacedChange, TraitChanges } from "../Evolution/index.ts"
 import { GitRoot } from "../Git/index.ts"
+import * as Inheritance from "../Inheritance/index.ts"
 import { LocalDatabase } from "../Local/index.ts"
 import * as Mcp from "../Mcp/index.ts"
 import PackageJson from "../package.json" with { type: "json" }
@@ -174,6 +175,151 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       )
     }
   })
+
+  it.effect("returns traits from outside the project one at a time and records each ruling", () =>
+    Effect.gen(function* () {
+      const { client, services, root, fs, path } = yield* setup()
+      const shared = "node_modules/dep/traits/shared.md"
+      yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
+      yield* TempRepo.write({ root, file: ".gitignore", content: "node_modules/\n" })
+      yield* TempRepo.write({
+        root,
+        file: shared,
+        content: '---\nname: shared\npath: "**/*.rs"\npurpose: Explain why.\nassertion: Check this.\n---\n'
+      })
+      yield* AllowanceStore.set(undefined, Money.Usd.make(100)).pipe(Effect.provide(services))
+      const digest = yield* Trait.read(shared).pipe(
+        Effect.flatMap(({ content }) => pipe(content, Digest.fromJson(Trait.Trait))),
+        Effect.provide(services)
+      )
+      yield* TestDatabase.seedDistinctComparisons.pipe(
+        Effect.provide(TempRepo.layer(root, { inheritance: { "node_modules/dep/traits": { shared: `y:${digest}` } } })),
+        Effect.provide(services)
+      )
+      const instructions = yield* Mcp.instructions.pipe(Effect.provide(services))
+      assert.notInclude(instructions, "from outside the project awaits review")
+
+      const offered = yield* client.callTool({ name: "inherit", arguments: { directory: "node_modules/dep" } })
+      assert.isFalse(offered.isError === true)
+      assert.deepInclude<unknown>(offered.structuredContent, { remaining: 1, unreadable: [] })
+      const { next } = yield* pipe(
+        offered.structuredContent,
+        S.decodeUnknownEffect(S.Struct({ next: Inheritance.CandidateAnalysis }), { onExcessProperty: "ignore" })
+      )
+      assert.deepInclude<unknown>(next, { tensions: [], preview: { flagged: [], incomplete: 0 } })
+      assert.deepInclude<unknown>(next.candidate, { path: shared, digest })
+      const { prompt } = yield* pipe(
+        offered.structuredContent,
+        S.decodeUnknownEffect(S.Struct({ prompt: Mcp.Elicitation.Prompt }), { onExcessProperty: "ignore" })
+      )
+      assert.include(prompt.question, "Recommended: Enable.")
+      assert.deepEqual(
+        Array.map(prompt.options, ({ label }) => label),
+        ["Enable", "Disable", "Skip"]
+      )
+      assert.include(prompt.options[0]?.next, digest)
+      const before = yield* client.callTool({ name: "check", arguments: { traits: shared } })
+      assert.isTrue(before.isError)
+
+      const stale = yield* client.callTool({
+        name: "inherit",
+        arguments: { ruling: { path: shared, digest: String.repeat("0", 64), enabled: true } }
+      })
+      assert.isTrue(stale.isError)
+      const local = yield* client.callTool({
+        name: "inherit",
+        arguments: { ruling: { path: "traits/example.md", digest, enabled: true } }
+      })
+      assert.isTrue(local.isError)
+      const recorded = yield* client.callTool({
+        name: "inherit",
+        arguments: { ruling: { path: shared, digest, enabled: true } }
+      })
+      assert.isFalse(recorded.isError === true)
+      assert.deepInclude<unknown>(recorded.structuredContent, {
+        remaining: 0,
+        unreadable: [],
+        recorded: { path: shared, digest, enabled: true }
+      })
+      const saved = yield* fs.readFileString(path.join(root, "traits.json"))
+      assert.include(saved, `"node_modules/dep/traits": {\n      "shared": "y:${digest}"`)
+      const after = yield* client.callTool({ name: "check", arguments: { traits: shared } })
+      assert.isFalse(after.isError === true)
+
+      const disabled = yield* client.callTool({
+        name: "inherit",
+        arguments: { ruling: { path: shared, enabled: false } }
+      })
+      assert.isFalse(disabled.isError === true)
+      assert.deepInclude<unknown>(disabled.structuredContent, { recorded: { path: shared, enabled: false } })
+      const turned = yield* fs.readFileString(path.join(root, "traits.json"))
+      assert.include(turned, `"shared": "n:${digest}"`)
+      const restored = yield* client.callTool({
+        name: "inherit",
+        arguments: { ruling: { path: shared, enabled: true } }
+      })
+      assert.isFalse(restored.isError === true)
+
+      yield* TempRepo.write({
+        root,
+        file: shared,
+        content: '---\nname: shared\npath: "**/*.rs"\npurpose: Explain why.\nassertion: Check that.\n---\n'
+      })
+      const changed = yield* Mcp.instructions.pipe(Effect.provide(services))
+      assert.include(changed, "1 trait from outside the project awaits review")
+
+      yield* fs.remove(path.join(root, shared))
+      const warned = yield* client.callTool({ name: "check", arguments: {} })
+      assert.isFalse(warned.isError === true)
+      const { warning } = yield* pipe(
+        warned.structuredContent,
+        S.decodeUnknownEffect(S.Struct({ warning: S.String }), { onExcessProperty: "ignore" })
+      )
+      assert.include(warning, `rulings that no longer apply`)
+      assert.include(warning, shared)
+      const kept = yield* fs.readFileString(path.join(root, "traits.json"))
+      assert.include(kept, '"shared"')
+      const pruned = yield* client.callTool({ name: "inherit", arguments: {} })
+      assert.deepInclude<unknown>(pruned.structuredContent, { remaining: 0, removed: [shared] })
+      const dropped = yield* fs.readFileString(path.join(root, "traits.json"))
+      assert.notInclude(dropped, '"shared"')
+    })
+  )
+
+  it.effect("does not check against a trait with a prelude before it is enabled", () =>
+    Effect.gen(function* () {
+      const { client, services, root } = yield* setup()
+      const shared = "node_modules/dep/traits/shared.md"
+      yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
+      yield* TempRepo.write({ root, file: ".gitignore", content: "node_modules/\n" })
+      yield* TempRepo.write({
+        root,
+        file: shared,
+        content:
+          '---\nname: shared\npath: "**/*.ts"\npurpose: Explain why.\nassertion: Check this.\nprelude: List the exports.\n---\n'
+      })
+      yield* AllowanceStore.set(undefined, Money.Usd.make(100)).pipe(Effect.provide(services))
+      const digest = yield* Trait.read(shared).pipe(
+        Effect.flatMap(({ content }) => pipe(content, Digest.fromJson(Trait.Trait))),
+        Effect.provide(services)
+      )
+      yield* TestDatabase.seedDistinctComparisons.pipe(
+        Effect.provide(TempRepo.layer(root, { inheritance: { "node_modules/dep/traits": { shared: `y:${digest}` } } })),
+        Effect.provide(services)
+      )
+      const offered = yield* client.callTool({ name: "inherit", arguments: { directory: "node_modules/dep" } })
+      assert.isFalse(offered.isError === true)
+      const { next, prompt } = yield* pipe(
+        offered.structuredContent,
+        S.decodeUnknownEffect(S.Struct({ next: Inheritance.CandidateAnalysis, prompt: Mcp.Elicitation.Prompt }), {
+          onExcessProperty: "ignore"
+        })
+      )
+      assert.isUndefined(next.preview)
+      assert.include(prompt.question, "List the exports.")
+      assert.include(prompt.question, "not checked until enabled")
+    })
+  )
 
   it.effect("checks preludes at startup and rechecks the workspace before asking for funding", () =>
     Effect.gen(function* () {
@@ -495,7 +641,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       yield* AllowanceStore.set(undefined, Money.Usd.make(100)).pipe(Effect.provide(services))
       const client = yield* McpTest.makeClient(Mcp.layer, {
         protocols: [McpProtocol.v2025_11_25]
-      }).pipe(Effect.provide(Context.add(services, TraitsSession.TraitsSession, { id: "parent", inherited: true })))
+      }).pipe(Effect.provide(Context.add(services, TraitsSession.TraitsSession, { id: "parent", nested: true })))
       const { tools } = yield* client.listTools()
       const names = Array.map(tools, ({ name }) => name)
       assert.include(names, "check")
@@ -1611,10 +1757,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     })
   )
 
-  it.effect("leaves funding prompts to the parent of an inherited session", () =>
+  it.effect("leaves funding prompts to the parent of a nested session", () =>
     Effect.gen(function* () {
       const { requestFunding, resume } = yield* promptSession.pipe(
-        Effect.provideService(TraitsSession.TraitsSession, { id: "parent-run", inherited: true })
+        Effect.provideService(TraitsSession.TraitsSession, { id: "parent-run", nested: true })
       )
       const client = formClient(() => Effect.die("Unexpected funding prompt"))
       const blocked = yield* requestFunding.pipe(Effect.provide(client))
@@ -1624,10 +1770,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     }).pipe(Effect.provide(TempAllowance.layer()))
   )
 
-  it.effect("allows funded inherited checks but leaves resumption to the parent", () =>
+  it.effect("allows funded nested checks but leaves resumption to the parent", () =>
     Effect.gen(function* () {
       const session = yield* promptSession.pipe(
-        Effect.provideService(TraitsSession.TraitsSession, { id: "parent-run", inherited: true })
+        Effect.provideService(TraitsSession.TraitsSession, { id: "parent-run", nested: true })
       )
       const client = formClient(() => Effect.die("Unexpected funding prompt"))
       const funded = yield* session.requestFunding.pipe(Effect.provide(client))
@@ -2066,7 +2212,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         const { tools } = yield* client.listTools()
         assert.deepEqual(
           Array.map(tools, ({ name }) => name),
-          ["check", "inspect", "dismiss", "evolve", "proposeTraits", "setAllowance"]
+          ["check", "inspect", "dismiss", "evolve", "inherit", "proposeTraits", "setAllowance"]
         )
 
         const unconfigured = yield* client.callTool({ name: "check", arguments: {} })
@@ -2253,7 +2399,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       TestDatabase.seed(
         Array.map(files, (path) => ({
           path,
-          traitPath: "traits/example.md",
           model: "openai/gpt",
           fileDigest: digest,
           criteriaDigest: trait.pin.digest,
@@ -2284,7 +2429,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       yield* TestDatabase.seed([
         {
           path: "a.ts",
-          traitPath: "traits/example.md",
           model: "openai/gpt",
           fileDigest: digest,
           criteriaDigest: trait.pin.digest,

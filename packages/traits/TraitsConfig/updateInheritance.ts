@@ -1,0 +1,40 @@
+import { Effect, FileSystem, pipe, Schema as S } from "effect"
+
+import * as ProjectLock from "../ProjectLock/index.ts"
+import * as AtomicFile from "../util/AtomicFile.ts"
+import * as JsonString from "../util/JsonString.ts"
+import { InheritanceConfig } from "./InheritanceConfig.ts"
+import { CurrentTraitsConfig, path } from "./TraitsConfig.ts"
+
+/**
+ * Runs an effect with the rulings given in place of the ones the configuration was loaded with. An operation that
+ * saves rulings and carries on wraps what follows in this, since the configuration it was given is as the file stood
+ * when it began.
+ */
+export const withInheritance = (inheritance: InheritanceConfig) =>
+  Effect.updateService(CurrentTraitsConfig, (config) => ({ ...config, inheritance }))
+
+/**
+ * Replaces the rulings on traits from outside the project in the configuration file, and gives them as they stood
+ * before and as they stand after. The file is locked from read to write, so updates made at once are all kept, and it
+ * is written with two-space indentation, its other keys in the order they had and inheritance last, its rulings
+ * grouped by directory and sorted. The configuration of the operation under way is not changed:
+ * see withInheritance.
+ */
+export const updateInheritance = Effect.fn("TraitsConfig.updateInheritance")(function* (
+  update: (current: InheritanceConfig) => InheritanceConfig
+) {
+  const fs = yield* FileSystem.FileSystem
+  const target = yield* path
+  return yield* Effect.gen(function* () {
+    const text = yield* fs.readFileString(target)
+    const document = yield* pipe(text, JsonString.decode(S.JsonObject))
+    const previous = yield* pipe(document.inheritance ?? {}, S.decodeUnknownEffect(InheritanceConfig))
+    const current = update(previous)
+    const { inheritance: _, ...rest } = document
+    const inheritance = yield* pipe(current, S.encodeEffect(InheritanceConfig))
+    const updated = yield* pipe({ ...rest, inheritance }, S.encodeEffect(S.fromJsonString(S.JsonObject, { space: 2 })))
+    yield* AtomicFile.write(`${updated}\n`, target)
+    return { previous, current }
+  }).pipe(ProjectLock.withLock(target))
+})

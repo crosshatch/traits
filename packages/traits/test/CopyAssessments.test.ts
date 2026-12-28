@@ -17,7 +17,6 @@ const saved = ({
 }) =>
   ({
     path,
-    traitPath: "traits/example.md",
     model,
     fileDigest: String.repeat("0", 64),
     criteriaDigest: String.repeat("1", 64),

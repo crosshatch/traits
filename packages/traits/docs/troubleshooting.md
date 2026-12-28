@@ -65,6 +65,25 @@ have the agent ask you directly; see [questions](mcp.md#questions).
 GitHub Action's decisions with `traits pull`, or take the codebase as it stands
 with `traits baseline`; see [saved decisions](local-database.md).
 
+**A check warns that traits await review.** A shared trait is new or has changed
+since it was enabled or disabled, so it is not checked against. Run
+`traits inheritance review`, or ask your agent to review inherited traits, and
+commit `traits.json`. See
+[sharing traits](sharing.md#when-shared-traits-change).
+
+**`traits check --frozen` fails before checking.** A shared trait is pending,
+unreadable or removed. `traits inheritance status` lists which. Review the
+pending ones. For removed ones, run `traits inheritance review` to drop their
+rulings and commit `traits.json`. For unreadable ones, fetch the submodule or
+install the package they come from, or remove their entries from `inheritance`
+in `traits.json`.
+
+**A check warns that rulings no longer apply.** `traits.json` holds a ruling on
+a shared trait that is gone, or on a file that is now one of the project's own.
+A check never changes `traits.json`. Run `traits inheritance review`, or ask
+your agent to review inherited traits, to drop the rulings, and commit
+`traits.json`.
+
 **Every command fails outside a repository.** Traits works inside a Git
 checkout. Only `--help`, `--version` and `traits telemetry` work elsewhere.
 

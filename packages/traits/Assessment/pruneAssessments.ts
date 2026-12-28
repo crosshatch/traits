@@ -8,8 +8,8 @@ import { T } from "../Tables/index.ts"
 import * as Trait from "../Trait/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 
-/** Why no check can find a saved assessment. Superseded ones are of another version of a file or trait's criteria. */
-export type UnreachableAssessmentReason = "file" | "trait" | "model" | "superseded"
+/** Why no check can find a saved assessment. Superseded ones are of another version of a file, or of criteria no trait holds now. */
+export type UnreachableAssessmentReason = "file" | "model" | "superseded"
 
 /** How many saved assessments were unreachable for each reason, and how many were kept. */
 export type PrunedAssessmentCounts = Record<UnreachableAssessmentReason | "kept", number>
@@ -28,9 +28,9 @@ export const pruneAssessments = Effect.fn("Assessment.pruneAssessments")(functio
   })
   const files = new Map<string, string>(Array.map(pins, ({ path, digest }) => [path, digest]))
   const resolved = yield* Trait.traits
-  const traits = new Map<string, string>(Array.map(resolved, ({ pin }) => [pin.path, pin.digest]))
+  const criteria = new Set<string>(Array.map(resolved, ({ pin }) => pin.digest))
   const configured = yield* findModel(models.decision)
-  const counts: PrunedAssessmentCounts = { file: 0, trait: 0, model: 0, superseded: 0, kept: 0 }
+  const counts: PrunedAssessmentCounts = { file: 0, model: 0, superseded: 0, kept: 0 }
   yield* Stream.paginate(0, (after) =>
     db
       .select()
@@ -46,15 +46,14 @@ export const pruneAssessments = Effect.fn("Assessment.pruneAssessments")(functio
         for (const row of rows) {
           const outcome = Match.value({
             fileDigest: files.get(row.path),
-            criteriaDigest: traits.get(row.traitPath)
+            held: criteria.has(row.criteriaDigest)
           }).pipe(
             Match.when({ fileDigest: Match.undefined }, () => "file" as const),
-            Match.when({ criteriaDigest: Match.undefined }, () => "trait" as const),
             Match.when(
               () => row.model !== configured?.id,
               () => "model" as const
             ),
-            Match.when({ fileDigest: row.fileDigest, criteriaDigest: row.criteriaDigest }, () => "kept" as const),
+            Match.when({ fileDigest: row.fileDigest, held: true }, () => "kept" as const),
             Match.orElse(() => "superseded" as const)
           )
           counts[outcome]++

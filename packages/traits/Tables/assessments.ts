@@ -2,14 +2,13 @@ import { integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
 
 import { models } from "./models.ts"
 
-/** What one model has assessed of one version of a trait's criteria against one version of a file. */
+/** What one model has assessed of one version of a file against one set of criteria, whichever traits hold them and wherever those traits are. */
 export type assessments = typeof assessments
 export const assessments = sqliteTable(
   "assessments",
   {
     id: integer().primaryKey({ autoIncrement: true }),
     path: text().notNull(),
-    traitPath: text().notNull(),
     model: integer()
       .notNull()
       .references(() => models.id, { onDelete: "cascade" }),
@@ -21,5 +20,5 @@ export const assessments = sqliteTable(
     /** Whether the user passed this file for this trait without assessing it. */
     baselined: integer({ mode: "boolean" }).notNull().default(false)
   },
-  (table) => [unique().on(table.path, table.traitPath, table.model, table.fileDigest, table.criteriaDigest)]
+  (table) => [unique().on(table.path, table.model, table.fileDigest, table.criteriaDigest)]
 )
