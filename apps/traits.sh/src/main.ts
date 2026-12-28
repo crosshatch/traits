@@ -5,7 +5,7 @@ import { BrowserRouter, HtmlHydrate } from "effect/ui/html"
 import { App } from "./App.ts"
 import { SiteRoute } from "./routes.ts"
 
-const State = S.fromJsonString(S.Record(S.String, S.Unknown))
+const State = S.fromJsonString(S.JsonObject)
 
 // Adopts the DOM, Model and state that src/entry.server.ts rendered. The
 // route comes from the URL, the one the server rendered, and the Router
