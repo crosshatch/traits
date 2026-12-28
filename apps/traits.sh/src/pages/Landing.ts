@@ -51,7 +51,7 @@ export const Landing = Html.component({
               // and theme in a row under the docs link.
               Header(h, {
                 start: h.a
-                  .class("grid size-10 place-items-center")
+                  .class("grid size-10 place-items-center max-sm:hidden")
                   .attrs({ href: SiteRoute.Landing.href(), "aria-label": "Traits home" })
                   .children(Mark(h, "size-7")),
                 end: [h.div.class("max-sm:hidden").children(ThemeToggle(h, { key: "hero-theme" }))]
@@ -72,8 +72,8 @@ export const Landing = Html.component({
                     ),
                   h.h1
                     .class(
-                      "mt-0 mb-[clamp(0.5rem,1.8svh,1rem)] font-wordmark text-[clamp(3.5rem,min(11vw,calc(24svh-4.5rem)),9rem)] leading-none font-normal tracking-(--tracking) [--tracking:0.04em]",
-                      "max-sm:text-[clamp(3.2rem,min(15vw,11svh),5rem)]"
+                      "mt-0 mb-[clamp(0.5rem,1.8svh,1rem)] font-wordmark text-[clamp(3.5rem,11vw,9rem)] leading-none font-normal tracking-(--tracking) [--tracking:0.04em]",
+                      "max-sm:text-[clamp(3.2rem,15vw,5rem)]"
                     )
                     .attrs({ id: "hero-title", "aria-label": "Traits" })
                     .children(
@@ -107,7 +107,7 @@ export const Landing = Html.component({
                   h.div.class("mt-[clamp(1rem,calc(10svh-2.6rem),3rem)] max-sm:mt-6"),
                   Start(h, { key: "hero-start" }),
                   h.div
-                    .class("mt-[clamp(1rem,calc(10svh-2.85rem),2.75rem)] flex justify-center max-sm:mt-4")
+                    .class("mt-[clamp(1rem,calc(10svh-2.85rem),2.75rem)] flex justify-center max-sm:pt-3")
                     .children(DocsLink(h)),
                   h.div
                     .class("hidden items-center justify-center gap-6 max-sm:flex")

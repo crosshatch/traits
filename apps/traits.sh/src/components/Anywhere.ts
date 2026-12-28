@@ -35,7 +35,7 @@ export const Anywhere = <M>(h: Html.H<M>) =>
     id: "anywhere",
     number: 3,
     title: "Traits Integrations",
-    tint: "light-dark(#7a5cd0, #a996f2)",
+    tint: "light-dark(#94701d, #d9b25e)",
     lead: "Inside your agent, at your terminal, and on every pull request. All three read the same traits and share the same saved decisions."
   })
     .class("chapter-glow")

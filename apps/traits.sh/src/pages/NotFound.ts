@@ -17,7 +17,7 @@ export const NotFoundView = <M>(h: Html.H<M>) =>
         .class(
           "mt-6 mb-0 font-serif text-[clamp(2rem,4vw,2.75rem)] leading-[1.1] font-normal tracking-[-0.02em] italic"
         )
-        .children("Nothing said here yet."),
+        .children("Nothing here yet."),
       h.p.class("mt-3 mb-10 text-lead text-muted").children("There's no page at this address."),
       h.div
         .class("flex items-center gap-3")

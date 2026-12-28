@@ -23,8 +23,7 @@ const order = Way.literals
 // Two ways to start, each one text: what the reader sees is what they copy.
 const ways = {
   agent: [
-    "Set up Traits in this project with https://traits.sh/SETUP.md.",
-    "Keep my package manager and config, and ask me which model to use."
+    "Set up or upgrade Traits here with https://traits.sh/SETUP.md. Keep my package manager. Ask before choosing or replacing anything."
   ],
   terminal: ["npm install --save-dev traits", "claude mcp add --scope project traits -- npx traits mcp"]
 } as const satisfies Record<Way, ReadonlyArray<string>>
@@ -117,9 +116,9 @@ export const Start = Html.component({
     ChangedStatus: ($, { status }) => $.evolve({ status })
   },
   view: (h, { status, way }) =>
-    // As wide as the copy box's longest line (67ch), the gap and "copy", in its own ch.
+    // As wide as the copy box's longest line (67ch) and its padding, in its own ch.
     h.div
-      .class("mx-auto w-[calc(64ch+2.5rem)] max-w-full text-left font-mono text-[0.95rem] max-sm:text-note")
+      .class("mx-auto w-[calc(67ch+2.5rem)] max-w-full text-left font-mono text-[0.95rem] max-sm:text-note")
       .children(
         h.div.class("overflow-hidden bg-fill").children(
           // The header: the two ways in, and the copy button.

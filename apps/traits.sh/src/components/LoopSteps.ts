@@ -33,7 +33,16 @@ export const LoopTrack = <M>(h: Html.H<M>) =>
           ),
         h.span.class("h-px min-w-3 flex-1 bg-rule").key(`${step.title}-rule`).attr("aria-hidden", "true")
       ]),
-      h.span.class("shrink-0 text-[1.1rem] leading-none text-faint").attr("aria-hidden", "true").children("\u21BA")
+      h.svg
+        .class("h-[0.625rem] w-5 shrink-0 overflow-visible text-faint")
+        .attrs({ viewBox: "0 0 24 12", fill: "none", "aria-hidden": "true" })
+        .children(
+          h.path.attrs({
+            d: "M12 6C10 3.2 8.2 1.5 6 1.5A4.5 4.5 0 0 0 6 10.5C8.2 10.5 10 8.8 12 6C14 3.2 15.8 1.5 18 1.5A4.5 4.5 0 0 1 18 10.5C15.8 10.5 14 8.8 12 6Z",
+            stroke: "currentColor",
+            "stroke-width": "1.3"
+          })
+        )
     )
 
 /**
