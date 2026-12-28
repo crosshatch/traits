@@ -13,6 +13,7 @@ export class EnvFileNotFoundError extends S.TaggedError<EnvFileNotFoundError, { 
   override get message() {
     return `No file named ${this.dotenv} was found at ${Array.join(this.searched, ", ")}.`
   }
+
   override get [CliError.userMessage]() {
     return this.message
   }

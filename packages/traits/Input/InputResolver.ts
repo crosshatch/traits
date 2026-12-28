@@ -16,6 +16,7 @@ export class InputResolutionError extends S.TaggedError<InputResolutionError, { 
   override get message() {
     return `The file ${this.path} could not be resolved.`
   }
+
   override get [CliError.userMessage]() {
     return `${this.message} ${Cause.pretty(Cause.die(this.cause))}`
   }

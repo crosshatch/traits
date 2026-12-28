@@ -10,6 +10,7 @@ export class EmbeddingUnconfiguredError extends S.TaggedError<
   override get message() {
     return "No embedding model is configured. Set models.embedding in traits.json, written as provider/model, such as openrouter/qwen/qwen3-embedding-8b."
   }
+
   override get [CliError.userMessage]() {
     return this.message
   }

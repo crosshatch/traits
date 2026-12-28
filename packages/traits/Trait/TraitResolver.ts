@@ -55,6 +55,7 @@ export class TraitResolutionError extends S.TaggedError<TraitResolutionError, { 
   override get message() {
     return `The trait at ${this.path} could not be resolved.`
   }
+
   override get [CliError.userMessage]() {
     return `${this.message} ${Cause.pretty(Cause.die(this.cause))}`
   }

@@ -23,6 +23,7 @@ export class GitRootError extends S.TaggedError<GitRootError, { readonly brand: 
   override get message() {
     return `${this.start} is not inside a Git repository or worktree.`
   }
+
   override get [CliError.userMessage]() {
     return this.message
   }
@@ -37,6 +38,7 @@ export class InvalidWorktreeListError extends S.TaggedError<
   override get message() {
     return `Git returned an invalid worktree listing for ${this.root}.`
   }
+
   override get [CliError.userMessage]() {
     return this.message
   }

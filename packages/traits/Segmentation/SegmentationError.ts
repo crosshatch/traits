@@ -11,6 +11,7 @@ export class SegmentationError extends S.TaggedError<SegmentationError, { readon
   override get message() {
     return `${this.path} could not be segmented.`
   }
+
   override get [CliError.userMessage]() {
     return `${this.message} ${Cause.pretty(Cause.die(this.cause))}`
   }

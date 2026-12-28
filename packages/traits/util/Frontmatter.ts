@@ -41,6 +41,7 @@ export class InvalidYamlError extends S.TaggedError<InvalidYamlError, { readonly
       : Cause.pretty(Cause.die(this.cause))
     return `Invalid YAML frontmatter${where}: ${reason}`
   }
+
   // The message already says what the cause does, so a description of this error stops here.
   override get [CliError.userMessage]() {
     return this.message

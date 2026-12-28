@@ -21,6 +21,7 @@ export class UnmatchedTraitSelectionError extends S.TaggedError<
   override get message() {
     return `No trait file matches ${Array.join(this.patterns, ", ")}. Run traits list traits to see the trait files.`
   }
+
   override get [CliError.userMessage]() {
     return this.message
   }

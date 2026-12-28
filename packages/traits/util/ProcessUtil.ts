@@ -25,6 +25,7 @@ export class ProcessError extends S.TaggedError<ProcessError, { readonly brand: 
     const detail = String.trim(stderr)
     return `\`${command}\` exited with code ${exitCode}${String.isNonEmpty(detail) ? `: ${detail}` : ""}`
   }
+
   override get [CliError.userMessage]() {
     return this.message
   }

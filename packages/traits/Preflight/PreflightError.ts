@@ -14,6 +14,7 @@ export class PreflightError extends S.TaggedError<PreflightError, { readonly bra
   override get message() {
     return Array.join(Array.map(this.issues, describe), "\n\n")
   }
+
   override get [CliError.userMessage]() {
     return this.message
   }
