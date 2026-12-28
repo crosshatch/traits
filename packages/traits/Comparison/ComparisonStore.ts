@@ -61,14 +61,14 @@ export const record = Effect.fn("ComparisonStore.record")(function* (
     }
     for (const {
       pair: [first, second],
-      answer: { relation, probability }
+      answer
     } of comparisons) {
       yield* db
         .insert(T.comparisons)
-        .values({ model: row.id, first, second, relation, probability })
+        .values({ model: row.id, first, second, ...answer })
         .onConflictDoUpdate({
           target: [T.comparisons.model, T.comparisons.first, T.comparisons.second],
-          set: { relation, probability }
+          set: answer
         })
     }
   }).pipe(Database.transaction)

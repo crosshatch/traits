@@ -42,6 +42,7 @@
       "direct-effect-promise-adapters": "y:41eb65da2158e629316f63048f199625b8fc00b25e1c4bfefbfab42903633bb4",
       "distinct-names-not-transposed-words": "y:8d84309404a264f7a42dce5c432383b4dc8486efc5b84a8a2f841ccca6c75ea8",
       "domain-noun-type-names": "y:45914f3839d4b7e0e9a73b14534ec7ace88ad1530139e34c19d1a5bfc85c9df7",
+      "domain-types-for-complete-record-storage": "y:c4a2e84719b9191f9415558c5c8a930468bb5fc392ec67fd805b06ffae97456c",
       "effect-clock-for-database-time": "y:763eaddb24e63ba3560b9ad86e8476c69437cf09e71d114241084ae4835f29d9",
       "effectful-schema-construction-from-external-values": "y:48d7dfa83ecbfab7fd832bc8f82a5e8765fe94bdad5c06d50099531110757da7",
       "environment-services-in-environment-directories": "y:119cde820865fa8bca9a2947580f5020e1d592d1a271f86e15b0fb2cfbb37bd2",
