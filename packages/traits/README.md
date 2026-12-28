@@ -1,6 +1,6 @@
 # Traits
 
-**Fix the pattern instead of the occurrence.**
+**Fix the pattern, not the instance.**
 
 [![npm](https://img.shields.io/npm/v/traits?style=flat-square&color=6D5BD0&label=traits)](https://www.npmjs.com/package/traits)
 [![license](https://img.shields.io/badge/license-Apache%202.0-6D5BD0?style=flat-square)](https://github.com/crosshatch/traits/blob/main/LICENSE)

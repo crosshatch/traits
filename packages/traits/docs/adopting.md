@@ -84,9 +84,9 @@ the new contents and proposes again. After adopting, it calls `check`.
 Unchecked changes are dropped. Declining, cancelling or adopting nothing ends
 the proposal, and so does a form that fails, which the agent reports.
 
-`evolve` writes the trait files, and with [the journal](journal.md) on records
-every version and the reason. It creates directories as needed; nothing else
-does.
+`evolve` writes the trait files, and with [the journal](cli.md#traits-journal)
+on records every version and the reason. It creates directories as needed;
+nothing else does.
 
 ## Where a new trait goes
 

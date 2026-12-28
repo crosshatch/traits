@@ -51,7 +51,7 @@ and a reason. See [approving traits](adopting.md).
 the next run.
 
 **Journal.** `traits.journal`, the committed history of every version of every
-trait and why it changed. See [the journal](journal.md).
+trait and why it changed. See [the journal](cli.md#traits-journal).
 
 **Local database.** `traits.sqlite`, the one file where every Traits process in
 a repository saves decisions, loads decisions made elsewhere and coordinates

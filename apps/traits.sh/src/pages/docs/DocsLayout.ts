@@ -14,7 +14,7 @@ import { SiteRoute } from "../../routes.ts"
 
 const Home = <M>(h: Html.H<M>) =>
   h.a
-    .class("leading-0 no-underline")
+    .class("mr-2 leading-0 no-underline")
     .attrs({ href: SiteRoute.Landing.href(), "aria-label": "Traits home" })
     .children(Mark(h, "size-6"))
 
@@ -55,7 +55,12 @@ const TopBar = <M>(h: Html.H<M>) =>
     .children(
       h.div.class("flex items-center").children(Home(h)),
       SearchBox(h, { key: "docs-search", props: { shortcut: true } }),
-      h.div.class("flex items-center justify-end").children(ThemeToggle(h, { key: "docs-theme" }))
+      h.div
+        .class(
+          "-mr-7 -ml-5 flex [&>button]:h-full [&>button]:w-auto [&>button]:px-7 [&>button]:transition-colors",
+          "[&>button]:hover:bg-fill [&>button]:focus-visible:bg-fill"
+        )
+        .children(ThemeToggle(h, { key: "docs-theme" }))
     )
 
 const Elsewhere = <M>(h: Html.H<M>, key: string) =>

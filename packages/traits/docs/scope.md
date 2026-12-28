@@ -57,8 +57,9 @@ Traits finds trait files in two places:
 Discovery looks among the files Git tracks or would track, so ignored files and
 submodules are left out. `whitelist` in `traits.json` adds trait files from
 those places, such as a collection in a shared submodule, without making them
-check targets. `include` does not affect discovery. To keep a Markdown file in a
-collection that is not a trait, add it to `exclude`.
+check targets; see [sharing traits](sharing.md). `include` does not affect
+discovery. To keep a Markdown file in a collection that is not a trait, add it
+to `exclude`.
 
 Trait files are themselves checked like any other file, which is what lets
 [metatraits](metatraits.md) govern them.

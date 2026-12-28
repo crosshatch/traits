@@ -59,7 +59,8 @@ paths in `before`, complete definitions in `after`, and a `reason`. Omit
 versions `proposeTraits` returned, so the save fails if a file changed since.
 `dismissals` records tensions you chose to keep both traits of, exactly as
 `proposeTraits` returned them. It returns the paths read and written. With
-[the journal](journal.md) on, every version and the reason are recorded.
+[the journal](cli.md#traits-journal) on, every version and the reason are
+recorded.
 
 ## check
 

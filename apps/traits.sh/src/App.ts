@@ -32,7 +32,7 @@ export const App = Html.component({
   ],
   head: () => [
     Head.titleTemplate((title) =>
-      title === "Traits" ? "Traits — Fix the pattern instead of the occurrence" : `${title} · Traits`
+      title === "Traits" ? "Traits — Fix the pattern, not the instance" : `${title} · Traits`
     ),
     HtmlHead.lang("en")
   ],

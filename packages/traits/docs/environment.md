@@ -40,7 +40,7 @@ changing credentials.
 | ------------------ | --------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `traits.json`      | The repository root                     | The project's [configuration](configuration.md). Commit it.                                                    |
 | Trait files        | Collections and `*.trait.md` files      | The [traits](traits.md). Commit them.                                                                          |
-| `traits.journal`   | The repository root                     | The [journal](journal.md), when it is on. Commit it.                                                           |
+| `traits.journal`   | The repository root                     | The [journal](cli.md#traits-journal), when it is on. Commit it.                                                |
 | `traits.sqlite`    | The main working tree's root            | [The local database](local-database.md): saved decisions, the allowance, settings and locks. Ignore it in Git. |
 | Telemetry settings | Your platform's configuration directory | Whether [telemetry](telemetry.md) is on, and an anonymous ID.                                                  |
 | Update check       | Your platform's cache directory         | The latest release seen on npm, refreshed at most once a day.                                                  |

@@ -1,8 +1,6 @@
 ---
 title: The local database
-description:
-  The one file every Traits process shares, why it is built that way, and how to
-  hydrate and prune it.
+description: The one file every Traits process shares, and why.
 section: Running Traits
 order: 3
 ---
@@ -39,7 +37,7 @@ linked worktree of the repository open that same file. It has three roles.
 | The baseline                       | A codebase you trust is not paid for.                                                                           |
 | Comparisons between traits         | [Tensions](tensions.md) are worked out once for each pair of traits.                                            |
 | The allowance, usage and the pause | One weekly limit caps every process together. See [cost](allowance.md).                                         |
-| Settings                           | A choice such as the [journal](journal.md) holds in every worktree.                                             |
+| Settings                           | A choice such as the [journal](cli.md#traits-journal) holds in every worktree.                                  |
 | Locks                              | Two processes never write the same trait file or journal at once.                                               |
 
 ## Why one SQLite file

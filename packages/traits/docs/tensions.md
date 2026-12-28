@@ -1,8 +1,8 @@
 ---
 title: Tensions
 description: Find traits that duplicate, contradict or overlap one another.
-section: Coherence
-order: 1
+section: Writing traits
+order: 6
 ---
 
 # Finding tensions between traits

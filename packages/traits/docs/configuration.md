@@ -30,7 +30,7 @@ validation and completion in your editor.
 | `threshold`       | `[0.45, 0.55]` | The cutoffs for applicability and conformance. Scores from the lower cutoff up to but excluding the upper are uncertain. Equal cutoffs disable this. |
 | `concurrency`     | `8`            | How many files are checked at once.                                                                                                                  |
 | `include`         | all Git files  | Globs that narrow which files are checked, such as `packages/core/**`. Trait discovery ignores it.                                                   |
-| `whitelist`       | `[]`           | Globs that add trait files from places such as ignored directories or Git submodules. They add no check targets.                                     |
+| `whitelist`       | `[]`           | Globs that add trait files from places such as ignored directories or Git submodules. They add no check targets. See [sharing traits](sharing.md).   |
 | `exclude`         | `[]`           | Globs for files and directories to skip. They win over `include` and `whitelist`, whatever `gitignore` says.                                         |
 | `gitignore`       | `true`         | Whether to leave out files `.gitignore` ignores, apart from traits `whitelist` adds.                                                                 |
 

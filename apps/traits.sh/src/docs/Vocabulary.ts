@@ -9,7 +9,6 @@ export const sections = [
   "Writing traits",
   "Teaching your agent",
   "Checking",
-  "Coherence",
   "Running Traits",
   "Reference"
 ] as const

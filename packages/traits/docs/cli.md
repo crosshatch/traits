@@ -48,8 +48,8 @@ read and fill the same saved decisions as full ones.
 `--dotenv` looks for the file from the current directory, then the workspace
 root, then the root of the repository's main worktree. Without it, Traits reads
 `.env` when there is one. With `--fix-uncertain`, validated refinements and
-their reasons are recorded in [the journal](journal.md) when it is on. A loop
-stops early when a pass leaves the check result unchanged.
+their reasons are recorded in [the journal](cli.md#traits-journal) when it is
+on. A loop stops early when a pass leaves the check result unchanged.
 
 | Exit code | Meaning                                                                                                                                                                         |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -134,8 +134,7 @@ traits journal disable   # stop, and delete traits.journal
 
 The journal is experimental: every `traits journal` command warns that it may
 change or be removed in any release. `disable` asks for confirmation when
-`traits.journal` exists. Pass `--yes` where there is no prompt to answer. See
-[the journal](journal.md).
+`traits.journal` exists. Pass `--yes` where there is no prompt to answer.
 
 ## traits telemetry
 
