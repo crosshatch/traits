@@ -5,7 +5,7 @@ import { AiError, Decision, DecisionModel } from "effect/ai"
 import { AllowanceStore, Spend } from "../Allowance/index.ts"
 import { type Check, CheckProgress, decideConformance, trackPack } from "../Check/index.ts"
 import type { Database } from "../Database/index.ts"
-import { Batches, DecisionPolicy, DecisionSpend } from "../Decision/index.ts"
+import { Batches, DecisionPolicy } from "../Decision/index.ts"
 import { Digest, Reason, TokenCount, Money } from "../schema/index.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
 import * as Trait from "../Trait/index.ts"
@@ -132,15 +132,15 @@ describe("decision spend", () => {
   it.effect("distinguishes a free request from an unpriced request", () =>
     Effect.gen(function* () {
       const usage = DecisionModel.DecisionUsage.make({ inputTokens: 12, outputTokens: 3 })
-      const free = yield* DecisionSpend.make({ outcomes: {}, usage, metadata: { cost: 0 } })
-      const paid = yield* DecisionSpend.make({
+      const free = yield* Spend.fromResponse({ outcomes: {}, usage, metadata: { cost: 0 } })
+      const paid = yield* Spend.fromResponse({
         outcomes: {},
         usage,
         metadata: { cost: 0.003123456 }
       })
       assert.strictEqual(paid.cost, 0.003123456)
       assert.strictEqual(paid.unpricedRequests, 0)
-      const missing = yield* DecisionSpend.make({ outcomes: {}, usage, metadata: {} })
+      const missing = yield* Spend.fromResponse({ outcomes: {}, usage, metadata: {} })
       assert.deepEqual(free, {
         requests: 1,
         tokens: { input: TokenCount.make(12), output: TokenCount.make(3) },
@@ -148,7 +148,7 @@ describe("decision spend", () => {
         unpricedRequests: 0
       })
       assert.deepEqual(missing, { ...free, unpricedRequests: 1 })
-      const unpriced = yield* DecisionSpend.make({
+      const unpriced = yield* Spend.fromResponse({
         outcomes: {},
         usage: DecisionModel.DecisionUsage.make({ inputTokens: -1 }),
         metadata: {}

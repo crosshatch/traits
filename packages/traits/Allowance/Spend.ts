@@ -1,4 +1,5 @@
 import { Effect, Schema as S } from "effect"
+import type { DecisionModel } from "effect/ai"
 import * as VariantSchema from "effect/schema/VariantSchema"
 
 import { Money, TokenCounts } from "../schema/index.ts"
@@ -26,6 +27,17 @@ export const Spend = V.extract(Definition, "spend")
 
 /** A spend as SQLite totals it, with its cost in nanodollars. */
 export const StoredSpend = V.extract(Definition, "stored")
+
+/** What one answered request consumed, as its provider reported it. */
+export const fromResponse = Effect.fnUntraced(function* ({ usage, metadata }: DecisionModel.DecideSettledResponse<{}>) {
+  const cost = yield* Money.reportedCost(metadata.cost)
+  const tokens = yield* TokenCounts.fromUsage(usage)
+  return yield* Spend.makeEffect({
+    requests: 1,
+    tokens,
+    ...(cost === undefined ? { unpricedRequests: 1 } : { cost })
+  })
+})
 
 export const add = Effect.fnUntraced(function* (a: Spend, b: Spend) {
   const tokens = yield* TokenCounts.add(a.tokens, b.tokens)

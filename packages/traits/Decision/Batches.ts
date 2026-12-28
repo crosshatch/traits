@@ -1,7 +1,7 @@
 import { Array, Effect, pipe, Record, Result, Schema as S, SchemaIssue, Stream } from "effect"
 import { type AiError, Decision, DecisionModel } from "effect/ai"
 
-import { type AllowanceError, AllowanceStore } from "../Allowance/index.ts"
+import { type AllowanceError, AllowanceStore, Spend } from "../Allowance/index.ts"
 import type { DatabaseError } from "../Database/index.ts"
 import { ProviderError, retryRateLimited } from "../Provider/index.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
@@ -10,7 +10,6 @@ import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import { chunksByWeight } from "../util/chunksByWeight.ts"
 import { BatchOversizedError } from "./BatchOversizedError.ts"
 import { DecisionPolicy } from "./DecisionPolicy.ts"
-import * as DecisionSpend from "./DecisionSpend.ts"
 import { DecisionSpendError } from "./DecisionSpendError.ts"
 
 type Decisions = Readonly<Record<string, Exclude<Decision.Any, Decision.Locate>>>
@@ -61,7 +60,7 @@ const send = Effect.fn("Batches.send")(
     const response = yield* model.decideSettled(Decision.make({ input: options.input, decisions: options.decisions }), {
       input: options.value
     })
-    const spend = yield* DecisionSpend.make(response).pipe(
+    const spend = yield* Spend.fromResponse(response).pipe(
       Effect.mapError((issue) =>
         DecisionSpendError.make({ description: pipe(issue, SchemaIssue.makeFormatterDefault()) })
       )
