@@ -65,7 +65,7 @@ export const Start = Html.component({
     // As wide as the copy box's longest line (67ch) and its padding, in its own ch.
     h.div
       .class(
-        "copy-spot group mx-auto w-[calc(67ch+2.5rem)] max-w-full text-left font-mono text-[0.95rem] max-sm:text-note"
+        "copy-spot group mx-auto w-[calc(67ch+2.5rem)] max-w-full text-left font-mono text-[0.95rem] max-sm:w-full max-sm:text-note"
       )
       .style({
         "--copy-tint": status === "Copied" ? "var(--color-pass)" : "var(--color-accent)",

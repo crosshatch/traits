@@ -184,7 +184,7 @@ export const TraitAnatomy = <M>(h: Html.H<M>) =>
         h.span.class("text-accent").attr("aria-hidden", "true").children("\u201D")
       ),
     h.div.children(TraitSpecimen(h, { explained: false, only: ["subject", "assertion", "purpose", "prelude"] })),
-    h.p.class("mt-6 mb-0 px-1 text-right text-[1.15rem] leading-[1.65] text-muted").children(
+    h.p.class("mt-6 mb-0 px-1 text-right text-[1.3rem] leading-[1.65] text-muted").children(
       h.a
         .class("text-accent no-underline hover:text-ink")
         .attrs({

@@ -72,7 +72,7 @@
   /* The one accent: links, focus, the active place */
   --color-accent: light-dark(#b5492a, #ec8a66);
   --color-accent-soft: color-mix(in srgb, var(--color-paper), var(--color-accent) 12%);
-  --color-selection: color-mix(in srgb, transparent, light-dark(#7a5cd0, #a996f2) 16%);
+  --color-selection: color-mix(in srgb, transparent, light-dark(#e0b63a, #d9b25e) 32%);
 
   /* States: what passes and what is suspicious */
   --color-pass: light-dark(#4b6b3f, #9cc28c);

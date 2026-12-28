@@ -93,7 +93,7 @@ export const Landing = Html.component({
                     ),
                   h.p
                     .class(
-                      "mx-auto my-0 max-w-[48rem] text-balance text-[1.3rem] leading-[clamp(2rem,4.4svh,2.4rem)] tracking-[-0.015em] max-sm:text-[1.1rem] max-sm:leading-[1.85]"
+                      "mx-auto my-0 max-w-[48rem] text-balance text-[1.3rem] leading-[clamp(2rem,4.4svh,2.4rem)] tracking-[-0.015em] max-sm:w-full max-sm:text-[1.1rem] max-sm:leading-[1.85] max-sm:text-pretty"
                     )
                     .children(
                       "Your feedback becomes ",
