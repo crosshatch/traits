@@ -1,5 +1,5 @@
 import { and, count, eq, gt, isNull, lte, max, min, sql, type SQL } from "drizzle-orm"
-import { Clock, Context, Effect, Option, Schema as S, SchemaParser, Struct, Array } from "effect"
+import { Clock, Context, Effect, Option, Schema as S, SchemaParser, Array } from "effect"
 
 import * as Database from "../Database/index.ts"
 import { Money } from "../schema/index.ts"
@@ -14,10 +14,9 @@ import * as Spend from "./Spend.ts"
 import type { UnpricedPolicy } from "./UnpricedPolicy.ts"
 
 const decodeLimit = SchemaParser.decodeEffect(Money.UsdLimitFromNanodollars.pipe(S.NullishOr))
-const StoredSpend = Spend.Spend.mapFields(Struct.assign({ cost: Money.UsdFromNanodollars }))
-const decodeSpend = SchemaParser.decodeEffect(StoredSpend)
+const decodeSpend = SchemaParser.decodeEffect(Spend.StoredSpend)
 
-const readSpend = (row: typeof StoredSpend.Encoded | undefined) =>
+const readSpend = (row: typeof Spend.StoredSpend.Encoded | undefined) =>
   (row === undefined ? Spend.Spend.makeEffect({}) : decodeSpend(row)).pipe(Effect.mapError(Database.invalidData))
 
 export interface PendingUnpriced {

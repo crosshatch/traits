@@ -1,20 +1,31 @@
 import { Effect, Schema as S } from "effect"
+import * as VariantSchema from "effect/schema/VariantSchema"
 
 import { Money, TokenCounts } from "../schema/index.ts"
 import * as Format from "../util/Format.ts"
 
-/** What a set of model requests consumed. */
-export type Spend = typeof Spend.Type
-export const Spend = S.Struct({
+const V = VariantSchema.make({ variants: ["spend", "stored"], defaultVariant: "spend" })
+
+const Definition = V.Struct({
   /** Requests answered by the model, excluding rejected requests. */
   requests: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.withConstructorDefault(Effect.succeed(0))),
   /** Input and output tokens the providers reported for those requests. */
   tokens: TokenCounts.TokenCounts.pipe(S.withConstructorDefault(Effect.succeed({}))),
   /** US dollars for requests whose provider reported a cost. */
-  cost: Money.Usd.pipe(S.withConstructorDefault(Effect.succeed(0))),
+  cost: V.Field({
+    spend: Money.Usd.pipe(S.withConstructorDefault(Effect.succeed(0))),
+    stored: Money.UsdFromNanodollars
+  }),
   /** Requests for which the provider omitted the price. */
   unpricedRequests: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.withConstructorDefault(Effect.succeed(0)))
 })
+
+/** What a set of model requests consumed. */
+export type Spend = typeof Spend.Type
+export const Spend = V.extract(Definition, "spend")
+
+/** A spend as SQLite totals it, with its cost in nanodollars. */
+export const StoredSpend = V.extract(Definition, "stored")
 
 export const add = Effect.fnUntraced(function* (a: Spend, b: Spend) {
   const tokens = yield* TokenCounts.add(a.tokens, b.tokens)
