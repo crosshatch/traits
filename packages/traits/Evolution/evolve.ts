@@ -61,12 +61,8 @@ export const evolve = Effect.fn("Evolution.evolve")(
         }
         const target = path.join(root, file)
         const resolved = yield* fs.realPath(target)
-        const stat = yield* fs.lstat(target)
-        if (
-          resolved !== target ||
-          String.startsWith(path.relative(root, target), `..${path.sep}`) ||
-          stat.type !== "File"
-        ) {
+        const { type } = yield* fs.lstat(target)
+        if (resolved !== target || String.startsWith(path.relative(root, target), `..${path.sep}`) || type !== "File") {
           return yield* EvolutionError.make({ reason: EvolutionErrorReason.cases.IrregularFile.make({ path: file }) })
         }
         const content = yield* fs.readFileString(target)
@@ -164,8 +160,8 @@ export const evolve = Effect.fn("Evolution.evolve")(
         const staged = path.join(staging, "replacement")
         yield* fs.writeFileString(staged, text)
         if (existing !== undefined) {
-          const stat = yield* fs.stat(path.join(root, existing.path))
-          yield* fs.chmod(staged, stat.mode)
+          const { mode } = yield* fs.stat(path.join(root, existing.path))
+          yield* fs.chmod(staged, mode)
         }
         return { file, target, staged, content: text }
       }),

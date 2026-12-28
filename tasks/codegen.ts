@@ -20,17 +20,17 @@ export const codegen = Command.make("codegen").pipe(
       const path = yield* Path.Path
       const dest = path.resolve("packages/traits/traits.schema.json")
       const jsonSchema = yield* JsonSchema.make(TraitsConfig, "Traits configuration")
-      const formatted = yield* Effect.promise(() => format(dest, jsonSchema, config.fmt))
-      if (Array.isReadonlyArrayNonEmpty(formatted.errors)) {
+      const { code, errors } = yield* Effect.promise(() => format(dest, jsonSchema, config.fmt))
+      if (Array.isReadonlyArrayNonEmpty(errors)) {
         return yield* CliError.UserError.make({ cause: `Failed to format "${dest}"` })
       }
       if (ci) {
         const written = yield* fs
           .readFileString(dest)
           .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined))
-        if (written !== formatted.code) {
+        if (written !== code) {
           if (Option.isSome(pushTo)) {
-            yield* fs.writeFileString(dest, formatted.code)
+            yield* fs.writeFileString(dest, code)
             yield* Effect.forEach(
               [
                 ["add", dest],
@@ -50,7 +50,7 @@ export const codegen = Command.make("codegen").pipe(
         }
         return yield* Console.log(`"${dest}" is up to date`)
       }
-      yield* fs.writeFileString(dest, formatted.code)
+      yield* fs.writeFileString(dest, code)
       yield* Console.log(`Wrote "${dest}"`)
     })
   )
