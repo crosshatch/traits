@@ -15,7 +15,7 @@ const stepId = (step: LifecycleStep) => `step-${String.toLowerCase(step.title)}`
  */
 export const LoopTrack = <M>(h: Html.H<M>) =>
   h.nav
-    .class("mb-[clamp(2rem,4vw,3.5rem)] flex items-center gap-4 max-lg:mb-16 max-md:hidden")
+    .class("mb-[clamp(3rem,6vw,4rem)] flex items-center gap-[clamp(0.5rem,1.5vw,1rem)] max-md:hidden")
     .attr("aria-label", "Steps of the loop")
     .children(
       ...Array.flatMap(steps, (step, index) => [
@@ -49,8 +49,8 @@ export const LoopTrack = <M>(h: Html.H<M>) =>
     )
 
 /**
- * The loop, one step per row: its words, then its drawing to their right on
- * wide screens and beneath them on narrow ones.
+ * The loop, one step per row: its words, then its drawing to their right, or
+ * beneath them on screens too narrow for the track.
  */
 export const LoopSteps = <M>(h: Html.H<M>) =>
   h.ol
@@ -60,28 +60,30 @@ export const LoopSteps = <M>(h: Html.H<M>) =>
       ...Array.map(steps, (step, index) =>
         h.li
           .class(
-            "loop-step relative isolate grid items-center gap-10 border-t border-rule py-16 first:border-t-0 first:pt-4 max-lg:gap-6 max-lg:py-12 max-lg:first:pt-4",
-            "lg:grid-cols-2 lg:gap-x-24"
+            "loop-step relative isolate grid items-center gap-8 border-t border-rule py-[clamp(3rem,6vw,4rem)]",
+            "first:border-t-0 first:pt-0 md:grid-cols-2 md:gap-x-[clamp(2rem,6vw,6rem)]"
           )
           .key(step.title)
           .id(stepId(step))
           .style({ "--tint": step.tint })
           .children(
-            h.div.class("max-lg:text-center").children(
-              h.p.class("m-0 mb-5 flex items-baseline gap-4 max-lg:justify-center").children(
+            h.div.children(
+              h.p.class("m-0 mb-5 flex items-baseline gap-4").children(
                 h.span
-                  .class("font-serif text-[1.8rem] leading-none text-(--tint) italic max-sm:text-[1.6rem]")
+                  .class("font-serif text-[1.8rem] leading-none text-(--tint) italic")
                   .attr("aria-hidden", "true")
                   .children(`${Array.getUnsafe(numerals, index)}.`),
                 h.span.class("font-mono text-note tracking-[0.1em] text-muted uppercase").children(step.title)
               ),
-              h.h3.class(subhead, "mt-0 mb-4 text-[2.1rem] max-sm:text-[1.6rem]").children(step.heading),
+              h.h3
+                .class(subhead, "mt-0 mb-4 text-[clamp(1.6rem,1.2rem+1.6vw,2.1rem)] text-balance")
+                .children(step.heading),
               h.p
-                .class("m-0 max-w-[32rem] text-[1.15rem] leading-[1.65] text-muted max-lg:mx-auto max-lg:text-balance")
+                .class("m-0 max-w-[32rem] text-[1.15rem] leading-[1.65] text-pretty text-muted")
                 .children(step.description)
             ),
             h.div
-              .class("relative isolate w-full max-w-[30rem] justify-self-center max-lg:max-w-[19rem]")
+              .class("relative isolate w-full max-w-[30rem] justify-self-center max-md:max-w-[24rem]")
               .children(
                 h.span
                   .class(

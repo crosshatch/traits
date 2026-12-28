@@ -427,18 +427,13 @@
     pointer-events: none;
     opacity: 0.6;
     background: radial-gradient(
-      ellipse 48% 85% at 68% 50%,
+      var(--glow),
       light-dark(color-mix(in srgb, var(--tint) 14%, transparent), color-mix(in srgb, var(--tint) 8%, transparent)),
       transparent
     );
-  }
-  @media (width < 64rem) {
-    .loop-step::before {
-      background-image: radial-gradient(
-        ellipse 80% 55% at 50% 68%,
-        light-dark(color-mix(in srgb, var(--tint) 14%, transparent), color-mix(in srgb, var(--tint) 8%, transparent)),
-        transparent
-      );
+    --glow: ellipse 80% 40% at 50% 60%;
+    @variant md {
+      --glow: ellipse 48% 50% at calc(50% + min(275px, 25vw - 1rem)) 50%;
     }
   }
   /*
@@ -456,6 +451,7 @@
   }
   .chapter-field::before {
     inset-block: 0;
+    inset-inline: calc(50% - 50vw - 3rem);
     background:
       radial-gradient(
         ellipse 38rem 24rem at 76% 13rem,
