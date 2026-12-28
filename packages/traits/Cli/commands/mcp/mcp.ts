@@ -3,11 +3,11 @@ import { Command } from "effect/cli"
 import { dotenv } from "../../Flags.ts"
 import * as Handler from "../../Handler.ts"
 
-const flags = { dotenv }
+const params = { dotenv }
 
-export type Args = Command.Command.Config.Infer<typeof flags>
+export type Args = Command.Command.Config.Infer<typeof params>
 
-export const mcp = Command.make("mcp", flags).pipe(
+export const mcp = Command.make("mcp", params).pipe(
   Command.withShortDescription("Start the Traits MCP server over stdio."),
   Command.withDescription(
     "Runs the Traits MCP server over standard input and output, for an agent to check files against traits."
