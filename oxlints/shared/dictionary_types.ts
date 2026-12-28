@@ -151,8 +151,7 @@ function resolvedSubstitutionArgument({
   if (substitution === undefined) {
     return type
   }
-  const nextResolving = new Set([...resolving, name])
-  return resolvedSubstitutionArgument({ type: substitution, base, resolving: nextResolving })
+  return resolvedSubstitutionArgument({ type: substitution, base, resolving: new Set([...resolving, name]) })
 }
 
 function aliasSubstitution({
@@ -251,12 +250,11 @@ function unsafeDirectValue({
   if (nextSubstitutions === null) {
     return null
   }
-  const nextResolving = new Set([...resolvingAliases, name])
   return unsafeDirectValue({
     type: alias.typeAnnotation,
     environment,
     substitutions: nextSubstitutions,
-    resolvingAliases: nextResolving
+    resolvingAliases: new Set([...resolvingAliases, name])
   })
 }
 
@@ -327,12 +325,11 @@ function dictionaryValueTypes({
   if (nextSubstitutions === null) {
     return []
   }
-  const nextResolving = new Set([...resolvingAliases, name])
   return dictionaryValueTypes({
     type: alias.typeAnnotation,
     environment,
     substitutions: nextSubstitutions,
-    resolvingAliases: nextResolving
+    resolvingAliases: new Set([...resolvingAliases, name])
   })
 }
 
@@ -423,13 +420,12 @@ export function classifyWideningTarget(type: ESTree.TSType, environment: TypeEnv
   if (substitutions === null) {
     return null
   }
-  const resolved = classifyAliasBroadTarget({
+  return classifyAliasBroadTarget({
     type: alias.typeAnnotation,
     environment,
     substitutions,
     resolvingAliases: new Set([name])
   })
-  return resolved
 }
 
 function hasBroadRecordKey({
@@ -487,8 +483,12 @@ function isBroadMappedKey({
   if (alias === null || (alias.typeParameters?.params.length ?? 0) > 0 || visitedAliases.has(name)) {
     return false
   }
-  const nextVisited = new Set([...visitedAliases, name])
-  return isBroadMappedKey({ type: alias.typeAnnotation, environment, substitutions, visitedAliases: nextVisited })
+  return isBroadMappedKey({
+    type: alias.typeAnnotation,
+    environment,
+    substitutions,
+    visitedAliases: new Set([...visitedAliases, name])
+  })
 }
 
 function classifyAliasBroadTarget({
@@ -549,12 +549,11 @@ function classifyAliasBroadTarget({
   if (nextSubstitutions === null) {
     return null
   }
-  const nextResolving = new Set([...resolvingAliases, name])
   return classifyAliasBroadTarget({
     type: alias.typeAnnotation,
     environment,
     substitutions: nextSubstitutions,
-    resolvingAliases: nextResolving
+    resolvingAliases: new Set([...resolvingAliases, name])
   })
 }
 

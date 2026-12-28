@@ -36,15 +36,18 @@ export const instructions = Effect.gen(function* () {
         )
       : Option.none()
   )
-  const blocked = Array.isReadonlyArrayNonEmpty(issues)
-    ? Option.some(
-        `Traits cannot check files until its setup is fixed. Tell the user now, before any other work, and fix what you can. Each check verifies setup again. Restart the server after changing credentials or repairing the database.\n\n${Preflight.PreflightError.make({ issues }).message}`
-      )
-    : Option.none()
   return Array.join(
     [
       firstLine,
-      ...Array.getSomes([update, blocked, unreviewed]),
+      ...Array.getSomes([
+        update,
+        Array.isReadonlyArrayNonEmpty(issues)
+          ? Option.some(
+              `Traits cannot check files until its setup is fixed. Tell the user now, before any other work, and fix what you can. Each check verifies setup again. Restart the server after changing credentials or repairing the database.\n\n${Preflight.PreflightError.make({ issues }).message}`
+            )
+          : Option.none(),
+        unreviewed
+      ]),
       ...Array.map(warnings, (warning) => `Warning: ${Preflight.describe(warning)}`),
       usage
     ],

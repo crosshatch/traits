@@ -86,20 +86,22 @@ const text = (text: string): Tool.TextContent => ({ type: "text", text })
 export const withNotes = (result: Tool.Result, notes: ReadonlyArray<string>): Tool.Result => {
   const { content } = result
   const output: unknown = result.output
-  const existing = Match.value(content ?? []).pipe(
-    Match.when(Match.string, (value) => [text(value)]),
-    Match.when(
-      (items) => Array.isReadonlyArrayNonEmpty(items),
-      (items) => items
-    ),
-    Match.orElse(() =>
-      // oxlint-disable-next-line effecttsgo/global-json -- Tool results are built synchronously for the opencode hook.
-      output === undefined ? [] : [text(Predicate.isString(output) ? output : JSON.stringify(output))]
-    )
-  )
   return {
     ...result,
-    content: [...existing, ...Array.map(notes, text)],
+    content: [
+      ...Match.value(content ?? []).pipe(
+        Match.when(Match.string, (value) => [text(value)]),
+        Match.when(
+          (items) => Array.isReadonlyArrayNonEmpty(items),
+          (items) => items
+        ),
+        Match.orElse(() =>
+          // oxlint-disable-next-line effecttsgo/global-json -- Tool results are built synchronously for the opencode hook.
+          output === undefined ? [] : [text(Predicate.isString(output) ? output : JSON.stringify(output))]
+        )
+      ),
+      ...Array.map(notes, text)
+    ],
     ...(Predicate.isString(output) ? { output: Array.join([output, ...notes], "\n\n") } : {})
   }
 }
@@ -165,30 +167,6 @@ export const make = (check: Check) =>
         })
       )
 
-      /** Checks one file, a crash counting as a suspicion of that file. */
-      const checkFile = (
-        directory: string,
-        file: AbsolutePath
-      ): Effect.Effect<Result.Result<ReadonlyArray<string>, string>> => {
-        const relative = path.relative(directory, file)
-        const shown = relative === "" ? file : relative
-        return fs.readFileString(file).pipe(
-          Effect.flatMap((content) => check({ _tag: "Artifact", artifact: { path: file, content } })),
-          Effect.map((report) => Result.succeed(report?.context ?? [])),
-          Effect.catchReason(
-            "TraitSuspicionError",
-            "WrittenFile",
-            (_, suspicion) => Effect.succeed(Result.fail(`- ${shown}: ${suspicion.message}`)),
-            (_, suspicion) => Effect.die(suspicion)
-          ),
-          Effect.catchCause((cause) =>
-            Effect.logError("Trait check of a written file failed", file, cause).pipe(
-              Effect.as(Result.fail(`- ${shown}: The trait check failed to run on this file`))
-            )
-          )
-        )
-      }
-
       /** Checks each file the call wrote. */
       const checkWritten = Effect.fnUntraced(function* (event: CompletedCall) {
         const paths = writtenPaths(event)
@@ -199,8 +177,27 @@ export const make = (check: Check) =>
         const { location } = yield* ctx.session.get({ sessionID: event.sessionID }).pipe(Effect.orDie)
         const { directory } = location
         const files = new Set(Array.map(paths, (written) => AbsolutePath.make(path.resolve(directory, written))))
-        const checkOne = (file: AbsolutePath) => checkFile(directory, file)
-        return yield* Effect.forEach(files, checkOne, { concurrency: "unbounded" })
+        /** Checks one file, a crash counting as a suspicion of that file. */
+        const checkFile = (file: AbsolutePath): Effect.Effect<Result.Result<ReadonlyArray<string>, string>> => {
+          const relative = path.relative(directory, file)
+          const shown = relative === "" ? file : relative
+          return fs.readFileString(file).pipe(
+            Effect.flatMap((content) => check({ _tag: "Artifact", artifact: { path: file, content } })),
+            Effect.map((report) => Result.succeed(report?.context ?? [])),
+            Effect.catchReason(
+              "TraitSuspicionError",
+              "WrittenFile",
+              (_, suspicion) => Effect.succeed(Result.fail(`- ${shown}: ${suspicion.message}`)),
+              (_, suspicion) => Effect.die(suspicion)
+            ),
+            Effect.catchCause((cause) =>
+              Effect.logError("Trait check of a written file failed", file, cause).pipe(
+                Effect.as(Result.fail(`- ${shown}: The trait check failed to run on this file`))
+              )
+            )
+          )
+        }
+        return yield* Effect.forEach(files, checkFile, { concurrency: "unbounded" })
       })
 
       yield* ctx.tool.hook(

@@ -128,13 +128,17 @@ export const search = (query: string): ReadonlyArray<Result> => {
       }
       const title = String.toLowerCase(entry.page)
       const heading = entry.heading === undefined ? "" : String.toLowerCase(entry.heading)
-      const score = Array.reduce(
-        terms,
-        entry.heading === undefined ? 1 : 0,
-        (sum, term) =>
-          sum + 10 * count(title, term) + 6 * count(heading, term) + Math.min(count(entry.haystack, term), 5)
-      )
-      return [{ entry, score }]
+      return [
+        {
+          entry,
+          score: Array.reduce(
+            terms,
+            entry.heading === undefined ? 1 : 0,
+            (sum, term) =>
+              sum + 10 * count(title, term) + 6 * count(heading, term) + Math.min(count(entry.haystack, term), 5)
+          )
+        }
+      ]
     }),
     Array.sort(byScore),
     Array.take(most),

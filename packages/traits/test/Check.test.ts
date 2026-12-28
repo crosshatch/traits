@@ -680,14 +680,15 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
           yield* TestDatabase.seed(current)
           const report = yield* Report.make(before).pipe(Effect.provide(Report.FindingIdGenerator.layer))
           assert.isDefined(report)
-          const byId = Report.indexFindings({ report, checkResult: before })
-          const candidates = Array.map(Array.fromIterable(byId), ([findingId, item]) => ({
-            dismissal: Report.pinDismissal(item, Reason.make("Old evidence")),
-            findingId
-          }))
           const accepted = yield* Dismissal.accept({
             model: before.context.model,
-            proposals: candidates,
+            proposals: Array.map(
+              Array.fromIterable(Report.indexFindings({ report, checkResult: before })),
+              ([findingId, item]) => ({
+                dismissal: Report.pinDismissal(item, Reason.make("Old evidence")),
+                findingId
+              })
+            ),
             current: before
           })
           assert.isEmpty(accepted)
@@ -778,11 +779,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const candidates = Effect.fnUntraced(function* (snapshot: Check.CheckResult) {
         const report = yield* Report.make(snapshot).pipe(Effect.provide(Report.FindingIdGenerator.layer))
         assert.isDefined(report)
-        const byId = Report.indexFindings({ report, checkResult: snapshot })
-        return Array.flatMap(Array.fromIterable(byId), ([findingId, item]) =>
-          PositionRange.equals(item.value.location, location)
-            ? [{ dismissal: Report.pinDismissal(item, reason), findingId }]
-            : []
+        return Array.flatMap(
+          Array.fromIterable(Report.indexFindings({ report, checkResult: snapshot })),
+          ([findingId, item]) =>
+            PositionRange.equals(item.value.location, location)
+              ? [{ dismissal: Report.pinDismissal(item, reason), findingId }]
+              : []
         )
       })
       const review = Effect.fnUntraced(function* (snapshot: Check.CheckResult, current: Check.CheckResult) {
@@ -813,10 +815,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const preserved = yield* saved
       assert.deepEqual(preserved, [newer])
       yield* TestDatabase.seed([file]).pipe(Effect.provide(state))
-      const moved = { ...resolved, pin: { ...resolved.pin, path: "moved.trait.md" } }
-      const stale = yield* review(before, { ...before, context: { ...before.context, traits: [moved] } }).pipe(
-        provide()
-      )
+      const stale = yield* review(before, {
+        ...before,
+        context: { ...before.context, traits: [{ ...resolved, pin: { ...resolved.pin, path: "moved.trait.md" } }] }
+      }).pipe(provide())
       assert.isEmpty(stale.accepted)
       const unchanged = yield* saved
       assert.deepEqual(unchanged, [file])

@@ -52,8 +52,7 @@ export const survey = Effect.fn("Inheritance.survey")(function* (directory?: Wor
       Option.getOrElse(() => ".")
     )
   const listed = new Set(tracked)
-  const excluded = GlobPatterns.covering(exclude)
-  const outside = isOutside({ listed, excluded })
+  const outside = isOutside({ listed, excluded: GlobPatterns.covering(exclude) })
   const recorded = [...Record.keys(enabled), ...Record.keys(disabled)]
   const obsolete = Array.filter(
     recorded,
@@ -109,8 +108,7 @@ export const survey = Effect.fn("Inheritance.survey")(function* (directory?: Wor
       }
       const { content } = resolved.success
       const digest = yield* pipe(content, Digest.fromJson(Trait.Trait))
-      const definition = Result.succeed({ trait: content, digest })
-      return { file, own, definition }
+      return { file, own, definition: Result.succeed({ trait: content, digest }) }
     }),
     { concurrency: 16 }
   )

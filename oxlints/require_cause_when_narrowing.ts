@@ -1,4 +1,4 @@
-import { Array, Option } from "effect"
+import { Array, Option, pipe } from "effect"
 import { defineRule, type ESTree, type SourceCode } from "vite-plus/lint/plugins"
 
 import {
@@ -71,8 +71,7 @@ function isErrorConstruction(
   ) {
     return false
   }
-  const owner = unwrapExpression(callee.object)
-  const ownerName = ownerNameOf(owner)
+  const ownerName = pipe(callee.object, unwrapExpression, ownerNameOf)
   if (ownerName === null || !/^[A-Z]/u.test(ownerName)) {
     return false
   }
@@ -184,14 +183,16 @@ export const requireCauseWhenNarrowing = defineRule({
           return
         }
         const callee = unwrapExpression(constructed.callee)
-        const errorName =
-          callee.type === "MemberExpression"
-            ? context.sourceCode.getText(callee.object)
-            : context.sourceCode.getText(callee)
         context.report({
           node: constructed,
           messageId: "missingCause",
-          data: { operator: `Effect.${operator}`, error: errorName }
+          data: {
+            operator: `Effect.${operator}`,
+            error:
+              callee.type === "MemberExpression"
+                ? context.sourceCode.getText(callee.object)
+                : context.sourceCode.getText(callee)
+          }
         })
       }
     }

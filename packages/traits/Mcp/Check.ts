@@ -162,18 +162,17 @@ export const layer = toolkit.toLayer(
           }
           const uncertain = Report.Uncertain.fromReport(full)
           const review = Report.ReviewInput.fromReport(full)
-          const guidance = verbose
-            ? Record.fromIterableWith(checkResult.context.traits, ({ pin, content }) => [
-                pin.path,
-                TraitGuidance.make(content)
-              ])
-            : review.guidance
           return {
             ...warnings,
             ...(prompt && { prompt }),
             report: {
               files: review.files,
-              guidance,
+              guidance: verbose
+                ? Record.fromIterableWith(checkResult.context.traits, ({ pin, content }) => [
+                    pin.path,
+                    TraitGuidance.make(content)
+                  ])
+                : review.guidance,
               ...(full.incompleteComparisons && { incompleteComparisons: full.incompleteComparisons }),
               ...(full.contradictions && { contradictions: full.contradictions }),
               ...(uncertain && { uncertain }),

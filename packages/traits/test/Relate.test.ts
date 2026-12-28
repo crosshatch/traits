@@ -22,10 +22,11 @@ const decisionModel = Layer.effect(
       Effect.succeed({
         answers: Record.fromEntries(
           Array.flatMap(Record.toEntries(decisions), ([name, { instructions }]) => {
-            const assertion = S.is(S.Struct({ trait: S.Struct({ assertion: S.String }) }))(instructions)
-              ? instructions.trait.assertion
-              : ""
-            const [label, probability] = Match.value(assertion).pipe(
+            const [label, probability] = Match.value(
+              S.is(S.Struct({ trait: S.Struct({ assertion: S.String }) }))(instructions)
+                ? instructions.trait.assertion
+                : ""
+            ).pipe(
               Match.when(String.includes("suffix"), () => ["covered", 0.9] as const),
               Match.when(String.includes("Never"), () => ["contradicts", 0.6] as const),
               Match.when(String.includes("exported"), () => ["refines", 0.8] as const),

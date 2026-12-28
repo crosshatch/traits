@@ -5,8 +5,7 @@ import * as Vector from "../Vector.ts"
 
 describe("vectors", () => {
   it("keeps a vector's coordinates through its bytes, whatever the bytes' alignment", () => {
-    const vector = Vector.fromNumbers([0.25, -1, 3])
-    const bytes = Vector.toBytes(vector)
+    const bytes = Vector.toBytes(Vector.fromNumbers([0.25, -1, 3]))
     const shifted = new Uint8Array(bytes.length + 1)
     shifted.set(bytes, 1)
     assert.deepEqual([...Vector.fromBytes(bytes)], [0.25, -1, 3])

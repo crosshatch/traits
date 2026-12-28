@@ -83,10 +83,14 @@ layer(NodeServices.layer)("Database", (it) => {
         _tag: "Statements",
         statements: ["ALTER TABLE `segments` ADD `dismissed` text;"]
       })
-      const expected = Array.findFirst(error.reason.expected, String.startsWith("CREATE TABLE `segments`"))
-      assert.include(Option.getOrThrow(expected), "`dismissed` text")
-      const actual = Array.findFirst(error.reason.actual, String.startsWith("CREATE TABLE `segments`"))
-      assert.notInclude(Option.getOrThrow(actual), "dismissed")
+      assert.include(
+        Option.getOrThrow(Array.findFirst(error.reason.expected, String.startsWith("CREATE TABLE `segments`"))),
+        "`dismissed` text"
+      )
+      assert.notInclude(
+        Option.getOrThrow(Array.findFirst(error.reason.actual, String.startsWith("CREATE TABLE `segments`"))),
+        "dismissed"
+      )
       assert.include(error.message, file)
       assert.include(error.message, "ALTER TABLE `segments` ADD `dismissed` text;")
       const after = yield* fs.readFile(file)
@@ -106,8 +110,10 @@ layer(NodeServices.layer)("Database", (it) => {
         return assert.fail("Expected schema drift")
       }
       assert.strictEqual(error.reason.plan._tag, "Underivable")
-      const actual = Array.findFirst(error.reason.actual, String.startsWith("CREATE TABLE `segments`"))
-      assert.include(Option.getOrThrow(actual), "reason")
+      assert.include(
+        Option.getOrThrow(Array.findFirst(error.reason.actual, String.startsWith("CREATE TABLE `segments`"))),
+        "reason"
+      )
       assert.include(error.message, "renamed")
     })
   )

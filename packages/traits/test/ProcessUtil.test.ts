@@ -8,11 +8,12 @@ import * as ProcessUtil from "../util/ProcessUtil.ts"
 layer(NodeServices.layer)("ProcessUtil.run", (it) => {
   it.effect("keeps full stdout, the stderr tail and the exit code while draining both pipes", () =>
     Effect.gen(function* () {
-      const command = ChildProcess.make(process.execPath, [
-        "-e",
-        "process.stderr.write('x'.repeat(256 * 1024) + ' end\\n'); process.stdout.write(' raw\\0data\\n'); process.exitCode = 7"
-      ])
-      const result = yield* ProcessUtil.run(command)
+      const result = yield* ProcessUtil.run(
+        ChildProcess.make(process.execPath, [
+          "-e",
+          "process.stderr.write('x'.repeat(256 * 1024) + ' end\\n'); process.stdout.write(' raw\\0data\\n'); process.exitCode = 7"
+        ])
+      )
       assert.strictEqual(result.exit.exitCode, 7)
       assert.strictEqual(result.stdout, " raw\0data\n")
       assert.strictEqual(result.exit.stderr, `${String.repeat("x", 4096 - 5)} end\n`)

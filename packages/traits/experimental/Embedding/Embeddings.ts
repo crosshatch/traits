@@ -1,5 +1,5 @@
 import { and, eq, inArray, lt } from "drizzle-orm"
-import { Array, Clock, Duration, Effect } from "effect"
+import { Array, Clock, Duration, Effect, pipe } from "effect"
 import { EmbeddingModel } from "effect/ai"
 import { Digest } from "effect/crypto"
 
@@ -84,7 +84,7 @@ export const embed = Effect.fn("Embeddings.embed")(function* (texts: ReadonlyArr
       const rows = Array.zipWith(chunk, embedded, (key, { vector }) => ({
         model: model.id,
         digest: key,
-        vector: Vector.normalize(Vector.fromNumbers(vector)),
+        vector: pipe(vector, Vector.fromNumbers, Vector.normalize),
         used: now
       }))
       yield* db.insert(embeddings).values(rows).onConflictDoNothing().pipe(Database.attempt)

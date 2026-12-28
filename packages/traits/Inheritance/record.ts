@@ -19,8 +19,7 @@ import { isOutside } from "./survey.ts"
 export const record = Effect.fn("Inheritance.record")(function* ({ path: file, digest, enabled: enable }: Ruling) {
   const { exclude } = yield* TraitsConfig.CurrentTraitsConfig
   const tracked = yield* GitFiles.list
-  const listed = new Set(tracked)
-  if (!pipe(file, isOutside({ listed, excluded: GlobPatterns.covering(exclude) }))) {
+  if (!pipe(file, isOutside({ listed: new Set(tracked), excluded: GlobPatterns.covering(exclude) }))) {
     return yield* NotInheritableError.make({ path: file })
   }
   const { content } = yield* Trait.read(file)

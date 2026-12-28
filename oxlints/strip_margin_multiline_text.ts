@@ -47,8 +47,7 @@ export const stripMarginMultilineText = defineRule({
       if (!isStripMarginCall(node) || template?.type !== "TemplateLiteral") {
         return
       }
-      const parent = node.parent
-      const anchor = Match.value(parent).pipe(
+      const anchor = Match.value(node.parent).pipe(
         Match.discriminator("type")("VariableDeclarator", (p) => (p.init === node ? p.parent : undefined)),
         Match.discriminator("type")("Property", "PropertyDefinition", (p) => (p.value === node ? p : undefined)),
         Match.discriminator("type")("ReturnStatement", (p) => p),

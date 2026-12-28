@@ -90,8 +90,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Journal", (it)
       yield* Effect.forEach(
         names,
         Effect.fnUntraced(function* (name) {
-          const item = document(name)
-          yield* Journal.append({ before: [], after: [item], reason: Reason.make(name) })
+          yield* Journal.append({ before: [], after: [document(name)], reason: Reason.make(name) })
         }),
         { concurrency: "unbounded" }
       )

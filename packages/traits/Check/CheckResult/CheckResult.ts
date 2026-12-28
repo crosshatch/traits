@@ -96,11 +96,15 @@ export const withDismissals = (
         continue
       }
       const byLocation = PositionRange.index(Array.map(dismissals, ({ value }) => value))
-      const segments = Array.map(outcome.assessment.segments, (segment) => {
-        const dismissal = byLocation.get(PositionRange.key(segment.location))
-        return dismissal === undefined ? segment : { ...segment, dismissed: dismissal.reason }
-      })
-      traits[traitPath] = { ...outcome, assessment: { segments } }
+      traits[traitPath] = {
+        ...outcome,
+        assessment: {
+          segments: Array.map(outcome.assessment.segments, (segment) => {
+            const dismissal = byLocation.get(PositionRange.key(segment.location))
+            return dismissal === undefined ? segment : { ...segment, dismissed: dismissal.reason }
+          })
+        }
+      }
     }
     files[path] = { ...file, traits }
   }

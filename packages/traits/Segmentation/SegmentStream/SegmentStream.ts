@@ -16,9 +16,12 @@ type Boundaries = (fits: (text: string) => boolean) => Iterable<number>
 export const fromBoundaries = Effect.fnUntraced(function* (input: Input, boundaries: Boundaries) {
   const policy = yield* SegmentationPolicy
   const counter = yield* TokenCounter
-  const offsets = boundaries((text) => counter.fits(text, policy.maxTokens))
   return Stream.fromIteratorSucceed(
-    segments({ input, boundaries: offsets, split: Splitter.make({ content: input.content, policy, counter }) }),
+    segments({
+      input,
+      boundaries: boundaries((text) => counter.fits(text, policy.maxTokens)),
+      split: Splitter.make({ content: input.content, policy, counter })
+    }),
     1
   ).pipe(Stream.mapEffect(Effect.fromResult))
 }, Stream.unwrap)

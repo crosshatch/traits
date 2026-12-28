@@ -282,8 +282,11 @@ const isPipeCallee = (callee: ESTree.Node): boolean =>
 /** Whether a call's arguments after the first run as a pipeline: `Effect.fn(body, ...steps)` or `Effect.fn("name")(body, ...steps)`. */
 function isEffectFnPipeline(call: ESTree.CallExpression, names: EffectModuleNames): boolean {
   const callee = unwrapExpression(call.callee)
-  const fn = callee.type === "CallExpression" ? unwrapExpression(callee.callee) : callee
-  const member = moduleMemberName({ node: fn, names, module: "Effect" })
+  const member = moduleMemberName({
+    node: callee.type === "CallExpression" ? unwrapExpression(callee.callee) : callee,
+    names,
+    module: "Effect"
+  })
   return member === "fn" || member === "fnUntraced"
 }
 
@@ -342,8 +345,7 @@ function hasLaterTimeout(call: ESTree.CallExpression, names: EffectModuleNames):
     if (index === -1) {
       return false
     }
-    const callee = unwrapExpression(parent.callee)
-    if (!isPipeCallee(callee) && !isEffectFnPipeline(parent, names)) {
+    if (!isPipeCallee(unwrapExpression(parent.callee)) && !isEffectFnPipeline(parent, names)) {
       return false
     }
     if (Array.some(parent.arguments.slice(index + 1), isTimeoutStep)) {

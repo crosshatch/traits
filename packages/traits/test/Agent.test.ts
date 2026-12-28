@@ -120,7 +120,7 @@ describe("agent process", () => {
       }).pipe(
         Effect.provideService(Console.Console, {
           ...console,
-          error: (line: string) => messages.push(String.trimStart(stripVTControlCharacters(line)))
+          error: (line: string) => messages.push(pipe(line, stripVTControlCharacters, String.trimStart))
         })
       )
       assert.isEmpty(messages)
@@ -148,7 +148,7 @@ describe("agent process", () => {
         ),
         Effect.provideService(Console.Console, {
           ...console,
-          error: (line: string) => messages.push(String.trimStart(stripVTControlCharacters(line)))
+          error: (line: string) => messages.push(pipe(line, stripVTControlCharacters, String.trimStart))
         })
       )
       assert.strictEqual(reply, "reply")
@@ -176,10 +176,9 @@ describe("agent process", () => {
 
   it.effect("captures multiline agent replies without interpreting events", () =>
     Effect.gen(function* () {
-      const output = '  {"type":"result","result":"unchanged"}\r\nΔ\n'
       const { result } = yield* run({
         command: process.execPath,
-        args: ["-e", "process.stdout.write(process.argv[1])", output]
+        args: ["-e", "process.stdout.write(process.argv[1])", '  {"type":"result","result":"unchanged"}\r\nΔ\n']
       })
       assert.strictEqual(result._tag, "Success")
       if (result._tag === "Success") {
@@ -250,7 +249,7 @@ describe("agent process", () => {
           Effect.provideService(Tracer.Tracer, tracer),
           Effect.provideService(Console.Console, {
             ...console,
-            error: (line: string) => messages.push(String.trimStart(stripVTControlCharacters(line)))
+            error: (line: string) => messages.push(pipe(line, stripVTControlCharacters, String.trimStart))
           })
         )
         assert.strictEqual(spawned, expectedReason !== "NotConfigured" && expectedReason !== "ProcessFailed")

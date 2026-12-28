@@ -49,10 +49,11 @@ const decisionModel = (requests: Array<number>) =>
           requests.push(Record.size(decisions))
           return {
             answers: Record.map(decisions, ({ instructions }) => {
-              const assertion = S.is(S.Struct({ other: S.Struct({ assertion: S.String }) }))(instructions)
-                ? instructions.other.assertion
-                : ""
-              const label = Match.value(assertion).pipe(
+              const label = Match.value(
+                S.is(S.Struct({ other: S.Struct({ assertion: S.String }) }))(instructions)
+                  ? instructions.other.assertion
+                  : ""
+              ).pipe(
                 Match.when(String.includes("Never"), () => "contradiction" as const),
                 Match.when(String.includes("Always"), () => "duplicate" as const),
                 Match.orElse(() => "distinct" as const)

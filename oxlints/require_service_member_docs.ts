@@ -69,8 +69,11 @@ export const requireServiceMemberDocs = defineRule({
     return {
       CallExpression: (node: ESTree.CallExpression) => {
         const callee = unwrapExpression(node.callee)
-        const factory = callee.type === "CallExpression" ? unwrapExpression(callee.callee) : callee
-        const member = moduleMemberName({ node: factory, names, module: "Context" })
+        const member = moduleMemberName({
+          node: callee.type === "CallExpression" ? unwrapExpression(callee.callee) : callee,
+          names,
+          module: "Context"
+        })
         if (member !== "Service" && member !== "Tag") {
           return
         }

@@ -1,4 +1,4 @@
-import { Array, Config, Effect, Record, Schema as S } from "effect"
+import { Array, Config, Effect, Record, Schema as S, pipe } from "effect"
 
 import type { ModelProvider } from "./ModelProvider.ts"
 
@@ -28,7 +28,12 @@ export const read: <K extends string>(names: Record<K, string>) => Effect.Effect
       Record.map(names, (name) => Config.NonEmptyString(name)),
       { concurrency: "unbounded", mode: "result" }
     )
-    const missing = Array.map(Record.keys(Record.getFailures(found)), (key) => names[key]!)
+    const missing = pipe(
+      found,
+      Record.getFailures,
+      Record.keys,
+      Array.map((key) => names[key]!)
+    )
     if (Array.isReadonlyArrayNonEmpty(missing)) {
       return yield* CredentialsError.make({ variables: missing })
     }

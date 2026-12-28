@@ -1,6 +1,6 @@
 import { stripVTControlCharacters } from "node:util"
 
-import { Array, Clock, Effect, Exit, String } from "effect"
+import { Array, Clock, Effect, Exit, String, pipe } from "effect"
 import { CliOutput } from "effect/cli"
 
 import { Agent, AgentLog } from "../Agent/index.ts"
@@ -26,7 +26,7 @@ export const frame = ({
   readonly columns: number
 }) => {
   const spinner = frames[Math.floor(ms / 100) % frames.length]
-  const time = Format.elapsed(Math.floor(ms / 1000))
+  const time = pipe(ms / 1000, Math.floor, Format.elapsed)
   for (const label of [`Agent (${name}) running · `, "Agent · ", ""]) {
     const line = `${spinner} ${label}${time}`
     if (CliOutput.displayWidth(line) + 2 < columns) {
@@ -75,7 +75,7 @@ const track = Effect.fn("Progress.track")(function* <A, E, R>({
         yield* Display.diagnostic(
           Display.styleStderr(
             "blue",
-            `Agent (${name}) ${Exit.isSuccess(exit) ? "finished" : "stopped"} · ${Format.elapsed(Math.floor(ms / 1000))}`
+            `Agent (${name}) ${Exit.isSuccess(exit) ? "finished" : "stopped"} · ${pipe(ms / 1000, Math.floor, Format.elapsed)}`
           )
         )
       })
@@ -85,8 +85,10 @@ const track = Effect.fn("Progress.track")(function* <A, E, R>({
 
 /** Mark the agent's own stderr lines so they read apart from Traits' messages. */
 const agentLog = (line: string) => {
-  const text = String.trimEnd(stripVTControlCharacters(line))
-  return String.isEmpty(String.trim(text)) ? Effect.void : Display.diagnostic(Display.styleStderr("dim", `│ ${text}`))
+  const text = pipe(line, stripVTControlCharacters, String.trimEnd)
+  return pipe(text, String.trim, String.isEmpty)
+    ? Effect.void
+    : Display.diagnostic(Display.styleStderr("dim", `│ ${text}`))
 }
 
 /** Background checks share the terminal, so only a foreground agent shows its stderr. */

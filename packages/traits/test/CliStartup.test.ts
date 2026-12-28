@@ -61,7 +61,7 @@ const start = Effect.fnUntraced(function* ({
   const root = yield* TempRepo.make(files)
   const lines: Array<string> = []
   const record = (text: string) => {
-    lines.push(String.trim(stripVTControlCharacters(text)))
+    lines.push(pipe(text, stripVTControlCharacters, String.trim))
   }
   let lookups = 0
   // Close input so check stops at its first prompt.
@@ -214,8 +214,11 @@ describe("command startup", () => {
 
   it.effect("reports broken storage", () =>
     Effect.gen(function* () {
-      const files = { "traits.sqlite": "broken", "traits.json": configured["traits.json"], "a.ts": "" }
-      const allowance = yield* start({ args: ["allowance", "status"], canPrompt: false, files })
+      const allowance = yield* start({
+        args: ["allowance", "status"],
+        canPrompt: false,
+        files: { "traits.sqlite": "broken", "traits.json": configured["traits.json"], "a.ts": "" }
+      })
       Runtime.defaultTeardown(allowance.result, (code) => assert.strictEqual(code, 3))
       assert.include(Array.join(allowance.lines, "\n"), "Cannot access the Traits database")
     })
@@ -335,7 +338,7 @@ describe("command startup", () => {
         AllowanceSetup.ensure(limit).pipe(
           Effect.provideService(Console.Console, {
             ...console,
-            error: (text: string) => warnings.push(String.trim(stripVTControlCharacters(text)))
+            error: (text: string) => warnings.push(pipe(text, stripVTControlCharacters, String.trim))
           })
         )
       yield* ensure(Money.Unlimited)

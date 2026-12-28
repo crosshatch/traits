@@ -1,4 +1,4 @@
-import { Array, Record, String } from "effect"
+import { Array, Record, String, pipe } from "effect"
 
 import * as Display from "../../Display.ts"
 import * as Table from "../../Table.ts"
@@ -31,12 +31,13 @@ export const renderDefinitions = (shown: ReadonlyArray<FindingStatus>, display: 
     return ""
   }
   const unique = new Set(shown)
+  // oxlint-disable-next-line custom/no-single-use-local-bindings -- The table infers its row type from bound rows, not from an inline filter.
   const entries = Array.filter(Record.toEntries(statuses), ([status]) => unique.has(status))
   const body = Table.render({
     rows: entries,
     display,
     columns: [
-      { cell: ([, { label }]) => String.capitalize(String.replace(label, "-", " ")) },
+      { cell: ([, { label }]) => pipe(label, String.replace("-", " "), String.capitalize) },
       { cell: ([, { definition }]) => definition }
     ]
   })

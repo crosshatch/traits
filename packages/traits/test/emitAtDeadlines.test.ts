@@ -9,8 +9,11 @@ describe(emitAtDeadlines, () => {
     Effect.gen(function* () {
       const start = yield* Clock.currentTimeMillis
       const deadlines = yield* Ref.make([start + 10, start + 5, start + 30])
-      const next = Ref.modify(deadlines, ([head, ...rest]) => [Option.fromUndefinedOr(head), rest] as const)
-      const signals = yield* emitAtDeadlines(next).pipe(Stream.toQueue({ capacity: "unbounded" }))
+      const signals = yield* deadlines.pipe(
+        Ref.modify(([head, ...rest]) => [Option.fromUndefinedOr(head), rest] as const),
+        emitAtDeadlines,
+        Stream.toQueue({ capacity: "unbounded" })
+      )
       yield* TestClock.adjust(9)
       const immediate = yield* Queue.clear(signals)
       assert.lengthOf(immediate, 1)

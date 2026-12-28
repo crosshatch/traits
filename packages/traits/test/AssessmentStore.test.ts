@@ -205,16 +205,20 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
       const { dismiss, pinned, target, example, fail } = yield* fixtures
       yield* Effect.gen(function* () {
         const assessment: Assessment.Assessment = { segments: [fail.segments[1]!] }
-        const update = { ...assessment, complete: false }
-        yield* Assessment.AssessmentStore.record(target, [{ resolved: example, ...update }])
+        yield* Assessment.AssessmentStore.record(target, [
+          {
+            resolved: example,
+            ...assessment,
+            complete: false
+          }
+        ])
         const partial = yield* Assessment.AssessmentStore.lookup({
           target,
           threshold: Threshold.standard,
           traits: [example]
         })
         assert.deepEqual(partial(example), { assessment, complete: false })
-        const dismissal = pinned(assessment.segments[0].location)
-        const incomplete = yield* dismiss(dismissal)
+        const incomplete = yield* dismiss(pinned(assessment.segments[0].location))
         assert.isFalse(incomplete)
         yield* Assessment.AssessmentStore.record(target, [{ resolved: example, segments: [], complete: true }])
         const completed = yield* Assessment.AssessmentStore.lookup({

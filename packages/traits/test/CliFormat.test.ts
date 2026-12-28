@@ -65,10 +65,18 @@ describe("trait check progress", () => {
   })
 
   it("keeps file headings stable and replaces completed suspicions inline", () => {
-    const failed = { trait: WorkspacePath.make("alpha"), segment: { input: { path: "a.ts", content: "x" } } }
-    const frame = Progress.checkFrame({ done: 1, total: 3, active, tick: 0, columns: 80, rows: 24, recent: [failed] })
     assert.strictEqual(
-      stripVTControlCharacters(frame),
+      stripVTControlCharacters(
+        Progress.checkFrame({
+          done: 1,
+          total: 3,
+          active,
+          tick: 0,
+          columns: 80,
+          rows: 24,
+          recent: [{ trait: WorkspacePath.make("alpha"), segment: { input: { path: "a.ts", content: "x" } } }]
+        })
+      ),
       "1/3 trait checks\n\na.ts\n  ✗  alpha\n\nsrc/a.ts\n  ⠋  whole file  second\n  ⠋  2:1–2:3     first"
     )
     assert.strictEqual(
@@ -80,13 +88,19 @@ describe("trait check progress", () => {
   })
 
   it("makes room for other files and the latest suspicion when a file fills the display", () => {
-    const busy = new Set([
-      ...Array.makeBy(12, (i) => ({ trait: WorkspacePath.make(`check-${i}`), segment: { input } })),
-      { trait: WorkspacePath.make("another"), segment: { input: { path: "b.ts", content: "x" } } }
-    ])
-    const recent = [{ trait: WorkspacePath.make("failed"), segment: { input } }]
     const frame = stripVTControlCharacters(
-      Progress.checkFrame({ done: 1, total: 14, active: busy, tick: 0, columns: 80, rows: 13, recent })
+      Progress.checkFrame({
+        done: 1,
+        total: 14,
+        active: new Set([
+          ...Array.makeBy(12, (i) => ({ trait: WorkspacePath.make(`check-${i}`), segment: { input } })),
+          { trait: WorkspacePath.make("another"), segment: { input: { path: "b.ts", content: "x" } } }
+        ]),
+        tick: 0,
+        columns: 80,
+        rows: 13,
+        recent: [{ trait: WorkspacePath.make("failed"), segment: { input } }]
+      })
     )
     assert.include(frame, "+6 running")
     assert.include(frame, "b.ts\n  ⠋  another")

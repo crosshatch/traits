@@ -320,12 +320,11 @@ function widenedBinding(
     return null
   }
 
-  const originalExpression =
-    initializerAssertion !== null && initializerBroadKind !== null
-      ? assertedExpression(initializerAssertion)
-      : declarator.init
   const evidence = knownValueEvidence({
-    expression: originalExpression,
+    expression:
+      initializerAssertion !== null && initializerBroadKind !== null
+        ? assertedExpression(initializerAssertion)
+        : declarator.init,
     scopes,
     boundary,
     visitedVariables: new Set([variable])

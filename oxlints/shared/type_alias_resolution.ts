@@ -223,10 +223,9 @@ function aliasSubstitutions({
     if (argument === null || argument === undefined) {
       return null
     }
-    const argumentSubstitutions = explicitArgument === undefined ? next : base
     next.set(parameter.name.name, {
       type: argument,
-      substitutions: new Map(argumentSubstitutions)
+      substitutions: new Map(explicitArgument === undefined ? next : base)
     })
   }
   return next
@@ -262,11 +261,10 @@ export function resolvedTypeMatches({
         if (alias !== null && !resolvingAliases.has(alias)) {
           const nextSubstitutions = aliasSubstitutions({ alias, reference: current, base: substitutions })
           if (nextSubstitutions !== null) {
-            const nextResolving = new Set([...resolvingAliases, alias])
             return evaluate({
               current: alias.typeAnnotation,
               substitutions: nextSubstitutions,
-              resolvingAliases: nextResolving
+              resolvingAliases: new Set([...resolvingAliases, alias])
             })
           }
         }

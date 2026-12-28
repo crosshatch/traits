@@ -442,11 +442,10 @@ describe("decision batching", () => {
     Effect.gen(function* () {
       const requests: Array<Request> = []
       const prefix = String.repeat("long-trait-name-", 5)
-      const segments = Array.map(["one", "two has s1_t1", "three", "four"] as const, (content, index) => ({
-        input: { path: `${index}.ts`, content }
-      }))
       const answered = yield* decideConformance({
-        segments,
+        segments: Array.map(["one", "two has s1_t1", "three", "four"] as const, (content, index) => ({
+          input: { path: `${index}.ts`, content }
+        })),
         traits: [
           trait(`${prefix}alpha.md`),
           { ...trait(`${prefix}beta.md`), enrichment: "Evidence." },

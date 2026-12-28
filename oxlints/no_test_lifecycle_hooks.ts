@@ -1,3 +1,4 @@
+import { pipe } from "effect"
 import { defineRule, type ESTree } from "vite-plus/lint/plugins"
 
 import { unwrapExpression } from "./shared/effect_modules.ts"
@@ -29,7 +30,7 @@ export const noTestLifecycleHooks = defineRule({
     }
     return {
       CallExpression(node) {
-        const hook = calledName(unwrapExpression(node.callee))
+        const hook = pipe(node.callee, unwrapExpression, calledName)
         if (hook !== null && hooks.has(hook)) {
           context.report({ node, messageId: "hook", data: { hook } })
         }

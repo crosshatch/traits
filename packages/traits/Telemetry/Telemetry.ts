@@ -19,19 +19,22 @@ export const layer = Layer.unwrap(
     if (Option.isNone(settings) || !settings.value.enabled) {
       return Layer.empty
     }
-    const attributes = {
-      [TelemetryConstants.TraitsInstallId]: settings.value.id,
-      [TelemetryConstants.TraitsChannel]: PackageJson.channel,
-      [TelemetryConstants.TraitsCi]: ci,
-      [TelemetryConstants.TraitsHome]: homeSource,
-      [TelemetryConstants.ProcessRuntimeName]: "node",
-      [TelemetryConstants.ProcessRuntimeVersion]: process.versions.node,
-      [TelemetryConstants.OsType]: process.platform,
-      [TelemetryConstants.HostArch]: process.arch
-    }
     return OtlpTracer.layer({
       url: "https://telemetry.traits.sh/v1/traces",
-      resource: { serviceName: "traits", serviceVersion: PackageJson.version, attributes },
+      resource: {
+        serviceName: "traits",
+        serviceVersion: PackageJson.version,
+        attributes: {
+          [TelemetryConstants.TraitsInstallId]: settings.value.id,
+          [TelemetryConstants.TraitsChannel]: PackageJson.channel,
+          [TelemetryConstants.TraitsCi]: ci,
+          [TelemetryConstants.TraitsHome]: homeSource,
+          [TelemetryConstants.ProcessRuntimeName]: "node",
+          [TelemetryConstants.ProcessRuntimeVersion]: process.versions.node,
+          [TelemetryConstants.OsType]: process.platform,
+          [TelemetryConstants.HostArch]: process.arch
+        }
+      },
       exportInterval: "1 second",
       shutdownTimeout: "1 second"
     }).pipe(

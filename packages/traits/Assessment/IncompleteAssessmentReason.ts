@@ -31,7 +31,7 @@ export const fromAiReason = (reason: AiError.AiErrorReason): IncompleteAssessmen
   const decode = S.decodeUnknownOption(IncompleteAssessmentReason)
   return pipe(
     _tag === "RateLimitError" && reason.retryAfter !== undefined
-      ? decode({ _tag, retryAfterSeconds: Math.ceil(Duration.toSeconds(reason.retryAfter)) })
+      ? decode({ _tag, retryAfterSeconds: pipe(reason.retryAfter, Duration.toSeconds, Math.ceil) })
       : Option.none(),
     Option.orElse(() => decode({ _tag })),
     Option.getOrElse(() => IncompleteAssessmentReason.cases.UnknownError.make({}))

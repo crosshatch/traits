@@ -90,8 +90,7 @@ function parameterNames(fn: FunctionNode | null): ReadonlySet<string> {
 /** Whether every argument passes one of the static's own parameters through unchanged. */
 function forwardsParameters(call: ESTree.CallExpression, parameters: ReadonlySet<string>): boolean {
   return Array.every(call.arguments, (argument) => {
-    const value = argument.type === "SpreadElement" ? argument.argument : argument
-    const expression = unwrapExpression(value)
+    const expression = unwrapExpression(argument.type === "SpreadElement" ? argument.argument : argument)
     return expression.type === "Identifier" && parameters.has(expression.name)
   })
 }
@@ -234,8 +233,11 @@ function effectGenerator(node: ESTree.Expression, names: EffectModuleNames): EST
     return null
   }
   const callee = unwrapExpression(node.callee)
-  const fn = callee.type === "CallExpression" ? unwrapExpression(callee.callee) : callee
-  const member = moduleMemberName({ node: fn, names, module: "Effect" })
+  const member = moduleMemberName({
+    node: callee.type === "CallExpression" ? unwrapExpression(callee.callee) : callee,
+    names,
+    module: "Effect"
+  })
   return member === "fn" || member === "fnUntraced" ? body : null
 }
 
@@ -254,8 +256,11 @@ function effectForward({
   const node = unwrapExpression(expression)
   const generator = effectGenerator(node, names)
   if (generator !== null) {
-    const parameters = new Set([...outerParameters, ...parameterNames(generator)])
-    return generatorForward({ generator, className, parameters })
+    return generatorForward({
+      generator,
+      className,
+      parameters: new Set([...outerParameters, ...parameterNames(generator)])
+    })
   }
   if (node.type !== "CallExpression") {
     return null

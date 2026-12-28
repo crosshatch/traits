@@ -230,15 +230,17 @@ const prompt = Effect.fn("AllowancePrompts.prompt")(function* (balance: Balance.
       instructions: `${Elicitation.text(result)}${details}\nCurrent missing-price policy: ${unpriced}.`
     })
   }
-  const choice = Match.value(result).pipe(
-    Match.discriminatorsExhaustive("action")({
-      accept: ({ value, unpriced }) =>
-        AmountChoice.cases.Fund.make({ value, ...(unpriced !== undefined && { unpriced }) }),
-      decline: () => AmountChoice.cases.Decline.make({}),
-      cancel: () => AmountChoice.cases.Cancel.make({})
-    })
-  )
-  return yield* applyAnswer({ balance, choice })
+  return yield* applyAnswer({
+    balance,
+    choice: Match.value(result).pipe(
+      Match.discriminatorsExhaustive("action")({
+        accept: ({ value, unpriced }) =>
+          AmountChoice.cases.Fund.make({ value, ...(unpriced !== undefined && { unpriced }) }),
+        decline: () => AmountChoice.cases.Decline.make({}),
+        cancel: () => AmountChoice.cases.Cancel.make({})
+      })
+    )
+  })
 })
 
 const applyUnpricedChoice = Effect.fnUntraced(function* ({
@@ -280,9 +282,11 @@ const promptUnpriced = Effect.fn("AllowancePrompts.promptUnpriced")(function* (b
     return AllowanceOutcome.cases.Cancelled.make({})
   }
   const { unpriced } = result.content
-  const choice =
-    unpriced === "clear" ? UnpricedChoice.cases.Clear.make({}) : UnpricedChoice.cases.Policy.make({ unpriced })
-  return yield* applyUnpricedChoice({ balance, pending, choice })
+  return yield* applyUnpricedChoice({
+    balance,
+    pending,
+    choice: unpriced === "clear" ? UnpricedChoice.cases.Clear.make({}) : UnpricedChoice.cases.Policy.make({ unpriced })
+  })
 })
 
 /** Ask about missing prices without changing the limit or pause state. */

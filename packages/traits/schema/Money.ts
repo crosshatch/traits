@@ -56,8 +56,9 @@ export const reportedCost = (cost: number | undefined) => {
   if (cost === undefined || !Number.isFinite(cost) || cost < 0) {
     return Effect.undefined
   }
-  const units = cost === 0 ? 0 : Math.max(1, roundNanodollars(cost))
-  return fromNanodollarsEffect(units).pipe(Effect.orElseSucceed(() => undefined))
+  return fromNanodollarsEffect(cost === 0 ? 0 : Math.max(1, roundNanodollars(cost))).pipe(
+    Effect.orElseSucceed(() => undefined)
+  )
 }
 
 /** Add in storage units so decimal top-ups do not accumulate floating-point error. */

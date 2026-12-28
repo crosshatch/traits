@@ -38,7 +38,7 @@ export const docs: ReadonlyArray<Doc> = Array.sort(
           Option.map((frontmatter) => ({
             ...frontmatter,
             slug: slugOf(path),
-            document: withoutTitle(Markdown.decodeDocument(module.default))
+            document: pipe(module.default, Markdown.decodeDocument, withoutTitle)
           }))
         )
       )

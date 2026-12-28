@@ -25,14 +25,14 @@ export const render = <A>({
   }
   const headers = Array.map(columns, (column) => column.header ?? "")
   const widths = Array.map(headers, CliOutput.displayWidth)
-  const body = Array.map(rows, (row) => {
-    const cells = Array.map(columns, ({ cell }, index) => {
+  const body = Array.map(rows, (row) => ({
+    cells: Array.map(columns, ({ cell }, index) => {
       const text = cell(row)
       widths[index] = Math.max(widths[index]!, CliOutput.displayWidth(text))
       return text
-    })
-    return { cells, details: details?.(row) }
-  })
+    }),
+    details: details?.(row)
+  }))
   let total = 0
   let inline = 0
   for (const size of widths) {

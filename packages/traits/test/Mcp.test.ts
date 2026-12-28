@@ -518,11 +518,17 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const limit = Money.Usd.make(1)
       yield* AllowanceStore.set(undefined, limit).pipe(Effect.provide(services))
       yield* AllowanceStore.pause(limit).pipe(Effect.provide(services))
-      const change = {
-        after: [{ directory: "traits", trait: { name: "new", purpose: "Test.", assertion: "Do this." } }],
-        reason: "Add."
-      }
-      const reply = yield* client.callTool({ name: "proposeTraits", arguments: { changes: [change] } })
+      const reply = yield* client.callTool({
+        name: "proposeTraits",
+        arguments: {
+          changes: [
+            {
+              after: [{ directory: "traits", trait: { name: "new", purpose: "Test.", assertion: "Do this." } }],
+              reason: "Add."
+            }
+          ]
+        }
+      })
       assert.isFalse(reply.isError === true)
       assert.strictEqual(requests, 0)
       yield* AllowanceStore.assertAvailable.pipe(Effect.provide(services))
@@ -626,8 +632,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.strictEqual(result._tag, "Cancelled")
       const paused = yield* session.availability
       assert.strictEqual(paused, "paused")
-      const silent = formClient(() => Effect.die("Unexpected automatic prompt after cancellation"))
-      const blocked = yield* session.requestFunding.pipe(Effect.provide(silent))
+      const blocked = yield* session.requestFunding.pipe(
+        Effect.provide(formClient(() => Effect.die("Unexpected automatic prompt after cancellation")))
+      )
       assert.strictEqual(blocked._tag, "Exhausted")
       const next = yield* promptSession
       const fresh = yield* next.availability
@@ -1873,10 +1880,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.strictEqual(paused._tag, "Exhausted")
       assert.strictEqual(prompts, 2)
 
-      const otherClient = formClient(() =>
-        Effect.succeed(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "1" } }))
+      const approved = yield* resume.pipe(
+        Effect.provide(
+          formClient(() =>
+            Effect.succeed(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { amount: "1" } }))
+          )
+        )
       )
-      const approved = yield* resume.pipe(Effect.provide(otherClient))
       assert.strictEqual(approved._tag, "Available")
       yield* check
       assert.strictEqual(prompts, 2)
@@ -1941,18 +1951,21 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("saves a custom amount and an explicit policy together", () =>
     Effect.gen(function* () {
       const session = yield* promptSession
-      const client = formClient((request) =>
-        Effect.succeed(
-          McpSchema.ElicitAcceptResult.make({
-            action: "accept",
-            content:
-              "requestedSchema" in request && "custom" in request.requestedSchema.properties
-                ? { custom: 1.25 }
-                : { amount: "Custom", unpriced: "warn" }
-          })
+      yield* session.resume.pipe(
+        Effect.provide(
+          formClient((request) =>
+            Effect.succeed(
+              McpSchema.ElicitAcceptResult.make({
+                action: "accept",
+                content:
+                  "requestedSchema" in request && "custom" in request.requestedSchema.properties
+                    ? { custom: 1.25 }
+                    : { amount: "Custom", unpriced: "warn" }
+              })
+            )
+          )
         )
       )
-      yield* session.resume.pipe(Effect.provide(client))
       const balance = yield* AllowanceStore.status
       assert.strictEqual(balance.unpriced, "warn")
       assert.strictEqual(balance.limit, 1.25)
@@ -1962,11 +1975,16 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
   it.effect("uses an explicit native policy selection without changing the weekly allowance", () =>
     Effect.gen(function* () {
       const session = yield* promptSession
-      const client = formClient(({ message }) => {
-        assert.include(message, "Actual spending may exceed")
-        return Effect.succeed(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { unpriced: "warn" } }))
-      })
-      const configured = yield* session.configureUnpriced.pipe(Effect.provide(client))
+      const configured = yield* session.configureUnpriced.pipe(
+        Effect.provide(
+          formClient(({ message }) => {
+            assert.include(message, "Actual spending may exceed")
+            return Effect.succeed(
+              McpSchema.ElicitAcceptResult.make({ action: "accept", content: { unpriced: "warn" } })
+            )
+          })
+        )
+      )
       assert.strictEqual(configured._tag, "PolicySet")
       const balance = yield* AllowanceStore.status
       assert.strictEqual(balance.unpriced, "warn")
@@ -1978,11 +1996,16 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     Effect.gen(function* () {
       yield* AllowanceStore.record(Spend.Spend.make({ requests: 1, unpricedRequests: 1 }))
       const session = yield* promptSession
-      const client = formClient(({ message }) => {
-        assert.include(message, "Clear acknowledges")
-        return Effect.succeed(McpSchema.ElicitAcceptResult.make({ action: "accept", content: { unpriced: "clear" } }))
-      })
-      const result = yield* session.resume.pipe(Effect.provide(client))
+      const result = yield* session.resume.pipe(
+        Effect.provide(
+          formClient(({ message }) => {
+            assert.include(message, "Clear acknowledges")
+            return Effect.succeed(
+              McpSchema.ElicitAcceptResult.make({ action: "accept", content: { unpriced: "clear" } })
+            )
+          })
+        )
+      )
       assert.deepEqual(
         result,
         Mcp.AllowancePrompts.AllowanceOutcome.cases.UnpricedCleared.make({ count: 1, warning: unpricedWarning })
@@ -2250,8 +2273,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           lookups++
           return Response.json({ version: "999.0.0" })
         })
-        const read = Mcp.instructions
-        const [notice, outdated] = yield* Effect.all([UpdateNotice.UpdateNotice, read], {
+        const [notice, outdated] = yield* Effect.all([UpdateNotice.UpdateNotice, Mcp.instructions], {
           concurrency: 1
         }).pipe(Effect.provide(UpdateNotice.layer.pipe(Layer.provide(registry))), Effect.provide(services))
         assert.strictEqual(lookups, 1)

@@ -432,12 +432,13 @@ describe("check --review", () => {
         "traits/example.md": markdown
       })
       const saved = TestDatabase.layerAt(root)
-      const initial = Match.value({ uncertain, mode }).pipe(
-        Match.when({ uncertain: false }, () => state),
-        Match.when({ mode: "fix" }, () => uncertainAssertion),
-        Match.orElse(() => uncertainSubject)
-      )
-      yield* TestDatabase.seed([initial]).pipe(Effect.provide(saved))
+      yield* TestDatabase.seed([
+        Match.value({ uncertain, mode }).pipe(
+          Match.when({ uncertain: false }, () => state),
+          Match.when({ mode: "fix" }, () => uncertainAssertion),
+          Match.orElse(() => uncertainSubject)
+        )
+      ]).pipe(Effect.provide(saved))
       const chooseLine = evidence === dismissal || evidence === conflicting
       const messages: Array<string> = []
       const output: Array<string> = []
@@ -584,8 +585,13 @@ describe("check --review", () => {
         dismissed
       )
       assert.strictEqual(String.includes(stored, "Encoded value"), dismissed)
-      const summary = mode === "fix" ? "Fixed: 0. Dismissed: 1." : "Reported: 1 · Dismissed: 1 · Remaining: 0"
-      assert.strictEqual(Array.some(messages, String.includes(summary)), dismissed)
+      assert.strictEqual(
+        Array.some(
+          messages,
+          String.includes(mode === "fix" ? "Fixed: 0. Dismissed: 1." : "Reported: 1 · Dismissed: 1 · Remaining: 0")
+        ),
+        dismissed
+      )
       if (mode === "review") {
         const previousCount = messages.length
         const previousOutput = output.length

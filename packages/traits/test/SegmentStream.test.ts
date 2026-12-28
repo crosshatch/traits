@@ -9,8 +9,7 @@ import { TokenCounter } from "../Segmentation/TokenCounter.ts"
 describe("segment stream windowing", () => {
   it.effect("honors exact fallback overlap and stops measuring after the first requested window", () =>
     Effect.gen(function* () {
-      const input = { path: "text", content: "abcdefghijklmnopqrstuvwxyz" }
-      const stream = SegmentStream.fromInput(input)
+      const stream = SegmentStream.fromInput({ path: "text", content: "abcdefghijklmnopqrstuvwxyz" })
       let measuredTail = false
       const policy = { maxTokens: 6, overlapTokens: 2 }
       const count = (value: string) => {
@@ -39,8 +38,9 @@ describe("segment stream windowing", () => {
 
   it.effect("keeps CRLF together at window boundaries and counts original lines", () =>
     Effect.gen(function* () {
-      const input = { path: "text", content: "abc\r\ndef\r\nghi" }
-      const parts = yield* Stream.runCollect(SegmentStream.fromInput(input)).pipe(
+      const parts = yield* Stream.runCollect(
+        SegmentStream.fromInput({ path: "text", content: "abc\r\ndef\r\nghi" })
+      ).pipe(
         Effect.provideService(SegmentationPolicy, { maxTokens: 4, overlapTokens: 0 }),
         Effect.provideService(TokenCounter, {
           fits: (value, limit) => value.length <= limit,
@@ -66,8 +66,7 @@ describe("segment stream windowing", () => {
 
   it.effect("fails with a SegmentationError when the token budget cannot fit a single character", () =>
     Effect.gen(function* () {
-      const input = { path: "wide.txt", content: "ab" }
-      const error = yield* Stream.runCollect(SegmentStream.fromInput(input)).pipe(
+      const error = yield* Stream.runCollect(SegmentStream.fromInput({ path: "wide.txt", content: "ab" })).pipe(
         Effect.flip,
         Effect.provideService(SegmentationPolicy, { maxTokens: 1, overlapTokens: 0 }),
         Effect.provideService(TokenCounter, {

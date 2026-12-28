@@ -19,7 +19,9 @@ export const detectChanges = Effect.fn("Tension.detectChanges")(function* (
   const focus = new Set(Array.map(proposed, ({ pin }) => pin.path))
   const replaced = new Set(Array.flatMap(changes, ({ change }) => change.before ?? []))
   const traits = yield* Trait.traits
-  const kept = Array.filter(traits, ({ pin }) => !focus.has(pin.path) && !replaced.has(pin.path))
-  const { tensions } = yield* detect({ traits: [...proposed, ...kept], focus })
+  const { tensions } = yield* detect({
+    traits: [...proposed, ...Array.filter(traits, ({ pin }) => !focus.has(pin.path) && !replaced.has(pin.path))],
+    focus
+  })
   return tensions
 })

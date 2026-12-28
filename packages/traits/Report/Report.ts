@@ -71,13 +71,20 @@ export const make = Effect.fnUntraced(function* ({
       for (const segment of assessment.segments) {
         const { location, scores } = segment
         const result = verdict(threshold, segment)
-        const context = { path, trait, threshold, ...(location && { location }) }
         findings.push({
-          ...context,
+          path,
+          trait,
+          threshold,
+          ...(location && { location }),
           scores,
           verdict:
             result._tag === "Suspicion"
-              ? Finding.FindingVerdict.cases.Suspicion.make({ metadata: { id: nextId(), dismissible } })
+              ? Finding.FindingVerdict.cases.Suspicion.make({
+                  metadata: {
+                    id: nextId(),
+                    dismissible
+                  }
+                })
               : result
         })
         if ((result._tag === "Suspicion" || result._tag === "Uncertain") && !guidanceByTrait.has(trait)) {
@@ -100,11 +107,10 @@ export const make = Effect.fnUntraced(function* ({
       guidanceByTrait.set(pin.path, content)
     }
   }
-  const guidance = Record.fromIterableWith(guidanceByTrait, ([trait, content]) => [trait, TraitGuidance.make(content)])
   return {
     findings,
     incomplete,
-    guidance,
+    guidance: Record.fromIterableWith(guidanceByTrait, ([trait, content]) => [trait, TraitGuidance.make(content)]),
     ...(incompleteComparisons && { incompleteComparisons }),
     ...(contradictions && { contradictions })
   }

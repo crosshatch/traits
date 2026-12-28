@@ -26,8 +26,9 @@ describe("prelude failure reports", () => {
           "Agent exited with code 7."
         ]
       ] as const) {
-        const preludeReason = PreludeFailureReason.fromError(AgentError.make({ reason }))
-        const result = Incomplete.IncompleteAssessmentReason.cases.PreludeFailed.make({ reason: preludeReason })
+        const result = Incomplete.IncompleteAssessmentReason.cases.PreludeFailed.make({
+          reason: PreludeFailureReason.fromError(AgentError.make({ reason }))
+        })
         const encoded = yield* pipe(result, S.encodeEffect(Incomplete.IncompleteAssessmentReason))
         assert.deepEqual(encoded, {
           _tag: "PreludeFailed",
@@ -55,8 +56,9 @@ describe("prelude failure reports", () => {
   })
 
   it("preserves the missing agent permission", () => {
-    const reason = AgentErrorReason.cases.NotConfigured.make({ permission: "read" })
-    const preludeReason = PreludeFailureReason.fromError(AgentError.make({ reason }))
+    const preludeReason = PreludeFailureReason.fromError(
+      AgentError.make({ reason: AgentErrorReason.cases.NotConfigured.make({ permission: "read" }) })
+    )
     assert.deepEqual(
       preludeReason,
       PreludeFailureReason.PreludeFailureReason.cases.NotConfigured.make({ permission: "read" })

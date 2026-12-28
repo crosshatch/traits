@@ -20,10 +20,13 @@ export const prepare = Effect.gen(function* () {
       : []
     const agents = yield* agent.pipe(Effect.updateService(Needs, Array.prependAll(preludes)))
     const issues = Result.isFailure(credentials) ? credentials.failure.issues : []
-    const services = Result.isSuccess(credentials)
-      ? Layer.merge(Layer.succeed(CurrentTraitsConfig, config), Layer.succeedContext(credentials.success))
-      : undefined
-    return { services, issues: [...issues, ...files.issues, ...agents.issues], warnings: agents.warnings }
+    return {
+      services: Result.isSuccess(credentials)
+        ? Layer.merge(Layer.succeed(CurrentTraitsConfig, config), Layer.succeedContext(credentials.success))
+        : undefined,
+      issues: [...issues, ...files.issues, ...agents.issues],
+      warnings: agents.warnings
+    }
   }).pipe(
     Effect.provide(configuration),
     Effect.catchTags({ PreflightError: ({ issues }) => Effect.succeed({ services: undefined, issues, warnings: [] }) })

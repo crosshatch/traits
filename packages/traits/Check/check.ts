@@ -124,8 +124,7 @@ export const check = Effect.gen(function* () {
         const match = saved?.get(location)
         return match === undefined ? undefined : Result.succeed(match)
       })
-      const count = Array.filter(results, Predicate.isUndefined).length
-      return { resolved, partial, results, count }
+      return { resolved, partial, results, count: Array.filter(results, Predicate.isUndefined).length }
     })
     // Only batch adjacent segments that need the same traits.
     const indexed = Array.map(segments, (segment, index) => ({ segment, index }))
@@ -189,20 +188,17 @@ export const check = Effect.gen(function* () {
             Stream.runForEach((assessed) =>
               AssessmentStore.record(
                 target,
-                Array.map(asking, ({ item: { resolved, results } }) => {
-                  const fresh = Array.flatMap(assessed, ({ segment, trait, result }) => {
+                Array.map(asking, ({ item: { resolved, results } }) => ({
+                  resolved,
+                  segments: Array.flatMap(assessed, ({ segment, trait, result }) => {
                     if (trait !== resolved.pin.path) {
                       return []
                     }
                     results[start + segment] = result
                     return Result.isSuccess(result) ? [result.success] : []
-                  })
-                  return {
-                    resolved,
-                    segments: fresh,
-                    complete: Array.every(results, (result) => result !== undefined && Result.isSuccess(result))
-                  }
-                })
+                  }),
+                  complete: Array.every(results, (result) => result !== undefined && Result.isSuccess(result))
+                }))
               )
             )
           )
