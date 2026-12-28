@@ -234,6 +234,11 @@
   }
 }
 
+:root::-webkit-scrollbar-track:vertical {
+  background: var(--color-fill);
+  box-shadow: inset 1px 0 var(--color-rule);
+}
+
 /*
  * Buttons and disclosures show keyboard focus in the accent instead of a ring,
  * which browsers also draw when focus returns to them after a dialog or menu
