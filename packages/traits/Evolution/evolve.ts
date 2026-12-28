@@ -4,7 +4,7 @@ import { ChildProcess } from "effect/process"
 import { GitRoot } from "../Git/index.ts"
 import * as Input from "../Input/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
-import { atLeastOne, GitCommitHash, Reason, WorkspacePath } from "../schema/index.ts"
+import { atLeastOne, FilePin, GitCommitHash, Reason, WorkspacePath } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as AtomicFile from "../util/AtomicFile.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
@@ -76,7 +76,7 @@ export const evolve = Effect.fn("Evolution.evolve")(
         if (expected !== undefined) {
           // Approval covers the entire file, including fields omitted from the assessment digest.
           const approved = expected[index]
-          if (approved?.path !== file || approved.digest !== (yield* Input.pin(source)).digest) {
+          if (approved?.path !== file || approved.digest !== (yield* FilePin.fromInput(source)).digest) {
             return yield* EvolutionError.make({ reason: EvolutionErrorReason.cases.StaleApproval.make({}) })
           }
         }

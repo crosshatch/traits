@@ -1,7 +1,7 @@
 import { Schema as S, String } from "effect"
 
 import { Input } from "../Input/index.ts"
-import { OffsetRange, Position, type PositionRange } from "../schema/index.ts"
+import { Offset, OffsetRange, Position, type PositionRange } from "../schema/index.ts"
 
 export type Segment = typeof Segment.Type
 export const Segment = S.Struct({
@@ -22,6 +22,12 @@ export const Segment = S.Struct({
       }
     )
   )
+
+export const fromInput = (input: Input, offsets: OffsetRange.OffsetRange): Segment =>
+  offsets.start === 0 && offsets.end === input.content.length ? { input } : { input, offsets }
+
+export const range = ({ input, offsets }: Segment): OffsetRange.OffsetRange =>
+  offsets ?? { start: Offset.make(0), end: Offset.make(input.content.length) }
 
 export const content = ({ input, offsets }: Segment) =>
   offsets === undefined ? input.content : String.slice(input.content, offsets.start, offsets.end)

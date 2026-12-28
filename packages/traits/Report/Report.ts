@@ -4,27 +4,18 @@ import {
   type Dismissal,
   IncompleteAssessmentReason,
   type PinnedAssessment,
-  type SegmentScores,
+  renderScores,
   verdict
 } from "../Assessment/index.ts"
 import * as Check from "../Check/index.ts"
 import { PositionRange, type Reason, WorkspacePath } from "../schema/index.ts"
-import { Tension } from "../Tension/Tension.ts"
 import { type Trait, TraitGuidance } from "../Trait/index.ts"
 import * as Format from "../util/Format.ts"
-import { IncompleteCheck } from "./FileFindings.ts"
 import * as Finding from "./Finding.ts"
 import { FindingIdGenerator } from "./FindingIdGenerator.ts"
+import { ReportResults } from "./ReportResults.ts"
 import type { FindingId, Suspicion } from "./Suspicion.ts"
-import { uncertain } from "./Uncertain.ts"
-
-export type ReportResults = typeof ReportResults.Type
-export const ReportResults = S.Struct({
-  incompleteComparisons: Check.IncompleteComparisons.pipe(S.optionalKey),
-  contradictions: S.NonEmptyArray(Tension).pipe(S.optionalKey),
-  findings: S.Array(Finding.Finding),
-  incomplete: S.Array(S.Struct({ path: WorkspacePath, check: IncompleteCheck }))
-})
+import * as Uncertain from "./Uncertain.ts"
 
 /** Each assessed segment appears once. Unfinished checks may also have partial findings. */
 export type Report = typeof Report.Type
@@ -186,9 +177,6 @@ export const counts = (report: Report | undefined) => {
   return { suspicions, files: paths.size, incomplete: report?.incomplete.length ?? 0 }
 }
 
-export const renderScores = ({ applicability, conformance }: SegmentScores) =>
-  `applicability ${applicability}${conformance === undefined ? "" : `, conformance ${conformance}`}`
-
 /** Format findings and unfinished checks separately so an incomplete run cannot look clean. */
 export const render = Effect.fnUntraced(function* (report: Report) {
   const lines: Array<string> = []
@@ -204,7 +192,7 @@ export const render = Effect.fnUntraced(function* (report: Report) {
   for (const { path, check } of report.incomplete) {
     lines.push(`${path}  incomplete  ${check.trait} — ${IncompleteAssessmentReason.render(check.reason)}`)
   }
-  for (const [trait, group] of Record.toEntries(uncertain(report) ?? {})) {
+  for (const [trait, group] of Record.toEntries(Uncertain.fromReport(report) ?? {})) {
     lines.push(
       `${trait}  uncertain  ${Format.pluralize(group.segments.length, "segment")} in [${group.range[0]}, ${group.range[1]})`
     )

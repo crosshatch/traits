@@ -34,7 +34,7 @@ export const fromString = Effect.fn("Lineage.fromString")(function* (text: strin
     const entry = yield* pipe(record, JsonString.decode(JournalEntry))
     if (entry._tag === "Version") {
       const { pin, content } = entry
-      const actual = yield* FilePin.pin({ path: pin.path, content })
+      const actual = yield* FilePin.fromInput({ path: pin.path, content })
       if (actual.digest !== pin.digest) {
         return yield* JournalIntegrityError.make({
           reason: JournalIntegrityErrorReason.cases.TraitDigestMismatch.make({

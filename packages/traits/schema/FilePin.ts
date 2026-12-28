@@ -12,7 +12,7 @@ export const FilePin = S.Struct({
   description: "A specific version of a workspace file, identified by its path and content digest."
 })
 
-export const pin = Effect.fn("Input.pin")(function* ({ path, content }: Input) {
+export const fromInput = Effect.fn("FilePin.fromInput")(function* ({ path, content }: Input) {
   const digest = yield* pipe(content, Digest.fromJson(S.String))
   return yield* pipe({ path, digest }, S.decodeEffect(FilePin))
 })

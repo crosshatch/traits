@@ -217,7 +217,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
             }
           ],
           S.decodeEffect(S.Array(Evolution.EvolveInput)),
-          Effect.flatMap(Effect.forEach(Evolution.place, { concurrency: 1 })),
+          Effect.flatMap(Effect.forEach(Evolution.PlacedChange.fromEvolveInput, { concurrency: 1 })),
           Effect.tap((placed) =>
             Effect.sync(() =>
               assert.deepEqual(

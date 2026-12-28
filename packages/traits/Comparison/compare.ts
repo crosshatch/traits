@@ -62,7 +62,7 @@ export const compare = Effect.fn("Comparison.compare")(function* ({ traits, focu
   const model = config.models.decision
   const claimed = yield* Effect.forEach(
     traits,
-    (trait) => Effect.map(Claim.make(trait.content), (claim) => ({ trait, ...claim })),
+    (trait) => Effect.map(Claim.fromTrait(trait.content), (claim) => ({ trait, ...claim })),
     { concurrency: "unbounded" }
   )
   const pairs = Array.flatMap(claimed, (a, position) =>

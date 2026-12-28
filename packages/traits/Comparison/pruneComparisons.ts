@@ -22,7 +22,7 @@ export const pruneComparisons = Effect.fn("Comparison.pruneComparisons")(functio
   const db = yield* Database
   const { models } = yield* CurrentTraitsConfig
   const traits = yield* Trait.traits
-  const claims = yield* Effect.forEach(traits, ({ content }) => Claim.make(content), { concurrency: 16 })
+  const claims = yield* Effect.forEach(traits, ({ content }) => Claim.fromTrait(content), { concurrency: 16 })
   const current = new Set<string>(Array.map(claims, ({ digest }) => digest))
   const configured = yield* findModel(models.decision)
   const counts = { unreachable: 0, kept: 0 }

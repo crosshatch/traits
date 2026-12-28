@@ -34,11 +34,11 @@ export const CheckReply = S.Struct({
   warning: S.String.pipe(S.optionalKey),
   prompt: AllowanceOutcome.cases.InputRequired.pipe(S.optionalKey),
   report: S.Struct({
-    files: Report.ReviewInput.fields.files,
+    files: Report.ReviewInput.ReviewInput.fields.files,
     guidance: Report.Report.fields.guidance,
     incompleteComparisons: IncompleteComparisons.pipe(S.optionalKey),
     contradictions: S.NonEmptyArray(Tension).pipe(S.optionalKey),
-    uncertain: S.Record(WorkspacePath, Report.Uncertain).check(S.isMinProperties(1)).pipe(S.optionalKey),
+    uncertain: S.Record(WorkspacePath, Report.Uncertain.Uncertain).check(S.isMinProperties(1)).pipe(S.optionalKey),
     findings: S.NonEmptyArray(Report.Finding.Finding).pipe(S.optionalKey)
   })
     .annotateKey({
@@ -146,8 +146,8 @@ export const layer = toolkit.toLayer(
           if (full === undefined || (!verbose && !Report.needsAttention(full))) {
             return warnings
           }
-          const uncertain = Report.uncertain(full)
-          const review = Report.forReview(full)
+          const uncertain = Report.Uncertain.fromReport(full)
+          const review = Report.ReviewInput.fromReport(full)
           const guidance = verbose
             ? Record.fromIterableWith(checkResult.context.traits, ({ pin, content }) => [
                 pin.path,

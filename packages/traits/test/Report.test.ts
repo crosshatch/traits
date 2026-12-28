@@ -75,7 +75,7 @@ describe("reporting", () => {
       segments: [{ path: "file.ts", reason: "conformance", scores: TestScores.make(1, 0.5) }]
     }
     const decodeSuspicion = S.decodeUnknownExit(Report.Suspicion)
-    const decodeGroup = S.decodeUnknownExit(Report.Uncertain)
+    const decodeGroup = S.decodeUnknownExit(Report.Uncertain.Uncertain)
     assert.isTrue(Exit.isSuccess(decodeSuspicion({ ...suspicion, threshold: Threshold.standard })))
     assert.isTrue(Exit.isFailure(decodeSuspicion(suspicion)))
     assert.isTrue(Exit.isSuccess(decodeGroup({ ...group, range: Threshold.standard })))
@@ -102,7 +102,7 @@ describe("reporting", () => {
       )
       const report = yield* Report.make(run).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(report)
-      const review = Report.forReview(report)
+      const review = Report.ReviewInput.fromReport(report)
       assert.strictEqual(review.guidance["traits/other.md"]?.purpose, "Other.")
       assert.strictEqual(review.guidance["traits/example.md"]?.purpose, "Another trait.")
       const indexed = Report.indexFindings({ report, checkResult: run })
@@ -154,14 +154,14 @@ describe("reporting", () => {
         ["Uncertain", "Suspicion", "Dismissed", "Conforming"]
       )
       assert.deepEqual(Report.counts(report), { suspicions: 1, files: 1, incomplete: 0 })
-      assert.deepEqual<unknown>(Report.uncertain(report), {
+      assert.deepEqual<unknown>(Report.Uncertain.fromReport(report), {
         "traits/example.md": {
           range: Threshold.standard,
           assertion: "Check this.",
           segments: [{ path: "file.ts", scores: TestScores.make(1, 0.5), reason: "conformance" }]
         }
       })
-      const review = Report.forReview(report)
+      const review = Report.ReviewInput.fromReport(report)
       assert.deepEqual<unknown>(review.guidance, { "traits/other.md": { purpose: "Other.", assertion: "Check that." } })
       assert.lengthOf(review.files, 1)
       assert.deepEqual(
@@ -219,13 +219,13 @@ describe("reporting", () => {
       assert.deepEqual<unknown>(passing.contradictions, [contradiction])
       assert.isFalse(Report.hasSuspicions(passing))
       assert.isTrue(Report.needsAttention(passing))
-      assert.deepEqual<unknown>(Report.forReview(passing), { files: [], guidance })
+      assert.deepEqual<unknown>(Report.ReviewInput.fromReport(passing), { files: [], guidance })
       const suspicious = yield* decode({
         _tag: "Assessed",
         assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] }
       })
       assert.isDefined(suspicious)
-      const review = Report.forReview(suspicious)
+      const review = Report.ReviewInput.fromReport(suspicious)
       assert.deepEqual(
         Array.map(review.files[0]?.suspicions ?? [], ({ trait }) => trait),
         ["traits/third.md"]
@@ -343,8 +343,8 @@ describe("reporting", () => {
       const report = yield* Report.make(run).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(report)
       assert.include(report.findings[3]?.verdict, { _tag: "Uncertain", reason: "conformance" })
-      assert.deepEqual(Report.forReview(report), { files: [], guidance: {} })
-      assert.deepEqual<unknown>(Report.uncertain(report), {
+      assert.deepEqual(Report.ReviewInput.fromReport(report), { files: [], guidance: {} })
+      assert.deepEqual<unknown>(Report.Uncertain.fromReport(report), {
         "traits/example.md": {
           subject: "Callbacks",
           assertion: "Check this.",
@@ -372,9 +372,9 @@ describe("reporting", () => {
       assert.isFalse(Report.hasSuspicions(report))
       assert.isEmpty(Report.Finding.suspicions(report))
       const rendered = yield* Report.render(report)
-      const groups = Report.uncertain(report)
+      const groups = Report.Uncertain.fromReport(report)
       assert.isDefined(groups)
-      assert.deepEqual(Report.settled(groups, run), { resolved: 0, suspicions: 0, unverified: 0 })
+      assert.deepEqual(Report.Uncertain.settled(groups, run), { resolved: 0, suspicions: 0, unverified: 0 })
       const later = yield* pipe(
         {
           context: {
@@ -402,7 +402,7 @@ describe("reporting", () => {
         },
         S.decodeEffect(Check.CheckResult)
       )
-      assert.deepEqual(Report.settled(groups, later), { resolved: 1, suspicions: 1, unverified: 3 })
+      assert.deepEqual(Report.Uncertain.settled(groups, later), { resolved: 1, suspicions: 1, unverified: 3 })
       assert.include(rendered, "4 segments")
       assert.include(rendered, "first.ts:3:1-4:1")
       assert.include(rendered, "Subject: Callbacks")
@@ -493,12 +493,12 @@ describe("reporting", () => {
         Array.map(Report.Finding.suspicions(repeat), ({ suspicion }) => suspicion.metadata.id),
         [1, 2]
       )
-      const summary = Report.forReview(report)
+      const summary = Report.ReviewInput.fromReport(report)
       assert.deepInclude(report.findings[0]?.verdict, {
         _tag: "Suspicion",
         metadata: { id: Report.FindingId.make(1), dismissible: false }
       })
-      const json = yield* pipe(summary, JsonString.encode(Report.ReviewInput))
+      const json = yield* pipe(summary, JsonString.encode(Report.ReviewInput.ReviewInput))
       const serialized = yield* pipe(json, JsonString.decode(S.Unknown))
       assert.deepEqual<unknown>(serialized, {
         files: [
@@ -585,7 +585,7 @@ describe("reporting", () => {
       assert.isDefined(report)
       assert.isTrue(Report.hasIncomplete(report))
       assert.isTrue(Report.hasUnfundedChecks(report))
-      assert.deepEqual<unknown>(Report.forReview(report).files, [
+      assert.deepEqual<unknown>(Report.ReviewInput.fromReport(report).files, [
         { path: "a.ts", incomplete: [{ trait: "traits/example.md", reason }] },
         {
           path: "b.ts",

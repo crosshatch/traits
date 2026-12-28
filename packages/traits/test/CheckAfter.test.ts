@@ -238,8 +238,11 @@ describe("check --review", () => {
         S.decodeEffect(Report.Report)
       )
       const prompt = yield* Review.toPrompt(source, "fix")
-      const encoded = yield* pipe(String.split(prompt, "\n\n")[1] ?? "", JsonString.decode(Report.ReviewInput))
-      assert.deepEqual(encoded, Report.forReview(source))
+      const encoded = yield* pipe(
+        String.split(prompt, "\n\n")[1] ?? "",
+        JsonString.decode(Report.ReviewInput.ReviewInput)
+      )
+      assert.deepEqual(encoded, Report.ReviewInput.fromReport(source))
       const before = yield* snapshot
       const item = Report.indexFindings({ report: source, checkResult: before }).get(Report.FindingId.make(2))
       assert.isDefined(item)
@@ -859,7 +862,7 @@ describe("check --review", () => {
     Effect.gen(function* () {
       const findings = yield* uncertainReport
       const original = "---\nname: example\npurpose: Example\nsubject: Files.\nassertion: Avoid bad.\n---\n"
-      const groups = Report.uncertain(findings)
+      const groups = Report.Uncertain.fromReport(findings)
       assert.isDefined(groups)
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path

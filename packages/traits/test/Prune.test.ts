@@ -8,8 +8,7 @@ import { Agent } from "../Agent/index.ts"
 import { pruneAssessments } from "../Assessment/index.ts"
 import * as Check from "../Check/index.ts"
 import * as Database from "../Database/index.ts"
-import * as Input from "../Input/index.ts"
-import { Money } from "../schema/index.ts"
+import { FilePin, Money } from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import { T } from "../Tables/index.ts"
 import * as Trait from "../Trait/index.ts"
@@ -28,7 +27,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
       const root = yield* TempRepo.make({ "a.ts": "a", "traits/example.md": trait })
       yield* Effect.gen(function* () {
         const db = yield* Database.Database
-        const file = yield* Input.pin({ path: "a.ts", content: "a" })
+        const file = yield* FilePin.fromInput({ path: "a.ts", content: "a" })
         const { pin } = yield* Trait.read("traits/example.md")
         const current = {
           path: "a.ts",
@@ -84,7 +83,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
       const root = yield* TempRepo.make({ "a.ts": "a", "traits/example.md": trait })
       yield* Effect.gen(function* () {
         const db = yield* Database.Database
-        const file = yield* Input.pin({ path: "a.ts", content: "a" })
+        const file = yield* FilePin.fromInput({ path: "a.ts", content: "a" })
         const { pin } = yield* Trait.read("traits/example.md")
         const [model] = yield* db.insert(T.models).values({ provider: "openai", model: "gpt" }).returning()
         assert.isDefined(model)

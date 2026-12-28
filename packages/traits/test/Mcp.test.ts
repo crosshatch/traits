@@ -36,7 +36,7 @@ import {
 import { IncompleteAssessmentReason } from "../Assessment/index.ts"
 import { CheckResult } from "../Check/index.ts"
 import { Database, DatabaseProvider } from "../Database/index.ts"
-import { EvolveInput, Journal, Lineage, place, TraitChanges } from "../Evolution/index.ts"
+import { EvolveInput, Journal, Lineage, PlacedChange, TraitChanges } from "../Evolution/index.ts"
 import { GitRoot } from "../Git/index.ts"
 import { LocalDatabase } from "../Local/index.ts"
 import * as Mcp from "../Mcp/index.ts"
@@ -137,7 +137,7 @@ const proposals = (changes: ReadonlyArray<EvolveInput>, tensions: ReadonlyArray<
   Effect.forEach(
     changes,
     (change) =>
-      Effect.map(place(change), (placed) => {
+      Effect.map(PlacedChange.fromEvolveInput(change), (placed) => {
         const written = new Set(Array.map(placed.proposed, ({ pin }) => pin.path))
         return {
           original: {
@@ -697,7 +697,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
             if (first === undefined) {
               return assert.fail("Expected a proposal")
             }
-            const placed = yield* place(narrowed)
+            const placed = yield* PlacedChange.fromEvolveInput(narrowed)
             return yield* Mcp.TraitAdoption.propose([{ ...first, alternatives: [{ placed, tensions: [] }] }, ...rest])
           }).pipe(Effect.provide([formClient(elicit), TempRepo.layer(root, selection)]))
         const review = yield* reconciling(() => Effect.die("Unexpected native prompt"), { elicitation: "client" })
@@ -727,7 +727,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
             reason: "The user chose to keep both when adopting the change."
           }
         ]
-        const version = (name: string, path: string) => FilePin.pin({ path, content: file(name) })
+        const version = (name: string, path: string) => FilePin.fromInput({ path, content: file(name) })
         const expected = [yield* version("a", "traits/a.md"), yield* version("b", "traits/b.md")]
         const split = { evolution: changes[1], expected: [yield* version("c", "c.trait.md")] }
         assert.deepEqual<unknown>(review.status.proposals[0]?.adoptions, {
@@ -756,7 +756,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         const unreadable = yield* pipe(
           { before: ["traits/missing.md"], reason: "Remove." },
           S.decodeEffect(EvolveInput),
-          Effect.flatMap(place),
+          Effect.flatMap(PlacedChange.fromEvolveInput),
           Effect.provide(TempRepo.layer(root)),
           Effect.flip
         )
@@ -768,7 +768,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         const homeless = yield* pipe(
           { after: [{ trait: { name: "homeless", purpose: "Test" } }], reason: "Add." },
           S.decodeEffect(EvolveInput),
-          Effect.flatMap(place),
+          Effect.flatMap(PlacedChange.fromEvolveInput),
           Effect.provide(TempRepo.layer(root)),
           Effect.flip
         )

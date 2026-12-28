@@ -29,14 +29,14 @@ export const ProposeTraits = Tool.make("proposeTraits", {
 export const toolkit = Toolkit.make(ProposeTraits)
 
 /** A change is still worth showing when it cannot be compared, so this gives none without funding or a working setup. */
-const tensions = (placed: Evolution.PlacedChange) =>
+const tensions = (placed: Evolution.PlacedChange.PlacedChange) =>
   Tension.detectChanges([placed]).pipe(
     Effect.provide(Preflight.layer),
     Effect.orElseSucceed(() => Array.empty<Tension.Tension>())
   )
 
 const assess = Effect.fnUntraced(function* (change: Evolution.EvolveInput) {
-  const placed = yield* Evolution.place(change)
+  const placed = yield* Evolution.PlacedChange.fromEvolveInput(change)
   return { placed, tensions: yield* tensions(placed) } satisfies TraitAdoption.AssessedChange
 })
 

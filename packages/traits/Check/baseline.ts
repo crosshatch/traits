@@ -2,6 +2,7 @@ import { Array, Effect, Number } from "effect"
 
 import { AssessmentStore } from "../Assessment/index.ts"
 import * as Input from "../Input/index.ts"
+import { FilePin } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import * as AssessableTrait from "./AssessableTrait.ts"
@@ -21,7 +22,7 @@ export const baseline = Effect.gen(function* () {
         return 0
       }
       const input = yield* Input.read(path)
-      const file = yield* Input.pin(input)
+      const file = yield* FilePin.fromInput(input)
       return yield* AssessmentStore.baseline(
         { model, file },
         Array.flatMap(matched, ({ resolved, matchesContent }) => (matchesContent(input.content) ? [resolved] : []))

@@ -1,6 +1,6 @@
 import { Array, Console, Effect, Record } from "effect"
 
-import { IncompleteAssessmentReason } from "../../../Assessment/index.ts"
+import { IncompleteAssessmentReason, renderScores } from "../../../Assessment/index.ts"
 import * as Report from "../../../Report/index.ts"
 import * as Format from "../../../util/Format.ts"
 import * as Display from "../../Display.ts"
@@ -27,7 +27,7 @@ export const printReport = Effect.fnUntraced(function* (report: Report.Report | 
     }
     const details: Array<string> = []
     if (verbose) {
-      details.push(`${Report.renderScores(scores)}, threshold [${threshold[0]}, ${threshold[1]})`)
+      details.push(`${renderScores(scores)}, threshold [${threshold[0]}, ${threshold[1]})`)
       if (verdict._tag === "Dismissed") {
         details.push(`Reason: ${verdict.reason}`)
       }
@@ -41,7 +41,7 @@ export const printReport = Effect.fnUntraced(function* (report: Report.Report | 
       details: [IncompleteAssessmentReason.render(check.reason)]
     })
   }
-  for (const [trait, group] of Record.toEntries(Report.uncertain(report) ?? {})) {
+  for (const [trait, group] of Record.toEntries(Report.Uncertain.fromReport(report) ?? {})) {
     for (const segment of group.segments) {
       const { path, location } = segment
       if (!verbose) {
@@ -59,7 +59,7 @@ export const printReport = Effect.fnUntraced(function* (report: Report.Report | 
         }
       }
       details.push(
-        `review ${segment.reason === "applicability" ? "subject" : "assertion"}  ${Report.renderScores(segment.scores)}`
+        `review ${segment.reason === "applicability" ? "subject" : "assertion"}  ${renderScores(segment.scores)}`
       )
       rows.push({ status: "Uncertain", row: { path, trait, location }, details })
     }

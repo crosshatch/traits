@@ -1,27 +1,11 @@
 import { type Array, Record, Schema as S } from "effect"
 
-import { SegmentScores, UncertaintyReason, verdict } from "../Assessment/index.ts"
+import { verdict } from "../Assessment/index.ts"
 import * as Check from "../Check/index.ts"
-import { PositionRange, Threshold, WorkspacePath } from "../schema/index.ts"
+import { PositionRange, Threshold, type WorkspacePath } from "../schema/index.ts"
 import { Trait } from "../Trait/index.ts"
 import type { Report } from "./Report.ts"
-
-export type UncertainSegment = typeof UncertainSegment.Type
-export const UncertainSegment = S.Struct({
-  scores: SegmentScores,
-  path: WorkspacePath,
-  location: PositionRange.PositionRange.pipe(S.optionalKey),
-  reason: UncertaintyReason
-})
-  .annotate({ description: "A segment whose subject or assertion score falls between the cutoffs." })
-  .check(
-    S.makeFilter((segment) => segment.scores[segment.reason] !== undefined, {
-      identifier: "UncertainScorePresent",
-      title: "Uncertain score present",
-      description: "An uncertain segment includes the score its reason refers to.",
-      message: "An uncertain segment must include the score for its reason."
-    })
-  )
+import { UncertainSegment } from "./UncertainSegment.ts"
 
 export type Uncertain = typeof Uncertain.Type
 export const Uncertain = S.Struct({
@@ -32,7 +16,7 @@ export const Uncertain = S.Struct({
 })
 
 /** Group uncertain scores by trait for refinement and presentation. */
-export const uncertain = (report: Report): Readonly<Record<WorkspacePath, Uncertain>> | undefined => {
+export const fromReport = (report: Report): Readonly<Record<WorkspacePath, Uncertain>> | undefined => {
   const groups = new Map<
     WorkspacePath,
     { readonly range: Threshold.Threshold; readonly segments: Array.NonEmptyArray<UncertainSegment> }

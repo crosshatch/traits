@@ -9,7 +9,7 @@ import * as Progress from "../../Progress.ts"
 import { IncompleteCheckError, IncompleteCheckErrorReason } from "./IncompleteCheckError.ts"
 
 export const fixUncertain = Effect.fn("Cli.Check.fixUncertain")(function* (report: Report.Report) {
-  const groups = Report.uncertain(report)
+  const groups = Report.Uncertain.fromReport(report)
   if (groups === undefined) {
     return undefined
   }
@@ -32,7 +32,7 @@ export const fixUncertain = Effect.fn("Cli.Check.fixUncertain")(function* (repor
   }
   yield* Display.diagnostic(`Verifying refinements (${Format.pluralize(revised, "trait")} revised)…`, true)
   const checkResult = yield* Check.check.pipe(Progress.checks)
-  const { resolved, suspicions, unverified } = Report.settled(groups, checkResult)
+  const { resolved, suspicions, unverified } = Report.Uncertain.settled(groups, checkResult)
   yield* Display.diagnostic(
     `Uncertain findings resolved: ${resolved} · Suspicions among them: ${suspicions} · Unverified: ${unverified}`,
     true

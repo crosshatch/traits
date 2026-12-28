@@ -3,7 +3,7 @@ import { Array, Effect, Iterable, Result, Schema as S } from "effect"
 import * as Input from "../../Input/index.ts"
 import { sameModelReference } from "../../Provider/index.ts"
 import * as Report from "../../Report/index.ts"
-import { type Digest, Reason, type WorkspacePath } from "../../schema/index.ts"
+import { type Digest, FilePin, Reason, type WorkspacePath } from "../../schema/index.ts"
 import * as Trait from "../../Trait/index.ts"
 import * as TraitsConfig from "../../TraitsConfig/index.ts"
 import { Findings } from "../Findings.ts"
@@ -63,7 +63,7 @@ export const submit = Effect.fn("Review.dismiss")(function* ({ dismissals }: Sub
           if (Result.isFailure(input)) {
             current = Result.fail(input.failure)
           } else {
-            const { digest } = yield* Input.pin(input.success)
+            const { digest } = yield* FilePin.fromInput(input.success)
             current = Result.succeed(digest)
           }
           digests.set(path, current)

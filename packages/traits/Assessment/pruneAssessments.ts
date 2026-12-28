@@ -3,6 +3,7 @@ import { Array, Effect, Match, Option, Stream } from "effect"
 
 import { attempt, Database, findModel } from "../Database/index.ts"
 import * as Input from "../Input/index.ts"
+import { FilePin } from "../schema/index.ts"
 import { T } from "../Tables/index.ts"
 import * as Trait from "../Trait/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
@@ -22,7 +23,9 @@ export const pruneAssessments = Effect.fn("Assessment.pruneAssessments")(functio
   const db = yield* Database
   const { models } = yield* CurrentTraitsConfig
   const paths = yield* Input.select
-  const pins = yield* Effect.forEach(paths, (path) => Effect.flatMap(Input.read(path), Input.pin), { concurrency: 16 })
+  const pins = yield* Effect.forEach(paths, (path) => Effect.flatMap(Input.read(path), FilePin.fromInput), {
+    concurrency: 16
+  })
   const files = new Map<string, string>(Array.map(pins, ({ path, digest }) => [path, digest]))
   const resolved = yield* Trait.traits
   const traits = new Map<string, string>(Array.map(resolved, ({ pin }) => [pin.path, pin.digest]))

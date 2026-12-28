@@ -9,7 +9,9 @@ import type { Tension } from "./Tension.ts"
  * The tensions that proposed changes would leave: between each trait they would write and every trait they keep, and
  * among the traits they would write. The traits they replace are left out.
  */
-export const detectChanges = Effect.fn("Tension.detectChanges")(function* (changes: ReadonlyArray<PlacedChange>) {
+export const detectChanges = Effect.fn("Tension.detectChanges")(function* (
+  changes: ReadonlyArray<PlacedChange.PlacedChange>
+) {
   const proposed = Array.flatMap(changes, ({ proposed }) => proposed)
   if (Array.isReadonlyArrayEmpty(proposed)) {
     return Array.empty<Tension>()

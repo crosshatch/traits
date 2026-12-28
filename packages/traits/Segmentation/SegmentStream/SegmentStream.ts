@@ -1,14 +1,14 @@
 import { Effect, Option, Result, Stream, String } from "effect"
 
 import type { Input } from "../../Input/index.ts"
-import { Offset, type OffsetRange } from "../../schema/index.ts"
-import type { Segment } from "../Segment.ts"
+import { Offset } from "../../schema/index.ts"
+import * as Segment from "../Segment.ts"
 import { SegmentationError } from "../SegmentationError.ts"
 import { SegmentationPolicy } from "../SegmentationPolicy.ts"
 import { TokenCounter } from "../TokenCounter.ts"
 import * as Splitter from "./Splitter.ts"
 
-export type SegmentStream = Stream.Stream<Segment, SegmentationError>
+export type SegmentStream = Stream.Stream<Segment.Segment, SegmentationError>
 
 type Boundaries = (fits: (text: string) => boolean) => Iterable<number>
 
@@ -45,29 +45,23 @@ export const pack = Effect.fnUntraced(function* (segments: SegmentStream) {
   const counter = yield* TokenCounter
   return segments.pipe(
     Stream.mapAccum(
-      Option.none<Segment>,
+      Option.none<Segment.Segment>,
       (packed, next) => {
         if (Option.isNone(packed)) {
           return [Option.some(next), []]
         }
         const { input } = next
-        const { start, end } = range(packed.value)
-        const following = range(next)
+        const { start, end } = Segment.range(packed.value)
+        const following = Segment.range(next)
         return end === following.start &&
           counter.fits(String.slice(input.content, start, following.end), policy.maxTokens)
-          ? [Option.some(between(input, { start, end: following.end })), []]
+          ? [Option.some(Segment.fromInput(input, { start, end: following.end })), []]
           : [Option.some(next), [packed.value]]
       },
       { onHalt: Option.toArray }
     )
   )
 }, Stream.unwrap)
-
-const range = ({ input, offsets }: Segment): OffsetRange.OffsetRange =>
-  offsets ?? { start: Offset.make(0), end: Offset.make(input.content.length) }
-
-const between = (input: Input, offsets: OffsetRange.OffsetRange): Segment =>
-  offsets.start === 0 && offsets.end === input.content.length ? { input } : { input, offsets }
 
 function* segments({
   input,
@@ -77,10 +71,10 @@ function* segments({
   readonly input: Input
   readonly boundaries: Iterable<number>
   readonly split: Splitter.Splitter
-}): Generator<Result.Result<Segment, SegmentationError>> {
+}): Generator<Result.Result<Segment.Segment, SegmentationError>> {
   const { length } = input.content
 
-  function* emit(from: number, to: number): Generator<Result.Result<Segment, SegmentationError>> {
+  function* emit(from: number, to: number): Generator<Result.Result<Segment.Segment, SegmentationError>> {
     for (const piece of split(from, to)) {
       if (Result.isFailure(piece)) {
         yield Result.fail(
@@ -92,7 +86,7 @@ function* segments({
         return
       }
       const [start, end] = piece.success
-      yield Result.succeed(between(input, { start: Offset.make(start), end: Offset.make(end) }))
+      yield Result.succeed(Segment.fromInput(input, { start: Offset.make(start), end: Offset.make(end) }))
     }
   }
 

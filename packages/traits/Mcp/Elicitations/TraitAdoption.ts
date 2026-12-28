@@ -30,7 +30,7 @@ export const TraitAdoptionOutcome = S.Struct({ status: TraitAdoptionStatus, inst
 
 /** A placed change with the tensions it would leave. */
 export interface AssessedChange {
-  readonly placed: Evolution.PlacedChange
+  readonly placed: Evolution.PlacedChange.PlacedChange
   readonly tensions: ReadonlyArray<Tension.Tension>
 }
 
@@ -114,7 +114,7 @@ const describe = Effect.fn("TraitAdoption.describe")(function* (
 
 const proposalKey = (index: number) => `proposal${index + 1}`
 
-const proposalTitle = ({ change, proposed }: Evolution.PlacedChange) => {
+const proposalTitle = ({ change, proposed }: Evolution.PlacedChange.PlacedChange) => {
   const { before, after } = parts(change)
   const [first] = after
   if (first === undefined) {
@@ -171,7 +171,7 @@ interface Choice {
   readonly adoption: EvolveParameters
 }
 
-const adoption = ({ change, expected }: Evolution.PlacedChange): EvolveParameters => ({
+const adoption = ({ change, expected }: Evolution.PlacedChange.PlacedChange): EvolveParameters => ({
   evolution: change,
   ...(Array.isReadonlyArrayNonEmpty(expected) && { expected })
 })

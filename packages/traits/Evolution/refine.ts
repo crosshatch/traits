@@ -9,10 +9,12 @@ import { evolve } from "./evolve.ts"
 import { RefinementError, RefinementErrorReason } from "./RefinementError.ts"
 
 const Proposals = S.Array(Trait.TraitRevision)
-const encodeGroups = JsonString.encode(S.Record(WorkspacePath, Uncertain))
+const encodeGroups = JsonString.encode(S.Record(WorkspacePath, Uncertain.Uncertain))
 const sameTraits = S.toEquivalence(Trait.TraitFiles)
 
-export const refine = Effect.fn("Evolution.refine")(function* (groups: Readonly<Record<WorkspacePath, Uncertain>>) {
+export const refine = Effect.fn("Evolution.refine")(function* (
+  groups: Readonly<Record<WorkspacePath, Uncertain.Uncertain>>
+) {
   if (Record.isEmptyRecord(groups)) {
     return 0
   }

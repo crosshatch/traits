@@ -20,6 +20,9 @@ export const SegmentScores = S.Struct({
   })
 )
 
+export const renderScores = ({ applicability, conformance }: SegmentScores) =>
+  `applicability ${applicability}${conformance === undefined ? "" : `, conformance ${conformance}`}`
+
 /** Derive both scores from the same three probabilities for live and cached decisions. */
 export const scoresFromProbabilities = (probabilities: ConformanceProbabilities) => {
   const applicable = probabilities.conforming + probabilities.violating

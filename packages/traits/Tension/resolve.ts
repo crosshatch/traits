@@ -83,8 +83,8 @@ export const resolve = Effect.fn("Tension.resolve")(function* (tensions: Readonl
     if (a === undefined || b === undefined || replaced.has(first) || replaced.has(second)) {
       return yield* unexpected
     }
-    const left = yield* Claim.make(a)
-    const right = yield* Claim.make(b)
+    const left = yield* Claim.fromTrait(a)
+    const right = yield* Claim.fromTrait(b)
     if (left.digest === right.digest) {
       return yield* unexpected
     }

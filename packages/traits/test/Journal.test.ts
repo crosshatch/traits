@@ -12,8 +12,7 @@ import {
   RecordedEvolution
 } from "../Evolution/index.ts"
 import { GitRoot } from "../Git/index.ts"
-import * as Input from "../Input/index.ts"
-import { Reason } from "../schema/index.ts"
+import { FilePin, Reason } from "../schema/index.ts"
 import * as JsonString from "../util/JsonString.ts"
 import * as TempRepo from "./TempRepo.ts"
 import * as TestDatabase from "./TestDatabase.ts"
@@ -131,8 +130,8 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Journal", (it)
       const { versions, evolutions } = lineage
       assert.strictEqual(HashMap.size(versions), 4)
       assert.strictEqual(evolutions.size, 3)
-      const start = yield* Input.pin(original)
-      const end = yield* Input.pin(combined)
+      const start = yield* FilePin.fromInput(original)
+      const end = yield* FilePin.fromInput(combined)
       const middle = [left.path, right.path]
       for (const order of [forward, lineage]) {
         assert.deepEqual(
@@ -156,14 +155,14 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Journal", (it)
       const original = document("original")
       const first = document("example", "First.")
       const second = document("example", "Second.")
-      const a = yield* Input.pin(first)
-      const b = yield* Input.pin(second)
+      const a = yield* FilePin.fromInput(first)
+      const b = yield* FilePin.fromInput(second)
       const expected = Array.sort([a.digest, b.digest], String.Order)
       for (const version of a.digest > b.digest ? [first, second] : [second, first]) {
         yield* Journal.append({ before: [original], after: [version], reason: Reason.make(version.content) })
       }
       const lineage = yield* Journal.read
-      const pin = yield* Input.pin(original)
+      const pin = yield* FilePin.fromInput(original)
       assert.deepEqual(
         Array.map(Lineage.children(lineage, pin), (child) => child.digest),
         expected
@@ -191,8 +190,8 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Journal", (it)
       const { versions, evolutions } = lineage
       assert.strictEqual(HashMap.size(versions), 2)
       assert.strictEqual(evolutions.size, 2)
-      const pin = yield* Input.pin(original)
-      const other = yield* Input.pin(renamed)
+      const pin = yield* FilePin.fromInput(original)
+      const other = yield* FilePin.fromInput(renamed)
       assert.deepEqual(Lineage.parents(lineage, pin), [other])
       assert.deepEqual(Lineage.children(lineage, pin), [other])
       assert.deepEqual(
@@ -220,8 +219,8 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Journal", (it)
       assert.strictEqual(incomplete.reason._tag, "IncompleteEntry")
       assert.include(incomplete.message, "blank line")
       const version = yield* failure(String.replace(text, "Explain.", "Different."))
-      const changed = yield* Input.pin(document("example", "Different."))
-      const file = yield* Input.pin(item)
+      const changed = yield* FilePin.fromInput(document("example", "Different."))
+      const file = yield* FilePin.fromInput(item)
       assert.deepEqual(
         version.reason,
         JournalIntegrityErrorReason.cases.TraitDigestMismatch.make({
@@ -255,8 +254,8 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Journal", (it)
       const moved = { ...original, path: "moved.trait.md" }
       yield* Journal.append({ before: [original], after: [moved], reason: Reason.make("Move.") })
       const lineage = yield* Journal.read
-      const before = yield* Input.pin(original)
-      const after = yield* Input.pin(moved)
+      const before = yield* FilePin.fromInput(original)
+      const after = yield* FilePin.fromInput(moved)
       assert.deepEqual(Lineage.children(lineage, before), [after])
       assert.deepEqual(Lineage.parents(lineage, after), [before])
       assert.deepEqual(Lineage.children(lineage, after), [])
