@@ -80,11 +80,11 @@ export const Check = Tool.make("check", {
     verbose: S.Boolean.pipe(S.optionalKey),
     files: GlobPatterns.GlobPatterns.annotateKey({
       description:
-        "Check only the selected files these workspace-relative paths or globs match. Omit to check them all."
+        "Workspace-relative paths or globs that narrow the check to the selected files they match. Every selected file is checked when omitted."
     }).pipe(S.optionalKey),
     traits: GlobPatterns.GlobPatterns.annotateKey({
       description:
-        "Check only against the trait files these workspace-relative paths or globs match. Omit to check against them all."
+        "Workspace-relative paths or globs that narrow the check to the trait files they match. Every trait is checked against when omitted."
     }).pipe(S.optionalKey)
   }),
   success: CheckReply,

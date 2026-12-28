@@ -4,12 +4,12 @@ import type { ESTree } from "vite-plus/lint/plugins"
 import { lexicalTypeParameterNames } from "./lexical_type_parameter_names.ts"
 
 type VisitorKeys = Readonly<Record<string, readonly string[]>>
-type TypeScope = ESTree.Node
+type DeclarationBlock = ESTree.Node
 
 type TypeBinding = {
   readonly alias: ESTree.TSTypeAliasDeclaration | null
   readonly name: string
-  readonly scope: TypeScope
+  readonly block: DeclarationBlock
 }
 
 type Substitution = {
@@ -33,7 +33,7 @@ function isNode(value: unknown): value is ESTree.Node {
   return Predicate.hasProperty(value, "type") && Predicate.isString(value.type)
 }
 
-function enclosingTypeScope(node: ESTree.Node): TypeScope {
+function enclosingBlock(node: ESTree.Node): DeclarationBlock {
   let current: ESTree.Node | null = node.parent
   while (current !== null) {
     if (
@@ -89,7 +89,7 @@ function collectTypeBindings({
   const declared = declaredTypeBinding(node)
   if (declared !== null) {
     const bindings = bindingsByName.get(declared.name) ?? []
-    bindings.push({ ...declared, scope: enclosingTypeScope(node) })
+    bindings.push({ ...declared, block: enclosingBlock(node) })
     bindingsByName.set(declared.name, bindings)
     if (declared.alias !== null) {
       aliases.push(declared.alias)
@@ -154,7 +154,7 @@ function nearestTypeBindings({
   let nearestDistance = Number.POSITIVE_INFINITY
   let nearest: TypeBinding[] = []
   for (const candidate of candidates) {
-    const distance = ancestorDistance(candidate.scope, use)
+    const distance = ancestorDistance(candidate.block, use)
     if (distance === null || distance > nearestDistance) {
       continue
     }
