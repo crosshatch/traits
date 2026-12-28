@@ -43,7 +43,7 @@ recorded under `inheritance` with `n` so it is not asked about again. See
 
 **Dismissal.** A record, with evidence, that a suspicion is a false positive. It
 lasts while the file, the trait's criteria and the model are unchanged. See
-[fixing findings](fixing.md).
+[settling findings](fixing.md).
 
 **Enabled trait.** A shared trait the project reviewed and accepted, recorded
 under `inheritance` with `y` and checked against while its definition is
@@ -101,7 +101,7 @@ a submodule or a package in `node_modules`. See [sharing traits](sharing.md).
 **Subject.** The kind of thing a trait governs.
 
 **Suspicion.** A finding that something in a segment may violate a trait, to be
-fixed or dismissed.
+settled: fixed or dismissed as a false positive.
 
 **Tension.** Two traits that duplicate, contradict or overlap each other. See
 [tensions](tensions.md).

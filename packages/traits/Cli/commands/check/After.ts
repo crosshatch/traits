@@ -67,7 +67,7 @@ export const run = Effect.fn("Cli.Check.after")(function* ({
     }),
     Effect.result
   )
-  // A failed extraction cannot clear a finding. Still verify edits the agent already made.
+  // A failed extraction cannot dismiss a finding. Still verify edits the agent already made.
   if (
     Result.isFailure(extraction) &&
     (mode === "review" || extraction.failure._tag === "ProviderError" || extraction.failure._tag === "SchemaError")

@@ -261,7 +261,7 @@ Read its reason in the summary, then do one of these:
 
 A run starts with no dismissals, because the ones made on a developer's machine
 live in that machine's `traits.sqlite`. Findings dismissed locally as false
-positives are therefore reported again in CI. To clear them:
+positives are therefore reported again in CI. To settle them:
 
 - Fix the suspicions that are real.
 - Run once with `review: "true"` so the reviewer dismisses false positives. The

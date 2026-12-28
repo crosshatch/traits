@@ -115,7 +115,8 @@ finding's ID once, with concrete evidence of up to 2,000 characters, and only
 for findings marked dismissible. A dismissal passes the finding's location, or
 the whole file, until the file or the trait's criteria change. It returns the
 accepted IDs and the rejected ones with a reason: `Stale`, `Duplicate`,
-`NotDismissible` or `Unreadable`. See [fixing findings](fixing.md#through-mcp).
+`NotDismissible` or `Unreadable`. See
+[settling findings](fixing.md#through-mcp).
 
 ## inspect
 

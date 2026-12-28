@@ -33,7 +33,7 @@ linked worktree of the repository open that same file. It has three roles.
 | Kept                               | So that                                                                                                         |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | Assessments and their segments     | A file and trait decided once are not decided again. See [how checks work](how-checks-work.md#saved-decisions). |
-| Dismissals                         | A finding shown to be a false positive stays passed. See [fixing findings](fixing.md).                          |
+| Dismissals                         | A finding shown to be a false positive stays passed. See [settling findings](fixing.md).                        |
 | The baseline                       | A codebase you trust is not paid for.                                                                           |
 | Comparisons between traits         | [Tensions](tensions.md) are worked out once for each pair of traits.                                            |
 | The allowance, usage and the pause | One weekly limit caps every process together. See [cost](allowance.md).                                         |

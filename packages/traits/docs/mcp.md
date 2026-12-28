@@ -14,7 +14,7 @@ the server tells the agent how to use its tools:
 1. Call [`reflect`](reflect.md) on every message, before answering.
 2. Draft what is worth keeping and [propose it](adopting.md) for your approval.
 3. Call [`check`](how-checks-work.md) after changing the project, and
-   [fix or dismiss](fixing.md) what it finds before reporting the work done.
+   [settle](fixing.md) what it finds before reporting the work done.
 
 Clients decide when to call tools, so how fully this happens depends on the
 agent following those instructions. [The MCP tools](mcp-tools.md) lists every

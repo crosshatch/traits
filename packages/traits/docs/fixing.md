@@ -1,18 +1,18 @@
 ---
-title: Fixing findings
+title: Settling findings
 description: Fix what violates a trait, and dismiss false positives.
 section: Checking
 order: 3
 ---
 
-# Fixing findings
+# Settling findings
 
-Every suspicion ends one of two ways: the code is fixed, or the finding is
+Every suspicion is settled one of two ways: the code is fixed, or the finding is
 dismissed as a false positive, with evidence. Your agent does both through MCP
 as it works. The CLI can have an agent do them after a check.
 
 A suspicion is a lead, not a verdict. The decision model writes no explanation,
-so whoever handles a finding reads the code against the trait and decides.
+so whoever settles a finding reads the code against the trait and decides.
 
 ## Through MCP
 

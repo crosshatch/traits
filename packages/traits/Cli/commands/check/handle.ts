@@ -198,7 +198,7 @@ const run = Effect.fnUntraced(
       }
       if (added > 0) {
         yield* Display.diagnostic(
-          `Refinement revealed ${Format.pluralize(added, "new suspicion")}. Run traits check --fix-violations to address ${added === 1 ? "it" : "them"}.`,
+          `Refinement revealed ${Format.pluralize(added, "new suspicion")}. Run traits check --fix-violations to settle ${added === 1 ? "it" : "them"}.`,
           true
         )
       }

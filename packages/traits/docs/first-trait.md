@@ -74,7 +74,7 @@ See [how checks work](how-checks-work.md).
 The agent reads the suspicion with the trait's guidance, edits `src/report.ts`,
 and checks again. Had the finding been a false positive, say a wrapper that
 drops an argument on purpose, it would dismiss it with that evidence instead.
-See [fixing findings](fixing.md).
+See [settling findings](fixing.md).
 
 Every decision is saved. The next check asks only about files and traits that
 changed, so you pay for each decision once.

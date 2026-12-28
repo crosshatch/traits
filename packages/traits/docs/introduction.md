@@ -40,7 +40,7 @@ Codex or Cursor, and as a CLI. Together they make a loop:
    A decision model judges each part of each file against each trait that
    applies to it. See [How a check works](how-checks-work.md).
 4. **Fix.** The agent fixes what the check found, or dismisses a finding with
-   evidence when it is a false positive. See [Fixing findings](fixing.md).
+   evidence when it is a false positive. See [Settling findings](fixing.md).
 5. **Refine.** When the model is unsure whether a trait applies, the trait's
    wording is usually the problem, and the agent can sharpen it. See
    [Sharpening traits](refining.md).
