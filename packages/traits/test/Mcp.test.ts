@@ -841,18 +841,18 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           },
           S.decodeEffect(EvolveInput)
         )
+        const reconciled = Effect.gen(function* () {
+          const [first, ...rest] = yield* proposals(changes, [tension])
+          if (first === undefined) {
+            return assert.fail("Expected a proposal")
+          }
+          const placed = yield* PlacedChange.fromEvolveInput(narrowed)
+          return yield* Mcp.TraitAdoption.propose([{ ...first, alternatives: [{ placed, tensions: [] }] }, ...rest])
+        })
         const reconciling = (
           elicit: McpSchema.McpReverseClient["elicit"],
           selection?: { readonly elicitation: "client" }
-        ) =>
-          Effect.gen(function* () {
-            const [first, ...rest] = yield* proposals(changes, [tension])
-            if (first === undefined) {
-              return assert.fail("Expected a proposal")
-            }
-            const placed = yield* PlacedChange.fromEvolveInput(narrowed)
-            return yield* Mcp.TraitAdoption.propose([{ ...first, alternatives: [{ placed, tensions: [] }] }, ...rest])
-          }).pipe(Effect.provide([formClient(elicit), TempRepo.layer(root, selection)]))
+        ) => Effect.provide(reconciled, [formClient(elicit), TempRepo.layer(root, selection)])
         const review = yield* reconciling(() => Effect.die("Unexpected native prompt"), { elicitation: "client" })
         if (review.status._tag !== "Review") {
           return assert.fail("Expected a review")
@@ -1435,7 +1435,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       yield* TempRepo.write({
         root,
         file: "traits.json",
-        content: '{"models":{"decision":"openai/gpt"},"exclude":["traits/hidden.md"]}'
+        content: '{"models":{"decision":"openai/gpt"},"disable":["traits/hidden.md"]}'
       })
       const file = path.join(root, "traits/example.md")
       const original = yield* fs.readFileString(file)
@@ -1638,13 +1638,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     })
   )
 
-  it.effect("rejects symlink parents and rolls back new excluded collections", () =>
+  it.effect("rejects symlink parents and rolls back new disabled collections", () =>
     Effect.gen(function* () {
       const { fs, path, root, client } = yield* setup()
       yield* TempRepo.write({
         root,
         file: "traits.json",
-        content: '{"models":{"decision":"openai/gpt"},"exclude":["ignored.traits","traits/ignored"]}'
+        content: '{"models":{"decision":"openai/gpt"},"disable":["ignored.traits","traits/ignored"]}'
       })
       const outside = yield* fs.makeTempDirectoryScoped()
       yield* fs.symlink(outside, path.join(root, "linked"))

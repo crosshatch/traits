@@ -132,11 +132,11 @@ pushed. It calls neither the model nor the network. See
 
 ## traits list
 
-Shows selected traits or files as a tree.
+Shows trait files or check targets as a tree.
 
 ```sh
-traits list traits   # the trait definitions, as a file tree
-traits list files    # the files selected for checking
+traits list traits   # the trait files that apply, then those disable turns off
+traits list files    # the files that are checked
 ```
 
 ## traits baseline

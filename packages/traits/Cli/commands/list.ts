@@ -1,4 +1,4 @@
-import { Effect } from "effect"
+import { Array, Effect } from "effect"
 import { Argument, Command } from "effect/cli"
 
 import * as Input from "../../Input/index.ts"
@@ -9,19 +9,27 @@ import * as FileTree from "../FileTree.ts"
 
 export const list = Command.make("list", {
   kind: Argument.ChoiceWithValue("kind", [
-    ["traits", { title: "Traits", select: Trait.discover }],
-    ["files", { title: "Files", select: Input.select }]
+    [
+      "traits",
+      Effect.map(Trait.partitioned, ({ enabled, disabled }) => [
+        FileTree.renderSection("Traits", enabled),
+        ...(Array.isReadonlyArrayNonEmpty(disabled) ? [FileTree.renderSection("Disabled traits", disabled)] : [])
+      ])
+    ],
+    ["files", Effect.map(Input.select, (files) => [FileTree.renderSection("Files", files)])]
   ]).pipe(
     Argument.withDescription(
-      "What to show: traits for the selected trait definitions, files for the files selected for checking."
+      "What to show: traits for the trait files that apply, followed by those that disable turns off, or files for the files that are checked."
     )
   )
 }).pipe(
-  Command.withDescription("Show selected traits or files as a tree."),
+  Command.withDescription(
+    "Show as a tree the trait files that apply and those that disable turns off, or the files that are checked."
+  ),
   Command.withHandler(
-    Effect.fn("Cli.List")(function* ({ kind: { title, select } }) {
-      const paths = yield* select
-      yield* Display.log(FileTree.renderSection(title, paths))
+    Effect.fn("Cli.List")(function* ({ kind }) {
+      const sections = yield* kind
+      yield* Display.log(Array.join(sections, "\n\n"))
     })
   ),
   Command.provide(Preflight.configuration)

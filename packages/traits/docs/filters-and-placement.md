@@ -19,7 +19,7 @@ narrows them in three steps.
 
 1. `include` in [traits.json](configuration.md) narrows the project's check
    targets, and `exclude` removes files and directories. `exclude` wins over
-   everything else.
+   `include`. Neither changes which traits apply.
 2. A trait's `path` globs, relative to the repository root, narrow the files it
    is checked against. Without `path`, it applies to every check target.
 3. A trait's `content` regular expressions skip files whose text matches none of
@@ -43,7 +43,8 @@ trait from being asked about files it can never apply to. The `subject` still
 decides, excerpt by excerpt, whether the trait applies within a matching file.
 
 `traits list files` shows the check targets, and `traits list traits` the trait
-files Traits found. Neither needs credentials or a database.
+files that apply, followed by those `disable` turns off. Neither needs
+credentials or a database.
 
 ## Where trait files live
 
@@ -58,11 +59,27 @@ Discovery looks among the files Git tracks or would track, so ignored files and
 submodules are left out. A trait file in one of those places, such as a
 collection in a shared submodule, is checked against once it is enabled with
 `traits inheritance`, without becoming a check target; see
-[sharing traits](sharing.md). `include` does not affect discovery. To keep a
-Markdown file in a collection that is not a trait, add it to `exclude`.
+[sharing traits](sharing.md). Neither `include` nor `exclude` affects discovery.
 
 Trait files are themselves checked like any other file, which is what lets
 [metatraits](metatraits.md) govern them.
+
+## Turning a trait off
+
+`disable` in [traits.json](configuration.md) lists globs over trait files, and
+directories of them, that are not applied.
+
+```json
+{
+  "disable": ["project.traits/experimental-*.md", "std.traits/some-trait.md"]
+}
+```
+
+It works the same on the project's own traits and on shared ones, where it wins
+over `inheritance`. Use it too for a Markdown file in a collection that is not a
+trait. A disabled file is still a check target unless `exclude` covers it, so
+[metatraits](metatraits.md) keep judging a trait that is switched off. A pattern
+that matches no trait file is reported as a warning.
 
 ## Choosing a collection
 

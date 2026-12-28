@@ -93,8 +93,8 @@ directly inside a directory whose name ends in `traits`, and files named
 
 Enabling adds traits and nothing else. The files beside them are never checked,
 so a package's source is not judged against your traits, and shared trait files
-are not judged by your [metatraits](metatraits.md). `exclude` wins over
-`inheritance`.
+are not judged by your [metatraits](metatraits.md). `disable` in `traits.json`
+wins over `inheritance`.
 
 ### The states of a shared trait
 

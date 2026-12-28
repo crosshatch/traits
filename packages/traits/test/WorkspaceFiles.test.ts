@@ -50,6 +50,18 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Workspac
         files: ["docs/b.md", "src/y.trait.md", "traits/x.md"],
         traitFiles: ["src/y.trait.md", "traits/x.md"]
       })
+
+      const excluded = yield* list(root, { exclude: ["traits"] })
+      assert.deepEqual(excluded, {
+        files: [".gitignore", "a.ts", "docs/b.md", "docs/skip/c.md", "src/y.trait.md"],
+        traitFiles: ["src/y.trait.md", "traits/x.md"]
+      })
+
+      const disabled = yield* list(root, { disable: ["traits", "src/*.trait.md"] })
+      assert.deepEqual(disabled, {
+        files: [".gitignore", "a.ts", "docs/b.md", "docs/skip/c.md", "src/y.trait.md", "traits/x.md"],
+        traitFiles: []
+      })
     })
   )
 

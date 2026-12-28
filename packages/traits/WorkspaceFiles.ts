@@ -5,7 +5,7 @@ import { GlobPatterns, type WorkspacePath } from "./schema/index.ts"
 import { CurrentTraitsConfig } from "./TraitsConfig/index.ts"
 import * as PathUtil from "./util/PathUtil.ts"
 
-/** The sorted paths that pass the filter, among those Git lists. Leaves out .env files, Git internals and excluded paths, and links that lead anywhere but to another such path. */
+/** The sorted paths that pass the filter, among those Git lists. Leaves out .env files and Git internals, and links that lead anywhere but to another file Git lists that is neither of those nor excluded. */
 export const select = Effect.fn("WorkspaceFiles.select")(function* (filter: (file: WorkspacePath) => boolean) {
   const { exclude } = yield* CurrentTraitsConfig
   const { root } = yield* GitRoot
@@ -13,8 +13,7 @@ export const select = Effect.fn("WorkspaceFiles.select")(function* (filter: (fil
   const path = yield* Path.Path
   const listed = yield* GitFiles.list
   const excluded = GlobPatterns.covering(exclude)
-  const eligible = (file: WorkspacePath) =>
-    path.basename(file) !== ".env" && !GitFiles.isInternal(file) && !excluded(file)
+  const eligible = (file: WorkspacePath) => path.basename(file) !== ".env" && !GitFiles.isInternal(file)
   const visible = new Set(listed)
   const candidates = Array.sort(
     Array.filter(visible, (file) => filter(file) && eligible(file)),
@@ -39,7 +38,7 @@ export const select = Effect.fn("WorkspaceFiles.select")(function* (filter: (fil
         return false
       }
       const canonical = pipe(relative, PathUtil.slashed(path))
-      return eligible(canonical) && visible.has(canonical)
+      return eligible(canonical) && !excluded(canonical) && visible.has(canonical)
     }),
     { concurrency: 16 }
   )

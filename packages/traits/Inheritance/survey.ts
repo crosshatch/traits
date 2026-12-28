@@ -10,18 +10,18 @@ import type { InheritanceStatus } from "./InheritanceStatus.ts"
 
 /**
  * Whether a path is that of a trait file from outside the project's own files: one Git does not list for the project,
- * outside Git's internals, that exclude does not cover.
+ * outside Git's internals, that disable does not cover.
  */
 export const isOutside =
   ({
     listed,
-    excluded
+    disabled
   }: {
     readonly listed: ReadonlySet<WorkspacePath>
-    readonly excluded: (file: WorkspacePath) => boolean
+    readonly disabled: (file: WorkspacePath) => boolean
   }) =>
   (file: WorkspacePath) =>
-    Trait.TraitLocation.isFile(file) && !GitFiles.isInternal(file) && !listed.has(file) && !excluded(file)
+    Trait.TraitLocation.isFile(file) && !GitFiles.isInternal(file) && !listed.has(file) && !disabled(file)
 
 /**
  * Where every trait file from outside the project's own files stands. It looks in the places the files with rulings
@@ -36,7 +36,7 @@ export const isOutside =
 export const survey = Effect.fn("Inheritance.survey")(function* (directory?: WorkspaceDirectory) {
   const {
     inheritance: { enabled, disabled },
-    exclude
+    disable
   } = yield* CurrentTraitsConfig
   const { root } = yield* GitRoot
   const fs = yield* FileSystem.FileSystem
@@ -52,7 +52,7 @@ export const survey = Effect.fn("Inheritance.survey")(function* (directory?: Wor
       Option.getOrElse(() => ".")
     )
   const listed = new Set(tracked)
-  const outside = isOutside({ listed, excluded: GlobPatterns.covering(exclude) })
+  const outside = isOutside({ listed, disabled: GlobPatterns.covering(disable) })
   const recorded = [...Record.keys(enabled), ...Record.keys(disabled)]
   const obsolete = Array.filter(
     recorded,

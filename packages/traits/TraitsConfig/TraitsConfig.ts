@@ -43,10 +43,18 @@ export const TraitsConfig = S.Struct({
     .pipe(S.optionalKey),
   /** The traits enabled or disabled from places Git does not list for the project, such as submodules and ignored directories, grouped by workspace-relative directory and named without .md. Managed with traits inheritance. */
   inheritance: InheritanceConfig.pipe(S.withDecodingDefaultKey(Effect.succeed({}))),
-  /** Project-relative globs for files and directories to skip. These win over include and inheritance. */
+  /** Project-relative globs for files and directories that are never checked. These win over include. They say nothing about which traits apply. */
   exclude: S.Array(GlobPatterns.GlobPattern)
     .annotateKey({
-      description: "Project-relative globs for files and directories to skip. These win over include and inheritance."
+      description:
+        "Project-relative globs for files and directories that are never checked. These win over include. They say nothing about which traits apply."
+    })
+    .pipe(S.withDecodingDefaultKey(Effect.succeed([]))),
+  /** Project-relative globs for trait files and directories of them that are not applied, such as project.traits/experimental or std.traits/some-trait.md. These win over inheritance. A disabled trait file is still checked as a file unless exclude covers it. */
+  disable: S.Array(GlobPatterns.GlobPattern)
+    .annotateKey({
+      description:
+        "Project-relative globs for trait files and directories of them that are not applied, such as project.traits/experimental or std.traits/some-trait.md. These win over inheritance. A disabled trait file is still checked as a file unless exclude covers it."
     })
     .pipe(S.withDecodingDefaultKey(Effect.succeed([])))
 }).annotate({ description: "Project configuration for Traits, stored in traits.json." })

@@ -133,15 +133,14 @@ export const read = Effect.fn("Trait.read")(
   (effect, file) => Effect.mapError(effect, (cause) => TraitResolutionError.make({ path: file, cause }))
 )
 
-/** The sorted paths of the trait files: those Git lists, and those from elsewhere that inheritance enables and that still hold the definition that was enabled, apart from the excluded ones. */
-export const discover = Effect.gen(function* () {
-  const { inheritance, exclude } = yield* CurrentTraitsConfig
+/** The sorted paths of every trait file, whether or not disable covers it: those Git lists, and those from elsewhere that inheritance enables and that still hold the definition that was enabled. */
+export const located = Effect.gen(function* () {
+  const { inheritance } = yield* CurrentTraitsConfig
   const local = yield* WorkspaceFiles.select(TraitLocation.isFile)
-  const excluded = GlobPatterns.covering(exclude)
   const inherited = yield* Effect.filter(
     Array.filter(
       Record.toEntries(inheritance.enabled),
-      ([file]) => TraitLocation.isFile(file) && !excluded(file) && !Array.contains(local, file)
+      ([file]) => TraitLocation.isFile(file) && !Array.contains(local, file)
     ),
     ([file, accepted]) =>
       read(file).pipe(
@@ -152,7 +151,18 @@ export const discover = Effect.gen(function* () {
     { concurrency: 16 }
   )
   return Array.sort([...local, ...Array.map(inherited, ([file]) => file)], String.Order)
-}).pipe(Effect.withSpan("Trait.discover"))
+}).pipe(Effect.withSpan("Trait.located"))
+
+/** The trait files split into those that apply and those that disable covers, each sorted by path. */
+export const partitioned = Effect.gen(function* () {
+  const { disable } = yield* CurrentTraitsConfig
+  const files = yield* located
+  const covered = GlobPatterns.covering(disable)
+  return { enabled: Array.filter(files, (file) => !covered(file)), disabled: Array.filter(files, covered) }
+}).pipe(Effect.withSpan("Trait.partitioned"))
+
+/** The sorted paths of the trait files that apply: those located that disable does not cover. */
+export const discover = Effect.map(partitioned, ({ enabled }) => enabled).pipe(Effect.withSpan("Trait.discover"))
 
 /** Every trait definition of the project: Markdown directly inside *traits directories, or named *.trait.md anywhere, among the files Git lists and those inheritance enables. Fails on the first one that cannot be resolved. */
 export const traits = discover.pipe(Effect.flatMap(Effect.forEach(read, { concurrency: 16 })))

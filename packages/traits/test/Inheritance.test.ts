@@ -250,10 +250,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Inherita
     })
   )
 
-  it.effect("finds submodule traits, leaves out excluded ones and ignores the project's own", () =>
+  it.effect("finds submodule traits, leaves out disabled ones and ignores the project's own", () =>
     Effect.gen(function* () {
       const root = yield* TempRepo.make({
-        "traits.json": `{ "models": { "decision": "openai/gpt" }, "exclude": ["vendor/traits/skipped.md"] }`,
+        "traits.json": `{ "models": { "decision": "openai/gpt" }, "disable": ["vendor/traits/skipped.md"] }`,
         "traits/local.md": definition("local"),
         "vendor/traits/shared.md": definition("shared"),
         "vendor/traits/skipped.md": definition("skipped"),

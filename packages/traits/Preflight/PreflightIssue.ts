@@ -26,6 +26,8 @@ export const PreflightIssue = S.TaggedUnion({
   DatabaseNotIgnored: {},
   /** A trait file does not parse as a trait. */
   TraitInvalid: { cause: TraitResolutionError },
+  /** Patterns of disable in the configuration cover no trait file. */
+  DisableUnmatched: { patterns: S.NonEmptyArray(S.String) },
   /** No agent is configured, and the use needs one. */
   AgentUnconfigured: { use: Need },
   /** The configured agent's command was not found. Without a use, nothing requested needs the agent yet. */
@@ -47,6 +49,8 @@ export const describe: (issue: PreflightIssue) => string = PreflightIssue.match(
   DatabaseNotIgnored: () =>
     "Add /traits.sqlite and /traits.sqlite-* to the root .gitignore and ensure the database files are untracked.",
   TraitInvalid: ({ cause }) => `The trait at ${cause.path} is invalid: ${CauseUtil.rootMessage(cause.cause)}`,
+  DisableUnmatched: ({ patterns }) =>
+    `No trait file matches ${Array.join(patterns, ", ")} in disable of traits.json, so a trait meant to be off may be on. Correct the patterns or remove them. Run traits list traits to see the trait files.`,
   AgentUnconfigured: ({ use }) =>
     `${use.label} needs an agent with ${use.permission} access, and none is configured. Set agent in traits.json.`,
   AgentNotExecutable: ({ command, use }) =>

@@ -24,8 +24,10 @@ export class InputResolutionError extends S.TaggedError<InputResolutionError, { 
 
 /** The sorted paths of the files to check: those Git lists, narrowed by include and exclude. */
 export const select = Effect.gen(function* () {
-  const { include } = yield* CurrentTraitsConfig
-  return yield* WorkspaceFiles.select(include === undefined ? Function.constTrue : GlobPatterns.covering(include))
+  const { include, exclude } = yield* CurrentTraitsConfig
+  const included = include === undefined ? Function.constTrue : GlobPatterns.covering(include)
+  const excluded = GlobPatterns.covering(exclude)
+  return yield* WorkspaceFiles.select((file) => included(file) && !excluded(file))
 }).pipe(Effect.withSpan("Input.select"))
 
 /** One of the files to check, with what it holds on disk. */

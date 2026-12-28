@@ -25,7 +25,7 @@ export const prepare = Effect.gen(function* () {
         ? Layer.merge(Layer.succeed(CurrentTraitsConfig, config), Layer.succeedContext(credentials.success))
         : undefined,
       issues: [...issues, ...files.issues, ...agents.issues],
-      warnings: agents.warnings
+      warnings: [...files.warnings, ...agents.warnings]
     }
   }).pipe(
     Effect.provide(configuration),

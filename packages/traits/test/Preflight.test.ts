@@ -123,6 +123,24 @@ layer(
     })
   )
 
+  it.effect("warns about disable patterns that cover no trait file", () =>
+    Effect.gen(function* () {
+      const root = yield* TempRepo.make({
+        "traits.json": '{"models":{"decision":"openai/gpt"},"disable":["traits/off.md","traits/missing.md"]}',
+        ".gitignore": "/traits.sqlite\n/traits.sqlite-*\n",
+        "traits/off.md": "Not a trait."
+      })
+      const { issues, warnings } = yield* Preflight.check.pipe(
+        Effect.provideService(GitRoot, { root, main: undefined }),
+        Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ OPENAI_API_KEY: "key" })))
+      )
+      assert.isEmpty(issues)
+      assert.deepEqual(warnings, [
+        Preflight.PreflightIssue.cases.DisableUnmatched.make({ patterns: ["traits/missing.md"] })
+      ])
+    })
+  )
+
   it.effect("reports storage that cannot be opened alongside missing configuration", () =>
     Effect.gen(function* () {
       const root = yield* TempRepo.make({ "traits.sqlite": "broken" })

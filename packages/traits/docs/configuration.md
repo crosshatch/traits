@@ -21,17 +21,18 @@ validation and completion in your editor.
 }
 ```
 
-| Setting           | Default        | Meaning                                                                                                                                                |
-| ----------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `$schema`         | none           | The JSON Schema editors validate the file against, such as `./node_modules/traits/traits.schema.json`.                                                 |
-| `models.decision` | required       | The model that matches subjects and assesses assertions, written as `provider/model`.                                                                  |
-| `agent`           | none           | The agent preset or custom command for preludes, confirmation, trait drafting and fixes.                                                               |
-| `elicitation`     | `"auto"`       | How explicit answers are collected. `auto` uses MCP forms when supported; `client` always asks through the agent.                                      |
-| `threshold`       | `[0.45, 0.55]` | The cutoffs for applicability and conformance. Scores from the lower cutoff up to but excluding the upper are uncertain. Equal cutoffs disable this.   |
-| `concurrency`     | `8`            | How many files are checked at once.                                                                                                                    |
-| `include`         | all Git files  | Globs that narrow which files are checked, such as `packages/core/**`. Trait discovery ignores it.                                                     |
-| `inheritance`     | none           | The traits enabled or disabled from submodules and ignored directories, each with a digest. `traits inheritance` writes it. See [sharing](sharing.md). |
-| `exclude`         | `[]`           | Globs for files and directories to skip. They win over `include` and `inheritance`.                                                                    |
+| Setting           | Default        | Meaning                                                                                                                                                                     |
+| ----------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `$schema`         | none           | The JSON Schema editors validate the file against, such as `./node_modules/traits/traits.schema.json`.                                                                      |
+| `models.decision` | required       | The model that matches subjects and assesses assertions, written as `provider/model`.                                                                                       |
+| `agent`           | none           | The agent preset or custom command for preludes, confirmation, trait drafting and fixes.                                                                                    |
+| `elicitation`     | `"auto"`       | How explicit answers are collected. `auto` uses MCP forms when supported; `client` always asks through the agent.                                                           |
+| `threshold`       | `[0.45, 0.55]` | The cutoffs for applicability and conformance. Scores from the lower cutoff up to but excluding the upper are uncertain. Equal cutoffs disable this.                        |
+| `concurrency`     | `8`            | How many files are checked at once.                                                                                                                                         |
+| `include`         | all Git files  | Globs that narrow which files are checked, such as `packages/core/**`. Trait discovery ignores it.                                                                          |
+| `inheritance`     | none           | The traits enabled or disabled from submodules and ignored directories, each with a digest. `traits inheritance` writes it. See [sharing](sharing.md).                      |
+| `exclude`         | `[]`           | Globs for files and directories that are never checked. They win over `include` and say nothing about which traits apply.                                                   |
+| `disable`         | `[]`           | Globs for trait files, and directories of them, that are not applied. They win over `inheritance`. See [turning a trait off](filters-and-placement.md#turning-a-trait-off). |
 
 By default Traits checks the files Git tracks or would track, outside
 submodules. Globs are relative to the repository root.
