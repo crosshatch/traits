@@ -9,6 +9,7 @@ import { noEagerAcquire } from "./no_eager_acquire.ts"
 import { noEffectDoNotation } from "./no_effect_do_notation.ts"
 import { noEffectIgnoreThenAs } from "./no_effect_ignore_then_as.ts"
 import { noEffectRun } from "./no_effect_run.ts"
+import { noErrorNameField } from "./no_error_name_field.ts"
 import { noForbiddenTermInSymbolNames } from "./no_forbidden_term_in_symbol_names.ts"
 import { noGetOrThrow } from "./no_get_or_throw.ts"
 import { noGlobalData } from "./no_global_data.ts"
@@ -97,6 +98,7 @@ export default definePlugin({
     "no-effect-do-notation": noEffectDoNotation,
     "no-effect-ignore-then-as": noEffectIgnoreThenAs,
     "no-effect-run": noEffectRun,
+    "no-error-name-field": noErrorNameField,
     "no-forbidden-term-in-symbol-names": noForbiddenTermInSymbolNames,
     "no-get-or-throw": noGetOrThrow,
     "no-global-data": noGlobalData,
