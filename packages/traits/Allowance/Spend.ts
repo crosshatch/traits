@@ -9,7 +9,7 @@ const V = VariantSchema.make({ variants: ["spend", "stored"], defaultVariant: "s
 
 const Definition = V.Struct({
   /** Requests answered by the model, excluding rejected requests. */
-  requests: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.withConstructorDefault(Effect.succeed(0))),
+  requests: S.Natural.pipe(S.withConstructorDefault(Effect.succeed(0))),
   /** Input and output tokens the providers reported for those requests. */
   tokens: TokenCounts.TokenCounts.pipe(S.withConstructorDefault(Effect.succeed({}))),
   /** US dollars for requests whose provider reported a cost. */
@@ -18,7 +18,7 @@ const Definition = V.Struct({
     stored: Money.UsdFromNanodollars
   }),
   /** Requests for which the provider omitted the price. */
-  unpricedRequests: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.withConstructorDefault(Effect.succeed(0)))
+  unpricedRequests: S.Natural.pipe(S.withConstructorDefault(Effect.succeed(0)))
 })
 
 /** What a set of model requests consumed. */

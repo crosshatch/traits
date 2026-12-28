@@ -64,6 +64,7 @@ import { noUnsafeDictionaryType } from "./no_unsafe_dictionary_type.ts"
 import { noWidenThenAssert } from "./no_widen_then_assert.ts"
 import { pipeSchemaFieldModifiers } from "./pipe_schema_field_modifiers.ts"
 import { preferBetweenLength } from "./prefer_between_length.ts"
+import { preferDedicatedSchemas } from "./prefer_dedicated_schemas.ts"
 import { preferDurationConstructors } from "./prefer_duration_constructors.ts"
 import { preferEffectMatch } from "./prefer_effect_match.ts"
 import { preferExtractTag } from "./prefer_extract_tag.ts"
@@ -151,6 +152,7 @@ export default definePlugin({
     "no-widen-then-assert": noWidenThenAssert,
     "pipe-schema-field-modifiers": pipeSchemaFieldModifiers,
     "prefer-between-length": preferBetweenLength,
+    "prefer-dedicated-schemas": preferDedicatedSchemas,
     "prefer-duration-constructors": preferDurationConstructors,
     "prefer-effect-match": preferEffectMatch,
     "prefer-extract-tag": preferExtractTag,

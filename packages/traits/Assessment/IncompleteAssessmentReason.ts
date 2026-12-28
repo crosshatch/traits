@@ -12,7 +12,7 @@ export const IncompleteAssessmentReason = S.TaggedUnion({
   ModelTimeout: {},
   InvalidModelResponse: {},
   PreludeFailed: { reason: PreludeFailureReason.PreludeFailureReason },
-  RateLimitError: { retryAfterSeconds: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.optionalKey) },
+  RateLimitError: { retryAfterSeconds: S.Natural.pipe(S.optionalKey) },
   NetworkError: {},
   InternalProviderError: {},
   InvalidRequestError: {},
