@@ -41,12 +41,15 @@ Effect.gen(function* () {
     const stats = /peak=(?<peak>\d+) loaded=(?<loaded>.*)/u.exec(result.stderr)
     assert.ok(stats?.groups)
     assert.doesNotMatch(stats.groups.loaded!, /cloudflare|openrouter/u)
-    if (requests === 0) assert.doesNotMatch(stats.groups.loaded!, /gpt-tokenizer|oxc-parser|openai/u)
-    else {
+    if (requests === 0) {
+      assert.doesNotMatch(stats.groups.loaded!, /gpt-tokenizer|oxc-parser|openai/u)
+    } else {
       assert.match(stats.groups.loaded!, /gpt-tokenizer/u)
       assert.match(stats.groups.loaded!, /oxc-parser/u)
     }
-    if (args !== check) assert.equal(stats.groups.loaded, "")
+    if (args !== check) {
+      assert.equal(stats.groups.loaded, "")
+    }
     return { elapsed, peakMiB: Math.round(Number(stats.groups.peak) / 1024) }
   }
 

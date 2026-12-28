@@ -45,7 +45,9 @@ export const layer = toolkit.toLayer({
     const proposals = yield* Effect.forEach(
       changes,
       Effect.fnUntraced(function* (proposal) {
-        if (!("alternatives" in proposal)) return { original: yield* assess(proposal) } satisfies TraitAdoption.Proposal
+        if (!("alternatives" in proposal)) {
+          return { original: yield* assess(proposal) } satisfies TraitAdoption.Proposal
+        }
         return {
           original: yield* assess(proposal.change),
           alternatives: yield* Effect.forEach(proposal.alternatives, assess, { concurrency: 1 })
@@ -58,14 +60,19 @@ export const layer = toolkit.toLayer({
     for (const { original, alternatives = [] } of proposals) {
       const paths = new Set<string>()
       for (const { placed } of [original, ...alternatives]) {
-        for (const path of placed.change.before ?? []) paths.add(path)
-        for (const { pin } of placed.proposed) paths.add(pin.path)
+        for (const path of placed.change.before ?? []) {
+          paths.add(path)
+        }
+        for (const { pin } of placed.proposed) {
+          paths.add(pin.path)
+        }
       }
       for (const path of paths) {
-        if (claimed.has(path))
+        if (claimed.has(path)) {
           return yield* Evolution.EvolutionError.make({
             reason: Evolution.EvolutionErrorReason.cases.OverlappingProposals.make({ path })
           })
+        }
         claimed.add(path)
       }
     }

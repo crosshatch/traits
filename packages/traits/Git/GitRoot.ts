@@ -65,7 +65,9 @@ export const layer = Effect.gen(function* () {
   if (!String.startsWith(first, "worktree ") || !path.isAbsolute(main)) {
     return yield* InvalidWorktreeListError.make({ root })
   }
-  if (second === "bare") return { root, main: undefined }
+  if (second === "bare") {
+    return { root, main: undefined }
+  }
   if (
     second === undefined ||
     !String.startsWith(second, "HEAD ") ||

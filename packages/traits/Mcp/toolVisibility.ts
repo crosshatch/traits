@@ -28,7 +28,9 @@ export const toolVisibility = <Tools extends Record<string, Tool.Any>, State>({
       const refresh = lock.withPermit(
         Effect.gen(function* () {
           const current = yield* visible
-          if (same(previous, current)) return
+          if (same(previous, current)) {
+            return
+          }
           previous = current
           yield* server.notifications["notifications/tools/list_changed"]({})
         })

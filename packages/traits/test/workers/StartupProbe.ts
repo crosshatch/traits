@@ -10,17 +10,23 @@ registerHooks({
     const dependency =
       /\/node_modules\/(?<name>gpt-tokenizer|oxc-parser|@effect\/ai-(?:openai|cloudflare|openrouter))\//u.exec(url)
         ?.groups?.name
-    if (dependency !== undefined) loaded.add(dependency)
+    if (dependency !== undefined) {
+      loaded.add(dependency)
+    }
     return next(url, context)
   }
 })
 globalThis.fetch = (request) => {
   const { hostname } = new URL(Predicate.hasProperty(request, "url") ? request.url : request)
-  if (hostname === "registry.npmjs.org") loaded.add("registry")
+  if (hostname === "registry.npmjs.org") {
+    loaded.add("registry")
+  }
   return OfflineProvider.fetch(request)
 }
 process.on("exit", () => {
   let names = ""
-  for (const name of loaded) names += `${name},`
+  for (const name of loaded) {
+    names += `${name},`
+  }
   process.stderr.write(`peak=${process.resourceUsage().maxRSS} loaded=${names}\n`)
 })

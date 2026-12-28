@@ -326,7 +326,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
               assert.strictEqual(permission, "read")
               assert.include(prompt, "a.ts")
               prompts.push(prompt)
-              if (String.includes(prompt, "Fails.")) return failure
+              if (String.includes(prompt, "Fails.")) {
+                return failure
+              }
               assert.include(prompt, "Find callers.")
               return Effect.succeed(`Evidence ${++generation}`)
             })
@@ -337,13 +339,17 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
               DecisionModel.DecisionModel,
               DecisionModel.make({
                 decide: ({ decisions }) => {
-                  if (decisions.c0 !== undefined) return distinct(decisions)
+                  if (decisions.c0 !== undefined) {
+                    return distinct(decisions)
+                  }
                   requests++
                   assert.strictEqual(Record.size(decisions), (requests % 2 === 1 ? 4 : 1) * (generation === 1 ? 2 : 1))
                   assert.deepInclude(decisions.s0_t0?.instructions, { enrichment: `Evidence ${generation}` })
                   // oxlint-disable-next-line effecttsgo/global-json -- A synchronous assertion over decoded test data.
                   assert.notInclude(JSON.stringify(decisions), "Find callers.")
-                  if (decisions.s0_t1 !== undefined) assert.notProperty(decisions.s0_t1.instructions, "enrichment")
+                  if (decisions.s0_t1 !== undefined) {
+                    assert.notProperty(decisions.s0_t1.instructions, "enrichment")
+                  }
                   return Effect.succeed({
                     answers: Record.map(decisions, () => ({
                       _tag: "Classify" as const,
@@ -406,10 +412,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
             start: (checks) => {
               assert.strictEqual(total, round === 1 ? 15 : 10)
               packs.push(checks.length)
-              for (const check of checks) active.add(check)
+              for (const check of checks) {
+                active.add(check)
+              }
             },
             finish: (checks) => {
-              for (const check of checks) assert.isTrue(active.delete(check))
+              for (const check of checks) {
+                assert.isTrue(active.delete(check))
+              }
               done += checks.length
             },
             skip: (count) => {
@@ -1296,7 +1306,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const awaitSaved = Effect.fnUntraced(function* (count: number) {
         while (true) {
           const rows = yield* saved
-          if (Array.reduce(rows, 0, (total, { assessment }) => total + assessment.segments.length) >= count) return
+          if (Array.reduce(rows, 0, (total, { assessment }) => total + assessment.segments.length) >= count) {
+            return
+          }
           yield* Effect.yieldNow
         }
       }, Effect.orDie)
@@ -1376,7 +1388,9 @@ describe("segment results", () => {
             probabilities: { conforming, violating, "not-applicable": absent }
           })
         )
-        if (Result.isFailure(result)) return assert.fail("Expected valid rounded probabilities")
+        if (Result.isFailure(result)) {
+          return assert.fail("Expected valid rounded probabilities")
+        }
         const { scores } = result.success
         assert.strictEqual(scores.applicability, applicability)
         assert.strictEqual<number | undefined>(scores.conformance, conformance)
@@ -1408,7 +1422,9 @@ describe("segment results", () => {
         )
       const suspected = yield* read({ conforming: 0.1, violating: 0.9, inapplicable: 0 })
       const boundary = yield* read({ conforming: 0.06, violating: 0.54, inapplicable: 0.4 })
-      if (Result.isFailure(boundary)) return assert.fail("Expected valid probabilities")
+      if (Result.isFailure(boundary)) {
+        return assert.fail("Expected valid probabilities")
+      }
       const cutoff = yield* pipe([0.1, 0.5], S.decodeEffect(Threshold.Threshold))
       assert.deepEqual(
         Assessment.verdict(cutoff, boundary.success),
@@ -1416,11 +1432,12 @@ describe("segment results", () => {
       )
       const lower = yield* read({ conforming: 0.05, violating: 0.4, inapplicable: 0.55 })
       assert.isTrue(Result.isSuccess(lower))
-      if (Result.isSuccess(lower))
+      if (Result.isSuccess(lower)) {
         assert.deepEqual(
           Assessment.verdict(Threshold.standard, lower.success),
           Assessment.Verdict.cases.Uncertain.make({ reason: "applicability" })
         )
+      }
       const below = yield* read({ conforming: 0.025, violating: 0.225, inapplicable: 0.75 })
       assert.deepEqual<unknown>(
         below,

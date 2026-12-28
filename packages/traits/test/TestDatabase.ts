@@ -93,12 +93,16 @@ export const seed = Effect.fn("TestDatabase.seed")(function* (rows: ReadonlyArra
       .values(by)
       .onConflictDoUpdate({ target: [T.models.provider, T.models.model], set: by })
       .returning()
-    if (of === undefined) continue
+    if (of === undefined) {
+      continue
+    }
     const [saved] = yield* db
       .insert(T.assessments)
       .values({ complete: true, ...row, model: of.id })
       .returning()
-    if (saved === undefined || Array.isReadonlyArrayEmpty(segments)) continue
+    if (saved === undefined || Array.isReadonlyArrayEmpty(segments)) {
+      continue
+    }
     const rows = Array.map(segments, SegmentRow.fromAssessment)
     yield* db.insert(T.segments).values(Array.map(rows, (row) => ({ assessment: saved.id, ...row })))
   }

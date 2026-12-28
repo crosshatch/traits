@@ -17,41 +17,59 @@ export const ensure = Effect.fnUntraced(function* (
 ) {
   const current = yield* Allowance.AllowanceStore.status
   if (flag !== undefined || current.limit !== undefined) {
-    if (unpriced !== undefined) yield* Allowance.AllowanceStore.configure({ expected: current, unpriced, limit: flag })
-    else if (flag !== undefined) yield* Allowance.AllowanceStore.set(current.limit, flag)
-    if ((flag ?? current.limit) === Money.Unlimited) yield* warnUnlimited
+    if (unpriced !== undefined) {
+      yield* Allowance.AllowanceStore.configure({ expected: current, unpriced, limit: flag })
+    } else if (flag !== undefined) {
+      yield* Allowance.AllowanceStore.set(current.limit, flag)
+    }
+    if ((flag ?? current.limit) === Money.Unlimited) {
+      yield* warnUnlimited
+    }
     return
   }
-  if (!(yield* CliUtil.canPrompt))
+  if (!(yield* CliUtil.canPrompt)) {
     return yield* Allowance.AllowanceError.make({ reason: Allowance.AllowanceErrorReason.cases.NotSet.make({}) })
+  }
   const answer = yield* prompt(Allowance.label, false)
-  if (Option.isNone(answer)) return
+  if (Option.isNone(answer)) {
+    return
+  }
   yield* Allowance.AllowanceStore.configure({
     expected: current,
     unpriced: unpriced ?? current.unpriced,
     limit: answer.value
   }).pipe(Effect.catchTags({ AllowanceChangedError: () => Effect.void }))
-  if ((yield* Allowance.AllowanceStore.status).limit === Money.Unlimited) yield* warnUnlimited
+  if ((yield* Allowance.AllowanceStore.status).limit === Money.Unlimited) {
+    yield* warnUnlimited
+  }
 })
 
 /** Retry unfunded checks if funding became available or the user raised the limit. */
 export const raise = Effect.gen(function* () {
-  if (!(yield* CliUtil.canPrompt)) return false
+  if (!(yield* CliUtil.canPrompt)) {
+    return false
+  }
   const status = yield* Allowance.AllowanceStore.status
   const blocked = Allowance.Balance.blocked(status)
-  if (blocked?._tag !== "Exhausted") return blocked === undefined
+  if (blocked?._tag !== "Exhausted") {
+    return blocked === undefined
+  }
   const { limit } = status
   const current = limit ?? 0
   const answer = yield* prompt(
     `The weekly allowance of ${Money.format(current)} is used up. Enter a higher limit or -1 for no limit, or press Enter to keep these results`,
     true
   )
-  if (Option.isNone(answer) || (answer.value !== Money.Unlimited && answer.value <= current)) return false
+  if (Option.isNone(answer) || (answer.value !== Money.Unlimited && answer.value <= current)) {
+    return false
+  }
   yield* Allowance.AllowanceStore.set(limit, answer.value).pipe(
     Effect.catchTags({ AllowanceChangedError: () => Effect.void })
   )
   const latest = yield* Allowance.AllowanceStore.status
-  if (latest.limit === Money.Unlimited) yield* warnUnlimited
+  if (latest.limit === Money.Unlimited) {
+    yield* warnUnlimited
+  }
   return latest.available !== 0
 })
 
@@ -70,8 +88,12 @@ const prompt = (label: string, skippable: boolean) =>
           Option.isSome(amount) || (skippable && value === "") ? Action.Submit({ value: amount }) : Action.Beep()
         )
       }
-      if (key.ctrl && key.name === "u") return Effect.succeed(Action.NextFrame({ state: "" }))
-      if (key.name === "backspace") return Effect.succeed(Action.NextFrame({ state: String.slice(value, 0, -1) }))
+      if (key.ctrl && key.name === "u") {
+        return Effect.succeed(Action.NextFrame({ state: "" }))
+      }
+      if (key.name === "backspace") {
+        return Effect.succeed(Action.NextFrame({ state: String.slice(value, 0, -1) }))
+      }
       const next = value + Option.getOrElse(input, () => "")
       return Effect.succeed(
         /^(?:-1?|\d*(?:\.\d{0,9})?)$/u.test(next) ? Action.NextFrame({ state: next }) : Action.Beep()

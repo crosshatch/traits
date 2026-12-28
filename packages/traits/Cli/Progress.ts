@@ -29,7 +29,9 @@ export const frame = ({
   const time = Format.elapsed(Math.floor(ms / 1000))
   for (const label of [`Agent (${name}) running · `, "Agent · ", ""]) {
     const line = `${spinner} ${label}${time}`
-    if (CliOutput.displayWidth(line) + 2 < columns) return line
+    if (CliOutput.displayWidth(line) + 2 < columns) {
+      return line
+    }
   }
   return ""
 }
@@ -94,7 +96,9 @@ const trackAgent = (mode: "background" | "inline" | "verbose") =>
     run: (request) => {
       const name = agent.displayName(request.permission)
       const task = agent.run(request)
-      if (name === undefined) return task
+      if (name === undefined) {
+        return task
+      }
       return track({ task, name, inline: mode === "inline" }).pipe(
         Effect.provideService(AgentLog, mode === "background" ? undefined : agentLog),
         Effect.tapErrorTag("AgentError", ({ reason }) =>
@@ -135,29 +139,49 @@ const visibleChecks = ({
   const add = ({ segment, trait }: Check, suspicion: boolean) => {
     const path = segment.input.path
     const cost = files.has(path) ? 1 : 3
-    if (height < cost || rows.length === maxChecks) return
+    if (height < cost || rows.length === maxChecks) {
+      return
+    }
     files.add(path)
     rows.push({ row: { path, location: Segment.location(segment), trait }, suspicion })
-    if (!suspicion) running++
+    if (!suspicion) {
+      running++
+    }
     height -= cost
   }
   // Reserve space for a live check and the latest suspicion, then give each file a turn.
   const first = active.values().next().value
-  if (first !== undefined) add(first, false)
-  if (recent[0] !== undefined) add(recent[0], true)
+  if (first !== undefined) {
+    add(first, false)
+  }
+  if (recent[0] !== undefined) {
+    add(recent[0], true)
+  }
   const shown = new Set<Check>()
   for (const check of active) {
-    if (height < 3 || rows.length === maxChecks) break
-    if (files.has(check.segment.input.path)) continue
+    if (height < 3 || rows.length === maxChecks) {
+      break
+    }
+    if (files.has(check.segment.input.path)) {
+      continue
+    }
     add(check, false)
     shown.add(check)
   }
-  if (recent[1] !== undefined) add(recent[1], true)
-  for (const check of active) {
-    if (height < 1 || rows.length === maxChecks) break
-    if (check !== first && !shown.has(check)) add(check, false)
+  if (recent[1] !== undefined) {
+    add(recent[1], true)
   }
-  for (const check of Array.drop(recent, 2)) add(check, true)
+  for (const check of active) {
+    if (height < 1 || rows.length === maxChecks) {
+      break
+    }
+    if (check !== first && !shown.has(check)) {
+      add(check, false)
+    }
+  }
+  for (const check of Array.drop(recent, 2)) {
+    add(check, true)
+  }
   return { files: FileChecks.byFile(rows), hidden: active.size - running }
 }
 
@@ -180,7 +204,9 @@ export const checkFrame = ({
 }) => {
   const width = columns - 3
   const count = `${done}/${total}`
-  if (width < count.length || rows < 1) return ""
+  if (width < count.length || rows < 1) {
+    return ""
+  }
   const { files, hidden } = visibleChecks({ active, recent, height: width < 6 ? 0 : rows - 1 })
   const header = `${count} trait checks${hidden > 0 ? ` · +${hidden} running` : ""}`
   const lines = [Display.styleStderr("magenta", header.length <= width ? header : count)]
@@ -203,7 +229,9 @@ export const checkFrame = ({
 export const checks = Effect.fn("Progress.checks")(function* <A, E, R>(checks: Effect.Effect<A, E, R>) {
   const task = checks.pipe(trackAgent("background"))
   const display = yield* Display.stderr
-  if (display.columns === undefined) return yield* task
+  if (display.columns === undefined) {
+    return yield* task
+  }
   const active = new Set<Check>()
   let recent: Array<Check> = []
   let total = 0
@@ -213,12 +241,16 @@ export const checks = Effect.fn("Progress.checks")(function* <A, E, R>(checks: E
   const render = (frame: string) => {
     const next = frame === "" ? [] : String.split(Display.indent({ display, text: frame }), "\n")
     const output = updateRows(previous, next)
-    if (output !== "") process.stderr.write(output)
+    if (output !== "") {
+      process.stderr.write(output)
+    }
     previous = next
   }
   const reset = Effect.sync(() => render(""))
   const draw = () => {
-    if (total === 0) return
+    if (total === 0) {
+      return
+    }
     render(
       checkFrame({
         done,
@@ -240,11 +272,17 @@ export const checks = Effect.fn("Progress.checks")(function* <A, E, R>(checks: E
           total = count
         },
         start: (checks) => {
-          for (const check of checks) active.add(check)
+          for (const check of checks) {
+            active.add(check)
+          }
         },
         finish: (checks, suspicions) => {
-          if (Array.isReadonlyArrayNonEmpty(suspicions)) recent = Array.take([...suspicions, ...recent], maxChecks)
-          for (const check of checks) active.delete(check)
+          if (Array.isReadonlyArrayNonEmpty(suspicions)) {
+            recent = Array.take([...suspicions, ...recent], maxChecks)
+          }
+          for (const check of checks) {
+            active.delete(check)
+          }
           done += checks.length
         },
         skip: (count) => {

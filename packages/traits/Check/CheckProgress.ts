@@ -33,7 +33,9 @@ export const trackPack =
     Stream.unwrap(
       Effect.gen(function* () {
         const progress = yield* CheckProgress
-        if (progress === undefined) return batches
+        if (progress === undefined) {
+          return batches
+        }
 
         const { threshold } = yield* CurrentTraitsConfig
         const isSuspicion = isSuspicious(threshold)
@@ -48,13 +50,21 @@ export const trackPack =
           const suspicions: Array<Check> = []
           for (const [name, outcome] of Record.toEntries(outcomes)) {
             const check = pending.get(name)
-            if (check === undefined) continue
+            if (check === undefined) {
+              continue
+            }
             const result = yield* segmentResultFromOutcome(check.segment, outcome)
-            if (Result.isSuccess(result) && isSuspicion(result.success)) suspicions.push(check)
+            if (Result.isSuccess(result) && isSuspicion(result.success)) {
+              suspicions.push(check)
+            }
             checks.push(check)
           }
-          for (const name of Record.keys(outcomes)) pending.delete(name)
-          if (Array.isReadonlyArrayNonEmpty(checks)) progress.finish(checks, suspicions)
+          for (const name of Record.keys(outcomes)) {
+            pending.delete(name)
+          }
+          if (Array.isReadonlyArrayNonEmpty(checks)) {
+            progress.finish(checks, suspicions)
+          }
         })
 
         progress.start(Array.fromIterable(pending.values()))
@@ -62,7 +72,9 @@ export const trackPack =
           Stream.tap(finish),
           Stream.ensuring(
             Effect.sync(() => {
-              if (pending.size > 0) progress.finish(Array.fromIterable(pending.values()), [])
+              if (pending.size > 0) {
+                progress.finish(Array.fromIterable(pending.values()), [])
+              }
             })
           )
         )

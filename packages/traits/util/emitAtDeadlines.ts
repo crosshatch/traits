@@ -6,7 +6,9 @@ export const emitAtDeadlines = <E, R>(next: Effect.Effect<Option.Option<number>,
     0,
     Effect.fnUntraced(function* (deadline: number) {
       const now = yield* Clock.currentTimeMillis
-      if (deadline > now) yield* Effect.sleep(deadline - now)
+      if (deadline > now) {
+        yield* Effect.sleep(deadline - now)
+      }
       return [[undefined], yield* next] as const
     })
   )

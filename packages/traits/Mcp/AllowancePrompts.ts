@@ -119,7 +119,9 @@ const checkAvailability = Effect.gen(function* () {
   const { inherited } = yield* TraitsSession.TraitsSession
   const { cancelled, open } = yield* PromptSession
   const balance = yield* AllowanceStore.status
-  if (balance.paused) return { state: "paused" } as const
+  if (balance.paused) {
+    return { state: "paused" } as const
+  }
   const blocked = Balance.blocked(balance)
   if (blocked === undefined) {
     yield* Ref.update(
@@ -129,8 +131,12 @@ const checkAvailability = Effect.gen(function* () {
     yield* Ref.set(cancelled, false)
     return { state: "active" } as const
   }
-  if (blocked._tag === "Unpriced") return { state: "unpriced" } as const
-  if (inherited || (yield* Ref.get(cancelled))) return { state: "paused" } as const
+  if (blocked._tag === "Unpriced") {
+    return { state: "unpriced" } as const
+  }
+  if (inherited || (yield* Ref.get(cancelled))) {
+    return { state: "paused" } as const
+  }
   return { state: "prompt", balance } as const
 })
 
@@ -138,8 +144,12 @@ const checkAvailability = Effect.gen(function* () {
 const latestOutcome = Effect.gen(function* () {
   const { cancelled } = yield* PromptSession
   const balance = yield* AllowanceStore.status
-  if (balance.paused) return AllowanceOutcome.cases.Declined.make({})
-  if (balance.available === 0) return AllowanceOutcome.cases.Exhausted.make({})
+  if (balance.paused) {
+    return AllowanceOutcome.cases.Declined.make({})
+  }
+  if (balance.available === 0) {
+    return AllowanceOutcome.cases.Exhausted.make({})
+  }
   yield* Ref.set(cancelled, false)
   return AllowanceOutcome.cases.Available.make({})
 })
@@ -166,11 +176,12 @@ const applyAnswer = Effect.fnUntraced(function* ({
     yield* Ref.set(cancelled, true)
     return AllowanceOutcome.cases.Cancelled.make({})
   }
-  if (choice._tag === "Decline")
+  if (choice._tag === "Decline") {
     return yield* AllowanceStore.pause(limit).pipe(
       Effect.catchTags({ AllowanceChangedError: () => Effect.void }),
       Effect.andThen(latestOutcome)
     )
+  }
   const amount = yield* Money.increase(limit, choice.value).pipe(Effect.mapError(tooLarge))
   return yield* AllowanceStore.configure({
     expected: balance,
@@ -199,7 +210,9 @@ const prompt = Effect.fn("AllowancePrompts.prompt")(function* (balance: Balance.
   const { open } = yield* PromptSession
   const { clientId } = yield* McpSchema.McpServerClient
   const asked = yield* openAmount(clientId)
-  if (Option.isSome(asked) && unchanged(asked.value.context.balance, balance)) return asked.value.request
+  if (Option.isSome(asked) && unchanged(asked.value.context.balance, balance)) {
+    return asked.value.request
+  }
   yield* Ref.set(open, Option.none())
   const { limit, unpriced } = balance
   const result = yield* limit === undefined ? AllowanceInit.request : AllowanceTopOff.request
@@ -233,9 +246,13 @@ const applyUnpricedChoice = Effect.fnUntraced(function* ({
   readonly pending: AllowanceStore.PendingUnpriced
   readonly choice: UnpricedChoice
 }) {
-  if (choice._tag === "Cancel") return AllowanceOutcome.cases.Cancelled.make({})
+  if (choice._tag === "Cancel") {
+    return AllowanceOutcome.cases.Cancelled.make({})
+  }
   if (choice._tag === "Clear") {
-    if (pending.count === 0) return yield* AllowanceChangedError.make({})
+    if (pending.count === 0) {
+      return yield* AllowanceChangedError.make({})
+    }
     const count = yield* pending.clear
     return AllowanceOutcome.cases.UnpricedCleared.make({ count, warning: unpricedWarning })
   }
@@ -249,12 +266,15 @@ const promptUnpriced = Effect.fn("AllowancePrompts.promptUnpriced")(function* (b
   yield* Ref.set(open, Option.none())
   const pending = yield* AllowanceStore.pendingUnpriced
   const result = yield* Unpriced.request(balance.unpriced, pending.count)
-  if (result.action === "client")
+  if (result.action === "client") {
     return yield* delegate({
       context: { clientId, balance, subject: PromptSubject.Unpriced({ pending }) },
       instructions: Elicitation.text(result)
     })
-  if (result.action !== "accept") return AllowanceOutcome.cases.Cancelled.make({})
+  }
+  if (result.action !== "accept") {
+    return AllowanceOutcome.cases.Cancelled.make({})
+  }
   const { unpriced } = result.content
   const choice =
     unpriced === "clear" ? UnpricedChoice.cases.Clear.make({}) : UnpricedChoice.cases.Policy.make({ unpriced })
@@ -264,29 +284,43 @@ const promptUnpriced = Effect.fn("AllowancePrompts.promptUnpriced")(function* (b
 /** Ask about missing prices without changing the limit or pause state. */
 export const configureUnpriced = Effect.gen(function* () {
   const { inherited } = yield* TraitsSession.TraitsSession
-  if (inherited) return AllowanceOutcome.cases.Inherited.make({})
+  if (inherited) {
+    return AllowanceOutcome.cases.Inherited.make({})
+  }
   return yield* AllowanceStore.status.pipe(Effect.flatMap(promptUnpriced), exclusive)
 })
 
 /** Apply this client's answer to its open question. Fails if the question or the allowance changed since it was asked. */
 export const submit = Effect.fn("AllowancePrompts.submit")(function* ({ requestId, prompt }: AllowanceAnswer) {
   const { inherited } = yield* TraitsSession.TraitsSession
-  if (inherited) return AllowanceOutcome.cases.Inherited.make({})
+  if (inherited) {
+    return AllowanceOutcome.cases.Inherited.make({})
+  }
   const { open } = yield* PromptSession
   const { clientId } = yield* McpSchema.McpServerClient
   const asked = yield* Ref.get(open)
-  if (Option.isNone(asked) || asked.value.context.clientId !== clientId || asked.value.request.requestId !== requestId)
+  if (
+    Option.isNone(asked) ||
+    asked.value.context.clientId !== clientId ||
+    asked.value.request.requestId !== requestId
+  ) {
     return yield* AllowanceChangedError.make({})
+  }
   const { balance, subject } = asked.value.context
   yield* Ref.set(open, Option.none())
   const latest = yield* AllowanceStore.status
-  if (!unchanged(balance, latest)) return yield* AllowanceChangedError.make({})
+  if (!unchanged(balance, latest)) {
+    return yield* AllowanceChangedError.make({})
+  }
   if (subject._tag === "Unpriced") {
-    if (prompt._tag !== "Unpriced") return yield* AllowanceChangedError.make({})
+    if (prompt._tag !== "Unpriced") {
+      return yield* AllowanceChangedError.make({})
+    }
     return yield* applyUnpricedChoice({ balance, pending: subject.pending, choice: prompt.choice })
   }
-  if (prompt._tag !== "Amount" || latest.available !== 0 || latest.blockedByPrice)
+  if (prompt._tag !== "Amount" || latest.available !== 0 || latest.blockedByPrice) {
     return yield* AllowanceChangedError.make({})
+  }
   return yield* applyAnswer({ balance, choice: prompt.choice })
 }, exclusive)
 
@@ -294,10 +328,15 @@ export const submit = Effect.fn("AllowancePrompts.submit")(function* ({ requestI
 export const requestFunding = exclusive(
   Effect.gen(function* () {
     const current = yield* checkAvailability
-    if (current.state === "active") return AllowanceOutcome.cases.Available.make({})
-    if (current.state === "unpriced")
+    if (current.state === "active") {
+      return AllowanceOutcome.cases.Available.make({})
+    }
+    if (current.state === "unpriced") {
       return yield* AllowanceError.make({ reason: AllowanceErrorReason.cases.Unpriced.make({}) })
-    if (current.state === "prompt") return yield* prompt(current.balance)
+    }
+    if (current.state === "prompt") {
+      return yield* prompt(current.balance)
+    }
     return AllowanceOutcome.cases.Exhausted.make({})
   })
 )
@@ -306,18 +345,25 @@ export const requestFunding = exclusive(
 export const resume = exclusive(
   Effect.gen(function* () {
     const { inherited } = yield* TraitsSession.TraitsSession
-    if (inherited) return AllowanceOutcome.cases.Inherited.make({})
+    if (inherited) {
+      return AllowanceOutcome.cases.Inherited.make({})
+    }
     const { cancelled, open } = yield* PromptSession
     const balance = yield* AllowanceStore.status
     const { available, limit, paused, blockedByPrice } = balance
-    if (blockedByPrice) return yield* promptUnpriced(balance)
-    if (available === 0 || limit === undefined) return yield* prompt(balance)
+    if (blockedByPrice) {
+      return yield* promptUnpriced(balance)
+    }
+    if (available === 0 || limit === undefined) {
+      return yield* prompt(balance)
+    }
     yield* Ref.set(open, Option.none())
-    if (paused)
+    if (paused) {
       return yield* AllowanceStore.resume(limit).pipe(
         Effect.catchTags({ AllowanceChangedError: () => Effect.void }),
         Effect.andThen(latestOutcome)
       )
+    }
     yield* Ref.set(cancelled, false)
     return AllowanceOutcome.cases.Available.make({})
   })

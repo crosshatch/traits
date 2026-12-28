@@ -48,13 +48,23 @@ export const verdict = (
   { scores: { applicability, conformance }, dismissed }: SegmentAssessment
 ) => {
   const subject = Threshold.classify(threshold, applicability)
-  if (subject === "below") return Verdict.cases.NotApplicable.make({})
-  if (subject === "uncertain") return Verdict.cases.Uncertain.make({ reason: "applicability" })
-  if (conformance === undefined) return Verdict.cases.NotApplicable.make({})
+  if (subject === "below") {
+    return Verdict.cases.NotApplicable.make({})
+  }
+  if (subject === "uncertain") {
+    return Verdict.cases.Uncertain.make({ reason: "applicability" })
+  }
+  if (conformance === undefined) {
+    return Verdict.cases.NotApplicable.make({})
+  }
   const assertion = Threshold.classify(threshold, conformance)
-  if (assertion === "uncertain") return Verdict.cases.Uncertain.make({ reason: "conformance" })
+  if (assertion === "uncertain") {
+    return Verdict.cases.Uncertain.make({ reason: "conformance" })
+  }
   if (assertion === "below") {
-    if (dismissed !== undefined) return Verdict.cases.Dismissed.make({ reason: dismissed })
+    if (dismissed !== undefined) {
+      return Verdict.cases.Dismissed.make({ reason: dismissed })
+    }
     return Verdict.cases.Suspicion.make({})
   }
   return Verdict.cases.Conforming.make({})

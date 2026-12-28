@@ -34,5 +34,7 @@ export const reset = Effect.fn("TempAllowance.reset")(function* (limit: Money.Us
   const db = yield* Database
   yield* db.delete(T.usage)
   yield* db.delete(T.allowances)
-  if (limit !== undefined) yield* AllowanceStore.set(undefined, limit)
+  if (limit !== undefined) {
+    yield* AllowanceStore.set(undefined, limit)
+  }
 }, Effect.orDie)

@@ -16,9 +16,13 @@ const plain: Display = { columns: undefined, color: false }
 
 export const stdout = Effect.gen(function* () {
   const { canColor, canAnimate } = yield* TerminalCapabilities.TerminalCapabilities
-  if (!canAnimate || process.stdout.columns === undefined) return plain
+  if (!canAnimate || process.stdout.columns === undefined) {
+    return plain
+  }
   const ci = yield* TruthyConfig.make("CI")
-  if (ci) return plain
+  if (ci) {
+    return plain
+  }
   return { columns: process.stdout.columns, color: canColor }
 }).pipe(Effect.orElseSucceed(() => plain))
 
@@ -57,7 +61,9 @@ export const log = (text: string, endSection = false) =>
   Effect.flatMap(stdout, (display) => Console.log(format({ display, text, endSection })))
 
 export const stderr = Effect.gen(function* () {
-  if (!process.stderr.isTTY) return plain
+  if (!process.stderr.isTTY) {
+    return plain
+  }
   const ci = yield* TruthyConfig.make("CI")
   const term = yield* Config.String("TERM").pipe(Config.withDefault(""))
   return ci || term === "dumb" ? plain : { columns: process.stderr.columns, color: false }
@@ -83,11 +89,15 @@ export const warning = (text: string, endSection?: boolean) =>
 
 export const updateWarning = Effect.gen(function* () {
   const notice = yield* UpdateNotice.UpdateNotice
-  if (Option.isSome(notice)) yield* warning(notice.value, true)
+  if (Option.isSome(notice)) {
+    yield* warning(notice.value, true)
+  }
 })
 
 /** The warnings of the setup check that let the command run. */
 export const setupWarnings = Effect.gen(function* () {
   const warnings = yield* Preflight.Warnings
-  for (const issue of warnings) yield* warning(Preflight.describe(issue))
+  for (const issue of warnings) {
+    yield* warning(Preflight.describe(issue))
+  }
 })

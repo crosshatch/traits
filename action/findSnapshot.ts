@@ -21,8 +21,9 @@ Effect.gen(function* () {
           workflow_run?.id === undefined ||
           workflow_run.repository_id === undefined ||
           workflow_run.repository_id !== workflow_run.head_repository_id
-        )
+        ) {
           return newest
+        }
         const created = Date.parse(created_at)
         return Option.isSome(newest) && newest.value.created >= created
           ? newest
@@ -30,7 +31,9 @@ Effect.gen(function* () {
       }
     )
   )
-  if (Option.isNone(newest)) return
+  if (Option.isNone(newest)) {
+    return
+  }
   const fs = yield* FileSystem.FileSystem
   const output = yield* Config.NonEmptyString("GITHUB_OUTPUT")
   yield* fs.writeFileString(output, `run-id=${newest.value.run}\n`, { flag: "a" })

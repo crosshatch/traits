@@ -358,7 +358,9 @@ describe("decision batching", () => {
       const release = yield* Deferred.make<void>()
       const model = yield* DecisionModel.make({
         decide: Effect.fnUntraced(function* ({ decisions }) {
-          if (decisions.slow !== undefined) yield* Deferred.await(release)
+          if (decisions.slow !== undefined) {
+            yield* Deferred.await(release)
+          }
           return {
             answers: Record.map(decisions, () => ({
               _tag: "Classify" as const,
@@ -414,11 +416,15 @@ describe("decision batching", () => {
           planned: () => {},
           skip: () => {},
           start: (checks) => {
-            for (const check of checks) active.add(check)
+            for (const check of checks) {
+              active.add(check)
+            }
           },
           finish: (checks, failed) => {
             suspicions.push(...Array.map(failed, (check) => check.trait))
-            for (const check of checks) assert.isTrue(active.delete(check))
+            for (const check of checks) {
+              assert.isTrue(active.delete(check))
+            }
             finished.push(Array.map(checks, (check) => check.trait))
           }
         }),

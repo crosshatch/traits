@@ -20,7 +20,9 @@ export const yaml: SegmentStreamFactory = (input) =>
         const value = isPair(item) ? item.value : item
         if (isCollection(value)) {
           const [start, end] = value.range
-          if (!fits(String.slice(content, start, end))) yield* visit(value)
+          if (!fits(String.slice(content, start, end))) {
+            yield* visit(value)
+          }
         }
       }
     }
@@ -28,7 +30,8 @@ export const yaml: SegmentStreamFactory = (input) =>
     for (const document of new Composer({ uniqueKeys: false }).compose(tokens)) {
       yield document.range[0]
       // Leave malformed documents intact for the token window fallback.
-      if (Array.isReadonlyArrayEmpty(document.errors) && isCollection(document.contents))
+      if (Array.isReadonlyArrayEmpty(document.errors) && isCollection(document.contents)) {
         yield* visit(document.contents)
+      }
     }
   })

@@ -6,8 +6,12 @@ export const marker = "offline-provider-request"
 /** Answers every model request with one suspicion, without the network. */
 export const fetch: typeof globalThis.fetch = (request) => {
   const { hostname } = new URL(Predicate.hasProperty(request, "url") ? request.url : request)
-  if (hostname === "registry.npmjs.org") return Promise.resolve(Response.json({ version: "0.0.1" }))
-  if (hostname !== "api.openai.com") return Promise.reject(new Error(hostname))
+  if (hostname === "registry.npmjs.org") {
+    return Promise.resolve(Response.json({ version: "0.0.1" }))
+  }
+  if (hostname !== "api.openai.com") {
+    return Promise.reject(new Error(hostname))
+  }
   process.stderr.write(`${marker}\n`)
   return Promise.resolve(
     Response.json({

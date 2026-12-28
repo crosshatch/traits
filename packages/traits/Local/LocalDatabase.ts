@@ -20,10 +20,11 @@ const client = Effect.fn("LocalDatabase.client")(
     const path = yield* Path.Path
     const file = path.join(directory, Database.filename)
     const existing = yield* stat(file)
-    if (existing !== undefined && existing.type !== "File")
+    if (existing !== undefined && existing.type !== "File") {
       return yield* Database.DatabaseError.make({
         reason: Database.DatabaseErrorReason.cases.NotRegularFile.make({ path: file })
       })
+    }
     return yield* SqliteClient.make({ filename: file, disableWAL: true, busyTimeout: "5 seconds" }).pipe(
       Effect.provideServiceEffect(Reactivity.Reactivity, Reactivity.make)
     )
@@ -101,7 +102,7 @@ const database = Effect.gen(function* () {
           : Database.DatabaseSchemaPlan.cases.Underivable.make({ cause })
     }).pipe(Effect.catchTags({ Underivable: drift }))
     if (Array.isReadonlyArrayEmpty(actual)) {
-      for (const statement of statements)
+      for (const statement of statements) {
         yield* client.unsafe(statement).pipe(
           Effect.mapError((cause) =>
             Database.DatabaseError.make({
@@ -109,8 +110,10 @@ const database = Effect.gen(function* () {
             })
           )
         )
-    } else if (Array.isArrayNonEmpty(statements))
+      }
+    } else if (Array.isArrayNonEmpty(statements)) {
       return yield* drift(Database.DatabaseSchemaPlan.cases.Statements.make({ statements }))
+    }
     const now = yield* Clock.currentTimeMillis
     yield* db.delete(T.usage).where(lte(T.usage.created, now - AllowanceWindow))
   }).pipe(client.withTransaction, opening.withPermits(1))

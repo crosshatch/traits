@@ -30,7 +30,9 @@ export const fromLines = (input: Input, matches: (line: string, index: number) =
     let offset = 0
     let index = 0
     for (const line of String.linesWithSeparators(input.content)) {
-      if (matches(String.replace(line, /(?:\r\n?|\n)$/u, ""), index++)) yield offset
+      if (matches(String.replace(line, /(?:\r\n?|\n)$/u, ""), index++)) {
+        yield offset
+      }
       offset += line.length
     }
   })
@@ -45,7 +47,9 @@ export const pack = Effect.fnUntraced(function* (segments: SegmentStream) {
     Stream.mapAccum(
       Option.none<Segment>,
       (packed, next) => {
-        if (Option.isNone(packed)) return [Option.some(next), []]
+        if (Option.isNone(packed)) {
+          return [Option.some(next), []]
+        }
         const { input } = next
         const { start, end } = range(packed.value)
         const following = range(next)
@@ -94,7 +98,9 @@ function* segments({
 
   let start = 0
   for (const next of boundaries) {
-    if (next <= start || next >= length) continue
+    if (next <= start || next >= length) {
+      continue
+    }
     yield* emit(start, next)
     start = next
   }

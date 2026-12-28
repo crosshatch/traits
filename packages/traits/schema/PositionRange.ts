@@ -41,7 +41,9 @@ export const key = (location: PositionRange | undefined) =>
 /** Index one file and trait at a time, preserving the first match for repeated locations. */
 export const index = <A extends { readonly location?: PositionRange }>(items: ReadonlyArray<A>) => {
   const byLocation = new Map<string | undefined, A>()
-  for (const item of items) byLocation.getOrInsert(key(item.location), item)
+  for (const item of items) {
+    byLocation.getOrInsert(key(item.location), item)
+  }
   return byLocation
 }
 

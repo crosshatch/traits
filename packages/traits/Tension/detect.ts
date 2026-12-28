@@ -25,14 +25,20 @@ export const detect = Effect.fn("Tension.detect")(function* (options: Comparison
     second,
     answer: { relation, probability, dismissed: reason }
   } of comparisons) {
-    if (relation === "distinct") continue
+    if (relation === "distinct") {
+      continue
+    }
     const tension = yield* pipe(
       { first: first.pin.path, second: second.pin.path, relation, probability },
       S.decodeEffect(Tension)
     )
-    if (Predicate.isString(reason)) dismissed.push({ tension, reason })
-    else if (probability <= 0.5) uncertain.push(tension)
-    else tensions.push(tension)
+    if (Predicate.isString(reason)) {
+      dismissed.push({ tension, reason })
+    } else if (probability <= 0.5) {
+      uncertain.push(tension)
+    } else {
+      tensions.push(tension)
+    }
   }
   return { tensions, uncertain, dismissed, counts } satisfies TensionDetection
 })

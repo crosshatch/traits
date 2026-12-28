@@ -17,7 +17,9 @@ export const baseline = Effect.gen(function* () {
     paths,
     Effect.fnUntraced(function* (path) {
       const matched = Array.filter(assessable, ({ matchesPath }) => matchesPath(path))
-      if (!Array.isArrayNonEmpty(matched)) return 0
+      if (!Array.isArrayNonEmpty(matched)) {
+        return 0
+      }
       const input = yield* Input.read(path)
       const file = yield* Input.pin(input)
       return yield* AssessmentStore.baseline(

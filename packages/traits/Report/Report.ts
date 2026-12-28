@@ -60,7 +60,9 @@ export const make = Effect.fnUntraced(function* ({
   const incomplete: Array<Report["incomplete"][number]> = []
   const guidanceByTrait = new Map<WorkspacePath, Trait>()
   for (const [path, file] of Record.toEntries(results)) {
-    if (file.read._tag === "Unread") continue
+    if (file.read._tag === "Unread") {
+      continue
+    }
     for (const { pin, content } of traits) {
       const trait = pin.path
       const outcome = Record.has(file.traits, trait) ? file.traits[trait] : undefined
@@ -98,11 +100,14 @@ export const make = Effect.fnUntraced(function* ({
     Array.isReadonlyArrayEmpty(incomplete) &&
     contradictions === undefined &&
     incompleteComparisons === undefined
-  )
+  ) {
     return undefined
+  }
   const contradicting = new Set(Array.flatMap(contradictions ?? [], ({ first, second }) => [first, second]))
   for (const { pin, content } of traits) {
-    if (contradicting.has(pin.path)) guidanceByTrait.set(pin.path, content)
+    if (contradicting.has(pin.path)) {
+      guidanceByTrait.set(pin.path, content)
+    }
   }
   const guidance = Record.fromIterableWith(guidanceByTrait, ([trait, content]) => [trait, TraitGuidance.make(content)])
   return {
@@ -142,12 +147,17 @@ export const indexFindings = <const A = never>({
   readonly ineligible?: A
 }) => {
   const byId = new Map<FindingId, PinnedAssessment<Suspicion> | A>()
-  if (report === undefined) return byId
+  if (report === undefined) {
+    return byId
+  }
   const eligible = Check.dismissible(checkResult)
   for (const { path, suspicion } of Finding.suspicions(report)) {
     const target = eligible(path, suspicion.trait)
-    if (target !== undefined) byId.set(suspicion.metadata.id, { ...target, value: suspicion })
-    else if (ineligible !== undefined) byId.set(suspicion.metadata.id, ineligible)
+    if (target !== undefined) {
+      byId.set(suspicion.metadata.id, { ...target, value: suspicion })
+    } else if (ineligible !== undefined) {
+      byId.set(suspicion.metadata.id, ineligible)
+    }
   }
   return byId
 }
@@ -167,7 +177,9 @@ export const counts = (report: Report | undefined) => {
   const paths = new Set<WorkspacePath>()
   let suspicions = 0
   for (const { path, verdict } of report?.findings ?? []) {
-    if (verdict._tag !== "Suspicion") continue
+    if (verdict._tag !== "Suspicion") {
+      continue
+    }
     suspicions++
     paths.add(path)
   }
@@ -182,7 +194,9 @@ export const render = Effect.fnUntraced(function* (report: Report) {
   const lines: Array<string> = []
   for (const tag of ["Dismissed", "Suspicion"] as const) {
     for (const finding of report.findings) {
-      if (finding.verdict._tag !== tag) continue
+      if (finding.verdict._tag !== tag) {
+        continue
+      }
       const line = yield* Finding.render(finding)
       lines.push(line)
     }
@@ -194,8 +208,12 @@ export const render = Effect.fnUntraced(function* (report: Report) {
     lines.push(
       `${trait}  uncertain  ${Format.pluralize(group.segments.length, "segment")} in [${group.range[0]}, ${group.range[1]})`
     )
-    if (group.subject !== undefined) lines.push(`  Subject: ${group.subject}`)
-    if (group.assertion !== undefined) lines.push(`  Assertion: ${group.assertion}`)
+    if (group.subject !== undefined) {
+      lines.push(`  Subject: ${group.subject}`)
+    }
+    if (group.assertion !== undefined) {
+      lines.push(`  Assertion: ${group.assertion}`)
+    }
     for (const { path, location, reason, scores } of group.segments) {
       const range =
         location === undefined

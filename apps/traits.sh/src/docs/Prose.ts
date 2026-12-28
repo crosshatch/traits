@@ -149,8 +149,12 @@ export const Prose = <M>(h: Html.H<M>, document: Markdown.Document) => {
 // The labels of each `::::Tabs`, in document order, from its `:::Tab` panels.
 const tabsIn = (blocks: ReadonlyArray<Markdown.Block>): Array<ReadonlyArray<string>> =>
   Array.flatMap(blocks, (block) => {
-    if (block._tag !== "Island") return []
-    if (block.name !== "Tabs") return tabsIn(block.blocks)
+    if (block._tag !== "Island") {
+      return []
+    }
+    if (block.name !== "Tabs") {
+      return tabsIn(block.blocks)
+    }
     return [
       Array.flatMap(block.blocks, (panel) =>
         panel._tag === "Island" && panel.name === "Tab" ? [panel.attributes.label ?? ""] : []

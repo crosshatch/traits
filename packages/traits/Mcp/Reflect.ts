@@ -93,8 +93,12 @@ export const layer = toolkit.toLayer({
     const decision = yield* Evolution.screen(value)
     const { warning } = yield* AllowanceStore.status
     const warnings = warning === undefined ? {} : { warning }
-    if (decision === "unanswered") return { ...warnings, outcome: ReflectOutcome.cases.Skipped.make({}) }
-    if (decision === "skip") return { ...warnings, outcome: ReflectOutcome.cases.None.make({}) }
+    if (decision === "unanswered") {
+      return { ...warnings, outcome: ReflectOutcome.cases.Skipped.make({}) }
+    }
+    if (decision === "skip") {
+      return { ...warnings, outcome: ReflectOutcome.cases.None.make({}) }
+    }
     const traits = yield* related(value.insight)
     const files = yield* Trait.discover
     const outcome = ReflectOutcome.cases.Draft.make({

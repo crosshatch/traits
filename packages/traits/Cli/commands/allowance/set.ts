@@ -26,10 +26,16 @@ export const set = Command.make(
       yield* Console.log(
         `Unpriced policy set to ${unpriced}.${unpriced === "warn" ? " Only known charges count. Actual spending may exceed the limit." : ""}`
       )
-    } else if (limit !== undefined) yield* AllowanceStore.set(current.limit, limit)
-    else return yield* AllowanceError.make({ reason: AllowanceErrorReason.cases.MissingSetting.make({}) })
-    if (limit === Money.Unlimited) yield* AllowanceSetup.warnUnlimited
-    else if (limit !== undefined) yield* Console.log(`Weekly allowance set to ${Money.format(limit)}.`)
+    } else if (limit !== undefined) {
+      yield* AllowanceStore.set(current.limit, limit)
+    } else {
+      return yield* AllowanceError.make({ reason: AllowanceErrorReason.cases.MissingSetting.make({}) })
+    }
+    if (limit === Money.Unlimited) {
+      yield* AllowanceSetup.warnUnlimited
+    } else if (limit !== undefined) {
+      yield* Console.log(`Weekly allowance set to ${Money.format(limit)}.`)
+    }
   })
 ).pipe(
   Command.withShortDescription(

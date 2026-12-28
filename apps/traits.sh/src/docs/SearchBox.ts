@@ -118,7 +118,9 @@ const SearchBoxNoDeps = Html.component({
     PressedKey: ($, { from, key }) => {
       const found = search($.model.query)
       const target = keyTarget(key, { from, count: found.length })
-      if (target === undefined) return $.model
+      if (target === undefined) {
+        return $.model
+      }
       const first = found[0]
       return key === "Enter" && first !== undefined
         ? $.evolve({ open: false, query: "" }).run(FollowLink.make({ href: first.entry.href }))

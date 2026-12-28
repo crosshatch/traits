@@ -27,14 +27,20 @@ const stat = Effect.fnUntraced(function* (file: string) {
 
 const identical = Effect.fnUntraced(function* (source: string, target: string) {
   const fs = yield* FileSystem.FileSystem
-  if ((yield* stat(target))?.type !== "File") return false
+  if ((yield* stat(target))?.type !== "File") {
+    return false
+  }
   const left = yield* fs.open(source)
   const right = yield* fs.open(target)
   while (true) {
     const a = yield* left.readAlloc(64 * 1024)
     const b = yield* right.readAlloc(64 * 1024)
-    if (Option.isNone(a)) return Option.isNone(b)
-    if (Option.isNone(b) || !Bytes.Equivalence(a.value, b.value)) return false
+    if (Option.isNone(a)) {
+      return Option.isNone(b)
+    }
+    if (Option.isNone(b) || !Bytes.Equivalence(a.value, b.value)) {
+      return false
+    }
   }
 }, Effect.scoped)
 
@@ -43,12 +49,16 @@ const save = Effect.fnUntraced(function* ({ run, cache }: { readonly run: string
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const source = path.join(run, Database.filename)
-  if ((yield* stat(source))?.type !== "File") return
+  if ((yield* stat(source))?.type !== "File") {
+    return
+  }
   const runner = yield* Config.NonEmptyString("RUNNER_TEMP")
   const scratch = yield* fs.makeTempDirectoryScoped({ directory: runner, prefix: AtomicFile.prefix })
   const count = yield* Local.copyAssessments(run).pipe(Effect.provide(Local.LocalDatabase.layerAt(scratch)))
   const snapshot = path.join(scratch, Database.filename)
-  if (count === 0 || (yield* identical(snapshot, cache))) return
+  if (count === 0 || (yield* identical(snapshot, cache))) {
+    return
+  }
   yield* fs.makeDirectory(path.dirname(cache), { recursive: true })
   yield* fs.rename(snapshot, cache)
   const output = yield* Config.NonEmptyString("GITHUB_OUTPUT")
@@ -100,14 +110,20 @@ Effect.gen(function* () {
         yield* Effect.addFinalizer(() => fs.remove(name, { force: true }).pipe(Effect.orDie))
       }
     }
-    if (cache && restored) yield* fs.copyFile(cached, Database.filename)
+    if (cache && restored) {
+      yield* fs.copyFile(cached, Database.filename)
+    }
   }
   const directory = yield* fs.makeTempDirectoryScoped({ directory: runner, prefix: AtomicFile.prefix })
   yield* Local.copyAssessments(path.resolve()).pipe(Effect.provide(Local.LocalDatabase.layerAt(directory)))
-  if (agent !== "") yield* overrideAgent(agent)
+  if (agent !== "") {
+    yield* overrideAgent(agent)
+  }
   const cli = yield* path.fromFileUrl(new URL(import.meta.resolve("traits/Cli/main.ts")))
   const args = baseline ? [cli, "baseline"] : [cli, "check", "--allowance", allowance, "--unpriced", unpriced]
-  if (review && !baseline) args.push("--review")
+  if (review && !baseline) {
+    args.push("--review")
+  }
   const status = yield* spawner.exitCode(
     ChildProcess.make(process.execPath, args, {
       extendEnv: true,
@@ -118,6 +134,8 @@ Effect.gen(function* () {
     })
   )
   // Even a run that reports suspicions or stops early can produce reusable decisions.
-  if (cache) yield* save({ run: directory, cache: cached })
+  if (cache) {
+    yield* save({ run: directory, cache: cached })
+  }
   process.exitCode = status
 }).pipe(Effect.scoped, Effect.provide(NodeServices.layer), NodeRuntime.runMain)

@@ -31,13 +31,17 @@ export const disable = Command.make("disable", {
       const exists = yield* fs.exists(path.join(root, Journal.filename))
       if (!exists) {
         const enabled = yield* Journal.enabled
-        if (!enabled) return yield* Display.log("The journal is already off.")
+        if (!enabled) {
+          return yield* Display.log("The journal is already off.")
+        }
         yield* Journal.disable
         return yield* Display.log("The journal is off.")
       }
       if (!yes) {
         const canPrompt = yield* CliUtil.canPrompt
-        if (!canPrompt) return yield* DisableRequiresConfirmationError.make({})
+        if (!canPrompt) {
+          return yield* DisableRequiresConfirmationError.make({})
+        }
         yield* Display.warning(
           `Turning the journal off deletes ${Journal.filename}, which holds every recorded version of the traits and the reason for each change. Only what is committed can be recovered, from Git.`
         )
@@ -48,7 +52,9 @@ export const disable = Command.make("disable", {
           Prompt.run,
           Effect.catchTags({ QuitError: () => Console.log("").pipe(Effect.andThen(Effect.interrupt)) })
         )
-        if (!confirmed) return yield* Display.log(`Kept ${Journal.filename}. The journal is unchanged.`)
+        if (!confirmed) {
+          return yield* Display.log(`Kept ${Journal.filename}. The journal is unchanged.`)
+        }
       }
       yield* Journal.disable
       yield* Display.log(`The journal is off. Deleted ${Journal.filename}.`)

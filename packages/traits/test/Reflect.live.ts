@@ -63,7 +63,9 @@ Effect.gen(function* () {
   for (const [insight, expected] of cases) {
     const actual = yield* screen({ insight })
     yield* Console.log(`${actual} — ${insight}`)
-    if (expected !== actual) failures.push(insight)
+    if (expected !== actual) {
+      failures.push(insight)
+    }
   }
   assert.deepEqual(failures, [], "Unexpected reflection decisions")
 }).pipe(

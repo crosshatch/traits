@@ -23,7 +23,9 @@ export const request = Effect.fn("AllowanceAmount.request")(
         unpriced: UnpricedPolicy.annotate({ title: "Missing prices (optional)" }).pipe(S.optionalKey)
       })
     })
-    if (choice.action !== "accept") return choice
+    if (choice.action !== "accept") {
+      return choice
+    }
     const { amount, unpriced } = choice.content
     if (amount !== "Custom") {
       const value = yield* pipe(amount, S.decodeEffect(Money.UsdLimitFromString))
@@ -38,7 +40,9 @@ export const request = Effect.fn("AllowanceAmount.request")(
           .pipe(S.decodeTo(Money.UsdLimit))
       })
     })
-    if (custom.action !== "accept") return custom
+    if (custom.action !== "accept") {
+      return custom
+    }
     return { action: "accept" as const, value: custom.content.custom, unpriced }
   },
   Effect.catchTags({ ElicitationDeclined: (cause) => cause.pipe(promptFailed, Effect.fail) })

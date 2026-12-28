@@ -31,8 +31,12 @@ const digest = Effect.fnUntraced(function* (text: string) {
 export const embed = Effect.fn("Embeddings.embed")(function* (texts: ReadonlyArray<string>) {
   const config = yield* CurrentTraitsConfig
   const configured = config.models.embedding
-  if (configured === undefined) return yield* EmbeddingUnconfiguredError.make({})
-  if (Array.isReadonlyArrayEmpty(texts)) return Array.empty<Vector.Vector>()
+  if (configured === undefined) {
+    return yield* EmbeddingUnconfiguredError.make({})
+  }
+  if (Array.isReadonlyArrayEmpty(texts)) {
+    return Array.empty<Vector.Vector>()
+  }
   const db = yield* Database.Database
   const digests = yield* Effect.forEach(texts, digest, { concurrency: "unbounded" })
   const textOf = new Map(Array.zip(digests, texts))
@@ -54,7 +58,9 @@ export const embed = Effect.fn("Embeddings.embed")(function* (texts: ReadonlyArr
         .pipe(Database.attempt)
       for (const row of rows) {
         vectors.set(row.digest, row.vector)
-        if (row.used < now - refreshAfter) stale.push(row.id)
+        if (row.used < now - refreshAfter) {
+          stale.push(row.id)
+        }
       }
     }
   }
@@ -65,7 +71,9 @@ export const embed = Effect.fn("Embeddings.embed")(function* (texts: ReadonlyArr
   if (Array.isArrayNonEmpty(missing)) {
     yield* AllowanceStore.assertAvailable
     const model = saved ?? (yield* Database.saveModel(configured).pipe(Database.attempt))
-    if (model === undefined) return yield* Effect.die("The embedding model was not saved")
+    if (model === undefined) {
+      return yield* Effect.die("The embedding model was not saved")
+    }
     const embedder = yield* EmbeddingModel.EmbeddingModel
     for (const chunk of Array.chunksOf(missing, requestSize)) {
       const { embeddings: embedded } = yield* embedder.embedMany(Array.map(chunk, (key) => textOf.get(key)!)).pipe(
@@ -81,7 +89,9 @@ export const embed = Effect.fn("Embeddings.embed")(function* (texts: ReadonlyArr
         used: now
       }))
       yield* db.insert(embeddings).values(rows).onConflictDoNothing().pipe(Database.attempt)
-      for (const row of rows) vectors.set(row.digest, row.vector)
+      for (const row of rows) {
+        vectors.set(row.digest, row.vector)
+      }
     }
   }
   return Array.map(digests, (key) => vectors.get(key)!)

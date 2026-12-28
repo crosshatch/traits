@@ -20,7 +20,9 @@ export const printSpend = Effect.gen(function* () {
     ),
     Match.orElse(() => "")
   )
-  if (status.warning !== undefined) yield* Display.diagnostic(`Warning: ${status.warning}`, true)
+  if (status.warning !== undefined) {
+    yield* Display.diagnostic(`Warning: ${status.warning}`, true)
+  }
   const footer = `${Spend.render(spend, verbose)}${spawned ? " + unknown agent costs" : ""}${weekly}`
   yield* Display.diagnostic(Display.styleStderr("dim", footer))
 })

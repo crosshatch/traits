@@ -11,9 +11,13 @@ export const markdown: SegmentStreamFactory = (input) =>
     let newParagraph = false
     let heading = false
     return SegmentStream.fromLines(input, (line, index) => {
-      if (index === 0 && line === "---") frontmatter = true
+      if (index === 0 && line === "---") {
+        frontmatter = true
+      }
       if (frontmatter) {
-        if (index > 0 && /^(?:---|\.\.\.)\s*$/u.test(line)) frontmatter = false
+        if (index > 0 && /^(?:---|\.\.\.)\s*$/u.test(line)) {
+          frontmatter = false
+        }
         return false
       }
       const marker = /^ {0,3}(?<marker>`{3,}|~{3,})/u.exec(line)?.groups?.marker

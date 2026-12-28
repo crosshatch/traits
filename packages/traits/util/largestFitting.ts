@@ -16,8 +16,11 @@ export const largestFitting = ({
   }
   while (low + 1 < high) {
     const mid = Math.floor((low + high) / 2)
-    if (fits(mid)) low = mid
-    else high = mid
+    if (fits(mid)) {
+      low = mid
+    } else {
+      high = mid
+    }
   }
   return low
 }

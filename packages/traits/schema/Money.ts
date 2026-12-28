@@ -53,15 +53,21 @@ export const UsdLimitFromNanodollars = S.Union([S.Literal(Unlimited), UsdFromNan
 
 /** Round reported charges to the storage precision. Only an explicit zero is free. */
 export const reportedCost = (cost: number | undefined) => {
-  if (cost === undefined || !Number.isFinite(cost) || cost < 0) return Effect.undefined
+  if (cost === undefined || !Number.isFinite(cost) || cost < 0) {
+    return Effect.undefined
+  }
   const units = cost === 0 ? 0 : Math.max(1, roundNanodollars(cost))
   return fromNanodollarsEffect(units).pipe(Effect.orElseSucceed(() => undefined))
 }
 
 /** Add in storage units so decimal top-ups do not accumulate floating-point error. */
 export const increase = Effect.fnUntraced(function* (limit: UsdLimit | undefined, amount: UsdLimit) {
-  if (amount === Unlimited || limit === Unlimited) return Unlimited
-  if (limit === undefined) return amount
+  if (amount === Unlimited || limit === Unlimited) {
+    return Unlimited
+  }
+  if (limit === undefined) {
+    return amount
+  }
   return yield* fromNanodollarsEffect(toNanodollars(limit) + toNanodollars(amount))
 })
 

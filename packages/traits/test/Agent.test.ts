@@ -100,7 +100,9 @@ describe("agent process", () => {
       })
       assert.isTrue(spawned)
       assert.strictEqual(result._tag, "Success")
-      if (result._tag === "Success") assert.strictEqual(result.success, "parent-run")
+      if (result._tag === "Success") {
+        assert.strictEqual(result.success, "parent-run")
+      }
     })
   )
 
@@ -123,7 +125,9 @@ describe("agent process", () => {
       )
       assert.isEmpty(messages)
       assert.strictEqual(result._tag, "Success")
-      if (result._tag === "Success") assert.strictEqual(result.success, `root read ${prompt}`)
+      if (result._tag === "Success") {
+        assert.strictEqual(result.success, `root read ${prompt}`)
+      }
     })
   )
 
@@ -164,7 +168,9 @@ describe("agent process", () => {
         read: ["{prompt}"]
       })
       assert.strictEqual(result._tag, "Success")
-      if (result._tag === "Success") assert.strictEqual(result.success, `prefix{prompt} ${prompt}`)
+      if (result._tag === "Success") {
+        assert.strictEqual(result.success, `prefix{prompt} ${prompt}`)
+      }
     })
   )
 
@@ -176,7 +182,9 @@ describe("agent process", () => {
         args: ["-e", "process.stdout.write(process.argv[1])", output]
       })
       assert.strictEqual(result._tag, "Success")
-      if (result._tag === "Success") assert.strictEqual(result.success, '{"type":"result","result":"unchanged"}\r\nΔ')
+      if (result._tag === "Success") {
+        assert.strictEqual(result.success, '{"type":"result","result":"unchanged"}\r\nΔ')
+      }
     })
   )
 
@@ -201,7 +209,9 @@ describe("agent process", () => {
         assert.instanceOf(result.failure, Agent.AgentError)
         const { reason } = result.failure
         assert.strictEqual(reason._tag, "NonZeroExit")
-        if (reason._tag === "NonZeroExit") assert.strictEqual(reason.exitCode, 1)
+        if (reason._tag === "NonZeroExit") {
+          assert.strictEqual(reason.exitCode, 1)
+        }
       }
       const output = Array.join(messages, "\n")
       assert.include(output, "failure")
@@ -258,7 +268,9 @@ describe("agent process", () => {
           }
           const { reason } = result.failure
           assert.strictEqual(reason._tag, expectedReason)
-          if (reason._tag === "ProcessFailed") assert.strictEqual(reason.cause._tag, "PlatformError")
+          if (reason._tag === "ProcessFailed") {
+            assert.strictEqual(reason.cause._tag, "PlatformError")
+          }
           assert.strictEqual(result.failure[Runtime.errorExitCode], 2)
           assert.strictEqual(CliError.getUserMessage(result.failure), result.failure.message)
         }

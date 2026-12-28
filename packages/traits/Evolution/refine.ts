@@ -13,7 +13,9 @@ const encodeGroups = JsonString.encode(S.Record(WorkspacePath, Uncertain))
 const sameTraits = S.toEquivalence(Trait.TraitFiles)
 
 export const refine = Effect.fn("Evolution.refine")(function* (groups: Readonly<Record<WorkspacePath, Uncertain>>) {
-  if (Record.isEmptyRecord(groups)) return 0
+  if (Record.isEmptyRecord(groups)) {
+    return 0
+  }
   const before = yield* Trait.traits
   const agent = yield* Agent
   const evidence = yield* encodeGroups(groups)
@@ -49,7 +51,9 @@ export const refine = Effect.fn("Evolution.refine")(function* (groups: Readonly<
     }
     previous.delete(traitPath)
     const trait = { ...original.content, ...edits }
-    if (trait.subject === original.content.subject && trait.assertion === original.content.assertion) continue
+    if (trait.subject === original.content.subject && trait.assertion === original.content.assertion) {
+      continue
+    }
     changes.push({ reason, trait, original })
   }
   for (const { reason, trait, original } of changes) {

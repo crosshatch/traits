@@ -20,7 +20,9 @@ const appendEvolution = Effect.fn("Journal.appendEvolution")(function* (current:
   let versions = lineage.versions
   const recordVersion = Effect.fnUntraced(function* (input: Input.Input) {
     const pin = yield* Input.pin(input)
-    if (HashMap.has(versions, pin)) return pin
+    if (HashMap.has(versions, pin)) {
+      return pin
+    }
     versions = HashMap.set(versions, pin, input.content)
     const record = yield* pipe(
       JournalEntry.cases.Version.make({ pin, content: input.content }),
@@ -34,7 +36,9 @@ const appendEvolution = Effect.fn("Journal.appendEvolution")(function* (current:
   const timestamp = yield* DateTime.now
   const evolution = { ...change, before, after, timestamp }
   const id = yield* pipe(evolution, Digest.fromJson(RecordedEvolution))
-  if (lineage.evolutions.has(id)) return current
+  if (lineage.evolutions.has(id)) {
+    return current
+  }
   const record = yield* pipe(JournalEntry.cases.Evolution.make({ id, evolution }), JsonString.encode(JournalEntry))
   records.push(record)
   return `${current}${Array.join(records, "\n\n")}\n\n`
@@ -92,7 +96,9 @@ export const read = file.pipe(
 /** Records nothing while the journal is disabled. */
 export const append = Effect.fn("Journal.append")(function* (change: AppliedEvolution) {
   const recording = yield* enabled
-  if (!recording) return
+  if (!recording) {
+    return
+  }
   const { root } = yield* GitRoot
   yield* pipe(
     (current: string | undefined) => appendEvolution(current ?? "", change),

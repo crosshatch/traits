@@ -27,12 +27,16 @@ export const groups = (tensions: ReadonlyArray<Tension>): ReadonlyArray<TensionG
   const graph = Graph.undirected<WorkspacePath, undefined>((mutable) => {
     const node = (path: WorkspacePath) => {
       const known = nodes.get(path)
-      if (known !== undefined) return known
+      if (known !== undefined) {
+        return known
+      }
       const added = Graph.addNode(mutable, path)
       nodes.set(path, added)
       return added
     }
-    for (const { first, second } of tensions) Graph.addEdge(mutable, node(first), node(second), undefined)
+    for (const { first, second } of tensions) {
+      Graph.addEdge(mutable, node(first), node(second), undefined)
+    }
   })
   return pipe(
     Graph.connectedComponents(graph),

@@ -49,9 +49,13 @@ export const save = Effect.fn("Review.saveDismissals")(function* ({
       }
     })
     const row = saved?.segments[0]
-    if (row === undefined) continue
+    if (row === undefined) {
+      continue
+    }
     const segment = SegmentRow.toAssessment(row)
-    if (segment === undefined || !pipe(segment, Assessment.isSuspicious(threshold))) continue
+    if (segment === undefined || !pipe(segment, Assessment.isSuspicious(threshold))) {
+      continue
+    }
     yield* db.update(T.segments).set({ dismissed: reason }).where(eq(T.segments.id, row.id))
     accepted.push(proposal)
   }

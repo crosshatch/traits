@@ -32,6 +32,8 @@ export const layer = (dotenv?: string) =>
       }
     }
 
-    if (dotenv === undefined) return Layer.empty
+    if (dotenv === undefined) {
+      return Layer.empty
+    }
     return yield* EnvFileNotFoundError.make({ dotenv, searched: candidates })
   }).pipe(Layer.unwrap)

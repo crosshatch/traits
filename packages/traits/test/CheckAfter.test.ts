@@ -507,7 +507,9 @@ describe("check --review", () => {
         assert.strictEqual(attributes("Review.acceptDismissals")?.get("traits.dismissals.accepted"), 1)
         assert.strictEqual(attributes("Cli.Check")?.get("traits.suspicions.after"), 0)
       }
-      if (evidence === conflicting) assert.isFalse(attributes("Cli.Check")?.has("traits.stop_reason"))
+      if (evidence === conflicting) {
+        assert.isFalse(attributes("Cli.Check")?.has("traits.stop_reason"))
+      }
       assert.strictEqual(Array.some(messages, String.includes(" + unknown agent costs")), !uncertain)
       if (uncertain) {
         assert.strictEqual(result, 0)
@@ -594,7 +596,9 @@ describe("check --review", () => {
         )
         assert.include(stored, '"conformance":0.1')
       }
-      if (dismissed) assert.isTrue(Array.some(messages, String.includes("cost unavailable + unknown agent costs")))
+      if (dismissed) {
+        assert.isTrue(Array.some(messages, String.includes("cost unavailable + unknown agent costs")))
+      }
     }
   }).pipe(
     Effect.scoped,
@@ -731,8 +735,12 @@ describe("check --review", () => {
         Match.when({ both: true }, () => [0, 0.5, finalScore]),
         Match.orElse(() => [0.5, finalScore])
       )
-      if (longRun) scores.push(0, 0, 0, 0)
-      if (repeat) scores.push(1)
+      if (longRun) {
+        scores.push(0, 0, 0, 0)
+      }
+      if (repeat) {
+        scores.push(1)
+      }
       let requests = 0
       const messages: Array<string> = []
       const { tracer, attributes, spans } = TestTracer.make()
@@ -778,7 +786,9 @@ describe("check --review", () => {
         Effect.provideService(Path.Path, { ...path, resolve: (...parts) => path.resolve(root, ...parts) }),
         Effect.match({ onFailure: Runtime.getErrorExitCode, onSuccess: () => 0 })
       )
-      if (loop === "--loop=1") assert.strictEqual(attributes("Cli.Check")?.get("traits.stop_reason"), "pass_limit")
+      if (loop === "--loop=1") {
+        assert.strictEqual(attributes("Cli.Check")?.get("traits.stop_reason"), "pass_limit")
+      }
       if (longRun) {
         const passes = Array.filter(spans, (span) => span.name === "Cli.Check.FixPass")
         assert.deepEqual(
@@ -796,7 +806,9 @@ describe("check --review", () => {
       const source = yield* fs.readFileString(path.join(root, "file.ts"))
       if (sourceOnly) {
         assert.strictEqual(calls, String.repeat("fix ", longRun ? 6 : 2))
-        if (longRun) assert.include(transcript, "Fix pass 6…")
+        if (longRun) {
+          assert.include(transcript, "Fix pass 6…")
+        }
         assert.strictEqual(source, "clean")
         assert.include(transcript, "No suspicions remain.")
         continue
@@ -811,7 +823,9 @@ describe("check --review", () => {
         Array.filter(messages, String.includes("suspicion  traits/example.md")),
         (verbose ? 1 : 0) + (finalScore === 0 ? 1 : 0)
       )
-      if (loop === "--loop=1") assert.include(transcript, "Fix pass limit reached (1)")
+      if (loop === "--loop=1") {
+        assert.include(transcript, "Fix pass limit reached (1)")
+      }
       if (repeat) {
         assert.include(transcript, `Fix pass 2${loop === "--loop" ? "" : " of 2"}…`)
         assert.include(transcript, "No suspicions remain.")
@@ -925,8 +939,9 @@ describe("check --review", () => {
         assert.strictEqual(Runtime.getErrorExitCode(failure), exitCode)
         if (failure._tag === "IncompleteCheckError") {
           assert.strictEqual(failure.reason._tag, "DismissalExtractionFailed")
-          if (failure.reason._tag === "DismissalExtractionFailed")
+          if (failure.reason._tag === "DismissalExtractionFailed") {
             assert.strictEqual(failure.reason.cause.reason, reason)
+          }
         }
         if (reason._tag === "ContentPolicyError") {
           assert.strictEqual(

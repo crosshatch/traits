@@ -50,7 +50,9 @@ export const make = Effect.fn("Elicitation.make")(function* <
     )
   }
   const config = yield* Effect.serviceOption(CurrentTraitsConfig)
-  if (Option.isSome(config) && config.value.elicitation === "client") return delegate
+  if (Option.isSome(config) && config.value.elicitation === "client") {
+    return delegate
+  }
   const request = yield* pipe(
     {
       mode: "form",
@@ -60,14 +62,18 @@ export const make = Effect.fn("Elicitation.make")(function* <
     S.decodeUnknownEffect(McpSchema.ElicitRequestFormParams),
     Effect.orElseSucceed(() => undefined)
   )
-  if (request === undefined) return delegate
+  if (request === undefined) {
+    return delegate
+  }
   const { getClient } = yield* McpSchema.McpServerClient
   const client = yield* getClient
   const result = yield* client.elicit(request).pipe(
     Effect.catchTags({ McpReverseOperationUnsupported: () => Effect.succeed(delegate) }),
     Effect.mapError((cause) => McpSchema.ElicitationDeclined.make({ request, cause }))
   )
-  if (result.action !== "accept") return result
+  if (result.action !== "accept") {
+    return result
+  }
   const content = yield* pipe(
     result.content,
     S.decodeEffect(schema),

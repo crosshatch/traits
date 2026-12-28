@@ -55,15 +55,19 @@ const print = Effect.fnUntraced(function* ({
       "\n"
     )
   )
-  if (Array.isArrayNonEmpty(blocks)) yield* Display.log(Array.join(blocks, "\n\n"), true)
-  for (const { first, second, relation, probability } of uncertain)
+  if (Array.isArrayNonEmpty(blocks)) {
+    yield* Display.log(Array.join(blocks, "\n\n"), true)
+  }
+  for (const { first, second, relation, probability } of uncertain) {
     yield* Display.log(`Uncertain ${relation} (${probability.toFixed(2)})  ${first} / ${second}`)
+  }
   if (yield* Verbose) {
     for (const {
       tension: { first, second },
       reason
-    } of dismissed)
+    } of dismissed) {
       yield* Display.log(`Dismissed ${first} / ${second} — ${reason}`)
+    }
   }
   const summary = `${Format.pluralize(tensions.length, "tension")} in ${Format.pluralize(compared, "pair")} of traits, ${Format.count(asked)} newly compared. ${uncertain.length} uncertain, ${dismissed.length} dismissed.`
   yield* Display.log(
@@ -93,11 +97,19 @@ const run = Effect.fnUntraced(
       if (Array.some(resolution, ({ action }) => action._tag === "Replace" || action.decision === "dismiss")) {
         detection = yield* Tension.detect({ traits: yield* Trait.traits })
         yield* print(detection)
-      } else yield* Display.diagnostic("No traits changed or tensions dismissed.", true)
-    } else yield* print(detection)
+      } else {
+        yield* Display.diagnostic("No traits changed or tensions dismissed.", true)
+      }
+    } else {
+      yield* print(detection)
+    }
     const { unanswered } = detection.counts
-    if (unanswered > 0) return yield* IncompleteComparisonError.make({ unanswered })
-    if (Array.isReadonlyArrayNonEmpty(detection.tensions)) return yield* TensionsFoundError.make({})
+    if (unanswered > 0) {
+      return yield* IncompleteComparisonError.make({ unanswered })
+    }
+    if (Array.isReadonlyArrayNonEmpty(detection.tensions)) {
+      return yield* TensionsFoundError.make({})
+    }
   },
   Effect.onExit(() => printSpend)
 )

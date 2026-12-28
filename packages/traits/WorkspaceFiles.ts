@@ -33,10 +33,16 @@ export const select = Effect.fn("WorkspaceFiles.select")(function* ({
         .realPath(absolute)
         .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined))
       // Keep missing files visible so the resolver reports them as unreadable.
-      if (target === undefined) return true
-      if (target === absolute) return true
+      if (target === undefined) {
+        return true
+      }
+      if (target === absolute) {
+        return true
+      }
       const relative = path.relative(root, target)
-      if (path.isAbsolute(relative) || relative === ".." || String.startsWith(relative, `..${path.sep}`)) return false
+      if (path.isAbsolute(relative) || relative === ".." || String.startsWith(relative, `..${path.sep}`)) {
+        return false
+      }
       const canonical = pipe(relative, String.split(path.sep), Array.join("/"))
       return eligible(canonical) && visible.has(canonical)
     }),

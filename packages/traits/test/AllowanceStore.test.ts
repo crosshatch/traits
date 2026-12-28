@@ -301,7 +301,9 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
   it.effect("rejects stale policy changes after a pause with or without a funded limit", () =>
     Effect.gen(function* () {
       for (const limit of [undefined, Money.Usd.make(1)]) {
-        if (limit !== undefined) yield* AllowanceStore.set(undefined, limit)
+        if (limit !== undefined) {
+          yield* AllowanceStore.set(undefined, limit)
+        }
         const before = yield* AllowanceStore.status
         yield* AllowanceStore.pause(limit)
         const stale = yield* Effect.flip(AllowanceStore.configure({ expected: before, unpriced: "warn" }))
@@ -448,7 +450,9 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
         const limit = Money.Usd.make(mode === "paused" ? 1 : 0)
         yield* AllowanceStore.set(undefined, limit)
         yield* AllowanceStore.record(used(Money.Usd.make(1)))
-        if (mode === "paused") yield* AllowanceStore.pause(limit)
+        if (mode === "paused") {
+          yield* AllowanceStore.pause(limit)
+        }
         const events = yield* watchChanges.pipe(Stream.unwrap, Stream.toQueue({ capacity: "unbounded" }))
         yield* Queue.take(events)
         yield* TestClock.adjust(AllowanceWindow)

@@ -55,7 +55,9 @@ export const pruneAssessments = Effect.fn("Assessment.pruneAssessments")(functio
             Match.orElse(() => "superseded" as const)
           )
           counts[outcome]++
-          if (outcome !== "kept") unreachable.push(row.id)
+          if (outcome !== "kept") {
+            unreachable.push(row.id)
+          }
         }
         if (!dryRun && Array.isArrayNonEmpty(unreachable)) {
           yield* db.delete(T.assessments).where(inArray(T.assessments.id, unreachable))

@@ -41,13 +41,21 @@ export const layer = Layer.effect(
       resolve: (id) => MutableRef.get(current).get(id),
       dismiss: (reasons) => {
         const latest = MutableRef.get(snapshot)
-        if (latest === undefined || reasons.size === 0) return
-        for (const id of reasons.keys()) MutableRef.get(current).delete(id)
+        if (latest === undefined || reasons.size === 0) {
+          return
+        }
+        for (const id of reasons.keys()) {
+          MutableRef.get(current).delete(id)
+        }
         const findings = Array.map(latest.report.findings, (finding) => {
           const { verdict } = finding
-          if (verdict._tag !== "Suspicion") return finding
+          if (verdict._tag !== "Suspicion") {
+            return finding
+          }
           const reason = reasons.get(verdict.metadata.id)
-          if (reason === undefined) return finding
+          if (reason === undefined) {
+            return finding
+          }
           return { ...finding, verdict: Report.Finding.FindingVerdict.cases.Dismissed.make({ reason }) }
         })
         MutableRef.set(snapshot, { ...latest, report: { ...latest.report, findings } })

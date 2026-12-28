@@ -9,8 +9,12 @@ import { Warnings } from "./Warnings.ts"
 /** Keep the validated connection, configuration and model alive until the command finishes. */
 export const layer = Effect.gen(function* () {
   const { issues, warnings, services, opened } = yield* prepare
-  if (Array.isReadonlyArrayNonEmpty(issues)) return yield* PreflightError.make({ issues })
-  if (services === undefined || Result.isFailure(opened)) return yield* Effect.die("Preflight lost its setup issues")
+  if (Array.isReadonlyArrayNonEmpty(issues)) {
+    return yield* PreflightError.make({ issues })
+  }
+  if (services === undefined || Result.isFailure(opened)) {
+    return yield* Effect.die("Preflight lost its setup issues")
+  }
   return Layer.mergeAll(
     services,
     Layer.succeed(Warnings, warnings),

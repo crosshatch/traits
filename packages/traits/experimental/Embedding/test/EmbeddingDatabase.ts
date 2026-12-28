@@ -12,7 +12,9 @@ const database = Effect.gen(function* () {
   const db = yield* SqliteDrizzle.makeWithDefaults({ relations })
   yield* Effect.gen(function* () {
     const existing = yield* client`SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'embeddings'`
-    if (Array.isReadonlyArrayNonEmpty(existing)) return
+    if (Array.isReadonlyArrayNonEmpty(existing)) {
+      return
+    }
     const { generateDrizzleJson, generateMigration } = yield* Effect.promise(() => import("drizzle-kit/payload/sqlite"))
     const empty = yield* Effect.promise(() => generateDrizzleJson({}))
     const current = yield* Effect.promise(() => generateDrizzleJson({ ...T, embeddings }))

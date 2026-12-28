@@ -24,10 +24,14 @@ export const lookup = Effect.fn("ComparisonStore.lookup")(function* ({
   readonly pairs: ReadonlyArray<DigestPair>
 }) {
   const saved = new Map<string, Answer>()
-  if (Array.isReadonlyArrayEmpty(pairs)) return saved
+  if (Array.isReadonlyArrayEmpty(pairs)) {
+    return saved
+  }
   const db = yield* Database.Database
   const row = yield* Database.findModel(model).pipe(Database.attempt)
-  if (row === undefined) return saved
+  if (row === undefined) {
+    return saved
+  }
   for (const chunk of Array.chunksOf(pairs, 400)) {
     const rows = yield* db
       .select()
@@ -46,11 +50,15 @@ export const record = Effect.fn("ComparisonStore.record")(function* (
   model: ModelReference,
   comparisons: ReadonlyArray<{ readonly pair: DigestPair; readonly answer: Answer }>
 ) {
-  if (!Array.isReadonlyArrayNonEmpty(comparisons)) return
+  if (!Array.isReadonlyArrayNonEmpty(comparisons)) {
+    return
+  }
   const db = yield* Database.Database
   yield* Effect.gen(function* () {
     const row = yield* Database.saveModel(model)
-    if (row === undefined) return
+    if (row === undefined) {
+      return
+    }
     for (const {
       pair: [first, second],
       answer: { relation, probability }
@@ -71,11 +79,15 @@ export const dismiss = Effect.fn("ComparisonStore.dismiss")(function* (
   model: ModelReference,
   reviews: ReadonlyArray<{ readonly pair: DigestPair; readonly reason: Reason }>
 ) {
-  if (Array.isReadonlyArrayEmpty(reviews)) return
+  if (Array.isReadonlyArrayEmpty(reviews)) {
+    return
+  }
   const db = yield* Database.Database
   yield* Effect.gen(function* () {
     const row = yield* Database.findModel(model)
-    if (row === undefined) return
+    if (row === undefined) {
+      return
+    }
     for (const {
       pair: [first, second],
       reason

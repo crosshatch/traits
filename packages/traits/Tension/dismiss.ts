@@ -20,7 +20,9 @@ export const TensionDismissal = S.Struct({
  * for a pair never compared. Traits with the same claim are never dismissed.
  */
 export const dismiss = Effect.fn("Tension.dismiss")(function* (dismissals: ReadonlyArray<TensionDismissal>) {
-  if (Array.isReadonlyArrayEmpty(dismissals)) return
+  if (Array.isReadonlyArrayEmpty(dismissals)) {
+    return
+  }
   const { models } = yield* CurrentTraitsConfig
   const claim = (path: WorkspacePath) => Effect.flatMap(Trait.read(path), ({ content }) => Claim.make(content))
   const reviews = yield* Effect.forEach(

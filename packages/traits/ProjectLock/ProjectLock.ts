@@ -26,7 +26,9 @@ export const layer = Effect.gen(function* () {
   const claim = Effect.fnUntraced(function* (key: string, holder: string) {
     const next = { holder, pid: process.pid }
     const [held] = yield* db.select().from(T.locks).where(eq(T.locks.key, key))
-    if (held !== undefined && ProcessUtil.isAlive(held.pid)) return false
+    if (held !== undefined && ProcessUtil.isAlive(held.pid)) {
+      return false
+    }
     // Each statement is atomic, so of the waiters that saw the lock free, one takes it.
     const claimed =
       held === undefined

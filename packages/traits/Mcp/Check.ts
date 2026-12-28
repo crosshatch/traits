@@ -126,18 +126,26 @@ export const layer = toolkit.toLayer(
           let prompt
           while (S.is(AllowanceError)(checkResult) || hasUnfunded(checkResult)) {
             const outcome = yield* requestFunding
-            if (outcome._tag === "InputRequired") prompt = outcome
-            if (outcome._tag !== "Available") break
+            if (outcome._tag === "InputRequired") {
+              prompt = outcome
+            }
+            if (outcome._tag !== "Available") {
+              break
+            }
             checkResult = yield* attempt
           }
           if (S.is(AllowanceError)(checkResult)) {
-            if (prompt !== undefined) return { prompt }
+            if (prompt !== undefined) {
+              return { prompt }
+            }
             return yield* checkResult
           }
           const full = yield* findings.publish(checkResult)
           const { warning } = yield* AllowanceStore.status
           const warnings = warning === undefined ? {} : { warning }
-          if (full === undefined || (!verbose && !Report.needsAttention(full))) return warnings
+          if (full === undefined || (!verbose && !Report.needsAttention(full))) {
+            return warnings
+          }
           const uncertain = Report.uncertain(full)
           const review = Report.forReview(full)
           const guidance = verbose

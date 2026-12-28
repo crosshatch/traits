@@ -73,7 +73,9 @@ export const writtenPaths = (event: CompletedCall): ReadonlyArray<string> => {
       Array.map((file) => file.file)
     )
   }
-  if (event.tool !== "write") return []
+  if (event.tool !== "write") {
+    return []
+  }
   return pipe(
     event.input,
     S.decodeUnknownOption(WriteInput),
@@ -160,7 +162,9 @@ export const make = (check: Check) =>
           if (verdict?.context !== undefined && Array.isReadonlyArrayNonEmpty(verdict.context)) {
             pending.set(event.id, verdict.context)
           }
-          if (event.tool === codeModeTool && !event.codemode) scripts.set(event.messageID, [])
+          if (event.tool === codeModeTool && !event.codemode) {
+            scripts.set(event.messageID, [])
+          }
         })
       )
 
@@ -191,7 +195,9 @@ export const make = (check: Check) =>
       /** Checks each file the call wrote. */
       const checkWritten = Effect.fnUntraced(function* (event: CompletedCall) {
         const paths = writtenPaths(event)
-        if (Array.isReadonlyArrayEmpty(paths)) return []
+        if (Array.isReadonlyArrayEmpty(paths)) {
+          return []
+        }
         // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The plugin API types session errors as `unknown`; a failure here is unexpected, so it becomes a defect.
         const session = yield* ctx.session.get({ sessionID: event.sessionID }).pipe(Effect.orDie)
         const { directory } = session.location
@@ -206,8 +212,12 @@ export const make = (check: Check) =>
           const context = pending.get(event.id) ?? []
           pending.delete(event.id)
           const inner = event.tool === codeModeTool && !event.codemode ? scripts.get(event.messageID) : undefined
-          if (inner !== undefined) scripts.delete(event.messageID)
-          if (event.status !== "completed") return
+          if (inner !== undefined) {
+            scripts.delete(event.messageID)
+          }
+          if (event.status !== "completed") {
+            return
+          }
           const outcomes = yield* checkWritten(event).pipe(
             Effect.catchCause((cause) =>
               Effect.logError("Trait check of written files failed", cause).pipe(
@@ -216,9 +226,13 @@ export const make = (check: Check) =>
             )
           )
           const own = [...context, ...fileNotes(outcomes)]
-          if (event.codemode) scripts.get(event.messageID)?.push(...own)
+          if (event.codemode) {
+            scripts.get(event.messageID)?.push(...own)
+          }
           const notes = [...own, ...(inner ?? [])]
-          if (Array.isReadonlyArrayNonEmpty(notes)) event.result = withNotes(event.result, notes)
+          if (Array.isReadonlyArrayNonEmpty(notes)) {
+            event.result = withNotes(event.result, notes)
+          }
         })
       )
     }, Effect.provide(NodeServices.layer))

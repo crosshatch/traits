@@ -32,10 +32,13 @@ export const CheckResult = S.Struct({
       const paths = new Set(Array.map(traits, ({ pin }) => pin.path))
       for (const file of Record.values(files)) {
         for (const [path, outcome] of Record.toEntries(file.traits)) {
-          if (!paths.has(path)) return `Unknown trait path: ${path}.`
+          if (!paths.has(path)) {
+            return `Unknown trait path: ${path}.`
+          }
           const result = assessment(outcome)
-          if (result !== undefined && Array.some(result.segments, (segment) => !isDismissalValid(threshold, segment)))
+          if (result !== undefined && Array.some(result.segments, (segment) => !isDismissalValid(threshold, segment))) {
             return "Only a suspicious segment can be dismissed."
+          }
         }
       }
       return true
@@ -64,8 +67,9 @@ export const dismissible = (checkResult: CheckResult) => {
       source?.read._tag !== "Read" ||
       resolved === undefined ||
       !isDismissible(source.traits[resolved.pin.path], resolved.content)
-    )
+    ) {
       return undefined
+    }
     return { file: { path, digest: source.read.digest }, trait: resolved.pin }
   }
 }
@@ -75,15 +79,21 @@ export const withDismissals = (
   checkResult: CheckResult,
   accepted: ReadonlyArray<PinnedAssessment<Dismissal>>
 ): CheckResult => {
-  if (Array.isReadonlyArrayEmpty(accepted)) return checkResult
+  if (Array.isReadonlyArrayEmpty(accepted)) {
+    return checkResult
+  }
   const files = { ...checkResult.files }
   for (const [path, items] of Map.groupBy(accepted, ({ file }) => file.path)) {
     const file = files[path]
-    if (file === undefined) continue
+    if (file === undefined) {
+      continue
+    }
     const traits = { ...file.traits }
     for (const [traitPath, dismissals] of Map.groupBy(items, ({ trait }) => trait.path)) {
       const outcome = traits[traitPath]
-      if (outcome?._tag !== "Assessed") continue
+      if (outcome?._tag !== "Assessed") {
+        continue
+      }
       const byLocation = PositionRange.index(Array.map(dismissals, ({ value }) => value))
       const segments = Array.map(outcome.assessment.segments, (segment) => {
         const dismissal = byLocation.get(PositionRange.key(segment.location))

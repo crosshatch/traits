@@ -59,7 +59,9 @@ export const run = Effect.fnUntraced(function* (
 ) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const handle = yield* spawner.spawn(command)
-  if (onSpawn !== undefined) yield* onSpawn
+  if (onSpawn !== undefined) {
+    yield* onSpawn
+  }
   const { stdout, ...status } = yield* Effect.all(
     {
       stdout: handle.stdout.pipe(Stream.decodeText, Stream.mkString),

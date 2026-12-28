@@ -43,7 +43,9 @@ export const anchors = (document: Markdown.Document): ReadonlyMap<Markdown.Headi
   const seen = new Map<string, number>()
   const result = new Map<Markdown.Heading, Anchor>()
   for (const block of document.blocks) {
-    if (block._tag !== "Heading") continue
+    if (block._tag !== "Heading") {
+      continue
+    }
     const text = plainText(block.content)
     const base = slugify(text)
     const count = seen.get(base) ?? 0

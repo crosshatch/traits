@@ -28,7 +28,9 @@ export const submit = Effect.fn("Review.dismiss")(function* ({ dismissals }: Sub
     reasons.set(id, entries.length > 1 ? "Duplicate" : "Stale")
     const versioned = findings.resolve(id)
     const [entry] = entries
-    if (versioned === undefined || entry === undefined || entries.length !== 1) return []
+    if (versioned === undefined || entry === undefined || entries.length !== 1) {
+      return []
+    }
     if (versioned === "NotDismissible") {
       reasons.set(id, versioned)
       return []
@@ -40,7 +42,9 @@ export const submit = Effect.fn("Review.dismiss")(function* ({ dismissals }: Sub
     yield* Effect.gen(function* () {
       const config = yield* TraitsConfig.CurrentTraitsConfig
       const model = config.models.decision
-      if (publishedModel === undefined || !sameModelReference(publishedModel, model)) return
+      if (publishedModel === undefined || !sameModelReference(publishedModel, model)) {
+        return
+      }
       const selected = yield* Input.select
       const resolved = yield* Trait.traits
       const paths = new Set(selected)
@@ -50,21 +54,29 @@ export const submit = Effect.fn("Review.dismiss")(function* ({ dismissals }: Sub
       for (const item of items) {
         const { file, trait } = item.dismissal
         const { path } = file
-        if (!paths.has(path) || versions.get(trait.path) !== trait.digest) continue
+        if (!paths.has(path) || versions.get(trait.path) !== trait.digest) {
+          continue
+        }
         let current = digests.get(path)
         if (current === undefined) {
           const input = yield* Effect.result(Input.read(path))
-          if (Result.isFailure(input)) current = Result.fail(input.failure)
-          else {
+          if (Result.isFailure(input)) {
+            current = Result.fail(input.failure)
+          } else {
             const { digest } = yield* Input.pin(input.success)
             current = Result.succeed(digest)
           }
           digests.set(path, current)
         }
-        if (Result.isFailure(current)) reasons.set(item.findingId, "Unreadable")
-        else if (current.success === file.digest) candidates.push(item)
+        if (Result.isFailure(current)) {
+          reasons.set(item.findingId, "Unreadable")
+        } else if (current.success === file.digest) {
+          candidates.push(item)
+        }
       }
-      if (Array.isReadonlyArrayEmpty(candidates)) return
+      if (Array.isReadonlyArrayEmpty(candidates)) {
+        return
+      }
       const saved = yield* save({ model, threshold: config.threshold, proposals: candidates })
       for (const { findingId: id } of saved) {
         accepted.push(id)

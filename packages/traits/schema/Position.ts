@@ -38,8 +38,11 @@ export const fromOffset = (source: string): PositionLookup => {
     let high = starts.length
     while (low < high) {
       const mid = Math.floor((low + high) / 2)
-      if (Array.getUnsafe(starts, mid) <= offset) low = mid + 1
-      else high = mid
+      if (Array.getUnsafe(starts, mid) <= offset) {
+        low = mid + 1
+      } else {
+        high = mid
+      }
     }
     return { line: Line.make(low), column: Column.make(offset - Array.getUnsafe(starts, low - 1) + 1) }
   }

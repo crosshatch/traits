@@ -33,9 +33,13 @@ export const destination = (
   { directory, trait: { name } }: TraitReplacement,
   replaced: ReadonlyArray<Input.ResolvedFile<Trait.Trait>>
 ) => {
-  if (directory !== undefined) return Trait.TraitLocation.file({ directory, name })
+  if (directory !== undefined) {
+    return Trait.TraitLocation.file({ directory, name })
+  }
   const [first] = replaced
-  if (first === undefined) return undefined
+  if (first === undefined) {
+    return undefined
+  }
   const namesakes = Array.filter(replaced, ({ content }) => content.name === name)
   return namesakes.length === 1 && namesakes[0] !== undefined
     ? namesakes[0].pin.path
@@ -70,10 +74,11 @@ export const place = Effect.fn("Evolution.place")(function* (change: EvolveInput
     change.after ?? [],
     Effect.fnUntraced(function* (replacement) {
       const path = destination(replacement, replaced)
-      if (path === undefined)
+      if (path === undefined) {
         return yield* EvolutionError.make({
           reason: EvolutionErrorReason.cases.MissingDirectory.make({ name: replacement.trait.name })
         })
+      }
       return yield* Trait.pin({ path, content: replacement.trait })
     }),
     { concurrency: 1 }

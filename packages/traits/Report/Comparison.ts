@@ -37,7 +37,9 @@ export const make = ({
   const accepted = new Set<string>()
   if (acceptedIds === undefined) {
     for (const finding of after?.findings ?? []) {
-      if (finding.verdict._tag === "Dismissed") accepted.add(findingKey(finding.path, finding))
+      if (finding.verdict._tag === "Dismissed") {
+        accepted.add(findingKey(finding.path, finding))
+      }
     }
   }
   const incomplete = after?.incomplete ?? []
@@ -47,9 +49,13 @@ export const make = ({
   let unverified = 0
   for (const { path, suspicion } of previous) {
     const key = findingKey(path, suspicion)
-    if (acceptedIds === undefined ? accepted.has(key) : acceptedIds.has(suspicion.metadata.id)) dismissed++
-    else if (remainingKeys.has(key)) remaining++
-    else if (unfinished.has(pair(path, suspicion.trait))) unverified++
+    if (acceptedIds === undefined ? accepted.has(key) : acceptedIds.has(suspicion.metadata.id)) {
+      dismissed++
+    } else if (remainingKeys.has(key)) {
+      remaining++
+    } else if (unfinished.has(pair(path, suspicion.trait))) {
+      unverified++
+    }
   }
   return {
     reported: previous.length,
@@ -64,6 +70,8 @@ export const make = ({
 
 export const render = (result: Comparison, mode: "review" | "fix"): string => {
   const { reported, fixed, dismissed, remaining, unverified, incomplete } = result
-  if (mode === "review") return `Reported: ${reported} · Dismissed: ${dismissed} · Remaining: ${remaining}`
+  if (mode === "review") {
+    return `Reported: ${reported} · Dismissed: ${dismissed} · Remaining: ${remaining}`
+  }
   return `Fixed: ${fixed}. Dismissed: ${dismissed}. Remaining: ${remaining}. New: ${result.new}. Unverified: ${unverified}.${incomplete === 0 ? "" : ` Verification incomplete (${Format.pluralize(incomplete, "unfinished check")}).`}`
 }

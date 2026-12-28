@@ -16,7 +16,9 @@ export const fromBytes = (bytes: Uint8Array): Vector => new Float32Array(new Uin
 export const dot = (self: Vector, that: Vector): number => {
   const length = Math.min(self.length, that.length)
   let sum = 0
-  for (let i = 0; i < length; i++) sum += self[i]! * that[i]!
+  for (let i = 0; i < length; i++) {
+    sum += self[i]! * that[i]!
+  }
   return sum
 }
 

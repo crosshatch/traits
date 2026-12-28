@@ -59,7 +59,9 @@ const readPages = async (directory: string): Promise<ReadonlyArray<Page>> => {
     Array.map(names, async (name) => {
       const source = await readFile(path.join(directory, name), "utf8")
       const match = frontmatter.exec(source)
-      if (match === null) return undefined
+      if (match === null) {
+        return undefined
+      }
       const meta = fields(match.groups?.fields ?? "")
       return {
         slug: String.slice(name, 0, -".md".length),
@@ -123,7 +125,9 @@ export const docsText = (options: {
           return undefined
         }
         const slug = markdownPage.exec(url)?.groups?.slug
-        if (url !== "/llms.txt" && slug === undefined) return next()
+        if (url !== "/llms.txt" && slug === undefined) {
+          return next()
+        }
         readPages(directory)
           .then((pages) => {
             const text =
@@ -133,8 +137,10 @@ export const docsText = (options: {
                     Option.map((page) => page.text),
                     Option.getOrUndefined
                   )
-            // oxlint-disable-next-line promise/no-callback-in-promise -- Connect hands a request it does not serve on through `next`, once the pages are read.
-            if (text === undefined) return next()
+            if (text === undefined) {
+              // oxlint-disable-next-line promise/no-callback-in-promise -- Connect hands a request it does not serve on through `next`, once the pages are read.
+              return next()
+            }
             response.setHeader("Content-Type", `text/${slug === undefined ? "plain" : "markdown"}; charset=utf-8`)
             return response.end(text)
           })
@@ -144,7 +150,9 @@ export const docsText = (options: {
     },
     async generateBundle() {
       // Only the client build writes files to serve.
-      if (this.environment.name !== "client") return
+      if (this.environment.name !== "client") {
+        return
+      }
       const pages = await readPages(directory)
       for (const page of pages) {
         this.emitFile({ type: "asset", fileName: `docs/${page.slug}.md`, source: page.text })

@@ -52,10 +52,18 @@ const statement = (change: Evolution.EvolveInput) => {
     " and "
   )
   const files = Array.join(before, " and ")
-  if (Array.isReadonlyArrayEmpty(before)) return `Adopt the ${after.length === 1 ? "trait" : "traits"} ${names}`
-  if (Array.isReadonlyArrayEmpty(after)) return `Remove ${files}`
-  if (before.length > 1 && after.length === 1) return `Merge ${files} into ${names}`
-  if (before.length === 1 && after.length > 1) return `Split ${files} into ${names}`
+  if (Array.isReadonlyArrayEmpty(before)) {
+    return `Adopt the ${after.length === 1 ? "trait" : "traits"} ${names}`
+  }
+  if (Array.isReadonlyArrayEmpty(after)) {
+    return `Remove ${files}`
+  }
+  if (before.length > 1 && after.length === 1) {
+    return `Merge ${files} into ${names}`
+  }
+  if (before.length === 1 && after.length > 1) {
+    return `Split ${files} into ${names}`
+  }
   return `Replace ${files} with ${names}`
 }
 
@@ -109,8 +117,12 @@ const proposalKey = (index: number) => `proposal${index + 1}`
 const proposalTitle = ({ change, proposed }: Evolution.PlacedChange) => {
   const { before, after } = parts(change)
   const [first] = after
-  if (first === undefined) return before[0] ?? ""
-  if (first.directory === undefined) return proposed[0]?.pin.path ?? first.trait.name
+  if (first === undefined) {
+    return before[0] ?? ""
+  }
+  if (first.directory === undefined) {
+    return proposed[0]?.pin.path ?? first.trait.name
+  }
   return first.directory === "." ? first.trait.name : `${first.directory}/${first.trait.name}`
 }
 
@@ -165,7 +177,9 @@ const adoption = ({ change, expected }: Evolution.PlacedChange): EvolveParameter
 })
 
 const choices = ({ original, alternatives = [] }: Proposal): ReadonlyArray<Choice> => {
-  if (Array.isReadonlyArrayEmpty(alternatives)) return [{ label: adopt, adoption: adoption(original.placed) }]
+  if (Array.isReadonlyArrayEmpty(alternatives)) {
+    return [{ label: adopt, adoption: adoption(original.placed) }]
+  }
   const dismissals = Array.map(original.tensions, ({ first, second }) => ({ first, second, reason: kept }))
   return [
     ...Array.map(alternatives, ({ placed }, index) => ({
@@ -179,8 +193,9 @@ const choices = ({ original, alternatives = [] }: Proposal): ReadonlyArray<Choic
 }
 
 const question = Effect.fnUntraced(function* ({ original, alternatives = [] }: Proposal) {
-  if (Array.isReadonlyArrayEmpty(alternatives))
+  if (Array.isReadonlyArrayEmpty(alternatives)) {
     return yield* describe(original, `${statement(original.placed.change)}?`)
+  }
   const proposed = yield* describe(original, `Proposed: ${statement(original.placed.change)}`)
   const options = yield* Effect.forEach(
     alternatives,
@@ -211,7 +226,9 @@ export const propose = Effect.fn("TraitAdoption.propose")(function* (proposals: 
       ? [{ change: original.placed.change, tensions: original.tensions }]
       : []
   )
-  if (Array.isArrayNonEmpty(inTension)) return reconcile(inTension)
+  if (Array.isArrayNonEmpty(inTension)) {
+    return reconcile(inTension)
+  }
   const asked = yield* Effect.forEach(
     proposals,
     Effect.fnUntraced(function* (proposal) {
@@ -242,12 +259,13 @@ export const propose = Effect.fn("TraitAdoption.propose")(function* (proposals: 
     ),
     instructions: `Ask about every proposal, each as its own question, together in one dialog when your UI accepts several questions. Offer exactly each proposal's listed options by label, and follow the chosen option's next. Once all are answered, ${save}`
   }).pipe(Effect.catchTags({ ElicitationDeclined: () => Effect.undefined }))
-  if (result === undefined)
+  if (result === undefined) {
     return TraitAdoptionOutcome.make({
       status: TraitAdoptionStatus.cases.Failed.make({}),
       instructions: "Report that the approval form failed. Do not call evolve."
     })
-  if (result.action === "client")
+  }
+  if (result.action === "client") {
     return TraitAdoptionOutcome.make({
       status: TraitAdoptionStatus.cases.Review.make({
         proposals: Array.map(asked, ({ question, choices }) => ({
@@ -257,6 +275,7 @@ export const propose = Effect.fn("TraitAdoption.propose")(function* (proposals: 
       }),
       instructions: result.instructions
     })
+  }
   const adoptions =
     result.action === "accept"
       ? Array.flatMap(asked, ({ choices }, index) => {
@@ -265,11 +284,12 @@ export const propose = Effect.fn("TraitAdoption.propose")(function* (proposals: 
           return Array.flatMap(choices, (choice) => (choice.label === label ? [choice.adoption] : []))
         })
       : []
-  if (!Array.isArrayNonEmpty(adoptions))
+  if (!Array.isArrayNonEmpty(adoptions)) {
     return TraitAdoptionOutcome.make({
       status: TraitAdoptionStatus.cases.Dismissed.make({}),
       instructions: "Stop. Do not ask again or call evolve."
     })
+  }
   return TraitAdoptionOutcome.make({
     status: TraitAdoptionStatus.cases.Approved.make({ adoptions }),
     instructions: `The user approved only these changes. ${save} Do not ask again about any other proposed change.`

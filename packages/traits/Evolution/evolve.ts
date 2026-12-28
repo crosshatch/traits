@@ -42,11 +42,13 @@ export const evolve = Effect.fn("Evolution.evolve")(
       after = [],
       reason
     } = yield* pipe(input, S.decodeEffect(EvolveInput, { onExcessProperty: "error" }))
-    if (expected !== undefined && expected.length !== before.length)
+    if (expected !== undefined && expected.length !== before.length) {
       return yield* EvolutionError.make({ reason: EvolutionErrorReason.cases.StaleApproval.make({}) })
+    }
     const selected = new Set(before)
-    if (selected.size !== before.length)
+    if (selected.size !== before.length) {
       return yield* EvolutionError.make({ reason: EvolutionErrorReason.cases.DuplicateBefore.make({}) })
+    }
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const { root } = yield* GitRoot
@@ -56,8 +58,9 @@ export const evolve = Effect.fn("Evolution.evolve")(
     const originals = yield* Effect.forEach(
       before,
       Effect.fnUntraced(function* (file, index) {
-        if (!discovered.has(file))
+        if (!discovered.has(file)) {
           return yield* EvolutionError.make({ reason: EvolutionErrorReason.cases.UnknownTrait.make({ path: file }) })
+        }
         const target = path.join(root, file)
         const resolved = yield* fs.realPath(target)
         const stat = yield* fs.lstat(target)
@@ -73,15 +76,17 @@ export const evolve = Effect.fn("Evolution.evolve")(
         if (expected !== undefined) {
           // Approval covers the entire file, including fields omitted from the assessment digest.
           const approved = expected[index]
-          if (approved?.path !== file || approved.digest !== (yield* Input.pin(source)).digest)
+          if (approved?.path !== file || approved.digest !== (yield* Input.pin(source)).digest) {
             return yield* EvolutionError.make({ reason: EvolutionErrorReason.cases.StaleApproval.make({}) })
+          }
         }
         if (refinement !== undefined) {
           const current = yield* Effect.option(Trait.resolve(source))
-          if (!Option.exists(current, (current) => sameTrait(refinement, current)))
+          if (!Option.exists(current, (current) => sameTrait(refinement, current))) {
             return yield* EvolutionError.make({
               reason: EvolutionErrorReason.cases.ChangedBeforeRefinement.make({ path: file })
             })
+          }
         }
         const { frontmatter } = yield* parse(source)
         return { source, name: frontmatter.name }
@@ -98,47 +103,54 @@ export const evolve = Effect.fn("Evolution.evolve")(
         const { body, ...frontmatter } = trait
         const { name } = frontmatter
         const matches = retained.get(name)
-        if (directory === undefined && matches !== undefined && matches.length > 1)
+        if (directory === undefined && matches !== undefined && matches.length > 1) {
           return yield* EvolutionError.make({ reason: EvolutionErrorReason.cases.AmbiguousReplacement.make({ name }) })
+        }
         const existing = matches?.length === 1 ? matches[0]?.source : undefined
         let file: WorkspacePath
         if (directory === undefined) {
-          if (first === undefined)
+          if (first === undefined) {
             return yield* EvolutionError.make({ reason: EvolutionErrorReason.cases.MissingDirectory.make({ name }) })
+          }
           file = existing?.path ?? Trait.TraitLocation.sibling({ of: first, name })
         } else if (directory === ".") {
           file = Trait.TraitLocation.file({ directory, name })
         } else {
-          if (!Trait.TraitLocation.accepts({ directory, existingDirectories }))
+          if (!Trait.TraitLocation.accepts({ directory, existingDirectories })) {
             return yield* EvolutionError.make({
               reason: EvolutionErrorReason.cases.InvalidDirectory.make({ directory })
             })
+          }
           let folder = root
           for (const component of String.split(directory, "/")) {
             folder = path.join(folder, component)
             const current = folder
             if (!(yield* fs.exists(current))) {
-              if (!String.startsWith(directory, "traits/") && current !== path.join(root, directory))
+              if (!String.startsWith(directory, "traits/") && current !== path.join(root, directory)) {
                 return yield* EvolutionError.make({
                   reason: EvolutionErrorReason.cases.MissingParent.make({ directory })
                 })
+              }
               yield* Effect.acquireRelease(fs.makeDirectory(current), (_, exit) =>
                 Exit.isFailure(exit) ? fs.remove(current).pipe(Effect.ignore) : Effect.void
               )
             }
-            if ((yield* fs.realPath(current)) !== current)
+            if ((yield* fs.realPath(current)) !== current) {
               return yield* EvolutionError.make({
                 reason: EvolutionErrorReason.cases.IrregularDirectory.make({ directory })
               })
+            }
           }
           file = Trait.TraitLocation.file({ directory, name })
         }
-        if (destinations.has(file))
+        if (destinations.has(file)) {
           return yield* EvolutionError.make({
             reason: EvolutionErrorReason.cases.DuplicateReplacement.make({ path: file })
           })
-        if (discovered.has(file) && !selected.has(file))
+        }
+        if (discovered.has(file) && !selected.has(file)) {
           return yield* EvolutionError.make({ reason: EvolutionErrorReason.cases.AlreadyExists.make({ path: file }) })
+        }
         destinations.add(file)
         const target = path.join(root, file)
         const text = yield* pipe(
@@ -171,10 +183,11 @@ export const evolve = Effect.fn("Evolution.evolve")(
         Exit.isFailure(exit) ? fs.rename(backup, target).pipe(Effect.orDie) : Effect.void
       )
       const current = yield* fs.readFileString(backup)
-      if (current !== content)
+      if (current !== content) {
         return yield* EvolutionError.make({
           reason: EvolutionErrorReason.cases.ChangedWhileEditing.make({ path: file })
         })
+      }
     }
     for (const { target, staged } of replacements) {
       yield* Effect.acquireRelease(fs.link(staged, target), (_, exit) =>
@@ -184,8 +197,9 @@ export const evolve = Effect.fn("Evolution.evolve")(
     const updated = yield* Trait.discover
     const visible = new Set(updated)
     for (const { file } of replacements) {
-      if (!visible.has(file))
+      if (!visible.has(file)) {
         return yield* EvolutionError.make({ reason: EvolutionErrorReason.cases.Unreachable.make({ path: file }) })
+      }
     }
     const head = yield* ChildProcess.make("git", ["-C", root, "rev-parse", "--revs-only", "HEAD"]).pipe(
       ProcessUtil.run,

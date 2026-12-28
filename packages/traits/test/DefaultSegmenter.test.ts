@@ -28,7 +28,9 @@ const assertRanges = ({
   readonly input: Input
   readonly ranges: ReadonlyArray<readonly [number, number]>
 }) => {
-  for (const part of parts) assert.strictEqual(part.input, input)
+  for (const part of parts) {
+    assert.strictEqual(part.input, input)
+  }
   assert.deepEqual(
     Array.map(parts, (part) => {
       const location = Segment.location(part)
@@ -111,7 +113,9 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
       ]) {
         const parts = yield* collect(input)
         assert.deepEqual(parts, [{ input }])
-        for (const part of parts) assert.isUndefined(Segment.location(part))
+        for (const part of parts) {
+          assert.isUndefined(Segment.location(part))
+        }
       }
     })
   )
@@ -278,8 +282,9 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
           assert.isDefined(offsets)
           assert.isTrue(Segment.content(part).isWellFormed())
           assert.isAtMost(countTokens(Segment.content(part)), defaults.maxTokens)
-          if (end === 0) assert.strictEqual(offsets.start, 0)
-          else {
+          if (end === 0) {
+            assert.strictEqual(offsets.start, 0)
+          } else {
             assert.isBelow(offsets.start, end)
             assert.isAtMost(countTokens(String.slice(input.content, offsets.start, end)), defaults.overlapTokens)
           }

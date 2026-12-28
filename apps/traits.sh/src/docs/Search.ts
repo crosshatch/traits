@@ -116,11 +116,15 @@ export const most = 8
 /** The best sections for a query: every word must appear; titles and headings weigh most. */
 export const search = (query: string): ReadonlyArray<Result> => {
   const terms = pipe(query, String.toLowerCase, String.split(/\s+/u), Array.filter(String.isNonEmpty))
-  if (!Array.isReadonlyArrayNonEmpty(terms)) return []
+  if (!Array.isReadonlyArrayNonEmpty(terms)) {
+    return []
+  }
   return pipe(
     entries,
     Array.flatMap((entry) => {
-      if (!Array.every(terms, (term) => String.includes(entry.haystack, term))) return []
+      if (!Array.every(terms, (term) => String.includes(entry.haystack, term))) {
+        return []
+      }
       const title = String.toLowerCase(entry.page)
       const heading = entry.heading === undefined ? "" : String.toLowerCase(entry.heading)
       const score = Array.reduce(

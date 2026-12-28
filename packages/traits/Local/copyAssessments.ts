@@ -12,7 +12,9 @@ export const copyAssessments = Effect.fn("Local.copyAssessments")(function* (dir
   const stat = yield* fs
     .lstat(path.join(directory, Database.filename))
     .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined))
-  if (stat?.type !== "File") return 0
+  if (stat?.type !== "File") {
+    return 0
+  }
   const db = yield* Database.Database
   const source = yield* Layer.build(LocalDatabase.layerAt(directory)).pipe(Effect.map(Context.get(Database.Database)))
   const models = new Map<number, number>()
@@ -36,10 +38,14 @@ export const copyAssessments = Effect.fn("Local.copyAssessments")(function* (dir
               .values(by)
               .onConflictDoUpdate({ target: [T.models.provider, T.models.model], set: by })
               .returning({ id: T.models.id })
-            if (model !== undefined) models.set(row.model, model.id)
+            if (model !== undefined) {
+              models.set(row.model, model.id)
+            }
           }
           const model = models.get(row.model)
-          if (model === undefined) continue
+          if (model === undefined) {
+            continue
+          }
           const [saved] = yield* db
             .insert(T.assessments)
             .values({ ...row, model })

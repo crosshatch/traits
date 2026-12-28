@@ -27,11 +27,15 @@ export const run = Effect.fn("Cli.Check.after")(function* ({
   const { suspicions, files } = Report.counts(report)
   const byId = Report.indexFindings({ report, checkResult: before })
   const count = mode === "review" ? byId.size : suspicions
-  if (count === 0) return { checkResult: before, report }
+  if (count === 0) {
+    return { checkResult: before, report }
+  }
   const verbose = yield* Verbose
   const prompt = yield* Review.toPrompt(report, mode)
   const suspicionCount = Format.pluralize(count, "suspicion")
-  if (mode === "fix") yield* Display.diagnostic(Display.styleStderr("bold", "Source fixes"))
+  if (mode === "fix") {
+    yield* Display.diagnostic(Display.styleStderr("bold", "Source fixes"))
+  }
   yield* Display.diagnostic(
     mode === "review"
       ? `Checking ${suspicionCount} for false positives…`
@@ -51,7 +55,9 @@ export const run = Effect.fn("Cli.Check.after")(function* ({
     })
   )
   yield* Display.endSection
-  if (mode === "review" && String.isNonEmpty(reply)) yield* Display.diagnostic(reply, true)
+  if (mode === "review" && String.isNonEmpty(reply)) {
+    yield* Display.diagnostic(reply, true)
+  }
   const extraction = yield* Review.Dismissal.fromReply(byId, reply).pipe(
     Effect.catchTags({
       AiError: (cause) =>
@@ -69,7 +75,9 @@ export const run = Effect.fn("Cli.Check.after")(function* ({
     return yield* extraction.failure
   }
   const proposals = Result.isSuccess(extraction) ? extraction.success : []
-  if (mode === "fix") yield* Display.diagnostic("Verifying fixes…", true)
+  if (mode === "fix") {
+    yield* Display.diagnostic("Verifying fixes…", true)
+  }
   const current =
     mode === "fix"
       ? yield* Check.check.pipe(
@@ -98,11 +106,15 @@ export const run = Effect.fn("Cli.Check.after")(function* ({
   const defer = fixUncertain && !verbose && after !== undefined && Report.hasUncertain(after)
   if (!defer && Result.isSuccess(extraction) && (mode === "fix" || comparison.dismissed > 0)) {
     yield* printReport(after)
-    if (!verbose) yield* printSummary(after, "uncertain")
+    if (!verbose) {
+      yield* printSummary(after, "uncertain")
+    }
   }
   const showSuccess = !Report.needsAttention(after) && mode === "fix" && Result.isSuccess(extraction)
   yield* Display.diagnostic(Report.Comparison.render(comparison, mode), !showSuccess)
-  if (Result.isFailure(extraction)) return yield* extraction.failure
+  if (Result.isFailure(extraction)) {
+    return yield* extraction.failure
+  }
   if (showSuccess) {
     const display = yield* Display.stdout
     yield* Display.log(Display.style({ display, color: "green", text: "No suspicions remain." }), true)

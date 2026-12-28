@@ -48,7 +48,9 @@ export const Tabs = Html.component({
     Chose: ($, { index }) => $.evolve({ active: index }),
     PressedKey: ($, { key }) => {
       const active = keyTarget(key, { index: $.model.active, count: Math.min($.props.labels.length, most) })
-      if (active === undefined) return $.model
+      if (active === undefined) {
+        return $.model
+      }
       return $.evolve({ active }).run(HtmlCommand.focus(Array.getUnsafe(buttons, active), () => Component.noop))
     }
   },

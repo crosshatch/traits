@@ -79,7 +79,9 @@ export const docsHighlight = (options: { readonly content: string }): PluginOpti
     },
     resolveId: (source) => (source === id ? resolved : undefined),
     async load(source) {
-      if (source !== resolved) return undefined
+      if (source !== resolved) {
+        return undefined
+      }
       const directory = path.resolve(root, options.content)
       const entries = await readdir(directory)
       const files = Array.map(
@@ -89,12 +91,16 @@ export const docsHighlight = (options: { readonly content: string }): PluginOpti
       const sources = await Promise.all(Array.map(files, (file) => readFile(file, "utf8")))
       const shiki = await highlighter
       const table: Record<string, ReadonlyArray<ReadonlyArray<Token>>> = {}
-      for (const file of files) this.addWatchFile(file)
+      for (const file of files) {
+        this.addWatchFile(file)
+      }
       for (const text of sources) {
         const { document } = parseMarkdownLenient(text)
         for (const { code, language } of blocksIn(document.blocks)) {
           const lang = languages[language]
-          if (lang === undefined) continue
+          if (lang === undefined) {
+            continue
+          }
           table[`${language}\n${code}`] = Array.map(shiki.codeToTokensBase(code, { lang, theme }), (line) =>
             Array.map(line, (token): Token => {
               const colour = colourVariable.exec(token.color ?? "")?.groups?.name ?? "foreground"

@@ -52,9 +52,13 @@ export const make = Effect.fn("TraitIndex.make")(function* (traits: ReadonlyArra
 
 /** The indexed traits nearest some text, nearest first: the ones it may repeat, refine or contradict. */
 export const nearest = Effect.fn("TraitIndex.nearest")(function* (index: TraitIndex, text: string) {
-  if (Array.isReadonlyArrayEmpty(index.entries)) return []
+  if (Array.isReadonlyArrayEmpty(index.entries)) {
+    return []
+  }
   const [query] = yield* Embeddings.embed([text])
-  if (query === undefined) return []
+  if (query === undefined) {
+    return []
+  }
   return Array.map(
     Vector.nearest({ query, candidates: index.entries, vector: ({ whole }) => whole, limit: relatedLimit }),
     ({ item }) => item.trait

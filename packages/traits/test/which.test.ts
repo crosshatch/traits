@@ -10,7 +10,9 @@ layer(NodeServices.layer)("which", (it) => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      if (path.sep === "\\") return
+      if (path.sep === "\\") {
+        return
+      }
       const root = yield* fs.makeTempDirectoryScoped()
       const command = "./agent $HOME 'quoted'"
       const file = path.join(root, command)
@@ -27,7 +29,9 @@ layer(NodeServices.layer)("which", (it) => {
   it.effect("searches PATH for a bare name", () =>
     Effect.gen(function* () {
       const path = yield* Path.Path
-      if (path.sep === "\\") return
+      if (path.sep === "\\") {
+        return
+      }
       const found = yield* which("sh", ".")
       assert.isTrue(Option.isSome(found))
       const missing = yield* which("no-such-command-anywhere", ".")

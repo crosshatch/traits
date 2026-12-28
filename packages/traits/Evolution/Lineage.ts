@@ -24,30 +24,35 @@ export const fromString = Effect.fn("Lineage.fromString")(function* (text: strin
   const evolutions = new Map<Digest.Digest, RecordedEvolution>()
   let parents: AdjacencyIndex = HashMap.empty()
   let children: AdjacencyIndex = HashMap.empty()
-  if (text === "") return { versions, evolutions, parents, children }
-  if (!String.endsWith(text, "\n\n"))
+  if (text === "") {
+    return { versions, evolutions, parents, children }
+  }
+  if (!String.endsWith(text, "\n\n")) {
     return yield* JournalIntegrityError.make({ reason: JournalIntegrityErrorReason.cases.IncompleteEntry.make({}) })
+  }
   for (const record of pipe(text, String.slice(0, -2), String.split("\n\n"))) {
     const entry = yield* pipe(record, JsonString.decode(JournalEntry))
     if (entry._tag === "Version") {
       const { pin, content } = entry
       const actual = yield* FilePin.pin({ path: pin.path, content })
-      if (actual.digest !== pin.digest)
+      if (actual.digest !== pin.digest) {
         return yield* JournalIntegrityError.make({
           reason: JournalIntegrityErrorReason.cases.TraitDigestMismatch.make({
             path: pin.path,
             digests: { expected: pin.digest, actual: actual.digest }
           })
         })
+      }
       versions = HashMap.set(versions, pin, content)
     } else {
       const id = yield* pipe(entry.evolution, Digest.fromJson(RecordedEvolution))
-      if (id !== entry.id)
+      if (id !== entry.id) {
         return yield* JournalIntegrityError.make({
           reason: JournalIntegrityErrorReason.cases.EvolutionDigestMismatch.make({
             digests: { expected: entry.id, actual: id }
           })
         })
+      }
       evolutions.set(id, entry.evolution)
     }
   }
@@ -59,8 +64,12 @@ export const fromString = Effect.fn("Lineage.fromString")(function* (text: strin
         })
       }
     }
-    for (const file of after) parents = link({ index: parents, file, group: before })
-    for (const file of before) children = link({ index: children, file, group: after })
+    for (const file of after) {
+      parents = link({ index: parents, file, group: before })
+    }
+    for (const file of before) {
+      children = link({ index: children, file, group: after })
+    }
   }
   return { versions, evolutions, parents, children }
 })
@@ -85,7 +94,9 @@ const adjacent = (index: AdjacencyIndex, file: FilePin.FilePin) => {
   let pins = HashSet.empty<FilePin.FilePin>()
   for (const group of groups) {
     for (const other of group) {
-      if (!Equal.equals(other, file)) pins = HashSet.add(pins, other)
+      if (!Equal.equals(other, file)) {
+        pins = HashSet.add(pins, other)
+      }
     }
   }
   return Array.sort(pins, pinOrder)

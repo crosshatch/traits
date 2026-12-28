@@ -14,7 +14,9 @@ describe("segment stream windowing", () => {
       let measuredTail = false
       const policy = { maxTokens: 6, overlapTokens: 2 }
       const count = (value: string) => {
-        if (String.includes(value, "z")) measuredTail = true
+        if (String.includes(value, "z")) {
+          measuredTail = true
+        }
         return value.length
       }
       const counter = { fits: (value: string, limit: number) => count(value) <= limit, count }

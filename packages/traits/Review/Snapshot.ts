@@ -23,10 +23,14 @@ export const fromCheckResult = (checkResult: Check.CheckResult, report: Report |
   const files: Array<FilePin.FilePin> = []
   const excluded: Array<Exclusion> = []
   for (const [path, file] of Record.toEntries(checkResult.files)) {
-    if (file.read._tag === "Read") files.push({ path, digest: file.read.digest })
+    if (file.read._tag === "Read") {
+      files.push({ path, digest: file.read.digest })
+    }
     for (const { pin: source } of checkResult.context.traits) {
       const outcome = file.traits[source.path]
-      if (outcome?._tag === "Excluded") excluded.push({ path, trait: source.path, by: outcome.by })
+      if (outcome?._tag === "Excluded") {
+        excluded.push({ path, trait: source.path, by: outcome.by })
+      }
     }
   }
   return {
@@ -50,7 +54,9 @@ export const SnapshotFilter = S.Struct({
 })
 
 export const filter = (snapshot: Snapshot, { path, trait, location }: SnapshotFilter): Snapshot => {
-  if (path === undefined && trait === undefined && location === undefined) return snapshot
+  if (path === undefined && trait === undefined && location === undefined) {
+    return snapshot
+  }
   const { checkContext, report, files, excluded } = snapshot
   const contradictions = Array.filter(
     report.contradictions ?? [],

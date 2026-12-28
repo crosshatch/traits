@@ -59,7 +59,9 @@ describe(watchFileChanges, () => {
         Effect.exit
       )
       assert.isTrue(Exit.isFailure(result))
-      if (Exit.isFailure(result)) assert.strictEqual(Cause.squash(result.cause), defect)
+      if (Exit.isFailure(result)) {
+        assert.strictEqual(Cause.squash(result.cause), defect)
+      }
     })
   )
 })

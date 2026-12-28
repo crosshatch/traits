@@ -35,7 +35,9 @@ const readSegments = (rows: ReadonlyArray<T.segments["$inferSelect"]>, threshold
   const segments: Array<SegmentAssessment> = []
   for (const row of rows) {
     const segment = SegmentRow.toAssessment(row)
-    if (segment === undefined) return undefined
+    if (segment === undefined) {
+      return undefined
+    }
     if (isDismissalValid(threshold, segment)) {
       segments.push(segment)
     } else {
@@ -60,7 +62,9 @@ export const lookup = Effect.fn("AssessmentStore.lookup")(function* ({
   readonly traits: ReadonlyArray<ResolvedFile<Trait>>
 }) {
   const pins = Array.map(traits, ({ pin }) => [pin.path, pin.digest])
-  if (Array.isReadonlyArrayEmpty(pins)) return (): SavedAssessment | "baselined" | undefined => undefined
+  if (Array.isReadonlyArrayEmpty(pins)) {
+    return (): SavedAssessment | "baselined" | undefined => undefined
+  }
   const db = yield* Database.Database
   const rows = yield* db.query.assessments
     .findMany({
@@ -77,9 +81,15 @@ export const lookup = Effect.fn("AssessmentStore.lookup")(function* ({
   const byTrait = new Map(Array.map(rows, (row) => [`${row.criteriaDigest}:${row.traitPath}`, row] as const))
   return ({ content, pin }: ResolvedFile<Trait>): SavedAssessment | "baselined" | undefined => {
     const row = byTrait.get(`${pin.digest}:${pin.path}`)
-    if (row === undefined) return undefined
-    if (row.baselined) return "baselined"
-    if (content.prelude !== undefined) return undefined
+    if (row === undefined) {
+      return undefined
+    }
+    if (row.baselined) {
+      return "baselined"
+    }
+    if (content.prelude !== undefined) {
+      return undefined
+    }
     const segments = readSegments(row.segments, threshold)
     return segments && { complete: row.complete, assessment: { segments } }
   }
@@ -101,7 +111,9 @@ export const record = Effect.fn("AssessmentStore.record")(function* (
   const db = yield* Database.Database
   yield* Effect.gen(function* () {
     const modelRow = yield* Database.saveModel(model)
-    if (modelRow === undefined) return
+    if (modelRow === undefined) {
+      return
+    }
     const saved = { path, model: modelRow.id, fileDigest: digest }
     yield* Effect.forEach(
       Array.filter(
@@ -119,7 +131,9 @@ export const record = Effect.fn("AssessmentStore.record")(function* (
             set: complete ? { complete } : { path }
           })
           .returning({ id: T.assessments.id })
-        if (row === undefined) return
+        if (row === undefined) {
+          return
+        }
         for (const segment of segments) {
           const columns = SegmentRow.fromAssessment(segment)
           const [previous] = yield* db
@@ -154,11 +168,15 @@ export const baseline = Effect.fn("AssessmentStore.baseline")(function* (
   { model, file: { path, digest } }: AssessmentTarget,
   traits: ReadonlyArray<ResolvedFile<Trait>>
 ) {
-  if (!Array.isReadonlyArrayNonEmpty(traits)) return 0
+  if (!Array.isReadonlyArrayNonEmpty(traits)) {
+    return 0
+  }
   const db = yield* Database.Database
   return yield* Effect.gen(function* () {
     const modelRow = yield* Database.saveModel(model)
-    if (modelRow === undefined) return 0
+    if (modelRow === undefined) {
+      return 0
+    }
     const rows = yield* db
       .insert(T.assessments)
       .values(

@@ -92,7 +92,9 @@ export const assertFits = Effect.fn("Batches.assertFits")(function* <Input exten
 ) {
   const { questions, remaining } = yield* weigh(options)
   const oversized = Array.flatMap(questions, ({ entry: [name], weight }) => (weight > remaining ? [name] : []))
-  if (Array.isArrayNonEmpty(oversized)) return yield* BatchOversizedError.make({ questions: oversized })
+  if (Array.isArrayNonEmpty(oversized)) {
+    return yield* BatchOversizedError.make({ questions: oversized })
+  }
 })
 
 /** Emit each funded request as it completes, or its failure with its questions. An invalid request is narrowed to single questions. */
@@ -102,7 +104,9 @@ export const stream = Effect.fn("Batches.stream")(function* <Input extends S.Con
   const policy = yield* DecisionPolicy
 
   // Avoid tokenizing unfunded work. An empty batch requires no allowance.
-  if (!Record.isEmptyRecord(options.decisions)) yield* AllowanceStore.assertAvailable
+  if (!Record.isEmptyRecord(options.decisions)) {
+    yield* AllowanceStore.assertAvailable
+  }
   const { questions, remaining } = yield* weigh(options)
   const groups = Array.map(
     chunksByWeight(questions, {
@@ -125,7 +129,9 @@ export const stream = Effect.fn("Batches.stream")(function* <Input extends S.Con
   const ask =
     (narrow: (entries: ReadonlyArray<Entry<D>>) => Asked<AiError.AiError | DecisionSpendError>) =>
     (entries: ReadonlyArray<Entry<D>>): Asked => {
-      if (!Array.isReadonlyArrayNonEmpty(entries)) return Stream.empty
+      if (!Array.isReadonlyArrayNonEmpty(entries)) {
+        return Stream.empty
+      }
       const reject = (error: AiError.AiError | DecisionSpendError): Asked =>
         Stream.succeed(Result.fail({ questions: Array.map(entries, ([name]) => name), error }))
       return Stream.fromEffect(request(entries)).pipe(

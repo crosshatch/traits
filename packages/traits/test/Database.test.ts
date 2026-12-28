@@ -32,7 +32,9 @@ layer(NodeServices.layer)("Database", (it) => {
       const fs = yield* FileSystem.FileSystem
       const file = yield* fs.makeTempFileScoped()
       const error = yield* Layer.build(TestDatabase.layerAt(file)).pipe(Effect.flip)
-      if (error.reason._tag !== "FileSystem") return assert.fail("Expected a filesystem failure")
+      if (error.reason._tag !== "FileSystem") {
+        return assert.fail("Expected a filesystem failure")
+      }
       assert.strictEqual(error.reason.cause._tag, "PlatformError")
     })
   )
@@ -47,10 +49,14 @@ layer(NodeServices.layer)("Database", (it) => {
         const error = yield* db.select().from(T.assessments).pipe(Database.transaction, Effect.flip)
         assert.strictEqual(error._tag, "DatabaseError")
         assert.strictEqual(error.message, "Cannot access the Traits database: no such table: assessments")
-        if (error.reason._tag !== "Query") return assert.fail("Expected a query failure")
+        if (error.reason._tag !== "Query") {
+          return assert.fail("Expected a query failure")
+        }
         assert.strictEqual(error.reason.cause._tag, "EffectDrizzleQueryError")
         const raw = yield* db.$client.unsafe("SELECT * FROM assessments").pipe(Database.attempt, Effect.flip)
-        if (raw.reason._tag !== "Query") return assert.fail("Expected a query failure")
+        if (raw.reason._tag !== "Query") {
+          return assert.fail("Expected a query failure")
+        }
         assert.strictEqual(raw.reason.cause._tag, "SqlError")
         const other = yield* Effect.fail("unrelated" as const).pipe(Database.transaction, Effect.flip)
         assert.strictEqual(other, "unrelated")
@@ -69,7 +75,9 @@ layer(NodeServices.layer)("Database", (it) => {
       const file = path.join(directory, Database.filename)
       const before = yield* fs.readFile(file)
       const error = yield* Layer.build(TestDatabase.layerAt(directory)).pipe(Effect.scoped, Effect.flip)
-      if (error.reason._tag !== "SchemaDrift") return assert.fail("Expected schema drift")
+      if (error.reason._tag !== "SchemaDrift") {
+        return assert.fail("Expected schema drift")
+      }
       assert.strictEqual(error.reason.path, file)
       assert.deepEqual(error.reason.plan, {
         _tag: "Statements",
@@ -94,7 +102,9 @@ layer(NodeServices.layer)("Database", (it) => {
         db.$client.unsafe("ALTER TABLE segments RENAME COLUMN dismissed TO reason")
       ).pipe(Effect.provide(TestDatabase.layerAt(directory)))
       const error = yield* Layer.build(TestDatabase.layerAt(directory)).pipe(Effect.scoped, Effect.flip)
-      if (error.reason._tag !== "SchemaDrift") return assert.fail("Expected schema drift")
+      if (error.reason._tag !== "SchemaDrift") {
+        return assert.fail("Expected schema drift")
+      }
       assert.strictEqual(error.reason.plan._tag, "Underivable")
       const actual = Array.findFirst(error.reason.actual, String.startsWith("CREATE TABLE `segments`"))
       assert.include(Option.getOrThrow(actual), "reason")
@@ -110,8 +120,12 @@ layer(NodeServices.layer)("Database", (it) => {
         Effect.provide(TestDatabase.layerAt(directory))
       )
       const error = yield* Layer.build(TestDatabase.layerAt(directory)).pipe(Effect.scoped, Effect.flip)
-      if (error.reason._tag !== "SchemaDrift") return assert.fail("Expected schema drift")
-      if (error.reason.plan._tag !== "Statements") return assert.fail("Expected statements")
+      if (error.reason._tag !== "SchemaDrift") {
+        return assert.fail("Expected schema drift")
+      }
+      if (error.reason.plan._tag !== "Statements") {
+        return assert.fail("Expected statements")
+      }
       assert.lengthOf(error.reason.plan.statements, 1)
       assert.include(error.reason.plan.statements[0], "CREATE INDEX `segments_by_location`")
     })

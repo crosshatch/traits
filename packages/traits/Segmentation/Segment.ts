@@ -27,7 +27,9 @@ export const content = ({ input, offsets }: Segment) =>
   offsets === undefined ? input.content : String.slice(input.content, offsets.start, offsets.end)
 
 export const location = ({ input, offsets }: Segment): PositionRange.PositionRange | undefined => {
-  if (offsets === undefined) return undefined
+  if (offsets === undefined) {
+    return undefined
+  }
   const positionAt = positionLookups.getOrInsertComputed(input, ({ content }) => Position.fromOffset(content))
   return { start: positionAt(offsets.start), end: positionAt(offsets.end) }
 }

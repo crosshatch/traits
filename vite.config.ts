@@ -60,7 +60,6 @@ export default defineConfig({
             "arrow-body-style",
             "capitalized-comments",
             "complexity",
-            "curly",
             "default-case",
             "effecttsgo/api-stability-leak",
             "eslint/array-callback-return",

@@ -44,8 +44,9 @@ export const pendingUnpriced: Effect.Effect<PendingUnpriced, Database.DatabaseEr
       .select({ count: count(), last: max(T.usage.id), created: max(T.usage.created) })
       .from(T.usage)
       .where(and(pending, gt(T.usage.created, now - AllowanceWindow)))
-    if (snapshot === undefined || snapshot.last === null || snapshot.created === null)
+    if (snapshot === undefined || snapshot.last === null || snapshot.created === null) {
       return { count: 0, clear: Effect.succeed(0) }
+    }
     // The ID separates simultaneous requests. The timestamp excludes reused IDs after pruning.
     const clear = db
       .update(T.usage)
@@ -109,10 +110,13 @@ export const RespectPause = Context.Reference("traits/Allowance/RespectPause", {
 /** Check the latest spend before starting paid work. In-flight requests may still incur charges. */
 export const assertAvailable = Effect.gen(function* () {
   const balance = yield* status
-  if (balance.paused && (yield* RespectPause))
+  if (balance.paused && (yield* RespectPause)) {
     return yield* AllowanceError.make({ reason: AllowanceErrorReason.cases.Paused.make({}) })
+  }
   const reason = Balance.blocked(balance)
-  if (reason !== undefined) return yield* AllowanceError.make({ reason })
+  if (reason !== undefined) {
+    return yield* AllowanceError.make({ reason })
+  }
 })
 
 const save = Effect.fnUntraced(function* ({
@@ -153,7 +157,9 @@ const save = Effect.fnUntraced(function* ({
             and(eq(T.allowances.id, 1), eq(T.allowances.nanodollars, Money.toNanodollars(expectedLimit)), unchanged)
           )
   const rows = yield* write.returning().pipe(Database.attempt)
-  if (Array.isReadonlyArrayEmpty(rows)) return yield* AllowanceChangedError.make({})
+  if (Array.isReadonlyArrayEmpty(rows)) {
+    return yield* AllowanceChangedError.make({})
+  }
 })
 
 /** Decision model usage for this session, including child processes that inherited its ID. */

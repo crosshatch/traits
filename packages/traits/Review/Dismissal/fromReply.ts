@@ -13,13 +13,16 @@ export const fromReply = Effect.fn("Review.dismissalsFromReply")(
   function* (findings: ReadonlyMap<FindingId, PinnedAssessment<Suspicion>>, reply: string) {
     yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsDismissalsCandidates, findings.size)
     const dismissals: Array<DismissalProposal> = []
-    if (String.isEmpty(reply) || findings.size === 0) return dismissals
+    if (String.isEmpty(reply) || findings.size === 0) {
+      return dismissals
+    }
     const lines = Record.fromEntries(
       Array.map(String.split(reply, /\r?\n/u), (text, index) => [`line${index + 1}`, String.trim(text)] as const)
     )
     const candidates = Record.filter(lines, S.is(Reason))
-    if (Record.isEmptyRecord(candidates))
+    if (Record.isEmptyRecord(candidates)) {
       return yield* DismissalExtractionError.make({ reason: ExtractionErrorReason.cases.NoEvidence.make({}) })
+    }
     const batch = {
       input: S.Record(S.String, S.String),
       value: lines,
@@ -38,20 +41,26 @@ export const fromReply = Effect.fn("Review.dismissalsFromReply")(
     const used = new Set<string>()
     for (const [id, finding] of findings) {
       const outcome = outcomes[`finding${id}`]
-      if (outcome === undefined || Result.isFailure(outcome))
+      if (outcome === undefined || Result.isFailure(outcome)) {
         return yield* DismissalExtractionError.make({
           reason: ExtractionErrorReason.cases.InvalidResponse.make({})
         })
+      }
       const { label, probabilities } = outcome.success
-      if (label === "none" || (probabilities[label] ?? 0) <= 0.5) continue
+      if (label === "none" || (probabilities[label] ?? 0) <= 0.5) {
+        continue
+      }
       const reason = candidates[label]
       // Later IDs may be cross-references in the explanation.
       const target = reason === undefined ? undefined : /#\d+\b/u.exec(reason)?.[0]
-      if (target !== undefined && target !== `#${id}`) continue
-      if (reason === undefined || used.has(label))
+      if (target !== undefined && target !== `#${id}`) {
+        continue
+      }
+      if (reason === undefined || used.has(label)) {
         return yield* DismissalExtractionError.make({
           reason: ExtractionErrorReason.cases.AmbiguousEvidence.make({})
         })
+      }
       used.add(label)
       dismissals.push({
         dismissal: pinDismissal(finding, reason),

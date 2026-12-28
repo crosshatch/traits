@@ -72,7 +72,9 @@ export class LoopRequiresFixError extends S.TaggedError<LoopRequiresFixError, { 
 
 /** The patterns as a check takes them, relative to the workspace root, from the ones a terminal gives relative to the current directory. */
 const fromCurrentDirectory = Effect.fnUntraced(function* (patterns: ReadonlyArray<string>) {
-  if (!Array.isReadonlyArrayNonEmpty(patterns)) return undefined
+  if (!Array.isReadonlyArrayNonEmpty(patterns)) {
+    return undefined
+  }
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const { root } = yield* GitRoot
@@ -98,7 +100,9 @@ const run = Effect.fnUntraced(
       const initial = yield* Report.make(before).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       const { suspicions } = Report.counts(initial)
       yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsSuspicionsBefore, suspicions)
-      if (initial === undefined) return yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsSuspicionsAfter, 0)
+      if (initial === undefined) {
+        return yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsSuspicionsAfter, 0)
+      }
       report = initial
     } while (Report.hasUnfundedChecks(report) && (yield* AllowanceSetup.raise))
 
@@ -149,7 +153,9 @@ const run = Effect.fnUntraced(
         }
       }
       const { suspicions } = Report.counts(remaining)
-      if (fixing) yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsSuspicionsAfter, suspicions)
+      if (fixing) {
+        yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsSuspicionsAfter, suspicions)
+      }
       return { verified, remaining, added, suspicions }
     })
     for (let pass = 1; ; pass++) {
@@ -165,7 +171,9 @@ const run = Effect.fnUntraced(
           )
         : step
       yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsSuspicionsAfter, suspicions)
-      if (remaining === undefined) return
+      if (remaining === undefined) {
+        return
+      }
       const actionable =
         (args.fixViolations && Report.hasSuspicions(remaining)) || (args.fixUncertain && Report.hasUncertain(remaining))
       if (args.loop !== undefined && actionable && !Report.hasIncomplete(remaining)) {
@@ -190,18 +198,24 @@ const run = Effect.fnUntraced(
           true
         )
       }
-      if (remaining.incompleteComparisons !== undefined)
+      if (remaining.incompleteComparisons !== undefined) {
         return yield* IncompleteCheckError.make({
           reason: IncompleteCheckErrorReason.cases.IncompleteComparisons.make({
             count: remaining.incompleteComparisons.unanswered
           })
         })
-      if (Report.hasIncomplete(remaining))
+      }
+      if (Report.hasIncomplete(remaining)) {
         return yield* IncompleteCheckError.make({
           reason: IncompleteCheckErrorReason.cases.IncompleteChecks.make({ count: remaining.incomplete.length })
         })
-      if (Report.hasSuspicions(remaining)) return yield* SuspicionsFoundError.make({})
-      if (remaining.contradictions !== undefined) return yield* ContradictionsFoundError.make({})
+      }
+      if (Report.hasSuspicions(remaining)) {
+        return yield* SuspicionsFoundError.make({})
+      }
+      if (remaining.contradictions !== undefined) {
+        return yield* ContradictionsFoundError.make({})
+      }
       return
     }
   },

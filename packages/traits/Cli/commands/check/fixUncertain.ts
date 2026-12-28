@@ -10,7 +10,9 @@ import { IncompleteCheckError, IncompleteCheckErrorReason } from "./IncompleteCh
 
 export const fixUncertain = Effect.fn("Cli.Check.fixUncertain")(function* (report: Report.Report) {
   const groups = Report.uncertain(report)
-  if (groups === undefined) return undefined
+  if (groups === undefined) {
+    return undefined
+  }
   const count = Record.size(groups)
   yield* Display.diagnostic(Display.styleStderr("bold", "Trait refinement"))
   yield* Display.diagnostic(`Refining ${Format.pluralize(count, "trait")} with uncertain findings…`, true)

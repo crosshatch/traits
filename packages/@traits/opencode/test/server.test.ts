@@ -128,7 +128,9 @@ layer(NodeServices.layer, { excludeTestServices: true })("plugin in an embedded 
       |return { state: { bad, good } }
       `)
       const { info } = yield* run((params) => {
-        if (params._tag !== "Artifact") return Effect.void
+        if (params._tag !== "Artifact") {
+          return Effect.void
+        }
         const { content } = params.artifact
         checked.push(content)
         return usesVar(content)
@@ -159,8 +161,12 @@ layer(NodeServices.layer, { excludeTestServices: true })("plugin in an embedded 
       |})
       `)
       const { results } = yield* run((params) => {
-        if (params._tag !== "Artifact") return Effect.void
-        if (pipe(params.artifact.path, String.endsWith("c.ts"))) return Effect.die("boom")
+        if (params._tag !== "Artifact") {
+          return Effect.void
+        }
+        if (pipe(params.artifact.path, String.endsWith("c.ts"))) {
+          return Effect.die("boom")
+        }
         return usesVar(params.artifact.content)
           ? TraitSuspicionError.make({
               trait: "prefer-const",

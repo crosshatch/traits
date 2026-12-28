@@ -32,8 +32,11 @@ export const make = ({
   return function* (start: number, end: number): Generator<Result.Result<Range, number>> {
     // Probe incrementally so even a single enormous unit can be consumed lazily.
     const size = windowSize(start, end)
-    if (size === end - start) yield Result.succeed([start, end])
-    else yield* windows({ start, end, firstSize: size })
+    if (size === end - start) {
+      yield Result.succeed([start, end])
+    } else {
+      yield* windows({ start, end, firstSize: size })
+    }
   }
 
   function* windows({
@@ -51,7 +54,9 @@ export const make = ({
       const from = cursor
       const size = from === start ? firstSize : windowSize(from, end)
       let stop = from + size
-      if (splitsPair(content, stop)) stop--
+      if (splitsPair(content, stop)) {
+        stop--
+      }
       if (stop <= previousEnd) {
         if (from === previousEnd) {
           yield Result.fail(from)
@@ -68,11 +73,14 @@ export const make = ({
           afterBreak !== undefined &&
           stop - afterBreak.length > previousEnd &&
           fits(String.slice(content, from, stop - afterBreak.length), maxTokens)
-        )
+        ) {
           stop -= afterBreak.length
+        }
       }
       yield Result.succeed([from, stop])
-      if (stop === end) return
+      if (stop === end) {
+        return
+      }
       previousEnd = stop
       const overlap = largestFitting({
         length: stop - from - 1,
@@ -83,7 +91,9 @@ export const make = ({
         }
       })
       cursor = stop - overlap
-      if (splitsPair(content, cursor)) cursor++
+      if (splitsPair(content, cursor)) {
+        cursor++
+      }
     }
   }
 }

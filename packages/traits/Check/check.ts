@@ -36,7 +36,9 @@ export const check = Effect.gen(function* () {
       selection.traits,
       Array.map(traits, ({ pin }) => pin.path)
     )
-    if (Array.isArrayNonEmpty(patterns)) return yield* UnmatchedTraitSelectionError.make({ patterns })
+    if (Array.isArrayNonEmpty(patterns)) {
+      return yield* UnmatchedTraitSelectionError.make({ patterns })
+    }
   }
   const selected = selects(selection.traits)
   const assessable = Array.getSomes(
@@ -173,7 +175,9 @@ export const check = Effect.gen(function* () {
         for (const pack of packs) {
           const start = pack[0].index
           const asking = Array.filter(ready, ({ item }) => item.results[start] === undefined)
-          if (!Array.isArrayNonEmpty(asking)) continue
+          if (!Array.isArrayNonEmpty(asking)) {
+            continue
+          }
           yield* checkPack({
             pack: {
               segments: Array.map(pack, ({ segment }) => segment),
@@ -187,7 +191,9 @@ export const check = Effect.gen(function* () {
                 target,
                 Array.map(asking, ({ item: { resolved, results } }) => {
                   const fresh = Array.flatMap(assessed, ({ segment, trait, result }) => {
-                    if (trait !== resolved.pin.path) return []
+                    if (trait !== resolved.pin.path) {
+                      return []
+                    }
                     results[start + segment] = result
                     return Result.isSuccess(result) ? [result.success] : []
                   })
@@ -206,10 +212,14 @@ export const check = Effect.gen(function* () {
         } of ready) {
           const outcome = TraitResult.fromSegmentResults(Array.filter(results, Predicate.isNotUndefined))
           traitResults[resolved.pin.path] = outcome
-          if (outcome._tag === "Assessed") completedFromPending++
+          if (outcome._tag === "Assessed") {
+            completedFromPending++
+          }
         }
       } else {
-        for (const { resolved } of pending) traitResults[resolved.pin.path] = excludedByContent
+        for (const { resolved } of pending) {
+          traitResults[resolved.pin.path] = excludedByContent
+        }
       }
       return [
         path,
@@ -221,7 +231,9 @@ export const check = Effect.gen(function* () {
   const options = { concurrency: config.concurrency }
   // Only an interactive pass needs the full denominator before dispatching the first pack.
   const plans = progress === undefined ? undefined : yield* Effect.forEach(paths, plan, options)
-  if (plans !== undefined) progress?.planned(Array.reduce(plans, 0, (total, item) => total + item.count))
+  if (plans !== undefined) {
+    progress?.planned(Array.reduce(plans, 0, (total, item) => total + item.count))
+  }
   const files =
     plans === undefined
       ? yield* Effect.forEach(paths, (path) => plan(path).pipe(Effect.flatMap(({ run }) => run)), options)

@@ -82,7 +82,9 @@ export const relate = Effect.fn("Evolution.relate")(function* (insight: string) 
         ? []
         : Array.flatMap(Record.toEntries(batch.success), ([name, outcome]) => {
             const trait = paths.get(name)
-            if (trait === undefined || Result.isFailure(outcome)) return []
+            if (trait === undefined || Result.isFailure(outcome)) {
+              return []
+            }
             const { label, probabilities } = outcome.success
             return label === "unrelated" ? [] : [{ trait, relation: label, probability: probabilities[label] }]
           })

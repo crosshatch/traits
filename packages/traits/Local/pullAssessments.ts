@@ -23,7 +23,9 @@ export const pullAssessments = Effect.fn("Local.pullAssessments")(function* (cac
     uploads
   ])
   const found = pipe(listing, String.split("\n"), Array.filter(String.isNonEmpty))
-  if (!Array.isReadonlyArrayNonEmpty(found)) return Option.none<number>()
+  if (!Array.isReadonlyArrayNonEmpty(found)) {
+    return Option.none<number>()
+  }
   const run = pipe(Array.max(found, Order.String), String.split(" "), Array.lastNonEmpty)
   const directory = yield* fs.makeTempDirectoryScoped()
   yield* gh(["run", "download", run, "--name", name, "--dir", directory])

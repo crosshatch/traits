@@ -38,13 +38,20 @@ export const uncertain = (report: Report): Readonly<Record<WorkspacePath, Uncert
     { readonly range: Threshold.Threshold; readonly segments: Array.NonEmptyArray<UncertainSegment> }
   >()
   for (const { scores, path, trait, location, threshold, verdict } of report.findings) {
-    if (verdict._tag !== "Uncertain") continue
+    if (verdict._tag !== "Uncertain") {
+      continue
+    }
     const entry = { scores, path, ...(location && { location }), reason: verdict.reason }
     const group = groups.get(trait)
-    if (group !== undefined) group.segments.push(entry)
-    else groups.set(trait, { range: threshold, segments: [entry] })
+    if (group !== undefined) {
+      group.segments.push(entry)
+    } else {
+      groups.set(trait, { range: threshold, segments: [entry] })
+    }
   }
-  if (groups.size === 0) return undefined
+  if (groups.size === 0) {
+    return undefined
+  }
   return Record.fromIterableWith(groups, ([trait, group]) => {
     const { subject, assertion } = report.guidance[trait] ?? {}
     return [
@@ -74,9 +81,13 @@ export const settled = (groups: Readonly<Record<WorkspacePath, Uncertain>>, chec
           continue
         }
         const outcome = verdict(checkResult.context.threshold, segment)
-        if (outcome._tag === "Uncertain") continue
+        if (outcome._tag === "Uncertain") {
+          continue
+        }
         resolved++
-        if (outcome._tag === "Suspicion") suspicions++
+        if (outcome._tag === "Suspicion") {
+          suspicions++
+        }
       }
     }
   }

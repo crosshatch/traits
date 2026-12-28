@@ -29,7 +29,9 @@ export class UnmatchedTraitSelectionError extends S.TaggedError<
 
 /** Whether a path is selected: by a pattern that matches it or a directory above it, or by naming it outright, as a path with glob characters in it has to be. */
 export const selects = (patterns: ReadonlyArray<GlobPatterns.GlobPattern> | undefined) => {
-  if (patterns === undefined) return Function.constTrue
+  if (patterns === undefined) {
+    return Function.constTrue
+  }
   const literal = new Set<string>(patterns)
   const covers = GlobPatterns.covering(patterns)
   return (path: string) => literal.has(path) || covers(path)

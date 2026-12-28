@@ -43,7 +43,9 @@ export const forReview = (report: Report): ReviewInput => {
   }
   const guide = (path: WorkspacePath) => {
     const trait = report.guidance[path]
-    if (trait !== undefined) guidance[path] = trait
+    if (trait !== undefined) {
+      guidance[path] = trait
+    }
   }
   for (const { first, second } of report.contradictions ?? []) {
     guide(first)

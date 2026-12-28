@@ -19,7 +19,9 @@ export const Balance = S.Struct({
 
 /** Why spending cannot proceed, or undefined when it can. */
 export const blocked = ({ available, blockedByPrice }: Balance) => {
-  if (available !== 0) return undefined
+  if (available !== 0) {
+    return undefined
+  }
   return blockedByPrice ? AllowanceErrorReason.cases.Unpriced.make({}) : AllowanceErrorReason.cases.Exhausted.make({})
 }
 

@@ -9,19 +9,28 @@ import { Verbose } from "../../Flags.ts"
 import * as FindingStatus from "./FindingStatus.ts"
 
 export const printReport = Effect.fnUntraced(function* (report: Report.Report | undefined) {
-  if (report === undefined) return
+  if (report === undefined) {
+    return
+  }
   const verbose = yield* Verbose
   const display = yield* Display.stdout
-  for (const { first, second, probability } of report.contradictions ?? [])
+  for (const { first, second, probability } of report.contradictions ?? []) {
     yield* Console.log(`Contradicting traits, not checked (${probability.toFixed(2)})\n  ${first}\n  ${second}\n`)
+  }
   const rows: Array<FindingsTable.Row<FindingStatus.FindingStatus>> = []
   for (const { path, trait, location, scores, threshold, verdict } of report.findings) {
-    if (verdict._tag === "Uncertain") continue
-    if (!verbose && verdict._tag !== "Dismissed" && verdict._tag !== "Suspicion") continue
+    if (verdict._tag === "Uncertain") {
+      continue
+    }
+    if (!verbose && verdict._tag !== "Dismissed" && verdict._tag !== "Suspicion") {
+      continue
+    }
     const details: Array<string> = []
     if (verbose) {
       details.push(`${Report.renderScores(scores)}, threshold [${threshold[0]}, ${threshold[1]})`)
-      if (verdict._tag === "Dismissed") details.push(`Reason: ${verdict.reason}`)
+      if (verdict._tag === "Dismissed") {
+        details.push(`Reason: ${verdict.reason}`)
+      }
     }
     rows.push({ status: verdict._tag, row: { path, trait, location }, details })
   }
@@ -42,8 +51,12 @@ export const printReport = Effect.fnUntraced(function* (report: Report.Report | 
       const details: Array<string> = []
       if (segment === group.segments[0]) {
         details.push(`${Format.pluralize(group.segments.length, "segment")} in [${group.range[0]}, ${group.range[1]})`)
-        if (group.subject !== undefined) details.push(`Subject: ${group.subject}`)
-        if (group.assertion !== undefined) details.push(`Assertion: ${group.assertion}`)
+        if (group.subject !== undefined) {
+          details.push(`Subject: ${group.subject}`)
+        }
+        if (group.assertion !== undefined) {
+          details.push(`Assertion: ${group.assertion}`)
+        }
       }
       details.push(
         `review ${segment.reason === "applicability" ? "subject" : "assertion"}  ${Report.renderScores(segment.scores)}`
@@ -51,11 +64,15 @@ export const printReport = Effect.fnUntraced(function* (report: Report.Report | 
       rows.push({ status: "Uncertain", row: { path, trait, location }, details })
     }
   }
-  if (Array.isReadonlyArrayEmpty(rows)) return
+  if (Array.isReadonlyArrayEmpty(rows)) {
+    return
+  }
   yield* Console.log(`${FindingsTable.render({ rows, display, renderStatus: FindingStatus.render })}\n`)
   const definitions = FindingStatus.renderDefinitions(
     Array.map(rows, ({ status }) => status),
     display
   )
-  if (definitions !== "") yield* Console.log(`${definitions}\n`)
+  if (definitions !== "") {
+    yield* Console.log(`${definitions}\n`)
+  }
 })

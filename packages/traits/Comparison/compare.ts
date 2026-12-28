@@ -105,14 +105,20 @@ export const compare = Effect.fn("Comparison.compare")(function* ({ traits, focu
     ),
     Stream.runForEach(
       Effect.fnUntraced(function* ({ questions, batch }) {
-        if (Result.isFailure(batch)) return
+        if (Result.isFailure(batch)) {
+          return
+        }
         const answered = Array.flatMap(Record.toEntries(batch.success), ([name, outcome]) => {
           const question = questions.get(name)
-          if (question === undefined || Result.isFailure(outcome)) return []
+          if (question === undefined || Result.isFailure(outcome)) {
+            return []
+          }
           const { label, probabilities } = outcome.success
           return [{ pair: question.pair, answer: { relation: label, probability: probabilities[label] } }]
         })
-        for (const { pair, answer } of answered) answers.set(DigestPair.key(pair), answer)
+        for (const { pair, answer } of answered) {
+          answers.set(DigestPair.key(pair), answer)
+        }
         yield* ComparisonStore.record(model, answered)
       })
     )
