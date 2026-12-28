@@ -5,6 +5,7 @@ import { Html, HtmlHead } from "effect/ui/html"
 import { Anywhere } from "../components/Anywhere.ts"
 import { Chapter } from "../components/Chapter.ts"
 import { stamp } from "../components/Classes.ts"
+import { Finch } from "../components/Finch.ts"
 import { Header } from "../components/Header.ts"
 import { LoopSteps, LoopTrack } from "../components/LoopSteps.ts"
 import { Mark, MarkLetter } from "../components/Mark.ts"
@@ -58,7 +59,7 @@ export const Landing = Html.component({
               }).class("absolute inset-x-8 top-6 max-sm:inset-x-3 max-sm:top-1"),
               h.div
                 .class(
-                  "lg:flow-root lg:w-full",
+                  "hero-intro lg:flow-root lg:w-full",
                   "max-sm:flex max-sm:w-full max-sm:flex-col max-sm:items-center max-sm:gap-[clamp(0.65rem,1.8svh,1.15rem)] max-sm:*:m-0"
                 )
                 .children(
@@ -66,9 +67,9 @@ export const Landing = Html.component({
                     .class("mt-0 mb-[clamp(0.5rem,calc(5svh-1.3rem),1.5rem)] max-sm:mb-0")
                     .children(
                       h.span
-                        .class(stamp)
+                        .class(stamp, "relative inline-block")
                         .attr("title", "The trait format and the CLI may change between releases.")
-                        .children("Beta")
+                        .children("Beta", Finch(h).class("left-[44%]"))
                     ),
                   h.h1
                     .class(

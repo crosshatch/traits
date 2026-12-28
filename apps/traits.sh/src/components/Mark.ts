@@ -1,4 +1,4 @@
-import { Array } from "effect"
+import { Array, String } from "effect"
 import type { Html } from "effect/ui/html"
 
 // Marcellus SC's T in font units: 1223 wide, its cap 1442 tall above the baseline.
@@ -13,7 +13,7 @@ const crossing =
   "M704 -452L687 -466L672 -481L656 -495L641 -510L626 -525L611 -540L596 -555L581 -570L566 -585L550 -599L535 -614L518 -628"
 
 const Flow = <M>(h: Html.H<M>) =>
-  h.g.children(
+  h.g.class("engrave-late").children(
     ...Array.map([28, 23, 18, 13, 8, 3], (length) =>
       h.path
         .class("mark-flow")
@@ -31,16 +31,26 @@ const Flow = <M>(h: Html.H<M>) =>
   )
 
 const art = <M>(h: Html.H<M>, engraved: boolean) => [
-  h.path.attrs({ d: loop, stroke: "var(--color-accent)", "stroke-width": "46" }),
+  h.path.class("engrave-loop").attrs({ d: loop, stroke: "var(--color-accent)", "stroke-width": "46", pathLength: "1" }),
   ...(engraved
     ? [
         Flow(h),
-        h.path.attrs({ d: letter, stroke: "var(--color-ink)", "stroke-width": "22" }),
-        h.path.attrs({ d: hatching, stroke: "var(--color-ink)", "stroke-width": "14" })
+        h.path
+          .class("engrave-letter")
+          .attrs({ d: letter, stroke: "var(--color-ink)", "stroke-width": "22", pathLength: "1" }),
+        h.g.attrs({ stroke: "var(--color-ink)", "stroke-width": "14" }).children(
+          ...Array.map(Array.filter(String.split(hatching, "M"), String.isNonEmpty), (line, index) =>
+            h.path
+              .class("engrave-line")
+              .key(`${index}`)
+              .style({ "--line": `${index}` })
+              .attrs({ d: `M${line}`, pathLength: "1" })
+          )
+        )
       ]
     : [h.path.attrs({ d: letter, fill: "var(--color-ink)" })]),
-  h.path.attrs({ d: crossing, stroke: "var(--color-paper)", "stroke-width": "110" }),
-  h.path.attrs({ d: crossing, stroke: "var(--color-accent)", "stroke-width": "46" }),
+  h.path.class("engrave-late").attrs({ d: crossing, stroke: "var(--color-paper)", "stroke-width": "110" }),
+  h.path.class("engrave-late").attrs({ d: crossing, stroke: "var(--color-accent)", "stroke-width": "46" }),
   ...(engraved
     ? [
         h.mask
