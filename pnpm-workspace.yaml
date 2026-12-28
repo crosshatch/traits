@@ -17,23 +17,23 @@ catalog:
   "@changesets/changelog-github": ^2.0.1
   "@changesets/cli": ^3.2.0
   "@distilled.cloud/github": ^1.0.0-rc.23
-  "@effect/ai-amazon-bedrock": 4.2.2
-  "@effect/ai-anthropic": 4.2.2
-  "@effect/ai-cloudflare": 4.2.2
-  "@effect/ai-openai": 4.2.2
-  "@effect/ai-openai-compat": 4.2.2
-  "@effect/ai-openrouter": 4.2.2
+  "@effect/ai-amazon-bedrock": ^4.2.2
+  "@effect/ai-anthropic": ^4.2.2
+  "@effect/ai-cloudflare": ^4.2.2
+  "@effect/ai-openai": ^4.2.2
+  "@effect/ai-openai-compat": ^4.2.2
+  "@effect/ai-openrouter": ^4.2.2
   "@effect/platform-node": ^4.2.2
   "@effect/sql-sqlite-node": ^4.2.2
-  "@effect/tsgo": 0.78.0
+  "@effect/tsgo": ^0.78.0
   "@effect/vitest": ^4.2.2
   "@fontsource-variable/inter-tight": ^6.0.1
   "@fontsource/instrument-serif": ^6.0.0
   "@fontsource/marcellus-sc": ^6.0.0
   "@opencode/plugin": ^2.6.4
   "@opencode/schema": ^2.6.4
-  "@opencode/sdk": 2.6.4
-  "@tailwindcss/vite": 4.3.5
+  "@opencode/sdk": ^2.6.4
+  "@tailwindcss/vite": ^4.3.5
   "@types/node": ^26.6.12
   alchemy: ^2.0.0-beta.88
   drizzle-kit: 1.0.0-rc.5-ab785fc
@@ -43,7 +43,7 @@ catalog:
   oxc-parser: ^0.163.0
   pkg-pr-new: ^0.0.96
   shiki: ^4.8.2
-  tailwindcss: 4.3.5
+  tailwindcss: ^4.3.5
   tsrs: 7.1.0-rc.1
   vite: npm:@voidzero-dev/vite-plus-core@~8.4.2000
   vite-plus: ~1.10.0
