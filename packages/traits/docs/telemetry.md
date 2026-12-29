@@ -15,7 +15,8 @@ installations are active, which failures people run into and where time goes.
 A trace of each run: the steps Traits took, as
 [OpenTelemetry](https://opentelemetry.io) spans. A span holds the name of the
 step, such as `Cli.Check` or `Preflight.check`, when it started and ended, and
-whether it failed. Beyond that, only the following leaves your machine:
+whether it failed. The most frequent steps, such as database statements, are
+left out. Beyond that, only the following leaves your machine:
 
 | Attribute                                                                                                                                     | Meaning                                                                                                                  |
 | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -23,11 +24,13 @@ whether it failed. Beyond that, only the following leaves your machine:
 | `traits.ci`                                                                                                                                   | Whether the `CI` environment variable was set.                                                                           |
 | `traits.home`                                                                                                                                 | Where your home directory was found: `environment`, `system` or `temporary`. Never the directory.                        |
 | `traits.channel`                                                                                                                              | `release`, or the pull request or commit a preview build was made from.                                                  |
+| `traits.project.id`                                                                                                                           | A SHA-256 digest of the address of the Git `origin` remote, when there is one. Never the address.                        |
 | `service.name`                                                                                                                                | Always `traits`.                                                                                                         |
 | `effect.fiber.interrupted`                                                                                                                    | Whether a step was interrupted before it finished, such as by Ctrl-C.                                                    |
 | `service.version`                                                                                                                             | The version of Traits.                                                                                                   |
 | `process.runtime.name`, `process.runtime.version`                                                                                             | `node`, and the version of Node.js.                                                                                      |
 | `os.type`, `host.arch`                                                                                                                        | The operating system and processor architecture.                                                                         |
+| `host.cpus`, `host.memory_mb`                                                                                                                 | How many processors and how much memory the machine has.                                                                 |
 | `telemetry.sdk.name`, `telemetry.sdk.language`, `telemetry.sdk.version`                                                                       | `effect`, `nodejs`, and the version of the library that sends the trace.                                                 |
 | `exception.type`                                                                                                                              | The kind of error a step ended with, such as `PreflightError`.                                                           |
 | `http.request.method`, `http.response.status_code`                                                                                            | The method and status of a request Traits made. Never its address.                                                       |
@@ -48,7 +51,9 @@ whether it failed. Beyond that, only the following leaves your machine:
 Everything else is removed before a trace is sent: error messages, stack traces,
 log lines, addresses of requests, and every attribute not listed above. So no
 paths, file contents, traits, configuration files, prompts, generated text,
-credentials or environment variables are reported.
+credentials or environment variables are reported. Someone who already knows the
+address of a repository can compute its digest, and so tell whether an
+installation reported from it.
 [`TelemetrySerialization.ts`](https://github.com/crosshatch/traits/blob/main/packages/traits/Telemetry/TelemetrySerialization.ts)
 is what decides.
 

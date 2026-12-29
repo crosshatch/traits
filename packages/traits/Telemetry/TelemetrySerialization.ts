@@ -40,7 +40,9 @@ const attributes = new Set([
   TelemetryConstants.GenAiUsageOutputTokens
 ])
 
-/** Serializes traces as JSON reduced to what may leave the machine: the listed attributes and the error name of a failure. */
+const unreported = new Set(["sqlite", "JsonString.encode", "Digest.fromJson"])
+
+/** Serializes traces as JSON reduced to what may leave the machine: the listed attributes and the error name of a failure. Steps too frequent to be worth reporting are left out. */
 export const layer = Layer.effect(
   OtlpSerialization.OtlpSerialization,
   OtlpSerialization.OtlpSerialization.use((json) =>
@@ -52,23 +54,27 @@ export const layer = Layer.effect(
             resource,
             scopeSpans: Array.map(scopeSpans, (scope) => ({
               ...scope,
-              spans: Array.map(scope.spans, (span) => ({
-                ...span,
-                attributes: Array.filter(span.attributes, (attribute) => attributes.has(attribute.key)),
-                events: pipe(
-                  span.events,
-                  Array.filter((event) => event.name === TelemetryConstants.ExceptionEvent),
-                  Array.map((event) => ({
-                    ...event,
-                    attributes: Array.filter(
-                      event.attributes,
-                      (attribute) => attribute.key === TelemetryConstants.ExceptionType
-                    )
-                  }))
-                ),
-                status: { code: span.status.code },
-                links: []
-              }))
+              spans: pipe(
+                scope.spans,
+                Array.filter((span) => !unreported.has(span.name)),
+                Array.map((span) => ({
+                  ...span,
+                  attributes: Array.filter(span.attributes, (attribute) => attributes.has(attribute.key)),
+                  events: pipe(
+                    span.events,
+                    Array.filter((event) => event.name === TelemetryConstants.ExceptionEvent),
+                    Array.map((event) => ({
+                      ...event,
+                      attributes: Array.filter(
+                        event.attributes,
+                        (attribute) => attribute.key === TelemetryConstants.ExceptionType
+                      )
+                    }))
+                  ),
+                  status: { code: span.status.code },
+                  links: []
+                }))
+              )
             }))
           }))
         })

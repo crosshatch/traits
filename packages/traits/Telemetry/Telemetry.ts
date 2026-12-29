@@ -1,3 +1,5 @@
+import * as Os from "node:os"
+
 import { ConfigProvider, Effect, Layer, Logger, Option } from "effect"
 import { OtlpTracer } from "effect/observability"
 
@@ -5,6 +7,7 @@ import PackageJson from "../package.json" with { type: "json" }
 import * as TraitsEnv from "../TraitsEnv.ts"
 import * as TelemetryClient from "./TelemetryClient.ts"
 import * as TelemetryConstants from "./TelemetryConstants.ts"
+import * as TelemetryProject from "./TelemetryProject.ts"
 import * as TelemetrySerialization from "./TelemetrySerialization.ts"
 import * as TelemetrySettings from "./TelemetrySettings.ts"
 
@@ -19,6 +22,7 @@ export const layer = Layer.unwrap(
     if (settings === undefined || !settings.enabled) {
       return Layer.empty
     }
+    const project = yield* TelemetryProject.id.pipe(Effect.option, Effect.map(Option.getOrUndefined))
     return OtlpTracer.layer({
       url: "https://telemetry.traits.sh/v1/traces",
       resource: {
@@ -32,7 +36,10 @@ export const layer = Layer.unwrap(
           [TelemetryConstants.ProcessRuntimeName]: "node",
           [TelemetryConstants.ProcessRuntimeVersion]: process.versions.node,
           [TelemetryConstants.OsType]: process.platform,
-          [TelemetryConstants.HostArch]: process.arch
+          [TelemetryConstants.HostArch]: process.arch,
+          [TelemetryConstants.HostCpus]: Os.availableParallelism(),
+          [TelemetryConstants.HostMemoryMb]: Math.round(Os.totalmem() / 1024 / 1024),
+          ...(project !== undefined && { [TelemetryConstants.TraitsProjectId]: project })
         }
       },
       exportInterval: "1 second",

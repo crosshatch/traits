@@ -5,6 +5,7 @@ import { Effect, Layer } from "effect"
 
 import PackageJson from "./package.json" with { type: "json" }
 import RelayWorker from "./RelayWorker.ts"
+import { UsageDashboard } from "./UsageDashboard.ts"
 
 export default Alchemy.Stack(
   PackageJson.name,
@@ -14,9 +15,10 @@ export default Alchemy.Stack(
     state: Cloudflare.state()
   },
   Effect.gen(function* () {
-    // Only production owns the public route and the shared Axiom dataset.
+    // Only production owns the public route, the shared Axiom dataset and its dashboard.
     if ((yield* Alchemy.Stage) === "prod") {
       yield* RelayWorker
+      yield* UsageDashboard
     }
   })
 )

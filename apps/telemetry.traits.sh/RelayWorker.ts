@@ -4,16 +4,14 @@ import * as Output from "alchemy/Output"
 import * as Telemetry from "alchemy/Telemetry"
 import { Effect, Redacted } from "effect"
 
+import { Traces } from "./Traces.ts"
+
 /** Receives the traces that Traits reports and forwards only their bodies to Axiom with the ingest token. */
 export default class RelayWorker extends Cloudflare.Worker<RelayWorker>()(
   "RelayWorker",
   { main: import.meta.url, domain: "telemetry.traits.sh" },
   Effect.gen(function* () {
-    const { otelTracesEndpoint, name } = yield* Axiom.Dataset("Traces", {
-      name: "traits-traces",
-      kind: "otel:traces:v1",
-      description: "Traces reported by Traits"
-    })
+    const { otelTracesEndpoint, name } = yield* Traces
     const url = yield* otelTracesEndpoint
     const dataset = yield* name
     const { token } = yield* Axiom.ApiToken("IngestToken", {

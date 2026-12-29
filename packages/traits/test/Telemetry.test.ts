@@ -103,6 +103,7 @@ layer(services)("Telemetry", (it) => {
         yield* AgentError.make({
           reason: AgentErrorReason.cases.NonZeroExit.make({ exitCode: 1, diagnostics: "private diagnostics" })
         }).pipe(Effect.withSpan("RunAgent"), Effect.ignore)
+        yield* Effect.void.pipe(Effect.withSpan("sqlite"))
       })
       yield* use({}, failures)
       const settings = yield* Telemetry.TelemetrySettings.load.pipe(environment)
@@ -110,6 +111,9 @@ layer(services)("Telemetry", (it) => {
       assert.lengthOf(bodies, 1)
       assert.include(bodies[0], settings.id)
       assert.include(bodies[0], `"name":"Use"`)
+      assert.notInclude(bodies[0], `"name":"sqlite"`)
+      assert.include(bodies[0], "host.cpus")
+      assert.include(bodies[0], "host.memory_mb")
       assert.include(bodies[0], "exception.type")
       assert.include(bodies[0], "RejectedError")
       assert.include(bodies[0], "DismissalExtractionError")
