@@ -9,9 +9,11 @@ export type SegmentScores = typeof SegmentScores.Type
 export const SegmentScores = S.Struct({
   probabilities: ConformanceProbabilities,
   /** Probability that the trait's subject applies. */
-  applicability: Probability,
+  applicability: Probability.annotateKey({ description: "Probability that the trait's subject applies." }),
   /** Conditional probability that the assertion holds. Omitted exactly when applicability is zero. */
-  conformance: Probability.pipe(S.optionalKey)
+  conformance: Probability.annotateKey({
+    description: "Conditional probability that the assertion holds. Omitted exactly when applicability is zero."
+  }).pipe(S.optionalKey)
 }).check(
   S.makeFilter((scores) => (scores.applicability === 0) === (scores.conformance === undefined), {
     identifier: "ConformanceWhenApplicable",
@@ -41,9 +43,13 @@ export type SegmentAssessment = typeof SegmentAssessment.Type
 export const SegmentAssessment = S.Struct({
   scores: SegmentScores,
   /** Omitted when the segment covers the whole file. */
-  location: PositionRange.PositionRangeFromString.pipe(S.optionalKey),
+  location: PositionRange.PositionRangeFromString.annotateKey({
+    description: "Omitted when the segment covers the whole file."
+  }).pipe(S.optionalKey),
   /** The agent's explanation for dismissing this segment as a false positive. */
-  dismissed: Reason.pipe(S.optionalKey)
+  dismissed: Reason.annotateKey({
+    description: "The agent's explanation for dismissing this segment as a false positive."
+  }).pipe(S.optionalKey)
 }).annotate({ description: "The model's probabilities for one segment, which may cover the whole file." })
 
 /** An uncertain subject takes precedence over the conditional assertion score. */

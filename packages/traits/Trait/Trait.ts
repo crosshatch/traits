@@ -98,6 +98,17 @@ export const TraitCriteria = V.extract(Definition, "criteria").annotate({
   description: "The criteria for determining whether a trait applies and its assertion holds."
 })
 
+/** A trait's criteria and the file that holds them, which is all the decision model is given of a trait. */
+export type PlacedCriteria = typeof PlacedCriteria.Type
+export const PlacedCriteria = S.Struct({
+  path: WorkspacePath.annotateKey({
+    description: "The workspace-relative path of the file that holds the trait."
+  }),
+  criteria: TraitCriteria
+}).annotate({
+  description: "A trait's criteria and the file that holds them, which is all the decision model is given of a trait."
+})
+
 /** What a trait requires and of what, which is all that one trait is compared with another by. */
 export type TraitClaim = typeof TraitClaim.Type
 export const TraitClaim = V.extract(Definition, "claim").annotate({
@@ -111,7 +122,7 @@ export const TraitRevision = V.extract(Definition, "revision").annotate({
     "Proposed changes to a trait file's subject or assertion and the reason for them. Omitted fields remain unchanged."
 })
 
-/** A trait is pinned by its criteria, which are all the decision model judges by. Other edits leave its pin unchanged. */
+/** A trait is pinned by its placed criteria, which are all the decision model judges by. Other edits leave its pin unchanged. */
 export const pin = Effect.fn("Trait.pin")(function* ({
   path,
   content
@@ -119,8 +130,8 @@ export const pin = Effect.fn("Trait.pin")(function* ({
   readonly path: string
   readonly content: Trait
 }) {
-  const criteria = yield* pipe(content, S.decodeEffect(TraitCriteria))
-  const digest = yield* pipe(criteria, Digest.fromJson(TraitCriteria))
+  const placed = yield* pipe({ path, criteria: content }, S.decodeEffect(PlacedCriteria))
+  const digest = yield* pipe(placed, Digest.fromJson(PlacedCriteria))
   return yield* pipe(
     { path, digest },
     S.decodeEffect(FilePin.FilePin),

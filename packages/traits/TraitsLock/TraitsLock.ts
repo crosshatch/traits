@@ -44,9 +44,15 @@ export const TraitsLock = S.Record(
     S.decodeTo(
       S.Struct({
         /** The trait files that are checked against, by workspace-relative path, each with the digest of the definition that was enabled. */
-        enabled: Rulings,
+        enabled: Rulings.annotateKey({
+          description:
+            "The trait files that are checked against, by workspace-relative path, each with the digest of the definition that was enabled."
+        }),
         /** The trait files that were reviewed and turned down, by workspace-relative path, each with the digest of the definition that was disabled. */
-        disabled: Rulings
+        disabled: Rulings.annotateKey({
+          description:
+            "The trait files that were reviewed and turned down, by workspace-relative path, each with the digest of the definition that was disabled."
+        })
       }),
       SchemaTransformation.transform({
         decode: (directories) => {

@@ -21,7 +21,9 @@ export const TraitsConfig = S.Struct({
     description: "The agent preset or custom command for preludes, confirmation, trait drafting and fixes."
   }).pipe(S.optionalKey),
   /** The formatter for the files Traits writes. Traits writes two-space JSON when omitted. */
-  format: FormatConfig.pipe(S.optionalKey),
+  format: FormatConfig.annotateKey({
+    description: "The formatter for the files Traits writes. Traits writes two-space JSON when omitted."
+  }).pipe(S.optionalKey),
   elicitation: S.Literals(["agent", "form"])
     .annotateKey({
       description:

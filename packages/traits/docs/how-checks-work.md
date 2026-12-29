@@ -118,9 +118,10 @@ Every answer is saved in [`traits.sqlite`](local-database.md), keyed by:
 
 An unchanged pair is never asked about again. Editing a file asks again about
 that file, and editing a trait's criteria asks again about every file it applies
-to. Renaming a trait or changing its filters keeps its decisions, and so does
-changing the threshold, the allowance or the concurrency. A change behind the
-same model name at the provider goes undetected.
+to, and so does moving or renaming the trait file. Changing a trait's name or
+filters keeps its decisions, and so does changing the threshold, the allowance
+or the concurrency. A change behind the same model name at the provider goes
+undetected.
 
 Answers are saved as each request returns, so a check stopped by the allowance
 or an error picks up where it left off. Traits with preludes are the exception:

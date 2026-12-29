@@ -340,6 +340,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
                   requests++
                   assert.strictEqual(Record.size(decisions), (requests % 2 === 1 ? 4 : 1) * (generation === 1 ? 2 : 1))
                   assert.deepInclude(decisions.s0_t0?.instructions, { enrichment: `Evidence ${generation}` })
+                  assert.nestedPropertyVal(decisions.s0_t0?.instructions, "trait.path", "traits/dynamic.md")
                   // oxlint-disable-next-line effecttsgo/global-json -- A synchronous assertion over decoded test data.
                   assert.notInclude(JSON.stringify(decisions), "Find callers.")
                   if (decisions.s0_t1 !== undefined) {

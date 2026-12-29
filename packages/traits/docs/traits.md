@@ -80,12 +80,13 @@ purpose: Expose callback behavior without redundant wrappers.
 
 ## What the decision model reads
 
-The decision model reads the `subject`, `assertion`, `purpose` and body, and
-nothing else. The `name` is for people and tools, and `path` and `content`
-decide which files are checked at all. That is also what a saved decision is
-keyed by: editing the name or the filters keeps every saved decision, while
-editing the subject, assertion, purpose or body, or moving the file, asks the
-model again. See [how checks work](how-checks-work.md#saved-decisions).
+The decision model reads the `subject`, `assertion`, `purpose` and body, along
+with the trait file's path, and nothing else. The `name` is for people and
+tools, and `path` and `content` decide which files are checked at all. That is
+also what a saved decision is keyed by: editing the name or the filters keeps
+every saved decision, while editing the subject, assertion, purpose or body, or
+moving or renaming the file, asks the model again. See
+[how checks work](how-checks-work.md#saved-decisions).
 
 ## Traits that only guide
 

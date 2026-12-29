@@ -111,6 +111,7 @@
     "reuse-existing-schema-types": "y:4aaabb4d90c3865e5501c8f5f2f21e4f1d5dc5e222158dfcea022ab73cb3f57b",
     "schema-decoding-defaults-for-configuration": "y:959f628ecc7a85c279f52ff85b5b403fd56859a9cd9677f984ae28d3de77a3a3",
     "schema-descriptions-before-custom-filters": "y:f58f442758bf0a984dcb3c72eff9bf55f4c36874e51d9cf6ad2d4da667751b16",
+    "schema-field-descriptions-in-annotate-key": "y:30c58534cf0614aa9a02d7c389febfe15760dedac80076a0c05c814db0f9c3ec",
     "schema-parsers-for-structured-documents": "y:36e633332c9c2b6990dd92e839db49e6d53d8f81cfb1447ed9eff315328d3917",
     "schema-tagged-union-case-factories": "y:4d9989d6611c8a21a5083b72d00d6effffe88dfa1c319d2adfd9c2fc1ce7f63a",
     "separate-accumulation-from-output": "y:8d0a8800c576a29b0e0579e5d7ca4b96a725714f5f33e128a4c65c6e0b1f5f33",

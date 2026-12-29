@@ -9,16 +9,26 @@ const V = VariantSchema.make({ variants: ["spend", "stored"], defaultVariant: "s
 
 const Definition = V.Struct({
   /** Requests answered by the model, excluding rejected requests. */
-  requests: S.Natural.pipe(S.withConstructorDefault(Effect.succeed(0))),
+  requests: S.Natural.annotateKey({ description: "Requests answered by the model, excluding rejected requests." }).pipe(
+    S.withConstructorDefault(Effect.succeed(0))
+  ),
   /** Input and output tokens the providers reported for those requests. */
-  tokens: TokenCounts.TokenCounts.pipe(S.withConstructorDefault(Effect.succeed({}))),
+  tokens: TokenCounts.TokenCounts.annotateKey({
+    description: "Input and output tokens the providers reported for those requests."
+  }).pipe(S.withConstructorDefault(Effect.succeed({}))),
   /** US dollars for requests whose provider reported a cost. */
   cost: V.Field({
-    spend: Money.Usd.pipe(S.withConstructorDefault(Effect.succeed(0))),
-    stored: Money.UsdFromNanodollars
+    spend: Money.Usd.annotateKey({ description: "US dollars for requests whose provider reported a cost." }).pipe(
+      S.withConstructorDefault(Effect.succeed(0))
+    ),
+    stored: Money.UsdFromNanodollars.annotateKey({
+      description: "US dollars for requests whose provider reported a cost."
+    })
   }),
   /** Requests for which the provider omitted the price. */
-  unpricedRequests: S.Natural.pipe(S.withConstructorDefault(Effect.succeed(0)))
+  unpricedRequests: S.Natural.annotateKey({ description: "Requests for which the provider omitted the price." }).pipe(
+    S.withConstructorDefault(Effect.succeed(0))
+  )
 })
 
 /** What a set of model requests consumed. */

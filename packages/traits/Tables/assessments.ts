@@ -2,7 +2,7 @@ import { integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
 
 import { models } from "./models.ts"
 
-/** What one model has assessed of one version of a file against one set of criteria, whichever traits hold them and wherever those traits are. */
+/** What one model has assessed of one version of a file against one set of criteria. */
 export type assessments = typeof assessments
 export const assessments = sqliteTable(
   "assessments",
@@ -13,7 +13,7 @@ export const assessments = sqliteTable(
       .notNull()
       .references(() => models.id, { onDelete: "cascade" }),
     fileDigest: text().notNull(),
-    /** Identifies the trait's subject, assertion, purpose and optional body. */
+    /** Identifies the trait's file path, subject, assertion, purpose and optional body. */
     criteriaDigest: text().notNull(),
     /** Whether every segment of the file has been saved. */
     complete: integer({ mode: "boolean" }).notNull(),

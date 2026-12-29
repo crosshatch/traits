@@ -19,5 +19,7 @@ export type FileResult = typeof FileResult.Type
 export const FileResult = S.Struct({
   read: FileRead,
   /** The outcome for each selected trait, keyed by workspace-relative trait path. */
-  traits: S.Record(WorkspacePath, TraitResult).check(S.isMinProperties(1))
+  traits: S.Record(WorkspacePath, TraitResult)
+    .check(S.isMinProperties(1))
+    .annotateKey({ description: "The outcome for each selected trait, keyed by workspace-relative trait path." })
 })

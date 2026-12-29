@@ -146,8 +146,9 @@ nothing in its location violates the trait. See
 A dismissal is saved with the decision in `traits.sqlite` and lasts exactly as
 long as that decision: while the file's path and content, the trait's criteria
 and the decision model stay the same. An edit anywhere in the file ends it.
-Renaming or moving the trait, or changing its filters, keeps it. A changed
-threshold keeps it while the segment would still be a suspicion.
+Changing the trait's filters keeps it, and renaming or moving the trait file
+ends it. A changed threshold keeps it while the segment would still be a
+suspicion.
 
 Traits with preludes are never saved, so their findings cannot be dismissed. A
 dismissal stays listed on later runs while it applies, and counts as a pass.

@@ -121,11 +121,11 @@ temporary rollback journal during writes and removes it on commit.
 ## What identifies a decision
 
 Traits identifies the checked file by workspace path and content digest. It
-identifies the trait by a digest of its subject, assertion, purpose and optional
-Markdown body alone. The decision model sees all four, including examples in the
-body. Editing any of those fields invalidates reuse. Moving or renaming a trait,
-or changing its filters, preserves saved decisions and dismissals, and so does
-taking the same trait from another place, such as a submodule.
+identifies the trait by a digest of its file path, subject, assertion, purpose
+and optional Markdown body alone. The decision model sees all five, including
+examples in the body. Editing any of those fields, or moving or renaming the
+trait file, invalidates reuse. Changing the trait's name or filters preserves
+saved decisions and dismissals.
 
 ## Pulling decisions from the GitHub Action
 
