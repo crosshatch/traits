@@ -7,9 +7,6 @@ import { Traces } from "./Traces.ts"
 
 const install = `tostring(['resource.custom']['traits.install.id'])`
 const ci = `tostring(['resource.custom']['traits.ci']) == "true"`
-const build = `tostring(['resource.custom']['traits.channel'])`
-// The GitHub Action runs from source, which reports the dev channel, so its CI runs count as releases.
-const selected = `isempty(channel) or ${build} == channel or (channel == "release" and ${build} == "dev" and ${ci})`
 const errorType = `tostring(events[0]['attributes']['exception.type'])`
 const findings = `type endswith "FoundError" or type in ("CasesFailedError", "CasesRegressedError")`
 const period = `bin(_time, totimespan(bin_size))`
@@ -21,7 +18,7 @@ export const UsageDashboard = Axiom.Dashboard(
     const { name } = yield* Traces
     const query = (...stages: ReadonlyArray<string>) => ({
       apl: Output.interpolate`declare query_parameters (bin_size:string = "1d", channel:string = "release"); ['${name}'] | ${Array.join(
-        [`where ${selected}`, ...stages],
+        [`where isempty(channel) or tostring(['resource.custom']['traits.channel']) == channel`, ...stages],
         " | "
       )}`
     })
