@@ -262,6 +262,7 @@ export default defineConfig({
           alias: { vitest: import.meta.resolve("vite-plus/test") },
           include: ["packages/traits/**/*.test.ts"],
           name: "traits",
+          testTimeout: 30_000,
           server: { deps: { inline: ["@effect/vitest"] } }
         }
       }

@@ -1233,6 +1233,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     Effect.gen(function* () {
       const { root, client, readJournal } = yield* setup()
       yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
+      yield* TempRepo.write({ root, file: ".gitignore", content: "/traits.sqlite\n/traits.sqlite-*\n" })
       yield* commit(root)
       const git = (...args: Array<string>) =>
         ChildProcess.make("git", ["-C", root, ...args]).pipe(ProcessUtil.run, ProcessUtil.checked)

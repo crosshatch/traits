@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Array, Effect, FileSystem, Layer, Option, Path, String } from "effect"
+import { Array, Effect, FileSystem, Layer, Option, Path, PlatformError, String } from "effect"
 
 import * as Database from "../Database/index.ts"
 import { GitRoot } from "../Git/index.ts"
@@ -30,12 +30,16 @@ layer(NodeServices.layer)("Database", (it) => {
   it.effect("preserves the platform error when the database path cannot be inspected", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
-      const file = yield* fs.makeTempFileScoped()
-      const error = yield* Layer.build(TestDatabase.layerAt(file)).pipe(Effect.flip)
+      const directory = yield* fs.makeTempDirectoryScoped()
+      const denied = PlatformError.systemError({ _tag: "PermissionDenied", module: "FileSystem", method: "lstat" })
+      const error = yield* Layer.build(TestDatabase.layerAt(directory)).pipe(
+        Effect.provideService(FileSystem.FileSystem, { ...fs, lstat: () => Effect.fail(denied) }),
+        Effect.flip
+      )
       if (error.reason._tag !== "FileSystem") {
         return assert.fail("Expected a filesystem failure")
       }
-      assert.strictEqual(error.reason.cause._tag, "PlatformError")
+      assert.strictEqual(error.reason.cause, denied)
     })
   )
 

@@ -63,7 +63,7 @@ export const layer = Effect.gen(function* () {
     ProcessUtil.checked
   )
   const [first, second] = String.split(stdout, "\0")
-  const main = String.slice(first, "worktree ".length)
+  const main = pipe(first, String.slice("worktree ".length), path.normalize)
   if (!String.startsWith(first, "worktree ") || !path.isAbsolute(main)) {
     return yield* InvalidWorktreeListError.make({ root })
   }
