@@ -23,6 +23,15 @@ import * as TraitResult from "./CheckResult/TraitResult.ts"
 import { CheckSelection, selects, unmatched, UnmatchedTraitSelectionError } from "./CheckSelection.ts"
 import * as PreparedTrait from "./PreparedTrait.ts"
 
+/** A trait still to be assessed against a file, with the segment results already saved for it. */
+interface PendingTrait {
+  readonly resolved: ResolvedFile.ResolvedFile<Trait.Trait>
+  readonly partial: Assessment | undefined
+  readonly results: Array<SegmentResult | undefined>
+  /** How many segments have no saved result. */
+  readonly count: number
+}
+
 export const check = Effect.gen(function* () {
   const { models, threshold, concurrency } = yield* CurrentTraitsConfig
   const segmenter = yield* Segmenter
@@ -118,7 +127,7 @@ export const check = Effect.gen(function* () {
     }
     const segments = Array.isArrayNonEmpty(pending) ? yield* Stream.runCollect(segmenter.segment(input)) : []
     const locations = Array.map(segments, (segment) => PositionRange.key(Segment.location(segment)))
-    const work = Array.map(pending, ({ resolved, partial }) => {
+    const work = Array.map(pending, ({ resolved, partial }): PendingTrait => {
       const saved = partial === undefined ? undefined : PositionRange.index(partial.segments)
       const results: Array<SegmentResult | undefined> = Array.map(locations, (location) => {
         const match = saved?.get(location)
@@ -143,8 +152,7 @@ export const check = Effect.gen(function* () {
     const run = Effect.gen(function* () {
       if (Array.isArrayNonEmpty(segments)) {
         pendingAssessments += work.length
-        const ready: Array<{ readonly item: (typeof work)[number]; readonly prepared: PreparedTrait.PreparedTrait }> =
-          []
+        const ready: Array<{ readonly item: PendingTrait; readonly prepared: PreparedTrait.PreparedTrait }> = []
         for (const item of work) {
           const { resolved, partial, count } = item
           if (resolved.content.prelude !== undefined) {

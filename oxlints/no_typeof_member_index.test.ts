@@ -14,11 +14,18 @@ new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run(
   {
     valid: [
       `${provider}type Client = ProviderClient.CompatibleClient`,
-      "const group = [1, 2]\ntype Item = (typeof group)[number]",
-      'import { values } from "./values.ts"\ntype Item = (typeof values)[number]',
+      "type Item = ReadonlyArray<string>[number]",
       'const local = { a: 1 }\ntype A = (typeof local)["a"]'
     ],
     invalid: [
+      {
+        code: "const group = [1, 2]\ntype Item = (typeof group)[number]",
+        errors: [{ messageId: "element", data: { name: "group" } }]
+      },
+      {
+        code: 'import { values } from "./values.ts"\ntype Item = (typeof values)[number]',
+        errors: [{ messageId: "element", data: { name: "values" } }]
+      },
       {
         code: `${provider}type Client = (typeof ProviderClient)[ProviderClient.CompatibleClientName]`,
         errors: [{ messageId: "named", data: { name: "ProviderClient" } }]

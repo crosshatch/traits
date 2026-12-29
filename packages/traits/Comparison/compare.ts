@@ -89,9 +89,7 @@ export const compare = Effect.fn("Comparison.compare")(function* ({ traits, focu
   yield* Stream.fromIterable(Record.values(Array.groupBy(pending, ({ first }) => first.pin.path))).pipe(
     Stream.flatMap(
       (group) => {
-        const questions = new Map<string, (typeof group)[number]>(
-          Array.map(group, (question, index) => [`c${index}`, question] as const)
-        )
+        const questions = new Map(Array.map(group, (question, index) => [`c${index}`, question] as const))
         return Batches.stream({
           input: S.Struct({ trait: TraitClaim }),
           value: { trait: group[0].subject },
@@ -107,9 +105,9 @@ export const compare = Effect.fn("Comparison.compare")(function* ({ traits, focu
         if (Result.isFailure(batch)) {
           return
         }
-        const answered = Array.flatMap(Record.toEntries(batch.success), ([name, outcome]) => {
-          const question = questions.get(name)
-          if (question === undefined || Result.isFailure(outcome)) {
+        const answered = Array.flatMap([...questions], ([name, question]) => {
+          const outcome = batch.success[name]
+          if (outcome === undefined || Result.isFailure(outcome)) {
             return []
           }
           const { label, probabilities } = outcome.success

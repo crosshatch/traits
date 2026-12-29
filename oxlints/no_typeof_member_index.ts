@@ -14,9 +14,12 @@ export const noTypeofMemberIndex = defineRule({
   meta: {
     type: "suggestion",
     docs: {
-      description: "Disallow typing a value by indexing the typeof of an imported module or binding with member names."
+      description:
+        "Disallow typing a value by indexing the typeof of an imported module or binding with member names, or the typeof of any binding with number."
     },
     messages: {
+      element:
+        "Reference a named element type instead of extracting it from `typeof {{name}}`, declaring one when none exists.",
       named:
         "Export a named type for these members from the module that defines them and reference it instead of indexing `typeof {{name}}`."
     },
@@ -29,6 +32,7 @@ export const noTypeofMemberIndex = defineRule({
         return
       }
       if (unwrapType(node.indexType).type === "TSNumberKeyword") {
+        context.report({ node, messageId: "element", data: { name: object.exprName.name } })
         return
       }
       const variable = resolveVariable(context.sourceCode, object.exprName)
