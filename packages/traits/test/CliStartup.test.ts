@@ -151,37 +151,44 @@ describe("command startup", () => {
     })
   )
 
+  const shared = "node_modules/dep/traits/shared.md"
+  const pendingConfig = `{"models":{"decision":"openai/gpt"},"inheritance":{"node_modules/dep/traits":{"shared":"y:${String.repeat("0", 64)}"}}}`
+  const pendingFiles = {
+    ...configured,
+    "traits.json": pendingConfig,
+    ".gitignore": `${configured[".gitignore"]}node_modules/\n`,
+    [shared]: '---\nname: shared\npath: "**/*.rs"\npurpose: Explain why.\nassertion: Check this.\n---\n'
+  }
+
   it.effect("fails a frozen check, and reports the status, while a trait from outside the project awaits review", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      const shared = "node_modules/dep/traits/shared.md"
-      const config = `{"models":{"decision":"openai/gpt"},"inheritance":{"node_modules/dep/traits":{"shared":"y:${String.repeat("0", 64)}"}}}`
-      const files = {
-        ...configured,
-        "traits.json": config,
-        ".gitignore": `${configured[".gitignore"]}node_modules/\n`,
-        [shared]: '---\nname: shared\npath: "**/*.rs"\npurpose: Explain why.\nassertion: Check this.\n---\n'
-      }
-      const frozen = yield* start({ args: ["check", "--frozen"], canPrompt: true, files })
+      const frozen = yield* start({ args: ["check", "--frozen"], canPrompt: true, files: pendingFiles })
       Runtime.defaultTeardown(frozen.result, (code) => assert.strictEqual(code, 3))
       const output = Array.join(frozen.lines, "\n")
       assert.include(output, `await review: ${shared}`)
       assert.notInclude(output, "Weekly decision model allowance")
       const kept = yield* fs.readFileString(path.join(frozen.root, "traits.json"))
-      assert.strictEqual(kept, config)
+      assert.strictEqual(kept, pendingConfig)
 
-      const status = yield* start({ args: ["inheritance", "status"], canPrompt: false, files })
+      const status = yield* start({ args: ["inheritance", "status"], canPrompt: false, files: pendingFiles })
       assert.isTrue(Exit.isSuccess(status.result))
       assert.include(
         status.lines,
         "0 enabled, 0 disabled, 1 pending, 0 unreadable, 0 removed. Review pending traits with `traits inheritance review`."
       )
+    }).pipe(Effect.provide(NodeServices.layer))
+  )
 
+  it.effect("reviews pending traits only with --unattended when it cannot prompt, and saves the ruling", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
       const unasked = yield* start({
         args: ["inheritance", "review", "--allowance", "2", "--unpriced", "warn"],
         canPrompt: false,
-        files
+        files: pendingFiles
       })
       Runtime.defaultTeardown(unasked.result, (code) => assert.strictEqual(code, 3))
       assert.include(Array.join(unasked.lines, "\n"), "--unattended")
@@ -189,7 +196,7 @@ describe("command startup", () => {
       const reviewed = yield* start({
         args: ["inheritance", "review", "--unattended", "--allowance", "2", "--unpriced", "warn"],
         canPrompt: false,
-        files
+        files: pendingFiles
       })
       assert.isTrue(Exit.isSuccess(reviewed.result))
       const review = Array.join(reviewed.lines, "\n")
@@ -198,16 +205,26 @@ describe("command startup", () => {
       const saved = yield* fs.readFileString(path.join(reviewed.root, "traits.json"))
       assert.notInclude(saved, String.repeat("0", 64))
       assert.include(saved, '"node_modules/dep/traits": {\n      "shared": "y:')
+    }).pipe(Effect.provide(NodeServices.layer))
+  )
 
-      const disabled = yield* start({ args: ["inheritance", "disable", shared], canPrompt: false, files })
+  it.effect("disables and enables a trait from outside the project, and refuses one of the project's own", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const disabled = yield* start({ args: ["inheritance", "disable", shared], canPrompt: false, files: pendingFiles })
       assert.isTrue(Exit.isSuccess(disabled.result))
       assert.include(disabled.lines, `Disabled ${shared}, so it is not checked against. Commit traits.json.`)
       const turned = yield* fs.readFileString(path.join(disabled.root, "traits.json"))
       assert.match(turned, /"node_modules\/dep\/traits": \{\n {6}"shared": "n:/u)
-      const enabled = yield* start({ args: ["inheritance", "enable", shared], canPrompt: false, files })
+      const enabled = yield* start({ args: ["inheritance", "enable", shared], canPrompt: false, files: pendingFiles })
       assert.isTrue(Exit.isSuccess(enabled.result))
       assert.include(Array.join(enabled.lines, "\n"), `Enabled ${shared}.`)
-      const own = yield* start({ args: ["inheritance", "enable", "traits/example.md"], canPrompt: false, files })
+      const own = yield* start({
+        args: ["inheritance", "enable", "traits/example.md"],
+        canPrompt: false,
+        files: pendingFiles
+      })
       Runtime.defaultTeardown(own.result, (code) => assert.notStrictEqual(code, 0))
     }).pipe(Effect.provide(NodeServices.layer))
   )
@@ -227,7 +244,6 @@ describe("command startup", () => {
   it.effect("exits with 1 when parsing fails before dispatch", () =>
     Effect.gen(function* () {
       const { result } = yield* start({ args: ["unknown-command"], canPrompt: false })
-      assert.isTrue(Exit.isFailure(result))
       Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 1))
     })
   )
@@ -246,7 +262,6 @@ describe("command startup", () => {
     Effect.gen(function* () {
       const { lines, result } = yield* start({ args: ["allowance", "set", "--usd=2.50"], canPrompt: false })
       Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 0))
-      assert.isTrue(Exit.isSuccess(result))
       assert.deepEqual(Array.drop(lines, 1), ["Weekly allowance set to $2.50."])
     })
   )
@@ -451,7 +466,6 @@ describe("command startup", () => {
   it.effect("exits with 3 when check flags are invalid", () =>
     Effect.gen(function* () {
       const { result } = yield* start({ args: ["check", "--loop=2"], canPrompt: false })
-      assert.isTrue(Exit.isFailure(result))
       Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 3))
     })
   )

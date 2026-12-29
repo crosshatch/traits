@@ -20,7 +20,6 @@ new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run(
     ],
     invalid: [
       { code: "type Alias = unknown;", errors: [error] },
-      { code: "type Current = unknown;", errors: [error] },
       { code: "type UnknownValue = unknown; type Alias = UnknownValue;", errors: [error, error] },
       { code: "type Payload = string | unknown;", errors: [error] },
       {

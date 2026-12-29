@@ -872,7 +872,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       assert.deepEqual(superseded.checkResult.files, cached.files)
       yield* TestDatabase.seed([]).pipe(Effect.provide(state))
       const dynamic = yield* TestTrait.resolve({ ...trait, prelude: "Find callers." })
-      for (const snapshot of [partial, before, { ...before, traits: [dynamic] }]) {
+      for (const snapshot of [partial, before, { ...before, context: { ...before.context, traits: [dynamic] } }]) {
         const confirmed = yield* review(snapshot, snapshot).pipe(provide())
         assert.isEmpty(confirmed.accepted)
         assert.deepEqual(confirmed.checkResult, snapshot)

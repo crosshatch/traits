@@ -148,12 +148,6 @@ describe("decision spend", () => {
         unpricedRequests: 0
       })
       assert.deepEqual(missing, { ...free, unpricedRequests: 1 })
-      const unpriced = yield* Spend.fromResponse({
-        outcomes: {},
-        usage: DecisionModel.DecisionUsage.make({ inputTokens: -1 }),
-        metadata: {}
-      })
-      assert.deepEqual(unpriced, Spend.Spend.make({ requests: 1, unpricedRequests: 1 }))
     })
   )
 

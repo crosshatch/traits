@@ -30,6 +30,7 @@
       "colocate-domain-types-and-operations": "y:ef7832d2bab5df85ebffed3eae5a18089a6ff6ddf30800e02c323fe9121ad19d",
       "compatible-dependency-version-ranges": "y:5d1ff3d3ccff512901e6fc4d4f38ff9af5dfcd7d77edb1fdd796efb31e4b26f6",
       "compute-derived-labels-where-used": "y:12b434af47125161fd216c5c47e682a73404d3629c440531dc6393a688c861f4",
+      "concise-high-value-tests": "y:2ead3acc88ec1864c30f5494a04c9164d4c5321e670d90de71d81aecd2a7eb2c",
       "concise-self-contained-traits": "y:55705e5607049e33f2a7894c0f1415a0ff26c6c6b8578da302cc66a9b7d210dd",
       "concurrent-independent-promises": "y:4f40f7ab2f3558e2d36d7a25be4650e57c184b44150fd9de5f9defe216230f6a",
       "constructor-modules-export-make": "y:ab49798c3439a7718302eb1d13080d588b4a7c4263d0f997f005c23a89da9d92",
