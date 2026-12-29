@@ -669,7 +669,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         S.decodeEffect(Check.CheckResult)
       )
       const changed = Digest.Digest.make(String.repeat("b", 64))
-      const state = yield* Layer.build(TestDatabase.temporary)
+      const state = yield* Layer.build(TestDatabase.layerTemporary)
       for (const [fileDigest, criteriaDigest, model] of [
         [changed, digest, "openai/example"],
         [digest, changed, "openai/example"],
@@ -912,7 +912,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       }).pipe(
         Effect.provide(TempRepo.layer(root, { include: ["*.ts"] })),
         Effect.provideService(Agent, TestAgent.unexpected),
-        Effect.provide(TestDatabase.temporary),
+        Effect.provide(TestDatabase.layerTemporary),
         Effect.provide([
           TempAllowance.layer(),
           DefaultSegmenter.layer,
@@ -962,7 +962,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
           Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({ decide: () => unavailable }))
         ]),
         Effect.provideService(GitRoot, { root, main: undefined }),
-        Effect.provide(TestDatabase.temporary)
+        Effect.provide(TestDatabase.layerTemporary)
       )
       const unassessed = {
         "traits/open.md": Check.TraitResult.cases.Incomplete.make({
@@ -1017,7 +1017,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
             Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({ decide: () => unavailable }))
           ]),
           Effect.provideService(GitRoot, { root, main: undefined }),
-          Effect.provide(TestDatabase.temporary)
+          Effect.provide(TestDatabase.layerTemporary)
         )
       const outcomes = (result: Check.CheckResult) => Record.map(result.files, (file) => Record.keys(file.traits))
       const all = yield* run({})
@@ -1100,7 +1100,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
             )
           ]),
           Effect.provideService(GitRoot, { root, main: undefined }),
-          Effect.provide(TestDatabase.temporary)
+          Effect.provide(TestDatabase.layerTemporary)
         )
       }
       const failed = yield* run(false)

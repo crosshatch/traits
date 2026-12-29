@@ -180,7 +180,7 @@ export const layer = toolkit.toLayer(
             }
           }
         },
-        Effect.provide(Preflight.withAgent),
+        Effect.provide(Preflight.layerAgent),
         Effect.provide(session)
       )
     }

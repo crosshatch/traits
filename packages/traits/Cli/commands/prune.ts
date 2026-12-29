@@ -40,5 +40,5 @@ export const prune = Command.make("prune", {
       )
     })
   ),
-  Command.provide(ProjectStore.configured)
+  Command.provide(ProjectStore.layerConfigured)
 )

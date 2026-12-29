@@ -26,7 +26,7 @@ const used = (cost: Money.Usd, inputTokens = TokenCount.make(1)) =>
     cost
   })
 
-const store = TraitsSession.layer.pipe(Layer.provideMerge(TempAllowance.database))
+const store = TraitsSession.layer.pipe(Layer.provideMerge(TempAllowance.layerDatabase))
 
 const storeAt = (root: string, main?: string) =>
   TraitsSession.layer.pipe(

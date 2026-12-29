@@ -29,4 +29,4 @@ const database = Effect.gen(function* () {
  * database has no embeddings table and refuses to open with one, so anything here that saves embeddings runs on this.
  */
 export const layerAt = (directory: string) =>
-  Layer.fresh(database).pipe(Layer.provide(LocalDatabase.clientAt(directory)))
+  Layer.fresh(database).pipe(Layer.provide(LocalDatabase.layerClientAt(directory)))

@@ -24,7 +24,7 @@ Effect.gen(function* () {
     Effect.provide(
       Array.some(process.argv, (arg) => arg === "--help" || arg === "-h" || arg === "--version" || arg === "-v")
         ? Layer.succeed(UpdateNotice.UpdateNotice, Option.none())
-        : UpdateNotice.cached
+        : UpdateNotice.layerCached
     )
   )
 }).pipe(

@@ -1,3 +1,4 @@
+import { NodeServices } from "@effect/platform-node"
 import { assert, describe, it } from "@effect/vitest"
 import { Array, Deferred, Effect, flow, Layer, Order, pipe, Record, Result, Schema as S, Stream, String } from "effect"
 import { AiError, Decision, DecisionModel } from "effect/ai"
@@ -176,7 +177,7 @@ describe("decision spend", () => {
       assert.strictEqual(spend.cost, 0.5)
       assert.strictEqual(spend.tokens.input, 1)
       assert.strictEqual(spend.tokens.output, 2)
-    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(1)), config]))
+    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(1)), config]), Effect.provide(NodeServices.layer))
   )
 })
 
@@ -204,7 +205,7 @@ describe("decision batching", () => {
       yield* AllowanceStore.set(undefined, Money.Usd.make(1))
       yield* run
       assert.lengthOf(requests, 1)
-    }).pipe(Effect.provide([TempAllowance.layer(), config]))
+    }).pipe(Effect.provide([TempAllowance.layer(), config]), Effect.provide(NodeServices.layer))
   )
 
   it.effect("propagates a missing model without splitting the batch", () =>
@@ -236,7 +237,7 @@ describe("decision batching", () => {
       assert.strictEqual(calls, 1)
       const spend = yield* AllowanceStore.sessionSpend
       assert.deepEqual(spend, Spend.Spend.make({}))
-    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config]))
+    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config]), Effect.provide(NodeServices.layer))
   )
 
   it.effect("checks the latest spend before retrying a rejected batch", () =>
@@ -265,7 +266,7 @@ describe("decision batching", () => {
       }).pipe(Batches.collect, Effect.provideService(DecisionModel.DecisionModel, model), Effect.flip)
       assert.deepInclude(failure, { _tag: "AllowanceError", reason: { _tag: "Exhausted" } })
       assert.strictEqual(calls, 1)
-    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config]))
+    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config]), Effect.provide(NodeServices.layer))
   )
 
   it.effect("asks each decision once, narrowing a rejected request to the questions that cause it", () =>
@@ -343,7 +344,8 @@ describe("decision batching", () => {
     }).pipe(
       Effect.provideService(TokenCounter, characterCounter),
       Effect.provideService(DecisionPolicy, { ...policy, maxQuestions: 4 }),
-      Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config])
+      Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config]),
+      Effect.provide(NodeServices.layer)
     )
   )
 
@@ -379,7 +381,7 @@ describe("decision batching", () => {
         Effect.provideService(DecisionPolicy, { ...policy, maxQuestions: 1 })
       )
       assert.deepEqual(batches, [["fast"], ["slow"]])
-    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config]))
+    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config]), Effect.provide(NodeServices.layer))
   )
 
   it.effect("retires answered checks immediately and clears only outstanding checks on failure", () =>
@@ -473,7 +475,8 @@ describe("decision batching", () => {
       )
     }).pipe(
       Effect.provideService(TokenCounter, characterCounter),
-      Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config])
+      Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config]),
+      Effect.provide(NodeServices.layer)
     )
   )
 })

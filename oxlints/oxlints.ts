@@ -69,6 +69,7 @@ import { noUnknownTypeAliases } from "./no_unknown_type_aliases.ts"
 import { noUnqualifiedSchemaName } from "./no_unqualified_schema_name.ts"
 import { noUnsafeDictionaryType } from "./no_unsafe_dictionary_type.ts"
 import { noWidenThenAssert } from "./no_widen_then_assert.ts"
+import { oneTablePerFile } from "./one_table_per_file.ts"
 import { pipeSchemaFieldModifiers } from "./pipe_schema_field_modifiers.ts"
 import { preferBetweenLength } from "./prefer_between_length.ts"
 import { preferDedicatedSchemas } from "./prefer_dedicated_schemas.ts"
@@ -169,6 +170,7 @@ export default definePlugin({
     "no-unqualified-schema-name": noUnqualifiedSchemaName,
     "no-unsafe-dictionary-type": noUnsafeDictionaryType,
     "no-widen-then-assert": noWidenThenAssert,
+    "one-table-per-file": oneTablePerFile,
     "pipe-schema-field-modifiers": pipeSchemaFieldModifiers,
     "prefer-between-length": preferBetweenLength,
     "prefer-dedicated-schemas": preferDedicatedSchemas,

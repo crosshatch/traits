@@ -32,5 +32,5 @@ export const list = Command.make("list", {
       yield* Display.log(Array.join(sections, "\n\n"))
     })
   ),
-  Command.provide(Preflight.configuration)
+  Command.provide(Preflight.layerConfiguration)
 )

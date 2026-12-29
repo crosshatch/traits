@@ -6,7 +6,7 @@ import { PreflightError } from "./PreflightError.ts"
 import { PreflightIssue } from "./PreflightIssue.ts"
 
 /** Provides the configuration, failing with the issue that says why it could not be used. */
-export const configuration = Layer.effect(
+export const layerConfiguration = Layer.effect(
   TraitsConfig.CurrentTraitsConfig,
   Effect.gen(function* () {
     const path = yield* TraitsConfig.path

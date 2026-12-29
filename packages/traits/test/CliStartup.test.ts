@@ -9,6 +9,7 @@ import {
   Effect,
   Exit,
   FileSystem,
+  Layer,
   Option,
   Path,
   Queue,
@@ -361,7 +362,7 @@ describe("command startup", () => {
       yield* ensure()
       yield* ensure(Money.Usd.make(5))
       assert.deepEqual(warnings, [unlimitedWarning, unlimitedWarning])
-    }).pipe(Effect.provide([TempAllowance.layer(), NodeServices.layer]))
+    }).pipe(Effect.provide(TempAllowance.layer().pipe(Layer.provideMerge(NodeServices.layer))))
   )
 
   it("reads USD amounts and -1 without treating overflow as unlimited", () => {
@@ -413,7 +414,7 @@ describe("command startup", () => {
       assert.include(CliError.getUserMessage(error), "traits allowance status")
       const current = yield* AllowanceStore.status
       assert.strictEqual(current.limit, 50)
-    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(100)), NodeServices.layer]))
+    }).pipe(Effect.provide(TempAllowance.layer(Money.Usd.make(100)).pipe(Layer.provideMerge(NodeServices.layer))))
   )
 
   it.effect("retries only when a raised limit exceeds the recorded spend", () =>
@@ -451,7 +452,7 @@ describe("command startup", () => {
       assert.isTrue(funded)
       const unlimited = yield* AllowanceStore.status
       assert.strictEqual(unlimited.limit, -1)
-    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(100)), NodeServices.layer]))
+    }).pipe(Effect.provide(TempAllowance.layer(Money.Usd.make(100)).pipe(Layer.provideMerge(NodeServices.layer))))
   )
 
   it.effect("still requires an allowance when prompting is disabled", () =>

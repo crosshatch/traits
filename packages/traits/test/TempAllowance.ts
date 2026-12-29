@@ -1,4 +1,3 @@
-import { NodeServices } from "@effect/platform-node"
 import { Effect, FileSystem, Layer } from "effect"
 
 import { AllowanceStore } from "../Allowance/index.ts"
@@ -17,13 +16,12 @@ const root = Layer.effect(
   })
 )
 
-export const database = LocalDatabase.layerFromGitRoot.pipe(Layer.provideMerge(root))
+export const layerDatabase = LocalDatabase.layerFromGitRoot.pipe(Layer.provideMerge(root))
 
 /** A database of its own in a temporary directory, with the allowance set to `limit`. */
 export const layer = (limit?: Money.UsdLimit) =>
   Layer.effectDiscard(limit === undefined ? Effect.void : AllowanceStore.set(undefined, limit)).pipe(
     Layer.provideMerge(Layer.mergeAll(LocalDatabase.layerFromGitRoot.pipe(Layer.provide(root)), TraitsSession.layer)),
-    Layer.provide(NodeServices.layer),
     // Each use gets a database of its own.
     Layer.fresh
   )

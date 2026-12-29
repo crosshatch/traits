@@ -23,4 +23,4 @@ export const layer = Effect.gen(function* () {
 }).pipe(Effect.withSpan("Preflight.layer"), Layer.unwrap)
 
 /** Build the agent from the configuration validated for this invocation. */
-export const withAgent = Agent.layer.pipe(Layer.provideMerge(layer))
+export const layerAgent = Agent.layer.pipe(Layer.provideMerge(layer))

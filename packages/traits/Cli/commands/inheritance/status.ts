@@ -35,5 +35,5 @@ export const status = Command.make("status", { directory }).pipe(
       )
     })
   ),
-  Command.provide(Preflight.configuration)
+  Command.provide(Preflight.layerConfiguration)
 )

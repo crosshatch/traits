@@ -1,4 +1,3 @@
-import { NodeServices } from "@effect/platform-node"
 import { Array, Effect, FileSystem, Layer, pipe, Schema as S } from "effect"
 
 import { SegmentAssessment } from "../Assessment/index.ts"
@@ -28,15 +27,14 @@ export const seedDistinctComparisons = Effect.gen(function* () {
   )
 })
 
-export const layerAt = (directory: string) => LocalDatabase.layerAt(directory).pipe(Layer.provide(NodeServices.layer))
+export const layerAt = (directory: string) => LocalDatabase.layerAt(directory)
 
-export const lockAt = (directory: string) => ProjectLock.layer.pipe(Layer.provideMerge(layerAt(directory)))
+export const layerLockAt = (directory: string) => ProjectLock.layer.pipe(Layer.provideMerge(layerAt(directory)))
 
 /** A database of its own in a new temporary directory, kept for the scope. */
-export const temporary = FileSystem.FileSystem.use((fs) => fs.makeTempDirectoryScoped()).pipe(
+export const layerTemporary = FileSystem.FileSystem.use((fs) => fs.makeTempDirectoryScoped()).pipe(
   Effect.map(layerAt),
-  Layer.unwrap,
-  Layer.provide(NodeServices.layer)
+  Layer.unwrap
 )
 
 /** A saved assessment with its segments, written the way the assessment schema encodes them. */

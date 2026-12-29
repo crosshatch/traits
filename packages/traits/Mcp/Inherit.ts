@@ -228,5 +228,5 @@ export const layer = toolkit.toLayer({
         ? `The user approved this trait and no other. ${afterEnabling(path)}`
         : `The user disabled ${path}, so it is not checked against.${remaining > 0 ? " Call inherit again for the next trait." : ""}`
     })
-  }, Effect.provide(Preflight.withAgent))
+  }, Effect.provide(Preflight.layerAgent))
 })

@@ -34,7 +34,7 @@ const ruling = ({
         )
       })
     ),
-    Command.provide(ProjectStore.configured)
+    Command.provide(ProjectStore.layerConfigured)
   )
 
 export const enable = ruling({

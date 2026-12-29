@@ -49,7 +49,7 @@ export const cachedAt = Effect.fn("UpdateNotice.cachedAt")(function* (directory:
   return Option.isSome(cached) ? yield* notice(cached.value.version) : Option.none<string>()
 })
 
-export const cached = Layer.effect(
+export const layerCached = Layer.effect(
   UpdateNotice,
   UserDirectories.UserDirectories.use((dirs) => dirs.cache("traits")).pipe(
     Effect.flatMap(cachedAt),

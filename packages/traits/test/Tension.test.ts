@@ -82,7 +82,7 @@ const setup = Effect.fnUntraced(function* (
       TempRepo.layer(root),
       decisionModel(asked),
       Layer.succeed(Agent, TestAgent.make(agent))
-    ).pipe(Layer.provideMerge(TestDatabase.lockAt(root)))
+    ).pipe(Layer.provideMerge(TestDatabase.layerLockAt(root)))
   )
   yield* AllowanceStore.set(undefined, Money.Unlimited).pipe(Effect.provide(services))
   const detect = Effect.gen(function* () {

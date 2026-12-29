@@ -255,7 +255,7 @@ export default Effect.fn("Cli.Check")(function* (args: Args) {
       Effect.all({ files: selection(args.paths), traits: selection(args.trait) }, { concurrency: "unbounded" })
     ),
     Effect.provide(
-      ProjectStore.layer.pipe(Layer.provideMerge(Preflight.withAgent), Layer.provideMerge(EnvFile.layer(args.dotenv)))
+      ProjectStore.layer.pipe(Layer.provideMerge(Preflight.layerAgent), Layer.provideMerge(EnvFile.layer(args.dotenv)))
     ),
     Effect.provideService(Preflight.Needs, [
       ...(args.review ? [{ label: "Reviewing suspicions", permission: "read" } as const] : []),

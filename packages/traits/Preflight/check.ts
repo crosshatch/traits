@@ -2,7 +2,7 @@ import { Array, Effect, Layer, Result } from "effect"
 
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import { agent } from "./agent.ts"
-import { configuration } from "./configuration.ts"
+import { layerConfiguration } from "./configuration.ts"
 import { database } from "./database.ts"
 import { model } from "./model.ts"
 import { type Need, Needs } from "./Needs.ts"
@@ -29,7 +29,7 @@ export const prepare = Effect.gen(function* () {
       warnings: [...files.warnings, ...agents.warnings]
     }
   }).pipe(
-    Effect.provide(configuration),
+    Effect.provide(layerConfiguration),
     Effect.catchTags({ PreflightError: ({ issues }) => Effect.succeed({ services: undefined, issues, warnings: [] }) })
   )
   return yield* Effect.all([database, rest], { concurrency: "unbounded" }).pipe(

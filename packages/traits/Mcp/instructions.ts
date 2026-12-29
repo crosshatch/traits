@@ -28,7 +28,7 @@ export const instructions = Effect.gen(function* () {
   const notice = yield* UpdateNotice.UpdateNotice
   const update = Option.map(notice, (message) => `Warning: ${message}`)
   const [{ issues, warnings }, status] = yield* Effect.all(
-    [Preflight.check, Inheritance.survey().pipe(Effect.provide(Preflight.configuration), Effect.option)],
+    [Preflight.check, Inheritance.survey().pipe(Effect.provide(Preflight.layerConfiguration), Effect.option)],
     { concurrency: "unbounded" }
   )
   const unreviewed = Option.flatMap(status, ({ pending }) =>

@@ -1,6 +1,6 @@
 export { check } from "./check.ts"
-export { configuration } from "./configuration.ts"
-export { layer, withAgent } from "./layer.ts"
+export { layerConfiguration } from "./configuration.ts"
+export { layer, layerAgent } from "./layer.ts"
 export { Need, Needs } from "./Needs.ts"
 export * from "./PreflightError.ts"
 export * from "./PreflightIssue.ts"

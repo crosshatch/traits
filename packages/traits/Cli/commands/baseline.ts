@@ -17,5 +17,5 @@ export const baseline = Command.make("baseline").pipe(
       yield* Display.log(`Added ${Format.pluralize(added, "check")} of a file against a trait to the baseline.`)
     })
   ),
-  Command.provide(ProjectStore.configured)
+  Command.provide(ProjectStore.layerConfigured)
 )

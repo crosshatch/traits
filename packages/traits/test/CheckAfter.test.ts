@@ -87,13 +87,12 @@ const snapshot = pipe(
 
 const afterServices = Layer.mergeAll(
   Layer.succeed(Verbose, false),
-  NodeServices.layer,
   CryptoDigest.layerWebCrypto,
   TempAllowance.layer(),
   DefaultSegmenter.layer,
-  TestDatabase.temporary,
+  TestDatabase.layerTemporary,
   Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({ decide: () => Effect.die("Unexpected model call") }))
-)
+).pipe(Layer.provideMerge(NodeServices.layer))
 
 const incomplete = {
   path: "other.ts",
@@ -736,7 +735,7 @@ describe("check --review", () => {
         ".env": "OPENAI_API_KEY=test",
         "traits/example.md": "---\nname: example\npurpose: Example\nassertion: Avoid bad.\n---\n"
       })
-      yield* Evolution.Journal.enable.pipe(Effect.provide([TestDatabase.lockAt(root), TempRepo.layer(root)]))
+      yield* Evolution.Journal.enable.pipe(Effect.provide([TestDatabase.layerLockAt(root), TempRepo.layer(root)]))
       const repeat = loop === "--loop" || loop === "--loop=2"
       const scores = Match.value({ sourceOnly, both }).pipe(
         Match.when({ sourceOnly: true }, () => [0, 0]),
@@ -891,7 +890,7 @@ describe("check --review", () => {
               return Effect.succeed(reply)
             })
           ),
-          Effect.provide([TestDatabase.lockAt(root), TempRepo.layer(root)]),
+          Effect.provide([TestDatabase.layerLockAt(root), TempRepo.layer(root)]),
           Effect.flip
         )
         assert.strictEqual(error._tag, "RefinementError")
@@ -1003,7 +1002,7 @@ describe("check --review", () => {
           Agent.Agent,
           TestAgent.make(() => cause)
         ),
-        Effect.provide([TestDatabase.lockAt(root), TempRepo.layer(root)])
+        Effect.provide([TestDatabase.layerLockAt(root), TempRepo.layer(root)])
       )
       for (const [error, activity, description] of [
         [review, "Review", "reviewing suspicions"],

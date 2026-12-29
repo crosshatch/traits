@@ -193,7 +193,7 @@ export default Effect.fn("Cli.Inheritance.Review")((args: Args) =>
     Effect.andThen(AllowanceSetup.ensure(args.allowance, args.unpriced)),
     Effect.andThen(run(args)),
     Effect.provide(
-      ProjectStore.layer.pipe(Layer.provideMerge(Preflight.withAgent), Layer.provideMerge(EnvFile.layer(args.dotenv)))
+      ProjectStore.layer.pipe(Layer.provideMerge(Preflight.layerAgent), Layer.provideMerge(EnvFile.layer(args.dotenv)))
     ),
     Effect.provideService(
       Preflight.Needs,

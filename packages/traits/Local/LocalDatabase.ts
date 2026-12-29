@@ -32,7 +32,7 @@ const client = Effect.fn("LocalDatabase.client")(
 )
 
 /** The SQLite client of the database in a directory. */
-export const clientAt = (directory: string) => Layer.effect(SqliteClient.SqliteClient, client(directory))
+export const layerClientAt = (directory: string) => Layer.effect(SqliteClient.SqliteClient, client(directory))
 
 const definitions = SqlSchema.findAll({
   Request: S.Void,
@@ -117,7 +117,7 @@ const database = Effect.gen(function* () {
 }).pipe(Database.attempt, Layer.effect(Database.Database))
 
 /** The database in a directory, with its own connection even beside another database in the same layer graph. */
-export const layerAt = (directory: string) => Layer.fresh(database).pipe(Layer.provide(clientAt(directory)))
+export const layerAt = (directory: string) => Layer.fresh(database).pipe(Layer.provide(layerClientAt(directory)))
 
 /** The repository's database, in its main checkout, which every worktree shares. */
 export const layerFromGitRoot = GitRoot.use(({ root, main }) => Effect.succeed(layerAt(main ?? root))).pipe(

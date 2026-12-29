@@ -16,7 +16,7 @@ const removal: EvolveInput = { before: [file], reason: Reason.make("Remove examp
 
 const setup = Effect.gen(function* () {
   const root = yield* TempRepo.make({ [file]: original })
-  const services = yield* Layer.build(Layer.mergeAll(TempRepo.layer(root), TestDatabase.lockAt(root)))
+  const services = yield* Layer.build(Layer.mergeAll(TempRepo.layer(root), TestDatabase.layerLockAt(root)))
   yield* Journal.enable.pipe(Effect.provide(services))
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path

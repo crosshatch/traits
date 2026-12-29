@@ -67,7 +67,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Evolutio
       })
       const services = yield* Layer.build(
         Layer.mergeAll(TraitsSession.layer, TempRepo.layer(root), decisionModel).pipe(
-          Layer.provideMerge(TestDatabase.lockAt(root))
+          Layer.provideMerge(TestDatabase.layerLockAt(root))
         )
       )
       yield* AllowanceStore.set(undefined, Money.Unlimited).pipe(Effect.provide(services))

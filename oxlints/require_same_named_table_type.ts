@@ -1,47 +1,10 @@
 import { Predicate } from "effect"
 import { defineRule, type ESTree } from "vite-plus/lint/plugins"
 
-const TABLE_MODULE = /^drizzle-orm\/(?:sqlite|pg|mysql|gel|singlestore)-core$/u
-const TABLE_FACTORY = /^(?:sqlite|pg|mysql|gel|singlestore)Table$/u
+import { declaredTable, exported, tableFactories } from "./shared/drizzle_tables.ts"
+
 const INFERRED_MODEL = /^\$infer(?:Select|Insert)$/u
 const INFER_HELPER = /^Infer(?:Select|Insert)Model$/u
-
-const tableFactories = (program: ESTree.Program): ReadonlySet<string> => {
-  const names = new Set<string>()
-  for (const statement of program.body) {
-    if (statement.type !== "ImportDeclaration" || !TABLE_MODULE.test(statement.source.value)) {
-      continue
-    }
-    for (const specifier of statement.specifiers) {
-      if (
-        specifier.type === "ImportSpecifier" &&
-        specifier.imported.type === "Identifier" &&
-        TABLE_FACTORY.test(specifier.imported.name)
-      ) {
-        names.add(specifier.local.name)
-      }
-    }
-  }
-  return names
-}
-
-const exported = (statement: ESTree.Node | undefined) =>
-  statement?.type === "ExportNamedDeclaration" ? statement.declaration : null
-
-const tableName = (statement: ESTree.Node, factories: ReadonlySet<string>): ESTree.BindingIdentifier | null => {
-  const declaration = exported(statement)
-  if (declaration?.type !== "VariableDeclaration") {
-    return null
-  }
-  const [declarator] = declaration.declarations
-  const init = declarator?.init
-  return declarator?.id.type === "Identifier" &&
-    init?.type === "CallExpression" &&
-    init.callee.type === "Identifier" &&
-    factories.has(init.callee.name)
-    ? declarator.id
-    : null
-}
 
 const isTableType = (statement: ESTree.Node | undefined, name: string) => {
   const declaration = exported(statement)
@@ -90,7 +53,7 @@ export const requireSameNamedTableType = defineRule({
     return {
       Program() {
         for (const [index, statement] of program.body.entries()) {
-          const name = tableName(statement, factories)
+          const name = exported(statement) === null ? null : declaredTable(statement, factories)
           if (name !== null && !isTableType(program.body[index - 1], name.name)) {
             context.report({ node: name, messageId: "alias", data: { name: name.name } })
           }

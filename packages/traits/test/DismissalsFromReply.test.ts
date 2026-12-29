@@ -1,3 +1,4 @@
+import { NodeServices } from "@effect/platform-node"
 import { assert, describe, it } from "@effect/vitest"
 import { Array, Duration, Effect, Layer, pipe, Predicate, String, Runtime, Schema as S } from "effect"
 import { AiError, DecisionModel } from "effect/ai"
@@ -91,14 +92,14 @@ describe("dismissal extraction", () => {
           assert.strictEqual(error.reason.description, reason.description)
         }
       }
-    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config]))
+    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config]), Effect.provide(NodeServices.layer))
   )
 
   it.effect("skips extraction without eligible findings", () =>
     Effect.gen(function* () {
       const skipped = yield* Review.Dismissal.fromReply(new Map(), "#1 is a false positive.")
       assert.isEmpty(skipped)
-    }).pipe(Effect.provide([noExtraction(Money.Usd.make(1)), config]))
+    }).pipe(Effect.provide([noExtraction(Money.Usd.make(1)), config]), Effect.provide(NodeServices.layer))
   )
 
   it.effect("rejects oversized requests before calling the model", () =>
@@ -113,7 +114,7 @@ describe("dismissal extraction", () => {
         _tag: "DismissalExtractionError",
         reason: Review.Dismissal.ExtractionErrorReason.cases.ReplyTooLarge.make({})
       })
-    }).pipe(Effect.provide([noExtraction(Money.Usd.make(1)), config]))
+    }).pipe(Effect.provide([noExtraction(Money.Usd.make(1)), config]), Effect.provide(NodeServices.layer))
   )
 
   it.effect("leaves findings unchanged when extraction has no allowance", () =>
@@ -126,7 +127,7 @@ describe("dismissal extraction", () => {
       assert.strictEqual(result.reason._tag, "Exhausted")
       assert.strictEqual(Runtime.getErrorExitCode(result), 2)
       assert.strictEqual(CliError.getUserMessage(result), "The decision model allowance was exhausted.")
-    }).pipe(Effect.provide([noExtraction(), config]))
+    }).pipe(Effect.provide([noExtraction(), config]), Effect.provide(NodeServices.layer))
   )
 
   it.effect("checks the target ID on the line selected by the model", () =>
@@ -173,7 +174,7 @@ describe("dismissal extraction", () => {
         assert.isEmpty(skipped)
       }
       assert.deepInclude(requests, { line1: reason, line2: "#1 Keep open." })
-    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config]))
+    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config]), Effect.provide(NodeServices.layer))
   )
 
   it.effect("rejects reused evidence and leaves uncertain findings alone", () =>
@@ -208,6 +209,6 @@ describe("dismissal extraction", () => {
       const uncertain = yield* review(0.5)
       assert.lengthOf(uncertain, 1)
       assert.strictEqual(uncertain[0]?.dismissal.file.path, "file.ts")
-    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config]))
+    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config]), Effect.provide(NodeServices.layer))
   )
 })
