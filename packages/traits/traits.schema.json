@@ -1,0 +1,251 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Traits configuration",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "allOf": [
+        {
+          "description": "The JSON Schema editors validate the file against, such as ./node_modules/traits/traits.schema.json."
+        }
+      ]
+    },
+    "models": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "type": "string",
+          "pattern": "^(?:openai|openrouter|cloudflare)\\/[\\s\\S]*?$"
+        },
+        "embedding": {
+          "type": "string",
+          "pattern": "^(?:openai|openrouter|cloudflare)\\/[\\s\\S]*?$"
+        }
+      },
+      "required": ["decision"],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "description": "The models Traits asks, one for each role a model plays."
+        }
+      ]
+    },
+    "agent": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": ["opencode", "claude", "codex"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "preset": {
+              "type": "string",
+              "enum": ["opencode", "claude", "codex"],
+              "allOf": [
+                {
+                  "description": "The preset to run."
+                }
+              ]
+            },
+            "args": {
+              "type": "array",
+              "allOf": [
+                {
+                  "description": "Arguments added after the preset's first arguments and before the ones it has to end with, such as the harness's model flag."
+                }
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "timeout": {
+              "$ref": "#/definitions/PositiveDurationEncoded"
+            }
+          },
+          "required": ["preset"],
+          "additionalProperties": true,
+          "description": "A preset with extra arguments or a timeout."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": "string",
+              "pattern": "\\S",
+              "allOf": [
+                {
+                  "description": "The agent executable or wrapper script to run from the project root."
+                }
+              ]
+            },
+            "args": {
+              "type": "array",
+              "allOf": [
+                {
+                  "description": "Arguments for the command, which should keep the agent from editing files. The prompt goes to standard input unless a standalone {prompt} argument takes its place."
+                }
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "timeout": {
+              "$ref": "#/definitions/PositiveDurationEncoded"
+            }
+          },
+          "required": ["command"],
+          "additionalProperties": true,
+          "description": "A non-interactive agent that accepts a task prompt and writes replies to standard output. Traits uses stdout for prelude findings and for dismissal extraction during suspicion review, and neither needs the agent to edit files."
+        }
+      ],
+      "allOf": [
+        {
+          "description": "The agent preset or custom command for preludes, confirmation, trait drafting and fixes."
+        }
+      ]
+    },
+    "format": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string",
+          "pattern": "\\S",
+          "allOf": [
+            {
+              "description": "The formatter executable or wrapper script to run from the project root."
+            }
+          ]
+        },
+        "args": {
+          "type": "array",
+          "allOf": [
+            {
+              "description": "Arguments that make the formatter read standard input and write the result to standard output. A standalone {path} argument becomes the project-relative path of the file being written, for formatters that choose a parser by file name."
+            }
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": ["command"],
+      "additionalProperties": true,
+      "description": "A formatter command for the files Traits writes. It receives a file's text on standard input and its standard output is written in its place. Traits writes two-space JSON when omitted."
+    },
+    "elicitation": {
+      "type": "string",
+      "enum": ["auto", "client"],
+      "allOf": [
+        {
+          "description": "How explicit answers are collected. Auto uses native MCP forms when supported. Client always delegates to the calling agent."
+        }
+      ]
+    },
+    "threshold": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/OrderedCutoffs"
+        },
+        {
+          "description": "Shared cutoffs for applicability and conformance. Scores from the lower cutoff up to but excluding the upper cutoff are uncertain. Equal cutoffs disable uncertainty. Defaults to [0.45, 0.55]."
+        }
+      ]
+    },
+    "concurrency": {
+      "type": "integer",
+      "maximum": 9007199254740991,
+      "exclusiveMinimum": 0,
+      "allOf": [
+        {
+          "description": "How many files are checked at once. Defaults to 8."
+        }
+      ]
+    },
+    "include": {
+      "type": "array",
+      "allOf": [
+        {
+          "description": "Project-relative globs that narrow which files are checked, such as packages/core/** or docs/*.md. By default, Traits checks files Git tracks or would track outside submodules. Trait discovery is independent of include."
+        }
+      ],
+      "items": {
+        "type": "string",
+        "pattern": "\\S",
+        "maxLength": 500,
+        "description": "A glob pattern for /-separated paths relative to some directory, such as **/*.{ts,tsx}: * matches within one name, ? one character, [abc] one of a set, ** any number of whole directories, and {a,b} either alternative. A pattern ending in / matches everything under that directory. Names starting with . are matched like any other, and malformed syntax matches literally."
+      }
+    },
+    "exclude": {
+      "type": "array",
+      "allOf": [
+        {
+          "description": "Project-relative globs for files and directories that are never checked. These win over include. They say nothing about which traits apply."
+        }
+      ],
+      "items": {
+        "type": "string",
+        "pattern": "\\S",
+        "maxLength": 500,
+        "description": "A glob pattern for /-separated paths relative to some directory, such as **/*.{ts,tsx}: * matches within one name, ? one character, [abc] one of a set, ** any number of whole directories, and {a,b} either alternative. A pattern ending in / matches everything under that directory. Names starting with . are matched like any other, and malformed syntax matches literally."
+      }
+    },
+    "oversized": {
+      "type": "array",
+      "allOf": [
+        {
+          "description": "Project-relative globs for files that are checked even when they hold more than 128 KiB, the size past which a file is otherwise left unchecked and reported. Add a file only when checking all of it is worth the cost. Use exclude for those that are not, such as lockfiles and generated files."
+        }
+      ],
+      "items": {
+        "type": "string",
+        "pattern": "\\S",
+        "maxLength": 500,
+        "description": "A glob pattern for /-separated paths relative to some directory, such as **/*.{ts,tsx}: * matches within one name, ? one character, [abc] one of a set, ** any number of whole directories, and {a,b} either alternative. A pattern ending in / matches everything under that directory. Names starting with . are matched like any other, and malformed syntax matches literally."
+      }
+    },
+    "disable": {
+      "type": "array",
+      "allOf": [
+        {
+          "description": "Project-relative globs for trait files and directories of them that are not applied, such as project.traits/experimental or std.traits/some-trait.md. These win over the rulings in traits-lock.json. A disabled trait file is still checked as a file unless exclude covers it."
+        }
+      ],
+      "items": {
+        "type": "string",
+        "pattern": "\\S",
+        "maxLength": 500,
+        "description": "A glob pattern for /-separated paths relative to some directory, such as **/*.{ts,tsx}: * matches within one name, ? one character, [abc] one of a set, ** any number of whole directories, and {a,b} either alternative. A pattern ending in / matches everything under that directory. Names starting with . are matched like any other, and malformed syntax matches literally."
+      }
+    }
+  },
+  "required": ["models"],
+  "additionalProperties": true,
+  "description": "Project configuration for Traits, stored in traits.json.",
+  "definitions": {
+    "PositiveDurationEncoded": {
+      "type": "string"
+    },
+    "OrderedCutoffs": {
+      "type": "array",
+      "maxItems": 2,
+      "minItems": 2,
+      "description": "The lower and upper cutoffs between which a score is uncertain.",
+      "items": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A probability, from 0 to 1."
+        },
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A probability, from 0 to 1."
+        }
+      ]
+    }
+  }
+}

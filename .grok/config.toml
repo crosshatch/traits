@@ -1,0 +1,4 @@
+[mcp_servers.traits]
+command = "pnpm"
+args = ["exec", "traits", "mcp"]
+enabled = true

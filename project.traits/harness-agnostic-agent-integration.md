@@ -1,0 +1,19 @@
+---
+name: harness-agnostic-agent-integration
+path:
+  - action.yml
+  - action/**/*.ts
+  - packages/traits/Agent/**/*.ts
+  - packages/traits/TraitsConfig/**/*.ts
+subject: Inputs, options, environment variables and code through which Traits or its GitHub Action launches or configures an agent, outside the preset table in TraitsConfig/AgentPresets.ts.
+assertion: "An agent is described only by the `agent` setting: a preset, a preset with extra `args`, or a custom command. Traits does not install a particular agent, set its model or permissions, or name its flags or configuration variables. Anything specific to one agent reaches it through those arguments or the agent's own configuration."
+purpose: Users can run and configure any agent without Traits tracking its flags or models.
+---
+
+```diff
+ # action.yml
+-  agent-model:
+-    description: OpenRouter model ID for OpenCode.
++  agent:
++    description: A preset name or the JSON object traits.json accepts.
+```

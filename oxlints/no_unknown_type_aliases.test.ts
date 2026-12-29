@@ -1,0 +1,43 @@
+import { RuleTester } from "vite-plus/lint/plugins-dev"
+import { describe, it } from "vite-plus/test"
+
+import { noUnknownTypeAliases } from "./no_unknown_type_aliases.ts"
+
+RuleTester.describe = describe
+RuleTester.it = it
+
+const error = { messageId: "unknownAlias" }
+
+new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run(
+  "no-unknown-type-aliases",
+  noUnknownTypeAliases,
+  {
+    valid: [
+      "type User = { readonly id: string };",
+      "type Alias = string; type UserId = Alias;",
+      "type Payload = string | number;",
+      "type Box<T> = { readonly value: T }; type Payload = Box<unknown>;"
+    ],
+    invalid: [
+      { code: "type Alias = unknown;", errors: [error] },
+      { code: "type UnknownValue = unknown; type Alias = UnknownValue;", errors: [error, error] },
+      { code: "type Payload = string | unknown;", errors: [error] },
+      {
+        code: "type Payload = string | unknown; type NestedPayload = number | Payload;",
+        errors: [error, error]
+      },
+      {
+        code: "type Identity<T> = T; type Payload = Identity<unknown>;",
+        errors: [error]
+      },
+      {
+        code: "type Identity<T> = T; type Wrapped<T> = Identity<T>; type Payload = Wrapped<unknown>;",
+        errors: [error]
+      },
+      {
+        code: "function outer() { type Payload = unknown; }",
+        errors: [error]
+      }
+    ]
+  }
+)

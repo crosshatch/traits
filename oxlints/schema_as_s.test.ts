@@ -7,9 +7,7 @@ import { schemaAsS } from "./schema_as_s.ts"
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } })
-
-tester.run("schema-as-s", schemaAsS, {
+new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } }).run("schema-as-s", schemaAsS, {
   valid: [
     'import { Schema as S, Effect } from "effect"',
     'import type { Schema as S } from "effect"',

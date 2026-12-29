@@ -1,0 +1,44 @@
+import { NodeRuntime, NodeServices } from "@effect/platform-node"
+import { Console, Effect, type FileSystem, Layer, type Path, pipe, type PlatformError, Schema as S } from "effect"
+
+import type { DatabaseError } from "../../Database/index.ts"
+import { GitRoot } from "../../Git/index.ts"
+import { LocalDatabase } from "../../Local/index.ts"
+import * as ProjectLock from "../../ProjectLock/index.ts"
+
+const directory = process.cwd()
+const hold = ProjectLock.withLock("work")
+
+type Program = typeof Program.Type
+const Program = S.Literals(["increment", "hang", "take"])
+
+const programs = {
+  increment: pipe(
+    (content: string | undefined) => Effect.succeed(String(Number(content ?? "0") + 1)).pipe(Effect.delay("2 millis")),
+    ProjectLock.updateFile(directory, "count"),
+    Effect.replicateEffect(25, { discard: true })
+  ),
+  hang: hold(Console.log("holding").pipe(Effect.andThen(Effect.never))),
+  take: hold(Console.log("took"))
+} satisfies Record<
+  Program,
+  Effect.Effect<
+    void,
+    DatabaseError | PlatformError.PlatformError,
+    ProjectLock.ProjectLock | FileSystem.FileSystem | Path.Path
+  >
+>
+
+pipe(
+  process.argv[2],
+  S.decodeUnknownEffect(Program),
+  Effect.flatMap((mode) => programs[mode]),
+  Effect.provide(
+    ProjectLock.layer.pipe(
+      Layer.provideMerge(LocalDatabase.layerFromGitRoot),
+      Layer.provide(Layer.succeed(GitRoot, { root: directory, main: undefined })),
+      Layer.provideMerge(NodeServices.layer)
+    )
+  ),
+  NodeRuntime.runMain
+)

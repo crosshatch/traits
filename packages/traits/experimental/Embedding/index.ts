@@ -1,0 +1,6 @@
+export * from "./candidatePairs.ts"
+export * as Embeddings from "./Embeddings.ts"
+export * from "./EmbeddingUnconfiguredError.ts"
+export * from "./Tables/embeddings.ts"
+export * as TraitIndex from "./TraitIndex.ts"
+export * as Vector from "./Vector.ts"

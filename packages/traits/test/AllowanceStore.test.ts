@@ -1,0 +1,298 @@
+import { NodeServices } from "@effect/platform-node"
+import { assert, layer } from "@effect/vitest"
+import { Arbitrary, Array, Effect, FileSystem, Layer, Schema as S } from "effect"
+import { TestClock } from "effect/testing"
+
+import {
+  AllowanceChangedError,
+  AllowanceError,
+  AllowanceErrorReason,
+  AllowanceStore,
+  AllowanceWindow,
+  Spend
+} from "../Allowance/index.ts"
+import { Database } from "../Database/index.ts"
+import { GitRoot } from "../Git/index.ts"
+import { LocalDatabase } from "../Local/index.ts"
+import { TokenCount, Money } from "../schema/index.ts"
+import { T } from "../Tables/index.ts"
+import * as TraitsSession from "../TraitsSession.ts"
+import * as TempAllowance from "./TempAllowance.ts"
+
+const used = (cost: Money.Usd, inputTokens = TokenCount.make(1)) =>
+  Spend.Spend.make({
+    requests: 1,
+    tokens: { input: inputTokens },
+    cost
+  })
+
+const store = TraitsSession.layer.pipe(
+  Layer.provideMerge(TempAllowance.layerDatabase),
+  Layer.provideMerge(TempAllowance.layerConfig("openrouter"))
+)
+
+const storeAt = (root: string, main?: string) =>
+  TraitsSession.layer.pipe(
+    Layer.provideMerge(LocalDatabase.layerFromGitRoot),
+    Layer.provide(Layer.succeed(GitRoot, { root, main }))
+  )
+
+layer(NodeServices.layer)("checkout allowance", (it) => {
+  it.effect.prop(
+    "matches a rolling ledger across charges, missing prices and expiry",
+    [
+      Arbitrary.array(Arbitrary.schema(S.Literals(["charge", "missing", "day", "week"])), {
+        minLength: 2,
+        maxLength: 20
+      })
+    ],
+    ([actions]) =>
+      Effect.gen(function* () {
+        yield* AllowanceStore.set(undefined, Money.Usd.make(5))
+        let day = 0
+        const ledger: Array<{ readonly day: number; readonly cost: number }> = []
+        for (const action of actions) {
+          if (action === "day" || action === "week") {
+            const days = action === "day" ? 1 : 7
+            day += days
+            yield* TestClock.adjust(days * 86_400_000)
+          } else {
+            const cost = action === "charge" ? 1 : 0
+            ledger.push({ day, cost })
+            yield* AllowanceStore.record({ ...used(Money.Usd.make(cost)), unpricedRequests: 1 - cost })
+          }
+          const cutoff = day - 7
+          const current = Array.filter(ledger, (row) => row.day > cutoff)
+          const spent = Array.reduce(current, 0, (sum, row) => sum + row.cost)
+          const balance = yield* AllowanceStore.status
+          assert.strictEqual(balance.spend.requests, current.length)
+          assert.strictEqual(balance.spend.cost, spent)
+          assert.strictEqual(balance.available, Math.max(0, 5 - spent))
+        }
+      }).pipe(Effect.provide(store)),
+    { arbitrary: { runs: 30, concurrency: 1 } }
+  )
+
+  it.effect("returns zero weekly and session spend before the first request", () =>
+    Effect.gen(function* () {
+      const weekly = yield* AllowanceStore.status
+      const session = yield* AllowanceStore.sessionSpend
+      const empty = Spend.Spend.make({})
+      assert.deepEqual(weekly.spend, empty)
+      assert.deepEqual(session, empty)
+    }).pipe(Effect.provide(store))
+  )
+
+  it.effect("decodes weekly and session totals at nanodollar precision", () =>
+    Effect.gen(function* () {
+      yield* AllowanceStore.record(used(Money.Usd.make(0.000000001)))
+      yield* AllowanceStore.record(Spend.Spend.make({ requests: 1, unpricedRequests: 1 }))
+      const weekly = yield* AllowanceStore.status
+      const session = yield* AllowanceStore.sessionSpend
+      const expected = Spend.Spend.make({
+        requests: 2,
+        tokens: { input: TokenCount.make(1) },
+        cost: Money.Usd.make(0.000000001),
+        unpricedRequests: 1
+      })
+      assert.deepEqual(weekly.spend, expected)
+      assert.deepEqual(session, expected)
+    }).pipe(Effect.provide(store))
+  )
+
+  it.effect("reports malformed usage as a database failure for weekly and session spend", () =>
+    Effect.gen(function* () {
+      const db = yield* Database
+      yield* AllowanceStore.record(used(Money.Usd.make(1)))
+      for (const values of [
+        { input: -1 },
+        { input: 0, output: -1 },
+        { output: 0, cost: -1 },
+        { cost: Number.MAX_SAFE_INTEGER - 1 },
+        { cost: 0, unpriced: -1 }
+      ]) {
+        yield* db.update(T.usage).set(values)
+        const weekly = yield* Effect.flip(AllowanceStore.status)
+        const session = yield* Effect.flip(AllowanceStore.sessionSpend)
+        assert.strictEqual(weekly.reason._tag, "InvalidData")
+        assert.strictEqual(session.reason._tag, "InvalidData")
+      }
+    }).pipe(Effect.provide(store))
+  )
+
+  it.effect("uses the main checkout's allowance from a linked worktree", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const main = yield* fs.makeTempDirectoryScoped()
+      const root = yield* fs.makeTempDirectoryScoped()
+      yield* Effect.gen(function* () {
+        yield* AllowanceStore.set(undefined, Money.Usd.make(100))
+        yield* AllowanceStore.record(used(Money.Usd.make(60)))
+      }).pipe(Effect.provide(storeAt(root, main)))
+      const local = yield* AllowanceStore.status.pipe(Effect.provide(storeAt(root)))
+      assert.isUndefined(local.limit)
+      assert.strictEqual(local.spend.cost, 0)
+      const shared = yield* AllowanceStore.status.pipe(Effect.provide(storeAt(main)))
+      assert.strictEqual(shared.available, 40)
+    })
+  )
+
+  it.effect("distinguishes a zero budget from unset and unlimited", () =>
+    Effect.gen(function* () {
+      const zero = Money.Usd.make(0)
+      yield* AllowanceStore.set(undefined, zero)
+      const balance = yield* AllowanceStore.status
+      assert.strictEqual(balance.limit, 0)
+      assert.strictEqual(balance.available, 0)
+      const blocked = yield* Effect.flip(AllowanceStore.assertAvailable)
+      assert.strictEqual(blocked.reason._tag, "Exhausted")
+      const stale = yield* Effect.flip(AllowanceStore.set(undefined, Money.Unlimited))
+      assert.instanceOf(stale, AllowanceChangedError)
+      yield* AllowanceStore.set(zero, Money.Unlimited)
+      yield* AllowanceStore.assertAvailable
+    }).pipe(Effect.provide(store))
+  )
+
+  it.effect("tracks usage while unlimited and applies it when a finite limit returns", () =>
+    Effect.gen(function* () {
+      yield* AllowanceStore.set(undefined, Money.Unlimited)
+      yield* AllowanceStore.record(used(Money.Usd.make(500)))
+      yield* AllowanceStore.assertAvailable
+      const balance = yield* AllowanceStore.status
+      assert.deepEqual([balance.limit, balance.available, balance.spend.cost], [-1, -1, 500])
+      yield* AllowanceStore.set(balance.limit, Money.Usd.make(100))
+      const exhausted = yield* Effect.flip(AllowanceStore.assertAvailable)
+      assert.strictEqual(exhausted.reason._tag, "Exhausted")
+    }).pipe(Effect.provide(store))
+  )
+
+  it.effect("applies reported prices independently of token counts", () =>
+    Effect.gen(function* () {
+      yield* AllowanceStore.set(undefined, Money.Usd.make(0.003))
+      yield* AllowanceStore.record(used(Money.Usd.make(0)))
+      const free = yield* AllowanceStore.status
+      assert.deepEqual(free.spend, used(Money.Usd.make(0)))
+      assert.strictEqual(free.available, 0.003)
+      yield* AllowanceStore.record(used(Money.Usd.make(0.002), TokenCount.make(500)))
+      const balance = yield* AllowanceStore.status
+      assert.deepEqual([balance.spend.cost, balance.available], [0.002, 0.001])
+      const mine = yield* AllowanceStore.sessionSpend
+      const theirs = yield* AllowanceStore.sessionSpend.pipe(
+        Effect.provideService(TraitsSession.TraitsSession, { id: "other", nested: false })
+      )
+      const expected = yield* Spend.add(used(Money.Usd.make(0)), used(Money.Usd.make(0.002), TokenCount.make(500)))
+      assert.deepEqual(mine, expected)
+      assert.deepEqual(theirs, Spend.Spend.make({}))
+    }).pipe(Effect.provide(store))
+  )
+
+  it.effect("subtracts exact USD charges even when requests use identical token counts", () =>
+    Effect.gen(function* () {
+      yield* AllowanceStore.set(undefined, Money.Usd.make(0.300000001))
+      yield* AllowanceStore.record(used(Money.Usd.make(0.1)))
+      yield* AllowanceStore.record(used(Money.Usd.make(0.2)))
+      const balance = yield* AllowanceStore.status
+      assert.strictEqual(balance.spend.cost, 0.3)
+      assert.strictEqual(balance.available, 0.000000001)
+      yield* AllowanceStore.record(used(Money.Usd.make(0.000000001)))
+      const exhausted = yield* Effect.flip(AllowanceStore.assertAvailable)
+      assert.strictEqual(exhausted.reason._tag, "Exhausted")
+    }).pipe(Effect.provide(store))
+  )
+
+  it.effect("counts only known costs under a finite limit and warns while a price is missing", () =>
+    Effect.gen(function* () {
+      const limit = Money.Usd.make(1)
+      yield* AllowanceStore.set(undefined, limit)
+      yield* AllowanceStore.record({ ...used(Money.Usd.make(0)), unpricedRequests: 1 })
+      yield* AllowanceStore.record(used(Money.Usd.make(0.25)))
+      const balance = yield* AllowanceStore.status
+      assert.strictEqual(balance.spend.unpricedRequests, 1)
+      assert.strictEqual(balance.available, 0.75)
+      assert.include(balance.warning ?? "", "Actual charges may exceed")
+      yield* AllowanceStore.assertAvailable
+      yield* AllowanceStore.set(limit, Money.Unlimited)
+      const unlimited = yield* AllowanceStore.status
+      assert.isUndefined(unlimited.warning)
+      yield* AllowanceStore.set(Money.Unlimited, limit)
+      yield* AllowanceStore.record(used(Money.Usd.make(0.75)))
+      const exhausted = yield* Effect.flip(AllowanceStore.assertAvailable)
+      assert.strictEqual(exhausted.reason._tag, "Exhausted")
+      yield* TestClock.adjust(AllowanceWindow)
+      const expired = yield* AllowanceStore.status
+      assert.deepEqual([expired.available, expired.warning], [limit, undefined])
+    }).pipe(Effect.provide(store))
+  )
+
+  for (const provider of ["openai", "cloudflare"] as const) {
+    it.effect(`refuses a finite limit for ${provider}, which reports no prices`, () =>
+      Effect.gen(function* () {
+        const limit = Money.Usd.make(1)
+        const unpriced = Effect.provide(TempAllowance.layerConfig(provider))
+        yield* AllowanceStore.set(undefined, limit)
+        yield* AllowanceStore.assertAvailable
+        const uncapped = yield* AllowanceStore.assertAvailable.pipe(unpriced, Effect.flip)
+        assert.deepEqual(
+          uncapped,
+          AllowanceError.make({ reason: AllowanceErrorReason.cases.Uncapped.make({ provider }) })
+        )
+        assert.include(uncapped.message, "traits allowance set --usd -1")
+        yield* AllowanceStore.set(limit, Money.Usd.make(0))
+        const blocked = yield* AllowanceStore.assertAvailable.pipe(unpriced, Effect.flip)
+        assert.deepEqual(blocked, AllowanceError.make({ reason: AllowanceErrorReason.cases.Exhausted.make({}) }))
+        yield* AllowanceStore.set(Money.Usd.make(0), Money.Unlimited)
+        yield* AllowanceStore.assertAvailable.pipe(unpriced)
+      }).pipe(Effect.provide(store))
+    )
+  }
+
+  it.effect("rejects writes when the expected limit is missing or stale", () =>
+    Effect.gen(function* () {
+      const missing = yield* Effect.flip(AllowanceStore.set(Money.Usd.make(100), Money.Usd.make(200)))
+      assert.instanceOf(missing, AllowanceChangedError)
+      yield* AllowanceStore.set(undefined, Money.Usd.make(100))
+      const staleInitial = yield* Effect.flip(AllowanceStore.set(undefined, Money.Usd.make(500)))
+      assert.instanceOf(staleInitial, AllowanceChangedError)
+      yield* AllowanceStore.set(Money.Usd.make(100), Money.Usd.make(50))
+      const staleRaise = yield* Effect.flip(AllowanceStore.set(Money.Usd.make(100), Money.Usd.make(200)))
+      assert.instanceOf(staleRaise, AllowanceChangedError)
+      const saved = yield* AllowanceStore.status
+      assert.strictEqual(saved.limit, 50)
+    }).pipe(Effect.provide(store))
+  )
+
+  it.effect("records overshoot and blocks new requests until the limit is raised", () =>
+    Effect.gen(function* () {
+      yield* AllowanceStore.set(undefined, Money.Usd.make(100))
+      yield* AllowanceStore.record(used(Money.Usd.make(150)))
+      const exhausted = yield* Effect.flip(AllowanceStore.assertAvailable)
+      assert.deepInclude(exhausted, { _tag: "AllowanceError", reason: AllowanceErrorReason.cases.Exhausted.make({}) })
+      const balance = yield* AllowanceStore.status
+      assert.deepEqual([balance.spend.cost, balance.available], [150, 0])
+      yield* AllowanceStore.set(Money.Usd.make(100), Money.Usd.make(200))
+      yield* AllowanceStore.assertAvailable
+      const raised = yield* AllowanceStore.status
+      assert.deepEqual([raised.limit, raised.available], [200, 50])
+    }).pipe(Effect.provide(store))
+  )
+
+  it.effect("counts only the last seven days and prunes expired usage when the database reopens", () =>
+    Effect.gen(function* () {
+      yield* AllowanceStore.set(undefined, Money.Usd.make(100))
+      yield* AllowanceStore.record(used(Money.Usd.make(100)))
+      const { root } = yield* GitRoot
+      yield* TestClock.adjust(AllowanceWindow - 1)
+      yield* Layer.build(LocalDatabase.layerAt(root)).pipe(Effect.scoped)
+      const within = yield* Effect.flip(AllowanceStore.assertAvailable)
+      assert.deepInclude(within, { _tag: "AllowanceError", reason: AllowanceErrorReason.cases.Exhausted.make({}) })
+      yield* TestClock.adjust(1)
+      const after = yield* AllowanceStore.status
+      assert.deepEqual([after.spend.cost, after.available], [0, 100])
+      const beforeReopen = yield* AllowanceStore.sessionSpend
+      assert.strictEqual(beforeReopen.requests, 1)
+      yield* Layer.build(LocalDatabase.layerAt(root)).pipe(Effect.scoped)
+      const forgotten = yield* AllowanceStore.sessionSpend
+      assert.strictEqual(forgotten.requests, 0)
+    }).pipe(Effect.provide(store))
+  )
+})

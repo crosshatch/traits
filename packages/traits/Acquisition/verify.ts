@@ -1,0 +1,82 @@
+import { Array, Effect, FileSystem, Path, pipe, Record, Schema as S, String } from "effect"
+import { ChildProcess } from "effect/process"
+
+import { GitFiles, GitRoot } from "../Git/index.ts"
+import { GitCommitHash } from "../schema/index.ts"
+import { filename, TraitsLock } from "../TraitsLock/index.ts"
+import * as JsonString from "../util/JsonString.ts"
+import * as ProcessUtil from "../util/ProcessUtil.ts"
+import * as UnpublishedSubmoduleError from "./UnpublishedSubmoduleError.ts"
+
+/**
+ * Fails when the staged lock file changes rulings on traits of a submodule whose current state a fresh clone would
+ * not get: the submodule has uncommitted changes, the commit it has checked out is not the one staged for it, or that
+ * commit is on none of its remote-tracking branches. Rulings are compared with those of the last commit, where a
+ * lock file that is missing or does not decode counts as having none. Only local Git state is read, so a commit
+ * counts as pushed as of the last fetch or push. Submodules that are not checked out are passed over.
+ */
+export const verify = Effect.gen(function* () {
+  const { root } = yield* GitRoot
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const git = (directory: string, args: ReadonlyArray<string>) =>
+    ChildProcess.make("git", ["-C", directory, ...args]).pipe(ProcessUtil.run)
+  const output = (directory: string, args: ReadonlyArray<string>) =>
+    git(directory, args).pipe(ProcessUtil.checked, Effect.map(String.trim))
+  const rulings = Effect.fnUntraced(function* (revision: string) {
+    const { exit, stdout } = yield* git(root, ["show", `${revision}:${filename}`])
+    if (exit.exitCode !== 0) {
+      return undefined
+    }
+    return yield* pipe(
+      stdout,
+      JsonString.decode(TraitsLock),
+      Effect.map((traitsLock) => ({
+        ...Record.map(traitsLock.disabled, (digest) => `n:${digest}`),
+        ...Record.map(traitsLock.enabled, (digest) => `y:${digest}`)
+      }))
+    )
+  })
+  const staged = yield* rulings("")
+  if (staged === undefined) {
+    return
+  }
+  const [committed, submodules] = yield* Effect.all(
+    [rulings("HEAD").pipe(Effect.orElseSucceed(() => undefined)), GitFiles.submodules],
+    { concurrency: "unbounded" }
+  )
+  const changed = Array.filter(Record.keys(staged), (file) => staged[file] !== committed?.[file])
+  const problems = yield* Effect.forEach(
+    Array.filter(submodules, (submodule) => Array.some(changed, String.startsWith(`${submodule}/`))),
+    Effect.fnUntraced(function* (submodule) {
+      const directory = path.join(root, submodule)
+      if (!(yield* fs.exists(path.join(directory, ".git")))) {
+        return Array.empty<UnpublishedSubmoduleError.UnpublishedSubmodule>()
+      }
+      const status = yield* output(directory, ["status", "--porcelain"])
+      if (String.isNonEmpty(status)) {
+        return [{ submodule, problem: UnpublishedSubmoduleError.SubmoduleProblem.cases.Uncommitted.make({}) }]
+      }
+      const [head, index] = yield* Effect.all(
+        [output(directory, ["rev-parse", "HEAD"]), output(root, ["rev-parse", `:${submodule}`])],
+        { concurrency: "unbounded" }
+      )
+      const commit = yield* pipe(head, S.decodeEffect(GitCommitHash))
+      return yield* output(directory, ["for-each-ref", "--contains", head, "--count=1", "refs/remotes"]).pipe(
+        Effect.map((remotes) => [
+          ...(index === head
+            ? []
+            : [{ submodule, problem: UnpublishedSubmoduleError.SubmoduleProblem.cases.Unstaged.make({}) }]),
+          ...(String.isNonEmpty(remotes)
+            ? []
+            : [{ submodule, problem: UnpublishedSubmoduleError.SubmoduleProblem.cases.Unpushed.make({ commit }) }])
+        ])
+      )
+    }),
+    { concurrency: 4 }
+  )
+  const unpublished = Array.flatten(problems)
+  if (Array.isArrayNonEmpty(unpublished)) {
+    return yield* UnpublishedSubmoduleError.UnpublishedSubmoduleError.make({ submodules: unpublished })
+  }
+}).pipe(Effect.withSpan("Acquisition.verify"))

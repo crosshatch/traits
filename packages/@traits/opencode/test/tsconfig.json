@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "rewriteRelativeImportExtensions": false,
+    "tsBuildInfoFile": "../dist/test.tsbuildinfo"
+  },
+  "extends": "../../../../tsconfig.base.json",
+  "include": ["**/*.ts"],
+  "references": [{ "path": ".." }]
+}

@@ -1,0 +1,190 @@
+import { Array, Match, pipe, String } from "effect"
+import type { Html } from "effect/ui/html"
+
+import { Chapter } from "./Chapter.ts"
+import { links } from "./Start.ts"
+
+type TraitField = {
+  readonly name: string
+  readonly value: string
+  readonly description: string
+  // The field's hue: its key and its row's left edge.
+  readonly tint: string
+}
+
+const body = String.stripMargin(`
+|\`\`\`diff
+|-// Parse.ts
+|-import { InvalidDocumentError } from "./InvalidDocumentError.ts"
+|+// Parse.ts: the small error belongs to this operation.
+|+export class InvalidDocumentError
+|+  extends S.TaggedError<InvalidDocumentError>()("InvalidDocumentError", {
+|+    path: S.String,
+|+  }) {}
+|\`\`\`
+`)
+
+const fields: ReadonlyArray<TraitField> = [
+  {
+    name: "name",
+    tint: "var(--color-muted)",
+    value: "colocate-small-domain-errors",
+    description: "A minimal name with which to reference this trait from chat."
+  },
+  {
+    name: "path",
+    tint: "light-dark(#3f6f6a, #8cc2bb)",
+    value: '"**/*.ts"',
+    description: "Glob patterns for the files the trait applies to, relative to the workspace root."
+  },
+  {
+    name: "content",
+    tint: "light-dark(#7a5a7a, #c7a7c7)",
+    value: "TaggedError",
+    description:
+      "Regular expressions the text must match: a file's contents, or a tool call's parameters serialized as JSON."
+  },
+  {
+    name: "subject",
+    tint: "var(--color-accent)",
+    value: "Modules that declare small domain-specific error types.",
+    description: "What to look at. Identifies the thing being assessed."
+  },
+  {
+    name: "assertion",
+    tint: "var(--color-pass)",
+    value:
+      "Define small domain-specific error types alongside the domain operations that produce them rather than creating standalone error modules, unless separate ownership or dependency constraints justify a separate module.",
+    description: "What should be true about the subject. The authoritative criterion. Omitted for guidance-only traits."
+  },
+  {
+    name: "purpose",
+    tint: "light-dark(#94701d, #d9b25e)",
+    value: "Keep small error definitions close to their meaning and avoid unnecessary module fragmentation.",
+    description: "The reason behind it. What the preference aims to protect."
+  },
+  {
+    name: "prelude",
+    tint: "light-dark(#4f6a8a, #93b0d4)",
+    value: "For each error type this file declares, list the other files that use it.",
+    description:
+      "Setup for an agent to carry out before the trait is checked, to gather supporting data or trigger side effects."
+  },
+  {
+    name: "body",
+    tint: "var(--color-muted)",
+    value: String.trim(body),
+    description: "Supporting context, such as examples, with which to interpret the trait. Never hidden requirements."
+  }
+]
+
+// The specimen's monospaced lines, a little smaller on wide screens.
+const specimenText = "text-[clamp(0.9rem,1.25vw,1rem)] leading-[1.6rem] max-md:text-body"
+
+const diffLine = (line: string) =>
+  Match.value(line).pipe(
+    Match.when(String.startsWith("+"), () => "bg-pass/5 text-[0.9em] text-pass box-decoration-clone"),
+    Match.when(
+      (value) => value !== "---" && pipe(value, String.startsWith("-")),
+      () => "bg-fail/5 text-[0.9em] text-fail box-decoration-clone"
+    ),
+    Match.orElse(() => "text-[0.75em] tracking-[0.04em] text-muted/80")
+  )
+
+const Delimiter = <M>(h: Html.H<M>) =>
+  h.pre
+    .class(specimenText, "m-0 px-[calc(1.5rem+2px)] py-2 text-faint max-md:px-[calc(1rem+2px)]")
+    .children(h.code("---"))
+
+const TraitFieldRow = <M>(
+  h: Html.H<M>,
+  { field, explained }: { readonly field: TraitField; readonly explained: boolean }
+) => [
+  field.name === "body" && Delimiter(h).key("body-delimiter"),
+  h.div
+    .class(
+      "trait-field grid gap-x-[2ch] border-l-2 border-rule border-l-(--tint) px-6 py-[0.85rem] transition-colors duration-150",
+      "md:grid-cols-[11ch_minmax(0,1fr)] max-md:px-4 [.trait-field+&]:border-t",
+      "hover:bg-[color-mix(in_srgb,transparent,var(--tint)_7%)] focus-within:bg-[color-mix(in_srgb,transparent,var(--tint)_7%)]"
+    )
+    .style({ "--tint": field.tint })
+    .key(field.name)
+    .children(
+      field.name !== "body" && h.span.class(specimenText, "font-mono text-(--tint)").children(`${field.name}:`),
+      h.div.class("min-w-0", field.name === "body" && "md:col-span-2").children(
+        h.pre
+          .class(specimenText, "m-0 min-w-0 whitespace-pre-wrap wrap-anywhere")
+          .id(`anatomy-field-${field.name}`)
+          .children(
+            h.code(
+              field.name === "body"
+                ? Array.map(String.split(field.value, "\n"), (line, index) =>
+                    h.span
+                      .class(diffLine(line))
+                      .key(line)
+                      .children(index > 0 && "\n", line)
+                  )
+                : field.value
+            )
+          ),
+        explained && h.p.class("mt-[0.35rem] mb-0 text-body leading-[1.6] text-muted").children(field.description)
+      )
+    )
+]
+
+/**
+ * A trait, each field beside what it means: every field, or only those named.
+ */
+export const TraitSpecimen = <M>(
+  h: Html.H<M>,
+  options: {
+    readonly only?: ReadonlyArray<string>
+    // Whether each field carries its explanation. The docs' specimen does.
+    readonly explained?: boolean
+  }
+) => {
+  const shown =
+    options.only === undefined ? fields : Array.filter(fields, (field) => options.only!.includes(field.name))
+  return h.div
+    .class("overflow-hidden bg-fill")
+    .attr(
+      "aria-label",
+      shown.length === fields.length
+        ? "A complete trait with explanations alongside each of its eight fields"
+        : `A trait's ${shown.length} central fields, each with an explanation`
+    )
+    .children(
+      h.p
+        .class(
+          "m-0 border-b border-rule px-[calc(1.5rem+2px)] py-3 font-mono text-note text-muted wrap-anywhere max-md:px-[calc(1rem+2px)]"
+        )
+        .children("colocate-small-domain-errors.md"),
+      Delimiter(h).class("mt-2"),
+      ...Array.map(shown, (field) => TraitFieldRow(h, { field, explained: options.explained ?? true })),
+      // Without a body the front matter still closes.
+      !Array.some(shown, (field) => field.name === "body") && Delimiter(h).class("mb-2")
+    )
+}
+
+export const TraitAnatomy = <M>(h: Html.H<M>) =>
+  Chapter(h, {
+    id: "anatomy",
+    number: 1,
+    title: "The “Trait”",
+    tint: "var(--color-accent)",
+    link: { label: "See schema", href: `${links.repo}/blob/main/packages/traits/Trait/Trait.ts` },
+    lead: "A trait is a reusable preference your agent learns from your feedback. It describes what matters to you and gives future work context that takes judgment to apply."
+  })
+    .class("chapter-field")
+    .children(
+      h.blockquote
+        .class(
+          "mt-0 mb-14 max-w-[60rem] font-serif text-[clamp(1.6rem,3.2vw,2.4rem)] leading-[1.25] tracking-[-0.01em] text-pretty italic"
+        )
+        .children(
+          h.span.class("text-accent").attr("aria-hidden", "true").children("\u201C"),
+          "Keep small errors beside the operations that produce them, unless ownership or dependencies justify separating them.",
+          h.span.class("text-accent").attr("aria-hidden", "true").children("\u201D")
+        ),
+      h.div.children(TraitSpecimen(h, { explained: false, only: ["subject", "assertion", "purpose"] }))
+    )

@@ -4,31 +4,34 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
-    "tasks": "node tasks/main.ts",
+    "build": "tsrs -b tsconfig.json && vp build packages/traits",
     "changeset": "changeset",
-    "format": "vp fmt .",
-    "prepare": "effect-tsgo patch --oxlint",
-    "build": "effect-tsgo tsrs@0.21.0-ts7.1.0-beta -b tsconfig.json",
     "check": "vp check && pnpm build && pnpm test",
+    "format": "vp fmt .",
+    "prepare": "effect-tsgo patch --no-typescript --oxlint --tsrs",
+    "tasks": "node tasks/main.ts",
     "test": "vp test run",
-    "test:traits:integration": "vp test run --config traits.integration.config.ts"
+    "traits": "traits"
   },
   "devDependencies": {
     "@alchemy.run/cloudflare": "catalog:",
     "@alchemy.run/github": "catalog:",
     "@changesets/changelog-github": "catalog:",
     "@changesets/cli": "catalog:",
-    "@effect/ai-openrouter": "catalog:",
     "@effect/platform-node": "catalog:",
     "@effect/tsgo": "catalog:",
+    "@opencode/plugin": "catalog:",
+    "@traits/opencode": "workspace:*",
     "@types/node": "catalog:",
     "alchemy": "catalog:",
     "effect": "catalog:",
     "pkg-pr-new": "catalog:",
-    "tinybench": "catalog:",
     "traits": "workspace:*",
-    "typescript": "catalog:",
+    "tsrs": "catalog:",
     "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=26"
   },
   "packageManager": "pnpm@12.8.1"
 }
