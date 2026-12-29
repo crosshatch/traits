@@ -236,7 +236,6 @@
 
 :root::-webkit-scrollbar-track:vertical {
   background: var(--color-fill);
-  box-shadow: inset 1px 0 var(--color-rule);
 }
 
 /*
