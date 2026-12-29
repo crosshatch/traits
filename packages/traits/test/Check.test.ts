@@ -1271,6 +1271,38 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
     })
   )
 
+  it.effect("baselines an oversized file only when the oversized setting covers it", () =>
+    Effect.gen(function* () {
+      const open = yield* S.decodeEffect(Trait.Trait)({ name: "open", purpose: "Example", assertion: "Check this." })
+      const inputs = yield* pipe(
+        [
+          { path: "small.ts", content: "tiny" },
+          { path: "large.lock", content: String.repeat("x", 65) },
+          { path: "allowed/large.md", content: String.repeat("x", 65) }
+        ],
+        S.decodeEffect(S.Array(Input))
+      )
+      const config = yield* pipe(
+        {
+          models: { decision: "openrouter/example" },
+          include: Array.map(inputs, (input) => input.path),
+          oversized: ["allowed/"]
+        },
+        S.decodeEffect(TraitsConfig.TraitsConfig)
+      )
+      const root = yield* TempRepo.make({})
+      yield* TestTrait.write({ root, traits: [open], inputs })
+      const added = yield* Check.baseline.pipe(
+        Effect.provideService(InputPolicy, { maxBytes: 64 }),
+        Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
+        Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
+        Effect.provideService(GitRoot, { root, main: undefined }),
+        Effect.provide(TestDatabase.layerTemporary)
+      )
+      assert.strictEqual(added, 2)
+    })
+  )
+
   it.effect("keeps what finished before a run was interrupted", () =>
     Effect.gen(function* () {
       const open = yield* pipe(

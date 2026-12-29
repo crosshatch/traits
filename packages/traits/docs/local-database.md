@@ -183,12 +183,14 @@ traits baseline
 
 `traits baseline` asks no model and costs nothing. It records each file that a
 check would assess as passing each trait that applies to it, including traits
-with preludes. A baseline pass holds for the same file content, trait criteria
-and decision model, like a saved decision. Editing a file brings the usual check
-back for the whole file, and editing a trait's criteria, adding a trait or
-changing the model brings it back for every file. Widening a trait's `path` or
-`content` filter brings it back for the files the filter newly matches. Run
-`traits baseline` again to take the codebase as it then stands.
+with preludes. [Oversized files](filters-and-placement.md#oversized-files) that
+a check would skip are left out. A baseline pass holds for the same file
+content, trait criteria and decision model, like a saved decision. Editing a
+file brings the usual check back for the whole file, and editing a trait's
+criteria, adding a trait or changing the model brings it back for every file.
+Widening a trait's `path` or `content` filter brings it back for the files the
+filter newly matches. Run `traits baseline` again to take the codebase as it
+then stands.
 
 The baseline is saved in `traits.sqlite`, which Git does not track, so it stays
 on your machine. For a baseline in CI, run [the GitHub Action](github-action.md)

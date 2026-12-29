@@ -126,7 +126,9 @@ Records every file a check would assess as passing every trait that applies to
 it, without asking the decision model. Use it to start using Traits in a
 codebase you trust, so that checks cover only what changes afterwards. A
 baseline pass holds for one version of a file, one version of a trait's criteria
-and the configured decision model. See
+and the configured decision model.
+[Oversized files](filters-and-placement.md#oversized-files) are left out, as in
+a check. See
 [saved decisions](local-database.md#taking-the-existing-codebase-as-the-baseline).
 
 ## traits pull
