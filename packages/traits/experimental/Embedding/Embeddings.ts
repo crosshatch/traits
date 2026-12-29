@@ -3,7 +3,6 @@ import { Array, Clock, Duration, Effect, pipe } from "effect"
 import { EmbeddingModel } from "effect/ai"
 import { Digest } from "effect/crypto"
 
-import { AllowanceStore } from "../../Allowance/index.ts"
 import * as Database from "../../Database/index.ts"
 import { ProviderError, retryRateLimited } from "../../Provider/index.ts"
 import { CurrentTraitsConfig } from "../../TraitsConfig/index.ts"
@@ -67,7 +66,6 @@ export const embed = Effect.fn("Embeddings.embed")(function* (texts: ReadonlyArr
   }
   const missing = Array.filter([...textOf.keys()], (key) => !vectors.has(key))
   if (Array.isArrayNonEmpty(missing)) {
-    yield* AllowanceStore.assertAvailable
     const model = saved ?? (yield* Database.saveModel(configured))
     if (model === undefined) {
       return yield* Effect.die("The embedding model was not saved")

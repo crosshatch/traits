@@ -30,7 +30,7 @@ export const toolkit = Toolkit.make(ProposeTraits)
 
 const assess = Effect.fnUntraced(function* (change: Evolution.EvolveInput) {
   const placed = yield* Evolution.PlacedChange.fromEvolveInput(change)
-  // A change is still worth showing when it cannot be compared, so this gives none without funding or a working setup.
+  // A change is still worth showing when it cannot be compared, so this gives none without a working setup.
   return yield* Tension.detectChanges([placed]).pipe(
     Effect.provide(Preflight.layer),
     Effect.orElseSucceed(() => Array.empty<Tension.Tension>()),

@@ -1,0 +1,28 @@
+import { Effect, Schema as S } from "effect"
+import { Tool, Toolkit } from "effect/ai"
+
+import * as Activation from "../Activation.ts"
+import { Database, DatabaseError } from "../Database/index.ts"
+
+export const Disable = Tool.make("disable", {
+  description:
+    "Turn Traits off for this repository and its worktrees. Its tools are then hidden, this one included, leaving only enable. Call it only when the user asks to turn Traits or trait checking off.",
+  success: S.Struct({ instructions: S.String }),
+  failure: DatabaseError,
+  dependencies: [Database]
+})
+  .annotate(Tool.Title, "Disable Traits")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+
+export const toolkit = Toolkit.make(Disable)
+
+export const layer = toolkit.toLayer({
+  disable: Effect.fn("Mcp.disable")(function* () {
+    yield* Activation.save(true)
+    return {
+      instructions:
+        "Traits is off and its other tools are hidden. Tell the user they can ask for trait checking to turn it back on."
+    }
+  })
+})

@@ -1,7 +1,7 @@
 import { Argument, Command, Flag } from "effect/cli"
 
-import { allowance, dotenv, snapshot, Verbose } from "../../Flags.ts"
-import * as Handler from "../../Handler.ts"
+import { lazyDefault } from "../../../util/lazyDefault.ts"
+import { dotenv, snapshot, Verbose } from "../../Flags.ts"
 
 const params = {
   paths: Argument.String("path").pipe(
@@ -30,7 +30,6 @@ const params = {
     )
   ),
   snapshot,
-  allowance,
   dotenv
 }
 
@@ -41,6 +40,6 @@ export const check = Command.make("check", params).pipe(
   Command.withDescription(
     "Checks the integrity of all the traits, then checks files against traits, asking the decision model in the project configuration whether each trait applies and whether its assertion holds. Paths and --trait narrow one run to some files and some traits. Exits with 1 when a suspicion is found or traits contradict each other, 2 when something could not be assessed or the agent failed, and 3 when the setup has to be fixed: the configuration or the state is invalid, the traits fail the integrity check or --frozen finds undecided traits, before the model is asked anything, or the model's provider rejects the credentials, the account's credits or the model itself. The message then says how to fix it."
   ),
-  Command.withHandler(Handler.lazy(() => import("./handle.ts"))),
+  Command.withHandler(lazyDefault(() => import("./handle.ts"))),
   Command.withGlobalFlags([Verbose])
 )

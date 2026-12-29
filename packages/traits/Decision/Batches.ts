@@ -1,8 +1,6 @@
-import { Array, Effect, flow, pipe, Record, Result, Schema as S, SchemaIssue, Stream } from "effect"
+import { Array, Effect, flow, pipe, Record, Result, Schema as S, SchemaIssue, Stream, SynchronizedRef } from "effect"
 import { type AiError, Decision, DecisionModel } from "effect/ai"
 
-import { type AllowanceError, AllowanceStore, Spend } from "../Allowance/index.ts"
-import type { DatabaseError } from "../Database/index.ts"
 import { ProviderError, retryRateLimited } from "../Provider/index.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
 import { TelemetryConstants } from "../Telemetry/index.ts"
@@ -11,6 +9,8 @@ import { chunksByWeight } from "../util/chunksByWeight.ts"
 import { BatchOversizedError } from "./BatchOversizedError.ts"
 import { DecisionPolicy } from "./DecisionPolicy.ts"
 import { DecisionSpendError } from "./DecisionSpendError.ts"
+import * as Spend from "./Spend.ts"
+import { SpendTally } from "./SpendTally.ts"
 
 type Decisions = Readonly<Record<string, Exclude<Decision.Any, Decision.Locate>>>
 type Entry<D extends Decisions> = readonly [name: string, decision: D[string]]
@@ -51,27 +51,27 @@ const weigh = Effect.fnUntraced(function* <Input extends S.Constraint, D extends
   ).pipe(Effect.map((questions) => ({ questions, remaining: maxRequestTokens - inputTokens })))
 })
 
-/** Ask one funded request and record what it spent. A failure only the user can fix becomes an `ProviderError`. */
+/** Ask one request and tally what it spent. A failure only the user can fix becomes an `ProviderError`. */
 const send = Effect.fn("Batches.send")(
   function* <Input extends S.Constraint, D extends Decisions>(options: Options<Input, D>) {
     const model = yield* DecisionModel.DecisionModel
-    yield* AllowanceStore.assertAvailable
     const response = yield* model.decideSettled(Decision.make({ input: options.input, decisions: options.decisions }), {
       input: options.value
     })
-    const spend = yield* Spend.fromResponse(response).pipe(
+    const tally = yield* SpendTally
+    const { requests, tokens, unpricedRequests, cost } = yield* Spend.fromResponse(response).pipe(
+      Effect.tap((spend) => SynchronizedRef.updateEffect(tally, (total) => Spend.add(total, spend))),
       Effect.mapError((issue) =>
         DecisionSpendError.make({ description: pipe(issue, SchemaIssue.makeFormatterDefault()) })
       )
     )
-    yield* AllowanceStore.record(spend)
     yield* Effect.annotateCurrentSpan({
       [TelemetryConstants.DecisionsCount]: Record.size(options.decisions),
-      [TelemetryConstants.DecisionsRequests]: spend.requests,
-      [TelemetryConstants.DecisionsInputTokens]: spend.tokens.input,
-      [TelemetryConstants.DecisionsOutputTokens]: spend.tokens.output,
-      [TelemetryConstants.DecisionsUnpricedRequests]: spend.unpricedRequests,
-      [TelemetryConstants.DecisionsCost]: spend.cost
+      [TelemetryConstants.DecisionsRequests]: requests,
+      [TelemetryConstants.DecisionsInputTokens]: tokens.input,
+      [TelemetryConstants.DecisionsOutputTokens]: tokens.output,
+      [TelemetryConstants.DecisionsUnpricedRequests]: unpricedRequests,
+      [TelemetryConstants.DecisionsCost]: cost
     })
     return response.outcomes
   },
@@ -95,16 +95,11 @@ export const assertFits = Effect.fn("Batches.assertFits")(function* <Input exten
   }
 })
 
-/** Emit each funded request as it completes, or its failure with its questions. An invalid request is narrowed to single questions. */
+/** Emit each request as it completes, or its failure with its questions. An invalid request is narrowed to single questions. */
 export const stream = Effect.fn("Batches.stream")(function* <Input extends S.Constraint, D extends Decisions>(
   options: Options<Input, D>
 ) {
   const { maxQuestions } = yield* DecisionPolicy
-
-  // Avoid tokenizing unfunded work. An empty batch requires no allowance.
-  if (!Record.isEmptyRecord(options.decisions)) {
-    yield* AllowanceStore.assertAvailable
-  }
   const { questions, remaining } = yield* weigh(options)
   const groups = Array.map(
     chunksByWeight(questions, {
@@ -115,11 +110,7 @@ export const stream = Effect.fn("Batches.stream")(function* <Input extends S.Con
     Array.map((item) => item.entry)
   )
 
-  type Asked<E = never> = Stream.Stream<
-    Batch<D>,
-    AllowanceError | DatabaseError | ProviderError | E,
-    Input["EncodingServices"]
-  >
+  type Asked<E = never> = Stream.Stream<Batch<D>, ProviderError | E, Input["EncodingServices"]>
 
   const request = (entries: ReadonlyArray<Entry<D>>) =>
     send({ ...options, decisions: Record.fromEntries(entries) }).pipe(Effect.map(Result.succeed))
@@ -148,10 +139,14 @@ export const stream = Effect.fn("Batches.stream")(function* <Input extends S.Con
       Stream.flatMap(ask(halve), { concurrency: "unbounded" })
     )
 
-  const probe = (entries: ReadonlyArray<Entry<D>>) =>
-    Stream.fromEffect(request(Array.take(entries, 1))).pipe(Stream.concat(halve(Array.drop(entries, 1))))
-
-  return Stream.fromIterable(groups).pipe(Stream.flatMap(ask(probe), { concurrency: "unbounded" }))
+  return Stream.fromIterable(groups).pipe(
+    Stream.flatMap(
+      ask((entries) =>
+        Stream.fromEffect(request(Array.take(entries, 1))).pipe(Stream.concat(halve(Array.drop(entries, 1))))
+      ),
+      { concurrency: "unbounded" }
+    )
+  )
 }, Stream.unwrap)
 
 /** Gather every question's outcome, failing with the failure of a request that failed. */

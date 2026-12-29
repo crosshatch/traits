@@ -1,8 +1,8 @@
 # Checking reflection and proposal scope
 
 From the repository root, run `node packages/traits/test/Reflect.live.ts` to
-check screening against the configured model. This uses the shared allowance and
-may incur provider charges. The regular tests use mock responses.
+check screening against the configured model. This may incur provider charges.
+The regular tests use mock responses.
 
 ## Check the agent's proposal
 

@@ -165,9 +165,6 @@ export const indexFindings = <const A = never>({
 export const hasIncomplete = (report: Report): boolean =>
   Array.isReadonlyArrayNonEmpty(report.incomplete) || report.incompleteComparisons !== undefined
 
-export const hasUnfundedChecks = (report: Report): boolean =>
-  Array.some(report.incomplete, (entry) => entry.check.reason._tag === "AllowanceExhausted")
-
 export const hasSuspicions = (report: Report): boolean =>
   Array.some(report.findings, (finding) => finding.verdict._tag === "Suspicion")
 

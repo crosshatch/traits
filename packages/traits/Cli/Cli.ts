@@ -5,7 +5,6 @@ import * as Git from "../Git/index.ts"
 import PackageJson from "../package.json" with { type: "json" }
 import * as TraitsSession from "../TraitsSession.ts"
 import { acquired } from "./commands/acquired.ts"
-import { allowance } from "./commands/allowance.ts"
 import { baseline } from "./commands/baseline.ts"
 import { check } from "./commands/check/check.ts"
 import { list } from "./commands/list.ts"
@@ -23,7 +22,6 @@ export const run = Display.updateWarning.pipe(
   Effect.andThen(
     Command.make("traits").pipe(
       Command.withSubcommands([
-        allowance.pipe(Command.provide(project)),
         baseline.pipe(Command.provide(project)),
         check.pipe(Command.provide(project)),
         acquired.pipe(Command.provide(project)),

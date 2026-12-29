@@ -1,7 +1,7 @@
 import { Command } from "effect/cli"
 
+import { lazyDefault } from "../../../util/lazyDefault.ts"
 import { dotenv } from "../../Flags.ts"
-import * as Handler from "../../Handler.ts"
 
 const params = { dotenv }
 
@@ -12,5 +12,5 @@ export const mcp = Command.make("mcp", params).pipe(
   Command.withDescription(
     "Runs the Traits MCP server over standard input and output, for an agent to check files against traits."
   ),
-  Command.withHandler(Handler.lazy(() => import("./handle.ts")))
+  Command.withHandler(lazyDefault(() => import("./handle.ts")))
 )

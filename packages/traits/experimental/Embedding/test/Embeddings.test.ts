@@ -5,9 +5,7 @@ import { AiError, EmbeddingModel } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
 import { TestClock } from "effect/testing"
 
-import { AllowanceStore } from "../../../Allowance/index.ts"
 import { Database } from "../../../Database/index.ts"
-import { Money } from "../../../schema/index.ts"
 import * as TempRepo from "../../../test/TempRepo.ts"
 import * as TraitsSession from "../../../TraitsSession.ts"
 import * as Embeddings from "../Embeddings.ts"
@@ -17,10 +15,9 @@ import * as TestEmbeddingModel from "./TestEmbeddingModel.ts"
 
 const models = { decision: "openai/gpt", embedding: "openai/embed" } as const
 
-/** A database of its own in the repository given, with an unlimited allowance. */
-const funded = (root: string) =>
-  Layer.effectDiscard(AllowanceStore.set(undefined, Money.Unlimited)).pipe(
-    Layer.provideMerge(Layer.mergeAll(EmbeddingDatabase.layerAt(root), TraitsSession.layer)),
+/** A database of its own in the repository given. */
+const store = (root: string) =>
+  Layer.mergeAll(EmbeddingDatabase.layerFromDirectory(root), TraitsSession.layer).pipe(
     Layer.provide(NodeServices.layer)
   )
 
@@ -31,7 +28,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Embeddin
       const requests: Array<ReadonlyArray<string>> = []
       const state = yield* Layer.build(
         Layer.mergeAll(
-          funded(root),
+          store(root),
           TempRepo.layer(root, { models }),
           TestEmbeddingModel.layer(["error", "pipe"], requests)
         )
@@ -56,7 +53,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Embeddin
     Effect.gen(function* () {
       const root = yield* TempRepo.make({})
       const requests: Array<ReadonlyArray<string>> = []
-      const state = yield* Layer.build(Layer.mergeAll(funded(root), TestEmbeddingModel.layer(["error"], requests)))
+      const state = yield* Layer.build(Layer.mergeAll(store(root), TestEmbeddingModel.layer(["error"], requests)))
       for (const embedding of ["openai/embed", "openai/other", "openai/embed"] as const) {
         yield* Embeddings.embed(["error"]).pipe(
           Effect.provide(TempRepo.layer(root, { models: { ...models, embedding } })),
@@ -71,7 +68,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Embeddin
     Effect.gen(function* () {
       const root = yield* TempRepo.make({})
       const requests: Array<ReadonlyArray<string>> = []
-      const state = yield* Layer.build(Layer.mergeAll(funded(root), TestEmbeddingModel.layer([], requests)))
+      const state = yield* Layer.build(Layer.mergeAll(store(root), TestEmbeddingModel.layer([], requests)))
       const unconfigured = yield* Embeddings.embed(["error"]).pipe(
         Effect.provide(TempRepo.layer(root)),
         Effect.provide(state),
@@ -97,7 +94,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Embeddin
       })
       const failure = yield* Embeddings.embed(["error"]).pipe(
         Effect.provide([
-          funded(root),
+          store(root),
           TempRepo.layer(root, { models }),
           Layer.effect(EmbeddingModel.EmbeddingModel, EmbeddingModel.make({ embedMany: () => exhausted }))
         ]),
@@ -117,7 +114,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Embeddin
       const root = yield* TempRepo.make({})
       const requests: Array<ReadonlyArray<string>> = []
       const state = yield* Layer.build(
-        Layer.mergeAll(funded(root), TempRepo.layer(root, { models }), TestEmbeddingModel.layer([], requests))
+        Layer.mergeAll(store(root), TempRepo.layer(root, { models }), TestEmbeddingModel.layer([], requests))
       )
       const saved = Effect.fnUntraced(function* (texts: ReadonlyArray<string>) {
         yield* Embeddings.expire

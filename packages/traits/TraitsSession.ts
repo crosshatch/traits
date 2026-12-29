@@ -3,7 +3,7 @@ import { SecureRandom } from "effect/crypto"
 
 export const envKey = "TRAITS_SESSION_ID"
 
-/** A Traits invocation and the child processes whose usage belongs to it. */
+/** A Traits invocation and the child processes it started. */
 export class TraitsSession extends Context.Service<
   TraitsSession,
   {

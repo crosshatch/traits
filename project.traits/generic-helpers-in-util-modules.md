@@ -7,9 +7,9 @@ purpose: Makes domain-neutral logic easy to find and reuse, so other modules don
 ---
 
 ```diff
- // packages/traits/Allowance/AllowanceStore.ts
--const total = (column: SQLWrapper) => sql<number>`coalesce(sum(${column}), 0)`
+ // packages/traits/Comparison/ComparisonStore.ts
+-const excluded = (column: Column) => sql`excluded.${sql.identifier(column.name)}`
 +import * as SqlUtil from "../util/SqlUtil.ts"
--  cost: total(T.usage.cost),
-+  cost: SqlUtil.sumOrZero(T.usage.cost),
+-  relation: excluded(T.comparisons.relation),
++  relation: SqlUtil.excluded(T.comparisons.relation),
 ```

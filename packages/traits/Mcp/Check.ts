@@ -5,11 +5,9 @@ import { HttpClient } from "effect/http"
 import { ChildProcessSpawner } from "effect/process"
 
 import * as Acquisition from "../Acquisition/index.ts"
-import { AllowanceError, AllowanceStore } from "../Allowance/index.ts"
 import {
   check,
   CheckSelection,
-  hasUnfunded,
   IncompleteComparisons,
   oversizedNotice,
   UnmatchedTraitSelectionError
@@ -49,10 +47,6 @@ export const CheckReply = S.Struct({
     .pipe(S.optionalKey)
 })
 
-/** What a check's reply says when the weekly allowance ran out before every check was paid for. */
-export const unfundedNotice =
-  "The weekly allowance is used up, so some checks are incomplete. Tell the user once. It frees up as spending from the last seven days ages out, or they can name a higher weekly amount for setAllowance."
-
 /** What a narrowed check's reply says, so that a pass is not read as a pass of the whole project. */
 export const narrowedNotice =
   "This check was narrowed and says nothing about the other files and traits. Finish with a check that gives neither files nor traits."
@@ -79,7 +73,7 @@ export const dependencies = [
 export const Check = Tool.make("check", {
   description: String.stripMargin(`
   | Call this tool whenever a project file or directory changes, or a command runs that may have changed one, including your own fixes. If unsure whether anything changed, call it. Investigate every newly reported suspicion, including metatrait findings in existing traits. A suspicion says that something within its location may violate the trait, or something in the file when it has no location. Verify each against all of that source and its trait. Fix confirmed violations with minimal behavior-preserving edits. Use evolve for authorized trait changes and preserve scope and exceptions. Never weaken a trait to silence a finding.
-  | Checks files against traits, the project's conventions. Results are cached per file except for traits with preludes, which gather fresh evidence on each check. Set verbose to true for all assessed segments and trait guidance. Use inspect to query the latest successful check without rerunning it. Preludes and model requests draw on a weekly USD allowance shared across worktrees. When it is used up, the checks it could not pay for are incomplete and warning says so.
+  | Checks files against traits, the project's conventions. Results are cached per file except for traits with preludes, which gather fresh evidence on each check. Set verbose to true for all assessed segments and trait guidance. Use inspect to query the latest successful check without rerunning it.
   | Give files or traits to narrow one check to some of the files and some of the traits the project selects: workspace-relative paths or globs, where a directory stands for everything under it. Use them to iterate on one trait or one area. Unchanged files cost nothing to recheck, so narrowing saves little otherwise, and a narrowed check says nothing about the rest: finish with a check that gives neither. A traits pattern that matches no trait file fails.
   | Returns { report }, with report omitted by default when there are no suspicions, incomplete checks, contradictions or uncertain matches. In verbose mode each entry in report.findings includes scores and a verdict whose _tag identifies the outcome. Dismissed findings already pass. It lists each file's suspicions and incomplete checks, plus guidance for each trait they violate.
   | A file over 128 KiB is not checked unless oversized in traits.json covers it, even when files names it. warning lists each one skipped.
@@ -88,7 +82,7 @@ export const Check = Tool.make("check", {
   | Trait references and keys in guidance and uncertain are workspace-relative trait file paths. report.uncertain groups uncertain scores by trait. Each group lists every uncertain segment in the order checked in its segments array. Check the source against the subject for reason "applicability" or the assertion for "conformance". If the wording is ambiguous, propose a trait revision with concrete examples. Never fix source or dismiss based on these matches alone.
   | Conformance is the probability that the assertion holds given that the subject applies. Suspicions fall below the lower cutoff. Incomplete checks are informational: never edit on their basis. The next call retries incomplete checks. For RateLimitError, wait retryAfterSeconds when provided. If the provider rejected the input or schema, address the cause before retrying. If any remain when you report your work, tell the user which and why.
   | Before rechecking, call dismiss once for all verified false positives with dismissible set to true. IDs expire on acceptance or the next successful check.
-  | After fixes or dismissals, check again. Repeat for newly surfaced suspicions until no actionable findings remain. If blocked, report the unsettled findings and the specific blocker. Do not retry unchanged inputs without a reason.
+  | If blocked, report the unsettled findings and the specific blocker. Do not retry unchanged inputs without a reason.
   | A failure is not a clean check. Its message says how to fix the setup, or what only the user can fix, such as credentials or credits with the model's provider. Fix what you can, tell the user what you cannot, then call again.
   `),
   parameters: S.Struct({
@@ -107,7 +101,6 @@ export const Check = Tool.make("check", {
   }),
   success: CheckReply,
   failure: S.Union([
-    AllowanceError,
     DatabaseError,
     ProviderError,
     FileAccessError,
@@ -136,15 +129,7 @@ export const layer = toolkit.toLayer(
           ...(files && { files: Array.ensure(files) }),
           ...(traits && { traits: Array.ensure(traits) })
         }
-        const checkResult = yield* check.pipe(
-          Effect.provideService(CheckSelection, selection),
-          Effect.catchReason("AllowanceError", "Exhausted", (_, error) =>
-            Effect.andThen(AllowanceStore.assertSet, error)
-          )
-        )
-        if (hasUnfunded(checkResult)) {
-          yield* AllowanceStore.assertSet
-        }
+        const checkResult = yield* check.pipe(Effect.provideService(CheckSelection, selection))
         const obsolete = Array.isReadonlyArrayNonEmpty(removed)
           ? [
               `traits-lock.json holds rulings that no longer apply, about traits that are gone or are now the project's own: ${Array.join(removed, ", ")}. Call acquire to drop them, then tell the user to commit traits-lock.json.`
@@ -152,11 +137,8 @@ export const layer = toolkit.toLayer(
           : []
         const narrowed = files === undefined && traits === undefined ? undefined : selection
         const full = yield* findings.publish(checkResult, narrowed)
-        const { warning: spending } = yield* AllowanceStore.status
         const skipped = oversizedNotice(checkResult)
         const notices = [
-          ...(spending === undefined ? [] : [spending]),
-          ...(hasUnfunded(checkResult) ? [unfundedNotice] : []),
           ...(skipped === undefined ? [] : [`${skipped} ${oversizedInstruction}`]),
           ...obsolete,
           ...(narrowed === undefined ? [] : [narrowedNotice])

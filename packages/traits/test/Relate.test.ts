@@ -4,9 +4,7 @@ import { Array, Effect, Layer, Match, Record, Schema as S, String } from "effect
 import { DecisionModel } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
 
-import { AllowanceStore } from "../Allowance/index.ts"
 import { relate } from "../Evolution/index.ts"
-import { Money } from "../schema/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 import * as TempRepo from "./TempRepo.ts"
 import * as TestDatabase from "./TestDatabase.ts"
@@ -67,10 +65,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Evolutio
       })
       const services = yield* Layer.build(
         Layer.mergeAll(TraitsSession.layer, TempRepo.layer(root), decisionModel).pipe(
-          Layer.provideMerge(TestDatabase.layerLockAt(root))
+          Layer.provideMerge(TestDatabase.layerLockFromDirectory(root))
         )
       )
-      yield* AllowanceStore.set(undefined, Money.Unlimited).pipe(Effect.provide(services))
       const related = yield* relate("End error class names in Error.").pipe(Effect.provide(services))
       assert.deepEqual<unknown>(related, [
         { trait: "traits/suffix.md", relation: "covered", probability: 0.9 },

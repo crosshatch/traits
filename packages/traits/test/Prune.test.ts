@@ -8,12 +8,12 @@ import { Agent } from "../Agent/index.ts"
 import { pruneAssessments } from "../Assessment/index.ts"
 import * as Check from "../Check/index.ts"
 import * as Database from "../Database/index.ts"
-import { FilePin, Money } from "../schema/index.ts"
+import { FilePin } from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import { T } from "../Tables/index.ts"
 import * as Trait from "../Trait/index.ts"
-import * as TempAllowance from "./TempAllowance.ts"
 import * as TempRepo from "./TempRepo.ts"
+import * as TempStore from "./TempStore.ts"
 import * as TestAgent from "./TestAgent.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 import * as TestScores from "./TestScores.ts"
@@ -73,7 +73,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         assert.deepEqual(again, { file: 0, model: 0, superseded: 0, kept: 1 })
         const kept = yield* saved
         assert.deepEqual(kept, [key(current)])
-      }).pipe(Effect.provide([TempRepo.layer(root), TestDatabase.layerAt(root)]))
+      }).pipe(Effect.provide([TempRepo.layer(root), TestDatabase.layerFromDirectory(root)]))
     })
   )
 
@@ -99,7 +99,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         assert.deepEqual(pruned, { file: 400, model: 0, superseded: 799, kept: 1 })
         const left = yield* db.select({ fileDigest: T.assessments.fileDigest }).from(T.assessments)
         assert.deepEqual(left, [{ fileDigest: file.digest }])
-      }).pipe(Effect.provide([TempRepo.layer(root), TestDatabase.layerAt(root)]))
+      }).pipe(Effect.provide([TempRepo.layer(root), TestDatabase.layerFromDirectory(root)]))
     })
   )
 
@@ -157,7 +157,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         assert.notDeepEqual(first.files, second.files)
       }).pipe(
         Effect.provide(
-          Layer.mergeAll(TestDatabase.layerAt(root), TempAllowance.layer(Money.Unlimited), DefaultSegmenter.layer).pipe(
+          Layer.mergeAll(TestDatabase.layerFromDirectory(root), TempStore.layer, DefaultSegmenter.layer).pipe(
             Layer.provideMerge(TempRepo.layer(root))
           )
         ),

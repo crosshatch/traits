@@ -33,19 +33,17 @@ Answers are saved in `traits.sqlite`, each kept by the decision model, the
 comparison criteria and the digests of the two traits' `path`, `content`,
 `subject`, `assertion` and `purpose`. The first run asks about every pair, which
 grows with the square of the number of traits. A later run asks only about the
-pairs holding a trait whose wording changed. Comparisons count against the
-allowance.
+pairs holding a trait whose wording changed.
 
-`traits check` makes the same comparison before it reads any file, from the same
-allowance, and reuses the saved answers. It does not check a trait that
-contradicts another, since no file can satisfy both: it reports the pair and
-exits with 1 until the contradiction is resolved or the pair is dismissed. If
-the allowance runs out during comparison, the check stops. After raising the
-allowance, rerun the command. Traits reuses completed comparisons saved in
-SQLite and asks only about remaining pairs. If the model leaves pairs
-unanswered, the check retains known contradictions, checks other files and exits
-with 2. MCP reports the number of unanswered pairs in
-`report.incompleteComparisons`, even when no files match.
+`traits check` makes the same comparison before it reads any file, and reuses
+the saved answers. It does not check a trait that contradicts another, since no
+file can satisfy both: it reports the pair and exits with 1 until the
+contradiction is resolved or the pair is dismissed. If the provider rejects a
+request during comparison, the check stops. Once that is fixed, rerun the
+command. Traits reuses completed comparisons saved in SQLite and asks only about
+remaining pairs. If the model leaves pairs unanswered, the check retains known
+contradictions, checks other files and exits with 2. MCP reports the number of
+unanswered pairs in `report.incompleteComparisons`, even when no files match.
 
 ## Resolving tensions
 

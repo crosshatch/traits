@@ -17,11 +17,6 @@ export const invalid: SegmentResult = Result.fail(
   IncompleteAssessmentReason.IncompleteAssessmentReason.cases.InvalidModelResponse.make({})
 )
 
-/** Nothing was asked, because the allowance had run out. */
-export const allowanceExhausted: SegmentResult = Result.fail(
-  IncompleteAssessmentReason.IncompleteAssessmentReason.cases.AllowanceExhausted.make({})
-)
-
 export const unavailable: SegmentResult = Result.fail(
   IncompleteAssessmentReason.IncompleteAssessmentReason.cases.ModelUnavailable.make({})
 )

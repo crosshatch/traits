@@ -37,8 +37,8 @@ through the MCP server.
 
 ## Common problems
 
-**The agent has no `check` tool.** Traits is off. If `setAllowance` is listed,
-ask your agent for trait checking and give it a weekly amount; see
+**The agent has no `check` tool.** Traits is off. If `enable` is listed, ask
+your agent for trait checking; see
 [turning Traits on and off](mcp.md#turning-traits-on-and-off). If your client
 still shows an old list of tools, refresh it or reconnect. If no Traits tools
 appear at all, look at the harness's MCP server logs.
@@ -54,14 +54,9 @@ that provider.
 times, then reports the check incomplete. Run it again later, or lower
 `concurrency` in `traits.json`.
 
-**Traits refuses to spend under the limit.** The `openai` and `cloudflare`
-providers report no prices, so a dollar limit cannot cap them. Remove the limit
-with `npx traits allowance set --usd -1` or use an `openrouter` model; see
-[providers that report no prices](allowance.md#providers-that-report-no-prices).
-
-**The weekly cost is incomplete.** A provider left out a price. Check
-`spend.unpricedRequests` in `npx traits allowance status`, and see
-[providers that report no prices](allowance.md#providers-that-report-no-prices).
+**The summary shows `cost unavailable` or `(partial)`.** The provider reported
+no price for some requests. The `openai` and `cloudflare` providers never report
+one; see [cost](cost.md#limiting-what-traits-spends).
 
 **Forms fail or disappear.** Remove `"elicitation": "form"` from `traits.json`
 to have the agent ask you directly, as it does by default; see

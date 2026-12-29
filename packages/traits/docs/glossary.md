@@ -12,9 +12,6 @@ as a submodule or a package in `node_modules`. It is checked against only once a
 review gives it a ruling, enabled or disabled, saved in `traits-lock.json` with
 a digest of the definition. See [sharing traits](sharing.md).
 
-**Allowance.** The weekly limit, in US dollars, on decision model spending,
-shared across worktrees. See [cost](allowance.md).
-
 **Applicability.** The probability that a trait's subject is present in a
 segment. See
 [how checks work](how-checks-work.md#from-probabilities-to-verdicts).
@@ -71,8 +68,8 @@ with the others. See [the local database](local-database.md).
 **Metatrait.** A trait whose `path` matches trait files, so it checks traits.
 See [metatraits](metatraits.md).
 
-**Off.** The state Traits is in while the weekly limit is `0`, which hides every
-MCP tool but `setAllowance`. See
+**Off.** The state Traits is in after `disable`, which hides every MCP tool but
+`enable` across the repository's worktrees. See
 [turning Traits on and off](mcp.md#turning-traits-on-and-off).
 
 **Pending trait.** An acquired trait with no ruling, or whose definition has

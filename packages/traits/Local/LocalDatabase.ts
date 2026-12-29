@@ -1,11 +1,9 @@
 import { SqliteClient } from "@effect/sql-sqlite-node"
-import { lte } from "drizzle-orm"
 import * as SqliteDrizzle from "drizzle-orm/effect-sqlite-node"
-import { Array, Clock, Effect, FileSystem, Layer, Path, Schema as S, Semaphore } from "effect"
+import { Array, Effect, FileSystem, Layer, Path, Schema as S, Semaphore } from "effect"
 import { Reactivity } from "effect/reactivity"
 import { SqlSchema } from "effect/sql"
 
-import { AllowanceWindow } from "../Allowance/index.ts"
 import * as Database from "../Database/index.ts"
 import { GitRoot } from "../Git/index.ts"
 import { relations, T } from "../Tables/index.ts"
@@ -32,7 +30,8 @@ const client = Effect.fn("LocalDatabase.client")(
 )
 
 /** The SQLite client of the database in a directory. */
-export const layerClientAt = (directory: string) => Layer.effect(SqliteClient.SqliteClient, client(directory))
+export const layerClientFromDirectory = (directory: string) =>
+  Layer.effect(SqliteClient.SqliteClient, client(directory))
 
 const definitions = SqlSchema.findAll({
   Request: S.Void,
@@ -110,14 +109,15 @@ const database = Effect.gen(function* () {
     } else if (Array.isArrayNonEmpty(statements)) {
       return yield* drift(Database.DatabaseSchemaPlan.cases.Statements.make({ statements }))
     }
-    const now = yield* Clock.currentTimeMillis
-    yield* db.delete(T.usage).where(lte(T.usage.created, now - AllowanceWindow))
   }).pipe(client.withTransaction, opening.withPermits(1))
   return db
 }).pipe(Database.attempt, Layer.effect(Database.Database))
 
 /** The database in a directory, with its own connection even beside another database in the same layer graph. */
-export const layerAt = (directory: string) => Layer.fresh(database).pipe(Layer.provide(layerClientAt(directory)))
+export const layerFromDirectory = (directory: string) =>
+  Layer.fresh(database).pipe(Layer.provide(layerClientFromDirectory(directory)))
 
 /** The repository's database, in its main checkout, which every worktree shares. */
-export const layerFromGitRoot = GitRoot.use((git) => Effect.succeed(layerAt(git.main ?? git.root))).pipe(Layer.unwrap)
+export const layerFromGitRoot = GitRoot.use((git) => Effect.succeed(layerFromDirectory(git.main ?? git.root))).pipe(
+  Layer.unwrap
+)

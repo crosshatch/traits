@@ -49,7 +49,7 @@ credentials or a database.
 ### Oversized files
 
 A file that holds more than 128 KiB is not checked, so that a lockfile or a
-generated artifact nobody meant to check cannot spend the allowance. The file is
+generated artifact nobody meant to check cannot run up model costs. The file is
 not read, and each check names it in a warning until `traits.json` settles it
 one way or the other:
 

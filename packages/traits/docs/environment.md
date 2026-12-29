@@ -17,7 +17,7 @@ order: 5
 | `CLOUDFLARE_API_TOKEN`     | Credentials for the `cloudflare` provider.                                              |
 | `CLOUDFLARE_AI_GATEWAY_ID` | Optionally, the AI Gateway to send `cloudflare` requests through.                       |
 | `TRAITS_DATABASE_DIR`      | The directory that holds `traits.sqlite`, instead of the main working tree's root.      |
-| `CI`                       | Disables prompts, so a first check needs `--allowance`, and plain progress output.      |
+| `CI`                       | Disables prompts and interactive progress output.                                       |
 | `TERM`                     | `dumb` turns off interactive progress output.                                           |
 | `DO_NOT_TRACK`             | Turns telemetry off, whatever is saved.                                                 |
 | `TRAITS_TELEMETRY_DEBUG`   | Prints telemetry instead of sending it.                                                 |
@@ -36,10 +36,10 @@ changing credentials.
 
 ## Files
 
-| File               | Where                                   | What it holds                                                                                        |
-| ------------------ | --------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `traits.json`      | The repository root                     | The project's [configuration](configuration.md). Commit it.                                          |
-| Trait files        | Collections                             | The [traits](traits.md). Commit them.                                                                |
-| `traits.sqlite`    | The main working tree's root            | [The local database](local-database.md): saved decisions, the allowance and locks. Ignore it in Git. |
-| Telemetry settings | Your platform's configuration directory | Whether [telemetry](telemetry.md) is on, and an anonymous ID.                                        |
-| Update check       | Your platform's cache directory         | The latest release seen on npm, refreshed at most once a day.                                        |
+| File               | Where                                   | What it holds                                                                                   |
+| ------------------ | --------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `traits.json`      | The repository root                     | The project's [configuration](configuration.md). Commit it.                                     |
+| Trait files        | Collections                             | The [traits](traits.md). Commit them.                                                           |
+| `traits.sqlite`    | The main working tree's root            | [The local database](local-database.md): saved decisions, settings and locks. Ignore it in Git. |
+| Telemetry settings | Your platform's configuration directory | Whether [telemetry](telemetry.md) is on, and an anonymous ID.                                   |
+| Update check       | Your platform's cache directory         | The latest release seen on npm, refreshed at most once a day.                                   |

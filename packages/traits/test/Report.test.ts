@@ -487,23 +487,9 @@ describe("reporting", () => {
     })
   )
 
-  it.effect("does not treat model timeouts as unfunded checks", () =>
-    Effect.gen(function* () {
-      const report = yield* pipe(
-        {
-          findings: [],
-          incomplete: [{ path: "a.ts", check: { trait: "traits/example.md", reason: { _tag: "ModelTimeout" } } }],
-          guidance: {}
-        },
-        S.decodeEffect(Report.Report)
-      )
-      assert.isFalse(Report.hasUnfundedChecks(report))
-    })
-  )
-
   it.effect("explains incomplete checks to users and agents and keeps the findings made before they stopped", () =>
     Effect.gen(function* () {
-      const reason = IncompleteAssessmentReason.IncompleteAssessmentReason.cases.AllowanceExhausted.make({})
+      const reason = IncompleteAssessmentReason.IncompleteAssessmentReason.cases.ModelTimeout.make({})
       const run = yield* pipe(
         {
           context: {
@@ -533,7 +519,6 @@ describe("reporting", () => {
       const report = yield* Report.make(run).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(report)
       assert.isTrue(Report.hasIncomplete(report))
-      assert.isTrue(Report.hasUnfundedChecks(report))
       assert.deepEqual<unknown>(Report.ReviewInput.fromReport(report).files, [
         { path: "a.ts", incomplete: [{ trait: "traits/example.md", reason }] },
         {
@@ -552,13 +537,13 @@ describe("reporting", () => {
       ])
       assert.hasAllKeys(report.guidance, ["traits/example.md"])
       const text = yield* Report.render(report)
-      assert.include(text, "a.ts  incomplete  traits/example.md — The decision model allowance was exhausted.")
+      assert.include(text, "a.ts  incomplete  traits/example.md — The decision model timed out.")
       assert.include(text, "b.ts:2:5-3:1  suspicion  traits/example.md")
       const prompt = yield* Review.toPrompt(report)
       assert.include(prompt, '"id": 1')
       assert.include(prompt, '"dismissible": false')
-      assert.include(prompt, '"_tag": "AllowanceExhausted"')
-      assert.notInclude(prompt, "The decision model allowance was exhausted.")
+      assert.include(prompt, '"_tag": "ModelTimeout"')
+      assert.notInclude(prompt, "The decision model timed out.")
       assert.include(prompt, '"purpose": "Explain why."')
     })
   )

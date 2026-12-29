@@ -39,8 +39,6 @@ jobs:
       - uses: crosshatch/traits@v0
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-        with:
-          allowance: "2.50"
 ```
 
 Your repository does not need a Node project: without one the action installs
@@ -86,7 +84,6 @@ and the later copy wins.
 
 | Input          | Default            | Meaning                                                                                                   |
 | -------------- | ------------------ | --------------------------------------------------------------------------------------------------------- |
-| `allowance`    | required           | Decision model spending limit in USD for one run, or `-1` for no limit. In-flight requests can exceed it. |
 | `version`      | see above          | The Traits CLI to run. See [which version runs](#which-version-runs).                                     |
 | `review`       | `false`            | Ask the agent to review suspicions and dismiss false positives. It runs with its read arguments.          |
 | `frozen`       | `true`             | Fail before checking when an [acquired trait](sharing.md) awaits review or cannot be read. `false` warns. |
@@ -135,7 +132,7 @@ submodule is not noticed until its traits have been reviewed once.
    saved decisions.
 3. **Check.** It runs `traits check --frozen` against that database. Unchanged
    files and traits reuse their decisions, including suspicions and dismissals.
-   Anything else goes to the decision model, within the run's allowance.
+   Anything else goes to the decision model.
 4. **Review.** With `review: "true"`, [the reviewer](#the-reviewer) reads each
    suspicion and dismisses the ones it judges false.
 5. **Save.** With `--snapshot`, the CLI copies models, assessments and segments
@@ -225,7 +222,6 @@ steps:
     env:
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
     with:
-      allowance: "2.50"
       review: "true"
 ```
 
@@ -253,9 +249,8 @@ nothing.
 - **Time.** One review of about 60 suspicions takes around five minutes. When
   the agent's `timeout` passes, Traits stops the reviewer and the run fails with
   no dismissals saved.
-- **Cost.** The reviewer's model usage is billed by the agent's own provider and
-  is not counted against `allowance`. Picking out the dismissals is, and costs a
-  few cents.
+- **Cost.** The reviewer's model usage is billed by the agent's own provider.
+  Picking out the dismissals asks the decision model, and costs a few cents.
 - **The log.** Between `Agent (<name>) started` and `Agent finished`, each line
   starting with `│` is the reviewer's own output, such as the files it reads and
   the searches it runs. The summary follows, then the report with dismissed

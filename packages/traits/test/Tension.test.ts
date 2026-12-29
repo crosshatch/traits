@@ -1,18 +1,17 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { Array, Effect, Layer, Match, Number, pipe, Record, Schema as S, String } from "effect"
-import { DecisionModel } from "effect/ai"
+import { AiError, DecisionModel } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
 
 import { Agent } from "../Agent/index.ts"
-import { AllowanceStore } from "../Allowance/index.ts"
 import * as Check from "../Check/index.ts"
 import * as Comparison from "../Comparison/index.ts"
 import * as Database from "../Database/index.ts"
 import * as Evolution from "../Evolution/index.ts"
 import * as Report from "../Report/index.ts"
 import { Snapshot } from "../Review/index.ts"
-import { Money, Reason, WorkspacePath } from "../schema/index.ts"
+import { Reason, WorkspacePath } from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import { T } from "../Tables/index.ts"
 import * as Tension from "../Tension/index.ts"
@@ -32,15 +31,18 @@ const files = {
   "traits/d.md": trait({ name: "d", subject: "Pipelines", assertion: "Start with pipe." })
 }
 
-/** Relates two traits by the words of the second one's assertion, and counts the questions of each request. */
-const decisionModel = (requests: Array<number>) =>
+/** Relates two traits by the words of the second one's assertion, and counts the questions of each request it answers. */
+const decisionModel = (requests: Array<number>, rejects: () => boolean) =>
   Layer.effect(
     DecisionModel.DecisionModel,
     DecisionModel.make({
       decide: ({ decisions }) =>
-        Effect.sync(() => {
+        Effect.suspend(() => {
+          if (rejects()) {
+            return AiError.make({ module: "Test", method: "decide", reason: AiError.QuotaExhaustedError.make({}) })
+          }
           requests.push(Record.size(decisions))
-          return {
+          return Effect.succeed({
             answers: Record.map(decisions, ({ instructions }) => {
               const label = Match.value(
                 S.is(S.Struct({ other: S.Struct({ assertion: S.String }) }))(instructions)
@@ -59,7 +61,7 @@ const decisionModel = (requests: Array<number>) =>
             }),
             metadata: { cost: 1 },
             usage: { inputTokens: 1, outputTokens: 1 }
-          }
+          })
         })
     })
   )
@@ -67,30 +69,29 @@ const decisionModel = (requests: Array<number>) =>
 const setup = Effect.gen(function* () {
   const root = yield* TempRepo.make(files)
   const asked: Array<number> = []
+  const provider = { answers: Infinity }
   const services = yield* Layer.build(
     Layer.mergeAll(
       TraitsSession.layer,
       TempRepo.layer(root),
-      decisionModel(asked),
+      decisionModel(asked, () => asked.length >= provider.answers),
       Layer.succeed(Agent, TestAgent.unexpected)
-    ).pipe(Layer.provideMerge(TestDatabase.layerLockAt(root)))
+    ).pipe(Layer.provideMerge(TestDatabase.layerLockFromDirectory(root)))
   )
-  yield* AllowanceStore.set(undefined, Money.Unlimited).pipe(Effect.provide(services))
   const detect = Effect.gen(function* () {
     const traits = yield* Trait.traits
     return yield* Tension.detect({ traits })
   }).pipe(Effect.provide(services))
-  return { root, services, asked, detect }
+  return { root, services, asked, provider, detect }
 })
 
 const relations = Array.map((tension: Tension.Tension) => `${tension.first} ${tension.second} ${tension.relation}`)
 
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension", (it) => {
-  it.effect("resumes after allowance exhaustion without repeating completed comparisons", () =>
+  it.effect("resumes after the provider stops answering without repeating completed comparisons", () =>
     Effect.gen(function* () {
-      const { root, services, asked } = yield* setup
-      const limit = Money.Usd.make(1)
-      yield* AllowanceStore.set(Money.Unlimited, limit).pipe(Effect.provide(services))
+      const { root, services, asked, provider } = yield* setup
+      provider.answers = 1
       const run = Check.check.pipe(
         Effect.provide([
           DefaultSegmenter.layer,
@@ -99,10 +100,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
         Effect.provide(services)
       )
       const failure = yield* Effect.flip(run)
-      assert.deepInclude(failure, { _tag: "AllowanceError", reason: { _tag: "Exhausted" } })
+      assert.deepInclude(failure, { _tag: "ProviderError", problem: "Credits" })
       assert.deepEqual(asked, [3])
 
-      yield* AllowanceStore.set(limit, Money.Unlimited).pipe(Effect.provide(services))
+      provider.answers = Infinity
       const result = yield* run
       assert.deepEqual(asked, [3, 2, 1])
       assert.isEmpty(Record.keys(result.files))

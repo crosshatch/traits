@@ -56,11 +56,9 @@ CI share it.
 
 ## 4. Every change is checked
 
-From now on, after each change the agent calls `check`. The first check that
-needs the decision model asks you for a weekly allowance, such as $2. Traits
-asks, excerpt by excerpt, whether each file has callbacks and whether they are
-passed directly. A file elsewhere that does the same thing comes back as a
-suspicion:
+From now on, after each change the agent calls `check`. Traits asks, excerpt by
+excerpt, whether each file has callbacks and whether they are passed directly. A
+file elsewhere that does the same thing comes back as a suspicion:
 
 ```text
   src/report.ts
@@ -92,4 +90,4 @@ the assertion, and you approve it like any other change. See
 - Read [what a trait is](traits.md) and
   [writing good traits](writing-traits.md).
 - Check pull requests in CI with the [GitHub Action](github-action.md).
-- Learn what checks cost in [cost](allowance.md).
+- Learn what checks cost in [cost](cost.md).

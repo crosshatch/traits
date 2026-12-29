@@ -8,7 +8,6 @@ import * as Preflight from "../../../Preflight/index.ts"
 import * as Report from "../../../Report/index.ts"
 import { GlobPatterns } from "../../../schema/index.ts"
 import { TelemetryConstants } from "../../../Telemetry/index.ts"
-import * as AllowanceSetup from "../../AllowanceSetup.ts"
 import * as Display from "../../Display.ts"
 import { Verbose } from "../../Flags.ts"
 import * as Progress from "../../Progress.ts"
@@ -78,22 +77,17 @@ const reviewed = Effect.fnUntraced(function* (frozen: boolean) {
 
 const run = Effect.fnUntraced(
   function* (args: Args) {
-    let before: Check.CheckResult
-    let report: Report.Report
-    do {
-      before = yield* Check.check.pipe(Progress.checks)
-      const skipped = Check.oversizedNotice(before)
-      if (skipped !== undefined) {
-        yield* Display.warning(skipped, true)
-      }
-      const initial = yield* Report.make(before).pipe(Effect.provide(Report.FindingIdGenerator.layer))
-      const { suspicions } = Report.counts(initial)
-      yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsSuspicionsBefore, suspicions)
-      if (initial === undefined) {
-        return yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsSuspicionsAfter, 0)
-      }
-      report = initial
-    } while (Report.hasUnfundedChecks(report) && (yield* AllowanceSetup.raise))
+    const before = yield* Check.check.pipe(Progress.checks)
+    const skipped = Check.oversizedNotice(before)
+    if (skipped !== undefined) {
+      yield* Display.warning(skipped, true)
+    }
+    const report = yield* Report.make(before).pipe(Effect.provide(Report.FindingIdGenerator.layer))
+    const { suspicions } = Report.counts(report)
+    yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsSuspicionsBefore, suspicions)
+    if (report === undefined) {
+      return yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsSuspicionsAfter, 0)
+    }
 
     yield* printReport(report)
     yield* printSummary(report, (yield* Verbose) ? "suspicions" : "all")
@@ -128,7 +122,6 @@ export default Effect.fn("Cli.Check")(function* (args: Args) {
   yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsReview, args.review)
   return yield* Display.setupWarnings.pipe(
     Effect.andThen(reviewed(args.frozen)),
-    Effect.andThen(AllowanceSetup.ensure(args.allowance)),
     Effect.andThen(args.snapshot === undefined ? run(args) : withSnapshot(run(args), args.snapshot)),
     Effect.provideServiceEffect(
       Check.CheckSelection,

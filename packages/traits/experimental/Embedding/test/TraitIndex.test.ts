@@ -3,8 +3,6 @@ import { assert, layer } from "@effect/vitest"
 import { Array, Effect, Layer, pipe, Schema as S } from "effect"
 import { Digest as CryptoDigest } from "effect/crypto"
 
-import { AllowanceStore } from "../../../Allowance/index.ts"
-import { Money } from "../../../schema/index.ts"
 import * as TempRepo from "../../../test/TempRepo.ts"
 import * as Trait from "../../../Trait/index.ts"
 import * as TraitsSession from "../../../TraitsSession.ts"
@@ -25,14 +23,12 @@ const pin = ({ name, subject }: { readonly name: string; readonly subject?: stri
 
 const setup = Effect.fnUntraced(function* (words: ReadonlyArray<string>) {
   const root = yield* TempRepo.make({})
-  const services = yield* Layer.build(
+  return yield* Layer.build(
     Layer.mergeAll(TraitsSession.layer, TempRepo.layer(root, { models }), TestEmbeddingModel.layer(words, [])).pipe(
-      Layer.provideMerge(EmbeddingDatabase.layerAt(root)),
+      Layer.provideMerge(EmbeddingDatabase.layerFromDirectory(root)),
       Layer.provide(NodeServices.layer)
     )
   )
-  yield* AllowanceStore.set(undefined, Money.Unlimited).pipe(Effect.provide(services))
-  return services
 })
 
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitIndex", (it) => {

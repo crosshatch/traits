@@ -33,5 +33,5 @@ const database = Effect.gen(function* () {
  * A new database in a directory, holding the project's tables and the embeddings table beside them. The project's own
  * database has no embeddings table and refuses to open with one, so anything here that saves embeddings runs on this.
  */
-export const layerAt = (directory: string) =>
-  Layer.fresh(database).pipe(Layer.provide(LocalDatabase.layerClientAt(directory)))
+export const layerFromDirectory = (directory: string) =>
+  Layer.fresh(database).pipe(Layer.provide(LocalDatabase.layerClientFromDirectory(directory)))

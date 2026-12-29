@@ -34,15 +34,15 @@ import * as Git from "../Git/index.ts"
 import { LocalDatabase } from "../Local/index.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
-import { Threshold, Digest, Reason, Money } from "../schema/index.ts"
+import { Threshold, Digest, Reason } from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as Trait from "../Trait/index.ts"
 import { TraitsConfig } from "../TraitsConfig/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 import * as JsonString from "../util/JsonString.ts"
 import * as Registry from "./Registry.ts"
-import * as TempAllowance from "./TempAllowance.ts"
 import * as TempRepo from "./TempRepo.ts"
+import * as TempStore from "./TempStore.ts"
 import * as TestAgent from "./TestAgent.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 import * as TestScores from "./TestScores.ts"
@@ -78,9 +78,9 @@ const snapshot = pipe(
 const afterServices = Layer.mergeAll(
   Layer.succeed(Verbose, false),
   CryptoDigest.layerWebCrypto,
-  TempAllowance.layer(),
+  TempStore.layer,
   DefaultSegmenter.layer,
-  TestDatabase.layerTemporary,
+  TestDatabase.layerFromTemporaryDirectory,
   Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({ decide: () => Effect.die("Unexpected model call") }))
 ).pipe(Layer.provideMerge(NodeServices.layer))
 
@@ -88,7 +88,7 @@ const incomplete = {
   path: "other.ts",
   check: {
     trait: "traits/different-filename.md",
-    reason: IncompleteAssessmentReason.IncompleteAssessmentReason.cases.AllowanceExhausted.make({})
+    reason: IncompleteAssessmentReason.IncompleteAssessmentReason.cases.ModelUnavailable.make({})
   }
 } as const
 const report = pipe(
@@ -257,7 +257,7 @@ describe("check --review", () => {
               traits: {
                 "traits/different-filename.md": {
                   _tag: "Incomplete",
-                  reason: { _tag: "AllowanceExhausted" },
+                  reason: { _tag: "ModelUnavailable" },
                   partial: assessed.traits["traits/different-filename.md"].assessment
                 }
               }
@@ -332,7 +332,7 @@ describe("check --review", () => {
         ".env": "OPENAI_API_KEY=test",
         "traits/example.md": markdown
       })
-      const saved = TestDatabase.layerAt(root)
+      const saved = TestDatabase.layerFromDirectory(root)
       yield* TestDatabase.seed([snapshot(uncertain ? 0.5 : 1)]).pipe(Effect.provide(saved))
       const chooseLine = evidence === dismissal || evidence === conflicting
       const messages: Array<string> = []
@@ -340,7 +340,7 @@ describe("check --review", () => {
       const { tracer, attributes } = TestTracer.make()
       const run = (...flags: Array<string>) =>
         pipe(
-          [...flags, "--allowance", "-1", "--dotenv", path.join(root, ".env")],
+          [...flags, "--dotenv", path.join(root, ".env")],
           Command.runWith(
             check.pipe(
               Command.provide(
@@ -504,10 +504,7 @@ describe("check --review", () => {
       ] as const) {
         const messages: Array<string> = []
         const failure = yield* After.run({ before, report: findings }).pipe(
-          Effect.provide([
-            TempRepo.layer(root, { models: { decision: "openrouter/gpt" } }),
-            TempAllowance.layer(Money.Usd.make(10))
-          ]),
+          Effect.provide([TempRepo.layer(root, { models: { decision: "openrouter/gpt" } }), TempStore.layer]),
           Effect.provideServiceEffect(
             DecisionModel.DecisionModel,
             DecisionModel.make({ decide: () => AiError.make({ module: "Test", method: "decide", reason }) })

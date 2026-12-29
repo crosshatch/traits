@@ -56,12 +56,6 @@ export const CheckResult = S.Struct({
   )
 )
 
-/** Whether any check stopped because the allowance ran out. */
-export const hasUnfunded = (checkResult: CheckResult) =>
-  Record.some(checkResult.files, (file) =>
-    Record.some(file.traits, (result) => result._tag === "Incomplete" && result.reason._tag === "AllowanceExhausted")
-  )
-
 /** Names the files left unread for their size and says how to settle each, or undefined when there are none. */
 export const oversizedNotice = (checkResult: CheckResult) => {
   const lines = Array.flatMap(Record.toEntries(checkResult.files), ([path, file]) =>

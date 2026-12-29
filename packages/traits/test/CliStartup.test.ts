@@ -9,35 +9,26 @@ import {
   Effect,
   Exit,
   FileSystem,
-  Layer,
-  Option,
   Path,
   Queue,
   Runtime,
-  Schema as S,
   Stdio,
   String,
   Terminal,
   Tracer,
   pipe
 } from "effect"
-import { CliError, TerminalCapabilities } from "effect/cli"
+import { TerminalCapabilities } from "effect/cli"
 import { Digest, SecureRandom } from "effect/crypto"
 
-import { AllowanceChangedError, AllowanceStore } from "../Allowance/index.ts"
-import * as AllowanceSetup from "../Cli/AllowanceSetup.ts"
 import * as Cli from "../Cli/Cli.ts"
 import { DatabaseProvider } from "../Database/index.ts"
 import { LocalDatabase } from "../Local/index.ts"
-import { TokenCount, Money } from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import { TraitsEnv } from "../TraitsEnv.ts"
 import * as UpdateNotice from "../UpdateNotice.ts"
 import * as Registry from "./Registry.ts"
-import * as TempAllowance from "./TempAllowance.ts"
 import * as TempRepo from "./TempRepo.ts"
-
-const unlimitedWarning = "Warning: Weekly allowance is unlimited. Set a limit with `traits allowance set --usd 5`."
 
 const terminal = (input: Queue.Queue<Terminal.UserInput, Cause.Done>, record: (text: string) => void) =>
   Terminal.make({
@@ -125,16 +116,15 @@ const configured = {
 }
 
 describe("command startup", () => {
-  it.effect("reports missing configuration before any allowance prompt", () =>
+  it.effect("reports missing configuration", () =>
     Effect.gen(function* () {
       const { lines, result } = yield* start({ args: ["check"], canPrompt: true })
       Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 3))
       assert.include(Array.join(lines, "\n"), "traits.json")
-      assert.notInclude(Array.join(lines, "\n"), "Weekly decision model allowance")
     })
   )
 
-  it.effect("checks traits and the agent a review needs before funding a check", () =>
+  it.effect("checks traits and the agent a review needs before checking", () =>
     Effect.gen(function* () {
       const { lines, result } = yield* start({
         args: ["check", "--review"],
@@ -148,7 +138,6 @@ describe("command startup", () => {
       const output = Array.join(lines, "\n")
       assert.include(output, "traits/broken.md")
       assert.include(output, "Reviewing suspicions needs an agent")
-      assert.notInclude(output, "Weekly decision model allowance")
     })
   )
 
@@ -169,7 +158,6 @@ describe("command startup", () => {
       Runtime.defaultTeardown(frozen.result, (code) => assert.strictEqual(code, 3))
       const output = Array.join(frozen.lines, "\n")
       assert.include(output, `await review: ${shared}`)
-      assert.notInclude(output, "Weekly decision model allowance")
       const kept = yield* fs.readFileString(path.join(frozen.root, "traits-lock.json"))
       assert.strictEqual(kept, pendingRulings)
 
@@ -205,13 +193,13 @@ describe("command startup", () => {
 
   it.effect("reports broken storage", () =>
     Effect.gen(function* () {
-      const allowance = yield* start({
-        args: ["allowance", "status"],
+      const pruned = yield* start({
+        args: ["prune", "--dry-run"],
         canPrompt: false,
         files: { "traits.sqlite": "broken", "traits.json": configured["traits.json"], "a.ts": "" }
       })
-      Runtime.defaultTeardown(allowance.result, (code) => assert.strictEqual(code, 3))
-      assert.include(Array.join(allowance.lines, "\n"), "Cannot access the Traits database")
+      Runtime.defaultTeardown(pruned.result, (code) => assert.strictEqual(code, 3))
+      assert.include(Array.join(pruned.lines, "\n"), "Cannot access the Traits database")
     })
   )
 
@@ -222,25 +210,7 @@ describe("command startup", () => {
     })
   )
 
-  it.effect("warns before the allowance prompt and exits without help on cancellation", () =>
-    Effect.gen(function* () {
-      const { lines, result } = yield* start({ args: ["check"], canPrompt: true, files: configured })
-      Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 130))
-      assert.isTrue(Exit.hasInterrupts(result))
-      assert.include(lines[1]!, "Run without a limit?")
-      assert.strictEqual(String.trim(Array.join(Array.drop(lines, 2), "")), "")
-    })
-  )
-
-  it.effect("confirms the weekly allowance with a formatted USD amount", () =>
-    Effect.gen(function* () {
-      const { lines, result } = yield* start({ args: ["allowance", "set", "--usd=2.50"], canPrompt: false })
-      Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 0))
-      assert.deepEqual(Array.drop(lines, 1), ["Weekly allowance set to $2.50."])
-    })
-  )
-
-  it.effect("prunes saved assessments without credentials or an allowance", () =>
+  it.effect("prunes saved assessments without credentials", () =>
     Effect.gen(function* () {
       const { lines, result } = yield* start({
         args: ["prune", "--dry-run"],
@@ -252,185 +222,6 @@ describe("command startup", () => {
         lines,
         "Would delete 0 of 0 saved assessments.\n  0 file no longer checked\n  0 decision model no longer configured\n  0 earlier version of a file, or criteria no trait holds now\nWould delete 0 of 0 saved comparisons of traits."
       )
-    })
-  )
-
-  it.effect("requires a weekly limit to set", () =>
-    Effect.gen(function* () {
-      const set = yield* start({ args: ["allowance", "set", "--usd", "0.50"], canPrompt: false })
-      assert.isTrue(Exit.isSuccess(set.result))
-      assert.include(Array.join(set.lines, " "), "$0.50")
-      const empty = yield* start({ args: ["allowance", "set"], canPrompt: false })
-      assert.isTrue(Exit.isFailure(empty.result))
-    })
-  )
-
-  it.effect("accepts an unlimited weekly allowance", () =>
-    Effect.gen(function* () {
-      const { lines, result } = yield* start({ args: ["allowance", "set", "--usd", "-1"], canPrompt: false })
-      assert.isTrue(Exit.isSuccess(result))
-      assert.deepEqual(Array.drop(lines, 1), [unlimitedWarning])
-    })
-  )
-
-  it.effect("warns on stderr for each unlimited run until a finite limit replaces it", () =>
-    Effect.gen(function* () {
-      const warnings: Array<string> = []
-      const ensure = (limit?: Money.UsdLimit) =>
-        AllowanceSetup.ensure(limit).pipe(
-          Effect.provideService(Console.Console, {
-            ...console,
-            error: (text: string) => warnings.push(pipe(text, stripVTControlCharacters, String.trim))
-          })
-        )
-      yield* ensure(Money.Unlimited)
-      assert.deepEqual(warnings, [unlimitedWarning])
-      yield* ensure()
-      yield* ensure(Money.Usd.make(5))
-      assert.deepEqual(warnings, [unlimitedWarning, unlimitedWarning])
-    }).pipe(
-      Effect.provide([
-        TempAllowance.layer().pipe(Layer.provideMerge(NodeServices.layer)),
-        TempAllowance.layerConfig("openrouter")
-      ])
-    )
-  )
-
-  it.effect("asks only whether to run without a limit when the provider reports no prices", () =>
-    Effect.gen(function* () {
-      const output: Array<string> = []
-      const ensure = (answer: string) =>
-        Effect.gen(function* () {
-          const input = yield* Queue.unbounded<Terminal.UserInput, Cause.Done>()
-          for (const name of [answer, "enter"]) {
-            yield* Queue.offer(input, {
-              input: Option.some(name),
-              key: { name, ctrl: false, meta: false, shift: false }
-            })
-          }
-          yield* Queue.end(input)
-          yield* AllowanceSetup.ensure(undefined).pipe(
-            Effect.provideService(
-              Terminal.Terminal,
-              terminal(input, (text) => output.push(text))
-            ),
-            Effect.provideService(TerminalCapabilities.TerminalCapabilities, {
-              canPrompt: true,
-              canAnimate: false,
-              canColor: false
-            })
-          )
-          return yield* AllowanceStore.status
-        })
-      const declined = yield* ensure("n")
-      assert.isUndefined(declined.limit)
-      assert.include(Array.join(output, ""), "The openai provider reports no request prices")
-      const accepted = yield* ensure("y")
-      assert.strictEqual(accepted.limit, Money.Unlimited)
-    }).pipe(
-      Effect.provide([
-        TempAllowance.layer().pipe(Layer.provideMerge(NodeServices.layer)),
-        TempAllowance.layerConfig("openai")
-      ])
-    )
-  )
-
-  it("reads USD amounts and -1 without treating overflow as unlimited", () => {
-    for (const invalid of [-2, -0.5, 0.0000000001, Infinity, -Infinity, NaN, Number.MAX_SAFE_INTEGER + 1]) {
-      assert.isFalse(pipe(invalid, S.is(Money.UsdLimit)))
-    }
-    const decode = S.decodeOption(Money.UsdLimitFromString)
-    const encode = S.encodeOption(Money.UsdLimitFromString)
-    for (const [text, expected] of [
-      [" -1 ", Money.Unlimited],
-      ["0", Money.Usd.make(0)],
-      ["2.50", Money.Usd.make(2.5)],
-      [".5", Money.Usd.make(0.5)],
-      ["0.000001", Money.Usd.make(0.000001)]
-    ] as const) {
-      assert.deepEqual(decode(text), Option.some(expected))
-      assert.deepEqual(encode(expected), Option.some(`${expected}`))
-    }
-    assert.deepEqual(decode("0.000000001"), Option.some(Money.Usd.make(1e-9)))
-    assert.deepEqual(encode(Money.Usd.make(1e-9)), Option.some("0.000000001"))
-    for (const text of [
-      String.repeat("9", 400),
-      "infinity",
-      "-infinity",
-      "",
-      "-2",
-      "-1k",
-      "-1.0",
-      "1.2.5",
-      "5 m",
-      "2m",
-      "1k",
-      "0.0000000001",
-      "$5",
-      "0.0001k",
-      "9007199254740992"
-    ]) {
-      assert.deepEqual(decode(text), Option.none())
-    }
-  })
-
-  it.effect("reports a conflicting CLI write without overwriting the newer allowance", () =>
-    Effect.gen(function* () {
-      const stale = yield* AllowanceStore.status
-      yield* AllowanceStore.set(stale.limit, Money.Usd.make(50))
-      const error = yield* AllowanceStore.set(stale.limit, Money.Usd.make(200)).pipe(Effect.flip)
-      assert.instanceOf(error, AllowanceChangedError)
-      assert.strictEqual(Runtime.getErrorExitCode(error), 3)
-      assert.include(CliError.getUserMessage(error), "traits allowance status")
-      const current = yield* AllowanceStore.status
-      assert.strictEqual(current.limit, 50)
-    }).pipe(Effect.provide(TempAllowance.layer(Money.Usd.make(100)).pipe(Layer.provideMerge(NodeServices.layer))))
-  )
-
-  it.effect("retries only when a raised limit exceeds the recorded spend", () =>
-    Effect.gen(function* () {
-      yield* AllowanceStore.record({
-        requests: 1,
-        tokens: { input: TokenCount.make(150), output: TokenCount.make(0) },
-        cost: Money.Usd.make(150),
-        unpricedRequests: 0
-      })
-      const input = yield* Queue.unbounded<Terminal.UserInput, Cause.Done>()
-      for (const name of ["120", "enter", "-", "1", "enter"]) {
-        yield* Queue.offer(input, {
-          input: Option.some(name),
-          key: { name, ctrl: false, meta: false, shift: false }
-        })
-      }
-      yield* Queue.end(input)
-      const raise = AllowanceSetup.raise.pipe(
-        Effect.provideService(
-          Terminal.Terminal,
-          terminal(input, () => {})
-        ),
-        Effect.provideService(TerminalCapabilities.TerminalCapabilities, {
-          canPrompt: true,
-          canAnimate: false,
-          canColor: false
-        })
-      )
-      const insufficient = yield* raise
-      assert.isFalse(insufficient)
-      const saved = yield* AllowanceStore.status
-      assert.strictEqual(saved.limit, 120)
-      const funded = yield* raise
-      assert.isTrue(funded)
-      const unlimited = yield* AllowanceStore.status
-      assert.strictEqual(unlimited.limit, -1)
-    }).pipe(Effect.provide(TempAllowance.layer(Money.Usd.make(100)).pipe(Layer.provideMerge(NodeServices.layer))))
-  )
-
-  it.effect("still requires an allowance when prompting is disabled", () =>
-    Effect.gen(function* () {
-      const { lines, result } = yield* start({ args: ["check"], canPrompt: false, files: configured })
-      assert.strictEqual(result._tag, "Failure")
-      assert.isFalse(Exit.hasInterrupts(result))
-      assert.include(Array.join(lines, "\n"), "No decision model allowance is set for this checkout.")
     })
   )
 

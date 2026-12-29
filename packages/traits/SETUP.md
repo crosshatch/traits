@@ -54,7 +54,7 @@ When you are the one following this page:
    optional. For [preludes](docs/preludes.md) or `traits check --review`, set `agent`
    in `traits.json` to an installed preset such as `"claude"` or `"codex"`, or
    configure a custom command. The agent only reads: it never edits files. Agent
-   usage is billed separately from the decision model allowance.
+   usage is billed separately from the decision model.
 
 3. Give Traits the credentials of that provider.
 
@@ -181,18 +181,17 @@ the schema is unfamiliar, stop and ask the user, or
 
 ### Reset the assessment store
 
-1. Stop Traits CLI and MCP processes in all worktrees. Record the shared
-   allowance before resetting the main checkout. A reset clears local
-   assessments and dismissals, and in the main checkout it also clears the
-   allowance and usage history. Reassessment can incur model costs.
+1. Stop Traits CLI and MCP processes in all worktrees. A reset clears local
+   assessments and dismissals, and in the main checkout it also turns Traits
+   back on if it was off. Reassessment can incur model costs.
 2. With the user's approval, move the affected `traits.sqlite` and its SQLite
    sidecars (if present) to a backup directory outside the repository. Check the
    main checkout first, then each linked worktree. Keep `traits.journal`, the
    trait files and `traits.json` in place.
 3. If the GitHub Action restores decisions saved in the old format, change its
    `cache-key` input to a fresh value.
-4. Restart Traits in the main checkout first. It creates a fresh database. Set
-   the shared allowance again when asked, then restart linked worktrees.
+4. Restart Traits in the main checkout first. It creates a fresh database.
+   Then restart linked worktrees.
 
 ## The command
 
@@ -349,51 +348,38 @@ added to the project for that harness works there too.
 Restart the MCP server and check its startup instructions for errors or
 warnings. Traits checks configuration, credential presence, database access and
 required columns, Git ignore rules, trait files and agent capabilities. Setup
-checks use no allowance and cannot verify provider access or agent
+checks ask no model and cannot verify provider access or agent
 authentication. Restart after changing the server environment or repairing a
 broken database.
 
-CLI and MCP checks repeat these checks before asking for funding. Preludes
+CLI and MCP checks repeat these checks before asking the model. Preludes
 and `traits check --review` require a configured agent. An unavailable optional
 agent or unignored database files produce warnings. CLI setup errors exit with
 code 3.
 
 To check file selection without checking, run `npx traits list files` or
 `npx traits list traits`. Both use project configuration and Git discovery.
-Neither requires a database or provider credentials. Allowance commands open the
-database. Every command except `--help` and `--version` runs inside a Git
+Neither requires a database or provider credentials. Every command except `--help` and `--version` runs inside a Git
 checkout.
 
 ## Run a check
 
 Ask your agent to check the project against its traits. It calls the server's
-`check` tool. Cached checks need no allowance. If the checkout has no allowance
-yet, the first prelude or model request fails and tells the agent to ask how
-much the decision model may spend in USD in any seven days. The agent saves your
-answer with `setAllowance` for later sessions. If the week's allowance runs out,
-the check returns what it could decide and says the rest is incomplete. Give the
-agent a higher amount to continue.
+`check` tool. Cached checks cost nothing. Traits does not cap what the decision
+model spends, so set a spending limit with the model's provider.
 
-Answering `0`, or declining, turns Traits off: every tool but `setAllowance` is
-hidden across worktrees and server restarts. Traits remembers the choice in the
-main checkout's `traits.sqlite`. Usage is preserved.
+Asking the agent to turn Traits off has it call `disable`: every tool but
+`enable` is hidden across worktrees and server restarts. Traits remembers the
+choice in the main checkout's `traits.sqlite`.
 
-Ask your agent for trait checking to turn it back on. It asks for a weekly
-amount and calls `setAllowance`. You can also run
-`npx traits allowance set --usd 2.50` with your preferred limit.
+Ask your agent for trait checking to turn it back on. It calls `enable`.
 
-- **The agent has no `check` tool.** If `setAllowance` is listed, ask for trait
-  checking and give a weekly amount. Refresh the tool list or reconnect if your
+- **The agent has no `check` tool.** If `enable` is listed, ask for trait
+  checking. Refresh the tool list or reconnect if your
   client still shows the old list. If no Traits tools appear, check the
   harness's server logs.
 - **The agent reports that Traits cannot check files.** Check the reported
   configuration or credential error. Restart the server after changing `.env`.
-- **Traits refuses to spend under the limit.** The `openai` and `cloudflare`
-  providers report no prices, so a dollar limit cannot cap them. Ask the user
-  whether to continue without a limit, and if they agree run
-  `npx traits allowance set --usd -1`. Otherwise set `models.decision` to an
-  `openrouter` model. Never infer consent from an ordinary request for trait
-  checking.
 - **Forms fail or disappear.** Remove `"elicitation": "form"` from `traits.json`
   to have the agent ask about trait adoption directly, as it does by default.
   With `"form"`, the agent asks only when forms are unsupported, and an explicit

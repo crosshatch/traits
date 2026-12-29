@@ -65,7 +65,7 @@ applicability is zero. See
 ### Inspecting the last check
 
 `inspect` reads the latest successful check of the session again, without
-issuing new IDs or spending allowance. Filter it by file, by trait or both:
+issuing new IDs or asking the model. Filter it by file, by trait or both:
 
 ```json
 { "path": "src/example.ts", "trait": "traits/avoid-mutation.md" }
@@ -104,9 +104,9 @@ dismissals of segments that are no longer suspicions.
 
 ## Incomplete checks
 
-A check that could not finish is listed with its reason, such as an exhausted
-allowance or a failed prelude, and retried on the next run. Never edit code on
-the basis of an incomplete check. Through MCP, a `RateLimitError` may carry
+A check that could not finish is listed with its reason, such as a rate limit or
+a failed prelude, and retried on the next run. Never edit code on the basis of
+an incomplete check. Through MCP, a `RateLimitError` may carry
 `retryAfterSeconds`. See
 [incomplete checks](how-checks-work.md#incomplete-checks).
 

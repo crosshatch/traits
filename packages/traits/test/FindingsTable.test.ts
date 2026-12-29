@@ -90,11 +90,11 @@ describe("findings table", () => {
     assert.strictEqual(render([], display), "")
     const message = render(
       [
-        { status: "incomplete", row: { trait: "example", path: "a.ts" }, details: ["Allowance exhausted."] },
+        { status: "incomplete", row: { trait: "example", path: "a.ts" }, details: ["The model timed out."] },
         { status: "uncertain", row: { trait: "sample", path: "b.ts" } }
       ],
       display
     )
-    assert.include(message, "example\n      Allowance exhausted.\n")
+    assert.include(message, "example\n      The model timed out.\n")
   })
 })

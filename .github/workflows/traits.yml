@@ -3,19 +3,8 @@ name: Traits
 on:
   workflow_dispatch:
     inputs:
-      allowance:
-        description:
-          Decision model spending limit in USD per run, such as 2.50. In-flight requests may exceed the limit. Agent
-          costs are separate.
-        type: string
-        required: true
-      unpriced:
-        description: Missing price policy. Warn allows actual spending to exceed the limit.
-        type: choice
-        options: [block, warn]
-        default: block
       review:
-        description: Review deviations with the agent (additional cost outside the decision allowance)
+        description: Review deviations with the agent (additional cost)
         type: boolean
         default: false
 
@@ -57,6 +46,4 @@ jobs:
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         with:
-          allowance: ${{ inputs.allowance }}
           review: ${{ inputs.review }}
-          unpriced: ${{ inputs.unpriced }}

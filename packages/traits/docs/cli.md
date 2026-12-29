@@ -9,9 +9,9 @@ order: 1
 
 Run the CLI from anywhere in the repository with your package manager's runner,
 such as `npx traits check`. `traits <command> --help` describes any command.
-Settings that commands save, such as the allowance, live in the main working
-tree's `traits.sqlite`, so every worktree of the repository shares them.
-`traits --version` prints the installed version.
+Decisions that commands save live in the main working tree's `traits.sqlite`, so
+every worktree of the repository shares them. `traits --version` prints the
+installed version.
 
 No command edits code or trait files. The CLI checks, reports and records
 rulings. Fixing findings, sharpening traits and resolving tensions is the work
@@ -26,7 +26,6 @@ whether its assertion holds.
 
 ```sh
 traits check
-traits check --allowance 2.50
 traits check --review
 traits check packages/core "docs/*.md" --trait std.traits/reuse-branded-domain-types.md
 ```
@@ -38,15 +37,14 @@ leaves out or `exclude` removes stays unchecked, so passing a list of changed
 files is safe. Quote a glob to keep the shell from expanding it. Narrowed runs
 read and fill the same saved decisions as full ones.
 
-| Flag                   | Meaning                                                                                                                                                          |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--trait path`         | Check only against these trait files. Repeat it to select more. Fails when one matches no trait file.                                                            |
-| `--frozen`             | Fail before checking when an [acquired trait](sharing.md) awaits review or cannot be read, or a ruling on one no longer applies. Use it in CI.                   |
-| `--allowance usd`      | Save a weekly USD limit shared across worktrees, such as `2.50`. `0` blocks spending and `-1` removes the limit. Required on the first run unless it can prompt. |
-| `--dotenv file`        | The `.env` file to read the model's credentials from. A variable already set in the environment wins.                                                            |
-| `--review`             | Have the agent review suspicions for false positives and dismiss the ones it confirms. It edits no files.                                                        |
-| `--snapshot directory` | Save the decisions, without the allowance or spending, as a `traits.sqlite` in this directory when the run adds or changes any.                                  |
-| `--verbose`            | Show all assessed segments and scores.                                                                                                                           |
+| Flag                   | Meaning                                                                                                                                        |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--trait path`         | Check only against these trait files. Repeat it to select more. Fails when one matches no trait file.                                          |
+| `--frozen`             | Fail before checking when an [acquired trait](sharing.md) awaits review or cannot be read, or a ruling on one no longer applies. Use it in CI. |
+| `--dotenv file`        | The `.env` file to read the model's credentials from. A variable already set in the environment wins.                                          |
+| `--review`             | Have the agent review suspicions for false positives and dismiss the ones it confirms. It edits no files.                                      |
+| `--snapshot directory` | Save the decisions as a `traits.sqlite` in this directory when the run adds or changes any.                                                    |
+| `--verbose`            | Show all assessed segments and scores.                                                                                                         |
 
 `--snapshot` is how the [GitHub Action](github-action.md) carries decisions from
 one run to the next: it uploads the file a run leaves there. Decisions are saved
@@ -64,7 +62,7 @@ connected to the [Traits MCP server](mcp.md); see
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `0`       | No suspicions.                                                                                                                                                                                                              |
 | `1`       | A suspicion was found, or traits contradict each other and were not checked.                                                                                                                                                |
-| `2`       | Something could not be assessed, the allowance ran out, or the agent failed.                                                                                                                                                |
+| `2`       | Something could not be assessed, or the agent failed.                                                                                                                                                                       |
 | `3`       | The setup has to be fixed: invalid configuration or state, traits that fail the integrity check, unreviewed acquired traits with `--frozen`, or credentials, credits or a model the provider rejects. The message says how. |
 
 ## traits tensions
@@ -73,10 +71,10 @@ Finds traits that duplicate, contradict or overlap one another. Traits asks the
 decision model how each pair of traits relates and saves every answer, so a
 later run asks only about traits changed since. See [Tensions](tensions.md).
 
-| Flag                      | Meaning                                          |
-| ------------------------- | ------------------------------------------------ |
-| `--verbose`               | Show saved tension dismissals and their reasons. |
-| `--allowance`, `--dotenv` | As for `traits check`.                           |
+| Flag        | Meaning                                          |
+| ----------- | ------------------------------------------------ |
+| `--verbose` | Show saved tension dismissals and their reasons. |
+| `--dotenv`  | As for `traits check`.                           |
 
 Exits with `1` when tensions remain, `2` when some pairs could not be compared,
 and `3` when the setup has to be fixed. The command only reports: an agent
@@ -154,15 +152,6 @@ would not reuse: those of files no longer checked, of other decision models, of
 earlier versions of files and of criteria no trait holds now. `--dry-run` prints
 what would be deleted without deleting anything. See
 [saved decisions](local-database.md#pruning-saved-assessments).
-
-## traits allowance
-
-```sh
-traits allowance status                  # the weekly limit and the last seven days' use, as JSON
-traits allowance set --usd 5             # replace the weekly limit
-```
-
-See [the allowance](allowance.md).
 
 ## traits telemetry
 

@@ -45,8 +45,6 @@ export const checkPack = Effect.fn("Check.checkPack")(function* ({
     ),
     Stream.concat(rest(SegmentResult.invalid)),
     Stream.catchTags({
-      AllowanceError: (error) =>
-        error.reason._tag === "Exhausted" ? rest(SegmentResult.allowanceExhausted) : Stream.fail(error),
       ProviderError: (error) =>
         rejection.pipe(Ref.set(Option.some(error)), Effect.as(rest(SegmentResult.unavailable)), Stream.unwrap)
     }),
