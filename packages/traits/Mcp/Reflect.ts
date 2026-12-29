@@ -70,18 +70,6 @@ export const Reflect = Tool.make("reflect", {
 
 export const toolkit = Toolkit.make(Reflect)
 
-/**
- * The existing traits the feedback is about. Drafting is still worth doing when this cannot be worked out, so it gives
- * none without funding or when the model cannot be reached.
- */
-const related = (insight: string) =>
-  Evolution.relate(insight).pipe(
-    Effect.catchTags({
-      AllowanceError: () => Effect.succeed(Array.empty<Evolution.RelatedTrait>()),
-      ProviderError: () => Effect.succeed(Array.empty<Evolution.RelatedTrait>())
-    })
-  )
-
 export const layer = toolkit.toLayer({
   reflect: Effect.fn("Mcp.reflect")(function* (value) {
     const decision = yield* Evolution.screen(value)
@@ -93,7 +81,14 @@ export const layer = toolkit.toLayer({
     if (decision === "skip") {
       return { ...warnings, outcome: ReflectOutcome.cases.None.make({}) }
     }
-    const traits = yield* related(value.insight)
+    // Drafting is still worth doing when the related traits cannot be worked out, so none are given without funding
+    // or when the model cannot be reached.
+    const traits = yield* Evolution.relate(value.insight).pipe(
+      Effect.catchTags({
+        AllowanceError: () => Effect.succeed(Array.empty<Evolution.RelatedTrait>()),
+        ProviderError: () => Effect.succeed(Array.empty<Evolution.RelatedTrait>())
+      })
+    )
     const files = yield* Trait.discover
     const outcome = ReflectOutcome.cases.Draft.make({
       related: traits,

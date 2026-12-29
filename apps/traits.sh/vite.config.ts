@@ -3,8 +3,8 @@ import { plugin as htmlServer } from "effect/ui/html/HtmlServerVite"
 import { markdown } from "effect/ui/html/MarkdownVite"
 import { defineConfig } from "vite-plus"
 
+import { docsHighlight } from "./src/docs/DocsHighlightVite.ts"
 import { docsText } from "./src/docs/DocsTextVite.ts"
-import { docsHighlight } from "./src/docs/HighlightVite.ts"
 import { DocFrontmatter, DocIslands } from "./src/docs/Vocabulary.ts"
 
 const origin = "https://traits.sh"

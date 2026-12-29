@@ -8,8 +8,6 @@ export interface Doc extends DocFrontmatter {
   readonly document: Markdown.Document
 }
 
-const slugOf = (path: string) => pipe(path, String.split("/"), Array.lastNonEmpty, String.slice(0, -".md".length))
-
 // The page's title is its frontmatter's, so its own first `#` heading goes.
 const withoutTitle = (document: Markdown.Document): Markdown.Document => {
   const [first, ...rest] = document.blocks
@@ -37,7 +35,7 @@ export const docs: ReadonlyArray<Doc> = Array.sort(
           S.decodeUnknownOption(DocFrontmatter),
           Option.map((frontmatter) => ({
             ...frontmatter,
-            slug: slugOf(path),
+            slug: pipe(path, String.split("/"), Array.lastNonEmpty, String.slice(0, -".md".length)),
             document: pipe(module.default, Markdown.decodeDocument, withoutTitle)
           }))
         )

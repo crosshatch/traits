@@ -17,7 +17,14 @@ import * as Journal from "./Journal.ts"
 /** A change to trait files: the files to replace, the definitions to save in their place, and the reason. */
 export type EvolveInput = typeof EvolveInput.Type
 export const EvolveInput = atLeastOne(
-  { before: S.NonEmptyArray(WorkspacePath), after: S.NonEmptyArray(TraitReplacement) },
+  {
+    before: S.NonEmptyArray(WorkspacePath).annotateKey({
+      description: "The workspace-relative paths of the trait files this change replaces or removes."
+    }),
+    after: S.NonEmptyArray(TraitReplacement).annotateKey({
+      description: "The complete definitions to save, in place of the files in before or as new traits."
+    })
+  },
   {
     reason: Reason.annotateKey({
       description: "Why these traits are changing, including the intent of any split, merge or removal."

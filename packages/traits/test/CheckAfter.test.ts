@@ -110,7 +110,7 @@ const report = pipe(
         path: "file.ts",
         trait: "traits/different-filename.md",
         threshold: Threshold.standard,
-        scores: TestScores.applicable(0.1),
+        scores: TestScores.make(1, 0.1),
         verdict: { _tag: "Suspicion", metadata: { id: 1, dismissible: true } }
       }
     ],
@@ -212,7 +212,7 @@ describe("check --review", () => {
   it.effect("binds dismissals to original findings", () =>
     Effect.gen(function* () {
       const suspicion = { trait: "traits/different-filename.md", threshold: Threshold.standard }
-      const scores = TestScores.applicable(0.1)
+      const scores = TestScores.make(1, 0.1)
       const location = { start: { line: 2, column: 1 }, end: { line: 3, column: 1 } }
       const { guidance } = yield* report
       const source = yield* pipe(

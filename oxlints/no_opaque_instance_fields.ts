@@ -10,9 +10,6 @@ const isOpaqueClass = (node: ESTree.Class, names: EffectModuleNames): boolean =>
   )
 }
 
-const memberName = (member: ESTree.MethodDefinition | ESTree.PropertyDefinition): string =>
-  member.key.type === "Identifier" || member.key.type === "PrivateIdentifier" ? member.key.name : "member"
-
 /** Keep Schema.Opaque classes pure wrappers without instance members. */
 export const noOpaqueInstanceFields = defineRule({
   meta: {
@@ -33,7 +30,14 @@ export const noOpaqueInstanceFields = defineRule({
       }
       for (const member of node.body.body) {
         if ((member.type === "MethodDefinition" || member.type === "PropertyDefinition") && !member.static) {
-          context.report({ node: member, messageId: "instanceMember", data: { name: memberName(member) } })
+          context.report({
+            node: member,
+            messageId: "instanceMember",
+            data: {
+              name:
+                member.key.type === "Identifier" || member.key.type === "PrivateIdentifier" ? member.key.name : "member"
+            }
+          })
         }
       }
     }

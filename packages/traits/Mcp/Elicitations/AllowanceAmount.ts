@@ -45,5 +45,5 @@ export const request = Effect.fn("AllowanceAmount.request")(
     }
     return { action: "accept" as const, value: custom.content.custom, unpriced }
   },
-  Effect.catchTags({ ElicitationDeclined: (cause) => cause.pipe(promptFailed, Effect.fail) })
+  Effect.catchTags({ ElicitationDeclined: promptFailed })
 )

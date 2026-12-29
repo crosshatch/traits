@@ -44,7 +44,7 @@ export const fromPattern = (input: Input, pattern: RegExp) => fromLines(input, (
 
 /** Joins consecutive segments that do not overlap for as long as they fit the token budget together. */
 export const pack = Effect.fnUntraced(function* (segments: SegmentStream) {
-  const policy = yield* SegmentationPolicy
+  const { maxTokens } = yield* SegmentationPolicy
   const counter = yield* TokenCounter
   return segments.pipe(
     Stream.mapAccum(
@@ -56,8 +56,7 @@ export const pack = Effect.fnUntraced(function* (segments: SegmentStream) {
         const { input } = next
         const { start, end } = Segment.range(packed.value)
         const following = Segment.range(next)
-        return end === following.start &&
-          counter.fits(String.slice(input.content, start, following.end), policy.maxTokens)
+        return end === following.start && counter.fits(String.slice(input.content, start, following.end), maxTokens)
           ? [Option.some(Segment.fromInput(input, { start, end: following.end })), []]
           : [Option.some(next), [packed.value]]
       },

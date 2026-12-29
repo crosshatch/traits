@@ -1,7 +1,4 @@
-/* oxlint-disable effecttsgo/async-function -- Vite calls these plugin hooks as async functions. */
-// oxlint-disable-next-line effecttsgo/node-builtin-import -- Vite plugins run outside Effect.
 import { readdir, readFile } from "node:fs/promises"
-// oxlint-disable-next-line effecttsgo/node-builtin-import -- Vite plugins run outside Effect.
 import path from "node:path"
 
 import { Array, Option, Order, pipe, Predicate, Record, String } from "effect"
@@ -35,18 +32,6 @@ const fields = (block: string) =>
     )
   )
 
-// Island directives read as plain Markdown: a tab's label becomes a bold
-// line, a callout's title a bold lead, and the rest of the fences go. The
-// specimen only illustrates, so it is dropped.
-const plainMarkdown = (text: string) =>
-  pipe(
-    text,
-    String.replace(/^:{3,}Tab\{label="(?<label>[^"]*)"\}\n/gmu, "**$<label>**\n"),
-    String.replace(/^:{3,}Callout\{[^}]*?title="(?<title>[^"]*)"[^}]*\}\n/gmu, "**$<title>.** "),
-    String.replace(/^:{2,}\w*(?:\{[^}]*\})?\n/gmu, ""),
-    String.replace(/\n{3,}/gu, "\n\n")
-  )
-
 const readingOrder = Order.combine(
   Order.mapInput(Order.Number, (page: Page) => page.rank[0]),
   Order.mapInput(Order.Number, (page: Page) => page.rank[1])
@@ -68,7 +53,16 @@ const readPages = async (directory: string): Promise<ReadonlyArray<Page>> => {
         title: meta.title ?? name,
         description: meta.description ?? "",
         rank: [(sections as ReadonlyArray<string | undefined>).indexOf(meta.section), Number(meta.order)] as const,
-        text: plainMarkdown(String.slice(source, match[0].length))
+        // Island directives read as plain Markdown: a tab's label becomes a bold
+        // line, a callout's title a bold lead, and the rest of the fences go. The
+        // specimen only illustrates, so it is dropped.
+        text: pipe(
+          String.slice(source, match[0].length),
+          String.replace(/^:{3,}Tab\{label="(?<label>[^"]*)"\}\n/gmu, "**$<label>**\n"),
+          String.replace(/^:{3,}Callout\{[^}]*?title="(?<title>[^"]*)"[^}]*\}\n/gmu, "**$<title>.** "),
+          String.replace(/^:{2,}\w*(?:\{[^}]*\})?\n/gmu, ""),
+          String.replace(/\n{3,}/gu, "\n\n")
+        )
       }
     })
   )

@@ -1379,7 +1379,7 @@ describe("segment results", () => {
         [1e-18, 0, 1, 1e-18, 1],
         [0.2, 0.3, 0.4999999, 0.5 / 0.9999999, 0.4]
       ] as const) {
-        const result = yield* Check.segmentResultFromOutcome(
+        const result = yield* Check.SegmentResult.fromOutcome(
           { input },
           Result.succeed({
             _tag: "Classify",
@@ -1411,7 +1411,7 @@ describe("segment results", () => {
         readonly violating: number
         readonly inapplicable: number
       }) =>
-        Check.segmentResultFromOutcome(
+        Check.SegmentResult.fromOutcome(
           { input },
           Result.succeed({
             _tag: "Classify",
@@ -1462,7 +1462,7 @@ describe("segment results", () => {
       const inapplicable = yield* read({ conforming: 0, violating: 0, inapplicable: 1 })
       const malformed = yield* Effect.flip(read({ conforming: Number.NaN, violating: 0.5, inapplicable: 0 }))
       assert.instanceOf(malformed, S.SchemaError)
-      const unreadable = yield* Check.segmentResultFromOutcome(
+      const unreadable = yield* Check.SegmentResult.fromOutcome(
         { input },
         Result.fail({ _tag: "Unanswered", reason: "Missing", description: "Missing decision." })
       )

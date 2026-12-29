@@ -4,9 +4,9 @@ import { isSuspicious } from "../Assessment/index.ts"
 import type { WorkspacePath } from "../schema/index.ts"
 import type { Segment } from "../Segmentation/Segment.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
+import * as SegmentResult from "./CheckResult/SegmentResult.ts"
 import * as ConformanceDecision from "./Conformance/ConformanceDecision.ts"
 import type * as Conformance from "./Conformance/decideConformance.ts"
-import { segmentResultFromOutcome } from "./Conformance/segmentResultFromOutcome.ts"
 
 export interface Check {
   readonly segment: Segment
@@ -53,7 +53,7 @@ export const trackPack =
             if (check === undefined) {
               continue
             }
-            const result = yield* segmentResultFromOutcome(check.segment, outcome)
+            const result = yield* SegmentResult.fromOutcome(check.segment, outcome)
             if (Result.isSuccess(result) && isSuspicion(result.success)) {
               suspicions.push(check)
             }

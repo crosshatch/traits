@@ -27,7 +27,9 @@ export const dependencies = [
 /** What evolve is called with to save one change. */
 export type EvolveParameters = typeof EvolveParameters.Type
 export const EvolveParameters = S.Struct({
-  evolution: Evolution.EvolveInput,
+  evolution: Evolution.EvolveInput.annotateKey({
+    description: "The approved change to save, exactly as proposeTraits returned it in the chosen adoption."
+  }),
   expected: S.NonEmptyArray(FilePin.FilePin)
     .annotateKey({
       description: "The original file versions returned by proposeTraits, in the same order as before."

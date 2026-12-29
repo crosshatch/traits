@@ -241,7 +241,7 @@ describe("reporting", () => {
         path: "file.ts",
         trait: "example",
         threshold: Threshold.standard,
-        scores: TestScores.applicable(0.1),
+        scores: TestScores.make(1, 0.1),
         verdict: { _tag: "Suspicion", metadata: { id: 1, dismissible: true } }
       } as const
       const before = yield* make({ findings: [suspicion], incomplete: [], guidance: {} })

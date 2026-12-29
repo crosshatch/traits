@@ -14,10 +14,6 @@ const testNamePatterns = Array.map(
   (pattern) => new RegExp(pattern, "u")
 )
 
-function exportedName(node: ESTree.ModuleExportName): string {
-  return node.type === "Literal" ? node.value : node.name
-}
-
 /** The names a local export declaration binds. */
 function declaredNames(declaration: ESTree.Declaration): readonly ESTree.BindingIdentifier[] {
   if (declaration.type === "VariableDeclaration") {
@@ -99,7 +95,10 @@ export const noTestCodeInProduction = defineRule({
           }
         }
         for (const specifier of node.specifiers) {
-          reportName(specifier, exportedName(specifier.exported))
+          reportName(
+            specifier,
+            specifier.exported.type === "Literal" ? specifier.exported.value : specifier.exported.name
+          )
         }
       },
       PropertyDefinition(node) {

@@ -40,6 +40,10 @@ export default defineConfig({
     ],
     options: { typeAware: true, typeCheck: true },
     overrides: [
+      {
+        files: ["apps/traits.sh/src/docs/*Vite.ts"],
+        rules: { "effecttsgo/async-function": "off", "effecttsgo/node-builtin-import": "off" }
+      },
       { files: ["oxlints/**"], rules: { "effecttsgo/node-builtin-import": "off" } },
       {
         files: ["**/test/**", "**/*.test.ts"],

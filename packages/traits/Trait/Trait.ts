@@ -123,7 +123,7 @@ export const resolve = Effect.fn("Trait.resolve")(function* (input: Input.Input)
 
 /** Reads and parses one trait file, named by its workspace-relative path. */
 export const read = Effect.fn("Trait.read")(
-  function* (file: string) {
+  function* (file: WorkspacePath) {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const { root } = yield* GitRoot

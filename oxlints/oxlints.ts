@@ -2,6 +2,7 @@ import { definePlugin } from "vite-plus/lint/plugins"
 
 import { noAssertionlessTest } from "./no_assertionless_test.ts"
 import { noBlanketCatchDefault } from "./no_blanket_catch_default.ts"
+import { noBoundJsonStringTranscoder } from "./no_bound_json_string_transcoder.ts"
 import { noCauseInHttpResponse } from "./no_cause_in_http_response.ts"
 import { noChainedTypeAssertions } from "./no_chained_type_assertions.ts"
 import { noConstructorAroundPipe } from "./no_constructor_around_pipe.ts"
@@ -94,6 +95,7 @@ export default definePlugin({
   rules: {
     "no-assertionless-test": noAssertionlessTest,
     "no-blanket-catch-default": noBlanketCatchDefault,
+    "no-bound-json-string-transcoder": noBoundJsonStringTranscoder,
     "no-cause-in-http-response": noCauseInHttpResponse,
     "no-chained-type-assertions": noChainedTypeAssertions,
     "no-constructor-around-pipe": noConstructorAroundPipe,

@@ -4,7 +4,6 @@ import type { ProviderError } from "../Provider/index.ts"
 import { CheckProgress } from "./CheckProgress.ts"
 import * as SegmentResult from "./CheckResult/SegmentResult.ts"
 import * as Conformance from "./Conformance/decideConformance.ts"
-import { segmentResultFromOutcome } from "./Conformance/segmentResultFromOutcome.ts"
 
 /** Emits every check exactly once, as requests return, then the checks a stopped pack left outstanding. */
 export const checkPack = Effect.fn("Check.checkPack")(function* ({
@@ -36,7 +35,8 @@ export const checkPack = Effect.fn("Check.checkPack")(function* ({
         answered,
         Effect.fnUntraced(function* ({ segment, trait, outcome }) {
           const source = pack.segments[segment]
-          const result = source === undefined ? SegmentResult.invalid : yield* segmentResultFromOutcome(source, outcome)
+          const result =
+            source === undefined ? SegmentResult.invalid : yield* SegmentResult.fromOutcome(source, outcome)
           outstanding[segment]?.delete(trait)
           return { segment, trait, result }
         }),

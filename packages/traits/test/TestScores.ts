@@ -7,5 +7,3 @@ export const make = (applicability: number, conformance = 0) =>
     violating: applicability * (1 - conformance),
     "not-applicable": 1 - applicability
   })
-
-export const applicable = (conformance: number) => ({ ...make(1, conformance), conformance })

@@ -1,7 +1,6 @@
 export * from "./CheckProgress.ts"
 export * from "./CheckSelection.ts"
 export * from "./Conformance/decideConformance.ts"
-export * from "./Conformance/segmentResultFromOutcome.ts"
 export * from "./check.ts"
 export * from "./baseline.ts"
 export * from "./CheckResult/CheckResult.ts"
