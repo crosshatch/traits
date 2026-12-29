@@ -2,7 +2,7 @@
   "$schema": "./packages/traits/traits.schema.json",
   "agent": "claude",
   "elicitation": "client",
-  "exclude": ["packages/traits/CHANGELOG.md", "prev/**"],
+  "exclude": ["packages/traits/CHANGELOG.md"],
   "disable": ["packages/traits/*.md"],
   "models": {
     "decision": "openrouter/google/gemini-decision-2",
