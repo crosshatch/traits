@@ -1523,9 +1523,16 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const { description } = Option.getOrThrow(Array.findFirst(tools, (tool) => tool.name === "reflect"))
       assert.isDefined(description)
       for (const guidance of [working, description]) {
-        assert.include(guidance, "Before answering or doing other work, screen each message once.")
+        assert.include(
+          guidance,
+          "Screen each message once, before answering. When the message needs other tools, call reflect together"
+        )
         assert.include(guidance, "Do not wait for implementation approval or combine messages")
-        assert.include(guidance, "Skip replies that only accept or decline a pending trait proposal")
+        assert.include(
+          guidance,
+          "Skip only replies that accept or decline a pending trait proposal and messages that just say to proceed"
+        )
+        assert.include(guidance, "Do not mention the call to the user unless it returns a draft, a warning or an error")
       }
       let lookups = 0
       const registry = Registry.layer(() => {

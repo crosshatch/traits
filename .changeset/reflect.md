@@ -5,7 +5,9 @@
 Traits are adopted through three MCP tools. `reflect` screens a summary of each
 message for a lasting preference, compares it with every existing trait and
 returns the ones it may repeat, contradict or refine, with instructions for the
-calling agent to draft the change from the conversation.
+calling agent to draft the change from the conversation. The agent calls it
+alongside the first step of its work and mentions it only when there is a trait
+to propose or something needs your attention.
 
 `proposeTraits` takes one to four drafted changes. A new trait has only `after`,
 with a `directory`. A change to existing traits lists the trait files it

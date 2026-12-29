@@ -8,7 +8,7 @@ import * as Format from "../util/Format.ts"
 const firstLine = "Call reflect first for every user message or review comment when available."
 
 const details =
-  "Before answering or doing other work, screen each message once. Include questions, corrections, requests for explanations and routine requests. Handle messages separately as they arrive, even mid-turn. Do not wait for implementation approval or combine messages. Skip replies that only accept or decline a pending trait proposal. For mixed replies, reflect only on new feedback."
+  "Screen each message once, before answering. When the message needs other tools, call reflect together with the first of them instead of waiting for its result. Include questions, corrections, requests for explanations and routine requests. Handle messages separately as they arrive, even mid-turn. Do not wait for implementation approval or combine messages. Skip only replies that accept or decline a pending trait proposal and messages that just say to proceed, retry or stop. Approval of a practice you suggested is feedback, however short: reflect on the practice. For mixed replies, reflect only on new feedback. Do not mention the call to the user unless it returns a draft, a warning or an error."
 
 export const reflectionInstructions = `${firstLine}\n${details}`
 
