@@ -91,6 +91,7 @@
       "params-object-for-three-or-more-parameters": "y:74243df59e74fff5817c94a0ef8eb2854780f52ef0c585777f136655f0612120",
       "pipe-curried-data-last-calls": "y:505a2460ce9be1398f88a6b04d185e5d94a3c1d0ed8b6d137b328cf880f3a49f",
       "pipe-over-nested-transformations": "y:4e85238088be8e6bdea1bfefafef3e53bd4052605624ee690f08b75437e3844c",
+      "prefer-existing-effect-abstractions": "y:e08cb122239f18d1ab522fb4353abbcd5ce0cb1262f0bd5dca55fefec4cb5bdd",
       "preserve-original-errors-until-public-mapping": "y:22aeaebba39c3544a36bc811aadb9ab002f32553a960ff04c8ffb33914223800",
       "preserve-property-names-in-local-destructuring": "y:470969f0c68b8b71940254af6a521771f2989db457ebcdab4d7dd56f6d13e48b",
       "propagate-public-renames-internally": "y:228e70a953b301eb1cf5d140c8982421fa0f9efba9a73d19c417f1fb798407e5",
