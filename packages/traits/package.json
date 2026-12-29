@@ -17,20 +17,17 @@
     "dist/**/*.d.ts.map",
     "dist/**/*.js",
     "dist/**/*.js.map",
-    "dist/bin/licenses.md",
     "dist/package.json",
     "docs/**/*.md",
     "traits.schema.json",
     "!/test/**",
     "!dist/**/test/**",
-    "!dist/test/**",
-    "!dist/vite.config.*",
-    "!vite.config.ts"
+    "!dist/test/**"
   ],
   "type": "module",
   "publishConfig": {
     "bin": {
-      "traits": "./dist/bin/traits.js"
+      "traits": "./dist/Cli/main.js"
     },
     "access": "public"
   },
