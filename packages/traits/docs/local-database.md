@@ -103,9 +103,11 @@ needs to move between machines is hydrated into it, as CI decisions are. A new
 integration takes part by opening the file, and inherits the saved decisions,
 the settings and the locks without any work of its own.
 
-Traits does not guess at a database it does not recognize. One whose tables
-differ from what the installed release expects stops every command with the
-difference and how to resolve it. See [troubleshooting](troubleshooting.md).
+A new release brings the database of an earlier one to its own tables when it
+opens it, and first copies the file to `traits.sqlite-before-<migration>` beside
+it. Traits does not guess at a database it does not recognize. One whose tables
+no release up to the installed one has had stops every command with both schemas
+and how to resolve it. See [troubleshooting](troubleshooting.md).
 
 ## Where it lives
 

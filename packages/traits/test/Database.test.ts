@@ -2,11 +2,15 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { assert, layer } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
+import * as Predicate from "effect/Predicate"
+import * as S from "effect/Schema"
 import * as String from "effect/String"
 
 import * as Database from "../Database/index.ts"
@@ -90,10 +94,6 @@ layer(NodeServices.layer)("Database", (it) => {
         return assert.fail("Expected schema drift")
       }
       assert.strictEqual(error.reason.path, file)
-      assert.deepEqual(error.reason.plan, {
-        _tag: "Statements",
-        statements: ["ALTER TABLE `segments` ADD `dismissed` text;"]
-      })
       assert.include(
         Option.getOrThrow(Array.findFirst(error.reason.expected, String.startsWith("CREATE TABLE `segments`"))),
         "`dismissed` text"
@@ -103,29 +103,8 @@ layer(NodeServices.layer)("Database", (it) => {
         "dismissed"
       )
       assert.include(error.message, file)
-      assert.include(error.message, "ALTER TABLE `segments` ADD `dismissed` text;")
       const after = yield* fs.readFile(file)
       assert.deepEqual(after, before)
-    })
-  )
-
-  it.effect("reports both schemas when a renamed column leaves no statements to suggest", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem
-      const directory = yield* fs.makeTempDirectoryScoped()
-      yield* Database.Database.use((db) =>
-        db.$client.unsafe("ALTER TABLE segments RENAME COLUMN dismissed TO reason")
-      ).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
-      const error = yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(Effect.scoped, Effect.flip)
-      if (error.reason._tag !== "SchemaDrift") {
-        return assert.fail("Expected schema drift")
-      }
-      assert.strictEqual(error.reason.plan._tag, "Underivable")
-      assert.include(
-        Option.getOrThrow(Array.findFirst(error.reason.actual, String.startsWith("CREATE TABLE `segments`"))),
-        "reason"
-      )
-      assert.include(error.message, "renamed")
     })
   )
 
@@ -137,14 +116,155 @@ layer(NodeServices.layer)("Database", (it) => {
         Effect.provide(TestDatabase.layerFromDirectory(directory))
       )
       const error = yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(Effect.scoped, Effect.flip)
-      if (error.reason._tag !== "SchemaDrift") {
-        return assert.fail("Expected schema drift")
+      assert.strictEqual(error.reason._tag, "SchemaDrift")
+    })
+  )
+
+  it.effect("accepts the current schema however the tables came to it", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const directory = yield* fs.makeTempDirectoryScoped()
+      yield* Database.Database.use((db) =>
+        Effect.andThen(
+          db.$client.unsafe("ALTER TABLE comparisons DROP COLUMN dismissed"),
+          db.$client.unsafe("ALTER TABLE comparisons ADD COLUMN dismissed TEXT")
+        )
+      ).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
+      const reopened = yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(Effect.scoped, Effect.exit)
+      assert.isTrue(Exit.isSuccess(reopened))
+    })
+  )
+
+  it.effect("applies later migrations to a store with data, keeping its rows and a copy from before", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const directory = yield* fs.makeTempDirectoryScoped()
+      const row = {
+        path: "a.ts",
+        model: "openai/m",
+        fileDigest: "f",
+        criteriaDigest: "t",
+        assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] }
       }
-      if (error.reason.plan._tag !== "Statements") {
-        return assert.fail("Expected statements")
-      }
-      assert.lengthOf(error.reason.plan.statements, 1)
-      assert.include(error.reason.plan.statements[0], "CREATE INDEX `segments_by_location`")
+      yield* TestDatabase.seed([row]).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
+      const migrations = yield* Database.Migrations
+      const later = [
+        ...migrations,
+        // Rebuilds a table that others refer to, as SQLite needs for most changes to a column.
+        {
+          name: "2_rebuild",
+          statements: [
+            "CREATE TABLE new_models (id integer PRIMARY KEY AUTOINCREMENT, provider text NOT NULL, model text NOT NULL, note text, UNIQUE(provider, model))",
+            "INSERT INTO new_models (id, provider, model) SELECT id, provider, model FROM models",
+            "DROP TABLE models",
+            "ALTER TABLE new_models RENAME TO models"
+          ]
+        },
+        { name: "3_index", statements: ["CREATE INDEX models_by_note ON models (note)"] }
+      ]
+      const opened = TestDatabase.assessments.pipe(
+        Effect.provide(TestDatabase.layerFromDirectory(directory)),
+        Effect.provideService(Database.Migrations, later)
+      )
+      const migrated = yield* opened
+      assert.deepEqual(migrated, [row])
+      const reopened = yield* opened
+      assert.deepEqual(reopened, [row])
+      const files = yield* fs.readDirectory(directory)
+      assert.sameMembers(files, [Database.filename, `${Database.filename}-before-2_rebuild`])
+      const kept = yield* fs.makeTempDirectoryScoped()
+      yield* fs.copyFile(
+        path.join(directory, `${Database.filename}-before-2_rebuild`),
+        path.join(kept, Database.filename)
+      )
+      const before = yield* TestDatabase.assessments.pipe(Effect.provide(TestDatabase.layerFromDirectory(kept)))
+      assert.deepEqual(before, [row])
+      const older = yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(Effect.scoped, Effect.flip)
+      assert.strictEqual(older.reason._tag, "SchemaDrift")
+      assert.include(older.message, "update Traits")
+    })
+  )
+
+  it.effect("leaves a store as it was when a migration fails", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const directory = yield* fs.makeTempDirectoryScoped()
+      yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(Effect.scoped)
+      const file = path.join(directory, Database.filename)
+      yield* Database.Database.use((db) =>
+        db.insert(T.models).values([
+          { provider: "openai", model: "a" },
+          { provider: "openai", model: "b" }
+        ])
+      ).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
+      const before = yield* fs.readFile(file)
+      const migrations = yield* Database.Migrations
+      const error = yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(
+        Effect.scoped,
+        Effect.provideService(Database.Migrations, [
+          ...migrations,
+          {
+            name: "2_unique",
+            statements: ["ALTER TABLE models ADD COLUMN note text", "CREATE UNIQUE INDEX one ON models (provider)"]
+          }
+        ]),
+        Effect.flip
+      )
+      assert.strictEqual(error.reason._tag, "Migration")
+      const after = yield* fs.readFile(file)
+      assert.deepEqual(after, before)
+    })
+  )
+
+  it.effect("changes the schema in every migration, which is how a store shows the ones it has had", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const migrations = yield* Database.Migrations
+      const open = (directory: string, count: number) =>
+        Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(
+          Effect.scoped,
+          Effect.provideService(Database.Migrations, Array.take(migrations, count))
+        )
+      yield* Effect.forEach(
+        Array.range(1, migrations.length),
+        Effect.fnUntraced(function* (count) {
+          const directory = yield* fs.makeTempDirectoryScoped()
+          yield* open(directory, count)
+          const error = yield* open(directory, count - 1).pipe(Effect.flip)
+          assert.strictEqual(error.reason._tag, "SchemaDrift")
+        }),
+        { concurrency: 1, discard: true }
+      )
+    })
+  )
+
+  it.effect("has a migration for every change to the tables", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const directory = yield* path.fromFileUrl(new URL("../Database/migrations", import.meta.url))
+      const names = yield* fs.readDirectory(directory).pipe(Effect.map(Array.sort(Order.String)))
+      const migrations = yield* Database.Migrations
+      assert.deepEqual(
+        Array.map(migrations, (migration) => migration.name),
+        names,
+        "Run `pnpm tasks codegen`"
+      )
+      const { generateDrizzleJson, generateMigration } = yield* Effect.promise(
+        () => import("drizzle-kit/payload/sqlite")
+      )
+      const current = yield* Effect.promise(() => generateDrizzleJson(T))
+      const latest = yield* fs
+        .readFileString(path.join(directory, Option.getOrThrow(Array.last(names)), "snapshot.json"))
+        .pipe(
+          Effect.flatMap(
+            S.decodeEffect(S.fromJsonString(S.declare((input): input is typeof current => Predicate.isObject(input))))
+          )
+        )
+      const statements = yield* Effect.promise(() => generateMigration(latest, current))
+      assert.deepEqual(statements, [], "Run `pnpm exec drizzle-kit generate` in packages/traits")
     })
   )
 

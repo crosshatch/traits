@@ -153,21 +153,24 @@ first four steps are done.
 
 ### Check the local databases
 
-A project coming from an earlier release has no database to migrate: the new one
-is created when the server restarts. This section is for a `traits.sqlite` that
+A project coming from 0.6 or earlier has no database to migrate: the new one is
+created when the server restarts. This section is for a `traits.sqlite` that
 Traits refuses or cannot open.
 
 Stop Traits CLI and MCP processes in all worktrees. Check the main checkout
 first, then each linked worktree. Skip missing or empty `traits.sqlite` files.
 
-When Traits refuses a store whose schema differs from the current one, its error
-names the file and shows the current schema, the schema of the file and the
-statements that would reconcile them. Save a verified SQLite `.backup` outside
-the repository, then follow the error: run `PRAGMA foreign_keys = OFF` before
-opening a transaction, make the changes in one transaction, and before
-committing check `PRAGMA integrity_check` and `PRAGMA foreign_key_check`. Keep
-the rows of `models`, `assessments` and `segments`, which hold past checks. If
-the schema is unfamiliar, stop and ask the user, or
+Traits brings the store of an earlier release to the current schema when it
+opens it, and first copies the file to `traits.sqlite-before-<migration>` beside
+it. It refuses a store whose schema no release up to its own has had. The error
+names the file and shows the current schema and the schema of the file. If a
+later release of Traits wrote the store, update Traits and leave the file as it
+is. Otherwise save a verified SQLite `.backup` outside the repository, then
+follow the error: run `PRAGMA foreign_keys = OFF` before opening a transaction,
+make the changes in one transaction, and before committing check
+`PRAGMA integrity_check` and `PRAGMA foreign_key_check`. Keep the rows of
+`models`, `assessments` and `segments`, which hold past checks. If the schema is
+unfamiliar, stop and ask the user, or
 [reset the assessment store](#reset-the-assessment-store).
 
 ### Reset the assessment store
