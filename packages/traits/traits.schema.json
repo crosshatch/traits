@@ -195,7 +195,7 @@
       "type": "array",
       "allOf": [
         {
-          "description": "Project-relative globs for files that are checked even when they hold more than 256 KiB, the size past which a file is otherwise left unchecked and reported. Add a file only when checking all of it is worth the cost. Use exclude for those that are not, such as lockfiles and generated files."
+          "description": "Project-relative globs for files that are checked even when they hold more than 128 KiB, the size past which a file is otherwise left unchecked and reported. Add a file only when checking all of it is worth the cost. Use exclude for those that are not, such as lockfiles and generated files."
         }
       ],
       "items": {

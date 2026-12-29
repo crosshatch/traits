@@ -32,7 +32,7 @@ validation and completion in your editor.
 | `format`          | none           | The formatter for the files Traits writes. See [formatting](#formatting).                                                                                                                       |
 | `include`         | all Git files  | Globs that narrow which files are checked, such as `packages/core/**`. Trait discovery ignores it.                                                                                              |
 | `exclude`         | `[]`           | Globs for files and directories that are never checked. They win over `include` and say nothing about which traits apply.                                                                       |
-| `oversized`       | `[]`           | Globs for files that are checked even when they hold more than 256 KiB. See [oversized files](filters-and-placement.md#oversized-files).                                                        |
+| `oversized`       | `[]`           | Globs for files that are checked even when they hold more than 128 KiB. See [oversized files](filters-and-placement.md#oversized-files).                                                        |
 | `disable`         | `[]`           | Globs for trait files, and directories of them, that are not applied. They win over the rulings in `traits-lock.json`. See [turning a trait off](filters-and-placement.md#turning-a-trait-off). |
 
 By default Traits checks the files Git tracks or would track, outside

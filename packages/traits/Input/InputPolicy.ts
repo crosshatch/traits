@@ -4,5 +4,5 @@ import { Context } from "effect"
 export class InputPolicy extends Context.Reference<{
   readonly maxBytes: number
 }>("traits/Input/InputPolicy", {
-  defaultValue: () => ({ maxBytes: 256 * 1024 })
+  defaultValue: () => ({ maxBytes: 128 * 1024 })
 }) {}

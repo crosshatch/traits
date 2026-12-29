@@ -6,7 +6,7 @@
     "command": "node_modules/.bin/vp",
     "args": ["fmt", "--stdin-filepath", "{path}"]
   },
-  "exclude": ["packages/traits/CHANGELOG.md"],
+  "exclude": ["packages/traits/CHANGELOG.md", "**/*.{png,jpg,jpeg,gif,webp,avif,ico,svg}", "pnpm-lock.yaml"],
   "disable": ["packages/traits/*.md"],
   "models": {
     "decision": "openrouter/google/gemini-decision-2",
