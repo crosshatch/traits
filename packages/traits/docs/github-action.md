@@ -162,6 +162,11 @@ run in CI and a check on a laptop read decisions in the same form.
 To reuse the newest snapshot on your own machine, run `traits pull`. See
 [Pulling decisions from the GitHub Action](local-database.md#pulling-decisions-from-the-github-action).
 
+Nothing travels the other way. Only runs of the action add to the snapshot, so
+it holds decisions made in CI and none made on a developer's machine, which the
+repository has no way to verify. See
+[why local decisions are not shared](local-database.md#why-local-decisions-are-not-shared).
+
 ## The reviewer
 
 The decision model flags more than it should, so a check can report suspicions

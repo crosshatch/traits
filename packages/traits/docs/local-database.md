@@ -65,7 +65,8 @@ for the rest.
 decisions between machines is copying rows from one database into another.
 Nothing is translated, and nothing already saved is replaced. That is all
 `traits pull` and the action's snapshots do, and it is why a decision made in CI
-is reused on a laptop.
+is reused on a laptop. They travel one way only: see
+[why local decisions are not shared](#why-local-decisions-are-not-shared).
 
 **Your code stays where it is.** The database lives on your machine and Git does
 not track it. Nothing about your files is sent anywhere to keep processes in
@@ -147,6 +148,31 @@ action's. It needs the [GitHub CLI](https://cli.github.com), `gh`, signed in
 with access to the repository, and takes the repository from the checkout's
 remotes. A check reuses a pulled decision only for the same file content, trait
 criteria and decision model.
+
+## Why local decisions are not shared
+
+Decisions move in one direction, from the GitHub Action to your machine. A
+decision the model makes during a local check is saved in your own
+`traits.sqlite` and nowhere else. It is never added to the snapshot the action
+keeps for the repository, so CI and your teammates' machines ask the model again
+about a file and trait you have already paid for.
+
+This is deliberate. A saved decision stands in for asking the model, and the
+repository's snapshot is what every run of the action and every `traits pull`
+relies on. A decision made in CI comes from a run the repository controls. One
+made on a laptop does not, and nothing can show that its row was not edited or
+written by hand, so it cannot be trusted on anyone else's behalf. A single
+uploaded pass would let a file through every later check without being judged.
+
+For the same reason there is no option to upload local decisions. Any override
+would let one machine weaken the snapshot for everyone who relies on it.
+
+The price is that local development pays for decisions CI makes again, and the
+other way round until you pull. To keep it down, run `traits pull` after the
+action has checked a branch, and work from a
+[baseline](#taking-the-existing-codebase-as-the-baseline) in a codebase you
+trust. A way to save every decision while keeping this protection for an
+organization or team is being worked on.
 
 ## Taking the existing codebase as the baseline
 

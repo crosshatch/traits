@@ -65,6 +65,11 @@ have the agent ask you directly; see [questions](mcp.md#questions).
 GitHub Action's decisions with `traits pull`, or take the codebase as it stands
 with `traits baseline`; see [saved decisions](local-database.md).
 
+**CI pays again for what a local check already decided.** Local decisions stay
+in your own `traits.sqlite` and are never uploaded, so the action and other
+machines ask the model again. See
+[why local decisions are not shared](local-database.md#why-local-decisions-are-not-shared).
+
 **A check warns that traits await review.** A shared trait is new or has changed
 since it was enabled or disabled, so it is not checked against. Run
 `traits inheritance review`, or ask your agent to review inherited traits, and

@@ -20,6 +20,11 @@ of a project costs the most and later ones pay only for what changed.
 and [`traits pull`](local-database.md#pulling-decisions-from-the-github-action)
 cost nothing.
 
+Decisions made on your machine are saved only there. CI and other machines pay
+for the same file and trait again, because only decisions made in CI are shared;
+see
+[why local decisions are not shared](local-database.md#why-local-decisions-are-not-shared).
+
 Narrow `path` and `content` filters, short trait bodies and a lint rule wherever
 one would do keep the cost down. See [writing good traits](writing-traits.md).
 
