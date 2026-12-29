@@ -3,8 +3,8 @@ import { EmbeddingModel } from "effect/ai"
 
 import { DeferredClient, type ModelReference, ProviderClient, type ProviderLayers } from "../Provider/index.ts"
 
-const compatible = Effect.fnUntraced(function* (client: ProviderClient.CompatibleClient, model: string) {
-  return yield* client.pipe(
+const compatible = (client: ProviderClient.CompatibleClient, model: string) =>
+  client.pipe(
     Effect.map((clientLayer) =>
       Effect.promise(() => import("@effect/ai-openai-compat")).pipe(
         Effect.map(({ OpenAiEmbeddingModel }) => OpenAiEmbeddingModel.layer({ model })),
@@ -13,11 +13,10 @@ const compatible = Effect.fnUntraced(function* (client: ProviderClient.Compatibl
       )
     )
   )
-})
 
 const layers = {
-  openai: Effect.fn("EmbeddingModel.openai")(function* (model: string) {
-    return yield* ProviderClient.openai.pipe(
+  openai: Effect.fn("EmbeddingModel.openai")((model: string) =>
+    ProviderClient.openai.pipe(
       Effect.map((client) =>
         Effect.promise(() => import("@effect/ai-openai")).pipe(
           Effect.map(({ OpenAiEmbeddingModel }) => OpenAiEmbeddingModel.layer({ model })),
@@ -26,13 +25,13 @@ const layers = {
         )
       )
     )
-  }),
-  openrouter: Effect.fn("EmbeddingModel.openrouter")(function* (model: string) {
-    return yield* compatible(ProviderClient.openrouterCompatible, model)
-  }),
-  cloudflare: Effect.fn("EmbeddingModel.cloudflare")(function* (model: string) {
-    return yield* compatible(ProviderClient.cloudflareCompatible, model)
-  })
+  ),
+  openrouter: Effect.fn("EmbeddingModel.openrouter")((model: string) =>
+    compatible(ProviderClient.openrouterCompatible, model)
+  ),
+  cloudflare: Effect.fn("EmbeddingModel.cloudflare")((model: string) =>
+    compatible(ProviderClient.cloudflareCompatible, model)
+  )
 } satisfies ProviderLayers<EmbeddingModel.EmbeddingModel>
 
 /** The configured embedding model, through OpenAI's own client or the provider's OpenAI-compatible embeddings endpoint where its client has none. Credentials are validated now and the client is built on the first request, since a cache hit never needs one. */

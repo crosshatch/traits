@@ -69,8 +69,8 @@ export const survey = Effect.fn("Inheritance.survey")(function* (directory?: Wor
   ])
   const found = yield* Effect.forEach(
     directories,
-    Effect.fnUntraced(function* (directory) {
-      return yield* fs.readDirectory(path.join(root, directory), { recursive: true }).pipe(
+    (directory) =>
+      fs.readDirectory(path.join(root, directory), { recursive: true }).pipe(
         Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(Array.empty<string>())),
         Effect.map(
           Array.flatMap((name) => {
@@ -80,8 +80,7 @@ export const survey = Effect.fn("Inheritance.survey")(function* (directory?: Wor
               : [directory === "." ? relative : `${directory}/${relative}`]
           })
         )
-      )
-    }),
+      ),
     { concurrency: 4 }
   )
   const files = pipe(

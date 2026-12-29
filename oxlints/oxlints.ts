@@ -51,6 +51,7 @@ import { noSchemaGuardConstant } from "./no_schema_guard_constant.ts"
 import { noSequentialEffectAll } from "./no_sequential_effect_all.ts"
 import { noSingleUseLocalBindings } from "./no_single_use_local_bindings.ts"
 import { noSingleUseModuleBindings } from "./no_single_use_module_bindings.ts"
+import { noSingleYieldEffectFn } from "./no_single_yield_effect_fn.ts"
 import { noStaticEffectServiceForwarders } from "./no_static_effect_service_forwarders.ts"
 import { noStoredTextCoder } from "./no_stored_text_coder.ts"
 import { noTautologicalAssertion } from "./no_tautological_assertion.ts"
@@ -76,6 +77,7 @@ import { preferEffectMatch } from "./prefer_effect_match.ts"
 import { preferExtractTag } from "./prefer_extract_tag.ts"
 import { preferNamespaceImportForLocalModules } from "./prefer_namespace_import_for_local_modules.ts"
 import { preferPluralTagHandlers } from "./prefer_plural_tag_handlers.ts"
+import { preferProvideLayerArray } from "./prefer_provide_layer_array.ts"
 import { preferRedactedConfig } from "./prefer_redacted_config.ts"
 import { preferReturnSatisfies } from "./prefer_return_satisfies.ts"
 import { preferSchemaOptionalKey } from "./prefer_schema_optional_key.ts"
@@ -146,6 +148,7 @@ export default definePlugin({
     "no-runtime-typeof": noRuntimeTypeof,
     "no-schema-guard-constant": noSchemaGuardConstant,
     "no-sequential-effect-all": noSequentialEffectAll,
+    "no-single-yield-effect-fn": noSingleYieldEffectFn,
     "no-single-use-local-bindings": noSingleUseLocalBindings,
     "no-single-use-module-bindings": noSingleUseModuleBindings,
     "no-static-effect-service-forwarders": noStaticEffectServiceForwarders,
@@ -173,6 +176,7 @@ export default definePlugin({
     "prefer-extract-tag": preferExtractTag,
     "prefer-namespace-import-for-local-modules": preferNamespaceImportForLocalModules,
     "prefer-plural-tag-handlers": preferPluralTagHandlers,
+    "prefer-provide-layer-array": preferProvideLayerArray,
     "prefer-redacted-config": preferRedactedConfig,
     "prefer-return-satisfies": preferReturnSatisfies,
     "prefer-schema-optional-key": preferSchemaOptionalKey,

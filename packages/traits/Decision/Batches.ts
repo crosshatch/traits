@@ -155,22 +155,21 @@ export const stream = Effect.fn("Batches.stream")(function* <Input extends S.Con
 }, Stream.unwrap)
 
 /** Gather every question's outcome, failing with the failure of a request that failed. */
-export const collect = Effect.fn("Batches.collect")(function* <D extends Decisions, E, R>(
-  batches: Stream.Stream<Batch<D>, E, R>
-) {
-  return yield* batches.pipe(
-    Stream.mapEffect(
-      flow(
-        Result.mapError(({ error }) => error),
-        Effect.fromResult
+export const collect = Effect.fn("Batches.collect")(
+  <D extends Decisions, E, R>(batches: Stream.Stream<Batch<D>, E, R>) =>
+    batches.pipe(
+      Stream.mapEffect(
+        flow(
+          Result.mapError(({ error }) => error),
+          Effect.fromResult
+        )
+      ),
+      Stream.runCollect,
+      Effect.map(
+        (answered) =>
+          Record.fromEntries(Array.flatMap(answered, Record.toEntries)) as {
+            readonly [K in keyof D]: Decision.Outcome<D[K]>
+          }
       )
-    ),
-    Stream.runCollect,
-    Effect.map(
-      (answered) =>
-        Record.fromEntries(Array.flatMap(answered, Record.toEntries)) as {
-          readonly [K in keyof D]: Decision.Outcome<D[K]>
-        }
     )
-  )
-})
+)

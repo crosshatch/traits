@@ -17,8 +17,8 @@ declare module "effect/ai/DecisionModel" {
 }
 
 const layers = {
-  openai: Effect.fn("DecisionModel.openai")(function* (model: string) {
-    return yield* ProviderClient.openai.pipe(
+  openai: Effect.fn("DecisionModel.openai")((model: string) =>
+    ProviderClient.openai.pipe(
       Effect.map((client) =>
         Effect.promise(() => import("@effect/ai-openai")).pipe(
           Effect.map(({ OpenAiDecisionModel }) => OpenAiDecisionModel.layer({ model })),
@@ -27,9 +27,9 @@ const layers = {
         )
       )
     )
-  }),
-  openrouter: Effect.fn("DecisionModel.openrouter")(function* (model: string) {
-    return yield* ProviderClient.openrouter.pipe(
+  ),
+  openrouter: Effect.fn("DecisionModel.openrouter")((model: string) =>
+    ProviderClient.openrouter.pipe(
       Effect.map((client) =>
         Effect.promise(() => import("@effect/ai-openrouter")).pipe(
           Effect.map(({ OpenRouterDecisionModel }) => OpenRouterDecisionModel.layer({ model })),
@@ -38,9 +38,9 @@ const layers = {
         )
       )
     )
-  }),
-  cloudflare: Effect.fn("DecisionModel.cloudflare")(function* (model: string) {
-    return yield* ProviderClient.cloudflare.pipe(
+  ),
+  cloudflare: Effect.fn("DecisionModel.cloudflare")((model: string) =>
+    ProviderClient.cloudflare.pipe(
       Effect.map((client) =>
         Effect.promise(() => import("@effect/ai-cloudflare")).pipe(
           Effect.map(({ CloudflareDecisionModel }) => CloudflareDecisionModel.layer({ model })),
@@ -49,7 +49,7 @@ const layers = {
         )
       )
     )
-  })
+  )
 } satisfies ProviderLayers<DecisionModel.DecisionModel>
 
 const costs = {

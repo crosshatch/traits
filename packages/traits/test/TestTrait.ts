@@ -6,13 +6,12 @@ import * as Frontmatter from "../util/Frontmatter.ts"
 import * as TempRepo from "./TempRepo.ts"
 
 /** The file that defines the trait. */
-const file = Effect.fnUntraced(function* ({ body, ...frontmatter }: Trait.Trait) {
-  return yield* pipe(
+const file = ({ body, ...frontmatter }: Trait.Trait) =>
+  pipe(
     { frontmatter, body },
     Frontmatter.serialize(Trait.TraitFrontmatter),
     Effect.map((content) => ({ path: `traits/${frontmatter.name}.md`, content }))
   )
-})
 
 export const resolve = (trait: Trait.Trait) => file(trait).pipe(Effect.flatMap(Trait.resolve))
 

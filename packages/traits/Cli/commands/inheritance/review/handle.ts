@@ -188,8 +188,8 @@ const run = Effect.fnUntraced(
   Effect.onExit(() => printSpend)
 )
 
-export default Effect.fn("Cli.Inheritance.Review")(function* (args: Args) {
-  return yield* Display.setupWarnings.pipe(
+export default Effect.fn("Cli.Inheritance.Review")((args: Args) =>
+  Display.setupWarnings.pipe(
     Effect.andThen(AllowanceSetup.ensure(args.allowance, args.unpriced)),
     Effect.andThen(run(args)),
     Effect.provide(
@@ -200,4 +200,4 @@ export default Effect.fn("Cli.Inheritance.Review")(function* (args: Args) {
       args.fixViolations ? [{ label: "Fixing violations", permission: "edit" } as const] : []
     )
   )
-})
+)

@@ -95,12 +95,12 @@ export interface SerializeInput<T extends S.Top> {
 /** Writes text as its frontmatter, encoded by the schema as `parse` decodes it, and the body after it. */
 export const serialize = <T extends S.Top>(schema: T) => {
   const encode = S.encodeEffect(S.toCodecJson(schema), { onExcessProperty: "error" })
-  return Effect.fn("Frontmatter.serialize")(function* (input: SerializeInput<T>) {
-    return yield* encode(input.frontmatter).pipe(
+  return Effect.fn("Frontmatter.serialize")((input: SerializeInput<T>) =>
+    encode(input.frontmatter).pipe(
       Effect.map(
         (frontmatter) =>
           `---\n${Yaml.stringify(frontmatter, { blockQuote: "literal", lineWidth: 0 })}---\n${input.body ?? ""}`
       )
     )
-  })
+  )
 }

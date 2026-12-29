@@ -114,8 +114,8 @@ const run = Effect.fnUntraced(
   Effect.onExit(() => printSpend)
 )
 
-export default Effect.fn("Cli.Tensions")(function* (args: Args) {
-  return yield* Display.setupWarnings.pipe(
+export default Effect.fn("Cli.Tensions")((args: Args) =>
+  Display.setupWarnings.pipe(
     Effect.andThen(AllowanceSetup.ensure(args.allowance, args.unpriced)),
     Effect.andThen(run(args)),
     Effect.provide(
@@ -126,4 +126,4 @@ export default Effect.fn("Cli.Tensions")(function* (args: Args) {
       args.resolve ? [{ label: "Resolving tensions", permission: "read" } as const] : []
     )
   )
-})
+)
