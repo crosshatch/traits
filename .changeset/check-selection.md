@@ -1,5 +1,5 @@
 ---
-"traits": minor
+"traits": patch
 ---
 
 `traits check` takes paths and a repeatable `--trait` flag that narrow one run

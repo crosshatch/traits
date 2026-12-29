@@ -1,5 +1,5 @@
 ---
-"traits": minor
+"traits": patch
 ---
 
 Check a file whole when it fits in 4,000 tokens. A larger file is still cut at

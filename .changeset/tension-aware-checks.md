@@ -1,5 +1,5 @@
 ---
-"traits": minor
+"traits": patch
 ---
 
 Detect contradicting traits before `check` assesses files. Contradicting pairs

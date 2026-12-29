@@ -1,56 +1,7 @@
-import Fs from "node:fs"
-import Path from "node:path"
-import { fileURLToPath } from "node:url"
+import { pipe, String } from "effect"
+import type { ESTree, Rule } from "vite-plus/lint/plugins"
 
-import { MutableHashMap, Option, pipe, Schema as S, String } from "effect"
-import type { Context, ESTree, Rule } from "vite-plus/lint/plugins"
-
-type PackageInfo = {
-  readonly directory: string
-  readonly name: string
-}
-
-const packageInfoByDirectory = MutableHashMap.empty<string, PackageInfo | null>()
-
-const normalizePath = (value: string) => (pipe(value, String.startsWith("file://")) ? fileURLToPath(value) : value)
-
-const findPackageInfo = (context: Context): PackageInfo | null => {
-  const cwd = normalizePath(context.cwd)
-  let directory = Path.dirname(normalizePath(context.filename))
-  const { root } = Path.parse(cwd)
-
-  while (directory !== root) {
-    const cached = pipe(MutableHashMap.get(packageInfoByDirectory, directory), Option.getOrUndefined)
-
-    if (cached !== undefined && cached !== null) {
-      return cached
-    }
-    const packageJsonPath = Path.join(directory, "package.json")
-
-    if (Fs.existsSync(packageJsonPath)) {
-      const packageJson = pipe(
-        Fs.readFileSync(packageJsonPath, "utf8"),
-        S.decodeOption(S.fromJsonString(S.Struct({ name: S.String }))),
-        Option.getOrUndefined
-      )
-      const packageInfo = packageJson !== undefined ? { directory, name: packageJson.name } : null
-      MutableHashMap.set(packageInfoByDirectory, directory, packageInfo)
-
-      if (packageInfo !== null) {
-        return packageInfo
-      }
-    } else {
-      MutableHashMap.set(packageInfoByDirectory, directory, null)
-    }
-
-    if (directory === cwd) {
-      return null
-    }
-    directory = Path.dirname(directory)
-  }
-
-  return null
-}
+import { fileDirectory, findPackageInfo } from "./shared/package_info.ts"
 
 export const noPackageSelfImport: Rule = {
   meta: {
@@ -64,7 +15,7 @@ export const noPackageSelfImport: Rule = {
     schema: []
   },
   create: (context) => {
-    const packageInfo = findPackageInfo(context)
+    const packageInfo = findPackageInfo(context, fileDirectory(context))
 
     if (packageInfo === null) {
       return {}

@@ -6,6 +6,7 @@ import { noBoundJsonStringTranscoder } from "./no_bound_json_string_transcoder.t
 import { noCauseInHttpResponse } from "./no_cause_in_http_response.ts"
 import { noChainedTypeAssertions } from "./no_chained_type_assertions.ts"
 import { noConstructorAroundPipe } from "./no_constructor_around_pipe.ts"
+import { noCrossPackageDeepImport } from "./no_cross_package_deep_import.ts"
 import { noDefinitionsInIndex } from "./no_definitions_in_index.ts"
 import { noEagerAcquire } from "./no_eager_acquire.ts"
 import { noEffectDoNotation } from "./no_effect_do_notation.ts"
@@ -102,6 +103,7 @@ export default definePlugin({
     "no-cause-in-http-response": noCauseInHttpResponse,
     "no-chained-type-assertions": noChainedTypeAssertions,
     "no-constructor-around-pipe": noConstructorAroundPipe,
+    "no-cross-package-deep-import": noCrossPackageDeepImport,
     "no-definitions-in-index": noDefinitionsInIndex,
     "no-eager-acquire": noEagerAcquire,
     "no-effect-do-notation": noEffectDoNotation,
