@@ -1,34 +1,14 @@
-import { Array, Effect, Option, Ref, Stream } from "effect"
+import { Array, Effect, Stream } from "effect"
 
-import type { ProviderError } from "../Provider/index.ts"
-import { CheckProgress } from "./CheckProgress.ts"
 import * as SegmentResult from "./CheckResult/SegmentResult.ts"
 import * as Conformance from "./Conformance/decideConformance.ts"
 
-/** Emits every check exactly once, as requests return, then the checks a stopped pack left outstanding. */
-export const checkPack = Effect.fn("Check.checkPack")(function* ({
-  pack,
-  rejection
-}: {
-  readonly pack: Conformance.Question
-  readonly rejection: Ref.Ref<Option.Option<ProviderError>>
-}) {
+/** Emits every check at most once, as requests return, then the checks a stopped pack left outstanding. Fails when the provider rejects the pack. */
+export const checkPack = (pack: Conformance.Question) => {
   const outstanding = Array.map(
     pack.segments,
     () => new Set(Array.map(pack.traits, (trait) => trait.resolved.pin.path))
   )
-  const rest = (result: SegmentResult.SegmentResult) =>
-    Stream.sync(() =>
-      Array.flatMap(outstanding, (traits, segment) =>
-        Array.map(Array.fromIterable(traits), (trait) => ({ segment, trait, result }))
-      )
-    )
-  const prior = yield* Ref.get(rejection)
-  if (Option.isSome(prior)) {
-    const progress = yield* CheckProgress
-    progress?.skip(pack.segments.length * pack.traits.length)
-    return rest(SegmentResult.unavailable)
-  }
   return Conformance.decideConformance(pack).pipe(
     Stream.mapEffect((answered) =>
       Effect.forEach(
@@ -43,11 +23,14 @@ export const checkPack = Effect.fn("Check.checkPack")(function* ({
         { concurrency: 1 }
       )
     ),
-    Stream.concat(rest(SegmentResult.invalid)),
-    Stream.catchTags({
-      ProviderError: (error) =>
-        rejection.pipe(Ref.set(Option.some(error)), Effect.as(rest(SegmentResult.unavailable)), Stream.unwrap)
-    }),
-    Stream.filter(Array.isReadonlyArrayNonEmpty)
+    Stream.concat(
+      Stream.sync(() =>
+        Array.flatMap(outstanding, (traits, segment) =>
+          Array.map(Array.fromIterable(traits), (trait) => ({ segment, trait, result: SegmentResult.invalid }))
+        )
+      )
+    ),
+    Stream.filter(Array.isReadonlyArrayNonEmpty),
+    Stream.withSpan("Check.checkPack")
   )
-}, Stream.unwrap)
+}
