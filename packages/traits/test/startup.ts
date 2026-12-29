@@ -11,7 +11,7 @@ import { marker } from "./workers/OfflineProvider.ts"
 // Run after building. Exercise the published entry point in fresh processes with no network or real credentials.
 Effect.gen(function* () {
   const path = yield* Path.Path
-  const cli = yield* path.fromFileUrl(new URL("../dist/bin/traits.js", import.meta.url))
+  const cli = yield* path.fromFileUrl(new URL("../dist/Cli/main.js", import.meta.url))
   const probe = new URL("../dist/test/workers/StartupProbe.js", import.meta.url).href
   const cwd = yield* TempRepo.make({
     "traits/example.md": "---\nname: example\npurpose: Example\nassertion: Avoid bad.\n---\n",
