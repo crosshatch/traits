@@ -15,7 +15,7 @@ export const status = Command.make("status", { directory }).pipe(
   ),
   Command.withHandler(
     Effect.fn("Cli.Acquisition.Status")(function* (args) {
-      const within = yield* WorkspaceRelative.directory(args.directory)
+      const within = args.directory === undefined ? undefined : yield* WorkspaceRelative.directory(args.directory)
       const { enabled, disabled, pending, unreadable, removed } = yield* Acquisition.survey(within)
       const sections = Array.filter(
         [

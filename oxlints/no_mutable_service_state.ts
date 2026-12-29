@@ -82,10 +82,7 @@ export const noMutableServiceState = defineRule({
   create(context) {
     const names = collectEffectModuleNames(context.sourceCode.ast)
     const checked = new Set<FunctionNode>()
-    const check = (expression: ESTree.Expression | null) => {
-      if (expression === null) {
-        return
-      }
+    const check = (expression: ESTree.Expression) => {
       for (const factory of factoryFunctions(expression, names)) {
         if (checked.has(factory)) {
           continue
@@ -110,8 +107,9 @@ export const noMutableServiceState = defineRule({
     return {
       CallExpression(node) {
         const factory = moduleCallName({ node, names, module: "Layer" })
-        if (factory !== null && layerFactories.has(factory)) {
-          check(layerBody(node))
+        const body = factory !== null && layerFactories.has(factory) ? layerBody(node) : null
+        if (body !== null) {
+          check(body)
         }
       },
       ClassDeclaration: checkService,

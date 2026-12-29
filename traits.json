@@ -1,6 +1,10 @@
 {
   "$schema": "./packages/traits/traits.schema.json",
-  "agent": "claude",
+  "agent": {
+    "preset": "opencode",
+    "args": ["--standalone", "--model", "openrouter/anthropic/claude-sonnet-5.6"],
+    "timeout": "15 minutes"
+  },
   "format": {
     "command": "node_modules/.bin/vp",
     "args": ["fmt", "--stdin-filepath", "{path}"]

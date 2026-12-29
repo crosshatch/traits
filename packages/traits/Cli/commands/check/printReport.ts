@@ -8,10 +8,7 @@ import * as FindingsTable from "../../FindingsTable.ts"
 import { Verbose } from "../../Flags.ts"
 import * as FindingStatus from "./FindingStatus.ts"
 
-export const printReport = Effect.fnUntraced(function* (report: Report.Report | undefined) {
-  if (report === undefined) {
-    return
-  }
+export const printReport = Effect.fnUntraced(function* (report: Report.Report) {
   const verbose = yield* Verbose
   const display = yield* Display.stdout
   for (const { first, second, probability } of report.contradictions ?? []) {

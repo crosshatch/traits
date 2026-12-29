@@ -21,11 +21,7 @@ export const noPackageSelfImport: Rule = {
       return {}
     }
 
-    const checkSource = (source: ESTree.StringLiteral | null) => {
-      if (source === null) {
-        return
-      }
-
+    const checkSource = (source: ESTree.StringLiteral) => {
       if (source.value !== packageInfo.name && !pipe(source.value, String.startsWith(`${packageInfo.name}/`))) {
         return
       }
@@ -39,7 +35,11 @@ export const noPackageSelfImport: Rule = {
 
     return {
       ExportAllDeclaration: (node) => checkSource(node.source),
-      ExportNamedDeclaration: (node) => checkSource(node.source),
+      ExportNamedDeclaration: (node) => {
+        if (node.source !== null) {
+          checkSource(node.source)
+        }
+      },
       ImportDeclaration: (node) => checkSource(node.source)
     }
   }

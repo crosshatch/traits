@@ -6,11 +6,16 @@ inputs:
       Decision model spending limit in USD per run, such as 2.50 or -1 for no limit. In-flight requests may exceed the
       limit. Agent costs are separate.
     required: true
-  openrouter-api-key:
-    description: OpenRouter credential for the decision model. The agent process inherits it.
+  version:
+    description:
+      The Traits CLI to run, as an npm version or tag such as 0.7.0, or a package URL such as a preview build. When
+      omitted, the action runs the CLI the repository has installed at node_modules/.bin/traits, and installs the
+      release this revision of the action belongs to when there is none.
     required: false
   review:
-    description: Ask the agent to review suspicions for false positives. The agent runs read-only.
+    description:
+      Ask the agent that traits.json configures to review suspicions for false positives. The agent runs read-only.
+      Install it in an earlier step.
     default: "false"
   frozen:
     description:
@@ -24,17 +29,6 @@ inputs:
       checking. Run once with this to start using Traits in a codebase you trust. Needs cache, which carries the
       baseline to later runs.
     default: "false"
-  agent:
-    description:
-      The agent preset for this run, such as opencode, in place of the agent setting in traits.json. Install the agent
-      in an earlier step.
-    required: false
-  agent-args:
-    description: Extra arguments for the agent preset, one per line, such as its model flag. Applies only with agent.
-    required: false
-  agent-timeout:
-    description: Maximum duration of one agent invocation, such as 15 minutes. Applies only with agent.
-    required: false
   cache:
     description: Restore and save completed decisions as a workflow artifact shared by every run of the repository.
     default: "true"
@@ -44,10 +38,6 @@ inputs:
   github-token:
     description: Token that finds and downloads the saved decisions. It needs the actions read permission.
     default: ${{ github.token }}
-outputs:
-  state-restored:
-    description: Whether saved decisions were restored.
-    value: ${{ steps.restore.outcome == 'success' }}
 runs:
   using: composite
   steps:
@@ -55,50 +45,67 @@ runs:
       with:
         node-version: "26"
         package-manager-cache: false
-    - name: Install Traits from the action revision
+    - name: Find the Traits CLI
+      id: cli
       shell: bash
-      working-directory: ${{ github.action_path }}
-      run:
-        npx --yes "$(node -p 'require("./package.json").packageManager')" --filter "@traits/action..." install --prod
-        --ignore-scripts --frozen-lockfile
-    - name: Find saved decisions
-      id: find
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        rm -rf "$RUNNER_TEMP/traits"
+        mkdir -p "$RUNNER_TEMP/traits/run" "$RUNNER_TEMP/traits/cli"
+        if [ -z "$VERSION" ] && [ -e node_modules/.bin/traits ]; then
+          echo "bin=$PWD/node_modules/.bin/traits" >> "$GITHUB_OUTPUT"
+          exit
+        fi
+        if [ -z "$VERSION" ]; then
+          VERSION="$(node -p 'require(process.argv[1]).version' "$GITHUB_ACTION_PATH/packages/traits/package.json")"
+        fi
+        case "$VERSION" in
+          *[/:]*) package="$VERSION" ;;
+          *) package="traits@$VERSION" ;;
+        esac
+        cd "$RUNNER_TEMP/traits/cli"
+        npm install --prefix . --no-audit --no-fund "$package"
+        echo "bin=$PWD/node_modules/.bin/traits" >> "$GITHUB_OUTPUT"
+    - name: Restore decisions
       if: inputs.cache == 'true'
       shell: bash
       env:
-        GITHUB_TOKEN: ${{ inputs.github-token }}
-        SNAPSHOT_NAME: traits-decisions-${{ inputs.cache-key }}
-      run: node "$GITHUB_ACTION_PATH/action/findSnapshot.ts"
-    - name: Restore decisions
-      id: restore
-      if: steps.find.outputs.run-id != ''
-      continue-on-error: true
-      uses: actions/download-artifact@v8
-      with:
-        name: traits-decisions-${{ inputs.cache-key }}
-        path: ${{ runner.temp }}/traits/cache
-        run-id: ${{ steps.find.outputs.run-id }}
-        github-token: ${{ inputs.github-token }}
+        TRAITS: ${{ steps.cli.outputs.bin }}
+        TRAITS_DATABASE_DIR: ${{ runner.temp }}/traits/run
+        CACHE_KEY: ${{ inputs.cache-key }}
+        GH_TOKEN: ${{ inputs.github-token }}
+        GH_ENTERPRISE_TOKEN: ${{ inputs.github-token }}
+      run: |
+        "$TRAITS" pull --cache-key "$CACHE_KEY" ||
+          echo "::warning::Could not restore saved decisions, so this run starts without them. The output above says why. The token needs the actions: read permission."
     - name: Check workspace
-      id: check
       shell: bash
       env:
+        TRAITS: ${{ steps.cli.outputs.bin }}
+        TRAITS_DATABASE_DIR: ${{ runner.temp }}/traits/run
+        SNAPSHOT: ${{ runner.temp }}/traits/snapshot
         ALLOWANCE: ${{ inputs.allowance }}
-        REVIEW: ${{ inputs.review }}
-        FROZEN: ${{ inputs.frozen }}
-        BASELINE: ${{ inputs.baseline }}
-        AGENT: ${{ inputs.agent }}
-        AGENT_ARGS: ${{ inputs.agent-args }}
-        AGENT_TIMEOUT: ${{ inputs.agent-timeout }}
-        OPENROUTER_API_KEY: ${{ inputs.openrouter-api-key || env.OPENROUTER_API_KEY }}
-        CACHE: ${{ inputs.cache }}
-        RESTORED: ${{ steps.restore.outcome == 'success' }}
-      run: node "$GITHUB_ACTION_PATH/action/main.ts"
+        REVIEW: ${{ inputs.review == 'true' }}
+        FROZEN: ${{ inputs.frozen != 'false' }}
+        BASELINE: ${{ inputs.baseline == 'true' }}
+        CACHE: ${{ inputs.cache == 'true' }}
+      run: |
+        if [ "$BASELINE" = true ]; then
+          args=(baseline)
+        else
+          args=(check --allowance "$ALLOWANCE")
+          if [ "$REVIEW" = true ]; then args+=(--review); fi
+          if [ "$FROZEN" = true ]; then args+=(--frozen); fi
+        fi
+        if [ "$CACHE" = true ]; then args+=(--snapshot "$SNAPSHOT"); fi
+        "$TRAITS" "${args[@]}" 2>&1
     # Suspicions and incomplete runs can still produce reusable decisions.
     - name: Save decisions
-      if: ${{ !cancelled() && inputs.cache == 'true' && steps.check.outputs.changed == 'true' }}
+      if: ${{ !cancelled() && inputs.cache == 'true' }}
       uses: actions/upload-artifact@v7
       with:
         name: traits-decisions-${{ inputs.cache-key }}
-        path: ${{ runner.temp }}/traits/cache/traits.sqlite
+        path: ${{ runner.temp }}/traits/snapshot/traits.sqlite
+        if-no-files-found: ignore
         overwrite: true

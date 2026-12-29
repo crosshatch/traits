@@ -29,6 +29,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        id: changesets
         with:
           commit-message: version packages
           github-token: ${{ secrets.MADHATCHER_PAT }}
@@ -37,3 +38,14 @@ jobs:
           publish-script: pnpm changeset publish
           push-with-git-cli: true
           version-script: bash -c "pnpm changeset version && pnpm format"
+      - name: Tag the action
+        if: steps.changesets.outputs.published == 'true'
+        env:
+          PUBLISHED: ${{ steps.changesets.outputs.publishedPackages }}
+        run: |
+          version="$(jq -r '.[] | select(.name == "traits") | .version' <<< "$PUBLISHED")"
+          if [ -z "$version" ]; then exit; fi
+          git tag "v$version"
+          git tag --force "v${version%%.*}"
+          git push origin "v$version"
+          git push --force origin "v${version%%.*}"
