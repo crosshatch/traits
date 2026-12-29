@@ -91,6 +91,7 @@
       "nonredundant-trait-applicability-metadata": "y:90dc70da550892fc2ce6be02f9d5cbcbc6bd4454acc5e6882057105559f94714",
       "observable-trait-exceptions": "y:4e840cd7b04f05dfe77aee6bedd27b1be53c63873c2c8ad5976e9b042c61d39e",
       "observe-streams-without-reshaping-elements": "y:8b35dfb1576becd837de55ad501e08a748eba1648261f004d6c9d81b2b80419b",
+      "one-requirement-per-trait": "y:626f2db9d3f5647253ba2c4670e3f037bb9549b33437f3ccc3f0112b7922661f",
       "parallelize-independent-effects": "y:a75b72ae2862177ffd4f871f63ffefe7d3031e190a202b4ceec67fd49ee70c03",
       "parameterless-operations-as-effect-values": "y:97f45fc41c9be0c29348f37824628b093b34bc24721cedd26a98913af546a5f0",
       "params-object-for-three-or-more-parameters": "y:74243df59e74fff5817c94a0ef8eb2854780f52ef0c585777f136655f0612120",

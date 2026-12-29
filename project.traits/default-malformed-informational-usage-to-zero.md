@@ -4,8 +4,7 @@ path: packages/traits/**/*.ts
 content:
   - "[Tt]okens?\\b"
   - "[Uu]sage"
-  - "[Ss]pend"
-subject: Converting provider responses to spend records, as Allowance/DecisionSpend.ts and Allowance/TokenCounts.ts do. Exclude reads of persisted usage.
-assertion: Default missing, negative, fractional or non-finite informational token counts to zero independently. Preserve valid counts and charges. Treat missing or malformed prices as unpriced, never free. Propagate spend construction failures without attaching partial records.
-purpose: Bad telemetry must not interrupt decisions or hide real charges.
+subject: Converting the token counts of a provider response to a spend record, as schema/TokenCounts.ts does. Exclude reads of persisted usage.
+assertion: Each informational token count that is missing, negative, fractional or non-finite is defaulted to zero on its own, without affecting the other counts. Valid counts are kept as reported.
+purpose: Token counts are informational, so a bad one must not interrupt a decision or discard the counts beside it.
 ---
