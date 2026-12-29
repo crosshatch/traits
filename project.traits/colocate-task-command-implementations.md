@@ -1,8 +1,8 @@
 ---
 name: colocate-task-command-implementations
 path: tasks/**
-subject: Commands in the repository's task CLI and functionality specific to those commands.
-assertion: Keep each task CLI command's entry point and command-specific implementation modules together within the task CLI's source directory. Functionality shared elsewhere in the repository may remain in its appropriate shared location.
+subject: The task CLI's command modules and their imports of modules outside the task CLI's source directory.
+assertion: Each task CLI command's entry point and the modules that only the task CLI uses are together within the task CLI's source directory. A module imported from elsewhere in the repository is one that code outside the task CLI also uses, and it may remain in its shared location.
 purpose: Keep command ownership clear and make task implementations easy to discover without duplicating shared functionality.
 ---
 
