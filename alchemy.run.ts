@@ -1,5 +1,5 @@
 import * as Cloudflare from "@alchemy.run/cloudflare"
-import * as GitHub from "@alchemy.run/github"
+import * as Github from "@alchemy.run/github"
 import * as Alchemy from "alchemy"
 import { Array, Config, Effect, Layer, pipe } from "effect"
 
@@ -22,11 +22,11 @@ export default Alchemy.Stack(
   "traits-bootstrap",
   {
     state: Cloudflare.state(),
-    providers: Layer.mergeAll(Cloudflare.providers(), GitHub.providers())
+    providers: Layer.mergeAll(Cloudflare.providers(), Github.providers())
   },
   Effect.gen(function* () {
     const accountId = yield* Config.NonEmptyString("CLOUDFLARE_ACCOUNT_ID")
-    const openRouterApiKey = yield* Config.Redacted("OPENROUTER_API_KEY")
+    const openrouterApiKey = yield* Config.Redacted("OPENROUTER_API_KEY")
     const axiomToken = yield* Config.Redacted("AXIOM_TOKEN")
     const account = `com.cloudflare.api.account.${accountId}`
 
@@ -47,18 +47,18 @@ export default Alchemy.Stack(
       ]
     })
 
-    yield* GitHub.Variables({
+    yield* Github.Variables({
       ...repository,
       variables: {
         CLOUDFLARE_ACCOUNT_ID: accountId
       }
     })
-    yield* GitHub.Secrets({
+    yield* Github.Secrets({
       ...repository,
       secrets: {
         AXIOM_TOKEN: axiomToken,
         CLOUDFLARE_API_TOKEN: value,
-        OPENROUTER_API_KEY: openRouterApiKey
+        OPENROUTER_API_KEY: openrouterApiKey
       }
     })
   })
