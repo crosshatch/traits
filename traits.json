@@ -2,7 +2,7 @@
   "$schema": "./packages/traits/traits.schema.json",
   "agent": "claude",
   "elicitation": "client",
-  "exclude": ["prev/**"],
+  "exclude": ["packages/traits/CHANGELOG.md", "prev/**"],
   "disable": ["packages/traits/*.md"],
   "models": {
     "decision": "openrouter/google/gemini-decision-2",
@@ -63,6 +63,7 @@
       "inline-short-type-aliases": "y:9e4caf5cf7377f8e4bc5e87ebba63f23197a29bd2a6da4dd62dac2d3fe133aca",
       "inline-single-use-lookup-tables": "y:5e3100adb50790b5607fb2e31cbc5c07e81b40fcab8b74aed94cd1016ec27b9a",
       "inline-small-single-use-helpers": "y:353e5becdd4546caf22c19b7b85ffc7c2352a73d5f31e4d4991d32d113e079d5",
+      "inline-trivial-error-construction": "y:451e81b300e1faccfddc976af0f432adfe0bec7832f4d81dd7c8e8852864add8",
       "keep-schema-failures-typed": "y:0da6e83a0e74ad0031c0cd11d976b516f9d99b11945fcde5fa772dd3c7fd261d",
       "lint-rules-over-code-checkable-traits": "y:d2eae50ad624366efea3cec27380259ffed56586e6b457e8debe5096c96f5697",
       "match-for-multi-branch-conditionals": "y:545bc9933a87214cb6fde322feb4d0132ca45350c77b99171c7d5aa257174c26",
