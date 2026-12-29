@@ -22,14 +22,20 @@ export const pruneAssessments = Effect.fn("Assessment.pruneAssessments")(functio
 }) {
   const db = yield* Database
   const { models } = yield* CurrentTraitsConfig
-  const paths = yield* Input.select
-  const pins = yield* Effect.forEach(paths, (path) => Effect.flatMap(Input.read(path), FilePin.fromInput), {
-    concurrency: 16
-  })
+  const [pins, resolved, configured] = yield* Effect.all(
+    [
+      Input.select.pipe(
+        Effect.flatMap(
+          Effect.forEach((path) => Effect.flatMap(Input.read(path), FilePin.fromInput), { concurrency: 16 })
+        )
+      ),
+      Trait.traits,
+      findModel(models.decision)
+    ],
+    { concurrency: "unbounded" }
+  )
   const files = new Map<string, string>(Array.map(pins, ({ path, digest }) => [path, digest]))
-  const resolved = yield* Trait.traits
   const criteria = new Set<string>(Array.map(resolved, ({ pin }) => pin.digest))
-  const configured = yield* findModel(models.decision)
   const counts: PrunedAssessmentCounts = { file: 0, model: 0, superseded: 0, kept: 0 }
   yield* Stream.paginate(0, (after) =>
     db

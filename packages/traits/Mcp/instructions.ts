@@ -27,8 +27,10 @@ const usage = String.stripMargin(`
 export const instructions = Effect.gen(function* () {
   const notice = yield* UpdateNotice.UpdateNotice
   const update = Option.map(notice, (message) => `Warning: ${message}`)
-  const { issues, warnings } = yield* Preflight.check
-  const status = yield* Inheritance.survey().pipe(Effect.provide(Preflight.configuration), Effect.option)
+  const [{ issues, warnings }, status] = yield* Effect.all(
+    [Preflight.check, Inheritance.survey().pipe(Effect.provide(Preflight.configuration), Effect.option)],
+    { concurrency: "unbounded" }
+  )
   const unreviewed = Option.flatMap(status, ({ pending }) =>
     Array.isReadonlyArrayNonEmpty(pending)
       ? Option.some(

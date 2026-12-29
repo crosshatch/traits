@@ -77,6 +77,7 @@ import { preferNamespaceImportForLocalModules } from "./prefer_namespace_import_
 import { preferPluralTagHandlers } from "./prefer_plural_tag_handlers.ts"
 import { preferRedactedConfig } from "./prefer_redacted_config.ts"
 import { preferReturnSatisfies } from "./prefer_return_satisfies.ts"
+import { preferSchemaOptionalKey } from "./prefer_schema_optional_key.ts"
 import { preferSchemaTaggedUnion } from "./prefer_schema_tagged_union.ts"
 import { preferTaggedErrorHandling } from "./prefer_tagged_error_handling.ts"
 import { requireCauseWhenNarrowing } from "./require_cause_when_narrowing.ts"
@@ -172,6 +173,7 @@ export default definePlugin({
     "prefer-plural-tag-handlers": preferPluralTagHandlers,
     "prefer-redacted-config": preferRedactedConfig,
     "prefer-return-satisfies": preferReturnSatisfies,
+    "prefer-schema-optional-key": preferSchemaOptionalKey,
     "prefer-schema-tagged-union": preferSchemaTaggedUnion,
     "prefer-tagged-error-handling": preferTaggedErrorHandling,
     "require-cause-when-narrowing": requireCauseWhenNarrowing,

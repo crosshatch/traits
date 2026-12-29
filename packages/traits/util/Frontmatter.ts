@@ -28,8 +28,8 @@ export class InvalidYamlError extends S.TaggedError<InvalidYamlError, { readonly
   "InvalidYamlError",
   {
     path: S.String,
-    line: Line.pipe(S.optional),
-    column: Column.pipe(S.optional),
+    line: Line.pipe(S.optionalKey),
+    column: Column.pipe(S.optionalKey),
     cause: S.Defect()
   }
 ) {
@@ -67,8 +67,8 @@ export const parse = <T extends S.Top>(schema: T) => {
         const column = position?.col
         return InvalidYamlError.make({
           path: input.path,
-          line: S.is(Line)(line) ? line : undefined,
-          column: S.is(Column)(column) ? column : undefined,
+          ...(S.is(Line)(line) && { line }),
+          ...(S.is(Column)(column) && { column }),
           cause
         })
       }

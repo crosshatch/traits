@@ -10,11 +10,12 @@ import { traits } from "./traits.ts"
 
 /** Retain the resources we validate for this invocation only. */
 export const prepare = Effect.gen(function* () {
-  const storage = yield* database
-  const rest = yield* Effect.gen(function* () {
+  const rest = Effect.gen(function* () {
     const config = yield* CurrentTraitsConfig
-    const credentials = yield* model.pipe(Effect.flatMap(Layer.build), Effect.result)
-    const files = yield* traits
+    const { credentials, files } = yield* Effect.all(
+      { credentials: model.pipe(Effect.flatMap(Layer.build), Effect.result), files: traits },
+      { concurrency: "unbounded" }
+    )
     const preludes: ReadonlyArray<Need> = Array.isReadonlyArrayNonEmpty(files.preludes)
       ? [{ label: `Running preludes (${Array.join(files.preludes, ", ")})`, permission: "read" }]
       : []
@@ -31,12 +32,14 @@ export const prepare = Effect.gen(function* () {
     Effect.provide(configuration),
     Effect.catchTags({ PreflightError: ({ issues }) => Effect.succeed({ services: undefined, issues, warnings: [] }) })
   )
-  return {
-    services: rest.services,
-    opened: storage.opened,
-    issues: [...storage.issues, ...rest.issues],
-    warnings: [...storage.warnings, ...rest.warnings]
-  }
+  return yield* Effect.all([database, rest], { concurrency: "unbounded" }).pipe(
+    Effect.map(([storage, { services, issues, warnings }]) => ({
+      services,
+      opened: storage.opened,
+      issues: [...storage.issues, ...issues],
+      warnings: [...storage.warnings, ...warnings]
+    }))
+  )
 }).pipe(Effect.withSpan("Preflight.check"))
 
 /** Startup diagnostics do not retain any of the checked resources. */

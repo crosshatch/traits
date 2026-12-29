@@ -83,13 +83,13 @@ export const layer = toolkit.toLayer({
     }
     // Drafting is still worth doing when the related traits cannot be worked out, so none are given without funding
     // or when the model cannot be reached.
-    const traits = yield* Evolution.relate(value.insight).pipe(
+    const [traits, files] = yield* Evolution.relate(value.insight).pipe(
       Effect.catchTags({
         AllowanceError: () => Effect.succeed(Array.empty<Evolution.RelatedTrait>()),
         ProviderError: () => Effect.succeed(Array.empty<Evolution.RelatedTrait>())
-      })
+      }),
+      Effect.zip(Trait.discover, { concurrent: true })
     )
-    const files = yield* Trait.discover
     const outcome = ReflectOutcome.cases.Draft.make({
       related: traits,
       directories: Trait.TraitLocation.directoriesWithTraits(files),

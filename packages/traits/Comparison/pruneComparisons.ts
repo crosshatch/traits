@@ -21,10 +21,14 @@ export const pruneComparisons = Effect.fn("Comparison.pruneComparisons")(functio
 }) {
   const db = yield* Database
   const { models } = yield* CurrentTraitsConfig
-  const traits = yield* Trait.traits
-  const claims = yield* Effect.forEach(traits, ({ content }) => Claim.fromTrait(content), { concurrency: 16 })
+  const [claims, configured] = yield* Effect.all(
+    [
+      Trait.traits.pipe(Effect.flatMap(Effect.forEach(({ content }) => Claim.fromTrait(content), { concurrency: 16 }))),
+      findModel(models.decision)
+    ],
+    { concurrency: "unbounded" }
+  )
   const current = new Set<string>(Array.map(claims, ({ digest }) => digest))
-  const configured = yield* findModel(models.decision)
   const counts = { unreachable: 0, kept: 0 }
   yield* Stream.paginate(0, (after) =>
     db

@@ -28,8 +28,7 @@ export const dismiss = Effect.fn("Tension.dismiss")(function* (dismissals: Reado
   const reviews = yield* Effect.forEach(
     dismissals,
     Effect.fnUntraced(function* ({ first, second, reason }) {
-      const left = yield* claim(first)
-      const right = yield* claim(second)
+      const [left, right] = yield* Effect.all([claim(first), claim(second)], { concurrency: "unbounded" })
       return left.digest === right.digest ? [] : [{ pair: DigestPair.make(left.digest, right.digest), reason }]
     }),
     { concurrency: 1 }

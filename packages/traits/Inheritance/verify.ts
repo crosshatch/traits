@@ -42,9 +42,11 @@ export const verify = Effect.gen(function* () {
   if (staged === undefined) {
     return
   }
-  const committed = yield* rulings("HEAD").pipe(Effect.orElseSucceed(() => undefined))
+  const [committed, submodules] = yield* Effect.all(
+    [rulings("HEAD").pipe(Effect.orElseSucceed(() => undefined)), GitFiles.submodules],
+    { concurrency: "unbounded" }
+  )
   const changed = Array.filter(Record.keys(staged), (file) => staged[file] !== committed?.[file])
-  const submodules = yield* GitFiles.submodules
   const problems = yield* Effect.forEach(
     Array.filter(submodules, (submodule) => Array.some(changed, String.startsWith(`${submodule}/`))),
     Effect.fnUntraced(function* (submodule) {
@@ -56,9 +58,11 @@ export const verify = Effect.gen(function* () {
       if (String.isNonEmpty(status)) {
         return [{ submodule, problem: UnpublishedSubmoduleError.SubmoduleProblem.cases.Uncommitted.make({}) }]
       }
-      const head = yield* output(directory, ["rev-parse", "HEAD"])
+      const [head, index] = yield* Effect.all(
+        [output(directory, ["rev-parse", "HEAD"]), output(root, ["rev-parse", `:${submodule}`])],
+        { concurrency: "unbounded" }
+      )
       const commit = yield* pipe(head, S.decodeEffect(GitCommitHash))
-      const index = yield* output(root, ["rev-parse", `:${submodule}`])
       return yield* output(directory, ["for-each-ref", "--contains", head, "--count=1", "refs/remotes"]).pipe(
         Effect.map((remotes) => [
           ...(index === head
