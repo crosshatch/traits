@@ -11,8 +11,8 @@ const CheckActivity = S.Literals(["Review", "Fix", "Refine"])
 /** Why a check command stopped before its results were complete. */
 export type IncompleteCheckErrorReason = typeof IncompleteCheckErrorReason.Type
 export const IncompleteCheckErrorReason = S.TaggedUnion({
-  IncompleteComparisons: { count: S.Int },
-  IncompleteChecks: { count: S.Int },
+  IncompleteComparisons: { count: S.Int.check(S.isGreaterThan(0)) },
+  IncompleteChecks: { count: S.Int.check(S.isGreaterThan(0)) },
   DismissalExtractionFailed: { cause: AiError.AiError },
   AgentTimeout: { cause: S.instanceOf(Cause.TimeoutError), activity: CheckActivity }
 })

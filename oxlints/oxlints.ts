@@ -90,6 +90,7 @@ import { requireFilterMetadata } from "./require_filter_metadata.ts"
 import { requireNamedEffectFn } from "./require_named_effect_fn.ts"
 import { requireOperationSpan } from "./require_operation_span.ts"
 import { requireReadonlyTypeMembers } from "./require_readonly_type_members.ts"
+import { requireSameNamedTableType } from "./require_same_named_table_type.ts"
 import { requireSchemaTypeDocs } from "./require_schema_type_docs.ts"
 import { requireServiceMemberDocs } from "./require_service_member_docs.ts"
 import { restrictDisableComments } from "./restrict_disable_comments.ts"
@@ -184,6 +185,7 @@ export default definePlugin({
     "prefer-tagged-error-handling": preferTaggedErrorHandling,
     "require-cause-when-narrowing": requireCauseWhenNarrowing,
     "require-effect-all-explicit-concurrency": requireEffectAllExplicitConcurrency,
+    "require-same-named-table-type": requireSameNamedTableType,
     "require-error-class-suffix": requireErrorClassSuffix,
     "require-filter-metadata": requireFilterMetadata,
     "require-named-effect-fn": requireNamedEffectFn,

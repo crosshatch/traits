@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises"
 import path from "node:path"
 
-import { Array, Option, Order, pipe, Predicate, Record, String } from "effect"
+import { Array, Option, Order, pipe, Predicate, Record, Schema as S, String } from "effect"
 import type { PluginOption } from "vite-plus"
 
 import { sections } from "./Vocabulary.ts"
@@ -23,11 +23,9 @@ interface Page {
 const fields = (block: string) =>
   Record.fromEntries(
     Array.flatMap(String.split(block, "\n"), (line) =>
-      Option.match(String.indexOf(line, ":"), {
+      Option.match(pipe(line, S.decodeUnknownOption(S.TemplateLiteralParser([S.String, ":", S.String]))), {
         onNone: () => [],
-        onSome: (index) => [
-          [String.trim(String.slice(line, 0, index)), String.trim(String.slice(line, index + 1))] as const
-        ]
+        onSome: ([name, , value]) => [[String.trim(name), String.trim(value)] as const]
       })
     )
   )
@@ -89,8 +87,6 @@ const llms = (origin: string, pages: ReadonlyArray<Page>) =>
     "\n"
   )
 
-const markdownPage = /^\/docs\/(?<slug>[\w-]+)\.md$/u
-
 export const docsText = (options: {
   readonly content: string
   readonly setup: string
@@ -118,7 +114,12 @@ export const docsText = (options: {
             .catch(next)
           return undefined
         }
-        const slug = markdownPage.exec(url)?.groups?.slug
+        const slug = pipe(
+          url,
+          S.decodeUnknownOption(S.TemplateLiteralParser(["/docs/", S.String, ".md"])),
+          Option.map(([, name]) => name),
+          Option.getOrUndefined
+        )
         if (url !== "/llms.txt" && slug === undefined) {
           return next()
         }

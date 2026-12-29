@@ -11,7 +11,7 @@ const most = 10
 const buttons = Array.makeBy(most, (index) => Html.ref(`DocTabs.${index}`, "button"))
 
 const TabsMessage = UiSchema.TaggedEnum({
-  Chose: { index: S.Finite },
+  Chose: { index: S.Natural },
   PressedKey: { key: S.String }
 })
 
@@ -30,7 +30,7 @@ const keyTarget = (
 export const Tabs = Html.component({
   name: "DocTabs",
   props: S.Struct({ id: S.String, labels: S.Array(S.String) }),
-  model: S.Struct({ active: S.Finite }),
+  model: S.Struct({ active: S.Natural }),
   message: TabsMessage,
   slots: ["panels"]
 }).make({

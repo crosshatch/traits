@@ -36,7 +36,7 @@ export const decideConformance = (pack: Question) => {
     input: S.Struct({
       sources: S.NonEmptyArray(
         S.Struct({
-          id: S.Int,
+          id: S.Natural,
           path: WorkspacePath,
           /** Omitted when the excerpt is the whole file. */
           location: PositionRange.PositionRange.pipe(S.optionalKey),

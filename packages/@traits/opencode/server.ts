@@ -197,7 +197,7 @@ export const make = (check: Check) =>
             )
           )
         }
-        return yield* Effect.forEach(files, checkFile, { concurrency: "unbounded" })
+        return yield* Effect.forEach(files, checkFile, { concurrency: 8 })
       })
 
       yield* ctx.tool.hook(

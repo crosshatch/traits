@@ -11,10 +11,12 @@ export const CandidatePreview = S.Struct({
   flagged: S.Array(
     S.Struct({
       path: WorkspacePath.annotateKey({ description: "The workspace-relative path of a file the candidate flags." }),
-      suspicions: S.Int.annotateKey({ description: "How many suspicions the candidate raises in the file." })
+      suspicions: S.Int.check(S.isGreaterThan(0)).annotateKey({
+        description: "How many suspicions the candidate raises in the file."
+      })
     })
   ).annotateKey({ description: "The files the candidate would flag once enabled." }),
-  incomplete: S.Int.annotateKey({
+  incomplete: S.Natural.annotateKey({
     description: "How many checks against the candidate could not be finished, which flagged then leaves out."
   })
 }).annotate({

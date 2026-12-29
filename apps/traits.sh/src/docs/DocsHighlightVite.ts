@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises"
 import path from "node:path"
 
-import { Array, Option, Record, String } from "effect"
+import { Array, Option, pipe, Record, Schema as S, String } from "effect"
 import type { Markdown } from "effect/ui/html"
 import { parseMarkdownLenient } from "effect/ui/html/MarkdownParser"
 import { createCssVariablesTheme, createHighlighter, type BundledLanguage } from "shiki"
@@ -61,8 +61,6 @@ const blocksIn = (blocks: ReadonlyArray<Markdown.Block>): ReadonlyArray<Block> =
 /** A token: its text, the `--code-` variable naming its colour, and 1 when italic. */
 export type Token = readonly [text: string, colour: string, italic?: 1]
 
-const colourVariable = /^var\(--code-(?<name>[\w-]+)\)$/u
-
 export const docsHighlight = (options: { readonly content: string }): PluginOption => {
   let root = process.cwd()
   const highlighter = createHighlighter({
@@ -100,7 +98,11 @@ export const docsHighlight = (options: { readonly content: string }): PluginOpti
           }
           table[`${language}\n${code}`] = Array.map(shiki.codeToTokensBase(code, { lang, theme }), (line) =>
             Array.map(line, (token): Token => {
-              const colour = colourVariable.exec(token.color ?? "")?.groups?.name ?? "foreground"
+              const colour = pipe(
+                token.color ?? "",
+                S.decodeUnknownOption(S.TemplateLiteralParser(["var(--code-", S.String, ")"])),
+                Option.match({ onNone: () => "foreground", onSome: ([, name]) => name })
+              )
               return (token.fontStyle ?? 0) % 2 !== 0 ? [token.content, colour, 1] : [token.content, colour]
             })
           )
