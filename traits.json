@@ -79,6 +79,7 @@
       "name-repeated-types-for-shared-abstractions": "y:4b2038873fac90cf52e975a542c0149a8306b25611f8f379d7574fa7a271602e",
       "named-effect-fn-for-effectful-functions": "y:e6c324bed1e2b3bd72b361604d74824fb07370161803cd96bff2211f9e7662b4",
       "named-subsets-over-omit": "y:231def66361fa7c40cfdbe0fb3defe219178daa457f4d02c2482715a4411ac89",
+      "named-traits-over-restated-practices": "y:a0390b9665536eb747cff7f90415c1127b4e0f4363da69d52f0bc5abc3f49e79",
       "named-types-over-indexed-access": "y:0a0115f8b057088dc05e84771758f93a7a9fd49072f747eec646dbe5551af388",
       "namespace-import-without-duplicate-named-imports": "y:a52254201c8faec136512b5f3af99bfd24a136f090bdf4c7d62704a05e2babb9",
       "narrow-api-requests-to-needed-records": "y:7c533150a006a2baa0153d33c89a5aa6303d75be76154a2bf06d04f648481af4",
