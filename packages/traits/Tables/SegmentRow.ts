@@ -39,3 +39,7 @@ export const fromAssessment = ({ location, scores: { probabilities }, dismissed 
     notApplicableProbability: probabilities["not-applicable"],
     dismissed: dismissed ?? null
   }) satisfies Omit<T.segments["$inferInsert"], "id" | "assessment">
+
+/** Identifies the location a segment row covers within its assessment. */
+export const locationKey = ({ assessment, startLine, startColumn, endLine, endColumn }: T.segments["$inferInsert"]) =>
+  `${assessment}:${startLine}:${startColumn}:${endLine}:${endColumn}`

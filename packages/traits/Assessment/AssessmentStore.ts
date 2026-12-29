@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm"
+import { and, eq, or, sql } from "drizzle-orm"
 import { Array, Effect } from "effect"
 
 import * as Database from "../Database/index.ts"
@@ -6,6 +6,7 @@ import type { ModelReference } from "../Provider/index.ts"
 import type { FilePin, ResolvedFile, Threshold } from "../schema/index.ts"
 import { SegmentRow, T } from "../Tables/index.ts"
 import type { Trait } from "../Trait/index.ts"
+import * as SqlUtil from "../util/SqlUtil.ts"
 import type { Assessment } from "./Assessment.ts"
 import { isDismissalValid, type SegmentAssessment } from "./SegmentAssessment.ts"
 
@@ -108,51 +109,76 @@ export const record = Effect.fn("AssessmentStore.record")(function* (
       return
     }
     const saved = { path, model: modelRow.id, fileDigest: digest }
-    yield* Effect.forEach(
-      Array.filter(
-        updates,
-        ({ resolved, segments, complete }) =>
-          resolved.content.prelude === undefined && (complete || Array.isReadonlyArrayNonEmpty(segments))
-      ),
-      Effect.fnUntraced(function* ({ resolved, segments, complete }) {
-        const [row] = yield* db
-          .insert(T.assessments)
-          .values({ ...saved, criteriaDigest: resolved.pin.digest, complete })
-          .onConflictDoUpdate({
-            target: assessmentKey,
-            // A partial save never takes away what another process has already completed.
-            set: complete ? { complete } : { path }
-          })
-          .returning({ id: T.assessments.id })
-        if (row === undefined) {
-          return
-        }
-        for (const segment of segments) {
-          const columns = SegmentRow.fromAssessment(segment)
-          const [previous] = yield* db
-            .delete(T.segments)
-            .where(
+    const tracked = Array.filter(
+      updates,
+      ({ resolved, segments, complete }) =>
+        resolved.content.prelude === undefined && (complete || Array.isReadonlyArrayNonEmpty(segments))
+    )
+    if (!Array.isReadonlyArrayNonEmpty(tracked)) {
+      return
+    }
+    const rows = yield* db
+      .insert(T.assessments)
+      .values(
+        Array.map(tracked, ({ resolved, complete }) => ({ ...saved, criteriaDigest: resolved.pin.digest, complete }))
+      )
+      .onConflictDoUpdate({
+        target: assessmentKey,
+        // A partial save never takes away what another process has already completed.
+        set: { complete: sql`${T.assessments.complete} OR ${SqlUtil.excluded(T.assessments.complete)}` }
+      })
+      .returning({ id: T.assessments.id, criteriaDigest: T.assessments.criteriaDigest })
+    const ids = new Map(Array.map(rows, ({ id, criteriaDigest }) => [criteriaDigest, id] as const))
+    const replacements = new Map(
+      Array.flatMap(tracked, ({ resolved, segments }) => {
+        const assessment = ids.get(resolved.pin.digest)
+        return assessment === undefined
+          ? []
+          : Array.map(segments, (segment) => {
+              const row = { assessment, ...SegmentRow.fromAssessment(segment) }
+              return [SegmentRow.locationKey(row), { row, segment }] as const
+            })
+      })
+    )
+    for (const chunk of Array.chunksOf([...replacements.values()], 400)) {
+      const deleted = yield* db
+        .delete(T.segments)
+        .where(
+          or(
+            ...Array.map(chunk, ({ row }) =>
               and(
-                eq(T.segments.assessment, row.id),
-                sql`${T.segments.startLine} IS ${columns.startLine}`,
-                sql`${T.segments.startColumn} IS ${columns.startColumn}`,
-                sql`${T.segments.endLine} IS ${columns.endLine}`,
-                sql`${T.segments.endColumn} IS ${columns.endColumn}`
+                eq(T.segments.assessment, row.assessment),
+                sql`${T.segments.startLine} IS ${row.startLine}`,
+                sql`${T.segments.startColumn} IS ${row.startColumn}`,
+                sql`${T.segments.endLine} IS ${row.endLine}`,
+                sql`${T.segments.endColumn} IS ${row.endColumn}`
               )
             )
-            .returning()
-          const saved = previous && SegmentRow.toAssessment(previous)
-          const dismissed =
-            saved?.dismissed !== undefined &&
-            saved.scores.applicability === segment.scores.applicability &&
-            saved.scores.conformance === segment.scores.conformance
-              ? saved.dismissed
-              : columns.dismissed
-          yield* db.insert(T.segments).values({ assessment: row.id, ...columns, dismissed })
+          )
+        )
+        .returning()
+      const previous = new Map<string, SegmentAssessment | undefined>()
+      for (const row of deleted) {
+        const key = SegmentRow.locationKey(row)
+        if (!previous.has(key)) {
+          previous.set(key, SegmentRow.toAssessment(row))
         }
-      }),
-      { discard: true, concurrency: 1 }
-    )
+      }
+      yield* db.insert(T.segments).values(
+        Array.map(chunk, ({ row, segment }) => {
+          const saved = previous.get(SegmentRow.locationKey(row))
+          return {
+            ...row,
+            dismissed:
+              saved?.dismissed !== undefined &&
+              saved.scores.applicability === segment.scores.applicability &&
+              saved.scores.conformance === segment.scores.conformance
+                ? saved.dismissed
+                : row.dismissed
+          }
+        })
+      )
+    }
   }).pipe(Database.transaction)
 })
 

@@ -2,8 +2,12 @@
   "$schema": "./packages/traits/traits.schema.json",
   "agent": "claude",
   "elicitation": "client",
-  "exclude": ["packages/traits/CHANGELOG.md"],
-  "disable": ["packages/traits/*.md"],
+  "exclude": [
+    "packages/traits/CHANGELOG.md"
+  ],
+  "disable": [
+    "packages/traits/*.md"
+  ],
   "models": {
     "decision": "openrouter/google/gemini-decision-2",
     "embedding": "openrouter/perplexity/pplx-embed-v1-0.6b"
@@ -19,7 +23,7 @@
       "attach-documentation-to-type-symbols": "y:08c59696e6e08c673f3941f4e09a3c84573497946af7d9447749e300df5c04ee",
       "audience-focused-consumer-guidance": "y:189c54b289e23b9a0f2dfd4386daa082bafe6b3789ddd3844e3d1503c7f2d3c6",
       "avoid-unnecessary-operation-error-wrappers": "y:5465f2ee0a2b7be7eb74b4fd8d1c21f1f4b520946e4660ac4755688d0ed9805d",
-      "batch-sql-deletions-by-key": "y:182853dce88ec086c5b5fcdc8209ce644f3cac81d21b585bfd5cc490b0068a91",
+      "batch-sql-statements-over-per-item-loops": "y:060b8cb575585b84942529f805378d9e6e092dd46626319b203247a55971ec55",
       "bounded-quantities-in-traits": "y:d5ab80c3de32def63d27e15356beed7831bf1aa89aad72157367a807bc06bf80",
       "built-in-effect-cli-user-errors": "y:f008af622dddd9c8885213cfa6bb213fefc0e0a669adbc9ac57fe7b2bb0f1c54",
       "built-in-json-object-schema": "y:a0d13e48adf29044839cc59d051e2e3ec93cac168960b23732bd14d51be60b0c",

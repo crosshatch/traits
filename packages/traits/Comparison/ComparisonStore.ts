@@ -6,6 +6,7 @@ import type { ModelReference } from "../Provider/index.ts"
 import type { Reason } from "../schema/index.ts"
 import { T } from "../Tables/index.ts"
 import type { DigestPair } from "../util/DigestPair.ts"
+import * as SqlUtil from "../util/SqlUtil.ts"
 import type { Relation } from "./Relation.ts"
 
 /** What the decision model said of a pair of traits, and why a review dismissed it, when one did. */
@@ -59,16 +60,17 @@ export const record = Effect.fn("ComparisonStore.record")(function* (
     if (row === undefined) {
       return
     }
-    for (const {
-      pair: [first, second],
-      answer
-    } of comparisons) {
+    for (const chunk of Array.chunksOf(comparisons, 400)) {
       yield* db
         .insert(T.comparisons)
-        .values({ model: row.id, first, second, ...answer })
+        .values(Array.map(chunk, ({ pair: [first, second], answer }) => ({ model: row.id, first, second, ...answer })))
         .onConflictDoUpdate({
           target: [T.comparisons.model, T.comparisons.first, T.comparisons.second],
-          set: answer
+          set: {
+            relation: SqlUtil.excluded(T.comparisons.relation),
+            probability: SqlUtil.excluded(T.comparisons.probability),
+            dismissed: sql`coalesce(${SqlUtil.excluded(T.comparisons.dismissed)}, ${T.comparisons.dismissed})`
+          }
         })
     }
   }).pipe(Database.transaction)
