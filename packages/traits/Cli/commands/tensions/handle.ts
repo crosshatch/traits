@@ -26,7 +26,7 @@ export class IncompleteComparisonError extends S.TaggedError<
   IncompleteComparisonError,
   { readonly brand: unique symbol }
 >()("IncompleteComparisonError", {
-  unanswered: S.Int
+  unanswered: S.Int.check(S.isGreaterThan(0))
 }) {
   override readonly [Runtime.errorExitCode] = 2
   override get [CliError.userMessage]() {
