@@ -13,10 +13,13 @@ export const printSpend = Effect.gen(function* () {
   const spawned = yield* Agent.use((agent) => agent.wasSpawned)
   const weekly = Match.value(status).pipe(
     Match.when({ spend: { unpricedRequests: Number.isGreaterThan(0) } }, () => " · weekly cost incomplete"),
-    Match.when({ limit: Money.Unlimited }, ({ spend }) => ` · ${Money.format(spend.cost)} used this week (unlimited)`),
+    Match.when(
+      { limit: Money.Unlimited },
+      ({ spend }) => ` · ${Money.formatCost(spend.cost)} used this week (unlimited)`
+    ),
     Match.when(
       { limit: Match.number },
-      ({ spend, limit }) => ` · ${Money.format(spend.cost)} of ${Money.format(limit)} used this week`
+      ({ spend, limit }) => ` · ${Money.formatCost(spend.cost)} of ${Money.format(limit)} used this week`
     ),
     Match.orElse(() => "")
   )

@@ -154,6 +154,7 @@ describe(Spend.render, () => {
 
   it("distinguishes reported USD costs from missing prices", () => {
     assert.strictEqual(Spend.render({ ...spend, unpricedRequests: 1 }), "$0.003772 (partial)")
+    assert.strictEqual(Spend.render({ ...spend, cost: Money.Usd.make(0.02) }), "$0.020000")
     assert.strictEqual(Spend.render({ ...spend, cost: Money.Usd.make(0), unpricedRequests: 2 }), "cost unavailable")
   })
 })

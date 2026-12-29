@@ -54,6 +54,6 @@ export const render = ({ tokens, cost, requests, unpricedRequests }: Spend, verb
   const price =
     requests > 0 && unpricedRequests === requests
       ? "cost unavailable"
-      : `${Money.format(cost)}${unpricedRequests > 0 ? " (partial)" : ""}`
+      : `${Money.formatCost(cost)}${unpricedRequests > 0 ? " (partial)" : ""}`
   return verbose ? `${price} · ${Format.count(tokens.input)} tokens in · ${Format.count(tokens.output)} out` : price
 }

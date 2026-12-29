@@ -86,9 +86,11 @@ export const UsdLimitFromString = S.Trim.check(
   )
 )
 
+const currency = { style: "currency", currency: "USD", maximumFractionDigits: 9 } as const
+
 // oxlint-disable-next-line typescript/unbound-method -- Intl.NumberFormat returns a bound format function.
-export const format = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 9
-}).format
+export const format = new Intl.NumberFormat("en-US", currency).format
+
+/** Format a reported charge to at least micro-dollar precision. */
+// oxlint-disable-next-line typescript/unbound-method -- Intl.NumberFormat returns a bound format function.
+export const formatCost = new Intl.NumberFormat("en-US", { ...currency, minimumFractionDigits: 6 }).format
