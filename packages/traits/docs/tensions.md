@@ -52,10 +52,10 @@ with 2. MCP reports the number of unanswered pairs in
 With `--resolve`, the configured agent reads each group with read access and
 proposes changes: merging duplicates, separating overlapping scopes, and
 settling a contradiction only where the repository shows which trait holds.
-Traits applies them the way `evolve` does, recording each in the journal when it
-is on, and refuses a change to any trait outside the reported groups. Every
-automatic change must supply at least one replacement. To delete traits without
-replacing them, use an explicit `evolve` edit.
+Traits applies them the way `evolve` does and refuses a change to any trait
+outside the reported groups. Every automatic change must supply at least one
+replacement. To delete traits without replacing them, use an explicit `evolve`
+edit.
 
 The resolver explains its changes and can defer a pair when it lacks evidence.
 Deferred pairs remain open. When the agent identifies a false positive, Traits

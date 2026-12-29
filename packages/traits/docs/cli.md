@@ -9,9 +9,9 @@ order: 1
 
 Run the CLI from anywhere in the repository with your package manager's runner,
 such as `npx traits check`. `traits <command> --help` describes any command.
-Settings that commands save, such as the allowance and the journal, live in the
-main working tree's `traits.sqlite`, so every worktree of the repository shares
-them. `traits --version` prints the installed version.
+Settings that commands save, such as the allowance, live in the main working
+tree's `traits.sqlite`, so every worktree of the repository shares them.
+`traits --version` prints the installed version.
 
 ## traits check
 
@@ -48,9 +48,8 @@ read and fill the same saved decisions as full ones.
 
 `--dotenv` looks for the file from the current directory, then the workspace
 root, then the root of the repository's main worktree. Without it, Traits reads
-`.env` when there is one. With `--fix-uncertain`, validated refinements and
-their reasons are recorded in [the journal](cli.md#traits-journal) when it is
-on. A loop stops early when a pass leaves the check result unchanged.
+`.env` when there is one. A loop stops early when a pass leaves the check result
+unchanged.
 
 | Exit code | Meaning                                                                                                                                                                                                                   |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -177,18 +176,6 @@ traits allowance clear-unpriced          # acknowledge current missing prices on
 ```
 
 `set` takes `--usd`, `--unpriced` or both. See [the allowance](allowance.md).
-
-## traits journal
-
-```sh
-traits journal enable    # start recording trait changes in traits.journal
-traits journal status    # say whether they are recorded
-traits journal disable   # stop, and delete traits.journal
-```
-
-The journal is experimental: every `traits journal` command warns that it may
-change or be removed in any release. `disable` asks for confirmation when
-`traits.journal` exists. Pass `--yes` where there is no prompt to answer.
 
 ## traits telemetry
 

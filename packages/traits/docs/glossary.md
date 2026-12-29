@@ -64,9 +64,6 @@ review that gives each a ruling, enabled or disabled, saved under `inheritance`
 in `traits.json` with a digest of the definition. See
 [sharing traits](sharing.md).
 
-**Journal.** `traits.journal`, the committed history of every version of every
-trait and why it changed. See [the journal](cli.md#traits-journal).
-
 **Local database.** `traits.sqlite`, the one file where every Traits process in
 a repository saves decisions, loads decisions made elsewhere and coordinates
 with the others. See [the local database](local-database.md).

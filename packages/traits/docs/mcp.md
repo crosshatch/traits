@@ -70,11 +70,11 @@ for harnesses that answer forms silently.
 ## Several sessions at once
 
 Every session in every worktree of a repository shares one
-[local database](local-database.md), with its saved decisions, allowance and
-settings. A decision one session pays for is reused by all of them, and the
-allowance caps their combined spending. Writes to trait files and the journal
-are coordinated by a lock on the project. The sessions never talk to each other:
-the database is the only thing they share. See
+[local database](local-database.md), with its saved decisions and allowance. A
+decision one session pays for is reused by all of them, and the allowance caps
+their combined spending. Writes to trait files are coordinated by a lock on the
+project. The sessions never talk to each other: the database is the only thing
+they share. See
 [how processes stay in step](local-database.md#how-processes-stay-in-step).
 
 ## Updates

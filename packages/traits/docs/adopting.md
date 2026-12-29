@@ -84,9 +84,8 @@ the new contents and proposes again. After adopting, it calls `check`.
 Unchecked changes are dropped. Declining, cancelling or adopting nothing ends
 the proposal, and so does a form that fails, which the agent reports.
 
-`evolve` writes the trait files, and with [the journal](cli.md#traits-journal)
-on records every version and the reason. It creates directories as needed;
-nothing else does.
+`evolve` writes the trait files. It creates directories as needed; nothing else
+does.
 
 ## Where a new trait goes
 
@@ -115,5 +114,5 @@ it calls `evolve`.
 ## Editing by hand
 
 Trait files are ordinary Markdown in your repository, so you can also edit them
-directly and review them like code. Direct edits are not recorded in the journal
-and skip the tension comparison until the next check.
+directly and review them like code. Direct edits skip the tension comparison
+until the next check.

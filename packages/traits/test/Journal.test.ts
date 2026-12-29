@@ -3,14 +3,14 @@ import { assert, layer } from "@effect/vitest"
 import { Array, DateTime, Effect, FileSystem, HashMap, Layer, Path, pipe, Schema as S, String } from "effect"
 import { Digest } from "effect/crypto"
 
+import { RecordedEvolution } from "../Evolution/index.ts"
 import {
   Journal,
   JournalEntry,
   JournalIntegrityError,
   JournalIntegrityErrorReason,
-  Lineage,
-  RecordedEvolution
-} from "../Evolution/index.ts"
+  Lineage
+} from "../experimental/Journal/index.ts"
 import { GitRoot } from "../Git/index.ts"
 import { FilePin, Reason } from "../schema/index.ts"
 import * as JsonString from "../util/JsonString.ts"

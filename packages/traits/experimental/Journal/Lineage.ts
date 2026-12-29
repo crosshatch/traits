@@ -1,8 +1,8 @@
 import { Array, Effect, Equal, HashMap, HashSet, Option, Order, pipe, Schema as S, String } from "effect"
 
-import { Digest, FilePin } from "../schema/index.ts"
-import * as JsonString from "../util/JsonString.ts"
-import { RecordedEvolution } from "./Evolution.ts"
+import { RecordedEvolution } from "../../Evolution/Evolution.ts"
+import { Digest, FilePin } from "../../schema/index.ts"
+import * as JsonString from "../../util/JsonString.ts"
 import { JournalEntry } from "./JournalEntry.ts"
 import { JournalIntegrityError, JournalIntegrityErrorReason } from "./JournalIntegrityError.ts"
 

@@ -4,7 +4,8 @@ import { Array, Effect, FileSystem, Layer, Option, Path, pipe, Schema as S, Stri
 import { Digest as CryptoDigest } from "effect/crypto"
 import { ChildProcess } from "effect/process"
 
-import { evolve, Journal } from "../Evolution/index.ts"
+import { evolve } from "../Evolution/index.ts"
+import { Journal } from "../experimental/Journal/index.ts"
 import { GitRoot } from "../Git/index.ts"
 import * as Inheritance from "../Inheritance/index.ts"
 import { Digest, Reason } from "../schema/index.ts"

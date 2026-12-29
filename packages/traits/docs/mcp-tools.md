@@ -59,9 +59,7 @@ paths in `before`, complete definitions in `after`, and a `reason`. Omit
 `before` to create traits and `after` to delete them. `expected` passes the file
 versions `proposeTraits` returned, so the save fails if a file changed since.
 `dismissals` records tensions you chose to keep both traits of, exactly as
-`proposeTraits` returned them. It returns the paths read and written. With
-[the journal](cli.md#traits-journal) on, every version and the reason are
-recorded.
+`proposeTraits` returned them. It returns the paths read and written.
 
 ## inherit
 

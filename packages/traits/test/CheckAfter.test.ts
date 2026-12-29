@@ -33,6 +33,7 @@ import { printReport } from "../Cli/commands/check/printReport.ts"
 import { Verbose } from "../Cli/Flags.ts"
 import { DatabaseProvider } from "../Database/index.ts"
 import * as Evolution from "../Evolution/index.ts"
+import { Journal } from "../experimental/Journal/index.ts"
 import * as Git from "../Git/index.ts"
 import { LocalDatabase } from "../Local/index.ts"
 import * as Report from "../Report/index.ts"
@@ -737,7 +738,7 @@ describe("check --review", () => {
         ".env": "OPENAI_API_KEY=test",
         "traits/example.md": "---\nname: example\npurpose: Example\nassertion: Avoid bad.\n---\n"
       })
-      yield* Evolution.Journal.enable.pipe(Effect.provide([TestDatabase.layerLockAt(root), TempRepo.layer(root)]))
+      yield* Journal.enable.pipe(Effect.provide([TestDatabase.layerLockAt(root), TempRepo.layer(root)]))
       const repeat = loop === "--loop" || loop === "--loop=2"
       const scores = Match.value({ sourceOnly, both }).pipe(
         Match.when({ sourceOnly: true }, () => [0, 0]),

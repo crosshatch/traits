@@ -8,7 +8,6 @@ import { allowance } from "./commands/allowance.ts"
 import { baseline } from "./commands/baseline.ts"
 import { check } from "./commands/check/check.ts"
 import { inheritance } from "./commands/inheritance.ts"
-import { journal } from "./commands/journal.ts"
 import { list } from "./commands/list.ts"
 import { mcp } from "./commands/mcp/mcp.ts"
 import { prune } from "./commands/prune.ts"
@@ -28,7 +27,6 @@ export const run = Display.updateWarning.pipe(
         baseline.pipe(Command.provide(project)),
         check.pipe(Command.provide(project)),
         inheritance.pipe(Command.provide(project)),
-        journal.pipe(Command.provide(project)),
         list.pipe(Command.provide(project)),
         mcp.pipe(Command.provide(project)),
         prune.pipe(Command.provide(project)),

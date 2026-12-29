@@ -25,8 +25,7 @@ linked worktree of the repository open that same file. It has three roles.
   snapshot of the file and uploads a new one.
 - **The point of coordination.** Traits processes never talk to each other. They
   agree by reading and writing this file, which holds the allowance and what has
-  been spent against it, the pause, the journal setting and the locks that order
-  their writes.
+  been spent against it, the pause and the locks that order their writes.
 
 ## What it holds
 
@@ -37,8 +36,7 @@ linked worktree of the repository open that same file. It has three roles.
 | The baseline                       | A codebase you trust is not paid for.                                                                           |
 | Comparisons between traits         | [Tensions](tensions.md) are worked out once for each pair of traits.                                            |
 | The allowance, usage and the pause | One weekly limit caps every process together. See [cost](allowance.md).                                         |
-| Settings                           | A choice such as the [journal](cli.md#traits-journal) holds in every worktree.                                  |
-| Locks                              | Two processes never write the same trait file or journal at once.                                               |
+| Locks                              | Two processes never write the same trait file at once.                                                          |
 
 ## Why one SQLite file
 
@@ -85,9 +83,9 @@ step.
   to the limit applies only if the limit is still the one that process read, so
   two sessions cannot overwrite each other's answer. A pause in one session
   hides the paid tools in all of them.
-- **Changes to traits are ordered.** A change to a trait file or the journal
-  takes a lock, a row naming the process that holds it. Other processes wait,
-  and take the lock over if its holder has died.
+- **Changes to traits are ordered.** A change to a trait file takes a lock, a
+  row naming the process that holds it. Other processes wait, and take the lock
+  over if its holder has died.
 - **A new database is set up once.** Processes that start together on an empty
   file create its tables under the write lock, so only one of them does.
 - **Sessions notice each other.** Each MCP server watches the file and updates

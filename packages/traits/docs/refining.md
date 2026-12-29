@@ -63,10 +63,9 @@ stdout:
 ```
 
 An empty array leaves everything unchanged. Traits validates each proposal,
-writes the revised traits, records them in [the journal](cli.md#traits-journal)
-when it is on, and checks again with the remaining allowance. The summary counts
-the uncertain findings resolved, the suspicions among them and the unverified
-ones.
+writes the revised traits and checks again with the remaining allowance. The
+summary counts the uncertain findings resolved, the suspicions among them and
+the unverified ones.
 
 Combine it with `--fix-violations` to fix code first, then refine traits against
 the verified results. `--loop` repeats both; see

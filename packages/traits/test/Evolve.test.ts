@@ -4,7 +4,8 @@ import { Deferred, Effect, Exit, Fiber, FileSystem, Layer, Path, Schema as S, St
 import { Digest } from "effect/crypto"
 import { expectTypeOf } from "vite-plus/test"
 
-import { evolve, EvolveInput, Journal, TraitDraft, TraitReplacement } from "../Evolution/index.ts"
+import { evolve, EvolveInput, TraitDraft, TraitReplacement } from "../Evolution/index.ts"
+import { Journal } from "../experimental/Journal/index.ts"
 import { Reason } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TempRepo from "./TempRepo.ts"

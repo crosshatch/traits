@@ -1,6 +1,7 @@
 import { Array, Effect, Exit, FileSystem, Option, Path, pipe, Record, Schema as S, String } from "effect"
 import { ChildProcess } from "effect/process"
 
+import { Journal } from "../experimental/Journal/index.ts"
 import { GitFiles, GitRoot } from "../Git/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
 import { atLeastOne, Digest, FilePin, GitCommitHash, Reason, ResolvedFile, WorkspacePath } from "../schema/index.ts"
@@ -11,7 +12,6 @@ import * as Frontmatter from "../util/Frontmatter.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
 import { TraitReplacement } from "./Evolution.ts"
 import { EvolutionError, EvolutionErrorReason } from "./EvolutionError.ts"
-import * as Journal from "./Journal.ts"
 
 /** A change to trait files: the files to replace, the definitions to save in their place, and the reason. */
 export type EvolveInput = typeof EvolveInput.Type

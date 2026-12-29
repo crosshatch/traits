@@ -1,7 +1,7 @@
 import { Schema as S } from "effect"
 
-import { FilePin, WorkspacePath } from "../schema/index.ts"
-import { digests } from "./CommonFields.ts"
+import { digests } from "../../Evolution/CommonFields.ts"
+import { FilePin, WorkspacePath } from "../../schema/index.ts"
 
 /** How the journal failed verification. */
 export type JournalIntegrityErrorReason = typeof JournalIntegrityErrorReason.Type

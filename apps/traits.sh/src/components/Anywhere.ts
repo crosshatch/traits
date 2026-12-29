@@ -19,7 +19,7 @@ const places = [
   {
     title: "CLI",
     command: "traits check",
-    text: "Check the project, fix or review what it finds, find tensions, and manage the allowance and the journal. Every command is scriptable.",
+    text: "Check the project, fix or review what it finds, find tensions, and manage the allowance. Every command is scriptable.",
     link: guide("cli")
   },
   {
