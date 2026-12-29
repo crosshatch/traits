@@ -7,10 +7,10 @@ import { Database } from "./Database.ts"
 /** The row of a model, added when it is not saved yet. */
 export const saveModel = Effect.fnUntraced(function* (model: ModelReference) {
   const db = yield* Database
-  const [row] = yield* db
+  return yield* db
     .insert(T.models)
     .values(model)
     .onConflictDoUpdate({ target: [T.models.provider, T.models.model], set: model })
     .returning({ id: T.models.id })
-  return row
+    .pipe(Effect.map(([row]) => row))
 })

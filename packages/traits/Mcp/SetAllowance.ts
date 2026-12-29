@@ -46,15 +46,15 @@ export const layer = toolkit.toLayer(
     const session = yield* ContextUtil.pick(AllowancePrompts.PromptSession)
     return {
       setAllowance: Effect.fn("Mcp.setAllowance")(function* ({ answer, configureUnpriced }) {
-        const status = yield* Match.value(answer).pipe(
+        return yield* Match.value(answer).pipe(
           Match.when(Predicate.isUndefined, () =>
             (configureUnpriced === true ? AllowancePrompts.configureUnpriced : AllowancePrompts.resume).pipe(
               Effect.provide(TraitsConfig.layer)
             )
           ),
-          Match.orElse(AllowancePrompts.submit)
+          Match.orElse(AllowancePrompts.submit),
+          Effect.map((status) => ({ status }))
         )
-        return { status }
       }, Effect.provide(session))
     }
   })

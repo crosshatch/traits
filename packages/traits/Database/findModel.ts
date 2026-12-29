@@ -8,9 +8,9 @@ import { Database } from "./Database.ts"
 /** The row of a model something was saved from, if any was. Nothing is written. */
 export const findModel = Effect.fnUntraced(function* (model: ModelReference) {
   const db = yield* Database
-  const [saved] = yield* db
+  return yield* db
     .select({ id: T.models.id })
     .from(T.models)
     .where(and(eq(T.models.provider, model.provider), eq(T.models.model, model.model)))
-  return saved
+    .pipe(Effect.map(([saved]) => saved))
 })

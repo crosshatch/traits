@@ -20,19 +20,21 @@ const agentLayer = (agent?: typeof TraitsConfig.AgentConfig.Encoded) =>
       const fs = yield* FileSystem.FileSystem
       const root = yield* fs.makeTempDirectoryScoped()
       yield* fs.writeFileString(`${root}/marker`, "root")
-      const config = yield* pipe(
+      return yield* pipe(
         {
           models: { decision: "openai/example" },
           ...(agent === undefined ? {} : { agent })
         },
-        S.decodeEffect(TraitsConfig.TraitsConfig)
-      )
-      return Agent.layer.pipe(
-        Layer.provide([
-          Layer.succeed(TraitsSession.TraitsSession, { id: "parent-run", nested: false }),
-          Layer.succeed(GitRoot, { root, main: root }),
-          Layer.succeed(TraitsConfig.CurrentTraitsConfig, config)
-        ])
+        S.decodeEffect(TraitsConfig.TraitsConfig),
+        Effect.map((config) =>
+          Agent.layer.pipe(
+            Layer.provide([
+              Layer.succeed(TraitsSession.TraitsSession, { id: "parent-run", nested: false }),
+              Layer.succeed(GitRoot, { root, main: root }),
+              Layer.succeed(TraitsConfig.CurrentTraitsConfig, config)
+            ])
+          )
+        )
       )
     })
   ).pipe(Layer.provide(NodeServices.layer))
@@ -47,8 +49,7 @@ const run = Effect.fnUntraced(function* (
     const before = yield* service.wasSpawned
     assert.isFalse(before)
     const result = yield* Effect.result(progress === true ? invoke.pipe(Progress.checks) : invoke)
-    const spawned = yield* service.wasSpawned
-    return { result, spawned }
+    return yield* service.wasSpawned.pipe(Effect.map((spawned) => ({ result, spawned })))
   }).pipe(Effect.provide(agentLayer(agent)))
 })
 

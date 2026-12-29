@@ -63,7 +63,7 @@ export const run = Effect.fnUntraced(function* (
   if (onSpawn !== undefined) {
     yield* onSpawn
   }
-  const { stdout, ...status } = yield* Effect.all(
+  return yield* Effect.all(
     {
       stdout: handle.stdout.pipe(Stream.decodeText, Stream.mkString),
       stderr: handle.stderr.pipe(
@@ -77,15 +77,16 @@ export const run = Effect.fnUntraced(function* (
       exitCode: handle.exitCode
     },
     { concurrency: "unbounded" }
+  ).pipe(
+    Effect.map(({ stdout, ...status }) => ({
+      exit: {
+        executable: command.command,
+        args: Array.map(command.args, (arg) => (Redacted.isRedacted(arg) ? "<redacted>" : arg)),
+        ...status
+      },
+      stdout
+    }))
   )
-  return {
-    exit: {
-      executable: command.command,
-      args: Array.map(command.args, (arg) => (Redacted.isRedacted(arg) ? "<redacted>" : arg)),
-      ...status
-    },
-    stdout
-  }
 }, Effect.scoped)
 
 /** Return raw stdout on success or fail with the command's exit status and stderr tail. */

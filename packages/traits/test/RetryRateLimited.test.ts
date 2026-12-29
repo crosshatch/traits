@@ -19,8 +19,7 @@ it.effect("retries only rate limits with bounded waits and attempts", () =>
         return attempts.length <= times ? yield* error : "answered"
       }).pipe(retryRateLimited, Effect.result, Effect.forkChild)
       yield* TestClock.adjust("10 minutes")
-      const result = yield* Fiber.join(fiber)
-      return { attempts, result }
+      return yield* Fiber.join(fiber).pipe(Effect.map((result) => ({ attempts, result })))
     })
     const limited = failure(AiError.RateLimitError.make({}))
     const recovered = yield* decide(limited, 2)

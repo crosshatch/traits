@@ -69,8 +69,7 @@ const save = (journal: boolean) =>
 
 const file = Effect.gen(function* () {
   const { root } = yield* GitRoot
-  const path = yield* Path.Path
-  return path.join(root, filename)
+  return yield* Path.Path.useSync((path) => path.join(root, filename))
 })
 
 /** Starts recording, continuing the journal of a checkout that already has one. */

@@ -31,11 +31,10 @@ export const selecting = ({ path }: Candidate) =>
 export const detectTensions = Effect.fn("Inheritance.detectTensions")(function* (candidate: Candidate) {
   const active = yield* Trait.traits
   const resolved = yield* Trait.pin({ path: candidate.path, content: candidate.trait })
-  const { tensions } = yield* Tension.detect({
+  return yield* Tension.detect({
     traits: [...active, resolved],
     focus: new Set([candidate.path])
-  })
-  return tensions
+  }).pipe(Effect.map(({ tensions }) => tensions))
 })
 
 /**

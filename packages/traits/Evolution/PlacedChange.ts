@@ -47,7 +47,7 @@ export const fromEvolveInput = Effect.fn("PlacedChange.fromEvolveInput")(functio
       ? namesakes[0].pin.path
       : Trait.TraitLocation.sibling({ of: first.pin.path, name })
   }
-  const proposed = yield* Effect.forEach(
+  return yield* Effect.forEach(
     change.after ?? [],
     Effect.fnUntraced(function* (replacement) {
       const path = destination(replacement)
@@ -59,6 +59,5 @@ export const fromEvolveInput = Effect.fn("PlacedChange.fromEvolveInput")(functio
       return yield* Trait.pin({ path, content: replacement.trait })
     }),
     { concurrency: 1 }
-  )
-  return { change, proposed, expected } satisfies PlacedChange
+  ).pipe(Effect.map((proposed) => ({ change, proposed, expected }) satisfies PlacedChange))
 })

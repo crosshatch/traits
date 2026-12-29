@@ -45,16 +45,18 @@ export const syncRepos = Command.make("sync-repos", {
           const orgDir = path.join(reposDir, org)
           const entries = yield* fs.readDirectory(orgDir)
 
-          const repoNames = yield* Effect.filter(
+          return yield* Effect.filter(
             entries,
             (entry) => fs.stat(path.join(orgDir, entry)).pipe(Effect.map((info) => info.type === "Directory")),
             { concurrency: params.entryConcurrency }
+          ).pipe(
+            Effect.map(
+              Array.map((repo) => ({
+                entry: `${org}/${repo}`,
+                repoDir: path.join(orgDir, repo)
+              }))
+            )
           )
-
-          return Array.map(repoNames, (repo) => ({
-            entry: `${org}/${repo}`,
-            repoDir: path.join(orgDir, repo)
-          }))
         }),
         { concurrency: params.entryConcurrency }
       ).pipe(Effect.map(Array.flatten))

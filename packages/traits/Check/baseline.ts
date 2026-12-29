@@ -14,7 +14,7 @@ export const baseline = Effect.gen(function* () {
   const traits = yield* Trait.traits
   const assessable = Array.getSomes(Array.map(traits, AssessableTrait.make))
   const paths = Array.isReadonlyArrayEmpty(assessable) ? [] : yield* Input.select
-  const added = yield* Effect.forEach(
+  return yield* Effect.forEach(
     paths,
     Effect.fnUntraced(function* (path) {
       const matched = Array.filter(assessable, ({ matchesPath }) => matchesPath(path))
@@ -29,6 +29,5 @@ export const baseline = Effect.gen(function* () {
       )
     }),
     { concurrency }
-  )
-  return Number.sumAll(added)
+  ).pipe(Effect.map(Number.sumAll))
 }).pipe(Effect.withSpan("Check.baseline"))

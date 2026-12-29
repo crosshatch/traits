@@ -80,14 +80,18 @@ const read = Effect.gen(function* () {
     Effect.mapError(Database.invalidData)
   )
   const spend = yield* readSpend(usage)
-  const balance = yield* Balance.make({
+  return yield* Balance.make({
     limit: limit ?? undefined,
     paused: saved?.paused ?? false,
     unpriced: saved?.unpriced ?? "block",
     spend,
     pending: usage?.pending ?? 0
-  }).pipe(Effect.mapError(Database.invalidData))
-  return { balance, oldest: Option.fromNullishOr(usage?.oldest) }
+  }).pipe(
+    Effect.mapBoth({
+      onFailure: Database.invalidData,
+      onSuccess: (balance) => ({ balance, oldest: Option.fromNullishOr(usage?.oldest) })
+    })
+  )
 }).pipe(Database.transaction)
 
 /** Read the current limit, spend over the last seven days, and remaining USD across worktrees. */

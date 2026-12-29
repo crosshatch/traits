@@ -28,8 +28,11 @@ export const request = Effect.fn("AllowanceAmount.request")(
     }
     const { amount, unpriced } = choice.content
     if (amount !== "Custom") {
-      const value = yield* pipe(amount, S.decodeEffect(Money.UsdLimitFromString))
-      return { action: "accept" as const, value, unpriced }
+      return yield* pipe(
+        amount,
+        S.decodeEffect(Money.UsdLimitFromString),
+        Effect.map((value) => ({ action: "accept" as const, value, unpriced }))
+      )
     }
     const custom = yield* Elicitation.make({
       message: `${message}\nEnter the amount in USD, or -1 for no limit.`,

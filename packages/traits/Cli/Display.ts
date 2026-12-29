@@ -65,8 +65,10 @@ export const stderr = Effect.gen(function* () {
     return plain
   }
   const ci = yield* TruthyConfig.make("CI")
-  const term = yield* Config.String("TERM").pipe(Config.withDefault(""))
-  return ci || term === "dumb" ? plain : { columns: process.stderr.columns, color: false }
+  return yield* Config.String("TERM").pipe(
+    Config.withDefault(""),
+    Config.map((term) => (ci || term === "dumb" ? plain : { columns: process.stderr.columns, color: false }))
+  )
 }).pipe(Effect.orElseSucceed(() => plain))
 
 /** Separate foreground agent output from the next step, including when the agent streams stderr. */

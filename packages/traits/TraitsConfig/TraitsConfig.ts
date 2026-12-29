@@ -69,8 +69,7 @@ export const filename = "traits.json"
 /** Where the configuration file belongs. */
 export const path = Effect.gen(function* () {
   const { root } = yield* GitRoot
-  const path = yield* Path.Path
-  return path.join(root, filename)
+  return yield* Path.Path.useSync((path) => path.join(root, filename))
 })
 
 export const load = Effect.gen(function* () {

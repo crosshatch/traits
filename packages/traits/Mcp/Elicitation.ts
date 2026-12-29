@@ -74,10 +74,12 @@ export const make = Effect.fn("Elicitation.make")(function* <
   if (result.action !== "accept") {
     return result
   }
-  const content = yield* pipe(
+  return yield* pipe(
     result.content,
     S.decodeEffect(schema),
-    Effect.mapError((cause) => McpSchema.ElicitationDeclined.make({ request, cause }))
+    Effect.mapBoth({
+      onFailure: (cause) => McpSchema.ElicitationDeclined.make({ request, cause }),
+      onSuccess: (content) => ({ action: "accept" as const, content })
+    })
   )
-  return { action: "accept" as const, content }
 }, Effect.scoped)

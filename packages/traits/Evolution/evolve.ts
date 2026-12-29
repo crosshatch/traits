@@ -96,8 +96,7 @@ export const evolve = Effect.fn("Evolution.evolve")(
             })
           }
         }
-        const { frontmatter } = yield* parse(source)
-        return { source, name: frontmatter.name }
+        return yield* parse(source).pipe(Effect.map(({ frontmatter }) => ({ source, name: frontmatter.name })))
       }),
       { concurrency: 1 }
     )
@@ -213,8 +212,11 @@ export const evolve = Effect.fn("Evolution.evolve")(
         inherited,
         Effect.fnUntraced(function* ({ file }) {
           const { content } = yield* Trait.read(file)
-          const digest = yield* pipe(content, Digest.fromJson(Trait.Trait))
-          return [file, digest] as const
+          return yield* pipe(
+            content,
+            Digest.fromJson(Trait.Trait),
+            Effect.map((digest) => [file, digest] as const)
+          )
         }),
         { concurrency: 1 }
       )

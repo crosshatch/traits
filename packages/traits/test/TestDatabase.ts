@@ -63,17 +63,20 @@ export const assessments = Database.use((db) =>
         Effect.forEach(
           Effect.fnUntraced(function* ({ segments, complete, baselined, by, ...row }) {
             const model: string = yield* pipe(by, S.encodeEffect(ModelReferenceFromString))
-            const encoded = yield* pipe(
+            return yield* pipe(
               Array.map(segments, SegmentRow.toAssessment),
-              S.encodeUnknownEffect(S.Array(SegmentAssessment))
+              S.encodeUnknownEffect(S.Array(SegmentAssessment)),
+              Effect.map(
+                (encoded) =>
+                  ({
+                    ...row,
+                    model,
+                    ...(!complete && { complete }),
+                    ...(baselined && { baselined }),
+                    assessment: { segments: encoded }
+                  }) satisfies SavedAssessment
+              )
             )
-            return {
-              ...row,
-              model,
-              ...(!complete && { complete }),
-              ...(baselined && { baselined }),
-              assessment: { segments: encoded }
-            } satisfies SavedAssessment
           }),
           { concurrency: 1 }
         )

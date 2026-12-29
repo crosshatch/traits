@@ -603,11 +603,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         if (status._tag !== "InputRequired") {
           return yield* Effect.die("Expected a delegated question")
         }
-        const result = yield* client.callTool({
-          name: "setAllowance",
-          arguments: { answer: { requestId: status.requestId, prompt: { _tag: "Amount", choice } } }
-        })
-        return result.structuredContent
+        return yield* client
+          .callTool({
+            name: "setAllowance",
+            arguments: { answer: { requestId: status.requestId, prompt: { _tag: "Amount", choice } } }
+          })
+          .pipe(Effect.map((result) => result.structuredContent))
       })
       const cancelled = yield* answer({ _tag: "Cancel" })
       assert.deepEqual(cancelled, { status: Mcp.AllowancePrompts.AllowanceOutcome.cases.Cancelled.make({}) })
@@ -2439,8 +2440,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const inspect = Effect.fnUntraced(function* (args: Record<string, unknown>) {
         const result = yield* client.callTool({ name: "inspect", arguments: args })
         assert.isFalse(result.isError === true)
-        const { snapshot } = yield* pipe(result.structuredContent, S.decodeUnknownEffect(Mcp.Inspect.InspectResult))
-        return snapshot
+        return yield* pipe(
+          result.structuredContent,
+          S.decodeUnknownEffect(Mcp.Inspect.InspectResult),
+          Effect.map(({ snapshot }) => snapshot)
+        )
       })
       const empty = yield* inspect({})
       assert.isUndefined(empty)

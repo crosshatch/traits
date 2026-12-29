@@ -9,8 +9,9 @@ export const fromCurrentDirectory = Effect.fnUntraced(function* (given: string) 
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const { root } = yield* GitRoot
-  const current = yield* fs.realPath(path.resolve())
-  return pipe({ from: root, to: path.resolve(current, given) }, PathUtil.relative(path))
+  return yield* fs
+    .realPath(path.resolve())
+    .pipe(Effect.map((current) => pipe({ from: root, to: path.resolve(current, given) }, PathUtil.relative(path))))
 })
 
 /** A directory a terminal gives relative to the current directory, as a workspace directory, or undefined when none was given. */

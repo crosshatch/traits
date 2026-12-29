@@ -68,6 +68,7 @@
       "keep-internal-synchronization-out-of-agent-workflows": "y:1207fa5bd9059e5c6a4747e162ce748a67258800b42b7a28f6ad7cec09486149",
       "keep-schema-failures-typed": "y:0da6e83a0e74ad0031c0cd11d976b516f9d99b11945fcde5fa772dd3c7fd261d",
       "lint-rules-over-code-checkable-traits": "y:d2eae50ad624366efea3cec27380259ffed56586e6b457e8debe5096c96f5697",
+      "map-final-effect-transformations-in-pipeline": "y:fd9f3d94c099e634e2b6e4d0d99a614dfbe09d2fcc93dd652ccc8f4d2cdf6993",
       "match-for-multi-branch-conditionals": "y:545bc9933a87214cb6fde322feb4d0132ca45350c77b99171c7d5aa257174c26",
       "module-functions-over-dependency-wrapping-services": "y:17f40efaaecc96cd271530963b8efb3a574a91090b2c84c83bacd0be268a93df",
       "named-effect-fn-for-effectful-functions": "y:e6c324bed1e2b3bd72b361604d74824fb07370161803cd96bff2211f9e7662b4",

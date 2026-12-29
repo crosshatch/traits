@@ -171,7 +171,7 @@ export const baseline = Effect.fn("AssessmentStore.baseline")(function* (
     if (modelRow === undefined) {
       return 0
     }
-    const rows = yield* db
+    return yield* db
       .insert(T.assessments)
       .values(
         Array.map(traits, ({ pin }) => ({
@@ -189,6 +189,6 @@ export const baseline = Effect.fn("AssessmentStore.baseline")(function* (
         setWhere: eq(T.assessments.baselined, false)
       })
       .returning({ id: T.assessments.id })
-    return rows.length
+      .pipe(Effect.map((rows) => rows.length))
   }).pipe(Database.transaction)
 })

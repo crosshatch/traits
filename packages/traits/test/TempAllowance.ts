@@ -13,8 +13,7 @@ const root = Layer.effect(
   GitRoot,
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
-    const root = yield* fs.makeTempDirectoryScoped()
-    return { root, main: undefined }
+    return yield* fs.makeTempDirectoryScoped().pipe(Effect.map((root) => ({ root, main: undefined })))
   })
 )
 

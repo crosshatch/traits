@@ -67,12 +67,13 @@ layer(NodeServices.layer)("the GitHub Action's check script", (it) => {
           assert.sameMembers(databaseFiles(left), databaseFiles(before))
           const restoredConfig = yield* fs.readFileString(path.join(repo, "traits.json"))
           assert.strictEqual(restoredConfig, config)
-          const reported = yield* fs.readFileString(output)
-          return {
-            exitCode,
-            requests: Array.filter(String.split(stdout, "\n"), String.includes(OfflineProvider.marker)).length,
-            reported
-          }
+          return yield* fs.readFileString(output).pipe(
+            Effect.map((reported) => ({
+              exitCode,
+              requests: Array.filter(String.split(stdout, "\n"), String.includes(OfflineProvider.marker)).length,
+              reported
+            }))
+          )
         }, Effect.scoped)
 
         const first = yield* runCheck(false)
@@ -134,8 +135,7 @@ layer(NodeServices.layer)("the GitHub Action's check script", (it) => {
         const localState = yield* Effect.gen(function* () {
           const db = yield* Database.Database
           const [saved] = yield* db.select().from(T.allowances)
-          const usage = yield* db.$count(T.usage)
-          return [saved?.nanodollars, usage]
+          return yield* db.$count(T.usage).pipe(Effect.map((usage) => [saved?.nanodollars, usage]))
         }).pipe(Effect.provide(TestDatabase.layerAt(repo)))
         assert.deepEqual(localState, [7_000_000_000, 0])
 

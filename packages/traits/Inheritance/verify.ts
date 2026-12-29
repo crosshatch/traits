@@ -29,8 +29,14 @@ export const verify = Effect.gen(function* () {
       return undefined
     }
     const document = yield* pipe(stdout, JsonString.decode(S.JsonObject))
-    const { enabled, disabled } = yield* pipe(document.inheritance ?? {}, S.decodeUnknownEffect(InheritanceConfig))
-    return { ...Record.map(disabled, (digest) => `n:${digest}`), ...Record.map(enabled, (digest) => `y:${digest}`) }
+    return yield* pipe(
+      document.inheritance ?? {},
+      S.decodeUnknownEffect(InheritanceConfig),
+      Effect.map(({ enabled, disabled }) => ({
+        ...Record.map(disabled, (digest) => `n:${digest}`),
+        ...Record.map(enabled, (digest) => `y:${digest}`)
+      }))
+    )
   })
   const staged = yield* rulings("")
   if (staged === undefined) {
@@ -53,13 +59,14 @@ export const verify = Effect.gen(function* () {
       const head = yield* output(directory, ["rev-parse", "HEAD"])
       const commit = yield* pipe(head, S.decodeEffect(GitCommitHash))
       const index = yield* output(root, ["rev-parse", `:${submodule}`])
-      const remotes = yield* output(directory, ["for-each-ref", "--contains", head, "--count=1", "refs/remotes"])
-      return [
-        ...(index === head ? [] : [{ submodule, problem: SubmoduleProblem.cases.Unstaged.make({}) }]),
-        ...(String.isNonEmpty(remotes)
-          ? []
-          : [{ submodule, problem: SubmoduleProblem.cases.Unpushed.make({ commit }) }])
-      ]
+      return yield* output(directory, ["for-each-ref", "--contains", head, "--count=1", "refs/remotes"]).pipe(
+        Effect.map((remotes) => [
+          ...(index === head ? [] : [{ submodule, problem: SubmoduleProblem.cases.Unstaged.make({}) }]),
+          ...(String.isNonEmpty(remotes)
+            ? []
+            : [{ submodule, problem: SubmoduleProblem.cases.Unpushed.make({ commit }) }])
+        ])
+      )
     }),
     { concurrency: 4 }
   )

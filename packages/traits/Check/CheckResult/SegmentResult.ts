@@ -39,7 +39,11 @@ export const fromOutcome = Effect.fnUntraced(function* (
         : IncompleteAssessmentReason.IncompleteAssessmentReason.cases.InvalidModelResponse.make({})
     ) satisfies SegmentResult
   }
-  const scores = yield* pipe(outcome.success.probabilities, scoresFromProbabilities, S.decodeEffect(SegmentScores))
   const location = Segment.location(segment)
-  return Result.succeed({ ...(location && { location }), scores }) satisfies SegmentResult
+  return yield* pipe(
+    outcome.success.probabilities,
+    scoresFromProbabilities,
+    S.decodeEffect(SegmentScores),
+    Effect.map((scores) => Result.succeed({ ...(location && { location }), scores }) satisfies SegmentResult)
+  )
 })

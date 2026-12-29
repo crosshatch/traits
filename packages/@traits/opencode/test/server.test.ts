@@ -73,10 +73,10 @@ const run = Effect.fnUntraced(function* (check: Check, code: string) {
     action: { type: "code", code }
   })
   // Run explicitly so a slow host cannot miss a near-future trigger during setup.
-  const info = yield* opencode.experimental.automation
-    .run({ automationID: automation.id })
-    .pipe(Effect.timeout("20 seconds"))
-  return { info, runs, results }
+  return yield* opencode.experimental.automation.run({ automationID: automation.id }).pipe(
+    Effect.timeout("20 seconds"),
+    Effect.map((info) => ({ info, runs, results }))
+  )
 })
 
 const callProbe = "return { state: await tools.probe({}) }"

@@ -78,7 +78,7 @@ const describe = Effect.fn("TraitAdoption.describe")(function* (
   const path = yield* Path.Path
   const { before, after } = parts(change)
   const written = new Set(Array.map(proposed, ({ pin }) => pin.path))
-  const traits = yield* Effect.forEach(
+  return yield* Effect.forEach(
     Array.zip(after, proposed),
     Effect.fnUntraced(function* ([{ directory, trait }, { pin }]) {
       const found =
@@ -95,22 +95,25 @@ const describe = Effect.fn("TraitAdoption.describe")(function* (
       ]
     }),
     { concurrency: 1 }
-  )
-  return Array.join(
-    Array.filter(
-      [
-        title,
-        ...Array.flatten(traits),
-        Array.isReadonlyArrayNonEmpty(before) ? `Reason: ${change.reason}` : undefined,
-        ...Array.map(
-          tensions,
-          ({ first, second, relation, probability }) =>
-            `In tension with ${written.has(first) ? second : first}: ${relation} (${probability.toFixed(2)}).`
-        )
-      ],
-      Predicate.isNotUndefined
-    ),
-    "\n\n"
+  ).pipe(
+    Effect.map((traits) =>
+      Array.join(
+        Array.filter(
+          [
+            title,
+            ...Array.flatten(traits),
+            Array.isReadonlyArrayNonEmpty(before) ? `Reason: ${change.reason}` : undefined,
+            ...Array.map(
+              tensions,
+              ({ first, second, relation, probability }) =>
+                `In tension with ${written.has(first) ? second : first}: ${relation} (${probability.toFixed(2)}).`
+            )
+          ],
+          Predicate.isNotUndefined
+        ),
+        "\n\n"
+      )
+    )
   )
 })
 
@@ -201,21 +204,24 @@ const question = Effect.fnUntraced(function* ({ original, alternatives = [] }: P
     return yield* describe(original, `${statement(original.placed.change)}?`)
   }
   const proposed = yield* describe(original, `Proposed: ${statement(original.placed.change)}`)
-  const options = yield* Effect.forEach(
+  return yield* Effect.forEach(
     alternatives,
     (alternative, index) => describe(alternative, `Option ${index + 1}: ${statement(alternative.placed.change)}`),
     { concurrency: 1 }
-  )
-  return Array.join(
-    [
-      "How should this change settle its tension with existing traits?",
-      proposed,
-      ...options,
-      Array.isReadonlyArrayNonEmpty(original.tensions)
-        ? "Keep both adopts the change as first proposed and records that its traits can stand together, so the tension is no longer reported."
-        : "As proposed adopts the change as first proposed."
-    ],
-    "\n\n"
+  ).pipe(
+    Effect.map((options) =>
+      Array.join(
+        [
+          "How should this change settle its tension with existing traits?",
+          proposed,
+          ...options,
+          Array.isReadonlyArrayNonEmpty(original.tensions)
+            ? "Keep both adopts the change as first proposed and records that its traits can stand together, so the tension is no longer reported."
+            : "As proposed adopts the change as first proposed."
+        ],
+        "\n\n"
+      )
+    )
   )
 })
 

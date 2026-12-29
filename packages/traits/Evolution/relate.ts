@@ -1,4 +1,4 @@
-import { Array, Effect, Order, pipe, Record, Result, Schema as S, Stream } from "effect"
+import { Array, Effect, flow, Order, pipe, Record, Result, Schema as S, Stream } from "effect"
 import { Decision } from "effect/ai"
 
 import { Batches } from "../Decision/index.ts"
@@ -91,6 +91,9 @@ export const relate = Effect.fn("Evolution.relate")(function* (insight: string) 
     ),
     Stream.runCollect
   )
-  const decoded = yield* pipe(Array.flatten(related), S.decodeEffect(S.Array(RelatedTrait)))
-  return Array.take(Array.sort(decoded, byProbability), limit)
+  return yield* pipe(
+    Array.flatten(related),
+    S.decodeEffect(S.Array(RelatedTrait)),
+    Effect.map(flow(Array.sort(byProbability), Array.take(limit)))
+  )
 })

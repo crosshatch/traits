@@ -37,7 +37,7 @@ const weigh = Effect.fnUntraced(function* <Input extends S.Constraint, D extends
     S.encodeEffect(S.fromJsonString(S.toCodecJson(options.input))),
     Effect.map(counter.count)
   )
-  const questions = yield* Effect.forEach(
+  return yield* Effect.forEach(
     Record.keys(options.decisions),
     <K extends string>(name: K) => {
       const entry: Entry<D> = [name, options.decisions[name]]
@@ -48,8 +48,7 @@ const weigh = Effect.fnUntraced(function* <Input extends S.Constraint, D extends
       )
     },
     { concurrency: "unbounded" }
-  )
-  return { questions, remaining: maxRequestTokens - inputTokens }
+  ).pipe(Effect.map((questions) => ({ questions, remaining: maxRequestTokens - inputTokens })))
 })
 
 /** Ask one funded request and record what it spent. A failure only the user can fix becomes an `ProviderError`. */
@@ -159,16 +158,19 @@ export const stream = Effect.fn("Batches.stream")(function* <Input extends S.Con
 export const collect = Effect.fn("Batches.collect")(function* <D extends Decisions, E, R>(
   batches: Stream.Stream<Batch<D>, E, R>
 ) {
-  const answered = yield* batches.pipe(
+  return yield* batches.pipe(
     Stream.mapEffect(
       flow(
         Result.mapError(({ error }) => error),
         Effect.fromResult
       )
     ),
-    Stream.runCollect
+    Stream.runCollect,
+    Effect.map(
+      (answered) =>
+        Record.fromEntries(Array.flatMap(answered, Record.toEntries)) as {
+          readonly [K in keyof D]: Decision.Outcome<D[K]>
+        }
+    )
   )
-  return Record.fromEntries(Array.flatMap(answered, Record.toEntries)) as {
-    readonly [K in keyof D]: Decision.Outcome<D[K]>
-  }
 })

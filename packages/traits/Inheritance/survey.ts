@@ -70,15 +70,17 @@ export const survey = Effect.fn("Inheritance.survey")(function* (directory?: Wor
   const found = yield* Effect.forEach(
     directories,
     Effect.fnUntraced(function* (directory) {
-      const names = yield* fs
-        .readDirectory(path.join(root, directory), { recursive: true })
-        .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(Array.empty<string>())))
-      return Array.flatMap(names, (name) => {
-        const relative = pipe(name, PathUtil.slashed(path))
-        return /(?:^|\/)node_modules\//u.test(relative)
-          ? []
-          : [directory === "." ? relative : `${directory}/${relative}`]
-      })
+      return yield* fs.readDirectory(path.join(root, directory), { recursive: true }).pipe(
+        Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(Array.empty<string>())),
+        Effect.map(
+          Array.flatMap((name) => {
+            const relative = pipe(name, PathUtil.slashed(path))
+            return /(?:^|\/)node_modules\//u.test(relative)
+              ? []
+              : [directory === "." ? relative : `${directory}/${relative}`]
+          })
+        )
+      )
     }),
     { concurrency: 4 }
   )
@@ -107,8 +109,11 @@ export const survey = Effect.fn("Inheritance.survey")(function* (directory?: Wor
         return { file, own, definition: Result.fail(Array.isReadonlyArrayNonEmpty(entries)) }
       }
       const { content } = resolved.success
-      const digest = yield* pipe(content, Digest.fromJson(Trait.Trait))
-      return { file, own, definition: Result.succeed({ trait: content, digest }) }
+      return yield* pipe(
+        content,
+        Digest.fromJson(Trait.Trait),
+        Effect.map((digest) => ({ file, own, definition: Result.succeed({ trait: content, digest }) }))
+      )
     }),
     { concurrency: 16 }
   )

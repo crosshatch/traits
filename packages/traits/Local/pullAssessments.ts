@@ -29,6 +29,5 @@ export const pullAssessments = Effect.fn("Local.pullAssessments")(function* (cac
   const run = pipe(Array.max(found, Order.String), String.split(" "), Array.lastNonEmpty)
   const directory = yield* fs.makeTempDirectoryScoped()
   yield* gh(["run", "download", run, "--name", name, "--dir", directory])
-  const added = yield* copyAssessments(directory)
-  return Option.some(added)
+  return yield* Effect.asSome(copyAssessments(directory))
 }, Effect.scoped)

@@ -7,8 +7,11 @@ import * as TempRepo from "./TempRepo.ts"
 
 /** The file that defines the trait. */
 const file = Effect.fnUntraced(function* ({ body, ...frontmatter }: Trait.Trait) {
-  const content = yield* pipe({ frontmatter, body }, Frontmatter.serialize(Trait.TraitFrontmatter))
-  return { path: `traits/${frontmatter.name}.md`, content }
+  return yield* pipe(
+    { frontmatter, body },
+    Frontmatter.serialize(Trait.TraitFrontmatter),
+    Effect.map((content) => ({ path: `traits/${frontmatter.name}.md`, content }))
+  )
 })
 
 export const resolve = (trait: Trait.Trait) => file(trait).pipe(Effect.flatMap(Trait.resolve))

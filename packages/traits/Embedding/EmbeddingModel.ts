@@ -4,21 +4,27 @@ import { EmbeddingModel } from "effect/ai"
 import { DeferredClient, type ModelReference, ProviderClient, type ProviderLayers } from "../Provider/index.ts"
 
 const compatible = Effect.fnUntraced(function* (client: ProviderClient.CompatibleClient, model: string) {
-  const clientLayer = yield* client
-  return Effect.promise(() => import("@effect/ai-openai-compat")).pipe(
-    Effect.map(({ OpenAiEmbeddingModel }) => OpenAiEmbeddingModel.layer({ model })),
-    Layer.unwrap,
-    Layer.provide(clientLayer)
+  return yield* client.pipe(
+    Effect.map((clientLayer) =>
+      Effect.promise(() => import("@effect/ai-openai-compat")).pipe(
+        Effect.map(({ OpenAiEmbeddingModel }) => OpenAiEmbeddingModel.layer({ model })),
+        Layer.unwrap,
+        Layer.provide(clientLayer)
+      )
+    )
   )
 })
 
 const layers = {
   openai: Effect.fn("EmbeddingModel.openai")(function* (model: string) {
-    const client = yield* ProviderClient.openai
-    return Effect.promise(() => import("@effect/ai-openai")).pipe(
-      Effect.map(({ OpenAiEmbeddingModel }) => OpenAiEmbeddingModel.layer({ model })),
-      Layer.unwrap,
-      Layer.provide(client)
+    return yield* ProviderClient.openai.pipe(
+      Effect.map((client) =>
+        Effect.promise(() => import("@effect/ai-openai")).pipe(
+          Effect.map(({ OpenAiEmbeddingModel }) => OpenAiEmbeddingModel.layer({ model })),
+          Layer.unwrap,
+          Layer.provide(client)
+        )
+      )
     )
   }),
   openrouter: Effect.fn("EmbeddingModel.openrouter")(function* (model: string) {

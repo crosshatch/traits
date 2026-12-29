@@ -59,7 +59,7 @@ export const parse = <T extends S.Top>(schema: T) => {
     }
     const yaml = match.groups?.yaml ?? ""
     const body = pipe(input.content, String.slice(match[0].length), String.trim)
-    const frontmatter = yield* Effect.try({
+    return yield* Effect.try({
       try: (): unknown => Yaml.parse(yaml),
       catch: (cause) => {
         const position = S.is(S.instanceOf(Yaml.YAMLParseError))(cause) ? cause.linePos?.[0] : undefined
@@ -72,8 +72,10 @@ export const parse = <T extends S.Top>(schema: T) => {
           cause
         })
       }
-    }).pipe(Effect.flatMap(decode))
-    return { frontmatter, body }
+    }).pipe(
+      Effect.flatMap(decode),
+      Effect.map((frontmatter) => ({ frontmatter, body }))
+    )
   })
 }
 
@@ -86,7 +88,11 @@ export interface SerializeInput<T extends S.Top> {
 export const serialize = <T extends S.Top>(schema: T) => {
   const encode = S.encodeEffect(S.toCodecJson(schema), { onExcessProperty: "error" })
   return Effect.fn("Frontmatter.serialize")(function* (input: SerializeInput<T>) {
-    const frontmatter = yield* encode(input.frontmatter)
-    return `---\n${Yaml.stringify(frontmatter, { blockQuote: "literal", lineWidth: 0 })}---\n${input.body ?? ""}`
+    return yield* encode(input.frontmatter).pipe(
+      Effect.map(
+        (frontmatter) =>
+          `---\n${Yaml.stringify(frontmatter, { blockQuote: "literal", lineWidth: 0 })}---\n${input.body ?? ""}`
+      )
+    )
   })
 }

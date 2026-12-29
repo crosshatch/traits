@@ -27,9 +27,8 @@ export const record = Effect.fn("Inheritance.record")(function* ({ path: file, d
   if (digest !== undefined && current !== digest) {
     return yield* StaleRulingError.make({ path: file })
   }
-  const { current: rulings } = yield* TraitsConfig.updateInheritance(({ enabled, disabled }) => ({
+  return yield* TraitsConfig.updateInheritance(({ enabled, disabled }) => ({
     enabled: enable ? { ...enabled, [file]: current } : Record.remove(enabled, file),
     disabled: enable ? Record.remove(disabled, file) : { ...disabled, [file]: current }
-  }))
-  return rulings
+  })).pipe(Effect.map(({ current: rulings }) => rulings))
 })

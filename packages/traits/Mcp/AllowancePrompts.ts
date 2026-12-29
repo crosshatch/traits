@@ -106,12 +106,14 @@ export class PromptSession extends Context.Service<
   }
 >()("traits/Mcp/AllowancePrompts/PromptSession") {}
 
-export const layer = Effect.gen(function* () {
-  const prompts = yield* Semaphore.make(1)
-  const cancelled = yield* Ref.make(false)
-  const open = yield* Ref.make(Option.none<OpenPrompt>())
-  return { prompts, cancelled, open }
-}).pipe(Layer.effect(PromptSession))
+export const layer = Effect.all(
+  {
+    prompts: Semaphore.make(1),
+    cancelled: Ref.make(false),
+    open: Ref.make(Option.none<OpenPrompt>())
+  },
+  { concurrency: 1 }
+).pipe(Layer.effect(PromptSession))
 
 const exclusive = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
@@ -160,10 +162,12 @@ const latestOutcome = Effect.gen(function* () {
 
 const openAmount = Effect.fnUntraced(function* (clientId: number) {
   const { open } = yield* PromptSession
-  const asked = yield* Ref.get(open)
-  return Option.filter(
-    asked,
-    ({ context }) => context.clientId === clientId && pipe(context.subject, PromptSubject.$is("Amount"))
+  return yield* Ref.get(open).pipe(
+    Effect.map(
+      Option.filter(
+        ({ context }) => context.clientId === clientId && pipe(context.subject, PromptSubject.$is("Amount"))
+      )
+    )
   )
 })
 
@@ -259,8 +263,9 @@ const applyUnpricedChoice = Effect.fnUntraced(function* ({
     if (pending.count === 0) {
       return yield* AllowanceChangedError.make({})
     }
-    const count = yield* pending.clear
-    return AllowanceOutcome.cases.UnpricedCleared.make({ count, warning: unpricedWarning })
+    return yield* pending.clear.pipe(
+      Effect.map((count) => AllowanceOutcome.cases.UnpricedCleared.make({ count, warning: unpricedWarning }))
+    )
   }
   yield* AllowanceStore.configure({ expected: balance, unpriced: choice.unpriced })
   return AllowanceOutcome.cases.PolicySet.make({ unpriced: choice.unpriced })

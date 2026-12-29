@@ -111,8 +111,11 @@ export const pin = Effect.fn("Trait.pin")(function* ({
 }) {
   const criteria = yield* pipe(content, S.decodeEffect(TraitCriteria))
   const digest = yield* pipe(criteria, Digest.fromJson(TraitCriteria))
-  const pin = yield* pipe({ path, digest }, S.decodeEffect(Input.FilePin))
-  return { pin, content } satisfies Input.ResolvedFile<Trait>
+  return yield* pipe(
+    { path, digest },
+    S.decodeEffect(Input.FilePin),
+    Effect.map((pin) => ({ pin, content }) satisfies Input.ResolvedFile<Trait>)
+  )
 })
 
 export const resolve = Effect.fn("Trait.resolve")(function* (input: Input.Input) {
@@ -137,7 +140,7 @@ export const read = Effect.fn("Trait.read")(
 export const located = Effect.gen(function* () {
   const { inheritance } = yield* CurrentTraitsConfig
   const local = yield* WorkspaceFiles.select(TraitLocation.isFile)
-  const inherited = yield* Effect.filter(
+  return yield* Effect.filter(
     Array.filter(
       Record.toEntries(inheritance.enabled),
       ([file]) => TraitLocation.isFile(file) && !Array.contains(local, file)
@@ -149,8 +152,7 @@ export const located = Effect.gen(function* () {
         Effect.catchTags({ TraitResolutionError: () => Effect.succeed(false) })
       ),
     { concurrency: 16 }
-  )
-  return Array.sort([...local, ...Array.map(inherited, ([file]) => file)], String.Order)
+  ).pipe(Effect.map((inherited) => Array.sort([...local, ...Array.map(inherited, ([file]) => file)], String.Order)))
 }).pipe(Effect.withSpan("Trait.located"))
 
 /** The trait files split into those that apply and those that disable covers, each sorted by path. */
