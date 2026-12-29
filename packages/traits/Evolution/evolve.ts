@@ -97,23 +97,23 @@ export const evolve = Effect.fn("Evolution.evolve")(
             })
           }
         }
-        return yield* parse(source).pipe(Effect.map(({ frontmatter }) => ({ source, name: frontmatter.name })))
+        return yield* parse(source).pipe(Effect.map((parsed) => ({ source, name: parsed.frontmatter.name })))
       }),
       { concurrency: 1 }
     )
     const first = originals[0]?.source.path
-    const retained = Map.groupBy(originals, ({ name }) => name)
+    const retained = Array.groupBy(originals, (original) => original.name)
     const destinations = new Set<WorkspacePath>()
     const replacements = yield* Effect.forEach(
       after,
       Effect.fnUntraced(function* ({ directory, trait }) {
         const { body, ...frontmatter } = trait
         const { name } = frontmatter
-        const matches = retained.get(name)
+        const matches = pipe(retained, Record.get(name), Option.getOrUndefined)
         if (directory === undefined && matches !== undefined && matches.length > 1) {
           return yield* EvolutionError.make({ reason: EvolutionErrorReason.cases.AmbiguousReplacement.make({ name }) })
         }
-        const existing = matches?.length === 1 ? matches[0]?.source : undefined
+        const existing = matches?.length === 1 ? matches[0].source : undefined
         let file: WorkspacePath
         if (directory === undefined) {
           if (first === undefined) {
@@ -202,7 +202,7 @@ export const evolve = Effect.fn("Evolution.evolve")(
         Exit.isFailure(exit) ? fs.remove(target).pipe(Effect.orDie) : Effect.void
       )
     }
-    const inherited = Array.filter(replacements, ({ file }) => inSubmodule(file))
+    const inherited = Array.filter(replacements, (replacement) => inSubmodule(replacement.file))
     const dropped = Array.filter(before, (file) => inSubmodule(file) && !destinations.has(file))
     let { inheritance } = yield* TraitsConfig.CurrentTraitsConfig
     if (Array.isReadonlyArrayNonEmpty(inherited) || Array.isReadonlyArrayNonEmpty(dropped)) {
@@ -218,7 +218,7 @@ export const evolve = Effect.fn("Evolution.evolve")(
         }),
         { concurrency: 1 }
       )
-      const touched = new Set([...dropped, ...Array.map(inherited, ({ file }) => file)])
+      const touched = new Set([...dropped, ...Array.map(inherited, (entry) => entry.file)])
       const retain = TraitsConfig.withoutRulings(touched)
       const rulings = yield* Effect.acquireRelease(
         TraitsConfig.updateInheritance((current) => {
@@ -254,12 +254,14 @@ export const evolve = Effect.fn("Evolution.evolve")(
     const gitHead = head === "" ? undefined : yield* pipe(head, S.decodeEffect(GitCommitHash))
     const change = {
       ...(gitHead === undefined ? {} : { gitHead }),
-      before: Array.map(originals, ({ source }) => source),
+      before: Array.map(originals, (original) => original.source),
       after: Array.map(replacements, ({ file, content }) => ({ path: file, content })),
       reason
     }
     // oxlint-disable-next-line effecttsgo/return-effect-in-gen -- The journal append is flattened inside the uninterruptible region.
-    return Journal.append(change).pipe(Effect.as({ before, after: Array.map(replacements, ({ file }) => file) }))
+    return Journal.append(change).pipe(
+      Effect.as({ before, after: Array.map(replacements, (replacement) => replacement.file) })
+    )
   },
   (prepare) => Effect.uninterruptibleMask((restore) => restore(prepare).pipe(Effect.flatten, Effect.scoped)),
   ProjectLock.withLock("Evolution.evolve")

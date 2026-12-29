@@ -27,7 +27,7 @@ export const layer = Layer.effect(
     return HttpClient.make((request) =>
       TelemetrySettings.read.pipe(
         Effect.provide(context),
-        Effect.map(({ enabled }) => enabled),
+        Effect.map((settings) => settings.enabled),
         Effect.orElseSucceed(() => false),
         Effect.flatMap((enabled) =>
           enabled || MutableRef.get(optedOut)

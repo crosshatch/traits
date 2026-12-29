@@ -60,7 +60,7 @@ export const render = (reason: IncompleteAssessmentReason): string =>
       ModelTimeout: () => "The decision model timed out.",
       StructuredOutputError: () => "The decision model's output did not match the requested schema.",
       InvalidOutputError: () => "The decision model returned unusable output.",
-      PreludeFailed: ({ reason }) =>
-        `The agent could not complete the trait prelude. ${PreludeFailureReason.render(reason)}`
+      PreludeFailed: (preludeFailed) =>
+        `The agent could not complete the trait prelude. ${PreludeFailureReason.render(preludeFailed.reason)}`
     })
   )

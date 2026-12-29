@@ -50,10 +50,7 @@ const readSegments = (rows: ReadonlyArray<T.segments["$inferSelect"]>, threshold
 
 /** Finds what is saved for a file at its current version: a baseline pass, or what the model assessed, read under the threshold. Only a baseline pass is ever saved for a trait with a prelude. */
 export const lookup = Effect.fn("AssessmentStore.lookup")(function* ({
-  target: {
-    model,
-    file: { path, digest }
-  },
+  target,
   threshold,
   traits
 }: {
@@ -61,7 +58,7 @@ export const lookup = Effect.fn("AssessmentStore.lookup")(function* ({
   readonly threshold: Threshold.Threshold
   readonly traits: ReadonlyArray<ResolvedFile.ResolvedFile<Trait>>
 }) {
-  const digests = Array.dedupe(Array.map(traits, ({ pin }) => pin.digest))
+  const digests = Array.dedupe(Array.map(traits, (trait) => trait.pin.digest))
   if (Array.isReadonlyArrayEmpty(digests)) {
     return (): SavedAssessment | "baselined" | undefined => undefined
   }
@@ -69,9 +66,9 @@ export const lookup = Effect.fn("AssessmentStore.lookup")(function* ({
   const rows = yield* db.query.assessments
     .findMany({
       where: {
-        path,
-        fileDigest: digest,
-        by: model,
+        path: target.file.path,
+        fileDigest: target.file.digest,
+        by: target.model,
         criteriaDigest: { in: digests }
       },
       columns: { criteriaDigest: true, complete: true, baselined: true },
@@ -79,15 +76,15 @@ export const lookup = Effect.fn("AssessmentStore.lookup")(function* ({
     })
     .pipe(Database.attempt)
   const byCriteria = new Map(Array.map(rows, (row) => [row.criteriaDigest, row] as const))
-  return ({ content, pin }: ResolvedFile.ResolvedFile<Trait>): SavedAssessment | "baselined" | undefined => {
-    const row = byCriteria.get(pin.digest)
+  return (resolvedFile: ResolvedFile.ResolvedFile<Trait>): SavedAssessment | "baselined" | undefined => {
+    const row = byCriteria.get(resolvedFile.pin.digest)
     if (row === undefined) {
       return undefined
     }
     if (row.baselined) {
       return "baselined"
     }
-    if (content.prelude !== undefined) {
+    if (resolvedFile.content.prelude !== undefined) {
       return undefined
     }
     const segments = readSegments(row.segments, threshold)
@@ -99,7 +96,7 @@ const assessmentKey = [T.assessments.path, T.assessments.model, T.assessments.fi
 
 /** Saves newly assessed segments of a file, replacing whatever was saved at the same locations. */
 export const record = Effect.fn("AssessmentStore.record")(function* (
-  { model, file: { path, digest } }: AssessmentTarget,
+  { model, file }: AssessmentTarget,
   updates: ReadonlyArray<TraitUpdate>
 ) {
   const db = yield* Database.Database
@@ -108,11 +105,12 @@ export const record = Effect.fn("AssessmentStore.record")(function* (
     if (modelRow === undefined) {
       return
     }
-    const saved = { path, model: modelRow.id, fileDigest: digest }
+    const saved = { path: file.path, model: modelRow.id, fileDigest: file.digest }
     const tracked = Array.filter(
       updates,
-      ({ resolved, segments, complete }) =>
-        resolved.content.prelude === undefined && (complete || Array.isReadonlyArrayNonEmpty(segments))
+      (update) =>
+        update.resolved.content.prelude === undefined &&
+        (update.complete || Array.isReadonlyArrayNonEmpty(update.segments))
     )
     if (!Array.isReadonlyArrayNonEmpty(tracked)) {
       return
@@ -128,13 +126,13 @@ export const record = Effect.fn("AssessmentStore.record")(function* (
         set: { complete: sql`${T.assessments.complete} OR ${SqlUtil.excluded(T.assessments.complete)}` }
       })
       .returning({ id: T.assessments.id, criteriaDigest: T.assessments.criteriaDigest })
-    const ids = new Map(Array.map(rows, ({ id, criteriaDigest }) => [criteriaDigest, id] as const))
+    const ids = new Map(Array.map(rows, (row) => [row.criteriaDigest, row.id] as const))
     const replacements = new Map(
-      Array.flatMap(tracked, ({ resolved, segments }) => {
-        const assessment = ids.get(resolved.pin.digest)
+      Array.flatMap(tracked, (update) => {
+        const assessment = ids.get(update.resolved.pin.digest)
         return assessment === undefined
           ? []
-          : Array.map(segments, (segment) => {
+          : Array.map(update.segments, (segment) => {
               const row = { assessment, ...SegmentRow.fromAssessment(segment) }
               return [SegmentRow.locationKey(row), { row, segment }] as const
             })
@@ -184,7 +182,7 @@ export const record = Effect.fn("AssessmentStore.record")(function* (
 
 /** Passes this version of a file for these versions of the traits' criteria without assessing it, and gives how many were not in the baseline already. Whatever the model has saved for them is kept but no longer read. */
 export const baseline = Effect.fn("AssessmentStore.baseline")(function* (
-  { model, file: { path, digest } }: AssessmentTarget,
+  { model, file }: AssessmentTarget,
   traits: ReadonlyArray<ResolvedFile.ResolvedFile<Trait>>
 ) {
   if (!Array.isReadonlyArrayNonEmpty(traits)) {
@@ -199,11 +197,11 @@ export const baseline = Effect.fn("AssessmentStore.baseline")(function* (
     return yield* db
       .insert(T.assessments)
       .values(
-        Array.map(traits, ({ pin }) => ({
-          path,
+        Array.map(traits, (trait) => ({
+          path: file.path,
           model: modelRow.id,
-          fileDigest: digest,
-          criteriaDigest: pin.digest,
+          fileDigest: file.digest,
+          criteriaDigest: trait.pin.digest,
           complete: false,
           baselined: true
         }))

@@ -65,9 +65,12 @@ export const compare = Effect.fn("Comparison.compare")(function* ({ traits, focu
     { concurrency: "unbounded" }
   )
   const pairs = Array.flatMap(claimed, (a, position) =>
-    Array.filter(
-      Array.map(Array.drop(claimed, position + 1), (b) => ({ a, b })),
-      ({ a, b }) => focus === undefined || focus.has(a.trait.pin.path) || focus.has(b.trait.pin.path)
+    Array.map(
+      Array.filter(
+        Array.drop(claimed, position + 1),
+        (b) => focus === undefined || focus.has(a.trait.pin.path) || focus.has(b.trait.pin.path)
+      ),
+      (b) => ({ a, b })
     )
   )
   const compared = Array.map(pairs, ({ a, b }) => ({
@@ -81,12 +84,15 @@ export const compare = Effect.fn("Comparison.compare")(function* ({ traits, focu
   const answers = yield* ComparisonStore.lookup({
     model,
     pairs: Array.map(
-      Array.filter(compared, ({ identical }) => !identical),
-      ({ pair }) => pair
+      Array.filter(compared, (comparison) => !comparison.identical),
+      (comparison) => comparison.pair
     )
   })
-  const pending = Array.filter(compared, ({ identical, pair }) => !identical && !answers.has(DigestPair.key(pair)))
-  yield* Stream.fromIterable(Record.values(Array.groupBy(pending, ({ first }) => first.pin.path))).pipe(
+  const pending = Array.filter(
+    compared,
+    (comparison) => !comparison.identical && !answers.has(DigestPair.key(comparison.pair))
+  )
+  yield* Stream.fromIterable(Record.values(Array.groupBy(pending, (comparison) => comparison.first.pin.path))).pipe(
     Stream.flatMap(
       (group) => {
         const questions = new Map(Array.map(group, (question, index) => [`c${index}`, question] as const))

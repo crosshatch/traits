@@ -305,7 +305,7 @@ describe("decision batching", () => {
         Array.map(requests, (request) => request.questions)
       )
       assert.deepEqual(
-        Array.flatMap(Array.getFailures(batches), ({ questions }) => questions),
+        Array.flatMap(Array.getFailures(batches), (failure) => failure.questions),
         ["g"]
       )
       const spend = yield* AllowanceStore.sessionSpend
@@ -334,7 +334,7 @@ describe("decision batching", () => {
       assert.isEmpty(Array.getSuccesses(unanswerable))
       assert.deepEqual(
         Array.sort(
-          Array.flatMap(Array.getFailures(unanswerable), ({ questions }) => questions),
+          Array.flatMap(Array.getFailures(unanswerable), (failure) => failure.questions),
           String.Order
         ),
         names
@@ -454,7 +454,7 @@ describe("decision batching", () => {
         Effect.provideService(DecisionPolicy, policy)
       )
       assert.deepEqual(
-        Array.map(answered, ({ segment, trait }) => `${segment}:${trait}`),
+        Array.map(answered, (answer) => `${answer.segment}:${answer.trait}`),
         Array.flatMap([0, 1, 2, 3], (id) =>
           Array.map([`${prefix}alpha.md`, `${prefix}beta.md`, "gamma.md"], (path) => `${id}:${path}`)
         )

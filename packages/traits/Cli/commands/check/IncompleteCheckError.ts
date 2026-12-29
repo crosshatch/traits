@@ -25,19 +25,24 @@ export class IncompleteCheckError extends S.TaggedError<IncompleteCheckError, { 
 
   override get message() {
     return IncompleteCheckErrorReason.match(this.reason, {
-      IncompleteComparisons: ({ count }) => `Could not complete ${Format.pluralize(count, "trait comparison")}.`,
-      IncompleteChecks: ({ count }) => `${Format.pluralize(count, "check")} could not be completed.`,
-      DismissalExtractionFailed: ({ cause }) =>
-        cause.reason.pipe(IncompleteAssessmentReason.fromAiReason, IncompleteAssessmentReason.render),
-      AgentTimeout: ({ cause, activity }) => {
+      IncompleteComparisons: (incompleteComparisons) =>
+        `Could not complete ${Format.pluralize(incompleteComparisons.count, "trait comparison")}.`,
+      IncompleteChecks: (incompleteChecks) =>
+        `${Format.pluralize(incompleteChecks.count, "check")} could not be completed.`,
+      DismissalExtractionFailed: (dismissalExtractionFailed) =>
+        dismissalExtractionFailed.cause.reason.pipe(
+          IncompleteAssessmentReason.fromAiReason,
+          IncompleteAssessmentReason.render
+        ),
+      AgentTimeout: (agentTimeout) => {
         const description = (
           {
             Review: "reviewing suspicions",
             Fix: "fixing source violations",
             Refine: "refining uncertain traits"
           } satisfies Record<CheckActivity, string>
-        )[activity]
-        return `${cause.message} while the agent was ${description}.`
+        )[agentTimeout.activity]
+        return `${agentTimeout.cause.message} while the agent was ${description}.`
       }
     })
   }

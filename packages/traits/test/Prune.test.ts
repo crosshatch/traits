@@ -119,10 +119,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
           Layer.effect(
             DecisionModel.DecisionModel,
             DecisionModel.make({
-              decide: ({ decisions }) => {
+              decide: (request) => {
                 questions++
                 return Effect.succeed({
-                  answers: Record.map(decisions, () => ({
+                  answers: Record.map(request.decisions, () => ({
                     _tag: "Classify" as const,
                     label: "conforming",
                     probabilities: { conforming: 1, violating: 0, "not-applicable": 0 }

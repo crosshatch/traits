@@ -14,21 +14,19 @@ export interface PrunedComparisonCounts {
 }
 
 /** Deletes the saved comparisons of traits as they no longer are, or by a decision model other than the configured one. A dry run only counts. */
-export const pruneComparisons = Effect.fn("Comparison.pruneComparisons")(function* ({
-  dryRun
-}: {
+export const pruneComparisons = Effect.fn("Comparison.pruneComparisons")(function* (options: {
   readonly dryRun: boolean
 }) {
   const db = yield* Database
   const { models } = yield* CurrentTraitsConfig
   const [claims, configured] = yield* Effect.all(
     [
-      Trait.traits.pipe(Effect.flatMap(Effect.forEach(({ content }) => Claim.fromTrait(content), { concurrency: 16 }))),
+      Trait.traits.pipe(Effect.flatMap(Effect.forEach((trait) => Claim.fromTrait(trait.content), { concurrency: 16 }))),
       findModel(models.decision)
     ],
     { concurrency: "unbounded" }
   )
-  const current = new Set<string>(Array.map(claims, ({ digest }) => digest))
+  const current = new Set<string>(Array.map(claims, (claim) => claim.digest))
   const counts = { unreachable: 0, kept: 0 }
   yield* Stream.paginate(0, (after) =>
     db
@@ -37,16 +35,16 @@ export const pruneComparisons = Effect.fn("Comparison.pruneComparisons")(functio
       .where(gt(T.comparisons.id, after))
       .orderBy(T.comparisons.id)
       .limit(500)
-      .pipe(Effect.map((rows) => [[rows], Option.map(Array.last(rows), ({ id }) => id)] as const))
+      .pipe(Effect.map((rows) => [[rows], Option.map(Array.last(rows), (row) => row.id)] as const))
   ).pipe(
     Stream.runForEach(
       Effect.fnUntraced(function* (rows) {
-        const unreachable = Array.flatMap(rows, ({ id, model, first, second }) =>
-          model === configured?.id && current.has(first) && current.has(second) ? [] : [id]
+        const unreachable = Array.flatMap(rows, (row) =>
+          row.model === configured?.id && current.has(row.first) && current.has(row.second) ? [] : [row.id]
         )
         counts.unreachable += unreachable.length
         counts.kept += rows.length - unreachable.length
-        if (!dryRun && Array.isArrayNonEmpty(unreachable)) {
+        if (!options.dryRun && Array.isArrayNonEmpty(unreachable)) {
           yield* db.delete(T.comparisons).where(inArray(T.comparisons.id, unreachable))
         }
       })

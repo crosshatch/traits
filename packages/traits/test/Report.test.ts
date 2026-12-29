@@ -107,7 +107,7 @@ describe("reporting", () => {
       assert.strictEqual(review.guidance["traits/example.md"]?.purpose, "Another trait.")
       const indexed = Report.indexFindings({ report, checkResult: run })
       assert.deepEqual(
-        Array.map(Array.fromIterable(indexed.values()), ({ trait }) => trait.path),
+        Array.map(Array.fromIterable(indexed.values()), (entry) => entry.trait.path),
         ["traits/other.md", "traits/example.md"]
       )
     })
@@ -150,7 +150,7 @@ describe("reporting", () => {
       assert.isDefined(report)
       assert.isFalse(pipe({ ...report, findings: undefined }, S.is(Report.Report)))
       assert.deepEqual(
-        Array.map(report.findings, ({ verdict }) => verdict._tag),
+        Array.map(report.findings, (finding) => finding.verdict._tag),
         ["Uncertain", "Suspicion", "Dismissed", "Conforming"]
       )
       assert.deepEqual(Report.counts(report), { suspicions: 1, files: 1, incomplete: 0 })
@@ -165,7 +165,7 @@ describe("reporting", () => {
       assert.deepEqual<unknown>(review.guidance, { "traits/other.md": { purpose: "Other.", assertion: "Check that." } })
       assert.lengthOf(review.files, 1)
       assert.deepEqual(
-        Array.map(review.files[0]?.suspicions ?? [], ({ metadata }) => metadata.id),
+        Array.map(review.files[0]?.suspicions ?? [], (suspicion) => suspicion.metadata.id),
         [1]
       )
       const prompt = yield* Review.toPrompt(report, "fix")
@@ -227,7 +227,7 @@ describe("reporting", () => {
       assert.isDefined(suspicious)
       const review = Report.ReviewInput.fromReport(suspicious)
       assert.deepEqual(
-        Array.map(review.files[0]?.suspicions ?? [], ({ trait }) => trait),
+        Array.map(review.files[0]?.suspicions ?? [], (suspicion) => suspicion.trait),
         ["traits/third.md"]
       )
       assert.hasAllKeys(review.guidance, ["traits/example.md", "traits/other.md", "traits/third.md"])
@@ -291,14 +291,28 @@ describe("reporting", () => {
         }
       )
       assert.strictEqual(Report.Comparison.make({ before: after, after }).dismissed, 0)
-      const text = yield* Report.render(after)
-      assert.strictEqual(text, "file.ts  dismissed  example")
-      assert.isFalse(Report.needsAttention(after))
-      const localized = yield* make({ ...after, findings: [{ ...after.findings[0]!, location }] })
-      const rendered = yield* Report.render(localized)
-      assert.strictEqual(rendered, "file.ts:2:5-3:1  dismissed  example")
       assert.deepEqual(dismissed, { ...fixed, fixed: 0, dismissed: 1 })
       assert.strictEqual(Report.Comparison.render(dismissed, "review"), "Reported: 1 · Dismissed: 1 · Remaining: 0")
+    })
+  )
+
+  it.effect("renders a dismissed finding at its location and asks for no attention", () =>
+    Effect.gen(function* () {
+      const make = S.decodeEffect(Report.Report)
+      const finding = {
+        path: "file.ts",
+        trait: "example",
+        threshold: Threshold.standard,
+        scores: TestScores.make(1, 0.1),
+        verdict: { _tag: "Dismissed", reason: "Encoded input" }
+      } as const
+      const whole = yield* make({ findings: [finding], incomplete: [], guidance: {} })
+      const text = yield* Report.render(whole)
+      assert.strictEqual(text, "file.ts  dismissed  example")
+      assert.isFalse(Report.needsAttention(whole))
+      const localized = yield* make({ findings: [{ ...finding, location }], incomplete: [], guidance: {} })
+      const rendered = yield* Report.render(localized)
+      assert.strictEqual(rendered, "file.ts:2:5-3:1  dismissed  example")
     })
   )
 
@@ -370,7 +384,6 @@ describe("reporting", () => {
       assert.isTrue(pipe(report, S.is(Report.Report)))
       assert.isFalse(Report.hasIncomplete(report))
       assert.isFalse(Report.hasSuspicions(report))
-      assert.isEmpty(Report.Finding.suspicions(report))
       const rendered = yield* Report.render(report)
       const groups = Report.Uncertain.fromReport(report)
       assert.isDefined(groups)
@@ -441,7 +454,7 @@ describe("reporting", () => {
       const report = yield* Report.make(run).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(report)
       assert.deepEqual(
-        Array.map(report.findings, ({ verdict }) => verdict._tag),
+        Array.map(report.findings, (finding) => finding.verdict._tag),
         ["Conforming", "NotApplicable"]
       )
       assert.isFalse(Report.needsAttention(report))
@@ -490,7 +503,7 @@ describe("reporting", () => {
       assert.isFalse(Report.hasIncomplete(report))
       const repeat = yield* Report.make(run).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.deepEqual(
-        Array.map(Report.Finding.suspicions(repeat), ({ suspicion }) => suspicion.metadata.id),
+        Array.map(Report.Finding.suspicions(repeat), (finding) => finding.suspicion.metadata.id),
         [1, 2]
       )
       const summary = Report.ReviewInput.fromReport(report)

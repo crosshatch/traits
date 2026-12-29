@@ -69,7 +69,7 @@ export const printReport = Effect.fnUntraced(function* (report: Report.Report | 
   }
   yield* Console.log(`${FindingsTable.render({ rows, display, renderStatus: FindingStatus.render })}\n`)
   const definitions = FindingStatus.renderDefinitions(
-    Array.map(rows, ({ status }) => status),
+    Array.map(rows, (row) => row.status),
     display
   )
   if (definitions !== "") {

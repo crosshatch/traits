@@ -143,18 +143,14 @@ function resolvedSubstitutionArgument({
   return resolvedSubstitutionArgument({ type: substitution, base, resolving: new Set([...resolving, name]) })
 }
 
-function aliasSubstitution({
-  alias,
-  type,
-  base
-}: {
+function aliasSubstitution(input: {
   readonly alias: ESTree.TSTypeAliasDeclaration
   readonly type: ESTree.TSTypeReference
   readonly base: TypeAliasEnvironment
 }): TypeAliasEnvironment | null {
-  const parameters = alias.typeParameters?.params ?? []
-  const arguments_ = type.typeArguments?.params ?? []
-  const next = new Map(base)
+  const parameters = input.alias.typeParameters?.params ?? []
+  const arguments_ = input.type.typeArguments?.params ?? []
+  const next = new Map(input.base)
   for (const [index, parameter] of parameters.entries()) {
     const argument = arguments_[index] ?? parameter.default
     if (argument === null || argument === undefined) {

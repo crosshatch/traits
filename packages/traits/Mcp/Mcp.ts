@@ -43,9 +43,9 @@ const requests = McpServer.middleware<{ readonly provides: Services }>()(
       ...Evolve.dependencies,
       ...Reflect.dependencies
     )
-    return (effect, { method }) => {
+    return (effect, request) => {
       const run = Effect.provide(effect, context).pipe(Effect.provideService(AllowanceStore.RespectPause, true))
-      return method === "tools/call" ? lock.withPermit(run) : run
+      return request.method === "tools/call" ? lock.withPermit(run) : run
     }
   })
 )

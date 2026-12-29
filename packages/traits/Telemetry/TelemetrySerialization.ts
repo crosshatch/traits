@@ -60,13 +60,16 @@ export const layer = Layer.effect(
               ...scope,
               spans: Array.map(scope.spans, (span) => ({
                 ...span,
-                attributes: Array.filter(span.attributes, ({ key }) => attributes.has(key)),
+                attributes: Array.filter(span.attributes, (attribute) => attributes.has(attribute.key)),
                 events: pipe(
                   span.events,
-                  Array.filter(({ name }) => name === TelemetryConstants.ExceptionEvent),
+                  Array.filter((event) => event.name === TelemetryConstants.ExceptionEvent),
                   Array.map((event) => ({
                     ...event,
-                    attributes: Array.filter(event.attributes, ({ key }) => key === TelemetryConstants.ExceptionType)
+                    attributes: Array.filter(
+                      event.attributes,
+                      (attribute) => attribute.key === TelemetryConstants.ExceptionType
+                    )
                   }))
                 ),
                 status: { code: span.status.code },

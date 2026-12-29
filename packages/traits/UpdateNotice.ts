@@ -1,4 +1,4 @@
-import { Clock, Context, Effect, FileSystem, Layer, Option, Path, Schema as S, SemVer } from "effect"
+import { Clock, Context, Effect, FileSystem, Layer, Option, Path, pipe, Schema as S, SemVer } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import { UserDirectories } from "effect/persistence"
 
@@ -10,7 +10,7 @@ export class UpdateNotice extends Context.Service<UpdateNotice, Option.Option<st
 const latest = HttpClient.get(`https://registry.npmjs.org/${PackageJson.name}/latest`).pipe(
   Effect.flatMap(HttpClientResponse.filterStatusOk),
   Effect.flatMap(HttpClientResponse.schemaBodyJson(S.Struct({ version: S.SemVerFromString }))),
-  Effect.map(({ version }) => version),
+  Effect.map((manifest) => manifest.version),
   Effect.timeout("3 seconds")
 )
 
@@ -29,7 +29,7 @@ export const layer = Layer.effect(
   )
 )
 
-const entry = S.fromJsonString(S.Struct({ checked: S.Finite, version: S.SemVerFromString }))
+const entry = S.fromJsonString(S.Struct({ checked: S.Int, version: S.SemVerFromString }))
 
 /** Display the last successful lookup immediately. Refresh for the next invocation only while this command is running. */
 export const cachedAt = Effect.fn("UpdateNotice.cachedAt")(function* (directory: string) {
@@ -43,7 +43,7 @@ export const cachedAt = Effect.fn("UpdateNotice.cachedAt")(function* (directory:
   if (cached === undefined || cached.checked > now || now - cached.checked >= 86_400_000) {
     yield* Effect.gen(function* () {
       const version = yield* latest
-      const content = yield* S.encodeEffect(entry)({ checked: now, version })
+      const content = yield* pipe({ checked: now, version }, S.encodeEffect(entry))
       yield* fs.makeDirectory(directory, { recursive: true })
       yield* AtomicFile.write(content, file)
     }).pipe(Effect.ignore, Effect.forkScoped)

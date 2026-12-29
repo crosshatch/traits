@@ -82,11 +82,8 @@ export const Mark = <M>(h: Html.H<M>, size: string) =>
  * Engraved, it is hatched to continue into letters marked `hatched`; keep it
  * solid where the word is too small for the lines to resolve.
  */
-export const MarkLetter = <M>(
-  h: Html.H<M>,
-  { tracking, engraved }: { readonly tracking: string; readonly engraved: boolean }
-) =>
+export const MarkLetter = <M>(h: Html.H<M>, props: { readonly tracking: string; readonly engraved: boolean }) =>
   h.svg
-    .class("inline h-[0.704em] w-auto overflow-visible align-baseline", tracking)
+    .class("inline h-[0.704em] w-auto overflow-visible align-baseline", props.tracking)
     .attrs({ viewBox: "0 -1442 1223 1442", fill: "none", "aria-hidden": "true" })
-    .children(...art(h, engraved))
+    .children(...art(h, props.engraved))

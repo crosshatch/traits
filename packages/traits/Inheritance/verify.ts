@@ -32,9 +32,9 @@ export const verify = Effect.gen(function* () {
     return yield* pipe(
       document.inheritance ?? {},
       S.decodeUnknownEffect(InheritanceConfig),
-      Effect.map(({ enabled, disabled }) => ({
-        ...Record.map(disabled, (digest) => `n:${digest}`),
-        ...Record.map(enabled, (digest) => `y:${digest}`)
+      Effect.map((inheritance) => ({
+        ...Record.map(inheritance.disabled, (digest) => `n:${digest}`),
+        ...Record.map(inheritance.enabled, (digest) => `y:${digest}`)
       }))
     )
   })

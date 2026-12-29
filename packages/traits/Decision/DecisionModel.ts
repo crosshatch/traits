@@ -21,7 +21,7 @@ const layers = {
     ProviderClient.openai.pipe(
       Effect.map((client) =>
         Effect.promise(() => import("@effect/ai-openai")).pipe(
-          Effect.map(({ OpenAiDecisionModel }) => OpenAiDecisionModel.layer({ model })),
+          Effect.map((module) => module.OpenAiDecisionModel.layer({ model })),
           Layer.unwrap,
           Layer.provide(client)
         )
@@ -32,7 +32,7 @@ const layers = {
     ProviderClient.openrouter.pipe(
       Effect.map((client) =>
         Effect.promise(() => import("@effect/ai-openrouter")).pipe(
-          Effect.map(({ OpenRouterDecisionModel }) => OpenRouterDecisionModel.layer({ model })),
+          Effect.map((module) => module.OpenRouterDecisionModel.layer({ model })),
           Layer.unwrap,
           Layer.provide(client)
         )
@@ -43,7 +43,7 @@ const layers = {
     ProviderClient.cloudflare.pipe(
       Effect.map((client) =>
         Effect.promise(() => import("@effect/ai-cloudflare")).pipe(
-          Effect.map(({ CloudflareDecisionModel }) => CloudflareDecisionModel.layer({ model })),
+          Effect.map((module) => module.CloudflareDecisionModel.layer({ model })),
           Layer.unwrap,
           Layer.provide(client)
         )

@@ -29,9 +29,11 @@ export const Spend = V.extract(Definition, "spend")
 export const StoredSpend = V.extract(Definition, "stored")
 
 /** What one answered request consumed, as its provider reported it. */
-export const fromResponse = Effect.fnUntraced(function* ({ usage, metadata }: DecisionModel.DecideSettledResponse<{}>) {
-  const cost = yield* Money.reportedCost(metadata.cost)
-  const tokens = yield* TokenCounts.fromUsage(usage)
+export const fromResponse = Effect.fnUntraced(function* (
+  decideSettledResponse: DecisionModel.DecideSettledResponse<{}>
+) {
+  const cost = yield* Money.reportedCost(decideSettledResponse.metadata.cost)
+  const tokens = yield* TokenCounts.fromUsage(decideSettledResponse.usage)
   return yield* Spend.makeEffect({
     requests: 1,
     tokens,

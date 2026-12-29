@@ -5,7 +5,7 @@ import * as Database from "../Database/index.ts"
 import type { ModelReference } from "../Provider/index.ts"
 import type { Reason } from "../schema/index.ts"
 import { T } from "../Tables/index.ts"
-import type { DigestPair } from "../util/DigestPair.ts"
+import * as DigestPair from "../util/DigestPair.ts"
 import * as SqlUtil from "../util/SqlUtil.ts"
 import type { Relation } from "./Relation.ts"
 
@@ -22,7 +22,7 @@ export const lookup = Effect.fn("ComparisonStore.lookup")(function* ({
   pairs
 }: {
   readonly model: ModelReference
-  readonly pairs: ReadonlyArray<DigestPair>
+  readonly pairs: ReadonlyArray<DigestPair.DigestPair>
 }) {
   const saved = new Map<string, Answer>()
   if (Array.isReadonlyArrayEmpty(pairs)) {
@@ -49,7 +49,7 @@ export const lookup = Effect.fn("ComparisonStore.lookup")(function* ({
 /** Saves what the model said of each pair, replacing what it said before. */
 export const record = Effect.fn("ComparisonStore.record")(function* (
   model: ModelReference,
-  comparisons: ReadonlyArray<{ readonly pair: DigestPair; readonly answer: Answer }>
+  comparisons: ReadonlyArray<{ readonly pair: DigestPair.DigestPair; readonly answer: Answer }>
 ) {
   if (!Array.isReadonlyArrayNonEmpty(comparisons)) {
     return
@@ -63,7 +63,7 @@ export const record = Effect.fn("ComparisonStore.record")(function* (
     for (const chunk of Array.chunksOf(comparisons, 400)) {
       yield* db
         .insert(T.comparisons)
-        .values(Array.map(chunk, ({ pair: [first, second], answer }) => ({ model: row.id, first, second, ...answer })))
+        .values(Array.map(chunk, ({ pair, answer }) => ({ model: row.id, first: pair[0], second: pair[1], ...answer })))
         .onConflictDoUpdate({
           target: [T.comparisons.model, T.comparisons.first, T.comparisons.second],
           set: {
@@ -79,7 +79,7 @@ export const record = Effect.fn("ComparisonStore.record")(function* (
 /** Keep the model's answer for inspection when a review finds the pair compatible. */
 export const dismiss = Effect.fn("ComparisonStore.dismiss")(function* (
   model: ModelReference,
-  reviews: ReadonlyArray<{ readonly pair: DigestPair; readonly reason: Reason }>
+  reviews: ReadonlyArray<{ readonly pair: DigestPair.DigestPair; readonly reason: Reason }>
 ) {
   if (Array.isReadonlyArrayEmpty(reviews)) {
     return
@@ -90,14 +90,14 @@ export const dismiss = Effect.fn("ComparisonStore.dismiss")(function* (
     if (row === undefined) {
       return
     }
-    for (const {
-      pair: [first, second],
-      reason
-    } of reviews) {
+    const pair = sql`(${T.comparisons.first}, ${T.comparisons.second})`
+    const latest = new Map(Array.map(reviews, (review) => [DigestPair.key(review.pair), review] as const))
+    for (const chunk of Array.chunksOf([...latest.values()], 400)) {
+      const reasons = Array.map(chunk, (review) => sql`WHEN ${pair} = ${review.pair} THEN ${review.reason}`)
       yield* db
         .update(T.comparisons)
-        .set({ dismissed: reason })
-        .where(and(eq(T.comparisons.model, row.id), eq(T.comparisons.first, first), eq(T.comparisons.second, second)))
+        .set({ dismissed: sql`CASE ${sql.join(reasons, sql` `)} END` })
+        .where(and(eq(T.comparisons.model, row.id), sql`${pair} IN ${Array.map(chunk, (review) => review.pair)}`))
     }
   }).pipe(Database.transaction)
 })

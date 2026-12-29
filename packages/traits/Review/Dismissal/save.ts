@@ -9,18 +9,14 @@ import { SegmentRow, T } from "../../Tables/index.ts"
 import type { DismissalProposal } from "./DismissalProposal.ts"
 
 /** Apply proposals in order so only the first dismissal of each segment succeeds. */
-export const save = Effect.fn("Review.saveDismissals")(function* ({
-  model,
-  threshold,
-  proposals
-}: {
+export const save = Effect.fn("Review.saveDismissals")(function* (params: {
   readonly model: ModelReference
   readonly threshold: Threshold.Threshold
   readonly proposals: ReadonlyArray<DismissalProposal>
 }) {
   const db = yield* Database.Database
   const accepted: Array<DismissalProposal> = []
-  for (const proposal of proposals) {
+  for (const proposal of params.proposals) {
     const {
       file,
       trait,
@@ -32,7 +28,7 @@ export const save = Effect.fn("Review.saveDismissals")(function* ({
         complete: true,
         fileDigest: file.digest,
         criteriaDigest: trait.digest,
-        by: model
+        by: params.model
       },
       columns: {},
       with: {
@@ -52,7 +48,7 @@ export const save = Effect.fn("Review.saveDismissals")(function* ({
       continue
     }
     const segment = SegmentRow.toAssessment(row)
-    if (segment === undefined || !pipe(segment, Assessment.isSuspicious(threshold))) {
+    if (segment === undefined || !pipe(segment, Assessment.isSuspicious(params.threshold))) {
       continue
     }
     yield* db.update(T.segments).set({ dismissed: reason }).where(eq(T.segments.id, row.id))

@@ -57,13 +57,13 @@ interface Section {
 const entries: ReadonlyArray<Entry> = Array.flatMap(docs, (doc) => {
   const ids = anchors(doc.document)
   const href = SiteRoute.Doc.href({ params: { slug: doc.slug } })
-  const found: Array<Section> = [{ heading: undefined, id: undefined, parts: [doc.description] }]
+  const found: Array.NonEmptyArray<Section> = [{ heading: undefined, id: undefined, parts: [doc.description] }]
   for (const block of doc.document.blocks) {
     const anchor = block._tag === "Heading" ? ids.get(block) : undefined
     if (anchor !== undefined && anchor.level <= 3) {
       found.push({ heading: anchor.text, id: anchor.id, parts: [] })
     } else {
-      found.at(-1)?.parts.push(blockText(block))
+      Array.lastNonEmpty(found).parts.push(blockText(block))
     }
   }
   return Array.map(found, ({ heading, id, parts }) => {
@@ -110,7 +110,7 @@ const snippetOf = (text: string, terms: ReadonlyArray<string>): ReadonlyArray<st
   )
 }
 
-const byScore = Order.flip(Order.mapInput(Order.Number, ({ score }: { readonly score: number }) => score))
+const byScore = Order.flip(Order.mapInput(Order.Number, (scored: { readonly score: number }) => scored.score))
 
 export const most = 8
 

@@ -36,7 +36,7 @@ export const listing = Effect.gen(function* () {
   const paths = (gitlink: boolean) =>
     Array.map(
       Array.filter(entries, (entry) => entry.gitlink === gitlink),
-      ({ path }) => path
+      (entry) => entry.path
     )
   const gone = new Set(deleted)
   return {
@@ -49,7 +49,7 @@ export const listing = Effect.gen(function* () {
 }).pipe(Effect.withSpan("GitFiles.listing"))
 
 /** The root-relative paths of the project's submodules, which are the gitlink entries of its index. */
-export const submodules = Effect.map(listing, ({ submodules }) => submodules)
+export const submodules = Effect.map(listing, (result) => result.submodules)
 
 /** The root-relative paths of the files Git tracks or would track in the repository, which leaves out the contents of submodules. Files that .gitignore rules ignore are left out. */
-export const list = Effect.map(listing, ({ files }) => files)
+export const list = Effect.map(listing, (result) => result.files)

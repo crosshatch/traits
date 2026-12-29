@@ -1,5 +1,5 @@
 /* oxlint-disable max-params -- Markdown.view and Markdown.islandsFor call each renderer with the node and its rendered content as separate arguments. */
-import { Array, Option } from "effect"
+import { Array, Option, pipe, Schema as S } from "effect"
 import { type Html, Markdown } from "effect/ui/html"
 
 import { OutArrow } from "../components/OutArrow.ts"
@@ -12,15 +12,30 @@ import { anchors } from "./Headings.ts"
 import { Tabs } from "./Tabs.ts"
 import { DocIslands } from "./Vocabulary.ts"
 
-const docsOnGitHub =
-  /^(?:https:\/\/github\.com\/crosshatch\/traits\/blob\/[\w.-]+\/packages\/traits\/docs\/)?(?<slug>[\w-]+)\.md(?<hash>#[\w-]*)?$/u
-
 export const resolveLink = (url: string): { readonly href: string; readonly external: boolean } => {
-  const groups = docsOnGitHub.exec(url)?.groups
-  if (groups !== undefined) {
-    const slug = groups.slug ?? ""
+  const link = pipe(
+    url,
+    S.decodeUnknownOption(
+      S.TemplateLiteralParser([
+        S.Union([
+          S.Literal(""),
+          S.TemplateLiteral([
+            "https://github.com/crosshatch/traits/blob/",
+            S.String.check(S.isPattern(/^[\w.-]+$/u)),
+            "/packages/traits/docs/"
+          ])
+        ]),
+        S.String.check(S.isPattern(/^[\w-]+$/u)),
+        ".md",
+        S.Union([S.Literal(""), S.TemplateLiteral(["#", S.String.check(S.isPattern(/^[\w-]*$/u))])])
+      ])
+    ),
+    Option.getOrUndefined
+  )
+  if (link !== undefined) {
+    const [, slug, , hash] = link
     if (Option.isSome(Docs.find(slug))) {
-      return { href: `${SiteRoute.Doc.href({ params: { slug } })}${groups.hash ?? ""}`, external: false }
+      return { href: `${SiteRoute.Doc.href({ params: { slug } })}${hash}`, external: false }
     }
   }
   return { href: url, external: /^https?:/u.test(url) }
@@ -33,13 +48,6 @@ const headingClass: Record<Markdown.HeadingLevel, string> = {
   4: "mt-8 mb-2 text-body font-medium",
   5: "mt-6 mb-2 text-body font-medium",
   6: "mt-6 mb-2 text-body font-medium"
-}
-
-const alignmentClass: Record<Markdown.Alignment, string> = {
-  None: "text-left",
-  Left: "text-left",
-  Center: "text-center",
-  Right: "text-right"
 }
 
 const headingTags = {
@@ -77,10 +85,10 @@ export const Prose = <M>(h: Html.H<M>, document: Markdown.Document) => {
           )
       },
       Paragraph: (h, _paragraph, content) => h.p.class("text-[1.0625rem] leading-[1.75]").children(content),
-      InlineCode: (h, { value }) =>
+      InlineCode: (h, props) =>
         h.code
           .class("bg-fill-strong/70 px-[0.35em] py-[0.12em] font-mono text-[0.86em] text-ink wrap-anywhere")
-          .children(value),
+          .children(props.value),
       Link: (h, link, content) => {
         const { href, external } = resolveLink(link.url)
         return h.a
@@ -88,10 +96,10 @@ export const Prose = <M>(h: Html.H<M>, document: Markdown.Document) => {
           .attrs(external ? { href, target: "_blank", rel: "noopener noreferrer" } : { href })
           .children(content, external && OutArrow(h))
       },
-      CodeBlock: (h, { language, value }, index) =>
+      CodeBlock: (h, node, index) =>
         CodeBlock(h, {
           key: `code-${index}`,
-          props: { language: Option.getOrElse(language, () => ""), code: value }
+          props: { language: Option.getOrElse(node.language, () => ""), code: node.value }
         }),
       List: (h, list, items) =>
         (list.isOrdered ? h.ol : h.ul)
@@ -127,7 +135,7 @@ export const Prose = <M>(h: Html.H<M>, document: Markdown.Document) => {
           .class(
             "px-3 py-2 align-top leading-[1.55]",
             isHeader && "font-mono text-small font-medium tracking-[0.04em] text-muted",
-            alignmentClass[alignment]
+            { None: "text-left", Left: "text-left", Center: "text-center", Right: "text-right" }[alignment]
           )
           .children(content)
     },
@@ -139,8 +147,8 @@ export const Prose = <M>(h: Html.H<M>, document: Markdown.Document) => {
           props: { id: `tabs-${index}`, labels: tabLabels[index] ?? [] },
           slots: { panels: content }
         }),
-      Tab: (h, { label }, content) =>
-        h.div.class("[&>*:first-child]:mt-0").attrs({ role: "tabpanel", "aria-label": label }).children(content),
+      Tab: (h, props, content) =>
+        h.div.class("[&>*:first-child]:mt-0").attrs({ role: "tabpanel", "aria-label": props.label }).children(content),
       TraitSpecimen: (h) => h.div.class("my-10").children(TraitSpecimen(h, {}))
     })
   }).class("doc-prose min-w-0")

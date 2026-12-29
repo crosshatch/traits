@@ -22,9 +22,10 @@ export class RefinementError extends S.TaggedError<RefinementError, { readonly b
   override get message() {
     return RefinementErrorReason.match(this.reason, {
       TraitDefinitionsChanged: () => "Trait definitions changed while preparing refinements. Review the edits.",
-      InvalidRefinements: ({ cause }) =>
-        `Expected a JSON array of trait refinements with a reason for each change. ${cause.message}`,
-      UnexpectedRefinement: ({ trait }) => `Unexpected refinement for ${trait}. Only clarify uncertain wording once.`
+      InvalidRefinements: (invalidRefinements) =>
+        `Expected a JSON array of trait refinements with a reason for each change. ${invalidRefinements.cause.message}`,
+      UnexpectedRefinement: (unexpectedRefinement) =>
+        `Unexpected refinement for ${unexpectedRefinement.trait}. Only clarify uncertain wording once.`
     })
   }
 

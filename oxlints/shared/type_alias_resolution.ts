@@ -141,20 +141,16 @@ function ancestorDistance(ancestor: ESTree.Node, node: ESTree.Node): number | nu
   return null
 }
 
-function nearestTypeBindings({
-  name,
-  use,
-  environment
-}: {
+function nearestTypeBindings(params: {
   readonly name: string
   readonly use: ESTree.Node
   readonly environment: TypeAliasEnvironment
 }): readonly TypeBinding[] {
-  const candidates = environment.bindingsByName.get(name) ?? []
+  const candidates = params.environment.bindingsByName.get(params.name) ?? []
   let nearestDistance = Number.POSITIVE_INFINITY
   let nearest: TypeBinding[] = []
   for (const candidate of candidates) {
-    const distance = ancestorDistance(candidate.block, use)
+    const distance = ancestorDistance(candidate.block, params.use)
     if (distance === null || distance > nearestDistance) {
       continue
     }

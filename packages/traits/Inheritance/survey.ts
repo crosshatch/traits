@@ -13,15 +13,9 @@ import type { InheritanceStatus } from "./InheritanceStatus.ts"
  * outside Git's internals, that disable does not cover.
  */
 export const isOutside =
-  ({
-    listed,
-    disabled
-  }: {
-    readonly listed: ReadonlySet<WorkspacePath>
-    readonly disabled: (file: WorkspacePath) => boolean
-  }) =>
+  (params: { readonly listed: ReadonlySet<WorkspacePath>; readonly disabled: (file: WorkspacePath) => boolean }) =>
   (file: WorkspacePath) =>
-    Trait.TraitLocation.isFile(file) && !GitFiles.isInternal(file) && !listed.has(file) && !disabled(file)
+    Trait.TraitLocation.isFile(file) && !GitFiles.isInternal(file) && !params.listed.has(file) && !params.disabled(file)
 
 /**
  * Where every trait file from outside the project's own files stands. It looks in the places the files with rulings

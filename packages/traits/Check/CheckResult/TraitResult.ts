@@ -26,8 +26,8 @@ export const isDismissible = (outcome: TraitResult | undefined, trait: Trait) =>
 
 export const assessment = (outcome: TraitResult | undefined) =>
   Match.value(outcome).pipe(
-    Match.when({ _tag: "Assessed" }, ({ assessment }) => assessment),
-    Match.when({ _tag: "Incomplete" }, ({ partial }) => partial),
+    Match.when({ _tag: "Assessed" }, (result) => result.assessment),
+    Match.when({ _tag: "Incomplete" }, (result) => result.partial),
     Match.orElse(() => undefined)
   )
 

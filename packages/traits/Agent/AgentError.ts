@@ -21,8 +21,8 @@ export class AgentError extends S.TaggedError<AgentError, { readonly brand: uniq
     return AgentErrorReason.match(this.reason, {
       NotConfigured: ({ permission }) =>
         `No agent configured for ${permission}. Configure an agent with ${permission} access in traits.json.`,
-      ProcessFailed: ({ command, cause }) => `Could not run agent ${command}. ${cause.message}`,
-      NonZeroExit: ({ exitCode }) => `Agent exited with code ${exitCode}.`,
+      ProcessFailed: (processFailed) => `Could not run agent ${processFailed.command}. ${processFailed.cause.message}`,
+      NonZeroExit: (nonZeroExit) => `Agent exited with code ${nonZeroExit.exitCode}.`,
       EmptyReply: () => "Agent returned an empty reply."
     })
   }

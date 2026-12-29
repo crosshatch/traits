@@ -17,10 +17,10 @@ export class ClipboardWriteError extends S.TaggedError<ClipboardWriteError, { re
 export const CopyText = Command.make(
   "Clipboard/CopyText",
   { args: { text: S.String }, stream: true, mode: "switch" },
-  ({ text }) =>
+  (args) =>
     Stream.fromEffect(
       Effect.tryPromise({
-        try: () => navigator.clipboard.writeText(text),
+        try: () => navigator.clipboard.writeText(args.text),
         catch: () => ClipboardWriteError.make({})
       }).pipe(
         Effect.match({

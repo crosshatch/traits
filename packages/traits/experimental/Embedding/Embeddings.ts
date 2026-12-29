@@ -81,10 +81,10 @@ export const embed = Effect.fn("Embeddings.embed")(function* (texts: ReadonlyArr
           AiError: (error) => ProviderError.fromAiError(error, { role: "embedding", model: configured }) ?? error
         })
       )
-      const rows = Array.zipWith(chunk, embedded, (key, { vector }) => ({
+      const rows = Array.zipWith(chunk, embedded, (key, embedding) => ({
         model: model.id,
         digest: key,
-        vector: pipe(vector, Vector.fromNumbers, Vector.normalize),
+        vector: pipe(embedding.vector, Vector.fromNumbers, Vector.normalize),
         used: now
       }))
       yield* db.insert(embeddings).values(rows).onConflictDoNothing().pipe(Database.attempt)

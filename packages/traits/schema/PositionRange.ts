@@ -12,7 +12,7 @@ export const PositionRange = S.Struct({
 })
   .annotate({ description: "Inclusive start and exclusive end, with one-based lines and UTF-16 columns." })
   .check(
-    S.makeFilter(({ start, end }) => before(start, end), {
+    S.makeFilter((range) => before(range.start, range.end), {
       identifier: "OrderedPositions",
       title: "Ordered positions",
       description: "The exclusive end position follows the start position.",
@@ -25,7 +25,7 @@ export const PositionRangeFromString = S.TemplateLiteralParser([PositionFromStri
     S.toType(PositionRange),
     SchemaTransformation.transform({
       decode: ([start, , end]) => ({ start, end }),
-      encode: ({ start, end }) => [start, "-", end] as const
+      encode: (range) => [range.start, "-", range.end] as const
     })
   )
 )

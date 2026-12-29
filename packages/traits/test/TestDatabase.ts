@@ -15,7 +15,7 @@ import * as DigestPair from "../util/DigestPair.ts"
 export const seedDistinctComparisons = Effect.gen(function* () {
   const { models } = yield* CurrentTraitsConfig
   const traits = yield* Trait.traits
-  const claims = yield* Effect.forEach(traits, ({ content }) => Claim.fromTrait(content), { concurrency: "unbounded" })
+  const claims = yield* Effect.forEach(traits, (trait) => Claim.fromTrait(trait.content), { concurrency: "unbounded" })
   yield* ComparisonStore.record(
     models.decision,
     Array.flatMap(claims, (first, index) =>

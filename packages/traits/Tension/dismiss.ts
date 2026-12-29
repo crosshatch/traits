@@ -24,7 +24,7 @@ export const dismiss = Effect.fn("Tension.dismiss")(function* (dismissals: Reado
     return
   }
   const { models } = yield* CurrentTraitsConfig
-  const claim = (path: WorkspacePath) => Effect.flatMap(Trait.read(path), ({ content }) => Claim.fromTrait(content))
+  const claim = (path: WorkspacePath) => Effect.flatMap(Trait.read(path), (trait) => Claim.fromTrait(trait.content))
   const reviews = yield* Effect.forEach(
     dismissals,
     Effect.fnUntraced(function* ({ first, second, reason }) {

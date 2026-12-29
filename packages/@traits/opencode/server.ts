@@ -81,7 +81,7 @@ export const writtenPaths = (event: CompletedCall): ReadonlyArray<string> => {
   return pipe(
     event.input,
     S.decodeUnknownOption(S.Struct({ path: S.String })),
-    Option.match({ onNone: () => [], onSome: ({ path }) => [path] })
+    Option.match({ onNone: () => [], onSome: (input) => [input.path] })
   )
 }
 

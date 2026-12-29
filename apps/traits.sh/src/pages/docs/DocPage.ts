@@ -86,7 +86,7 @@ export const DocPage = Html.component({
       onNone: () => [Head.title("Page not found")],
       onSome: (doc) => [Head.title(doc.title), HtmlHead.meta({ name: "description", content: doc.description })]
     }),
-  view: (h, { heading }) =>
+  view: (h, model) =>
     Option.match(Docs.find(h.props.slug), {
       onNone: () => DocsLayout(h, { current: undefined, outline: [], active: null, content: [NotFoundView(h)] }),
       onSome: (doc) => {
@@ -94,7 +94,7 @@ export const DocPage = Html.component({
         return DocsLayout(h, {
           current: doc.slug,
           outline: outline(doc.document),
-          active: heading,
+          active: model.heading,
           content: [
             h.h1
               .class(

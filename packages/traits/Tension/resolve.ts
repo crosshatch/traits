@@ -46,7 +46,7 @@ export const resolve = Effect.fn("Tension.resolve")(function* (tensions: Readonl
     }
     const { before, after } = action
     changes.push({ before, after, reason })
-    if (!Array.some(grouped, ({ traits }) => Array.every(before, (path) => traits.includes(path)))) {
+    if (!Array.some(grouped, (group) => Array.every(before, (path) => group.traits.includes(path)))) {
       return yield* unexpected
     }
     for (const path of before) {
@@ -57,7 +57,9 @@ export const resolve = Effect.fn("Tension.resolve")(function* (tensions: Readonl
     }
   }
 
-  const byPath = new Map(Array.map(originalTraits, ({ pin, content }) => [pin.path, content] as const))
+  const byPath = new Map(
+    Array.map(originalTraits, (originalTrait) => [originalTrait.pin.path, originalTrait.content] as const)
+  )
   const reviewed = new Set<Tension.Tension>()
   const dismissals = []
   for (const { action, reason } of resolution) {

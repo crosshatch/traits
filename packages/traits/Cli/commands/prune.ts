@@ -26,13 +26,13 @@ export const prune = Command.make("prune", {
         { count: unreachable.model, label: "decision model no longer configured" },
         { count: unreachable.superseded, label: "earlier version of a file, or criteria no trait holds now" }
       ]
-      const deleted = Array.reduce(reasons, 0, (total, { count }) => total + count)
+      const deleted = Array.reduce(reasons, 0, (total, reason) => total + reason.count)
       const total = Format.pluralize(deleted + kept, "saved assessment")
       yield* Display.log(
         Array.join(
           [
             `${dryRun ? "Would delete" : "Deleted"} ${Format.count(deleted)} of ${total}.`,
-            ...Array.map(reasons, ({ count, label }) => `  ${Format.count(count)} ${label}`),
+            ...Array.map(reasons, (reason) => `  ${Format.count(reason.count)} ${reason.label}`),
             `${dryRun ? "Would delete" : "Deleted"} ${Format.count(comparisons.unreachable)} of ${Format.pluralize(comparisons.unreachable + comparisons.kept, "saved comparison")} of traits.`
           ],
           "\n"

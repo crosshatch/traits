@@ -13,7 +13,7 @@ export const SegmentScores = S.Struct({
   /** Conditional probability that the assertion holds. Omitted exactly when applicability is zero. */
   conformance: Probability.pipe(S.optionalKey)
 }).check(
-  S.makeFilter(({ applicability, conformance }) => (applicability === 0) === (conformance === undefined), {
+  S.makeFilter((scores) => (scores.applicability === 0) === (scores.conformance === undefined), {
     identifier: "ConformanceWhenApplicable",
     title: "Conformance when applicable",
     description: "Conformance is scored exactly when the trait applies to the segment.",
@@ -47,21 +47,18 @@ export const SegmentAssessment = S.Struct({
 }).annotate({ description: "The model's probabilities for one segment, which may cover the whole file." })
 
 /** An uncertain subject takes precedence over the conditional assertion score. */
-export const verdict = (
-  threshold: Threshold.Threshold,
-  { scores: { applicability, conformance }, dismissed }: SegmentAssessment
-) => {
-  const subject = Threshold.classify(threshold, applicability)
+export const verdict = (threshold: Threshold.Threshold, { scores, dismissed }: SegmentAssessment) => {
+  const subject = Threshold.classify(threshold, scores.applicability)
   if (subject === "below") {
     return Verdict.cases.NotApplicable.make({})
   }
   if (subject === "uncertain") {
     return Verdict.cases.Uncertain.make({ reason: "applicability" })
   }
-  if (conformance === undefined) {
+  if (scores.conformance === undefined) {
     return Verdict.cases.NotApplicable.make({})
   }
-  const assertion = Threshold.classify(threshold, conformance)
+  const assertion = Threshold.classify(threshold, scores.conformance)
   if (assertion === "uncertain") {
     return Verdict.cases.Uncertain.make({ reason: "conformance" })
   }

@@ -69,7 +69,7 @@ layer(
         "traits/context.md":
           "---\nname: context\npurpose: Check context.\nprelude: Gather context.\nassertion: Check it.\n---\n"
       })
-      const tags = (issues: ReadonlyArray<Preflight.PreflightIssue>) => Array.map(issues, ({ _tag }) => _tag)
+      const tags = (issues: ReadonlyArray<Preflight.PreflightIssue>) => Array.map(issues, (issue) => issue._tag)
       const check = Preflight.check.pipe(Effect.provideService(GitRoot, { root, main: undefined }))
       const failed = yield* check.pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({}))))
       assert.deepEqual(tags(failed.issues), [
@@ -146,7 +146,7 @@ layer(
       const root = yield* TempRepo.make({ "traits.sqlite": "broken" })
       const { issues } = yield* Preflight.check.pipe(Effect.provideService(GitRoot, { root, main: undefined }))
       assert.deepEqual(
-        Array.map(issues, ({ _tag }) => _tag),
+        Array.map(issues, (issue) => issue._tag),
         ["DatabaseUnusable", "ConfigMissing"]
       )
     })

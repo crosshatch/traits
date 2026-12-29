@@ -10,7 +10,7 @@ export const OffsetRange = S.Struct({
 })
   .annotate({ description: "A half-open range of zero-based UTF-16 code unit offsets." })
   .check(
-    S.makeFilter(({ start, end }) => start <= end, {
+    S.makeFilter((range) => range.start <= range.end, {
       identifier: "OrderedOffsets",
       title: "Ordered offsets",
       description: "The end offset is at or after the start offset.",

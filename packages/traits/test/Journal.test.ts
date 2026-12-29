@@ -66,7 +66,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Journal", (it)
       yield* append("recorded")
       const lineage = yield* Journal.read
       assert.deepEqual(
-        Array.map(Array.fromIterable(lineage.evolutions.values()), ({ reason }) => reason),
+        Array.map(Array.fromIterable(lineage.evolutions.values()), (evolution) => evolution.reason),
         ["recorded"]
       )
       const text = yield* read
@@ -99,7 +99,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Journal", (it)
       assert.deepEqual(
         pipe(
           Array.fromIterable(lineage.evolutions.values()),
-          Array.map(({ reason }) => reason),
+          Array.map((evolution) => evolution.reason),
           Array.sort(String.Order)
         ),
         names
@@ -194,7 +194,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Journal", (it)
       assert.deepEqual(Lineage.parents(lineage, pin), [other])
       assert.deepEqual(Lineage.children(lineage, pin), [other])
       assert.deepEqual(
-        Array.map(Array.fromIterable(evolutions.values()), ({ reason }) => reason),
+        Array.map(Array.fromIterable(evolutions.values()), (evolution) => evolution.reason),
         ["Rename.", "Restore."]
       )
     }).pipe(Effect.provide(environment))

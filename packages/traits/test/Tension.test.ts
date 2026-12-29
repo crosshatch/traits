@@ -22,15 +22,8 @@ import * as TempRepo from "./TempRepo.ts"
 import * as TestAgent from "./TestAgent.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 
-const trait = ({
-  name,
-  subject,
-  assertion
-}: {
-  readonly name: string
-  readonly subject: string
-  readonly assertion: string
-}) => `---\nname: ${name}\npurpose: Consistency.\nsubject: ${subject}\nassertion: ${assertion}\n---\n`
+const trait = (fields: { readonly name: string; readonly subject: string; readonly assertion: string }) =>
+  `---\nname: ${fields.name}\npurpose: Consistency.\nsubject: ${fields.subject}\nassertion: ${fields.assertion}\n---\n`
 
 const files = {
   "traits/a.md": trait({ name: "a", subject: "Error classes", assertion: "Always end the name in Error." }),
@@ -92,7 +85,7 @@ const setup = Effect.fnUntraced(function* (
   return { root, services, asked, detect }
 })
 
-const relations = Array.map(({ first, second, relation }: Tension.Tension) => `${first} ${second} ${relation}`)
+const relations = Array.map((tension: Tension.Tension) => `${tension.first} ${tension.second} ${tension.relation}`)
 
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension", (it) => {
   it.effect("resumes after allowance exhaustion without repeating completed comparisons", () =>
@@ -225,7 +218,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
           Effect.tap((placed) =>
             Effect.sync(() =>
               assert.deepEqual(
-                Array.map(placed, ({ proposed }) => Array.map(proposed, ({ pin }) => pin.path)),
+                Array.map(placed, (change) => Array.map(change.proposed, (change) => change.pin.path)),
                 [["traits/b.md"], ["src.traits/e.md"]]
               )
             )
@@ -254,8 +247,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
       let reply =
         '[{"action":{"_tag":"Replace","before":["traits/a.md","traits/b.md"],"after":[{"trait":{"name":"a","purpose":"Consistency.","subject":"Error classes","assertion":"Always end the name in Error."}}]},"reason":"Merge the duplicates."}]'
       const prompts: Array<string> = []
-      const { root, services, detect } = yield* setup(({ prompt }) => {
-        prompts.push(prompt)
+      const { root, services, detect } = yield* setup((request) => {
+        prompts.push(request.prompt)
         return Effect.succeed(Array.join(["Reviewed the definitions.", "```json", reply, "```"], "\n"))
       })
       const fs = yield* FileSystem.FileSystem
@@ -358,12 +351,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
   it.effect("rejects a review prepared while a trait was changing", () =>
     Effect.gen(function* () {
       let directory = ""
+      const platform = yield* Effect.context<FileSystem.FileSystem | Path.Path>()
       const { root, detect, services } = yield* setup(() =>
         TempRepo.write({
           root: directory,
           file: "traits/d.md",
           content: trait({ name: "d", subject: "Pipelines", assertion: "Start with the source." })
-        }).pipe(Effect.provide(NodeServices.layer), Effect.orDie, Effect.as("[]"))
+        }).pipe(Effect.provide(platform), Effect.orDie, Effect.as("[]"))
       )
       directory = root
       const initial = yield* detect

@@ -34,15 +34,10 @@ export interface Near<A> {
   readonly similarity: number
 }
 
-const bySimilarity = Order.flip(Order.mapInput(Order.Number, ({ similarity }: Near<unknown>) => similarity))
+const bySimilarity = Order.flip(Order.mapInput(Order.Number, (near: Near<unknown>) => near.similarity))
 
 /** The items whose vectors are nearest the query, nearest first. Every vector must already be normalized. */
-export const nearest = <A>({
-  query,
-  candidates,
-  vector,
-  limit
-}: {
+export const nearest = <A>(params: {
   readonly query: Vector
   readonly candidates: Iterable<A>
   readonly vector: (item: A) => Vector
@@ -50,8 +45,11 @@ export const nearest = <A>({
 }): Array<Near<A>> =>
   Array.take(
     Array.sort(
-      Array.map(Array.fromIterable(candidates), (item) => ({ item, similarity: dot(query, vector(item)) })),
+      Array.map(Array.fromIterable(params.candidates), (item) => ({
+        item,
+        similarity: dot(params.query, params.vector(item))
+      })),
       bySimilarity
     ),
-    limit
+    params.limit
   )

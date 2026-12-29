@@ -49,7 +49,8 @@ export const recommend = ({ tensions }: CandidateAnalysis) => {
 }
 
 /** A candidate as a reviewer reads it before giving a ruling: where it comes from, what it requires, its prelude in full, its tensions and what it flags. */
-export const describe = ({ candidate: { path, trait, previous }, tensions, preview }: CandidateAnalysis) => {
+export const describe = ({ candidate, tensions, preview }: CandidateAnalysis) => {
+  const { path, trait, previous } = candidate
   const filters = [
     ...(trait.path === undefined ? [] : [`paths ${Array.join(Array.ensure(trait.path), ", ")}`]),
     ...(trait.content === undefined ? [] : [`content ${Array.join(Array.ensure(trait.content), ", ")}`])
@@ -62,10 +63,10 @@ export const describe = ({ candidate: { path, trait, previous }, tensions, previ
           : "Flags: not checked until enabled, since its prelude has an agent act on it"
       ]
     }
-    const total = Array.reduce(preview.flagged, 0, (sum, { suspicions }) => sum + suspicions)
+    const total = Array.reduce(preview.flagged, 0, (sum, flagged) => sum + flagged.suspicions)
     return [
       `Flags: ${Format.pluralize(total, "suspicion")} in ${Format.pluralize(preview.flagged.length, "file")}`,
-      ...Array.map(preview.flagged, ({ path, suspicions }) => `  ${path} (${suspicions})`)
+      ...Array.map(preview.flagged, (flagged) => `  ${flagged.path} (${flagged.suspicions})`)
     ]
   }
   return Array.join(
@@ -80,7 +81,7 @@ export const describe = ({ candidate: { path, trait, previous }, tensions, previ
         : [`Prelude, which an agent with read access follows before each check: ${trait.prelude}`]),
       ...Array.map(
         tensions,
-        ({ first, relation, probability }) => `Tension: ${relation} (${probability.toFixed(2)}) with ${first}`
+        (tension) => `Tension: ${tension.relation} (${tension.probability.toFixed(2)}) with ${tension.first}`
       ),
       ...flags()
     ],

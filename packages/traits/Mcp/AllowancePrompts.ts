@@ -132,7 +132,7 @@ const checkAvailability = Effect.gen(function* () {
   if (blocked === undefined) {
     yield* Ref.update(
       open,
-      Option.filter(({ context }) => !pipe(context.subject, PromptSubject.$is("Amount")))
+      Option.filter((pending) => !pipe(pending.context.subject, PromptSubject.$is("Amount")))
     )
     yield* Ref.set(cancelled, false)
     return { state: "active" } as const

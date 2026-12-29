@@ -12,8 +12,8 @@ export type Splitter = (start: number, end: number) => Generator<Result.Result<R
 
 export const make = ({
   content,
-  policy: { maxTokens, overlapTokens },
-  counter: { fits }
+  policy,
+  counter
 }: {
   readonly content: string
   readonly policy: typeof SegmentationPolicy.Service
@@ -22,10 +22,10 @@ export const make = ({
   const windowSize = (start: number, end: number) =>
     largestFitting({
       length: end - start,
-      limit: maxTokens,
+      limit: policy.maxTokens,
       fits: (n) => {
         const to = start + n
-        return fits(String.slice(content, start, splitsPair(content, to) ? to - 1 : to), maxTokens)
+        return counter.fits(String.slice(content, start, splitsPair(content, to) ? to - 1 : to), policy.maxTokens)
       }
     })
 
@@ -72,7 +72,7 @@ export const make = ({
         if (
           afterBreak !== undefined &&
           stop - afterBreak.length > previousEnd &&
-          fits(String.slice(content, from, stop - afterBreak.length), maxTokens)
+          counter.fits(String.slice(content, from, stop - afterBreak.length), policy.maxTokens)
         ) {
           stop -= afterBreak.length
         }
@@ -84,10 +84,10 @@ export const make = ({
       previousEnd = stop
       const overlap = largestFitting({
         length: stop - from - 1,
-        limit: overlapTokens,
+        limit: policy.overlapTokens,
         fits: (n) => {
           const at = stop - n
-          return fits(String.slice(content, splitsPair(content, at) ? at + 1 : at, stop), overlapTokens)
+          return counter.fits(String.slice(content, splitsPair(content, at) ? at + 1 : at, stop), policy.overlapTokens)
         }
       })
       cursor = stop - overlap

@@ -32,7 +32,7 @@ class FollowLink extends Command.Service<FollowLink>()("docs/FollowLink", { args
 const followLinkLayer = FollowLink.toLayer(
   Effect.gen(function* () {
     const router = yield* Router.Router
-    return ({ href }) => router.navigate(href)
+    return (link) => router.navigate(link.href)
   })
 )
 
@@ -52,7 +52,7 @@ const keyTarget = (
 const Result = <M>(
   h: Html.H<M>,
   {
-    found: { entry, snippet },
+    found,
     index,
     onKey,
     followed
@@ -63,14 +63,14 @@ const Result = <M>(
     readonly followed: M
   }
 ) =>
-  h.li.key(entry.href).children(
+  h.li.key(found.entry.href).children(
     h.a
       .ref(Array.getUnsafe(results, index))
       .class(
         "block px-4 py-3 no-underline outline-none hover:bg-fill focus-visible:bg-accent-soft",
         "focus-visible:shadow-[inset_2px_0_0_var(--color-accent)]"
       )
-      .attr("href", entry.href)
+      .attr("href", found.entry.href)
       .on("keydown", onKey, { preventDefault: true })
       .on("click", followed)
       .children(
@@ -79,14 +79,14 @@ const Result = <M>(
           .children(
             h.span
               .class("mr-2 font-mono text-caption tracking-[0.08em] text-faint uppercase")
-              .children(`${entry.section} ·`),
-            entry.page,
-            entry.heading !== undefined && h.span.class("text-muted").children(` › ${entry.heading}`)
+              .children(`${found.entry.section} ·`),
+            found.entry.page,
+            found.entry.heading !== undefined && h.span.class("text-muted").children(` › ${found.entry.heading}`)
           ),
         h.span
           .class("mt-1 line-clamp-2 block text-ui leading-[1.55] text-muted")
           .children(
-            ...Array.map(snippet, (part, at) =>
+            ...Array.map(found.snippet, (part, at) =>
               at % 2 === 1 ? h.mark.class("bg-accent-soft px-[0.1em] text-accent").children(part) : part
             )
           )
@@ -127,8 +127,8 @@ const SearchBoxNoDeps = Html.component({
     },
     FollowedResult: ($) => $.evolve({ open: false, query: "" })
   },
-  subscriptions: ({ model, props }) =>
-    props.shortcut && !model.open
+  subscriptions: ($) =>
+    $.props.shortcut && !$.model.open
       ? [
           HtmlSubscription.keySequences([
             { key: "/", message: SearchMessage.RequestedOpen() },
@@ -249,7 +249,7 @@ const SearchBoxNoDeps = Html.component({
                           "aria-controls": "docs-search-results"
                         })
                         .value(query)
-                        .on("input", ({ value }) => SearchMessage.ChangedQuery({ query: value }))
+                        .on("input", (input) => SearchMessage.ChangedQuery({ query: input.value }))
                         .on("keydown", onKey(-1), { preventDefault: true }),
                       dialog
                         .close(h.button.class(keycap, "text-caption hover:text-ink"))

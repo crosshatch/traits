@@ -18,8 +18,8 @@ export const pull = Command.make("pull", {
     "Downloads the newest decisions that the GitHub Action saved for this repository and adds them to traits.sqlite, so a local check reuses them instead of asking the decision model again. Assessments already saved locally are kept as they are, with their dismissals. Needs the GitHub CLI, gh, signed in with access to the repository."
   ),
   Command.withHandler(
-    Effect.fn("Cli.Pull")(function* ({ cacheKey }) {
-      const added = yield* pullAssessments(cacheKey)
+    Effect.fn("Cli.Pull")(function* (args) {
+      const added = yield* pullAssessments(args.cacheKey)
       yield* added.pipe(
         Option.match({
           onNone: () => "No run of the GitHub Action has saved decisions for this repository.",

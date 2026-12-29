@@ -13,12 +13,12 @@ export const isTraitDirectory = (directory: WorkspaceDirectory) =>
   !PathFilter.excludes(PathFilter.select([traitDirectoryPattern], { dot: true }), directory)
 
 /** The path a trait is written to in a *traits directory. */
-export const file = ({ directory, name }: { readonly directory: WorkspacePath; readonly name: string }) =>
-  `${directory}/${name}.md`
+export const file = (location: { readonly directory: WorkspacePath; readonly name: string }) =>
+  `${location.directory}/${location.name}.md`
 
 /** The path of a trait written beside another trait file. */
-export const sibling = ({ of, name }: { readonly of: WorkspacePath; readonly name: string }) =>
-  String.replace(of, /[^/]+$/u, `${name}.md`)
+export const sibling = (location: { readonly of: WorkspacePath; readonly name: string }) =>
+  String.replace(location.of, /[^/]+$/u, `${location.name}.md`)
 
 /** The directories that already hold traits. Discovered paths use Git separators on every platform. */
 export const directoriesWithTraits = (traitFiles: ReadonlyArray<WorkspacePath>): ReadonlyArray<WorkspaceDirectory> =>

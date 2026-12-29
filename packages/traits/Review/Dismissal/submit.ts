@@ -24,7 +24,7 @@ export const submit = Effect.fn("Review.dismiss")(function* ({ dismissals }: Sub
   const findings = yield* Findings
   const reasons = new Map<Report.FindingId, RejectionReason>()
   const duplicated = new Set(
-    Array.flatMap(Array.fromIterable(Map.groupBy(dismissals, ({ id }) => id)), ([id, { length }]) =>
+    Array.flatMap(Array.fromIterable(Map.groupBy(dismissals, (dismissal) => dismissal.id)), ([id, { length }]) =>
       length > 1 ? [id] : []
     )
   )
@@ -91,9 +91,7 @@ export const submit = Effect.fn("Review.dismiss")(function* ({ dismissals }: Sub
         accepted.push(id)
         reasons.delete(id)
       }
-      findings.dismiss(
-        new Map(Array.map(saved, ({ findingId, dismissal }) => [findingId, dismissal.value.reason] as const))
-      )
+      findings.dismiss(new Map(Array.map(saved, (entry) => [entry.findingId, entry.dismissal.value.reason] as const)))
     }).pipe(Effect.provide(TraitsConfig.layer))
   }
   return {

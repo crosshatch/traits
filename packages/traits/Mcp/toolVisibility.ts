@@ -39,7 +39,7 @@ export const toolVisibility = <Tools extends Record<string, Tool.Any>, State>({
         Stream.runForEach(() => refresh),
         Effect.forkScoped
       )
-      return (effect, { method }) => (method === "tools/call" ? Effect.ensuring(effect, refresh) : effect)
+      return (effect, request) => (request.method === "tools/call" ? Effect.ensuring(effect, refresh) : effect)
     })
   )
   return visibility.combine(notify).layer

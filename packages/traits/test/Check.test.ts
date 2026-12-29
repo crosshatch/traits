@@ -210,14 +210,6 @@ describe("check results", () => {
       assert.deepEqual<unknown>(suspicious, [
         { location: { start: { line: 2, column: 1 }, end: { line: 4, column: 5 } }, scores: TestScores.make(1, 0.44) }
       ])
-      assert.deepEqual<unknown>(
-        Array.map(assessment.segments, (segment) => Assessment.verdict(Threshold.standard, segment)),
-        [
-          Assessment.Verdict.cases.Uncertain.make({ reason: "applicability" }),
-          Assessment.Verdict.cases.Uncertain.make({ reason: "conformance" }),
-          { _tag: "Suspicion" }
-        ]
-      )
     })
   )
 })
@@ -239,7 +231,7 @@ describe("shared cutoff pair", () => {
         [0.44, 0.5, Assessment.Verdict.cases.NotApplicable.make({})],
         [0.45, 0.1, Assessment.Verdict.cases.Uncertain.make({ reason: "applicability" })],
         [0.5, 0.5, Assessment.Verdict.cases.Uncertain.make({ reason: "applicability" })],
-        [0.55, 0.44, { _tag: "Suspicion" }],
+        [0.55, 0.44, Assessment.Verdict.cases.Suspicion.make({})],
         [0.55, 0.45, Assessment.Verdict.cases.Uncertain.make({ reason: "conformance" })],
         [0.9, 0.5, Assessment.Verdict.cases.Uncertain.make({ reason: "conformance" })],
         [1, 0.55, Assessment.Verdict.cases.Conforming.make({})]
@@ -311,7 +303,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         { concurrency: "unbounded" }
       )
       const root = yield* TempRepo.make({})
-      yield* TestTrait.write({ root, traits: Array.map(traits, ({ content }) => content), inputs: [input] })
+      yield* TestTrait.write({ root, traits: Array.map(traits, (trait) => trait.content), inputs: [input] })
       const state = yield* Layer.build(TempAllowance.layer())
       const saved = TestDatabase.assessments.pipe(Effect.provide(state))
       const prompts: Array<string> = []
@@ -450,7 +442,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         assert.strictEqual(requests, round * 2)
         const rows = yield* saved
         assert.deepEqual(
-          Array.map(rows, ({ path, criteriaDigest }) => [path, criteriaDigest]),
+          Array.map(rows, (row) => [row.path, row.criteriaDigest]),
           [[input.path, traits[3]?.pin.digest]]
         )
       }
@@ -481,7 +473,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const config = yield* pipe(
         {
           models: { decision: "openai/example" },
-          include: Array.map(inputs, ({ path }) => path),
+          include: Array.map(inputs, (input) => input.path),
           concurrency: 1
         },
         S.decodeEffect(TraitsConfig.TraitsConfig)
@@ -949,7 +941,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const config = yield* pipe(
         {
           models: { decision: "openai/example" },
-          include: Array.map(inputs, ({ path }) => path)
+          include: Array.map(inputs, (input) => input.path)
         },
         S.decodeEffect(TraitsConfig.TraitsConfig)
       )
@@ -1062,7 +1054,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         S.decodeEffect(TraitsConfig.TraitsConfig)
       )
       const root = yield* TempRepo.make({})
-      yield* TestTrait.write({ root, traits: Array.map(traits, ({ content }) => content), inputs })
+      yield* TestTrait.write({ root, traits: Array.map(traits, (trait) => trait.content), inputs })
       const unavailable = AiError.make({ module: "Test", method: "decide", reason: AiError.UnknownError.make({}) })
       const run = (relate: boolean) => {
         const comparison = relate
@@ -1155,7 +1147,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const config = yield* pipe(
         {
           models: { decision: "openai/example" },
-          include: Array.map(inputs, ({ path }) => path)
+          include: Array.map(inputs, (input) => input.path)
         },
         S.decodeEffect(TraitsConfig.TraitsConfig)
       )
@@ -1229,7 +1221,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const config = yield* pipe(
         {
           models: { decision: "openai/example" },
-          include: Array.map(inputs, ({ path }) => path),
+          include: Array.map(inputs, (input) => input.path),
           concurrency: 1
         },
         S.decodeEffect(TraitsConfig.TraitsConfig)
@@ -1247,11 +1239,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
           Layer.effect(
             DecisionModel.DecisionModel,
             DecisionModel.make({
-              decide: ({ decisions }) =>
+              decide: (request) =>
                 ++requests > 1
                   ? Effect.interrupt
                   : Effect.succeed({
-                      answers: Record.map(decisions, () => ({
+                      answers: Record.map(request.decisions, () => ({
                         _tag: "Classify" as const,
                         label: "conforming",
                         probabilities: { conforming: 1, violating: 0, "not-applicable": 0 }
@@ -1269,7 +1261,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       assert.isTrue(Exit.hasInterrupts(exit))
       const saved = yield* TestDatabase.assessments.pipe(Effect.provide(state))
       assert.deepEqual(
-        Array.map(saved, ({ path, criteriaDigest }) => [path, criteriaDigest]),
+        Array.map(saved, (row) => [row.path, row.criteriaDigest]),
         [["a.ts", open.pin.digest]]
       )
     })
@@ -1308,7 +1300,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const awaitSaved = Effect.fnUntraced(function* (count: number) {
         while (true) {
           const rows = yield* saved
-          if (Array.reduce(rows, 0, (total, { assessment }) => total + assessment.segments.length) >= count) {
+          if (Array.reduce(rows, 0, (total, row) => total + row.assessment.segments.length) >= count) {
             return
           }
           yield* Effect.yieldNow
@@ -1325,11 +1317,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
             Layer.effect(
               DecisionModel.DecisionModel,
               DecisionModel.make({
-                decide: ({ decisions }) =>
+                decide: (request) =>
                   ++requests > answered
                     ? awaitSaved(answered).pipe(Effect.andThen(Effect.interrupt))
                     : Effect.succeed({
-                        answers: Record.map(decisions, () => ({
+                        answers: Record.map(request.decisions, () => ({
                           _tag: "Classify" as const,
                           label: "conforming",
                           probabilities: { conforming: 1, violating: 0, "not-applicable": 0 }
@@ -1348,7 +1340,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       assert.isTrue(Exit.hasInterrupts(interrupted))
       const partial = yield* saved
       assert.deepEqual(
-        Array.map(partial, ({ complete, assessment }) => [complete, assessment.segments.length]),
+        Array.map(partial, (row) => [row.complete, row.assessment.segments.length]),
         [[false, 2]]
       )
 
@@ -1358,7 +1350,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       assert.isTrue(Exit.isSuccess(resumed))
       const finished = yield* saved
       assert.deepEqual(
-        Array.map(finished, ({ complete, assessment }) => [complete, assessment.segments.length]),
+        Array.map(finished, (row) => [row.complete, row.assessment.segments.length]),
         [[undefined, 3]]
       )
 

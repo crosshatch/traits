@@ -33,16 +33,19 @@ interface State {
 
 const state = (root: string, directory?: string) =>
   Effect.all({ status: Inheritance.survey(directory), traitFiles: Trait.discover }, { concurrency: 1 }).pipe(
-    Effect.map(({ status: { pending, ...settled }, traitFiles }): State => ({
-      ...settled,
-      pending: Array.map(pending, ({ path, previous }) => (previous === undefined ? path : `${path} (${previous})`)),
-      traitFiles
-    })),
+    Effect.map(({ status, traitFiles }): State => {
+      const { pending, ...settled } = status
+      return {
+        ...settled,
+        pending: Array.map(pending, ({ path, previous }) => (previous === undefined ? path : `${path} (${previous})`)),
+        traitFiles
+      }
+    }),
     Effect.provide(configured(root))
   )
 
-const expectState = ({ root, directory }: { readonly root: string; readonly directory?: string }, expected: State) =>
-  Effect.map(state(root, directory), (actual) => assert.deepEqual(actual, expected))
+const expectState = (target: { readonly root: string; readonly directory?: string }, expected: State) =>
+  Effect.map(state(target.root, target.directory), (actual) => assert.deepEqual(actual, expected))
 
 const give = Effect.fnUntraced(
   function* ({
@@ -65,7 +68,7 @@ const give = Effect.fnUntraced(
     }
     yield* Inheritance.record({ path, digest: candidate.digest, enabled })
   },
-  (effect, { root }) => Effect.provide(effect, configured(root))
+  (effect, args) => Effect.provide(effect, configured(args.root))
 )
 
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Inheritance", (it) => {
@@ -403,7 +406,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Inherita
             onSuccess: () => Array.empty<string>(),
             onFailure: (error) =>
               error._tag === "UnpublishedSubmoduleError"
-                ? Array.map(error.submodules, ({ submodule, problem }) => `${submodule}: ${problem._tag}`)
+                ? Array.map(error.submodules, (entry) => `${entry.submodule}: ${entry.problem._tag}`)
                 : [error._tag]
           }),
           Effect.map((actual) => assert.deepEqual(actual, expected)),

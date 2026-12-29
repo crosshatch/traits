@@ -19,11 +19,13 @@ export const Balance = S.Struct({
 })
 
 /** Why spending cannot proceed, or undefined when it can. */
-export const blocked = ({ available, blockedByPrice }: Balance) => {
-  if (available !== 0) {
+export const blocked = (balance: Balance) => {
+  if (balance.available !== 0) {
     return undefined
   }
-  return blockedByPrice ? AllowanceErrorReason.cases.Unpriced.make({}) : AllowanceErrorReason.cases.Exhausted.make({})
+  return balance.blockedByPrice
+    ? AllowanceErrorReason.cases.Unpriced.make({})
+    : AllowanceErrorReason.cases.Exhausted.make({})
 }
 
 export const make = Effect.fnUntraced(function* ({

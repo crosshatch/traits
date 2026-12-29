@@ -26,5 +26,7 @@ export const InheritanceStatus = S.Struct({
 })
 
 /** Whether anything is left to review or repair before the rulings cover every trait file found. */
-export const isSettled = ({ pending, unreadable, removed }: InheritanceStatus) =>
-  Array.isReadonlyArrayEmpty(pending) && Array.isReadonlyArrayEmpty(unreadable) && Array.isReadonlyArrayEmpty(removed)
+export const isSettled = (inheritanceStatus: InheritanceStatus) =>
+  Array.isReadonlyArrayEmpty(inheritanceStatus.pending) &&
+  Array.isReadonlyArrayEmpty(inheritanceStatus.unreadable) &&
+  Array.isReadonlyArrayEmpty(inheritanceStatus.removed)

@@ -24,7 +24,7 @@ export const disable = Command.make("disable", {
     "Turns off the recording of trait changes and deletes traits.journal from this checkout, after asking for confirmation when the file exists. Versions and reasons that were never committed are lost."
   ),
   Command.withHandler(
-    Effect.fn("Cli.Journal.Disable")(function* ({ yes }) {
+    Effect.fn("Cli.Journal.Disable")(function* (args) {
       const { root } = yield* GitRoot
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
@@ -37,7 +37,7 @@ export const disable = Command.make("disable", {
         yield* Journal.disable
         return yield* Display.log("The journal is off.")
       }
-      if (!yes) {
+      if (!args.yes) {
         const canPrompt = yield* CliUtil.canPrompt
         if (!canPrompt) {
           return yield* DisableRequiresConfirmationError.make({})

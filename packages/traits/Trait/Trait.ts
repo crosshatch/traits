@@ -156,7 +156,7 @@ export const located = Effect.gen(function* () {
     ),
     ([file, accepted]) =>
       read(file).pipe(
-        Effect.flatMap(({ content }) => pipe(content, Digest.fromJson(Trait))),
+        Effect.flatMap((trait) => pipe(trait.content, Digest.fromJson(Trait))),
         Effect.map((current) => current === accepted),
         Effect.catchTags({ TraitResolutionError: () => Effect.succeed(false) })
       ),
@@ -173,7 +173,7 @@ export const partitioned = Effect.gen(function* () {
 }).pipe(Effect.withSpan("Trait.partitioned"))
 
 /** The sorted paths of the trait files that apply: those located that disable does not cover. */
-export const discover = Effect.map(partitioned, ({ enabled }) => enabled).pipe(Effect.withSpan("Trait.discover"))
+export const discover = Effect.map(partitioned, (groups) => groups.enabled).pipe(Effect.withSpan("Trait.discover"))
 
 /** Every trait definition of the project: Markdown directly inside *traits directories, among the files Git lists and those inheritance enables. Fails on the first one that cannot be resolved. */
 export const traits = discover.pipe(Effect.flatMap(Effect.forEach(read, { concurrency: 16 })))

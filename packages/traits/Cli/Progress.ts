@@ -215,13 +215,16 @@ export const checkFrame = ({
   const spinner = Display.styleStderr("magenta", frames[tick % frames.length]!)
   for (const file of files) {
     lines.push("", Display.styleStderr("bold", Format.truncateMiddle(file.path, width)))
-    const ranges = Array.map(file.rows, ({ row }) => FileChecks.range(row))
+    const ranges = Array.map(file.rows, (entry) => FileChecks.range(entry.row))
     const size = Array.reduce(ranges, 0, (max, range) => Math.max(max, CliOutput.displayWidth(range)))
-    const showRanges = width >= size + 12 && Array.some(file.rows, ({ row }) => row.location !== undefined)
-    Array.forEach(file.rows, ({ row, suspicion }, index) => {
-      const icon = suspicion ? Display.styleStderr("red", "✗") : spinner
+    const showRanges = width >= size + 12 && Array.some(file.rows, (entry) => entry.row.location !== undefined)
+    Array.forEach(file.rows, (entry, index) => {
+      const icon = entry.suspicion ? Display.styleStderr("red", "✗") : spinner
       const range = showRanges ? `${Display.styleStderr("dim", String.padEnd(ranges[index]!, size))}  ` : ""
-      const trait = Format.truncateMiddle(FileChecks.displayPath(row.trait), width - 5 - (showRanges ? size + 2 : 0))
+      const trait = Format.truncateMiddle(
+        FileChecks.displayPath(entry.row.trait),
+        width - 5 - (showRanges ? size + 2 : 0)
+      )
       lines.push(`  ${icon}  ${range}${trait}`)
     })
   }

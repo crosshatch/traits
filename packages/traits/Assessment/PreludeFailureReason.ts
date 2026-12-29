@@ -19,7 +19,8 @@ export const fromError = (error: AgentError | Cause.TimeoutError): PreludeFailur
   }
   return AgentErrorReason.match(error.reason, {
     NotConfigured: ({ permission }) => PreludeFailureReason.cases.NotConfigured.make({ permission }),
-    ProcessFailed: ({ cause }) => PreludeFailureReason.cases.ProcessFailed.make({ platformError: cause.reason._tag }),
+    ProcessFailed: (processFailed) =>
+      PreludeFailureReason.cases.ProcessFailed.make({ platformError: processFailed.cause.reason._tag }),
     NonZeroExit: ({ exitCode }) => PreludeFailureReason.cases.NonZeroExit.make({ exitCode }),
     EmptyReply: () => PreludeFailureReason.cases.EmptyReply.make({})
   })
@@ -29,8 +30,8 @@ export const render = (reason: PreludeFailureReason): string =>
   PreludeFailureReason.match(reason, {
     NotConfigured: ({ permission }) =>
       `No agent configured for ${permission}. Configure an agent with ${permission} access in traits.json.`,
-    ProcessFailed: ({ platformError }) => `Agent process failed (${platformError}).`,
-    NonZeroExit: ({ exitCode }) => `Agent exited with code ${exitCode}.`,
+    ProcessFailed: (processFailed) => `Agent process failed (${processFailed.platformError}).`,
+    NonZeroExit: (nonZeroExit) => `Agent exited with code ${nonZeroExit.exitCode}.`,
     EmptyReply: () => "Agent returned an empty reply.",
     Timeout: () => "Agent timed out."
   })

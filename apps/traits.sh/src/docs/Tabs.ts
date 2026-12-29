@@ -36,9 +36,9 @@ export const Tabs = Html.component({
 }).make({
   init: () => ({ active: 0 }),
   update: {
-    Chose: ($, { index }) => $.evolve({ active: index }),
-    PressedKey: ($, { key }) => {
-      const active = keyTarget(key, { index: $.model.active, count: Math.min($.props.labels.length, most) })
+    Chose: ($, message) => $.evolve({ active: message.index }),
+    PressedKey: ($, message) => {
+      const active = keyTarget(message.key, { index: $.model.active, count: Math.min($.props.labels.length, most) })
       if (active === undefined) {
         return $.model
       }

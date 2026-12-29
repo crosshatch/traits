@@ -47,7 +47,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitInd
       )
       const index = yield* TraitIndex.make(traits).pipe(Effect.provide(services))
       const pairs = candidatePairs({ index })
-      const paths = Array.map(pairs, ({ first, second }) => `${first.pin.path} ${second.pin.path}`)
+      const paths = Array.map(pairs, (pair) => `${pair.first.pin.path} ${pair.second.pin.path}`)
       assert.include(paths, "traits/error.md traits/names.md")
       assert.strictEqual(pairs[paths.indexOf("traits/error.md traits/names.md")]?.rank, 1)
       assert.isBelow(pairs.length, (traits.length * (traits.length - 1)) / 2)
@@ -73,7 +73,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitInd
       const paths = (focus?: ReadonlySet<string>) =>
         Array.map(
           candidatePairs({ index: { entries }, focus, neighbors: 1 }),
-          ({ first, second }) => `${first.pin.path} ${second.pin.path}`
+          (pair) => `${pair.first.pin.path} ${pair.second.pin.path}`
         )
       assert.deepEqual(paths(), ["traits/x.md traits/y.md", "traits/x.md traits/z.md"])
       assert.deepEqual(paths(new Set(["traits/x.md"])), paths())
@@ -97,7 +97,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("TraitInd
         Effect.provide(services)
       )
       assert.deepEqual(
-        Array.map(nearest, ({ pin }) => pin.path),
+        Array.map(nearest, (neighbor) => neighbor.pin.path),
         ["traits/d.md", "traits/a.md"]
       )
     })

@@ -28,18 +28,18 @@ export const toAssessment = ({
   return S.is(SegmentAssessment)(segment) ? segment : undefined
 }
 
-export const fromAssessment = ({ location, scores: { probabilities }, dismissed }: SegmentAssessment) =>
+export const fromAssessment = ({ location, scores, dismissed }: SegmentAssessment) =>
   ({
     startLine: location?.start.line ?? null,
     startColumn: location?.start.column ?? null,
     endLine: location?.end.line ?? null,
     endColumn: location?.end.column ?? null,
-    conformingProbability: probabilities.conforming,
-    violatingProbability: probabilities.violating,
-    notApplicableProbability: probabilities["not-applicable"],
+    conformingProbability: scores.probabilities.conforming,
+    violatingProbability: scores.probabilities.violating,
+    notApplicableProbability: scores.probabilities["not-applicable"],
     dismissed: dismissed ?? null
   }) satisfies Omit<T.segments["$inferInsert"], "id" | "assessment">
 
 /** Identifies the location a segment row covers within its assessment. */
-export const locationKey = ({ assessment, startLine, startColumn, endLine, endColumn }: T.segments["$inferInsert"]) =>
-  `${assessment}:${startLine}:${startColumn}:${endLine}:${endColumn}`
+export const locationKey = (row: T.segments["$inferInsert"]) =>
+  `${row.assessment}:${row.startLine}:${row.startColumn}:${row.endLine}:${row.endColumn}`

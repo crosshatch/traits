@@ -26,8 +26,8 @@ export const render = <A>({
   const headers = Array.map(columns, (column) => column.header ?? "")
   const widths = Array.map(headers, CliOutput.displayWidth)
   const body = Array.map(rows, (row) => ({
-    cells: Array.map(columns, ({ cell }, index) => {
-      const text = cell(row)
+    cells: Array.map(columns, (column, index) => {
+      const text = column.cell(row)
       widths[index] = Math.max(widths[index]!, CliOutput.displayWidth(text))
       return text
     }),

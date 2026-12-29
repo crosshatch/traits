@@ -33,24 +33,28 @@ export class EvolutionError extends S.TaggedError<EvolutionError, { readonly bra
 ) {
   override get message() {
     return EvolutionErrorReason.match(this.reason, {
-      OverlappingProposals: ({ path }) =>
-        `Separate proposals affect the same file: ${path}. Combine them or use alternatives.`,
+      OverlappingProposals: (overlappingProposals) =>
+        `Separate proposals affect the same file: ${overlappingProposals.path}. Combine them or use alternatives.`,
       StaleApproval: () => "The approved inputs have changed. Review the current files and propose the edit again.",
       DuplicateBefore: () => "Duplicate trait in before.",
-      UnknownTrait: ({ path }) => `Unknown trait: ${path}.`,
-      UnreadableTrait: ({ path, cause }) => `Could not read trait ${path}: ${CauseUtil.rootMessage(cause)}`,
-      IrregularFile: ({ path }) => `Expected a regular workspace file: ${path}.`,
-      ChangedBeforeRefinement: ({ path }) => `Trait changed before refinement: ${path}.`,
-      AmbiguousReplacement: ({ name }) => `Specify a directory for ambiguous replacement: ${name}.`,
-      MissingDirectory: ({ name }) => `Specify a directory for new trait ${name}.`,
-      InvalidDirectory: ({ directory }) => `Invalid trait directory: ${directory}.`,
-      MissingParent: ({ directory }) => `Missing parent for trait directory: ${directory}.`,
-      IrregularDirectory: ({ directory }) => `Expected a regular trait directory: ${directory}.`,
-      DuplicateReplacement: ({ path }) => `Duplicate replacement: ${path}.`,
-      AlreadyExists: ({ path }) => `Trait already exists: ${path}.`,
-      ChangedWhileEditing: ({ path }) => `Trait changed while editing: ${path}.`,
-      Unreachable: ({ path }) =>
-        `Replacement is ignored or excluded: ${path}. Save traits among the files Git lists or in a submodule.`
+      UnknownTrait: (unknownTrait) => `Unknown trait: ${unknownTrait.path}.`,
+      UnreadableTrait: (unreadableTrait) =>
+        `Could not read trait ${unreadableTrait.path}: ${CauseUtil.rootMessage(unreadableTrait.cause)}`,
+      IrregularFile: (irregularFile) => `Expected a regular workspace file: ${irregularFile.path}.`,
+      ChangedBeforeRefinement: (changedBeforeRefinement) =>
+        `Trait changed before refinement: ${changedBeforeRefinement.path}.`,
+      AmbiguousReplacement: (ambiguousReplacement) =>
+        `Specify a directory for ambiguous replacement: ${ambiguousReplacement.name}.`,
+      MissingDirectory: (missingDirectory) => `Specify a directory for new trait ${missingDirectory.name}.`,
+      InvalidDirectory: (invalidDirectory) => `Invalid trait directory: ${invalidDirectory.directory}.`,
+      MissingParent: (missingParent) => `Missing parent for trait directory: ${missingParent.directory}.`,
+      IrregularDirectory: (irregularDirectory) =>
+        `Expected a regular trait directory: ${irregularDirectory.directory}.`,
+      DuplicateReplacement: (duplicateReplacement) => `Duplicate replacement: ${duplicateReplacement.path}.`,
+      AlreadyExists: (alreadyExists) => `Trait already exists: ${alreadyExists.path}.`,
+      ChangedWhileEditing: (changedWhileEditing) => `Trait changed while editing: ${changedWhileEditing.path}.`,
+      Unreachable: (unreachable) =>
+        `Replacement is ignored or excluded: ${unreachable.path}. Save traits among the files Git lists or in a submodule.`
     })
   }
 }

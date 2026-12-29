@@ -18,10 +18,10 @@ const trait = (name: string, assertion: string) =>
 const decisionModel = Layer.effect(
   DecisionModel.DecisionModel,
   DecisionModel.make({
-    decide: ({ decisions }) =>
+    decide: (request) =>
       Effect.succeed({
         answers: Record.fromEntries(
-          Array.flatMap(Record.toEntries(decisions), ([name, { instructions }]) => {
+          Array.flatMap(Record.toEntries(request.decisions), ([name, { instructions }]) => {
             const [label, probability] = Match.value(
               S.is(S.Struct({ trait: S.Struct({ assertion: S.String }) }))(instructions)
                 ? instructions.trait.assertion

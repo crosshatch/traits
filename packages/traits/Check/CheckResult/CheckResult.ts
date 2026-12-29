@@ -29,15 +29,18 @@ export const CheckResult = S.Struct({
   contradictions: S.NonEmptyArray(Tension).pipe(S.optionalKey)
 }).check(
   S.makeFilter(
-    ({ context: { threshold, traits }, files }) => {
-      const paths = new Set(Array.map(traits, ({ pin }) => pin.path))
-      for (const file of Record.values(files)) {
+    (checkResult) => {
+      const paths = new Set(Array.map(checkResult.context.traits, (trait) => trait.pin.path))
+      for (const file of Record.values(checkResult.files)) {
         for (const [path, outcome] of Record.toEntries(file.traits)) {
           if (!paths.has(path)) {
             return `Unknown trait path: ${path}.`
           }
           const result = assessment(outcome)
-          if (result !== undefined && Array.some(result.segments, (segment) => !isDismissalValid(threshold, segment))) {
+          if (
+            result !== undefined &&
+            Array.some(result.segments, (segment) => !isDismissalValid(checkResult.context.threshold, segment))
+          ) {
             return "Only a suspicious segment can be dismissed."
           }
         }
@@ -53,9 +56,9 @@ export const CheckResult = S.Struct({
 )
 
 /** Whether any check stopped because the allowance ran out. */
-export const hasUnfunded = ({ files }: CheckResult) =>
-  Record.some(files, ({ traits }) =>
-    Record.some(traits, (result) => result._tag === "Incomplete" && result.reason._tag === "AllowanceExhausted")
+export const hasUnfunded = (checkResult: CheckResult) =>
+  Record.some(checkResult.files, (file) =>
+    Record.some(file.traits, (result) => result._tag === "Incomplete" && result.reason._tag === "AllowanceExhausted")
   )
 
 /** Only completed assessments with stable evidence can be dismissed. */
@@ -84,18 +87,18 @@ export const withDismissals = (
     return checkResult
   }
   const files = { ...checkResult.files }
-  for (const [path, items] of Map.groupBy(accepted, ({ file }) => file.path)) {
+  for (const [path, items] of Map.groupBy(accepted, (dismissal) => dismissal.file.path)) {
     const file = files[path]
     if (file === undefined) {
       continue
     }
     const traits = { ...file.traits }
-    for (const [traitPath, dismissals] of Map.groupBy(items, ({ trait }) => trait.path)) {
+    for (const [traitPath, dismissals] of Map.groupBy(items, (item) => item.trait.path)) {
       const outcome = traits[traitPath]
       if (outcome?._tag !== "Assessed") {
         continue
       }
-      const byLocation = PositionRange.index(Array.map(dismissals, ({ value }) => value))
+      const byLocation = PositionRange.index(Array.map(dismissals, (dismissal) => dismissal.value))
       traits[traitPath] = {
         ...outcome,
         assessment: {

@@ -27,8 +27,8 @@ export class TensionResolutionError extends S.TaggedError<TensionResolutionError
   override get message() {
     return TensionResolutionErrorReason.match(this.reason, {
       TraitDefinitionsChanged: () => "Trait definitions changed while preparing resolutions. Review the edits.",
-      InvalidChanges: ({ cause }) =>
-        `Expected one JSON array of trait changes or pair reviews, each with a reason. ${cause.message}`,
+      InvalidChanges: (invalidChanges) =>
+        `Expected one JSON array of trait changes or pair reviews, each with a reason. ${invalidChanges.cause.message}`,
       UnexpectedChange: () =>
         "Invalid resolution. Change each trait at most once within its group. Review only reported pairs once, and never dismiss changed or identical claims.",
       ChangeFailed: ({ cause, applied }) =>

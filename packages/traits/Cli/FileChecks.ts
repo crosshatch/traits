@@ -20,7 +20,7 @@ const order = Order.combineAll<Row>([
 
 /** Keep file order independent of request completion and sort ranges numerically. */
 export const byFile = <A extends { readonly row: Row }>(rows: Iterable<A>) => {
-  const files = Map.groupBy(rows, ({ row }) => row.path)
+  const files = Map.groupBy(rows, (entry) => entry.row.path)
   return Array.map(Array.sort(files.keys(), String.Order), (path) => ({
     path: displayPath(path),
     rows: Array.sort(

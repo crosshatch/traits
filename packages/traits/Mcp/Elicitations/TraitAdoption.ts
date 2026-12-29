@@ -50,7 +50,7 @@ const parts = (change: Evolution.EvolveInput) => ({
 const statement = (change: Evolution.EvolveInput) => {
   const { before, after } = parts(change)
   const names = Array.join(
-    Array.map(after, ({ trait }) => `“${trait.name}”`),
+    Array.map(after, (entry) => `“${entry.trait.name}”`),
     " and "
   )
   const files = Array.join(before, " and ")
@@ -69,17 +69,14 @@ const statement = (change: Evolution.EvolveInput) => {
   return `Replace ${files} with ${names}`
 }
 
-const describe = Effect.fn("TraitAdoption.describe")(function* (
-  { placed: { change, proposed }, tensions }: AssessedChange,
-  title: string
-) {
+const describe = Effect.fn("TraitAdoption.describe")(function* ({ placed, tensions }: AssessedChange, title: string) {
   const { root } = yield* GitRoot
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const { before, after } = parts(change)
-  const written = new Set(Array.map(proposed, ({ pin }) => pin.path))
+  const { before, after } = parts(placed.change)
+  const written = new Set(Array.map(placed.proposed, (trait) => trait.pin.path))
   return yield* Effect.forEach(
-    Array.zip(after, proposed),
+    Array.zip(after, placed.proposed),
     Effect.fnUntraced(function* ([{ directory, trait }, { pin }]) {
       const found =
         directory === undefined ||
@@ -100,7 +97,7 @@ const describe = Effect.fn("TraitAdoption.describe")(function* (
           [
             title,
             ...Array.flatten(traits),
-            Array.isReadonlyArrayNonEmpty(before) ? `Reason: ${change.reason}` : undefined,
+            Array.isReadonlyArrayNonEmpty(before) ? `Reason: ${placed.change.reason}` : undefined,
             ...Array.map(
               tensions,
               ({ first, second, relation, probability }) =>
@@ -117,14 +114,14 @@ const describe = Effect.fn("TraitAdoption.describe")(function* (
 
 const proposalKey = (index: number) => `proposal${index + 1}`
 
-const proposalTitle = ({ change, proposed }: Evolution.PlacedChange.PlacedChange) => {
-  const { before, after } = parts(change)
-  const [first] = after
-  if (first === undefined) {
-    return before[0] ?? ""
+const proposalTitle = (placedChange: Evolution.PlacedChange.PlacedChange) => {
+  const { change } = placedChange
+  if (!("after" in change)) {
+    return Array.headNonEmpty(change.before)
   }
+  const first = Array.headNonEmpty(change.after)
   if (first.directory === undefined) {
-    return proposed[0]?.pin.path ?? first.trait.name
+    return placedChange.proposed[0]?.pin.path ?? first.trait.name
   }
   return `${first.directory}/${first.trait.name}`
 }
@@ -137,11 +134,6 @@ const skip = {
   next: "Do not call evolve for this proposal or ask about it again. If the user asks for a tension to be settled another way, propose a change that replaces the traits it names."
 }
 
-const choose = (label: string) => ({
-  label,
-  next: `Call evolve with this proposal's adoption for “${label}”, unchanged, as its arguments.`
-})
-
 const settling = {
   duplicate: "For a duplicate, keep one of the traits by replacing the other with it, or merge them into one.",
   contradiction:
@@ -151,7 +143,9 @@ const settling = {
 } satisfies Record<Tension.TensionRelation, string>
 
 const reconcile = (changes: ReadonlyArray<ChangeInTension>) => {
-  const relations = new Set(Array.flatMap(changes, ({ tensions }) => Array.map(tensions, ({ relation }) => relation)))
+  const relations = new Set(
+    Array.flatMap(changes, (change) => Array.map(change.tensions, (tension) => tension.relation))
+  )
   return TraitAdoptionOutcome.make({
     status: TraitAdoptionStatus.cases.Reconcile.make({ changes }),
     instructions: Array.join(
@@ -187,9 +181,9 @@ const choices = ({ original, alternatives = [] }: Proposal): ReadonlyArray<Choic
     reason: Reason.make("The user chose to keep both when adopting the change.")
   }))
   return [
-    ...Array.map(alternatives, ({ placed }, index) => ({
+    ...Array.map(alternatives, (alternative, index) => ({
       label: `Option ${index + 1}`,
-      adoption: adoption(placed)
+      adoption: adoption(alternative.placed)
     })),
     Array.isReadonlyArrayNonEmpty(original.tensions)
       ? { label: keepBoth, adoption: { ...adoption(original.placed), dismissals } }
@@ -246,17 +240,18 @@ export const propose = Effect.fn("TraitAdoption.propose")(function* (proposals: 
   )
   const result = yield* Elicitation.make({
     message: Array.join(
-      Array.map(asked, ({ question }) => question),
+      Array.map(asked, (proposal) => proposal.question),
       "\n\n---\n\n"
     ),
     schema: S.Struct(
       Record.fromEntries(
-        Array.map(asked, ({ proposal: { original, alternatives = [] }, choices }, index) => {
+        Array.map(asked, (entry, index) => {
+          const { original, alternatives = [] } = entry.proposal
           const title = proposalTitle(original.placed)
           return [
             proposalKey(index),
             Array.isReadonlyArrayNonEmpty(alternatives)
-              ? S.Literals([skip.label, ...Array.map(choices, ({ label }) => label)]).annotate({
+              ? S.Literals([skip.label, ...Array.map(entry.choices, (choice) => choice.label)]).annotate({
                   title,
                   default: skip.label
                 })
@@ -277,8 +272,17 @@ export const propose = Effect.fn("TraitAdoption.propose")(function* (proposals: 
     return TraitAdoptionOutcome.make({
       status: TraitAdoptionStatus.cases.Review.make({
         proposals: Array.map(asked, ({ question, choices }) => ({
-          prompt: { question, options: [...Array.map(choices, ({ label }) => choose(label)), skip] },
-          adoptions: Record.fromIterableWith(choices, ({ label, adoption }) => [label, adoption])
+          prompt: {
+            question,
+            options: [
+              ...Array.map(choices, (choice) => ({
+                label: choice.label,
+                next: `Call evolve with this proposal's adoption for “${choice.label}”, unchanged, as its arguments.`
+              })),
+              skip
+            ]
+          },
+          adoptions: Record.fromIterableWith(choices, (choice) => [choice.label, choice.adoption])
         }))
       }),
       instructions: result.instructions
@@ -286,10 +290,10 @@ export const propose = Effect.fn("TraitAdoption.propose")(function* (proposals: 
   }
   const adoptions =
     result.action === "accept"
-      ? Array.flatMap(asked, ({ choices }, index) => {
+      ? Array.flatMap(asked, (proposal, index) => {
           const answer = result.content[proposalKey(index)]
           const label = answer === true ? adopt : answer
-          return Array.flatMap(choices, (choice) => (choice.label === label ? [choice.adoption] : []))
+          return Array.flatMap(proposal.choices, (choice) => (choice.label === label ? [choice.adoption] : []))
         })
       : []
   if (!Array.isArrayNonEmpty(adoptions)) {

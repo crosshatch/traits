@@ -27,7 +27,7 @@ export const copyAssessments = Effect.fn("Local.copyAssessments")(function* (dir
         limit: 500,
         with: { by: { columns: { id: false } }, segments: { columns: { id: false }, orderBy: { id: "asc" } } }
       })
-      .pipe(Effect.map((rows) => [[rows], Option.map(Array.last(rows), ({ id }) => id)] as const))
+      .pipe(Effect.map((rows) => [[rows], Option.map(Array.last(rows), (row) => row.id)] as const))
   ).pipe(
     Stream.runForEach(
       Effect.fnUntraced(function* (rows) {

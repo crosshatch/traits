@@ -75,15 +75,14 @@ export const fromString = Effect.fn("Lineage.fromString")(function* (text: strin
   return { versions, evolutions, parents, children }
 })
 
-const link = ({
-  index,
-  file,
-  group
-}: {
+const link = (params: {
   readonly index: AdjacencyIndex
   readonly file: FilePin.FilePin
   readonly group: ReadonlyArray<FilePin.FilePin>
-}) => HashMap.modifyAt(index, file, (groups) => Option.some([...(Option.getOrUndefined(groups) ?? []), group]))
+}) =>
+  HashMap.modifyAt(params.index, params.file, (groups) =>
+    Option.some([...(Option.getOrUndefined(groups) ?? []), params.group])
+  )
 
 const pinOrder = Order.combine(
   Order.mapInput(String.Order, (pin: FilePin.FilePin) => pin.path),

@@ -7,7 +7,7 @@ const compatible = (client: ProviderClient.CompatibleClient, model: string) =>
   client.pipe(
     Effect.map((clientLayer) =>
       Effect.promise(() => import("@effect/ai-openai-compat")).pipe(
-        Effect.map(({ OpenAiEmbeddingModel }) => OpenAiEmbeddingModel.layer({ model })),
+        Effect.map((module) => module.OpenAiEmbeddingModel.layer({ model })),
         Layer.unwrap,
         Layer.provide(clientLayer)
       )
@@ -19,7 +19,7 @@ const layers = {
     ProviderClient.openai.pipe(
       Effect.map((client) =>
         Effect.promise(() => import("@effect/ai-openai")).pipe(
-          Effect.map(({ OpenAiEmbeddingModel }) => OpenAiEmbeddingModel.layer({ model })),
+          Effect.map((module) => module.OpenAiEmbeddingModel.layer({ model })),
           Layer.unwrap,
           Layer.provide(client)
         )
@@ -35,18 +35,18 @@ const layers = {
 } satisfies ProviderLayers<EmbeddingModel.EmbeddingModel>
 
 /** The configured embedding model, through OpenAI's own client or the provider's OpenAI-compatible embeddings endpoint where its client has none. Credentials are validated now and the client is built on the first request, since a cache hit never needs one. */
-export const layer = ({ provider, model }: ModelReference) =>
+export const layer = (reference: ModelReference) =>
   Layer.effect(
     EmbeddingModel.EmbeddingModel,
     Effect.gen(function* () {
-      const modelLayer = yield* layers[provider](model)
+      const modelLayer = yield* layers[reference.provider](reference.model)
       const client = yield* DeferredClient.make(EmbeddingModel.EmbeddingModel, modelLayer)
       return yield* EmbeddingModel.make({
-        embedMany: ({ inputs }) =>
-          Effect.flatMap(client, (model) => model.embedMany(inputs)).pipe(
-            Effect.map(({ embeddings, usage }) => ({
-              results: Array.map(embeddings, ({ vector }) => [...vector]),
-              usage: { inputTokens: usage.inputTokens }
+        embedMany: (request) =>
+          Effect.flatMap(client, (model) => model.embedMany(request.inputs)).pipe(
+            Effect.map((response) => ({
+              results: Array.map(response.embeddings, (embedding) => [...embedding.vector]),
+              usage: { inputTokens: response.usage.inputTokens }
             }))
           )
       })

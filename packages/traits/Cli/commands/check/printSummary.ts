@@ -24,7 +24,7 @@ export const printSummary = Effect.fnUntraced(function* (
     }
   }
   if (include !== "suspicions") {
-    const uncertain = Array.countBy(report.findings, ({ verdict }) => verdict._tag === "Uncertain")
+    const uncertain = Array.countBy(report.findings, (finding) => finding.verdict._tag === "Uncertain")
     if (uncertain > 0) {
       lines.push(`${Format.pluralize(uncertain, "uncertain finding")}.`)
     }

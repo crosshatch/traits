@@ -25,7 +25,7 @@ export const Finding = S.Struct({
   threshold: Threshold.Threshold,
   verdict: FindingVerdict
 }).check(
-  S.makeFilter(({ scores, verdict }) => verdict._tag !== "Suspicion" || scores.conformance !== undefined, {
+  S.makeFilter((finding) => finding.verdict._tag !== "Suspicion" || finding.scores.conformance !== undefined, {
     identifier: "SuspicionConformance",
     title: "Suspicion conformance",
     description: "A suspicion carries the conformance score it was judged by.",
@@ -34,12 +34,18 @@ export const Finding = S.Struct({
 )
 
 export const suspicions = (report: Report | undefined) =>
-  Array.flatMap(report?.findings ?? [], ({ path, trait, location, scores: { conformance }, threshold, verdict }) =>
-    verdict._tag === "Suspicion" && conformance !== undefined
+  Array.flatMap(report?.findings ?? [], ({ path, trait, location, scores, threshold, verdict }) =>
+    verdict._tag === "Suspicion" && scores.conformance !== undefined
       ? [
           {
             path,
-            suspicion: { metadata: verdict.metadata, trait, ...(location && { location }), conformance, threshold }
+            suspicion: {
+              metadata: verdict.metadata,
+              trait,
+              ...(location && { location }),
+              conformance: scores.conformance,
+              threshold
+            }
           }
         ]
       : []

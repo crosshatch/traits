@@ -19,7 +19,7 @@ export const ModelReferenceFromString = S.TemplateLiteralParser([ModelProvider, 
     ModelReference,
     SchemaTransformation.transform({
       decode: ([provider, , model]) => ({ provider, model }),
-      encode: ({ provider, model }) => [provider, "/", model] as const
+      encode: (reference) => [reference.provider, "/", reference.model] as const
     })
   )
 )

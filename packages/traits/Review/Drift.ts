@@ -18,13 +18,13 @@ export const paths = Effect.fn("Drift.paths")(function* (snapshot: Snapshot) {
       Input.select,
       Effect.filter(
         snapshot.files,
-        Effect.fnUntraced(function* ({ path, digest }) {
-          const input = yield* Effect.result(Input.read(path))
+        Effect.fnUntraced(function* (file) {
+          const input = yield* Effect.result(Input.read(file.path))
           if (Result.isFailure(input)) {
             return true
           }
           const current = yield* FilePin.fromInput(input.success)
-          return current.digest !== digest
+          return current.digest !== file.digest
         }),
         { concurrency }
       ),
@@ -39,11 +39,11 @@ export const paths = Effect.fn("Drift.paths")(function* (snapshot: Snapshot) {
     (path) => before.get(path) !== now.get(path)
   )
   const known = new Set<WorkspacePath>([
-    ...Array.map(snapshot.files, ({ path }) => path),
-    ...Array.map(snapshot.excluded, ({ path }) => path)
+    ...Array.map(snapshot.files, (file) => file.path),
+    ...Array.map(snapshot.excluded, (exclusion) => exclusion.path)
   ])
   const added = snapshot.narrowed?.files === undefined ? Array.filter(selected, (path) => !known.has(path)) : []
-  return Array.sort(Array.dedupe([...Array.map(changed, ({ path }) => path), ...traits, ...added]), String.Order)
+  return Array.sort(Array.dedupe([...Array.map(changed, (file) => file.path), ...traits, ...added]), String.Order)
 })
 
 /** What to tell an agent when the latest check no longer covers the workspace: the files changed since, and that the check was narrowed. Undefined before the first check and while it still holds. */

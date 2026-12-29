@@ -270,7 +270,9 @@ describe("check --review", () => {
       }
       const source = yield* Report.make(dynamic).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(source)
-      assert.isTrue(Array.every(Report.Finding.suspicions(source), ({ suspicion }) => !suspicion.metadata.dismissible))
+      assert.isTrue(
+        Array.every(Report.Finding.suspicions(source), (finding) => !finding.suspicion.metadata.dismissible)
+      )
       const root = yield* TempRepo.make({})
       const skipped = yield* After.run({ mode: "review", before: dynamic, report: source }).pipe(
         Effect.provide(TempRepo.layer(root))
@@ -884,9 +886,9 @@ describe("check --review", () => {
         const error = yield* Evolution.refine(groups).pipe(
           Effect.provideService(
             Agent.Agent,
-            TestAgent.make(({ permission, prompt }) => {
-              assert.strictEqual(permission, "read")
-              assert.include(prompt, '"reason": "applicability"')
+            TestAgent.make((request) => {
+              assert.strictEqual(request.permission, "read")
+              assert.include(request.prompt, '"reason": "applicability"')
               return Effect.succeed(reply)
             })
           ),

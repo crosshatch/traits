@@ -178,9 +178,9 @@ export const layer = toolkit.toLayer(
             report: {
               files: review.files,
               guidance: verbose
-                ? Record.fromIterableWith(checkResult.context.traits, ({ pin, content }) => [
-                    pin.path,
-                    TraitGuidance.make(content)
+                ? Record.fromIterableWith(checkResult.context.traits, (trait) => [
+                    trait.pin.path,
+                    TraitGuidance.make(trait.content)
                   ])
                 : review.guidance,
               ...(full.incompleteComparisons && { incompleteComparisons: full.incompleteComparisons }),

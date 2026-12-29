@@ -43,37 +43,39 @@ export const check = Effect.gen(function* () {
   const { maxPackSegments, maxPackTokens } = yield* DecisionPolicy
   const counter = yield* TokenCounter
   const model = models.decision
-  const selection = yield* CheckSelection.CheckSelection
-  const traits = yield* Trait.traits
-  if (selection.traits !== undefined) {
+  const { files, traits } = yield* CheckSelection.CheckSelection
+  const defined = yield* Trait.traits
+  if (traits !== undefined) {
     const patterns = CheckSelection.unmatched(
-      selection.traits,
-      Array.map(traits, ({ pin }) => pin.path)
+      traits,
+      Array.map(defined, (trait) => trait.pin.path)
     )
     if (Array.isArrayNonEmpty(patterns)) {
       return yield* CheckSelection.UnmatchedTraitSelectionError.make({ patterns })
     }
   }
-  const selected = CheckSelection.selects(selection.traits)
-  const assessable = Array.getSomes(
-    Array.map(
-      Array.filter(traits, ({ pin }) => selected(pin.path)),
-      AssessableTrait.make
-    )
+  const selected = CheckSelection.selects(traits)
+  const assessable = pipe(
+    defined,
+    Array.filter((trait) => selected(trait.pin.path)),
+    Array.map(AssessableTrait.make),
+    Array.getSomes
   )
 
-  const { tensions, counts } = yield* detect({ traits })
-  const contradictions = Array.filter(tensions, ({ relation }) => relation === "contradiction")
-  const contradicting = new Set(Array.flatMap(contradictions, ({ first, second }) => [first, second]))
+  const { tensions, counts } = yield* detect({ traits: defined })
+  const contradictions = Array.filter(tensions, (tension) => tension.relation === "contradiction")
+  const contradicting = new Set(
+    Array.flatMap(contradictions, (contradiction) => [contradiction.first, contradiction.second])
+  )
   const rejection = yield* Ref.make(Option.none<ProviderError>())
   const paths = Array.isReadonlyArrayEmpty(assessable)
     ? []
-    : yield* Effect.map(Input.select, Array.filter(CheckSelection.selects(selection.files)))
+    : yield* Effect.map(Input.select, Array.filter(CheckSelection.selects(files)))
   // Unread files all share the same path exclusions.
   const excludedByPath = TraitResult.TraitResult.cases.Excluded.make({ by: "path" })
   const excludedByContent = TraitResult.TraitResult.cases.Excluded.make({ by: "content" })
   const excludedByBaseline = TraitResult.TraitResult.cases.Excluded.make({ by: "baseline" })
-  const unreadTraits = Record.fromIterableWith(assessable, ({ resolved }) => [resolved.pin.path, excludedByPath])
+  const unreadTraits = Record.fromIterableWith(assessable, (trait) => [trait.resolved.pin.path, excludedByPath])
   // Count file/trait pairs, including pairs completed entirely from cache.
   let cachedAssessments = 0
   let pendingAssessments = 0
@@ -148,7 +150,7 @@ export const check = Effect.gen(function* () {
       chunksByWeight(group, {
         maxItems: maxPackSegments,
         maxWeight: maxPackTokens,
-        weight: ({ segment }) => pipe(segment, Segment.content, counter.count)
+        weight: (entry) => pipe(entry.segment, Segment.content, counter.count)
       })
     )
     const run = Effect.gen(function* () {
@@ -186,14 +188,14 @@ export const check = Effect.gen(function* () {
         }
         for (const pack of packs) {
           const start = pack[0].index
-          const asking = Array.filter(ready, ({ item }) => item.results[start] === undefined)
+          const asking = Array.filter(ready, (entry) => entry.item.results[start] === undefined)
           if (!Array.isArrayNonEmpty(asking)) {
             continue
           }
           yield* checkPack({
             pack: {
-              segments: Array.map(pack, ({ segment }) => segment),
-              traits: Array.map(asking, ({ prepared }) => prepared)
+              segments: Array.map(pack, (entry) => entry.segment),
+              traits: Array.map(asking, (entry) => entry.prepared)
             },
             rejection
           }).pipe(
@@ -201,25 +203,20 @@ export const check = Effect.gen(function* () {
             Stream.runForEach((assessed) =>
               AssessmentStore.record(
                 target,
-                Array.map(
-                  asking,
-                  ({
-                    item: {
-                      trait: { resolved },
-                      results
-                    }
-                  }) => ({
+                Array.map(asking, ({ item }) => {
+                  const { resolved } = item.trait
+                  return {
                     resolved,
                     segments: Array.flatMap(assessed, ({ segment, trait, result }) => {
                       if (trait !== resolved.pin.path) {
                         return []
                       }
-                      results[start + segment] = result
+                      item.results[start + segment] = result
                       return Result.isSuccess(result) ? [result.success] : []
                     }),
-                    complete: Array.every(results, (result) => result !== undefined && Result.isSuccess(result))
-                  })
-                )
+                    complete: Array.every(item.results, (result) => result !== undefined && Result.isSuccess(result))
+                  }
+                })
               )
             )
           )
@@ -254,22 +251,22 @@ export const check = Effect.gen(function* () {
   if (plans !== undefined) {
     progress?.planned(Array.reduce(plans, 0, (total, item) => total + item.count))
   }
-  const files =
+  const entries =
     plans === undefined
-      ? yield* Effect.forEach(paths, (path) => plan(path).pipe(Effect.flatMap(({ run }) => run)), options)
-      : yield* Effect.forEach(plans, ({ run }) => run, options)
+      ? yield* Effect.forEach(paths, (path) => plan(path).pipe(Effect.flatMap((task) => task.run)), options)
+      : yield* Effect.forEach(plans, (plan) => plan.run, options)
   yield* Effect.annotateCurrentSpan({
     [TelemetryConstants.TraitsAssessmentsCached]: cachedAssessments,
     [TelemetryConstants.TraitsAssessmentsCompleted]: cachedAssessments + completedFromPending,
     [TelemetryConstants.TraitsAssessmentsIncomplete]: pendingAssessments - completedFromPending
   })
-  const rejected = yield* Ref.get(rejection)
-  if (Option.isSome(rejected)) {
-    return yield* rejected.value
+  const rejected = yield* Ref.get(rejection).pipe(Effect.map(Option.getOrUndefined))
+  if (rejected !== undefined) {
+    return yield* rejected
   }
   return {
-    context: { model, threshold, traits },
-    files: Record.fromEntries(files),
+    context: { model, threshold, traits: defined },
+    files: Record.fromEntries(entries),
     ...(counts.unanswered > 0 && {
       incompleteComparisons: { unanswered: counts.unanswered }
     }),

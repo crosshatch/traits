@@ -15,11 +15,11 @@ export const printSpend = Effect.gen(function* () {
     Match.when({ spend: { unpricedRequests: Number.isGreaterThan(0) } }, () => " · weekly cost incomplete"),
     Match.when(
       { limit: Money.Unlimited },
-      ({ spend }) => ` · ${Money.formatCost(spend.cost)} used this week (unlimited)`
+      (allowance) => ` · ${Money.formatCost(allowance.spend.cost)} used this week (unlimited)`
     ),
     Match.when(
       { limit: Match.number },
-      ({ spend, limit }) => ` · ${Money.formatCost(spend.cost)} of ${Money.format(limit)} used this week`
+      (allowance) => ` · ${Money.formatCost(allowance.spend.cost)} of ${Money.format(allowance.limit)} used this week`
     ),
     Match.orElse(() => "")
   )

@@ -46,9 +46,9 @@ export const InheritanceConfig = S.Record(
           return { enabled: under("y"), disabled: under("n") }
         },
         encode: flow(
-          ({ enabled, disabled }) => [
-            ...Array.map(Record.toEntries(disabled), ([file, digest]) => [file, ["n", ":", digest]] as const),
-            ...Array.map(Record.toEntries(enabled), ([file, digest]) => [file, ["y", ":", digest]] as const)
+          (rulings) => [
+            ...Array.map(Record.toEntries(rulings.disabled), ([file, digest]) => [file, ["n", ":", digest]] as const),
+            ...Array.map(Record.toEntries(rulings.enabled), ([file, digest]) => [file, ["y", ":", digest]] as const)
           ],
           Array.sortWith(([key]) => key, Order.String),
           Array.groupBy(([file]) => (String.includes("/")(file) ? String.replace(file, /\/[^/]+$/u, "") : ".")),
@@ -70,12 +70,10 @@ export const InheritanceConfig = S.Record(
   )
 
 /** The rulings without those on the trait files given. */
-export const withoutRulings =
-  (files: Iterable<WorkspacePath>) =>
-  ({ enabled, disabled }: InheritanceConfig) => {
-    const dropped = new Set(files)
-    return {
-      enabled: Record.filter(enabled, (_, file) => !dropped.has(file)),
-      disabled: Record.filter(disabled, (_, file) => !dropped.has(file))
-    } satisfies InheritanceConfig
-  }
+export const withoutRulings = (files: Iterable<WorkspacePath>) => (inheritanceConfig: InheritanceConfig) => {
+  const dropped = new Set(files)
+  return {
+    enabled: Record.filter(inheritanceConfig.enabled, (_, file) => !dropped.has(file)),
+    disabled: Record.filter(inheritanceConfig.disabled, (_, file) => !dropped.has(file))
+  } satisfies InheritanceConfig
+}

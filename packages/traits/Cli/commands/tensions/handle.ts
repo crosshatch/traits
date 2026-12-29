@@ -34,22 +34,17 @@ export class IncompleteComparisonError extends S.TaggedError<
   }
 }
 
-const print = Effect.fnUntraced(function* ({
-  tensions,
-  counts: { compared, asked },
-  uncertain,
-  dismissed
-}: Tension.TensionDetection) {
+const print = Effect.fnUntraced(function* ({ tensions, counts, uncertain, dismissed }: Tension.TensionDetection) {
   const display = yield* Display.stdout
   const groups = Tension.groups(tensions)
-  const blocks = Array.map(groups, ({ tensions }, index) =>
+  const blocks = Array.map(groups, (group, index) =>
     Array.join(
       [
         Display.style({ display, color: "bold", text: `Group ${index + 1}` }),
         ...Array.map(
-          tensions,
-          ({ first, second, relation, probability }) =>
-            `  ${relation} (${probability.toFixed(2)})\n    ${first}\n    ${second}`
+          group.tensions,
+          (tension) =>
+            `  ${tension.relation} (${tension.probability.toFixed(2)})\n    ${tension.first}\n    ${tension.second}`
         )
       ],
       "\n"
@@ -69,7 +64,7 @@ const print = Effect.fnUntraced(function* ({
       yield* Display.log(`Dismissed ${first} / ${second} — ${reason}`)
     }
   }
-  const summary = `${Format.pluralize(tensions.length, "tension")} in ${Format.pluralize(compared, "pair")} of traits, ${Format.count(asked)} newly compared. ${uncertain.length} uncertain, ${dismissed.length} dismissed.`
+  const summary = `${Format.pluralize(tensions.length, "tension")} in ${Format.pluralize(counts.compared, "pair")} of traits, ${Format.count(counts.asked)} newly compared. ${uncertain.length} uncertain, ${dismissed.length} dismissed.`
   yield* Display.log(
     Array.isReadonlyArrayEmpty(tensions) ? Display.style({ display, color: "green", text: summary }) : summary
   )
@@ -88,9 +83,9 @@ const run = Effect.fnUntraced(
       yield* Display.endSection
       for (const { action, reason } of resolution) {
         const label = Tension.Resolution.ResolutionAction.match(action, {
-          Replace: ({ before }) => `Changed ${Array.join(before, ", ")}`,
-          Review: ({ decision, first, second }) =>
-            `${decision === "dismiss" ? "Dismissed" : "Deferred"} ${first} / ${second}`
+          Replace: (replace) => `Changed ${Array.join(replace.before, ", ")}`,
+          Review: (review) =>
+            `${review.decision === "dismiss" ? "Dismissed" : "Deferred"} ${review.first} / ${review.second}`
         })
         yield* Display.log(`${label} — ${reason}`)
       }

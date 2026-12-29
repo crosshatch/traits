@@ -47,7 +47,7 @@ export const groups = (tensions: ReadonlyArray<Tension>): ReadonlyArray<TensionG
     Array.map((component) => {
       const traits = Array.getSomes(Array.map(component, (index) => Graph.getNode(graph, index)))
       const members = new Set(traits)
-      return { traits, tensions: Array.filter(tensions, ({ first }) => members.has(first)) }
+      return { traits, tensions: Array.filter(tensions, (tension) => members.has(tension.first)) }
     })
   )
 }

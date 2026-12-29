@@ -17,7 +17,7 @@ const colophon = [
  * The foot of every page: one quiet row of the mark and links, with the
  * copyright opposite. Docs pages leave out the link to the docs.
  */
-export const Footer = <M>(h: Html.H<M>, { inDocs }: { readonly inDocs: boolean }) =>
+export const Footer = <M>(h: Html.H<M>, props: { readonly inDocs: boolean }) =>
   h.footer
     .class(
       "relative z-1 px-8 print:hidden pt-[clamp(2.5rem,5vw,3.5rem)] pb-[calc(clamp(2.5rem,5vw,3.5rem)+env(safe-area-inset-bottom,0px))] max-sm:px-5"
@@ -41,7 +41,7 @@ export const Footer = <M>(h: Html.H<M>, { inDocs }: { readonly inDocs: boolean }
                   .attr("aria-hidden", "true")
               ),
             ...Array.map(
-              Array.filter(colophon, ({ label }) => !(inDocs && label === "docs")),
+              Array.filter(colophon, (entry) => !(props.inDocs && entry.label === "docs")),
               ({ label, href, external }) =>
                 h.a
                   .key(label)

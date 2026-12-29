@@ -25,11 +25,11 @@ export const Report = ReportResults.mapFields(
   })
 ).check(
   S.makeFilter(
-    ({ findings, incomplete, contradictions, incompleteComparisons }) =>
-      Array.isReadonlyArrayNonEmpty(findings) ||
-      Array.isReadonlyArrayNonEmpty(incomplete) ||
-      contradictions !== undefined ||
-      incompleteComparisons !== undefined,
+    (report) =>
+      Array.isReadonlyArrayNonEmpty(report.findings) ||
+      Array.isReadonlyArrayNonEmpty(report.incomplete) ||
+      report.contradictions !== undefined ||
+      report.incompleteComparisons !== undefined,
     {
       identifier: "NonEmptyReport",
       title: "Nonempty report",
@@ -41,7 +41,7 @@ export const Report = ReportResults.mapFields(
 
 /** Collect every assessed segment, including passes and saved dismissals. */
 export const make = Effect.fnUntraced(function* ({
-  context: { threshold, traits },
+  context,
   files: results,
   incompleteComparisons,
   contradictions
@@ -54,7 +54,7 @@ export const make = Effect.fnUntraced(function* ({
     if (file.read._tag === "Unread") {
       continue
     }
-    for (const { pin, content } of traits) {
+    for (const { pin, content } of context.traits) {
       const trait = pin.path
       const outcome = Record.has(file.traits, trait) ? file.traits[trait] : undefined
       if (outcome === undefined || outcome._tag === "Excluded") {
@@ -70,11 +70,11 @@ export const make = Effect.fnUntraced(function* ({
       const dismissible = Check.isDismissible(outcome, content)
       for (const segment of assessment.segments) {
         const { location, scores } = segment
-        const result = verdict(threshold, segment)
+        const result = verdict(context.threshold, segment)
         findings.push({
           path,
           trait,
-          threshold,
+          threshold: context.threshold,
           ...(location && { location }),
           scores,
           verdict:
@@ -101,8 +101,10 @@ export const make = Effect.fnUntraced(function* ({
   ) {
     return undefined
   }
-  const contradicting = new Set(Array.flatMap(contradictions ?? [], ({ first, second }) => [first, second]))
-  for (const { pin, content } of traits) {
+  const contradicting = new Set(
+    Array.flatMap(contradictions ?? [], (contradiction) => [contradiction.first, contradiction.second])
+  )
+  for (const { pin, content } of context.traits) {
     if (contradicting.has(pin.path)) {
       guidanceByTrait.set(pin.path, content)
     }
@@ -117,7 +119,7 @@ export const make = Effect.fnUntraced(function* ({
 })
 
 export const hasUncertain = (report: Report) =>
-  Array.some(report.findings, ({ verdict }) => verdict._tag === "Uncertain")
+  Array.some(report.findings, (finding) => finding.verdict._tag === "Uncertain")
 
 export const needsAttention = (report: Report | undefined): boolean =>
   report !== undefined &&
@@ -125,12 +127,12 @@ export const needsAttention = (report: Report | undefined): boolean =>
 
 /** The finding supplies the source coordinates. Only the explanation comes from the agent. */
 export const pinDismissal = (
-  { file, trait, value: { location } }: PinnedAssessment<Suspicion>,
+  { file, trait, value }: PinnedAssessment<Suspicion>,
   reason: Reason
 ): PinnedAssessment<Dismissal> => ({
   file,
   trait,
-  value: { ...(location && { location }), reason }
+  value: { ...(value.location && { location: value.location }), reason }
 })
 
 /** Index findings from the supplied check result's report, optionally retaining ineligible IDs. */
@@ -164,10 +166,10 @@ export const hasIncomplete = (report: Report): boolean =>
   Array.isReadonlyArrayNonEmpty(report.incomplete) || report.incompleteComparisons !== undefined
 
 export const hasUnfundedChecks = (report: Report): boolean =>
-  Array.some(report.incomplete, ({ check }) => check.reason._tag === "AllowanceExhausted")
+  Array.some(report.incomplete, (entry) => entry.check.reason._tag === "AllowanceExhausted")
 
 export const hasSuspicions = (report: Report): boolean =>
-  Array.some(report.findings, ({ verdict }) => verdict._tag === "Suspicion")
+  Array.some(report.findings, (finding) => finding.verdict._tag === "Suspicion")
 
 /** Whether any suspicion is from a trait outside every contradiction, so an edit can settle it. */
 export const counts = (report: Report | undefined) => {

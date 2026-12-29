@@ -11,7 +11,7 @@ const compatible = (options: {
   readonly transformClient?: ((client: HttpClient.HttpClient) => HttpClient.HttpClient) | undefined
 }) =>
   Effect.promise(() => import("@effect/ai-openai-compat")).pipe(
-    Effect.map(({ OpenAiClient }) => OpenAiClient.layer(options)),
+    Effect.map((module) => module.OpenAiClient.layer(options)),
     Layer.unwrap
   )
 
@@ -22,21 +22,21 @@ const compatible = (options: {
  */
 export const openai = Effect.map(Endpoint.openai, (options) =>
   Effect.promise(() => import("@effect/ai-openai")).pipe(
-    Effect.map(({ OpenAiClient }) => OpenAiClient.layer(options)),
+    Effect.map((module) => module.OpenAiClient.layer(options)),
     Layer.unwrap
   )
 )
 
 export const openrouter = Effect.map(Endpoint.openrouter, ({ apiKey }) =>
   Effect.promise(() => import("@effect/ai-openrouter")).pipe(
-    Effect.map(({ OpenRouterClient }) => OpenRouterClient.layer({ apiKey })),
+    Effect.map((module) => module.OpenRouterClient.layer({ apiKey })),
     Layer.unwrap
   )
 )
 
 export const cloudflare = Effect.map(Endpoint.cloudflare, ({ apiKey, accountId, gatewayId }) =>
   Effect.promise(() => import("@effect/ai-cloudflare")).pipe(
-    Effect.map(({ CloudflareClient }) => CloudflareClient.layer({ apiKey, accountId, gatewayId })),
+    Effect.map((module) => module.CloudflareClient.layer({ apiKey, accountId, gatewayId })),
     Layer.unwrap
   )
 )

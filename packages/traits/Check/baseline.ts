@@ -17,7 +17,7 @@ export const baseline = Effect.gen(function* () {
   return yield* Effect.forEach(
     paths,
     Effect.fnUntraced(function* (path) {
-      const matched = Array.filter(assessable, ({ matchesPath }) => matchesPath(path))
+      const matched = Array.filter(assessable, (trait) => trait.matchesPath(path))
       if (!Array.isArrayNonEmpty(matched)) {
         return 0
       }
@@ -25,7 +25,7 @@ export const baseline = Effect.gen(function* () {
       const file = yield* FilePin.fromInput(input)
       return yield* AssessmentStore.baseline(
         { model, file },
-        Array.flatMap(matched, ({ resolved, matchesContent }) => (matchesContent(input.content) ? [resolved] : []))
+        Array.flatMap(matched, (trait) => (trait.matchesContent(input.content) ? [trait.resolved] : []))
       )
     }),
     { concurrency }

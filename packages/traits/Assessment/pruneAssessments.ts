@@ -34,8 +34,8 @@ export const pruneAssessments = Effect.fn("Assessment.pruneAssessments")(functio
     ],
     { concurrency: "unbounded" }
   )
-  const files = new Map<string, string>(Array.map(pins, ({ path, digest }) => [path, digest]))
-  const criteria = new Set<string>(Array.map(resolved, ({ pin }) => pin.digest))
+  const files = new Map<string, string>(Array.map(pins, (pin) => [pin.path, pin.digest]))
+  const criteria = new Set<string>(Array.map(resolved, (trait) => trait.pin.digest))
   const counts: PrunedAssessmentCounts = { file: 0, model: 0, superseded: 0, kept: 0 }
   yield* Stream.paginate(0, (after) =>
     db
@@ -44,7 +44,7 @@ export const pruneAssessments = Effect.fn("Assessment.pruneAssessments")(functio
       .where(gt(T.assessments.id, after))
       .orderBy(T.assessments.id)
       .limit(500)
-      .pipe(Effect.map((rows) => [[rows], Option.map(Array.last(rows), ({ id }) => id)] as const))
+      .pipe(Effect.map((rows) => [[rows], Option.map(Array.last(rows), (row) => row.id)] as const))
   ).pipe(
     Stream.runForEach(
       Effect.fnUntraced(function* (rows) {

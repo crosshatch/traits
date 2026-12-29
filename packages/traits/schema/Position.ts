@@ -16,7 +16,7 @@ export const PositionFromString = S.TemplateLiteralParser([Line, ":", Column]).p
     S.toType(Position),
     SchemaTransformation.transform({
       decode: ([line, , column]) => ({ line, column }),
-      encode: ({ line, column }) => [line, ":", column] as const
+      encode: (position) => [position.line, ":", position.column] as const
     })
   )
 )

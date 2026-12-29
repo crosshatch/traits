@@ -14,18 +14,18 @@ export const status = Command.make("status", { directory }).pipe(
     "Shows where each trait from outside the project's own files stands: enabled, disabled, pending review, unreadable, or removed. Reads the files without calling the model."
   ),
   Command.withHandler(
-    Effect.fn("Cli.Inheritance.Status")(function* ({ directory }) {
-      const within = yield* WorkspaceRelative.directory(directory)
+    Effect.fn("Cli.Inheritance.Status")(function* (args) {
+      const within = yield* WorkspaceRelative.directory(args.directory)
       const { enabled, disabled, pending, unreadable, removed } = yield* Inheritance.survey(within)
       const sections = Array.filter(
         [
           { title: "Enabled", paths: enabled },
           { title: "Disabled", paths: disabled },
-          { title: "Pending", paths: Array.map(pending, ({ path }) => path) },
+          { title: "Pending", paths: Array.map(pending, (candidate) => candidate.path) },
           { title: "Unreadable", paths: unreadable },
           { title: "Removed", paths: removed }
         ],
-        ({ paths }) => Array.isReadonlyArrayNonEmpty(paths)
+        (section) => Array.isReadonlyArrayNonEmpty(section.paths)
       )
       for (const { title, paths } of sections) {
         yield* Display.log(FileTree.renderSection(title, paths), true)

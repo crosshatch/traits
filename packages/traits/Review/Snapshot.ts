@@ -82,7 +82,7 @@ export const filter = (snapshot: Snapshot, { path, trait, location }: SnapshotFi
   const { checkContext, report, files, excluded, narrowed } = snapshot
   const contradictions = Array.filter(
     report.contradictions ?? [],
-    ({ first, second }) => trait === undefined || first === trait || second === trait
+    (contradiction) => trait === undefined || contradiction.first === trait || contradiction.second === trait
   )
   const matches = (item: SnapshotFilter) =>
     (path === undefined || item.path === path) &&
@@ -94,7 +94,7 @@ export const filter = (snapshot: Snapshot, { path, trait, location }: SnapshotFi
         ? checkContext
         : {
             ...checkContext,
-            traits: Array.filter(checkContext.traits, ({ pin }) => pin.path === trait)
+            traits: Array.filter(checkContext.traits, (candidate) => candidate.pin.path === trait)
           },
     files: path === undefined ? files : Array.filter(files, (file) => file.path === path),
     report: {

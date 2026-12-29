@@ -77,7 +77,7 @@ const reviewed = Effect.fnUntraced(function* (frozen: boolean) {
     return
   }
   const { unreadable, removed } = status
-  const pending = Array.map(status.pending, ({ path }) => path)
+  const pending = Array.map(status.pending, (candidate) => candidate.path)
   if (frozen) {
     return yield* Inheritance.UnreviewedTraitsError.make({ pending, unreadable, removed })
   }

@@ -21,11 +21,11 @@ export const render = <Status>({
 }): string =>
   Array.join(
     Array.map(FileChecks.byFile(rows), (file) => {
-      const columns: Array<Table.Column<Row<Status>>> = [{ cell: ({ status }) => renderStatus(status, display) }]
-      if (Array.some(file.rows, ({ row }) => row.location !== undefined)) {
-        columns.push({ cell: ({ row }) => Display.style({ display, color: "dim", text: FileChecks.range(row) }) })
+      const columns: Array<Table.Column<Row<Status>>> = [{ cell: (entry) => renderStatus(entry.status, display) }]
+      if (Array.some(file.rows, (entry) => entry.row.location !== undefined)) {
+        columns.push({ cell: (entry) => Display.style({ display, color: "dim", text: FileChecks.range(entry.row) }) })
       }
-      columns.push({ cell: ({ row }) => FileChecks.displayPath(row.trait) })
+      columns.push({ cell: (entry) => FileChecks.displayPath(entry.row.trait) })
       const heading = Display.indent({ display, text: Display.style({ display, color: "bold", text: file.path }) })
       const body = Table.render({
         rows: file.rows,

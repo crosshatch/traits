@@ -7,6 +7,6 @@ export const layer = Layer.effect(
   TerminalCapabilities.TerminalCapabilities,
   Effect.gen(function* () {
     const capabilities = yield* TerminalCapabilities.TerminalCapabilities
-    return yield* TraitsEnv.TraitsEnv.useSync(({ ci }) => (ci ? { ...capabilities, canPrompt: false } : capabilities))
+    return yield* TraitsEnv.TraitsEnv.useSync((env) => (env.ci ? { ...capabilities, canPrompt: false } : capabilities))
   })
 )

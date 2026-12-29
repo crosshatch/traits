@@ -24,8 +24,8 @@ const ruling = ({
   }).pipe(
     Command.withDescription(description),
     Command.withHandler(
-      Effect.fn("Cli.Inheritance.Ruling")(function* ({ trait }) {
-        const path = yield* WorkspaceRelative.file(trait)
+      Effect.fn("Cli.Inheritance.Ruling")(function* (args) {
+        const path = yield* WorkspaceRelative.file(args.trait)
         yield* Inheritance.record({ path, enabled })
         yield* Display.log(
           enabled

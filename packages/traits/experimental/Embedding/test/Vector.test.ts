@@ -26,11 +26,11 @@ describe("vectors", () => {
     const near = Vector.nearest({
       query: Vector.fromNumbers([1, 0]),
       candidates: items,
-      vector: ({ vector }) => vector,
+      vector: (entry) => entry.vector,
       limit: 2
     })
     assert.deepEqual(
-      Array.map(near, ({ item }) => item.name),
+      Array.map(near, (neighbor) => neighbor.item.name),
       ["near", "between"]
     )
     assert.strictEqual(near[0]?.similarity, 1)

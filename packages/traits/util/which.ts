@@ -18,7 +18,7 @@ export const which = Effect.fn("which")(function* (command: string, cwd: string)
   return yield* Effect.findFirst(candidates, (candidate) =>
     fs.stat(candidate).pipe(
       Effect.map(
-        ({ type, mode }) => type === "File" && (windows || /[1357]/u.test(String.takeRight(mode.toString(8), 3)))
+        (stat) => stat.type === "File" && (windows || /[1357]/u.test(String.takeRight(stat.mode.toString(8), 3)))
       ),
       Effect.orElseSucceed(() => false)
     )

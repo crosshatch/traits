@@ -10,18 +10,21 @@ import type { Candidate } from "./Candidate.ts"
 import type { CandidateAnalysis, CandidatePreview } from "./CandidateAnalysis.ts"
 
 /** Runs an effect as if the candidate were enabled, without recording that it is. */
-export const enabling = ({ path, digest }: Candidate) =>
+export const enabling = (candidate: Candidate) =>
   Effect.updateService(CurrentTraitsConfig, (config) => ({
     ...config,
-    inheritance: { ...config.inheritance, enabled: { ...config.inheritance.enabled, [path]: digest } }
+    inheritance: {
+      ...config.inheritance,
+      enabled: { ...config.inheritance.enabled, [candidate.path]: candidate.digest }
+    }
   }))
 
 /** Narrows the checks an effect runs to the candidate's trait alone. */
-export const selecting = ({ path }: Candidate) =>
+export const selecting = (candidate: Candidate) =>
   Effect.provideServiceEffect(
     Check.CheckSelection,
     pipe(
-      path,
+      candidate.path,
       S.decodeEffect(GlobPatterns.GlobPattern),
       Effect.map((pattern) => ({ traits: [pattern] }))
     )
@@ -34,7 +37,7 @@ export const detectTensions = Effect.fn("Inheritance.detectTensions")(function* 
   return yield* Tension.detect({
     traits: [...active, resolved],
     focus: new Set([candidate.path])
-  }).pipe(Effect.map(({ tensions }) => tensions))
+  }).pipe(Effect.map((detected) => detected.tensions))
 })
 
 /**

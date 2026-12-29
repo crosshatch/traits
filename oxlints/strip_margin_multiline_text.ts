@@ -86,11 +86,11 @@ export const stripMarginMultilineText = defineRule({
         const hasMarker = pipe(text, String.startsWith("|"))
         return { line, expected: hasMarker ? `${indent}${text}` : line, hasMarker }
       })
-      if (Array.some(checked, ({ hasMarker }) => !hasMarker)) {
+      if (!Array.every(checked, (entry) => entry.hasMarker)) {
         context.report({ node: template, messageId: "marker" })
         return
       }
-      if (Array.some(checked, ({ line, expected }) => line !== expected)) {
+      if (Array.some(checked, (entry) => entry.line !== entry.expected)) {
         context.report({
           node: template,
           messageId: "align",
@@ -99,7 +99,7 @@ export const stripMarginMultilineText = defineRule({
               [start, end],
               pipe(
                 checked,
-                Array.map(({ expected }) => expected),
+                Array.map((entry) => entry.expected),
                 Array.join("\n")
               )
             )

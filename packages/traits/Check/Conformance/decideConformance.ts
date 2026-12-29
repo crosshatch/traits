@@ -27,8 +27,8 @@ export const decideConformance = (pack: Question) => {
     Array.flatMap(sources, ({ id }) =>
       Array.map(
         pack.traits,
-        ({ resolved }, index) =>
-          [ConformanceDecision.key(id, index), { segment: id, trait: resolved.pin.path }] as const
+        (prepared, index) =>
+          [ConformanceDecision.key(id, index), { segment: id, trait: prepared.resolved.pin.path }] as const
       )
     )
   )
@@ -55,14 +55,16 @@ export const decideConformance = (pack: Question) => {
     )
   }).pipe(
     Stream.map((batch) => ({
-      outcomes: Result.getOrElse(batch, ({ questions, error }) =>
-        Record.fromIterableWith(questions, (name) => [name, Result.fail(error)])
+      outcomes: Result.getOrElse(batch, (failure) =>
+        Record.fromIterableWith(failure.questions, (name) => [name, Result.fail(failure.error)])
       )
     })),
     trackPack(pack),
-    Stream.map(({ outcomes }) =>
-      Array.flatMap(Record.toEntries<string, ConformanceDecision.ConformanceOutcome>(outcomes), ([name, outcome]) =>
-        Array.map(Array.fromNullishOr(questions.get(name)), (question) => ({ ...question, outcome }))
+    Stream.map((decided) =>
+      Array.flatMap(
+        Record.toEntries<string, ConformanceDecision.ConformanceOutcome>(decided.outcomes),
+        ([name, outcome]) =>
+          Array.map(Array.fromNullishOr(questions.get(name)), (question) => ({ ...question, outcome }))
       )
     ),
     Stream.withSpan("Check.decideConformance")

@@ -6,7 +6,7 @@ import { Trait } from "./Trait.ts"
 export const TraitFiles = Trait.pipe(ResolvedFile.ResolvedFile, S.Array).check(
   S.makeFilter(
     (traits) =>
-      new Set(Array.map(traits, ({ pin }) => pin.path)).size === traits.length ||
+      new Set(Array.map(traits, (trait) => trait.pin.path)).size === traits.length ||
       "Each trait file must have a unique path.",
     {
       identifier: "UniqueTraitPaths",

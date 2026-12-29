@@ -57,7 +57,7 @@ const database = Effect.gen(function* () {
   // Check under the write lock so concurrent CLI and MCP launches initialize an empty store only once.
   yield* Effect.gen(function* () {
     const actual = yield* definitions().pipe(
-      Effect.map(Array.map(({ sql }) => sql)),
+      Effect.map(Array.map((row) => row.sql)),
       Effect.catchTags({
         SchemaError: Database.invalidData
       })
@@ -120,6 +120,4 @@ const database = Effect.gen(function* () {
 export const layerAt = (directory: string) => Layer.fresh(database).pipe(Layer.provide(layerClientAt(directory)))
 
 /** The repository's database, in its main checkout, which every worktree shares. */
-export const layerFromGitRoot = GitRoot.use(({ root, main }) => Effect.succeed(layerAt(main ?? root))).pipe(
-  Layer.unwrap
-)
+export const layerFromGitRoot = GitRoot.use((git) => Effect.succeed(layerAt(git.main ?? git.root))).pipe(Layer.unwrap)

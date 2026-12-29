@@ -8,7 +8,7 @@ import * as TraitsEnv from "../TraitsEnv.ts"
 
 const canPrompt = (env: Record<string, string>) =>
   TerminalCapabilities.TerminalCapabilities.pipe(
-    Effect.map(({ canPrompt }) => canPrompt),
+    Effect.map((capabilities) => capabilities.canPrompt),
     Effect.provide(
       NonInteractive.layer.pipe(Layer.provide(TraitsEnv.layer), Layer.provide([Path.layer, UserDirectories.layer]))
     ),

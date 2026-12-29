@@ -27,7 +27,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Trait.tr
       })
       const resolved = yield* collect(root)
       assert.deepEqual(
-        Array.map(resolved, ({ content }) => content.name),
+        Array.map(resolved, (trait) => trait.content.name),
         Array.map(["b", "c", "a"], (name) => Trait.TraitName.make(name))
       )
       const b = resolved.at(0)
@@ -46,7 +46,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Trait.tr
       const root = yield* TempRepo.make({ "traits/a.md": trait("same"), "traits/b.md": trait("same") })
       const resolved = yield* collect(root)
       assert.deepEqual(
-        Array.map(resolved, ({ pin }) => pin.path),
+        Array.map(resolved, (trait) => trait.pin.path),
         ["traits/a.md", "traits/b.md"]
       )
     })

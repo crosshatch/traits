@@ -41,8 +41,8 @@ export const trackPack =
         const isSuspicion = isSuspicious(threshold)
         const pending = new Map<string, Check>()
         Array.forEach(pack.segments, (segment, id) => {
-          Array.forEach(pack.traits, ({ resolved }, index) => {
-            pending.set(ConformanceDecision.key(id, index), { segment, trait: resolved.pin.path })
+          Array.forEach(pack.traits, (prepared, index) => {
+            pending.set(ConformanceDecision.key(id, index), { segment, trait: prepared.resolved.pin.path })
           })
         })
         const finish = Effect.fnUntraced(function* ({ outcomes }: A) {

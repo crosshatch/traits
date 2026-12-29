@@ -30,5 +30,5 @@ export const record = Effect.fn("Inheritance.record")(function* ({ path: file, d
   return yield* TraitsConfig.updateInheritance(({ enabled, disabled }) => ({
     enabled: enable ? { ...enabled, [file]: current } : Record.remove(enabled, file),
     disabled: enable ? Record.remove(disabled, file) : { ...disabled, [file]: current }
-  })).pipe(Effect.map(({ current: rulings }) => rulings))
+  })).pipe(Effect.map((state) => state.current))
 })

@@ -15,8 +15,8 @@ export const Prompt = S.Struct({
 })
 
 /** A single block for callers whose tool results carry instructions only. */
-export const text = ({ prompt, instructions }: { readonly prompt: Prompt; readonly instructions: string }) =>
-  `${instructions}\n\n${prompt.question}`
+export const text = (params: { readonly prompt: Prompt; readonly instructions: string }) =>
+  `${params.instructions}\n\n${params.prompt.question}`
 
 /** Only delegate an unanswered form. A decline or cancellation must never trigger a second prompt. */
 export const make = Effect.fn("Elicitation.make")(function* <

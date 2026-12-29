@@ -27,18 +27,16 @@ export const App = Html.component({
   update: {
     ChangedRoute: ($, { route }) => $.evolve({ route })
   },
-  subscriptions: ({ model }) => [
-    Router.subscription(SiteRoute, model.route, (route) => AppMessage.ChangedRoute({ route }))
-  ],
+  subscriptions: ($) => [Router.subscription(SiteRoute, $.model.route, (route) => AppMessage.ChangedRoute({ route }))],
   head: () => [
     Head.titleTemplate((title) =>
       title === "Traits" ? "Traits — Fix the pattern, not the instance" : `${title} · Traits`
     ),
     HtmlHead.lang("en")
   ],
-  view: (h, { route }) =>
+  view: (h, model) =>
     h.div(
-      SiteRoute.match(route, {
+      SiteRoute.match(model.route, {
         Landing: (route) => [Landing(h, { key: SiteRoute.printPath(route) }), Footer(h, { inDocs: false })],
         DocsIndex: (route) => DocsIndex(h, { key: SiteRoute.printPath(route) }),
         Doc: (route) => DocPage(h, { key: SiteRoute.printPath(route), props: { slug: route.params.slug } }),

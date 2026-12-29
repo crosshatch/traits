@@ -6,8 +6,16 @@ const during = (from: number, to: number) => ({ "--from": `${from}%`, "--to": `$
 
 const Bar = <M>(
   h: Html.H<M>,
-  { hatch, x, y, width }: { readonly hatch: string; readonly x: number; readonly y: number; readonly width: number }
-) => h.rect.attrs({ x: `${x}`, y: `${y}`, width: `${width}`, height: "9", rx: "1", fill: `url(#${hatch})` })
+  props: { readonly hatch: string; readonly x: number; readonly y: number; readonly width: number }
+) =>
+  h.rect.attrs({
+    x: `${props.x}`,
+    y: `${props.y}`,
+    width: `${props.width}`,
+    height: "9",
+    rx: "1",
+    fill: `url(#${props.hatch})`
+  })
 
 const Hatch = <M>(h: Html.H<M>, { id, color }: { readonly id: string; readonly color: string }) =>
   h.pattern

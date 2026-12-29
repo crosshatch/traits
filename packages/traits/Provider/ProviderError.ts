@@ -12,7 +12,8 @@ const problem = Match.type<AiError.AiErrorReason>().pipe(
   Match.tags({
     QuotaExhaustedError: () => "Credits",
     AuthenticationError: () => "Credentials",
-    InvalidRequestError: ({ http }) => (http?.response?.status === 404 ? "Model" : undefined)
+    InvalidRequestError: (invalidRequestError) =>
+      invalidRequestError.http?.response?.status === 404 ? "Model" : undefined
   }),
   Match.orElse(() => undefined)
 )

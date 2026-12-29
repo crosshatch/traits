@@ -6,7 +6,7 @@ import * as Mcp from "../../../Mcp/index.ts"
 import PackageJson from "../../../package.json" with { type: "json" }
 import type { Args } from "./mcp.ts"
 
-export default Effect.fn("Cli.Mcp")(({ dotenv }: Args) =>
+export default Effect.fn("Cli.Mcp")((args: Args) =>
   Mcp.instructions.pipe(
     Effect.map((instructions) =>
       McpServer.layerStdio({
@@ -22,7 +22,7 @@ export default Effect.fn("Cli.Mcp")(({ dotenv }: Args) =>
       })
     ),
     Layer.unwrap,
-    Layer.provide(EnvFile.layer(dotenv)),
+    Layer.provide(EnvFile.layer(args.dotenv)),
     Layer.launch,
     Effect.provideService(Logger.LogToStderr, true)
   )

@@ -18,8 +18,8 @@ export interface Comparison {
 
 // Workspace paths exclude NUL, so even paths containing colons remain distinct.
 const pair = (path: WorkspacePath, trait: WorkspacePath) => `${path}\0${trait}`
-const findingKey = (path: WorkspacePath, { trait, location }: Suspicion | Finding) =>
-  `${pair(path, trait)}\0${PositionRange.key(location) ?? ""}`
+const findingKey = (path: WorkspacePath, finding: Suspicion | Finding) =>
+  `${pair(path, finding.trait)}\0${PositionRange.key(finding.location) ?? ""}`
 
 /** Count dismissals accepted in this review by ID. Otherwise match by path, trait and exact range. */
 export const make = ({
@@ -33,7 +33,7 @@ export const make = ({
 }): Comparison => {
   const previous = suspicions(before)
   const current = suspicions(after)
-  const remainingKeys = new Set(Array.map(current, ({ path, suspicion }) => findingKey(path, suspicion)))
+  const remainingKeys = new Set(Array.map(current, (entry) => findingKey(entry.path, entry.suspicion)))
   const accepted = new Set<string>()
   if (acceptedIds === undefined) {
     for (const finding of after?.findings ?? []) {
@@ -43,7 +43,7 @@ export const make = ({
     }
   }
   const incomplete = after?.incomplete ?? []
-  const unfinished = new Set(Array.map(incomplete, ({ path, check }) => pair(path, check.trait)))
+  const unfinished = new Set(Array.map(incomplete, (entry) => pair(entry.path, entry.check.trait)))
   let dismissed = 0
   let remaining = 0
   let unverified = 0

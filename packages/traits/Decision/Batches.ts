@@ -89,7 +89,7 @@ export const assertFits = Effect.fn("Batches.assertFits")(function* <Input exten
   options: Options<Input, D>
 ) {
   const { questions, remaining } = yield* weigh(options)
-  const oversized = Array.flatMap(questions, ({ entry: [name], weight }) => (weight > remaining ? [name] : []))
+  const oversized = Array.flatMap(questions, (question) => (question.weight > remaining ? [question.entry[0]] : []))
   if (Array.isArrayNonEmpty(oversized)) {
     return yield* BatchOversizedError.make({ questions: oversized })
   }
@@ -160,7 +160,7 @@ export const collect = Effect.fn("Batches.collect")(
     batches.pipe(
       Stream.mapEffect(
         flow(
-          Result.mapError(({ error }) => error),
+          Result.mapError((failure) => failure.error),
           Effect.fromResult
         )
       ),

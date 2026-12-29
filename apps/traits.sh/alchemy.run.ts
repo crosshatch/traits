@@ -17,7 +17,7 @@ export default Alchemy.Stack(
     const env = yield* GitHub.GitHubEnv
     const options = Match.value({ stage, pr: env?.pr }).pipe(
       Match.when({ stage: "prod" }, () => ({ domain: "traits.sh" })),
-      Match.when({ pr: Predicate.isNotUndefined }, ({ pr }) => ({ domain: `pr-${pr}.traits.sh` })),
+      Match.when({ pr: Predicate.isNotUndefined }, (target) => ({ domain: `pr-${target.pr}.traits.sh` })),
       Match.orElse(() => ({}))
     )
     const site = yield* Cloudflare.Website.Vite("Website", options)

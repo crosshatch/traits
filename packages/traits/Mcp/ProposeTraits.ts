@@ -39,9 +39,9 @@ const assess = Effect.fnUntraced(function* (change: Evolution.EvolveInput) {
 })
 
 export const layer = toolkit.toLayer({
-  proposeTraits: Effect.fn("Mcp.proposeTraits")(function* ({ changes }) {
+  proposeTraits: Effect.fn("Mcp.proposeTraits")(function* (params) {
     const proposals = yield* Effect.forEach(
-      changes,
+      params.changes,
       Effect.fnUntraced(function* (proposal) {
         if (!("alternatives" in proposal)) {
           return { original: yield* assess(proposal) } satisfies TraitAdoption.Proposal

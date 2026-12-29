@@ -96,14 +96,14 @@ const read = Effect.gen(function* () {
 
 /** Read the current limit, spend over the last seven days, and remaining USD across worktrees. */
 export const status = read.pipe(
-  Effect.map(({ balance }) => balance),
+  Effect.map((status) => status.balance),
   Effect.withSpan("AllowanceStore.status")
 )
 
 /** When the oldest counted usage expires while an exhausted limit blocks spending, which can restore availability without a write. */
 export const nextExpiry = read.pipe(
-  Effect.map(({ balance: { paused, limit, available }, oldest }) =>
-    !paused && limit !== undefined && limit > 0 && available === 0
+  Effect.map(({ balance, oldest }) =>
+    !balance.paused && balance.limit !== undefined && balance.limit > 0 && balance.available === 0
       ? Option.map(oldest, (created) => created + AllowanceWindow)
       : Option.none()
   ),
@@ -212,12 +212,18 @@ export const configure = Effect.fn("AllowanceStore.configure")(
 )
 
 /** Record one completed model request against this session and the allowance. */
-export const record = Effect.fn("AllowanceStore.record")(function* ({ tokens, cost, unpricedRequests }: Spend.Spend) {
+export const record = Effect.fn("AllowanceStore.record")(function* (spend: Spend.Spend) {
   const db = yield* Database.Database
   const { id } = yield* TraitsSession.TraitsSession
   const created = yield* Clock.currentTimeMillis
   yield* db
     .insert(T.usage)
-    .values({ session: id, created, ...tokens, cost: Money.toNanodollars(cost), unpriced: unpricedRequests })
+    .values({
+      session: id,
+      created,
+      ...spend.tokens,
+      cost: Money.toNanodollars(spend.cost),
+      unpriced: spend.unpricedRequests
+    })
     .pipe(Database.attempt)
 })

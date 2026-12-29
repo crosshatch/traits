@@ -32,20 +32,20 @@ export const fromEvolveInput = Effect.fn("PlacedChange.fromEvolveInput")(functio
       ),
     { concurrency: 1 }
   )
-  const replaced = Array.map(originals, ({ trait }) => trait)
-  const expected = Array.map(originals, ({ version }) => version)
-  const destination = ({ directory, trait: { name } }: TraitReplacement) => {
+  const replaced = Array.map(originals, (original) => original.trait)
+  const expected = Array.map(originals, (original) => original.version)
+  const destination = ({ directory, trait }: TraitReplacement) => {
     if (directory !== undefined) {
-      return Trait.TraitLocation.file({ directory, name })
+      return Trait.TraitLocation.file({ directory, name: trait.name })
     }
     const [first] = replaced
     if (first === undefined) {
       return undefined
     }
-    const namesakes = Array.filter(replaced, ({ content }) => content.name === name)
+    const namesakes = Array.filter(replaced, (original) => original.content.name === trait.name)
     return namesakes.length === 1 && namesakes[0] !== undefined
       ? namesakes[0].pin.path
-      : Trait.TraitLocation.sibling({ of: first.pin.path, name })
+      : Trait.TraitLocation.sibling({ of: first.pin.path, name: trait.name })
   }
   return yield* Effect.forEach(
     change.after ?? [],

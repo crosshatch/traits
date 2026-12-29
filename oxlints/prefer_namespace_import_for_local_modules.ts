@@ -49,8 +49,8 @@ export const preferNamespaceImportForLocalModules = defineRule({
       if (Array.some(Array.dropRight(path, 1), (segment) => HELPER_DIRECTORIES.has(segment))) {
         return
       }
-      const identifiers = Array.flatMap(context.sourceCode.getDeclaredVariables(node), ({ references }) =>
-        Array.map(references, ({ identifier }) => identifier as ESTree.Node)
+      const identifiers = Array.flatMap(context.sourceCode.getDeclaredVariables(node), (variable) =>
+        Array.map(variable.references, (reference) => reference.identifier as ESTree.Node)
       )
       const [specifier] = node.specifiers
       if (specifier?.type === "ImportNamespaceSpecifier") {

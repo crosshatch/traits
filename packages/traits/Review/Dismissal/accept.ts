@@ -20,20 +20,24 @@ export const accept = Effect.fn("Review.acceptDismissals")(
       return []
     }
     const eligible = Check.dismissible(current)
-    const candidates = Array.filter(proposals, ({ dismissal: { file, trait } }) => {
-      const target = eligible(file.path, trait.path)
-      return target !== undefined && target.file.digest === file.digest && Equal.equals(target.trait, trait)
+    const candidates = Array.filter(proposals, ({ dismissal }) => {
+      const target = eligible(dismissal.file.path, dismissal.trait.path)
+      return (
+        target !== undefined &&
+        target.file.digest === dismissal.file.digest &&
+        Equal.equals(target.trait, dismissal.trait)
+      )
     })
     if (Array.isReadonlyArrayEmpty(candidates)) {
       return []
     }
     return yield* save({ model, threshold: current.context.threshold, proposals: candidates })
   },
-  (effect, { proposals }) =>
+  (effect, args) =>
     Effect.tap(effect, (accepted) =>
       Effect.annotateCurrentSpan({
         [TelemetryConstants.TraitsDismissalsAccepted]: accepted.length,
-        [TelemetryConstants.TraitsDismissalsRejected]: proposals.length - accepted.length
+        [TelemetryConstants.TraitsDismissalsRejected]: args.proposals.length - accepted.length
       })
     )
 )

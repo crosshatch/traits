@@ -27,8 +27,8 @@ export const list = Command.make("list", {
     "Show as a tree the trait files that apply and those that disable turns off, or the files that are checked."
   ),
   Command.withHandler(
-    Effect.fn("Cli.List")(function* ({ kind }) {
-      const sections = yield* kind
+    Effect.fn("Cli.List")(function* (args) {
+      const sections = yield* args.kind
       yield* Display.log(Array.join(sections, "\n\n"))
     })
   ),

@@ -8,9 +8,12 @@ import * as Vector from "./Vector.ts"
 const relatedLimit = 10
 
 /** What a trait is embedded by as a whole: its name as words, what it is about, what it asserts and why. */
-export const embeddingText = ({ name, subject, assertion, purpose }: Trait) =>
+export const embeddingText = (trait: Trait) =>
   Array.join(
-    Array.filter([String.replaceAll(name, "-", " "), subject, assertion, purpose], Predicate.isNotUndefined),
+    Array.filter(
+      [String.replaceAll(trait.name, "-", " "), trait.subject, trait.assertion, trait.purpose],
+      Predicate.isNotUndefined
+    ),
     "\n"
   )
 
@@ -35,11 +38,11 @@ export const make = Effect.fn("TraitIndex.make")(function* (traits: ReadonlyArra
     content.subject === undefined ? [] : [{ position, text: content.subject }]
   )
   const vectors = yield* Embeddings.embed([
-    ...Array.map(traits, ({ content }) => embeddingText(content)),
-    ...Array.map(subjects, ({ text }) => text)
+    ...Array.map(traits, (trait) => embeddingText(trait.content)),
+    ...Array.map(subjects, (subject) => subject.text)
   ])
   const subjectOf = new Map(
-    Array.map(subjects, ({ position }, offset) => [position, vectors[traits.length + offset]!] as const)
+    Array.map(subjects, (subject, offset) => [subject.position, vectors[traits.length + offset]!] as const)
   )
   return {
     entries: Array.map(traits, (trait, position) => ({
@@ -60,7 +63,7 @@ export const nearest = Effect.fn("TraitIndex.nearest")(function* (index: TraitIn
     return []
   }
   return Array.map(
-    Vector.nearest({ query, candidates: index.entries, vector: ({ whole }) => whole, limit: relatedLimit }),
-    ({ item }) => item.trait
+    Vector.nearest({ query, candidates: index.entries, vector: (entry) => entry.whole, limit: relatedLimit }),
+    (neighbor) => neighbor.item.trait
   )
 })

@@ -37,8 +37,8 @@ export class UnpublishedSubmoduleError extends S.TaggedError<
             `${submodule} has uncommitted changes. Commit them in ${submodule}, push that commit, then run git add ${submodule}.`,
           Unstaged: () =>
             `The commit checked out in ${submodule} is not the one staged for it. Run git add ${submodule}.`,
-          Unpushed: ({ commit }) =>
-            `The commit checked out in ${submodule} (${pipe(commit, String.slice(0, 7))}) is on none of its remote branches. Push it, for example with git -C ${submodule} push origin HEAD:<branch>.`
+          Unpushed: (unpushed) =>
+            `The commit checked out in ${submodule} (${pipe(unpushed.commit, String.slice(0, 7))}) is on none of its remote branches. Push it, for example with git -C ${submodule} push origin HEAD:<branch>.`
         })
       ),
       Array.prepend(

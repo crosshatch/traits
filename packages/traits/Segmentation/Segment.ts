@@ -26,8 +26,8 @@ export const Segment = S.Struct({
 export const fromInput = (input: Input, offsets: OffsetRange.OffsetRange): Segment =>
   offsets.start === 0 && offsets.end === input.content.length ? { input } : { input, offsets }
 
-export const range = ({ input, offsets }: Segment): OffsetRange.OffsetRange =>
-  offsets ?? { start: Offset.make(0), end: Offset.make(input.content.length) }
+export const range = (segment: Segment): OffsetRange.OffsetRange =>
+  segment.offsets ?? { start: Offset.make(0), end: Offset.make(segment.input.content.length) }
 
 export const content = ({ input, offsets }: Segment) =>
   offsets === undefined ? input.content : String.slice(input.content, offsets.start, offsets.end)
@@ -36,7 +36,7 @@ export const location = ({ input, offsets }: Segment): PositionRange.PositionRan
   if (offsets === undefined) {
     return undefined
   }
-  const positionAt = positionLookups.getOrInsertComputed(input, ({ content }) => Position.fromOffset(content))
+  const positionAt = positionLookups.getOrInsertComputed(input, (source) => Position.fromOffset(source.content))
   return { start: positionAt(offsets.start), end: positionAt(offsets.end) }
 }
 

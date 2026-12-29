@@ -7,9 +7,9 @@ import * as Vector from "./Vector.ts"
 /** How many of the nearest traits each trait is paired with unless told otherwise. */
 export const defaultNeighbors = 8
 
-const positionOf = ({ item }: Vector.Near<{ readonly position: number }>) => item.position
+const positionOf = (near: Vector.Near<{ readonly position: number }>) => near.item.position
 
-const byRank = Order.mapInput(Order.Number, ({ rank }: { readonly rank: number }) => rank)
+const byRank = Order.mapInput(Order.Number, (ranked: { readonly rank: number }) => ranked.rank)
 
 /**
  * Each indexed trait paired with the traits nearest it as a whole and by subject, limited to pairs holding a `focus`
@@ -60,9 +60,9 @@ export const candidatePairs = ({
   })
   const inFocus = Array.filter(
     pairs,
-    ({ first, second }) => focus === undefined || focus.has(first.pin.path) || focus.has(second.pin.path)
+    (pair) => focus === undefined || focus.has(pair.first.pin.path) || focus.has(pair.second.pin.path)
   )
-  return Array.map(Record.values(Array.groupBy(inFocus, ({ key }) => key)), (found) => {
+  return Array.map(Record.values(Array.groupBy(inFocus, (candidate) => candidate.key)), (found) => {
     const { first, second, rank } = Array.min(found, byRank)
     return { first, second, rank }
   })
