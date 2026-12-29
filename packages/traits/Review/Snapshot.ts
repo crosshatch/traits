@@ -2,7 +2,7 @@ import { Array, Record, Schema as S } from "effect"
 
 import * as Check from "../Check/index.ts"
 import { type Report, ReportResults } from "../Report/index.ts"
-import { FilePin, PositionRange, WorkspacePath } from "../schema/index.ts"
+import { FilePin, GlobPatterns, PositionRange, WorkspacePath } from "../schema/index.ts"
 
 type Exclusion = typeof Exclusion.Type
 const Exclusion = S.Struct({
@@ -11,16 +11,35 @@ const Exclusion = S.Struct({
   by: Check.ExclusionCause
 })
 
+/** The patterns one check was narrowed to, within the files and traits the project selects. */
+export type Selection = typeof Selection.Type
+export const Selection = S.Struct({
+  files: S.Array(GlobPatterns.GlobPattern).pipe(S.optionalKey),
+  traits: S.Array(GlobPatterns.GlobPattern).pipe(S.optionalKey)
+})
+
 /** The results of the latest successful check, as tools inspect and dismiss against them. */
 export type Snapshot = typeof Snapshot.Type
 export const Snapshot = S.Struct({
   checkContext: Check.CheckContext,
   files: S.Array(FilePin.FilePin),
   report: ReportResults,
-  excluded: S.Array(Exclusion)
+  excluded: S.Array(Exclusion),
+  narrowed: Selection.annotateKey({
+    description:
+      "The patterns the check was narrowed to. When present, the snapshot says nothing about the other files and traits."
+  }).pipe(S.optionalKey)
 })
 
-export const fromCheckResult = (checkResult: Check.CheckResult, report: Report | undefined): Snapshot => {
+export const fromCheckResult = ({
+  checkResult,
+  report,
+  narrowed
+}: {
+  readonly checkResult: Check.CheckResult
+  readonly report: Report | undefined
+  readonly narrowed?: Selection | undefined
+}): Snapshot => {
   const files: Array<FilePin.FilePin> = []
   const excluded: Array<Exclusion> = []
   for (const [path, file] of Record.toEntries(checkResult.files)) {
@@ -43,7 +62,8 @@ export const fromCheckResult = (checkResult: Check.CheckResult, report: Report |
       ...(report?.contradictions && { contradictions: report.contradictions }),
       ...(report?.incompleteComparisons && { incompleteComparisons: report.incompleteComparisons })
     },
-    excluded
+    excluded,
+    ...(narrowed && { narrowed })
   }
 }
 
@@ -59,7 +79,7 @@ export const filter = (snapshot: Snapshot, { path, trait, location }: SnapshotFi
   if (path === undefined && trait === undefined && location === undefined) {
     return snapshot
   }
-  const { checkContext, report, files, excluded } = snapshot
+  const { checkContext, report, files, excluded, narrowed } = snapshot
   const contradictions = Array.filter(
     report.contradictions ?? [],
     ({ first, second }) => trait === undefined || first === trait || second === trait
@@ -83,6 +103,7 @@ export const filter = (snapshot: Snapshot, { path, trait, location }: SnapshotFi
       findings: Array.filter(report.findings, matches),
       incomplete: Array.filter(report.incomplete, ({ path, check }) => matches({ path, trait: check.trait }))
     },
-    excluded: Array.filter(excluded, matches)
+    excluded: Array.filter(excluded, matches),
+    ...(narrowed && { narrowed })
   }
 }

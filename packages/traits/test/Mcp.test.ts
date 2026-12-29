@@ -953,17 +953,20 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         }
       ]
     ]) {
-      assert.isFalse(S.is(TraitChanges)(changes))
+      assert.isFalse(pipe(changes, S.is(TraitChanges)))
     }
     assert.isTrue(
-      S.is(TraitChanges)([
-        adding("a", "traits"),
-        { before: ["traits/b.md", "traits/c.md"], after: adding("b").after, reason: "Merge." },
-        {
-          change: adding("c", "traits"),
-          alternatives: [{ before: ["traits/c.md"], after: adding("c").after, reason: "Revise." }]
-        }
-      ])
+      pipe(
+        [
+          adding("a", "traits"),
+          { before: ["traits/b.md", "traits/c.md"], after: adding("b").after, reason: "Merge." },
+          {
+            change: adding("c", "traits"),
+            alternatives: [{ before: ["traits/c.md"], after: adding("c").after, reason: "Revise." }]
+          }
+        ],
+        S.is(TraitChanges)
+      )
     )
   })
 
@@ -1143,23 +1146,46 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     })
   )
 
+  const unchecked = (...files: ReadonlyArray<string>) =>
+    `${files.length} file${files.length === 1 ? " changed since the latest check and is" : "s changed since the latest check and are"} unchecked: ${Array.join(files, ", ")}. Call check before reporting completion.`
+
+  const unanswered = Registry.layer(() =>
+    Response.json({
+      model: "gpt",
+      answers: [],
+      usage: {
+        input_tokens: 20,
+        input_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 },
+        output_tokens: 0,
+        output_tokens_details: { reasoning_tokens: 0 },
+        total_tokens: 20
+      }
+    })
+  )
+
+  it.effect("names files changed since the latest check when reflecting", () =>
+    Effect.gen(function* () {
+      const { client, root, services } = yield* setup(unanswered)
+      yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
+      yield* AllowanceStore.set(undefined, Money.Usd.make(100)).pipe(Effect.provide(services))
+      yield* client.callTool({ name: "check", arguments: {} })
+      const balance = yield* AllowanceStore.status.pipe(Effect.provide(services))
+      yield* AllowanceStore.configure({ expected: balance, unpriced: "warn" }).pipe(Effect.provide(services))
+      yield* TempRepo.write({ root, file: "a.ts", content: "export const changed = true" })
+      const drifted = yield* client.callTool({
+        name: "reflect",
+        arguments: { insight: "Use JSDoc for type documentation." }
+      })
+      assert.deepEqual(drifted.structuredContent, {
+        outcome: { _tag: "Skipped" },
+        warning: `${unpricedWarning} ${unchecked("a.ts")}`
+      })
+    })
+  )
+
   it.effect("distinguishes an unanswered reflection from a decision to skip", () =>
     Effect.gen(function* () {
-      const { client, root, services } = yield* setup(
-        Registry.layer(() =>
-          Response.json({
-            model: "gpt",
-            answers: [],
-            usage: {
-              input_tokens: 20,
-              input_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 },
-              output_tokens: 0,
-              output_tokens_details: { reasoning_tokens: 0 },
-              total_tokens: 20
-            }
-          })
-        )
-      )
+      const { client, root, services } = yield* setup(unanswered)
       yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
       yield* AllowanceStore.set(undefined, Money.Usd.make(100)).pipe(Effect.provide(services))
       const result = yield* client.callTool({
@@ -2582,16 +2608,20 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const moved = path.join(root, "traits/moved.md")
       const content = yield* fs.readFileString(file)
       const stale = { accepted: [], rejected: [{ id: 1, reason: "Stale" }] }
+      const edited = { ...stale, warning: unchecked("traits/example.md") }
       yield* fs.rename(file, moved)
       const renamed = yield* dismiss
-      assert.deepEqual(renamed.structuredContent, stale)
+      assert.deepEqual(renamed.structuredContent, {
+        ...stale,
+        warning: unchecked("traits/example.md", "traits/moved.md")
+      })
       yield* fs.rename(moved, file)
       yield* fs.writeFileString(file, String.replace(content, "Check this.", "Check that."))
       const reworded = yield* dismiss
-      assert.deepEqual(reworded.structuredContent, stale)
+      assert.deepEqual(reworded.structuredContent, edited)
       yield* fs.writeFileString(file, `${content}\nExamples.\n`)
       const illustrated = yield* dismiss
-      assert.deepEqual(illustrated.structuredContent, stale)
+      assert.deepEqual(illustrated.structuredContent, edited)
       yield* fs.writeFileString(file, String.replace(content, "name: example", "name: renamed"))
       const renamedTrait = yield* dismiss
       assert.deepEqual(renamedTrait.structuredContent, { accepted: [1], rejected: [] })
@@ -2621,7 +2651,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       yield* fs.writeFileString(config, original)
       yield* fs.writeFileString(path.join(root, "a.ts"), "changed")
       const changed = yield* dismiss(2)
-      assert.deepEqual(changed.structuredContent, { accepted: [], rejected: [{ id: 2, reason: "Stale" }] })
+      assert.deepEqual(changed.structuredContent, {
+        accepted: [],
+        rejected: [{ id: 2, reason: "Stale" }],
+        warning: unchecked("a.ts")
+      })
       yield* fs.writeFileString(path.join(root, "a.ts"), "export {}")
       yield* runCheck
       const inspect = client.callTool({ name: "inspect", arguments: { path: "a.ts" } }).pipe(
@@ -2702,6 +2736,44 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     })
   )
 
+  it.effect("marks a narrowed check as partial and names files added since until a full check", () =>
+    Effect.gen(function* () {
+      const { root, client, runCheck, cache } = yield* setupDismissals
+      yield* cache({ files: ["a.ts"] })
+      const dismiss = (id: number) =>
+        client.callTool({ name: "dismiss", arguments: { dismissals: [{ id, reason: "Encoded fixture" }] } })
+      const narrowed = yield* client.callTool({ name: "check", arguments: { files: "a.ts" } })
+      const reply = yield* pipe(narrowed.structuredContent, S.decodeUnknownEffect(Mcp.Check.CheckReply))
+      assert.strictEqual(reply.warning, Mcp.Check.narrowedNotice)
+      const inspected = yield* client.callTool({ name: "inspect", arguments: {} })
+      const { snapshot } = yield* pipe(
+        inspected.structuredContent,
+        S.decodeUnknownEffect(Mcp.Inspect.InspectResult, { onExcessProperty: "error" })
+      )
+      assert.deepEqual<unknown>(snapshot?.narrowed, { files: ["a.ts"] })
+      yield* TempRepo.write({ root, file: "b.ts", content: "export {}" })
+      const partial = yield* dismiss(1)
+      assert.deepEqual(partial.structuredContent, {
+        accepted: [1],
+        rejected: [],
+        warning:
+          "The latest check was narrowed and says nothing about the other files and traits. Finish with a check that gives neither files nor traits."
+      })
+      const full = yield* runCheck
+      const second = yield* pipe(full.structuredContent, S.decodeUnknownEffect(Mcp.Check.CheckReply))
+      assert.isUndefined(second.warning)
+      const settled = yield* dismiss(999)
+      assert.deepEqual(settled.structuredContent, { accepted: [], rejected: [{ id: 999, reason: "Stale" }] })
+      yield* TempRepo.write({ root, file: "c.ts", content: "export {}" })
+      const added = yield* dismiss(999)
+      assert.deepEqual(added.structuredContent, {
+        accepted: [],
+        rejected: [{ id: 999, reason: "Stale" }],
+        warning: unchecked("c.ts")
+      })
+    })
+  )
+
   it.effect("saves valid dismissals together and rejects stale, repeated and unknown IDs", () =>
     Effect.gen(function* () {
       const { fs, path, root, client, saved, runCheck, cache } = yield* setupDismissals
@@ -2744,7 +2816,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           { id: ids["e.ts"], reason: "Stale" },
           { id: ids["f.ts"], reason: "Unreadable" },
           { id: 999, reason: "Stale" }
-        ]
+        ],
+        warning: unchecked("b.ts", "f.ts")
       })
       const updated = yield* saved
       assert.include(updated, "First evidence")

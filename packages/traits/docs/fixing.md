@@ -53,6 +53,21 @@ when its dismissal is accepted or the next check succeeds. A failed check leaves
 the previous IDs available. A rejected ID can be retried after correcting the
 problem, as long as the file and trait still match the original finding.
 
+### Files changed since the check
+
+A dismissal never covers a file edited after the check, so `dismiss` and
+`reflect` add a `warning` when the latest check no longer describes the
+workspace:
+
+- It names the files the check read that have since changed or gone, the traits
+  whose criteria changed, and files added since.
+- After a check narrowed with `files` or `traits`, it says the check covered
+  only part of the project. The narrowed check's own reply says the same, and
+  `inspect` shows the patterns in `snapshot.narrowed`.
+
+The warning ends with the next full check. Before the first check of a session
+there is nothing to compare with, so none is given.
+
 A suspicion from a [metatrait](metatraits.md) is found in a trait file. Your
 agent fixes it by proposing a revision of that trait for your approval.
 

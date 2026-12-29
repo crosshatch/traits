@@ -51,6 +51,10 @@ export const CheckReply = S.Struct({
     .pipe(S.optionalKey)
 })
 
+/** What a narrowed check's reply says, so that a pass is not read as a pass of the whole project. */
+export const narrowedNotice =
+  "This check was narrowed and says nothing about the other files and traits. Finish with a check that gives neither files nor traits."
+
 /** The services the tool needs from the server, besides the client that calls it. */
 export const dependencies = [
   Database,
@@ -123,11 +127,12 @@ export const layer = toolkit.toLayer(
       check: Effect.fn("Mcp.check")(
         function* ({ verbose = false, files, traits }) {
           const { removed } = yield* Inheritance.survey()
+          const selection = {
+            ...(files && { files: Array.ensure(files) }),
+            ...(traits && { traits: Array.ensure(traits) })
+          }
           const attempt = check.pipe(
-            Effect.provideService(CheckSelection, {
-              files: files && Array.ensure(files),
-              traits: traits && Array.ensure(traits)
-            }),
+            Effect.provideService(CheckSelection, selection),
             Effect.catchReason("AllowanceError", "Exhausted", (_, error) => Effect.succeed(error))
           )
           let checkResult = yield* attempt
@@ -153,9 +158,14 @@ export const layer = toolkit.toLayer(
             }
             return yield* checkResult
           }
-          const full = yield* findings.publish(checkResult)
+          const narrowed = files === undefined && traits === undefined ? undefined : selection
+          const full = yield* findings.publish(checkResult, narrowed)
           const { warning: spending } = yield* AllowanceStore.status
-          const notices = [...(spending === undefined ? [] : [spending]), ...obsolete]
+          const notices = [
+            ...(spending === undefined ? [] : [spending]),
+            ...obsolete,
+            ...(narrowed === undefined ? [] : [narrowedNotice])
+          ]
           const warnings = Array.isArrayNonEmpty(notices) ? { warning: Array.join(notices, " ") } : {}
           if (full === undefined || (!verbose && !Report.needsAttention(full))) {
             return warnings

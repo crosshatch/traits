@@ -119,7 +119,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
       ])
       const report = yield* Report.make(result).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(report)
-      const snapshot = Snapshot.fromCheckResult(result, report)
+      const snapshot = Snapshot.fromCheckResult({ checkResult: result, report })
       assert.deepEqual(snapshot.report.contradictions, result.contradictions)
       assert.lengthOf(Snapshot.filter(snapshot, { trait: "traits/a.md" }).report.contradictions ?? [], 1)
     })

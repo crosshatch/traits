@@ -9,8 +9,11 @@ import * as Snapshot from "./Snapshot.ts"
 export class Findings extends Context.Service<
   Findings,
   {
-    /** Builds the report for a check result and makes it the snapshot, replacing the finding IDs of the previous one. */
-    readonly publish: (checkResult: Check.CheckResult) => Effect.Effect<Report.Report | undefined>
+    /** Builds the report for a check result and makes it the snapshot with what the check was narrowed to, replacing the finding IDs of the previous one. */
+    readonly publish: (
+      checkResult: Check.CheckResult,
+      narrowed?: Snapshot.Selection
+    ) => Effect.Effect<Report.Report | undefined>
     /** The latest published check result and its report, with the dismissals made since. Undefined before the first one. */
     readonly snapshot: () => Snapshot.Snapshot | undefined
     /** Looks up a suspicion of the latest report by ID. Undefined when the ID is unknown, expired or already dismissed. */
@@ -27,9 +30,9 @@ export const layer = Layer.effect(
     const current = MutableRef.make(new Map<Report.FindingId, PinnedAssessment<Report.Suspicion> | "NotDismissible">())
     const snapshot = MutableRef.make<Snapshot.Snapshot | undefined>(undefined)
     const publish = Effect.fnUntraced(
-      function* (checkResult: Check.CheckResult) {
+      function* (checkResult: Check.CheckResult, narrowed?: Snapshot.Selection) {
         const report = yield* Report.make(checkResult)
-        MutableRef.set(snapshot, Snapshot.fromCheckResult(checkResult, report))
+        MutableRef.set(snapshot, Snapshot.fromCheckResult({ checkResult, report, narrowed }))
         MutableRef.set(current, Report.indexFindings({ report, checkResult, ineligible: "NotDismissible" }))
         return report
       },

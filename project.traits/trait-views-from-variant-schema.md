@@ -5,8 +5,10 @@ content:
   - \bTrait[A-Z]\w*\b
   - mapFields
   - V\.extract
+  - \b(?:pick|omit)\b
+  - \bTrait\.(?:Trait\.)?(?:fields|extend)\b
 subject: Schemas that represent Trait itself for a particular lifecycle stage or use, such as a frontmatter, guidance, criteria, claim or revision view. Excludes schema transformations of anything other than Trait, and schemas that pair a Trait with data outside the trait definition, such as an evolution draft's placement directory, which hold the Trait as a named field.
-assertion: "Declare each Trait view as a variant of the VariantSchema in packages/traits/Trait/Trait.ts: set its fields there with V.FieldOnly or V.FieldExcept and take its schema from V.extract in that file. Do not build a view as a parallel schema through mapFields, pick/omit, extension of another Trait schema or a separate S.Struct. A field that only one stage uses, such as the revision-only reason, belongs only to that stage's variants."
+assertion: "Each Trait view is one of the related shapes that centralized-domain-schema-variants covers, and its variant is declared in the VariantSchema in packages/traits/Trait/Trait.ts: its fields are set there with V.FieldOnly or V.FieldExcept and its schema is taken from V.extract in that file, not in the module that uses the view. A field that only one stage uses, such as the revision-only reason, belongs only to that stage's variants."
 purpose: One source of field definitions keeps shared fields, checks and descriptions consistent across Trait views and keeps a stage-only field, such as a revision's reason, out of saved frontmatter.
 ---
 
