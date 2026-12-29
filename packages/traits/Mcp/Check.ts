@@ -29,13 +29,13 @@ import { TraitGuidance, TraitResolutionError } from "../Trait/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 import * as ContextUtil from "../util/ContextUtil.ts"
 import { ProcessError } from "../util/ProcessUtil.ts"
-import { AllowanceOutcome, PromptSession, requestFunding } from "./AllowancePrompts.ts"
+import * as AllowancePrompts from "./AllowancePrompts.ts"
 
 /** The check tool's result: the report when there is something to act on, with any warning or funding prompt. */
 export type CheckReply = typeof CheckReply.Type
 export const CheckReply = S.Struct({
   warning: S.String.pipe(S.optionalKey),
-  prompt: AllowanceOutcome.cases.InputRequired.pipe(S.optionalKey),
+  prompt: AllowancePrompts.AllowanceOutcome.cases.InputRequired.pipe(S.optionalKey),
   report: S.Struct({
     files: Report.ReviewInput.ReviewInput.fields.files,
     guidance: Report.Report.fields.guidance,
@@ -118,7 +118,7 @@ export const toolkit = Toolkit.make(Check)
 export const layer = toolkit.toLayer(
   Effect.gen(function* () {
     const findings = yield* Findings.Findings
-    const session = yield* ContextUtil.pick(PromptSession)
+    const session = yield* ContextUtil.pick(AllowancePrompts.PromptSession)
     return {
       check: Effect.fn("Mcp.check")(
         function* ({ verbose = false, files, traits }) {
@@ -133,7 +133,7 @@ export const layer = toolkit.toLayer(
           let checkResult = yield* attempt
           let prompt
           while (S.is(AllowanceError)(checkResult) || hasUnfunded(checkResult)) {
-            const outcome = yield* requestFunding
+            const outcome = yield* AllowancePrompts.requestFunding
             if (outcome._tag === "InputRequired") {
               prompt = outcome
             }

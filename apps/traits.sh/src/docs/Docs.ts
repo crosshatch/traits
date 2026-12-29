@@ -1,9 +1,9 @@
 import { Array, Option, Order, pipe, Record, Schema as S, String } from "effect"
 import { Markdown } from "effect/ui/html"
 
-import { DocFrontmatter, type Section, sections } from "./Vocabulary.ts"
+import * as Vocabulary from "./Vocabulary.ts"
 
-export interface Doc extends DocFrontmatter {
+export interface Doc extends Vocabulary.DocFrontmatter {
   readonly slug: string
   readonly document: Markdown.Document
 }
@@ -15,7 +15,7 @@ const withoutTitle = (document: Markdown.Document): Markdown.Document => {
 }
 
 const bySectionThenOrder = Order.combine(
-  Order.mapInput(Order.Number, (doc: Doc) => sections.indexOf(doc.section)),
+  Order.mapInput(Order.Number, (doc: Doc) => Vocabulary.sections.indexOf(doc.section)),
   Order.mapInput(Order.Number, (doc: Doc) => doc.order)
 )
 
@@ -32,7 +32,7 @@ export const docs: ReadonlyArray<Doc> = Array.sort(
       Option.toArray(
         pipe(
           module.frontmatter,
-          S.decodeUnknownOption(DocFrontmatter),
+          S.decodeUnknownOption(Vocabulary.DocFrontmatter),
           Option.map((frontmatter) => ({
             ...frontmatter,
             slug: pipe(path, String.split("/"), Array.lastNonEmpty, String.slice(0, -".md".length)),
@@ -47,8 +47,8 @@ export const docs: ReadonlyArray<Doc> = Array.sort(
 export const find = (slug: string): Option.Option<Doc> => Array.findFirst(docs, (doc) => doc.slug === slug)
 
 /** The pages of each section, in order, leaving out empty sections. */
-export const bySection: ReadonlyArray<readonly [Section, ReadonlyArray<Doc>]> = pipe(
-  sections,
+export const bySection: ReadonlyArray<readonly [Vocabulary.Section, ReadonlyArray<Doc>]> = pipe(
+  Vocabulary.sections,
   Array.map((section) => [section, Array.filter(docs, (doc) => doc.section === section)] as const),
   Array.filter(([, pages]) => Array.isReadonlyArrayNonEmpty(pages))
 )

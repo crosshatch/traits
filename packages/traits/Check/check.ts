@@ -1,4 +1,4 @@
-import { Array, Effect, Option, Predicate, Record, Ref, Result, Stream } from "effect"
+import { Array, Effect, flow, Option, pipe, Predicate, Record, Ref, Result, Stream } from "effect"
 
 import { type Assessment, AssessmentStore, IncompleteAssessmentReason } from "../Assessment/index.ts"
 import { DecisionPolicy } from "../Decision/index.ts"
@@ -20,13 +20,18 @@ import type { CheckResult } from "./CheckResult/CheckResult.ts"
 import { FileRead, FileResult } from "./CheckResult/FileResult.ts"
 import type { SegmentResult } from "./CheckResult/SegmentResult.ts"
 import * as TraitResult from "./CheckResult/TraitResult.ts"
-import { CheckSelection, selects, unmatched, UnmatchedTraitSelectionError } from "./CheckSelection.ts"
+import * as CheckSelection from "./CheckSelection.ts"
 import * as PreparedTrait from "./PreparedTrait.ts"
 
-/** A trait still to be assessed against a file, with the segment results already saved for it. */
+/** A trait whose assessment of a file is not complete, with what is saved of it. */
 interface PendingTrait {
   readonly resolved: ResolvedFile.ResolvedFile<Trait.Trait>
   readonly partial: Assessment | undefined
+}
+
+/** A pending trait with a result for each of the file's segments, where one is saved. */
+interface PendingResults {
+  readonly trait: PendingTrait
   readonly results: Array<SegmentResult | undefined>
   /** How many segments have no saved result. */
   readonly count: number
@@ -38,18 +43,18 @@ export const check = Effect.gen(function* () {
   const { maxPackSegments, maxPackTokens } = yield* DecisionPolicy
   const counter = yield* TokenCounter
   const model = models.decision
-  const selection = yield* CheckSelection
+  const selection = yield* CheckSelection.CheckSelection
   const traits = yield* Trait.traits
   if (selection.traits !== undefined) {
-    const patterns = unmatched(
+    const patterns = CheckSelection.unmatched(
       selection.traits,
       Array.map(traits, ({ pin }) => pin.path)
     )
     if (Array.isArrayNonEmpty(patterns)) {
-      return yield* UnmatchedTraitSelectionError.make({ patterns })
+      return yield* CheckSelection.UnmatchedTraitSelectionError.make({ patterns })
     }
   }
-  const selected = selects(selection.traits)
+  const selected = CheckSelection.selects(selection.traits)
   const assessable = Array.getSomes(
     Array.map(
       Array.filter(traits, ({ pin }) => selected(pin.path)),
@@ -63,7 +68,7 @@ export const check = Effect.gen(function* () {
   const rejection = yield* Ref.make(Option.none<ProviderError>())
   const paths = Array.isReadonlyArrayEmpty(assessable)
     ? []
-    : yield* Effect.map(Input.select, Array.filter(selects(selection.files)))
+    : yield* Effect.map(Input.select, Array.filter(CheckSelection.selects(selection.files)))
   // Unread files all share the same path exclusions.
   const excludedByPath = TraitResult.TraitResult.cases.Excluded.make({ by: "path" })
   const excludedByContent = TraitResult.TraitResult.cases.Excluded.make({ by: "content" })
@@ -95,10 +100,7 @@ export const check = Effect.gen(function* () {
     }
     const input = yield* Input.read(path)
     const file = yield* FilePin.fromInput(input)
-    const pending: Array<{
-      readonly resolved: ResolvedFile.ResolvedFile<Trait.Trait>
-      readonly partial: Assessment | undefined
-    }> = []
+    const pending: Array<PendingTrait> = []
     const target = { model, file }
     const applicable = Array.flatMap(matched, ({ resolved, matchesContent }) => {
       if (!matchesContent(input.content)) {
@@ -125,15 +127,15 @@ export const check = Effect.gen(function* () {
         pending.push({ resolved, partial: saved?.assessment })
       }
     }
-    const segments = Array.isArrayNonEmpty(pending) ? yield* Stream.runCollect(segmenter.segment(input)) : []
-    const locations = Array.map(segments, (segment) => PositionRange.key(Segment.location(segment)))
-    const work = Array.map(pending, ({ resolved, partial }): PendingTrait => {
-      const saved = partial === undefined ? undefined : PositionRange.index(partial.segments)
+    const segments = Array.isArrayNonEmpty(pending) ? yield* segmenter.segment(input).pipe(Stream.runCollect) : []
+    const locations = Array.map(segments, flow(Segment.location, PositionRange.key))
+    const work = Array.map(pending, (trait): PendingResults => {
+      const saved = trait.partial === undefined ? undefined : PositionRange.index(trait.partial.segments)
       const results: Array<SegmentResult | undefined> = Array.map(locations, (location) => {
         const match = saved?.get(location)
         return match === undefined ? undefined : Result.succeed(match)
       })
-      return { resolved, partial, results, count: Array.filter(results, Predicate.isUndefined).length }
+      return { trait, results, count: Array.filter(results, Predicate.isUndefined).length }
     })
     // Only batch adjacent segments that need the same traits.
     const indexed = Array.map(segments, (segment, index) => ({ segment, index }))
@@ -146,15 +148,18 @@ export const check = Effect.gen(function* () {
       chunksByWeight(group, {
         maxItems: maxPackSegments,
         maxWeight: maxPackTokens,
-        weight: ({ segment }) => counter.count(Segment.content(segment))
+        weight: ({ segment }) => pipe(segment, Segment.content, counter.count)
       })
     )
     const run = Effect.gen(function* () {
       if (Array.isArrayNonEmpty(segments)) {
         pendingAssessments += work.length
-        const ready: Array<{ readonly item: PendingTrait; readonly prepared: PreparedTrait.PreparedTrait }> = []
+        const ready: Array<{ readonly item: PendingResults; readonly prepared: PreparedTrait.PreparedTrait }> = []
         for (const item of work) {
-          const { resolved, partial, count } = item
+          const {
+            trait: { resolved, partial },
+            count
+          } = item
           if (resolved.content.prelude !== undefined) {
             const prior = yield* Ref.get(rejection)
             if (Option.isSome(prior)) {
@@ -196,23 +201,34 @@ export const check = Effect.gen(function* () {
             Stream.runForEach((assessed) =>
               AssessmentStore.record(
                 target,
-                Array.map(asking, ({ item: { resolved, results } }) => ({
-                  resolved,
-                  segments: Array.flatMap(assessed, ({ segment, trait, result }) => {
-                    if (trait !== resolved.pin.path) {
-                      return []
+                Array.map(
+                  asking,
+                  ({
+                    item: {
+                      trait: { resolved },
+                      results
                     }
-                    results[start + segment] = result
-                    return Result.isSuccess(result) ? [result.success] : []
-                  }),
-                  complete: Array.every(results, (result) => result !== undefined && Result.isSuccess(result))
-                }))
+                  }) => ({
+                    resolved,
+                    segments: Array.flatMap(assessed, ({ segment, trait, result }) => {
+                      if (trait !== resolved.pin.path) {
+                        return []
+                      }
+                      results[start + segment] = result
+                      return Result.isSuccess(result) ? [result.success] : []
+                    }),
+                    complete: Array.every(results, (result) => result !== undefined && Result.isSuccess(result))
+                  })
+                )
               )
             )
           )
         }
         for (const {
-          item: { resolved, results }
+          item: {
+            trait: { resolved },
+            results
+          }
         } of ready) {
           const outcome = TraitResult.fromSegmentResults(Array.filter(results, Predicate.isNotUndefined))
           traitResults[resolved.pin.path] = outcome

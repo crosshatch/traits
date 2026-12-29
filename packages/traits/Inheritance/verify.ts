@@ -6,7 +6,7 @@ import { GitCommitHash } from "../schema/index.ts"
 import { filename, InheritanceConfig } from "../TraitsConfig/index.ts"
 import * as JsonString from "../util/JsonString.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
-import { SubmoduleProblem, type UnpublishedSubmodule, UnpublishedSubmoduleError } from "./UnpublishedSubmoduleError.ts"
+import * as UnpublishedSubmoduleError from "./UnpublishedSubmoduleError.ts"
 
 /**
  * Fails when the staged configuration changes rulings on traits of a submodule whose current state a fresh clone would
@@ -50,21 +50,23 @@ export const verify = Effect.gen(function* () {
     Effect.fnUntraced(function* (submodule) {
       const directory = path.join(root, submodule)
       if (!(yield* fs.exists(path.join(directory, ".git")))) {
-        return Array.empty<UnpublishedSubmodule>()
+        return Array.empty<UnpublishedSubmoduleError.UnpublishedSubmodule>()
       }
       const status = yield* output(directory, ["status", "--porcelain"])
       if (String.isNonEmpty(status)) {
-        return [{ submodule, problem: SubmoduleProblem.cases.Uncommitted.make({}) }]
+        return [{ submodule, problem: UnpublishedSubmoduleError.SubmoduleProblem.cases.Uncommitted.make({}) }]
       }
       const head = yield* output(directory, ["rev-parse", "HEAD"])
       const commit = yield* pipe(head, S.decodeEffect(GitCommitHash))
       const index = yield* output(root, ["rev-parse", `:${submodule}`])
       return yield* output(directory, ["for-each-ref", "--contains", head, "--count=1", "refs/remotes"]).pipe(
         Effect.map((remotes) => [
-          ...(index === head ? [] : [{ submodule, problem: SubmoduleProblem.cases.Unstaged.make({}) }]),
+          ...(index === head
+            ? []
+            : [{ submodule, problem: UnpublishedSubmoduleError.SubmoduleProblem.cases.Unstaged.make({}) }]),
           ...(String.isNonEmpty(remotes)
             ? []
-            : [{ submodule, problem: SubmoduleProblem.cases.Unpushed.make({ commit }) }])
+            : [{ submodule, problem: UnpublishedSubmoduleError.SubmoduleProblem.cases.Unpushed.make({ commit }) }])
         ])
       )
     }),
@@ -72,6 +74,6 @@ export const verify = Effect.gen(function* () {
   )
   const unpublished = Array.flatten(problems)
   if (Array.isArrayNonEmpty(unpublished)) {
-    return yield* UnpublishedSubmoduleError.make({ submodules: unpublished })
+    return yield* UnpublishedSubmoduleError.UnpublishedSubmoduleError.make({ submodules: unpublished })
   }
 }).pipe(Effect.withSpan("Inheritance.verify"))

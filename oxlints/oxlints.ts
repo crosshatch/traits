@@ -73,6 +73,7 @@ import { preferDedicatedSchemas } from "./prefer_dedicated_schemas.ts"
 import { preferDurationConstructors } from "./prefer_duration_constructors.ts"
 import { preferEffectMatch } from "./prefer_effect_match.ts"
 import { preferExtractTag } from "./prefer_extract_tag.ts"
+import { preferNamespaceImportForLocalModules } from "./prefer_namespace_import_for_local_modules.ts"
 import { preferPluralTagHandlers } from "./prefer_plural_tag_handlers.ts"
 import { preferRedactedConfig } from "./prefer_redacted_config.ts"
 import { preferReturnSatisfies } from "./prefer_return_satisfies.ts"
@@ -167,6 +168,7 @@ export default definePlugin({
     "prefer-duration-constructors": preferDurationConstructors,
     "prefer-effect-match": preferEffectMatch,
     "prefer-extract-tag": preferExtractTag,
+    "prefer-namespace-import-for-local-modules": preferNamespaceImportForLocalModules,
     "prefer-plural-tag-handlers": preferPluralTagHandlers,
     "prefer-redacted-config": preferRedactedConfig,
     "prefer-return-satisfies": preferReturnSatisfies,

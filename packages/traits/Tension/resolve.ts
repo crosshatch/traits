@@ -10,7 +10,7 @@ import * as DigestPair from "../util/DigestPair.ts"
 import * as JsonSchema from "../util/JsonSchema.ts"
 import * as JsonString from "../util/JsonString.ts"
 import * as Resolution from "./Resolution.ts"
-import { type Tension, TensionGroup, groups } from "./Tension.ts"
+import * as Tension from "./Tension.ts"
 import { TensionResolutionError, TensionResolutionErrorReason } from "./TensionResolutionError.ts"
 
 const unexpected = TensionResolutionError.make({
@@ -18,14 +18,14 @@ const unexpected = TensionResolutionError.make({
 })
 
 /** Has the agent propose how to settle each group of tensions, and applies what it proposes. */
-export const resolve = Effect.fn("Tension.resolve")(function* (tensions: ReadonlyArray<Tension>) {
+export const resolve = Effect.fn("Tension.resolve")(function* (tensions: ReadonlyArray<Tension.Tension>) {
   if (Array.isReadonlyArrayEmpty(tensions)) {
     return []
   }
   const originalTraits = yield* Trait.traits
   const agent = yield* Agent
-  const grouped = groups(tensions)
-  const evidence = yield* pipe(grouped, JsonString.encode(S.Array(TensionGroup)))
+  const grouped = Tension.groups(tensions)
+  const evidence = yield* pipe(grouped, JsonString.encode(S.Array(Tension.TensionGroup)))
   const schema = yield* JsonSchema.make(Resolution.Resolution, "Resolution")
   const reply = yield* agent.run({
     permission: "read",
@@ -58,7 +58,7 @@ export const resolve = Effect.fn("Tension.resolve")(function* (tensions: Readonl
   }
 
   const byPath = new Map(Array.map(originalTraits, ({ pin, content }) => [pin.path, content] as const))
-  const reviewed = new Set<Tension>()
+  const reviewed = new Set<Tension.Tension>()
   const dismissals = []
   for (const { action, reason } of resolution) {
     if (action._tag !== "Review") {

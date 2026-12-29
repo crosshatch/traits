@@ -4,13 +4,13 @@ import { Plugin } from "@opencode/plugin/effect"
 import { AbsolutePath, Location, OpenCode } from "@opencode/sdk/effect"
 import { Array, DateTime, Effect, FileSystem, flow, Option, Path, pipe, Schema as S, String } from "effect"
 
-import { type Check, make, TraitSuspicionError, TraitSuspicionErrorReason } from "../server.ts"
+import * as Server from "../server.ts"
 
 /** A value as JSON text, for asserting on what a result contains. */
 const toJson = flow(S.encodeUnknownEffect(S.fromJsonString(S.Unknown)), Effect.orDie)
 
 /** Runs `code` as an automation in an OpenCode host with the traits plugin around `check` and a `probe` tool. */
-const run = Effect.fnUntraced(function* (check: Check, code: string) {
+const run = Effect.fnUntraced(function* (check: Server.Check, code: string) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const root = yield* fs.makeTempDirectoryScoped({ prefix: "traits-opencode-" })
@@ -55,7 +55,7 @@ const run = Effect.fnUntraced(function* (check: Check, code: string) {
   })
 
   const opencode = yield* OpenCode.create({
-    plugins: [probe, make(check), recorder],
+    plugins: [probe, Server.make(check), recorder],
     database: { path: path.join(root, "opencode.db") },
     config: { directory: path.join(root, "config"), project: false, claude: false },
     instructions: { claude: false },
@@ -90,10 +90,10 @@ layer(NodeServices.layer, { excludeTestServices: true })("plugin in an embedded 
       const { info, runs } = yield* run(
         (params) =>
           params._tag === "Tool"
-            ? TraitSuspicionError.make({
+            ? Server.TraitSuspicionError.make({
                 trait: "no-probe",
                 correction: "probe is blocked",
-                reason: TraitSuspicionErrorReason.cases.ToolCall.make({})
+                reason: Server.TraitSuspicionErrorReason.cases.ToolCall.make({})
               })
             : Effect.void,
         callProbe
@@ -134,10 +134,10 @@ layer(NodeServices.layer, { excludeTestServices: true })("plugin in an embedded 
         const { content } = params.artifact
         checked.push(content)
         return usesVar(content)
-          ? TraitSuspicionError.make({
+          ? Server.TraitSuspicionError.make({
               trait: "prefer-const",
               correction: "use const, not var",
-              reason: TraitSuspicionErrorReason.cases.WrittenFile.make({})
+              reason: Server.TraitSuspicionErrorReason.cases.WrittenFile.make({})
             })
           : Effect.void
       }, script)
@@ -168,10 +168,10 @@ layer(NodeServices.layer, { excludeTestServices: true })("plugin in an embedded 
           return Effect.die("boom")
         }
         return usesVar(params.artifact.content)
-          ? TraitSuspicionError.make({
+          ? Server.TraitSuspicionError.make({
               trait: "prefer-const",
               correction: "use const, not var",
-              reason: TraitSuspicionErrorReason.cases.WrittenFile.make({})
+              reason: Server.TraitSuspicionErrorReason.cases.WrittenFile.make({})
             })
           : Effect.void
       }, script)

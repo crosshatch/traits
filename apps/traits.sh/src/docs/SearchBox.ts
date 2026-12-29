@@ -7,14 +7,14 @@ import { keycap } from "../components/Classes.ts"
 import { SearchIcon } from "../components/SearchIcon.ts"
 import { SiteRoute } from "../routes.ts"
 import { find } from "./Docs.ts"
-import { type Result as Found, most, search } from "./Search.ts"
+import * as Search from "./Search.ts"
 
 // The docs' search, in a dialog over the page. A button opens it, and so does
 // `/` or ⌘K from anywhere. Type to see the best sections; Enter follows the
 // first, and the arrows move through them (each a plain link the router takes).
 
 const field = Html.ref("DocsSearch.field", "input")
-const results = Array.makeBy(most, (index) => Html.ref(`DocsSearch.result.${index}`, "a"))
+const results = Array.makeBy(Search.most, (index) => Html.ref(`DocsSearch.result.${index}`, "a"))
 
 const SearchMessage = UiSchema.TaggedEnum({
   RequestedOpen: {},
@@ -57,7 +57,7 @@ const Result = <M>(
     onKey,
     followed
   }: {
-    readonly found: Found
+    readonly found: Search.Result
     readonly index: number
     readonly onKey: (event: { readonly key: string }) => M | undefined
     readonly followed: M
@@ -111,7 +111,7 @@ const SearchBoxNoDeps = Html.component({
     RequestedClose: ($) => $.evolve({ open: false, query: "" }),
     ChangedQuery: ($, { query }) => $.evolve({ query }),
     PressedKey: ($, { from, key }) => {
-      const found = search($.model.query)
+      const found = Search.search($.model.query)
       const target = keyTarget(key, { from, count: found.length })
       if (target === undefined) {
         return $.model
@@ -139,7 +139,7 @@ const SearchBoxNoDeps = Html.component({
       : [],
   view: (h, { open, query }) => {
     const { shortcut } = h.props
-    const found = search(query)
+    const found = Search.search(query)
     const onKey = (from: number) => (event: { readonly key: string }) =>
       keyTarget(event.key, { from, count: found.length }) !== undefined
         ? SearchMessage.PressedKey({ key: event.key, from })
