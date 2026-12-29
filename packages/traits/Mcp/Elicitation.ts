@@ -7,7 +7,7 @@ import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 type PromptOption = typeof PromptOption.Type
 const PromptOption = S.Struct({ label: S.String, next: S.String })
 
-/** A question for the agent to relay when the client cannot show a native form. */
+/** A question for the agent to relay when no native form is shown. */
 export type Prompt = typeof Prompt.Type
 export const Prompt = S.Struct({
   question: S.String,
@@ -18,7 +18,7 @@ export const Prompt = S.Struct({
 export const text = (params: { readonly prompt: Prompt; readonly instructions: string }) =>
   `${params.instructions}\n\n${params.prompt.question}`
 
-/** Only delegate an unanswered form. A decline or cancellation must never trigger a second prompt. */
+/** Delegates to the agent unless forms are configured and supported. A decline or cancellation of a form must never trigger a second prompt. */
 export const make = Effect.fn("Elicitation.make")(function* <
   Form extends S.ConstraintDecoder<Record<string, unknown>>
 >({
@@ -33,7 +33,7 @@ export const make = Effect.fn("Elicitation.make")(function* <
   readonly instructions?: string
 }) {
   const delegate = {
-    action: "client" as const,
+    action: "agent" as const,
     prompt: { question: message, options },
     instructions: Array.join(
       Array.filter(
@@ -50,7 +50,7 @@ export const make = Effect.fn("Elicitation.make")(function* <
     )
   }
   const config = yield* Effect.serviceOption(CurrentTraitsConfig).pipe(Effect.map(Option.getOrUndefined))
-  if (config?.elicitation === "client") {
+  if (config?.elicitation !== "form") {
     return delegate
   }
   const request = yield* pipe(

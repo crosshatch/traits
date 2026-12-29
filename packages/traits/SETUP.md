@@ -384,9 +384,9 @@ amount and calls `setAllowance`. You can also run
   `npx traits allowance set --usd -1`. Otherwise set `models.decision` to an
   `openrouter` model. Never infer consent from an ordinary request for trait
   checking.
-- **Forms fail or disappear.** Set `"elicitation": "client"` in `traits.json` to
-  have the agent ask about trait adoption directly. The default `"auto"`
-  delegates only when forms are unsupported. An explicit decline or cancellation
-  ends the request.
+- **Forms fail or disappear.** Remove `"elicitation": "form"` from `traits.json`
+  to have the agent ask about trait adoption directly, as it does by default.
+  With `"form"`, the agent asks only when forms are unsupported, and an explicit
+  decline or cancellation ends the request.
 - **The agent says a later release of Traits is out.** Update the package, then
   restart the server. Checks keep working in the meantime.

@@ -136,10 +136,10 @@
     },
     "elicitation": {
       "type": "string",
-      "enum": ["auto", "client"],
+      "enum": ["agent", "form"],
       "allOf": [
         {
-          "description": "How explicit answers are collected. Auto uses native MCP forms when supported. Client always delegates to the calling agent."
+          "description": "How explicit answers are collected. Agent has the calling agent ask the user. Form uses native MCP forms when the client supports them, and the agent otherwise. Defaults to agent."
         }
       ]
     },

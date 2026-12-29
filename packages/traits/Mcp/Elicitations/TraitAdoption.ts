@@ -268,7 +268,7 @@ export const propose = Effect.fn("TraitAdoption.propose")(function* (proposals: 
       instructions: "Report that the approval form failed. Do not call evolve."
     })
   }
-  if (result.action === "client") {
+  if (result.action === "agent") {
     return TraitAdoptionOutcome.make({
       status: TraitAdoptionStatus.cases.Review.make({
         proposals: Array.map(asked, ({ question, choices }) => ({

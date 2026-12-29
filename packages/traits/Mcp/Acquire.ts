@@ -32,7 +32,7 @@ export const AcquireParameters = S.Struct({
 
 export const Acquire = Tool.make("acquire", {
   description:
-    "Call this when the user asks to acquire, adopt, import or review traits from a submodule, a package or another directory, or when traits from outside the project await review. Traits in places Git does not list for the project, such as submodules and ignored directories like node_modules, are checked against only once enabled here. Each call takes the next trait without a ruling, compares it with the traits already checked against and, unless it duplicates one or has a prelude, checks the project against it. It then asks the user whether to enable it, in a form when the client has one, and records the answer. Otherwise it returns the question as a prompt for you to relay, and you call again with ruling set to the user's answer. Give directory the first time traits are taken from a place. Also call this when the user asks to enable, disable or disable one trait from outside the project: give ruling with its path and no digest, which changes a ruling already given. Rulings are saved in traits-lock.json with the digest of the definition they were made about, so a trait whose definition later changes is asked about again. Rulings that no longer apply are dropped from traits-lock.json. Comparing and checking a candidate use the shared allowance. Never enable a trait the user has not approved. Follow the returned instructions.",
+    "Call this when the user asks to acquire, adopt, import or review traits from a submodule, a package or another directory, or when traits from outside the project await review. Traits in places Git does not list for the project, such as submodules and ignored directories like node_modules, are checked against only once enabled here. Each call takes the next trait without a ruling, compares it with the traits already checked against and, unless it duplicates one or has a prelude, checks the project against it. It then returns the question of whether to enable it as a prompt for you to relay, and you call again with ruling set to the user's answer. When traits.json asks for forms and the client has them, it asks the user in a form instead and records the answer. Give directory the first time traits are taken from a place. Also call this when the user asks to enable, disable or disable one trait from outside the project: give ruling with its path and no digest, which changes a ruling already given. Rulings are saved in traits-lock.json with the digest of the definition they were made about, so a trait whose definition later changes is asked about again. Rulings that no longer apply are dropped from traits-lock.json. Comparing and checking a candidate use the shared allowance. Never enable a trait the user has not approved. Follow the returned instructions.",
   parameters: AcquireParameters,
   success: S.Struct({
     warning: S.String.pipe(S.optionalKey),
@@ -49,7 +49,7 @@ export const Acquire = Tool.make("acquire", {
       description: "The trait the question is about. Absent when every trait has a ruling."
     }).pipe(S.optionalKey),
     prompt: Elicitation.Prompt.annotateKey({
-      description: "The question about next to relay to the user, when the server could not ask it in a form."
+      description: "The question about next to relay to the user, when the server did not ask it in a form."
     }).pipe(S.optionalKey),
     recorded: Acquisition.Ruling.annotateKey({ description: "The ruling this call recorded." }).pipe(S.optionalKey),
     instructions: S.String
@@ -203,7 +203,7 @@ export const layer = toolkit.toLayer({
         instructions: "Report that the approval form failed. Do not record a ruling."
       })
     }
-    if (result.action === "client") {
+    if (result.action === "agent") {
       return yield* reply({
         next: analysis,
         prompt: result.prompt,

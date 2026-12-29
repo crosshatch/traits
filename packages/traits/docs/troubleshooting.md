@@ -63,8 +63,9 @@ with `npx traits allowance set --usd -1` or use an `openrouter` model; see
 `spend.unpricedRequests` in `npx traits allowance status`, and see
 [providers that report no prices](allowance.md#providers-that-report-no-prices).
 
-**Forms fail or disappear.** Set `"elicitation": "client"` in `traits.json` to
-have the agent ask you directly; see [questions](mcp.md#questions).
+**Forms fail or disappear.** Remove `"elicitation": "form"` from `traits.json`
+to have the agent ask you directly, as it does by default; see
+[questions](mcp.md#questions).
 
 **The first check is expensive.** Every file and trait is new to it. Pull the
 GitHub Action's decisions with `traits pull`, or take the codebase as it stands
