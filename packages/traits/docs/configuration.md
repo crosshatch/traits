@@ -77,20 +77,22 @@ provider's credentials in the environment or a `.env` file, as
 
 ## Agent
 
-Traits starts an agent for [preludes](preludes.md), CLI
-[review and fixes](fixing.md#with-the-cli), [refinement](refining.md) and
-[tension resolution](tensions.md). `agent` is one of three forms.
+Traits starts an agent for [preludes](preludes.md) and for
+[`traits check --review`](fixing.md#with-the-cli). Neither edits files: fixing
+code and revising traits is the work of your own agent, through the
+[MCP server](mcp.md). `agent` is one of three forms.
 
-A preset name: `opencode`, `claude`, `codex`, `grok` or `copilot`.
+A preset name: `opencode`, `claude` or `codex`. Each runs its harness without
+the means to edit files.
 
 ```json
 { "agent": "claude" }
 ```
 
-A preset with additions. The `args` go after the preset's shared arguments and
-before those for the requested permission. Traits does not interpret them, so
-this is how you set a model or anything else the agent's own configuration does
-not already decide:
+A preset with additions. The `args` go after the preset's first arguments and
+before the ones it has to end with. Traits does not interpret them, so this is
+how you set a model or anything else the agent's own configuration does not
+already decide:
 
 ```json
 {
@@ -102,16 +104,13 @@ not already decide:
 }
 ```
 
-A custom command. `read` holds the arguments for work without edits, and `edit`
-those for fixes; leaving out `edit` disables fixing.
+A custom command, for any other harness:
 
 ```json
 {
   "agent": {
     "command": "codex",
-    "args": ["exec"],
-    "read": ["--sandbox", "read-only", "-"],
-    "edit": ["--sandbox", "workspace-write", "-"],
+    "args": ["exec", "--sandbox", "read-only", "-"],
     "timeout": "10 minutes"
   }
 }
@@ -120,7 +119,7 @@ those for fixes; leaving out `edit` disables fixing.
 Traits runs the command from the project root. The prompt goes to standard input
 unless a standalone `{prompt}` argument takes its place. The agent writes its
 answer to stdout and diagnostics to stderr. Use a trusted command, and make sure
-a custom command's `read` arguments really restrict it to read access.
+a custom command's arguments really keep it from editing files.
 
 Agent usage is billed by the agent's own provider, separately from the decision
 model [allowance](allowance.md).

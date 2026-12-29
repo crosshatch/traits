@@ -53,9 +53,9 @@ When you are the one following this page:
    ```
 
    The schema that `$schema` names describes every other setting, all of them
-   optional. For automatic trait proposals or [preludes](preludes.md), set
-   `agent` in `traits.json` to an installed preset such as `"claude"` or
-   `"codex"`, or configure a custom command. The agent needs read access. Agent
+   optional. For [preludes](preludes.md) or `traits check --review`, set `agent`
+   in `traits.json` to an installed preset such as `"claude"` or `"codex"`, or
+   configure a custom command. The agent only reads: it never edits files. Agent
    usage is billed separately from the decision model allowance.
 
 3. Give Traits the credentials of that provider.
@@ -345,10 +345,10 @@ checks use no allowance and cannot verify provider access or agent
 authentication. Restart after changing the server environment or repairing a
 broken database.
 
-CLI and MCP checks repeat these checks before asking for funding. Preludes,
-review and trait refinement require read access. Source fixes require edit
-access. An unavailable optional agent or unignored database files produce
-warnings. CLI setup errors exit with code 3.
+CLI and MCP checks repeat these checks before asking for funding. Preludes and
+`traits check --review` require a configured agent. An unavailable optional
+agent or unignored database files produce warnings. CLI setup errors exit with
+code 3.
 
 To check file selection without checking, run `npx traits list files` or
 `npx traits list traits`. Both use project configuration and Git discovery.

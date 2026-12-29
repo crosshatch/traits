@@ -96,7 +96,7 @@ const trackAgent = (mode: "background" | "inline" | "verbose") =>
   Effect.updateService(Agent, (agent) => ({
     ...agent,
     run: (request) => {
-      const name = agent.displayName(request.permission)
+      const name = agent.displayName
       const task = agent.run(request)
       if (name === undefined) {
         return task

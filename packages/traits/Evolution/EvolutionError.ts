@@ -12,7 +12,6 @@ export const EvolutionErrorReason = S.TaggedUnion({
   UnknownTrait: { path: WorkspacePath },
   UnreadableTrait: { path: WorkspacePath, cause: S.Defect() },
   IrregularFile: { path: WorkspacePath },
-  ChangedBeforeRefinement: { path: WorkspacePath },
   AmbiguousReplacement: { name: S.String },
   MissingDirectory: { name: S.String },
   InvalidDirectory: { directory: WorkspacePath },
@@ -41,8 +40,6 @@ export class EvolutionError extends S.TaggedError<EvolutionError, { readonly bra
       UnreadableTrait: (unreadableTrait) =>
         `Could not read trait ${unreadableTrait.path}: ${CauseUtil.rootMessage(unreadableTrait.cause)}`,
       IrregularFile: (irregularFile) => `Expected a regular workspace file: ${irregularFile.path}.`,
-      ChangedBeforeRefinement: (changedBeforeRefinement) =>
-        `Trait changed before refinement: ${changedBeforeRefinement.path}.`,
       AmbiguousReplacement: (ambiguousReplacement) =>
         `Specify a directory for ambiguous replacement: ${ambiguousReplacement.name}.`,
       MissingDirectory: (missingDirectory) => `Specify a directory for new trait ${missingDirectory.name}.`,

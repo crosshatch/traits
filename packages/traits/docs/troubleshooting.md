@@ -20,20 +20,20 @@ database.
 
 ## Setup problems
 
-| Problem                  | What to do                                                                                                                                   |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| No configuration         | Create `traits.json`; see [install](install.md). For a project on an earlier release, follow "Coming from an earlier release" in `SETUP.md`. |
-| Invalid configuration    | Correct `traits.json` against its schema. The message gives the failing setting.                                                             |
-| Credentials missing      | Set the provider's variables in the environment or `.env`; see [traits.json](configuration.md#models).                                       |
-| Database unusable        | Check the permissions of `traits.sqlite`, then follow "Check the local databases" in `SETUP.md`.                                             |
-| Database not ignored     | Add `/traits.sqlite` and `/traits.sqlite-*` to the root `.gitignore`, and untrack the files. This is a warning.                              |
-| Invalid trait            | Fix the trait file the message names; see [the trait format](trait-format.md).                                                               |
-| No agent configured      | Set `agent` in `traits.json`, for a feature that needs one; see [the agent](configuration.md#agent).                                         |
-| Agent not executable     | Install the agent's command, or correct `agent`. Without a feature that needs it, this is a warning.                                         |
-| Agent lacks a permission | Add `read`, or `edit` for fixes, to a custom `agent` command.                                                                                |
+| Problem               | What to do                                                                                                                                   |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| No configuration      | Create `traits.json`; see [install](install.md). For a project on an earlier release, follow "Coming from an earlier release" in `SETUP.md`. |
+| Invalid configuration | Correct `traits.json` against its schema. The message gives the failing setting.                                                             |
+| Credentials missing   | Set the provider's variables in the environment or `.env`; see [traits.json](configuration.md#models).                                       |
+| Database unusable     | Check the permissions of `traits.sqlite`, then follow "Check the local databases" in `SETUP.md`.                                             |
+| Database not ignored  | Add `/traits.sqlite` and `/traits.sqlite-*` to the root `.gitignore`, and untrack the files. This is a warning.                              |
+| Invalid trait         | Fix the trait file the message names; see [the trait format](trait-format.md).                                                               |
+| No agent configured   | Set `agent` in `traits.json`, for a feature that needs one; see [the agent](configuration.md#agent).                                         |
+| Agent not executable  | Install the agent's command, or correct `agent`. Without a feature that needs it, this is a warning.                                         |
 
-Preludes, review, refinement and tension resolution need an agent with read
-access, and CLI fixes one with edit access.
+Preludes and `traits check --review` need an agent, which never edits files.
+Fixing code, sharpening traits and resolving tensions are done by your own agent
+through the MCP server.
 
 ## Common problems
 

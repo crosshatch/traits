@@ -308,7 +308,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         content: "---\nname: example\npurpose: Check context.\nprelude: Gather context.\nassertion: Check this.\n---\n"
       })
       const instructions = yield* Mcp.instructions.pipe(Effect.provide(services))
-      assert.include(instructions, "Running preludes (traits/example.md) needs an agent with read access")
+      assert.include(instructions, "Running preludes (traits/example.md) needs an agent, and none is configured")
       yield* TempRepo.write({ root, file: "traits/example.md", content: "broken" })
       const result = yield* client.callTool({ name: "check", arguments: {} })
       assert.isTrue(result.isError)

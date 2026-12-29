@@ -13,16 +13,11 @@ export const agent = Effect.gen(function* () {
   if (config.agent === undefined) {
     return { issues: Array.map(uses, (use) => PreflightIssue.cases.AgentUnconfigured.make({ use })), warnings: [] }
   }
-  const configured = TraitsConfig.resolveAgent(config.agent)
+  const { command } = TraitsConfig.resolveAgent(config.agent)
   const { root } = yield* GitRoot
-  const { command } = configured
   const executable = yield* which(command, root)
   if (Option.isSome(executable)) {
-    const unsupported = Array.filter(uses, (use) => configured[use.permission] === undefined)
-    return {
-      issues: Array.map(unsupported, (use) => PreflightIssue.cases.AgentUnsupported.make({ use })),
-      warnings: []
-    }
+    return { issues: [], warnings: [] }
   }
   return {
     issues: Array.map(uses, (use) => PreflightIssue.cases.AgentNotExecutable.make({ command, use })),

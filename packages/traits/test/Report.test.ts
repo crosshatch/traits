@@ -5,7 +5,7 @@ import { IncompleteAssessmentReason, SegmentAssessment, type SegmentScores } fro
 import * as Check from "../Check/index.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
-import { Threshold, Reason } from "../schema/index.ts"
+import { Threshold } from "../schema/index.ts"
 import * as JsonString from "../util/JsonString.ts"
 import * as TestScores from "./TestScores.ts"
 
@@ -168,7 +168,7 @@ describe("reporting", () => {
         Array.map(review.files[0]?.suspicions ?? [], (suspicion) => suspicion.metadata.id),
         [1]
       )
-      const prompt = yield* Review.toPrompt(report, "fix")
+      const prompt = yield* Review.toPrompt(report)
       assert.notInclude(prompt, "Fixture")
       assert.notInclude(prompt, "Check this.")
     })
@@ -234,65 +234,32 @@ describe("reporting", () => {
     })
   )
 
-  it.effect("compares replacements, dismissals and unfinished checks separately", () =>
+  it.effect("counts the reported suspicions that a review dismissed", () =>
     Effect.gen(function* () {
-      const make = S.decodeEffect(Report.Report)
-      const suspicion = {
-        path: "file.ts",
-        trait: "example",
-        threshold: Threshold.standard,
-        scores: TestScores.make(1, 0.1),
-        verdict: { _tag: "Suspicion", metadata: { id: 1, dismissible: true } }
-      } as const
-      const before = yield* make({ findings: [suspicion], incomplete: [], guidance: {} })
-      const changed = yield* make({
-        findings: [{ ...suspicion, location }],
-        incomplete: [],
-        guidance: {}
-      })
-      const unfinished = yield* make({
-        findings: [],
-        incomplete: [{ path: "file.ts", check: { trait: "example", reason: { _tag: "AllowanceExhausted" } } }],
-        guidance: {}
-      })
-      const fixed = { reported: 1, fixed: 1, dismissed: 0, remaining: 0, new: 0, unverified: 0, incomplete: 0 }
-      assert.deepEqual(Report.Comparison.make({ before, after: undefined }), fixed)
-      assert.deepEqual(Report.Comparison.make({ before, after: changed }), { ...fixed, new: 1 })
-      assert.deepEqual(Report.Comparison.make({ before, after: before }), { ...fixed, fixed: 0, remaining: 1 })
-      const partial = Report.Comparison.make({ before, after: unfinished })
-      assert.deepEqual(partial, { ...fixed, fixed: 0, unverified: 1, incomplete: 1 })
-      assert.strictEqual(
-        Report.Comparison.render(partial, "fix"),
-        "Fixed: 0. Dismissed: 0. Remaining: 0. New: 0. Unverified: 1. Verification incomplete (1 unfinished check)."
-      )
-      const evidence = Reason.make("Encoded input")
-      const after = yield* make({
-        incomplete: [],
-        guidance: {},
-        findings: [
-          {
-            path: suspicion.path,
-            trait: suspicion.trait,
-            threshold: Threshold.standard,
-            scores: TestScores.make(1, 0.1),
-            verdict: { _tag: "Dismissed", reason: evidence }
-          }
-        ]
-      })
-      const dismissed = Report.Comparison.make({ before, after })
-      assert.deepEqual(Report.Comparison.make({ before, after, acceptedIds: new Set() }), fixed)
-      assert.deepEqual(
-        Report.Comparison.make({ before, after: changed, acceptedIds: new Set([Report.FindingId.make(1)]) }),
+      const before = yield* pipe(
         {
-          ...fixed,
-          fixed: 0,
-          dismissed: 1,
-          new: 1
-        }
+          findings: [
+            {
+              path: "file.ts",
+              trait: "example",
+              threshold: Threshold.standard,
+              scores: TestScores.make(1, 0.1),
+              verdict: { _tag: "Suspicion", metadata: { id: 1, dismissible: true } }
+            }
+          ],
+          incomplete: [],
+          guidance: {}
+        },
+        S.decodeEffect(Report.Report)
       )
-      assert.strictEqual(Report.Comparison.make({ before: after, after }).dismissed, 0)
-      assert.deepEqual(dismissed, { ...fixed, fixed: 0, dismissed: 1 })
-      assert.strictEqual(Report.Comparison.render(dismissed, "review"), "Reported: 1 · Dismissed: 1 · Remaining: 0")
+      assert.deepEqual(Report.Comparison.make({ before, acceptedIds: new Set() }), {
+        reported: 1,
+        dismissed: 0,
+        remaining: 1
+      })
+      const dismissed = Report.Comparison.make({ before, acceptedIds: new Set([Report.FindingId.make(1)]) })
+      assert.deepEqual(dismissed, { reported: 1, dismissed: 1, remaining: 0 })
+      assert.strictEqual(Report.Comparison.render(dismissed), "Reported: 1 · Dismissed: 1 · Remaining: 0")
     })
   )
 
@@ -385,37 +352,7 @@ describe("reporting", () => {
       assert.isFalse(Report.hasIncomplete(report))
       assert.isFalse(Report.hasSuspicions(report))
       const rendered = yield* Report.render(report)
-      const groups = Report.Uncertain.fromReport(report)
-      assert.isDefined(groups)
-      assert.deepEqual(Report.Uncertain.settled(groups, run), { resolved: 0, suspicions: 0, unverified: 0 })
-      const later = yield* pipe(
-        {
-          context: {
-            model: "openai/example",
-            threshold: Threshold.standard,
-            traits: [example]
-          },
-          files: {
-            "first.ts": {
-              read: { _tag: "Read", digest },
-              traits: {
-                "traits/example.md": {
-                  _tag: "Assessed",
-                  assessment: {
-                    segments: [
-                      { location: "2:5-3:1", scores: TestScores.make(1, 0.1) },
-                      { location: "2:5-3:1", scores: TestScores.make(1, 0.9) },
-                      { scores: TestScores.make(1, 0.9) }
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        },
-        S.decodeEffect(Check.CheckResult)
-      )
-      assert.deepEqual(Report.Uncertain.settled(groups, later), { resolved: 1, suspicions: 1, unverified: 3 })
+      assert.isDefined(Report.Uncertain.fromReport(report))
       assert.include(rendered, "4 segments")
       assert.include(rendered, "first.ts:3:1-4:1")
       assert.include(rendered, "Subject: Callbacks")
@@ -618,7 +555,7 @@ describe("reporting", () => {
       const text = yield* Report.render(report)
       assert.include(text, "a.ts  incomplete  traits/example.md — The decision model allowance was exhausted.")
       assert.include(text, "b.ts:2:5-3:1  suspicion  traits/example.md")
-      const prompt = yield* Review.toPrompt(report, "fix")
+      const prompt = yield* Review.toPrompt(report)
       assert.include(prompt, '"id": 1')
       assert.include(prompt, '"dismissible": false')
       assert.include(prompt, '"_tag": "AllowanceExhausted"')

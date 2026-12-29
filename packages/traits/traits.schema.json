@@ -35,14 +35,14 @@
       "anyOf": [
         {
           "type": "string",
-          "enum": ["opencode", "claude", "codex", "grok", "copilot"]
+          "enum": ["opencode", "claude", "codex"]
         },
         {
           "type": "object",
           "properties": {
             "preset": {
               "type": "string",
-              "enum": ["opencode", "claude", "codex", "grok", "copilot"],
+              "enum": ["opencode", "claude", "codex"],
               "allOf": [
                 {
                   "description": "The preset to run."
@@ -53,7 +53,7 @@
               "type": "array",
               "allOf": [
                 {
-                  "description": "Arguments added after the preset's shared arguments and before those for the requested permission, such as the harness's model flag."
+                  "description": "Arguments added after the preset's first arguments and before the ones it has to end with, such as the harness's model flag."
                 }
               ],
               "items": {
@@ -84,7 +84,7 @@
               "type": "array",
               "allOf": [
                 {
-                  "description": "Shared arguments followed by the arguments for the requested permission. The prompt goes to standard input unless a standalone {prompt} argument takes its place."
+                  "description": "Arguments for the command, which should keep the agent from editing files. The prompt goes to standard input unless a standalone {prompt} argument takes its place."
                 }
               ],
               "items": {
@@ -93,33 +93,11 @@
             },
             "timeout": {
               "$ref": "#/definitions/PositiveDurationEncoded"
-            },
-            "read": {
-              "type": "array",
-              "allOf": [
-                {
-                  "description": "Arguments for gathering context, confirming suspicions and proposing trait refinements without editing files. Only shared arguments apply when omitted."
-                }
-              ],
-              "items": {
-                "type": "string"
-              }
-            },
-            "edit": {
-              "type": "array",
-              "allOf": [
-                {
-                  "description": "Arguments for fixing violations. An empty array uses only shared arguments. Omission disables editing."
-                }
-              ],
-              "items": {
-                "type": "string"
-              }
             }
           },
           "required": ["command"],
           "additionalProperties": true,
-          "description": "A non-interactive agent that accepts a task prompt and writes replies to standard output. Traits uses stdout for prelude findings, proposed refinements and dismissal extraction during suspicion review."
+          "description": "A non-interactive agent that accepts a task prompt and writes replies to standard output. Traits uses stdout for prelude findings and for dismissal extraction during suspicion review, and neither needs the agent to edit files."
         }
       ],
       "allOf": [

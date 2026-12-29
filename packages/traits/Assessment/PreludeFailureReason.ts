@@ -1,12 +1,11 @@
 import { type Cause, Schema as S } from "effect"
 
 import { type AgentError, AgentErrorReason } from "../Agent/index.ts"
-import { AgentPermission } from "../TraitsConfig/index.ts"
 
 /** Report only structured facts. Commands, diagnostics and error messages can contain private input. */
 export type PreludeFailureReason = typeof PreludeFailureReason.Type
 export const PreludeFailureReason = S.TaggedUnion({
-  NotConfigured: { permission: AgentPermission },
+  NotConfigured: {},
   ProcessFailed: { platformError: S.String },
   NonZeroExit: { exitCode: S.Int },
   EmptyReply: {},
@@ -18,7 +17,7 @@ export const fromError = (error: AgentError | Cause.TimeoutError): PreludeFailur
     return PreludeFailureReason.cases.Timeout.make({})
   }
   return AgentErrorReason.match(error.reason, {
-    NotConfigured: ({ permission }) => PreludeFailureReason.cases.NotConfigured.make({ permission }),
+    NotConfigured: () => PreludeFailureReason.cases.NotConfigured.make({}),
     ProcessFailed: (processFailed) =>
       PreludeFailureReason.cases.ProcessFailed.make({ platformError: processFailed.cause.reason._tag }),
     NonZeroExit: ({ exitCode }) => PreludeFailureReason.cases.NonZeroExit.make({ exitCode }),
@@ -28,8 +27,7 @@ export const fromError = (error: AgentError | Cause.TimeoutError): PreludeFailur
 
 export const render = (reason: PreludeFailureReason): string =>
   PreludeFailureReason.match(reason, {
-    NotConfigured: ({ permission }) =>
-      `No agent configured for ${permission}. Configure an agent with ${permission} access in traits.json.`,
+    NotConfigured: () => "No agent is configured. Set agent in traits.json.",
     ProcessFailed: (processFailed) => `Agent process failed (${processFailed.platformError}).`,
     NonZeroExit: (nonZeroExit) => `Agent exited with code ${nonZeroExit.exitCode}.`,
     EmptyReply: () => "Agent returned an empty reply.",

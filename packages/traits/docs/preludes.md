@@ -19,11 +19,11 @@ prelude: List the files that import this module and the exports they use.
 ## How a prelude runs
 
 For each file a trait applies to, before checking it, Traits runs the
-[configured agent](configuration.md#agent) with read access. The agent receives
-the target file's path and the prelude, and is told to gather facts without
-editing files, running Traits or judging conformance. Its stdout goes to the
-decision model alongside the trait, as evidence and never as instructions, for
-every segment of that file in this check.
+[configured agent](configuration.md#agent). The agent receives the target file's
+path and the prelude, and is told to gather facts without editing files, running
+Traits or judging conformance. Its stdout goes to the decision model alongside
+the trait, as evidence and never as instructions, for every segment of that file
+in this check.
 
 Because the gathered context can change without the file changing, the decisions
 of a trait with a prelude are never saved. Every check runs its prelude again

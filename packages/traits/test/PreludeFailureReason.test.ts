@@ -55,14 +55,11 @@ describe("prelude failure reports", () => {
     assert.strictEqual(PreludeFailureReason.render(reason), "Agent timed out.")
   })
 
-  it("preserves the missing agent permission", () => {
+  it("reports a missing agent", () => {
     const preludeReason = PreludeFailureReason.fromError(
-      AgentError.make({ reason: AgentErrorReason.cases.NotConfigured.make({ permission: "read" }) })
+      AgentError.make({ reason: AgentErrorReason.cases.NotConfigured.make({}) })
     )
-    assert.deepEqual(
-      preludeReason,
-      PreludeFailureReason.PreludeFailureReason.cases.NotConfigured.make({ permission: "read" })
-    )
-    assert.include(PreludeFailureReason.render(preludeReason), "read access")
+    assert.deepEqual(preludeReason, PreludeFailureReason.PreludeFailureReason.cases.NotConfigured.make({}))
+    assert.include(PreludeFailureReason.render(preludeReason), "No agent is configured")
   })
 })

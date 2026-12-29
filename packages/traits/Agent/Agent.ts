@@ -3,7 +3,7 @@ import { ChildProcessSpawner } from "effect/process"
 
 import { GitRoot } from "../Git/index.ts"
 import { TelemetryConstants } from "../Telemetry/index.ts"
-import { type AgentPermission, CurrentTraitsConfig, presetOf, resolveAgent } from "../TraitsConfig/index.ts"
+import { CurrentTraitsConfig, presetOf, resolveAgent } from "../TraitsConfig/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
 import * as AgentCommand from "./AgentCommand.ts"
@@ -12,15 +12,12 @@ import { AgentError, AgentErrorReason } from "./AgentError.ts"
 export class Agent extends Context.Service<
   Agent,
   {
-    /** The name to show for the agent, or undefined when it has no command for this permission. */
-    readonly displayName: (permission: AgentPermission) => string | undefined
+    /** The name to show for the agent, or undefined when none is configured. */
+    readonly displayName: string | undefined
     /** Whether any run has started an agent process. */
     readonly wasSpawned: Effect.Effect<boolean>
-    /** Runs the agent with the prompt and returns its trimmed reply. A read reply must not be empty. */
-    readonly run: (request: {
-      readonly permission: AgentPermission
-      readonly prompt: string
-    }) => Effect.Effect<string, AgentError | Cause.TimeoutError>
+    /** Runs the agent with the prompt and returns its trimmed reply, which must not be empty. */
+    readonly run: (prompt: string) => Effect.Effect<string, AgentError | Cause.TimeoutError>
   }
 >()("traits/Agent/Agent") {}
 
@@ -37,25 +34,23 @@ export const layer = Layer.effect(
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
     const spawned = yield* Ref.make(false)
     return Agent.of({
-      displayName: (permission) => (config?.[permission] === undefined ? undefined : config.command),
+      displayName: config?.command,
       wasSpawned: Ref.get(spawned),
-      run: Effect.fn("Agent.run")(function* ({ permission, prompt }) {
+      run: Effect.fn("Agent.run")(function* (prompt) {
         yield* Effect.annotateCurrentSpan({
           [TelemetryConstants.TraitsAgentName]: name,
-          [TelemetryConstants.TraitsAgentPermission]: permission,
           [TelemetryConstants.TraitsAgentSpawned]: false,
           ...(timeoutMs !== undefined && {
             [TelemetryConstants.TraitsAgentTimeoutMs]: timeoutMs
           })
         })
-        const extra = config?.[permission]
-        if (config === undefined || extra === undefined) {
-          return yield* AgentError.make({ reason: AgentErrorReason.cases.NotConfigured.make({ permission }) })
+        if (config === undefined) {
+          return yield* AgentError.make({ reason: AgentErrorReason.cases.NotConfigured.make({}) })
         }
         const onStderrLine = yield* AgentCommand.AgentLog
         const command = AgentCommand.make({
           command: config.command,
-          args: [...config.args, ...extra],
+          args: config.args,
           root,
           sessionId: session.id,
           prompt
@@ -82,7 +77,7 @@ export const layer = Layer.effect(
           })
         }
         const reply = String.trim(stdout)
-        if (permission === "read" && String.isEmpty(reply)) {
+        if (String.isEmpty(reply)) {
           return yield* AgentError.make({ reason: AgentErrorReason.cases.EmptyReply.make({}) })
         }
         return reply

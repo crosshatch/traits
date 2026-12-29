@@ -315,8 +315,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         Check.check.pipe(
           Effect.provideService(
             Agent,
-            TestAgent.make(({ permission, prompt }) => {
-              assert.strictEqual(permission, "read")
+            TestAgent.make((prompt) => {
               assert.include(prompt, "a.ts")
               prompts.push(prompt)
               if (String.includes(prompt, "Fails.")) {

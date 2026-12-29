@@ -5,7 +5,7 @@ import { agent } from "./agent.ts"
 import { layerConfiguration } from "./configuration.ts"
 import { database } from "./database.ts"
 import { model } from "./model.ts"
-import { type Need, Needs } from "./Needs.ts"
+import { Needs } from "./Needs.ts"
 import { traits } from "./traits.ts"
 
 /** Retain the resources we validate for this invocation only. */
@@ -16,10 +16,16 @@ export const prepare = Effect.gen(function* () {
       { credentials: model.pipe(Effect.flatMap(Layer.build), Effect.result), files: traits },
       { concurrency: "unbounded" }
     )
-    const preludes: ReadonlyArray<Need> = Array.isReadonlyArrayNonEmpty(files.preludes)
-      ? [{ label: `Running preludes (${Array.join(files.preludes, ", ")})`, permission: "read" }]
-      : []
-    const agents = yield* agent.pipe(Effect.updateService(Needs, Array.prependAll(preludes)))
+    const agents = yield* agent.pipe(
+      Effect.updateService(
+        Needs,
+        Array.prependAll(
+          Array.isReadonlyArrayNonEmpty(files.preludes)
+            ? [`Running preludes (${Array.join(files.preludes, ", ")})`]
+            : []
+        )
+      )
+    )
     const issues = Result.isFailure(credentials) ? credentials.failure.issues : []
     return {
       services: Result.isSuccess(credentials)

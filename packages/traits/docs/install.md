@@ -42,9 +42,9 @@ The rest of this page walks through setting it up by hand.
    ```
 
    The schema that `$schema` names describes every other setting, all of them
-   optional. For automatic trait proposals or [preludes](preludes.md), set
-   `agent` in `traits.json` to an installed preset such as `"claude"` or
-   `"codex"`, or configure a custom command. The agent needs read access. Agent
+   optional. For [preludes](preludes.md) or `traits check --review`, set `agent`
+   in `traits.json` to an installed preset such as `"claude"` or `"codex"`, or
+   configure a custom command. The agent only reads: it never edits files. Agent
    usage is billed separately from the decision model allowance.
 
 3. Give Traits the credentials of that provider.

@@ -9,7 +9,6 @@ import * as Format from "../../../util/Format.ts"
 import * as AllowanceSetup from "../../AllowanceSetup.ts"
 import * as Display from "../../Display.ts"
 import { Verbose } from "../../Flags.ts"
-import * as Progress from "../../Progress.ts"
 import { printSpend } from "../check/printSpend.ts"
 import type { Args } from "./tensions.ts"
 
@@ -71,33 +70,9 @@ const print = Effect.fnUntraced(function* ({ tensions, counts, uncertain, dismis
 })
 
 const run = Effect.fnUntraced(
-  function* (args: Args) {
-    let detection = yield* Tension.detect({ traits: yield* Trait.traits })
-    if (args.resolve && Array.isReadonlyArrayNonEmpty(detection.tensions)) {
-      yield* print(detection)
-      yield* Display.diagnostic(
-        `Resolving ${Format.pluralize(Tension.groups(detection.tensions).length, "group")} of tensions…`,
-        true
-      )
-      const resolution = yield* Tension.resolve(detection.tensions).pipe(Progress.withAgentProgress)
-      yield* Display.endSection
-      for (const { action, reason } of resolution) {
-        const label = Tension.Resolution.ResolutionAction.match(action, {
-          Replace: (replace) => `Changed ${Array.join(replace.before, ", ")}`,
-          Review: (review) =>
-            `${review.decision === "dismiss" ? "Dismissed" : "Deferred"} ${review.first} / ${review.second}`
-        })
-        yield* Display.log(`${label} — ${reason}`)
-      }
-      if (Array.some(resolution, ({ action }) => action._tag === "Replace" || action.decision === "dismiss")) {
-        detection = yield* Tension.detect({ traits: yield* Trait.traits })
-        yield* print(detection)
-      } else {
-        yield* Display.diagnostic("No traits changed or tensions dismissed.", true)
-      }
-    } else {
-      yield* print(detection)
-    }
+  function* () {
+    const detection = yield* Tension.detect({ traits: yield* Trait.traits })
+    yield* print(detection)
     const { unanswered } = detection.counts
     if (unanswered > 0) {
       return yield* IncompleteComparisonError.make({ unanswered })
@@ -112,13 +87,9 @@ const run = Effect.fnUntraced(
 export default Effect.fn("Cli.Tensions")((args: Args) =>
   Display.setupWarnings.pipe(
     Effect.andThen(AllowanceSetup.ensure(args.allowance)),
-    Effect.andThen(run(args)),
+    Effect.andThen(run()),
     Effect.provide(
       ProjectStore.layer.pipe(Layer.provideMerge(Preflight.layerAgent), Layer.provideMerge(EnvFile.layer(args.dotenv)))
-    ),
-    Effect.provideService(
-      Preflight.Needs,
-      args.resolve ? [{ label: "Resolving tensions", permission: "read" } as const] : []
     )
   )
 )

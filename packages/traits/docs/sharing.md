@@ -61,8 +61,8 @@ It enables every trait and disables the ones that duplicate a trait you already
 check against. It stops at a trait that contradicts one of yours, which needs
 your ruling, and when a check cannot be finished. Suspicions against the traits
 it enabled do not stop it: it names those traits when it ends and exits with
-`1`. Settle them with `traits check --fix-violations`, or add `--fix-violations`
-to the review.
+`1`. Run `traits check --trait` on each to see them, and have your agent settle
+them through the [MCP server](fixing.md#through-mcp).
 
 Each ruling, to enable or to disable, is saved in `traits.json` with a digest of
 the definition it was given on:

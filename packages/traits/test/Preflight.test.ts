@@ -88,23 +88,12 @@ layer(
       yield* TempRepo.write({ root, file: ".gitignore", content: "/traits.sqlite\n/traits.sqlite-*\n" })
       yield* TempRepo.write({ root, file: "agent", content: "#!/bin/sh\ntouch invoked\n" })
       yield* fs.chmod(path.join(root, "agent"), 0o755)
-      const environment = Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ OPENAI_API_KEY: "key" })))
-      const repaired = yield* check.pipe(environment)
+      const repaired = yield* check.pipe(
+        Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ OPENAI_API_KEY: "key" })))
+      )
       assert.deepEqual(repaired, { issues: [], warnings: [] })
       const invoked = yield* fs.exists(path.join(root, "invoked"))
       assert.isFalse(invoked)
-
-      const unsupported = yield* Preflight.layer.pipe(
-        Layer.build,
-        Effect.scoped,
-        Effect.provideService(Preflight.Needs, [{ label: "Fixing violations", permission: "edit" }]),
-        Effect.provideService(GitRoot, { root, main: undefined }),
-        environment,
-        Effect.catchTags({ PlatformError: Effect.die, ProcessError: Effect.die, SchemaError: Effect.die }),
-        Effect.flip
-      )
-      assert.deepEqual(tags(unsupported.issues), ["AgentUnsupported"])
-      assert.include(unsupported.message, "edit access")
     })
   )
 

@@ -78,7 +78,7 @@ export const describe = ({ candidate, tensions, preview }: CandidateAnalysis) =>
       `Purpose: ${trait.purpose}`,
       ...(trait.prelude === undefined
         ? []
-        : [`Prelude, which an agent with read access follows before each check: ${trait.prelude}`]),
+        : [`Prelude, which a read-only agent follows before each check: ${trait.prelude}`]),
       ...Array.map(
         tensions,
         (tension) => `Tension: ${tension.relation} (${tension.probability.toFixed(2)}) with ${tension.first}`

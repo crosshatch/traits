@@ -12,8 +12,7 @@ a way that warrants revising one or both. Two traits can apply to the same code
 without creating a tension if they govern different aspects of it.
 
 ```sh
-traits tensions            # report tensions
-traits tensions --resolve  # have the agent resolve them, then check again
+traits tensions
 ```
 
 Traits compares every trait with every other and asks the decision model how
@@ -26,10 +25,9 @@ each pair relates:
 | `overlap`       | One trait partly repeats, narrows or extends the other on the same point. |
 
 Tensions that share a trait are reported as one group. A proposed tension with
-probability at or below 50% is shown as uncertain. These pairs are excluded from
-automatic resolution and do not cause a failing exit code. The command exits
-with 1 when open tensions remain and 2 when a comparison or resolution could not
-finish.
+probability at or below 50% is shown as uncertain. These pairs do not cause a
+failing exit code. The command exits with 1 when open tensions remain and 2 when
+a comparison could not finish.
 
 Answers are saved in `traits.sqlite`, each kept by the decision model, the
 comparison criteria and the digests of the two traits' `path`, `content`,
@@ -49,19 +47,18 @@ unanswered, the check retains known contradictions, checks other files and exits
 with 2. MCP reports the number of unanswered pairs in
 `report.incompleteComparisons`, even when no files match.
 
-With `--resolve`, the configured agent reads each group with read access and
-proposes changes: merging duplicates, separating overlapping scopes, and
-settling a contradiction only where the repository shows which trait holds.
-Traits applies them the way `evolve` does and refuses a change to any trait
-outside the reported groups. Every automatic change must supply at least one
-replacement. To delete traits without replacing them, use an explicit `evolve`
-edit.
+## Resolving tensions
 
-The resolver explains its changes and can defer a pair when it lacks evidence.
-Deferred pairs remain open. When the agent identifies a false positive, Traits
-saves the dismissal reason alongside the original comparison. Use
-`traits tensions --verbose` to inspect dismissed pairs. Changing either claim,
-the decision model or the comparison criteria makes the pair eligible again.
+The command only reports. To resolve tensions, ask your agent, connected to the
+[Traits MCP server](mcp.md). It reads each group and proposes changes for your
+approval: merging duplicates, separating overlapping scopes, and settling a
+contradiction only where the repository shows which trait holds. Approved
+changes are written through [`evolve`](adopting.md), which also records the
+pairs you decide can stay as they are, each with its reason.
+
+Use `traits tensions --verbose` to inspect dismissed pairs. Changing either
+claim, the decision model or the comparison criteria makes the pair eligible
+again.
 
 [`proposeTraits`](adopting.md#proposing) makes the same comparison for each
 trait a proposed change would write.

@@ -4,7 +4,6 @@ import { DatabaseError } from "../Database/index.ts"
 import { ModelRole } from "../Provider/index.ts"
 import { TraitResolutionError } from "../Trait/index.ts"
 import * as CauseUtil from "../util/CauseUtil.ts"
-import { Need } from "./Needs.ts"
 
 /** One thing about the project's setup that has to be fixed, or that the user should know. */
 export type PreflightIssue = typeof PreflightIssue.Type
@@ -29,11 +28,9 @@ export const PreflightIssue = S.TaggedUnion({
   /** Patterns of disable in the configuration cover no trait file. */
   DisableUnmatched: { patterns: S.NonEmptyArray(S.String) },
   /** No agent is configured, and the use needs one. */
-  AgentUnconfigured: { use: Need },
+  AgentUnconfigured: { use: S.String },
   /** The configured agent's command was not found. Without a use, nothing requested needs the agent yet. */
-  AgentNotExecutable: { command: S.String, use: Need.pipe(S.optionalKey) },
-  /** The configured agent has no arguments for the permission the use needs. */
-  AgentUnsupported: { use: Need }
+  AgentNotExecutable: { command: S.String, use: S.String.pipe(S.optionalKey) }
 })
 
 /** What is wrong and how to fix it, for an agent to act on or pass on to the user. */
@@ -51,10 +48,7 @@ export const describe: (issue: PreflightIssue) => string = PreflightIssue.match(
   TraitInvalid: ({ cause }) => `The trait at ${cause.path} is invalid: ${CauseUtil.rootMessage(cause.cause)}`,
   DisableUnmatched: (disableUnmatched) =>
     `No trait file matches ${Array.join(disableUnmatched.patterns, ", ")} in disable of traits.json, so a trait meant to be off may be on. Correct the patterns or remove them. Run traits list traits to see the trait files.`,
-  AgentUnconfigured: ({ use }) =>
-    `${use.label} needs an agent with ${use.permission} access, and none is configured. Set agent in traits.json.`,
+  AgentUnconfigured: ({ use }) => `${use} needs an agent, and none is configured. Set agent in traits.json.`,
   AgentNotExecutable: ({ command, use }) =>
-    `${use === undefined ? "The configured agent cannot run" : `${use.label} needs the configured agent, which cannot run`}: ${command} is not an executable file on PATH. Install it or correct agent in traits.json.`,
-  AgentUnsupported: ({ use }) =>
-    `${use.label} needs an agent with ${use.permission} access, which the configured agent lacks. Add agent.${use.permission} in traits.json.`
+    `${use === undefined ? "The configured agent cannot run" : `${use} needs the configured agent, which cannot run`}: ${command} is not an executable file on PATH. Install it or correct agent in traits.json.`
 })

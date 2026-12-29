@@ -4,7 +4,7 @@ import { ChildProcess } from "effect/process"
 import { Journal } from "../experimental/Journal/index.ts"
 import { GitFiles, GitRoot } from "../Git/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
-import { atLeastOne, Digest, FilePin, GitCommitHash, Reason, ResolvedFile, WorkspacePath } from "../schema/index.ts"
+import { atLeastOne, Digest, FilePin, GitCommitHash, Reason, WorkspacePath } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as AtomicFile from "../util/AtomicFile.ts"
@@ -35,13 +35,7 @@ export const EvolveInput = atLeastOne(
 export const evolve = Effect.fn("Evolution.evolve")(
   function* (
     input: EvolveInput,
-    {
-      refinement,
-      expected
-    }: {
-      readonly refinement?: ResolvedFile.ResolvedFile<Trait.Trait>
-      readonly expected?: ReadonlyArray<FilePin.FilePin> | undefined
-    } = {}
+    { expected }: { readonly expected?: ReadonlyArray<FilePin.FilePin> | undefined } = {}
   ) {
     const {
       before = [],
@@ -83,18 +77,6 @@ export const evolve = Effect.fn("Evolution.evolve")(
           const approved = expected[index]
           if (approved?.path !== file || approved.digest !== (yield* FilePin.fromInput(source)).digest) {
             return yield* EvolutionError.make({ reason: EvolutionErrorReason.cases.StaleApproval.make({}) })
-          }
-        }
-        if (refinement !== undefined) {
-          const current = yield* Effect.option(Trait.resolve(source))
-          if (
-            !Option.exists(current, (current) =>
-              S.toEquivalence(ResolvedFile.ResolvedFile(Trait.Trait))(refinement, current)
-            )
-          ) {
-            return yield* EvolutionError.make({
-              reason: EvolutionErrorReason.cases.ChangedBeforeRefinement.make({ path: file })
-            })
           }
         }
         return yield* parse(source).pipe(Effect.map((parsed) => ({ source, name: parsed.frontmatter.name })))

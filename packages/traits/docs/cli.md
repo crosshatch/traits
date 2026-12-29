@@ -22,7 +22,7 @@ whether its assertion holds.
 ```sh
 traits check
 traits check --allowance 2.50
-traits check --fix-violations --loop=3
+traits check --review
 traits check packages/core "docs/*.md" --trait std.traits/reuse-branded-domain-types.md
 ```
 
@@ -33,22 +33,22 @@ leaves out or `exclude` removes stays unchecked, so passing a list of changed
 files is safe. Quote a glob to keep the shell from expanding it. Narrowed runs
 read and fill the same saved decisions as full ones.
 
-| Flag               | Meaning                                                                                                                                                          |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--trait path`     | Check only against these trait files. Repeat it to select more. Fails when one matches no trait file.                                                            |
-| `--frozen`         | Fail before checking when a [shared trait](sharing.md) awaits review or cannot be read, or a ruling on one no longer applies. Use it in CI.                      |
-| `--allowance usd`  | Save a weekly USD limit shared across worktrees, such as `2.50`. `0` blocks spending and `-1` removes the limit. Required on the first run unless it can prompt. |
-| `--dotenv file`    | The `.env` file to read the model's credentials from. A variable already set in the environment wins.                                                            |
-| `--review`         | Review suspicions for false positives with read access. Cannot be combined with fix flags.                                                                       |
-| `--fix-violations` | Fix source violations, dismiss false positives and verify the edits.                                                                                             |
-| `--fix-uncertain`  | Clarify ambiguous trait wording and recheck, after any violation fixes.                                                                                          |
-| `--loop[=passes]`  | Repeat the selected fixes, without a limit or for up to the given number of passes. Needs a fix flag.                                                            |
-| `--verbose`        | Show all assessed segments and scores.                                                                                                                           |
+| Flag              | Meaning                                                                                                                                                          |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--trait path`    | Check only against these trait files. Repeat it to select more. Fails when one matches no trait file.                                                            |
+| `--frozen`        | Fail before checking when a [shared trait](sharing.md) awaits review or cannot be read, or a ruling on one no longer applies. Use it in CI.                      |
+| `--allowance usd` | Save a weekly USD limit shared across worktrees, such as `2.50`. `0` blocks spending and `-1` removes the limit. Required on the first run unless it can prompt. |
+| `--dotenv file`   | The `.env` file to read the model's credentials from. A variable already set in the environment wins.                                                            |
+| `--review`        | Have the agent review suspicions for false positives and dismiss the ones it confirms. It edits no files.                                                        |
+| `--verbose`       | Show all assessed segments and scores.                                                                                                                           |
 
 `--dotenv` looks for the file from the current directory, then the workspace
 root, then the root of the repository's main worktree. Without it, Traits reads
-`.env` when there is one. A loop stops early when a pass leaves the check result
-unchanged.
+`.env` when there is one.
+
+The command never edits code or traits. To have findings fixed, ask an agent
+connected to the [Traits MCP server](mcp.md); see
+[settling findings](fixing.md).
 
 | Exit code | Meaning                                                                                                                                                                                                                   |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -57,23 +57,20 @@ unchanged.
 | `2`       | Something could not be assessed, the allowance ran out, or the agent failed.                                                                                                                                              |
 | `3`       | The setup has to be fixed: invalid configuration or state, traits that fail the integrity check, unreviewed shared traits with `--frozen`, or credentials, credits or a model the provider rejects. The message says how. |
 
-Conflicting flags, such as `--review` with a fix flag or `--loop` without one,
-also exit with `3`.
-
 ## traits tensions
 
 Finds traits that duplicate, contradict or overlap one another. Traits asks the
 decision model how each pair of traits relates and saves every answer, so a
 later run asks only about traits changed since. See [Tensions](tensions.md).
 
-| Flag                      | Meaning                                                               |
-| ------------------------- | --------------------------------------------------------------------- |
-| `--resolve`               | Have the agent resolve tensions by revising traits, then check again. |
-| `--verbose`               | Show saved tension dismissals and their reasons.                      |
-| `--allowance`, `--dotenv` | As for `traits check`.                                                |
+| Flag                      | Meaning                                          |
+| ------------------------- | ------------------------------------------------ |
+| `--verbose`               | Show saved tension dismissals and their reasons. |
+| `--allowance`, `--dotenv` | As for `traits check`.                           |
 
-Exits with `1` when tensions remain, `2` when some pairs could not be compared
-or resolution failed, and `3` when the setup has to be fixed.
+Exits with `1` when tensions remain, `2` when some pairs could not be compared,
+and `3` when the setup has to be fixed. The command only reports: an agent
+connected to the Traits MCP server resolves tensions with your approval.
 
 ## traits inheritance
 
@@ -100,12 +97,11 @@ agent act on a definition you have not approved. Each ruling is saved in
 checking a trait count against the [allowance](allowance.md). Suspicions against
 an enabled trait do not stop the review, which names those traits when it ends.
 
-| Flag               | Meaning                                                                                                    |
-| ------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `--unattended`     | Give the recommended ruling without asking: disable duplicates, enable the rest. Stops at a contradiction. |
-| `--fix-violations` | After a trait is enabled, have the agent fix what it flags, dismiss false positives and verify the edits.  |
-| `--allowance`      | As for [`traits check`](#traits-check).                                                                    |
-| `--dotenv file`    | The `.env` file to read the model's credentials from.                                                      |
+| Flag            | Meaning                                                                                                    |
+| --------------- | ---------------------------------------------------------------------------------------------------------- |
+| `--unattended`  | Give the recommended ruling without asking: disable duplicates, enable the rest. Stops at a contradiction. |
+| `--allowance`   | As for [`traits check`](#traits-check).                                                                    |
+| `--dotenv file` | The `.env` file to read the model's credentials from.                                                      |
 
 `review` ends by saying how many traits it reviewed and how many are left. It
 exits with `1` when a trait needs attention: a contradiction in an unattended

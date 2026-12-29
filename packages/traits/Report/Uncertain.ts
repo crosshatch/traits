@@ -1,8 +1,6 @@
 import { type Array, Record, Schema as S } from "effect"
 
-import { verdict } from "../Assessment/index.ts"
-import * as Check from "../Check/index.ts"
-import { PositionRange, Threshold, type WorkspacePath } from "../schema/index.ts"
+import { Threshold, type WorkspacePath } from "../schema/index.ts"
 import { Trait } from "../Trait/index.ts"
 import type { Report } from "./Report.ts"
 import { UncertainSegment } from "./UncertainSegment.ts"
@@ -16,7 +14,7 @@ export const Uncertain = S.Struct({
   segments: S.NonEmptyArray(UncertainSegment)
 })
 
-/** Group uncertain scores by trait for refinement and presentation. */
+/** Group uncertain scores by trait for presentation. */
 export const fromReport = (report: Report): Readonly<Record<WorkspacePath, Uncertain>> | undefined => {
   const groups = new Map<
     WorkspacePath,
@@ -48,33 +46,4 @@ export const fromReport = (report: Report): Readonly<Record<WorkspacePath, Uncer
       }
     ]
   })
-}
-
-/** Count how a later check settled the segments that were uncertain before. */
-export const settled = (groups: Readonly<Record<WorkspacePath, Uncertain>>, checkResult: Check.CheckResult) => {
-  let resolved = 0
-  let suspicions = 0
-  let unverified = 0
-  for (const [traitPath, group] of Record.toEntries(groups)) {
-    for (const [path, segments] of Map.groupBy(group.segments, (segment) => segment.path)) {
-      const assessment = Check.assessment(checkResult.files[path]?.traits[traitPath])
-      const byLocation = PositionRange.index(assessment?.segments ?? [])
-      for (const { location } of segments) {
-        const segment = byLocation.get(PositionRange.key(location))
-        if (segment === undefined) {
-          unverified++
-          continue
-        }
-        const outcome = verdict(checkResult.context.threshold, segment)
-        if (outcome._tag === "Uncertain") {
-          continue
-        }
-        resolved++
-        if (outcome._tag === "Suspicion") {
-          suspicions++
-        }
-      }
-    }
-  }
-  return { resolved, suspicions, unverified }
 }

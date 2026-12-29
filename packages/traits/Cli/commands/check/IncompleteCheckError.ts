@@ -5,16 +5,13 @@ import { CliError } from "effect/cli"
 import { IncompleteAssessmentReason } from "../../../Assessment/index.ts"
 import * as Format from "../../../util/Format.ts"
 
-type CheckActivity = typeof CheckActivity.Type
-const CheckActivity = S.Literals(["Review", "Fix", "Refine"])
-
 /** Why a check command stopped before its results were complete. */
 export type IncompleteCheckErrorReason = typeof IncompleteCheckErrorReason.Type
 export const IncompleteCheckErrorReason = S.TaggedUnion({
   IncompleteComparisons: { count: S.Int.check(S.isGreaterThan(0)) },
   IncompleteChecks: { count: S.Int.check(S.isGreaterThan(0)) },
   DismissalExtractionFailed: { cause: AiError.AiError },
-  AgentTimeout: { cause: S.instanceOf(Cause.TimeoutError), activity: CheckActivity }
+  AgentTimeout: { cause: S.instanceOf(Cause.TimeoutError) }
 })
 
 export class IncompleteCheckError extends S.TaggedError<IncompleteCheckError, { readonly brand: unique symbol }>()(
@@ -34,16 +31,7 @@ export class IncompleteCheckError extends S.TaggedError<IncompleteCheckError, { 
           IncompleteAssessmentReason.fromAiReason,
           IncompleteAssessmentReason.render
         ),
-      AgentTimeout: (agentTimeout) => {
-        const description = (
-          {
-            Review: "reviewing suspicions",
-            Fix: "fixing source violations",
-            Refine: "refining uncertain traits"
-          } satisfies Record<CheckActivity, string>
-        )[agentTimeout.activity]
-        return `${agentTimeout.cause.message} while the agent was ${description}.`
-      }
+      AgentTimeout: (agentTimeout) => `${agentTimeout.cause.message} while the agent was reviewing suspicions.`
     })
   }
 

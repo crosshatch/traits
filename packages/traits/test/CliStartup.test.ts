@@ -134,10 +134,10 @@ describe("command startup", () => {
     })
   )
 
-  it.effect("checks traits and requested agent permissions before funding a check", () =>
+  it.effect("checks traits and the agent a review needs before funding a check", () =>
     Effect.gen(function* () {
       const { lines, result } = yield* start({
-        args: ["check", "--fix-violations"],
+        args: ["check", "--review"],
         canPrompt: true,
         files: {
           ...configured,
@@ -147,7 +147,7 @@ describe("command startup", () => {
       Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 3))
       const output = Array.join(lines, "\n")
       assert.include(output, "traits/broken.md")
-      assert.include(output, "edit access")
+      assert.include(output, "Reviewing suspicions needs an agent")
       assert.notInclude(output, "Weekly decision model allowance")
     })
   )
@@ -458,13 +458,6 @@ describe("command startup", () => {
       assert.strictEqual(result._tag, "Failure")
       assert.isFalse(Exit.hasInterrupts(result))
       assert.include(Array.join(lines, "\n"), "No decision model allowance is set for this checkout.")
-    })
-  )
-
-  it.effect("exits with 3 when check flags are invalid", () =>
-    Effect.gen(function* () {
-      const { result } = yield* start({ args: ["check", "--loop=2"], canPrompt: false })
-      Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 3))
     })
   )
 

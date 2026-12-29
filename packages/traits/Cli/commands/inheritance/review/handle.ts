@@ -1,11 +1,9 @@
 import { Array, Console, Effect, Layer, Runtime, Schema as S } from "effect"
 import { CliError, Prompt } from "effect/cli"
 
-import * as Check from "../../../../Check/index.ts"
 import * as Inheritance from "../../../../Inheritance/index.ts"
 import { EnvFile, ProjectStore } from "../../../../Local/index.ts"
 import * as Preflight from "../../../../Preflight/index.ts"
-import * as Report from "../../../../Report/index.ts"
 import { WorkspacePath } from "../../../../schema/index.ts"
 import * as TraitsConfig from "../../../../TraitsConfig/index.ts"
 import * as Format from "../../../../util/Format.ts"
@@ -14,7 +12,6 @@ import * as CliUtil from "../../../CliUtil.ts"
 import * as Display from "../../../Display.ts"
 import * as Progress from "../../../Progress.ts"
 import * as WorkspaceRelative from "../../../WorkspaceRelative.ts"
-import * as After from "../../check/After.ts"
 import { printSpend } from "../../check/printSpend.ts"
 import type { Args } from "./review.ts"
 
@@ -44,7 +41,7 @@ export class UnsettledSuspicionsError extends S.TaggedError<
 }) {
   override readonly [Runtime.errorExitCode] = 1
   override get [CliError.userMessage]() {
-    return `Suspicions remain against ${Format.pluralize(this.traits.length, "enabled trait")}: ${Array.join(this.traits, ", ")}. Settle them with traits check --fix-violations.`
+    return `Suspicions remain against ${Format.pluralize(this.traits.length, "enabled trait")}: ${Array.join(this.traits, ", ")}. Run traits check --trait on each to see them, or have your agent settle them through the Traits MCP server.`
   }
 }
 
@@ -72,18 +69,6 @@ const choose = (recommended: "enable" | "disable" | undefined) =>
       ({ title, value }) => ({ title: value === recommended ? `${title} (recommended)` : title, value })
     )
   }).pipe(Prompt.run, Effect.catchTags({ QuitError: () => Console.log("").pipe(Effect.andThen(Effect.interrupt)) }))
-
-/** Has the agent fix what the enabled trait flags, and says whether no suspicion against it is left. */
-const fix = Effect.fnUntraced(function* (candidate: Inheritance.Candidate) {
-  const select = Inheritance.selecting(candidate)
-  const before = yield* Check.check.pipe(Progress.checks, select)
-  const report = yield* Report.make(before).pipe(Effect.provide(Report.FindingIdGenerator.layer))
-  if (report === undefined) {
-    return true
-  }
-  const after = yield* After.run({ mode: "fix", before, report }).pipe(select)
-  return after.report === undefined || !Report.hasSuspicions(after.report)
-})
 
 const run = Effect.fnUntraced(
   function* (args: Args) {
@@ -163,10 +148,7 @@ const run = Effect.fnUntraced(
       if (!Array.isReadonlyArrayNonEmpty(flagged)) {
         continue
       }
-      const settled = args.fixViolations ? yield* fix(candidate).pipe(TraitsConfig.withInheritance(inheritance)) : false
-      if (!settled) {
-        unsettled.push(candidate.path)
-      }
+      unsettled.push(candidate.path)
     }
     const left = pending.length - reviewed
     yield* Display.log(
@@ -195,9 +177,6 @@ export default Effect.fn("Cli.Inheritance.Review")((args: Args) =>
     Effect.provide(
       ProjectStore.layer.pipe(Layer.provideMerge(Preflight.layerAgent), Layer.provideMerge(EnvFile.layer(args.dotenv)))
     ),
-    Effect.provideService(
-      Preflight.Needs,
-      args.fixViolations ? [{ label: "Fixing violations", permission: "edit" } as const] : []
-    )
+    Effect.provideService(Preflight.Needs, [])
   )
 )

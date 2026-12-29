@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Array, Effect, FileSystem, Layer, Match, Number, Path, pipe, Record, Schema as S, String } from "effect"
+import { Array, Effect, Layer, Match, Number, pipe, Record, Schema as S, String } from "effect"
 import { DecisionModel } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
 
@@ -12,7 +12,7 @@ import * as Database from "../Database/index.ts"
 import * as Evolution from "../Evolution/index.ts"
 import * as Report from "../Report/index.ts"
 import { Snapshot } from "../Review/index.ts"
-import { Money } from "../schema/index.ts"
+import { Money, Reason, WorkspacePath } from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import { T } from "../Tables/index.ts"
 import * as Tension from "../Tension/index.ts"
@@ -64,9 +64,7 @@ const decisionModel = (requests: Array<number>) =>
     })
   )
 
-const setup = Effect.fnUntraced(function* (
-  agent: (typeof Agent.Service)["run"] = () => Effect.die("Unexpected agent call")
-) {
+const setup = Effect.fnUntraced(function* () {
   const root = yield* TempRepo.make(files)
   const asked: Array<number> = []
   const services = yield* Layer.build(
@@ -74,7 +72,7 @@ const setup = Effect.fnUntraced(function* (
       TraitsSession.layer,
       TempRepo.layer(root),
       decisionModel(asked),
-      Layer.succeed(Agent, TestAgent.make(agent))
+      Layer.succeed(Agent, TestAgent.unexpected)
     ).pipe(Layer.provideMerge(TestDatabase.layerLockAt(root)))
   )
   yield* AllowanceStore.set(undefined, Money.Unlimited).pipe(Effect.provide(services))
@@ -245,49 +243,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
     assert.isFalse(Trait.TraitLocation.isFile("src/traits/nested/a.md"))
   })
 
-  it.effect("applies the changes the agent proposes for traits in tension, and refuses ones outside them", () =>
-    Effect.gen(function* () {
-      let reply =
-        '[{"action":{"_tag":"Replace","before":["traits/a.md","traits/b.md"],"after":[{"trait":{"name":"a","purpose":"Consistency.","subject":"Error classes","assertion":"Always end the name in Error."}}]},"reason":"Merge the duplicates."}]'
-      const prompts: Array<string> = []
-      const { root, services, detect } = yield* setup((request) => {
-        prompts.push(request.prompt)
-        return Effect.succeed(Array.join(["Reviewed the definitions.", "```json", reply, "```"], "\n"))
-      })
-      const fs = yield* FileSystem.FileSystem
-      const path = yield* Path.Path
-      const { tensions } = yield* detect
-      const changes = yield* Tension.resolve(tensions).pipe(Effect.provide(services))
-      assert.lengthOf(changes, 1)
-      assert.include(prompts[0], "traits/c.md")
-      const left = yield* fs.readDirectory(path.join(root, "traits"))
-      assert.deepEqual(Array.sort(left, String.Order), ["a.md", "c.md", "d.md"])
-
-      reply =
-        '[{"action":{"_tag":"Replace","before":["traits/d.md"],"after":[{"trait":{"name":"d","purpose":"Test."}}]},"reason":"Revise."}]'
-      const remaining = yield* detect
-      const refused = yield* Tension.resolve(remaining.tensions).pipe(Effect.provide(services), Effect.flip)
-      assert.deepInclude(refused, { _tag: "TensionResolutionError", reason: { _tag: "UnexpectedChange" } })
-      const kept = yield* fs.exists(path.join(root, "traits/d.md"))
-      assert.isTrue(kept)
-    })
-  )
-
-  it.effect("says which traits were already replaced when a later change cannot be applied", () =>
-    Effect.gen(function* () {
-      const reply =
-        '[{"action":{"_tag":"Replace","before":["traits/a.md","traits/b.md"],"after":[{"trait":{"name":"a","purpose":"Consistency.","subject":"Error classes","assertion":"Always end the name in Error."}}]},"reason":"Merge the duplicates."},{"action":{"_tag":"Replace","before":["traits/c.md"],"after":[{"trait":{"name":"d","purpose":"Consistency.","subject":"Error classes","assertion":"Never end the name in Error."}}]},"reason":"Rename."}]'
-      const { services, detect } = yield* setup(() => Effect.succeed(reply))
-      const { tensions } = yield* detect
-      const failure = yield* Tension.resolve(tensions).pipe(Effect.provide(services), Effect.flip)
-      assert.strictEqual(failure._tag, "TensionResolutionError")
-      assert(failure._tag === "TensionResolutionError" && failure.reason._tag === "ChangeFailed")
-      assert.deepEqual(failure.reason.applied, ["traits/a.md", "traits/b.md"])
-      assert.deepEqual(failure.reason.cause.reason, { _tag: "AlreadyExists", path: "traits/d.md" })
-    })
-  )
-
-  it.effect("keeps inconclusive classifications out of automatic resolution", () =>
+  it.effect("reports inconclusive classifications as uncertain instead of as tensions", () =>
     Effect.gen(function* () {
       const { services, detect } = yield* setup()
       yield* detect
@@ -301,16 +257,17 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
     })
   )
 
-  it.effect("remembers explicit dismissals, leaves deferred pairs open and rechecks changed claims", () =>
+  it.effect("remembers explicit dismissals and rechecks changed claims", () =>
     Effect.gen(function* () {
-      const reply = String.stripMargin(`
-      |Here is my review.
-      |[{"action":{"_tag":"Review","decision":"dismiss","first":"traits/b.md","second":"traits/a.md"},"reason":"Different scopes."},
-      | {"action":{"_tag":"Review","decision":"defer","first":"traits/a.md","second":"traits/c.md"},"reason":"Needs a policy decision."}]
-      `)
-      const { root, services, detect } = yield* setup(() => Effect.succeed(reply))
+      const { root, services, detect } = yield* setup()
       const initial = yield* detect
-      yield* Tension.resolve(initial.tensions).pipe(Effect.provide(services))
+      yield* Tension.dismiss([
+        {
+          first: WorkspacePath.make("traits/b.md"),
+          second: WorkspacePath.make("traits/a.md"),
+          reason: Reason.make("Different scopes.")
+        }
+      ]).pipe(Effect.provide(services))
       const reviewed = yield* detect
       assert.strictEqual(reviewed.counts.asked, 0)
       assert.deepEqual(reviewed.dismissed, [{ tension: initial.tensions[0], reason: "Different scopes." }])
@@ -326,64 +283,25 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
     })
   )
 
-  it.effect("rejects ambiguous answers and unreported pairs before making any change", () =>
-    Effect.gen(function* () {
-      const replacement =
-        '{"action":{"_tag":"Replace","before":["traits/a.md"],"after":[{"trait":{"name":"a","purpose":"Test."}}]},"reason":"Revise."}'
-      let reply = ""
-      const { services, detect } = yield* setup(() => Effect.succeed(reply))
-      const initial = yield* detect
-      for (const invalid of [
-        '[{"action":{"before":["traits/a.md"],"after":[{"trait":{"name":"a","purpose":"Test."}}]},"reason":"Missing tag."}]',
-        '[{"action":{"_tag":"Review","decision":"defer","first":"traits/a.md","second":"traits/b.md","reason":"Nested reason."}}]',
-        '[{"action":{"_tag":"Replace","before":["traits/a.md","traits/b.md"]},"reason":"Resolve."}]',
-        '[{"action":{"_tag":"Replace","before":["traits/a.md"],"after":[{"trait":{"name":"a","purpose":"Test."}}]},"reason":"Revise."},{"action":{"_tag":"Replace","before":["traits/b.md"]},"reason":"Remove."}]',
-        `[${replacement}] or []`,
-        `{"changes":[${replacement}]}`,
-        `[${replacement},{"action":{"_tag":"Review","decision":"dismiss","first":"traits/a.md","second":"traits/b.md"},"reason":"Already removed."}]`,
-        `[${replacement},{"action":{"_tag":"Review","decision":"dismiss","first":"traits/c.md","second":"traits/d.md"},"reason":"Different."}]`
-      ]) {
-        reply = invalid
-        const failure = yield* Tension.resolve(initial.tensions).pipe(Effect.provide(services), Effect.flip)
-        assert.strictEqual(failure._tag, "TensionResolutionError")
-        assert.deepEqual((yield* detect).tensions, initial.tensions)
-      }
-    })
-  )
-
-  it.effect("rejects a review prepared while a trait was changing", () =>
-    Effect.gen(function* () {
-      let directory = ""
-      const platform = yield* Effect.context<FileSystem.FileSystem | Path.Path>()
-      const { root, detect, services } = yield* setup(() =>
-        TempRepo.write({
-          root: directory,
-          file: "traits/d.md",
-          content: trait({ name: "d", subject: "Pipelines", assertion: "Start with the source." })
-        }).pipe(Effect.provide(platform), Effect.orDie, Effect.as("[]"))
-      )
-      directory = root
-      const initial = yield* detect
-      const error = yield* Tension.resolve(initial.tensions).pipe(Effect.provide(services), Effect.flip)
-      assert.deepInclude(error, { _tag: "TensionResolutionError", reason: { _tag: "TraitDefinitionsChanged" } })
-    })
-  )
-
   it.effect("never dismisses identical claims", () =>
     Effect.gen(function* () {
-      const { root, detect, services } = yield* setup(() =>
-        Effect.succeed(
-          '[{"action":{"_tag":"Review","decision":"dismiss","first":"traits/d.md","second":"traits/e.md"},"reason":"Ignore."}]'
-        )
-      )
+      const { root, detect, services } = yield* setup()
       yield* TempRepo.write({
         root,
         file: "traits/e.md",
         content: trait({ name: "e", subject: "Pipelines", assertion: "Start with pipe." })
       })
       const initial = yield* detect
-      const error = yield* Tension.resolve(initial.tensions).pipe(Effect.provide(services), Effect.flip)
-      assert.deepInclude(error, { _tag: "TensionResolutionError", reason: { _tag: "UnexpectedChange" } })
+      yield* Tension.dismiss([
+        {
+          first: WorkspacePath.make("traits/d.md"),
+          second: WorkspacePath.make("traits/e.md"),
+          reason: Reason.make("Ignore.")
+        }
+      ]).pipe(Effect.provide(services))
+      const after = yield* detect
+      assert.isEmpty(after.dismissed)
+      assert.deepEqual(after.tensions, initial.tensions)
     })
   )
 

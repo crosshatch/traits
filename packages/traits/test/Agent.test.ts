@@ -43,7 +43,7 @@ const run = Effect.fnUntraced(function* (
   agent: typeof TraitsConfig.AgentConfig.Encoded | undefined,
   progress?: boolean
 ) {
-  const invoke = Agent.Agent.use((service) => service.run({ permission: "read", prompt }))
+  const invoke = Agent.Agent.use((service) => service.run(prompt))
   return yield* Effect.gen(function* () {
     const service = yield* Agent.Agent
     const before = yield* service.wasSpawned
@@ -56,7 +56,7 @@ const run = Effect.fnUntraced(function* (
 describe("agent process", () => {
   it.effect("forwards stderr lines only for a foreground agent", () =>
     Effect.gen(function* () {
-      const read = Agent.Agent.use((service) => service.run({ permission: "read", prompt }))
+      const read = Agent.Agent.use((service) => service.run(prompt))
       const normal = yield* read.pipe(Progress.withAgentProgress, Effect.provideService(Verbose, false))
       const verbose = yield* read.pipe(Progress.withAgentProgress, Effect.provideService(Verbose, true))
       const background = yield* read.pipe(Progress.checks, Effect.provideService(Verbose, true))
@@ -67,7 +67,7 @@ describe("agent process", () => {
       assert.strictEqual(plain, "silent")
     }).pipe(
       Effect.provideService(Agent.Agent, {
-        displayName: () => "test",
+        displayName: "test",
         wasSpawned: Effect.succeed(false),
         run: () => Agent.AgentLog.pipe(Effect.map((log) => (log === undefined ? "silent" : "forwarded")))
       })
@@ -78,12 +78,8 @@ describe("agent process", () => {
     const { tracer, attributes } = TestTracer.make()
     return Effect.gen(function* () {
       const service = yield* Agent.Agent
-      yield* service.run({ permission: "read", prompt })
+      yield* service.run(prompt)
       assert.strictEqual(attributes("Agent.run")?.get("traits.agent.spawned"), true)
-      const denied = yield* Effect.flip(service.run({ permission: "edit", prompt }))
-      assert.instanceOf(denied, Agent.AgentError)
-      assert.strictEqual(denied.reason._tag, "NotConfigured")
-      assert.strictEqual(attributes("Agent.run")?.get("traits.agent.spawned"), false)
       const spawned = yield* service.wasSpawned
       assert.isTrue(spawned)
     }).pipe(
@@ -96,8 +92,7 @@ describe("agent process", () => {
     Effect.gen(function* () {
       const { result, spawned } = yield* run({
         command: process.execPath,
-        args: ["-e", "console.log(process.env.TRAITS_SESSION_ID)"],
-        read: []
+        args: ["-e", "console.log(process.env.TRAITS_SESSION_ID)"]
       })
       assert.isTrue(spawned)
       assert.strictEqual(result._tag, "Success")
@@ -114,10 +109,9 @@ describe("agent process", () => {
         command: process.execPath,
         args: [
           "-e",
-          "const fs = require('node:fs'); console.error('log'); console.log(fs.readFileSync('marker', 'utf8'), process.argv[1], fs.readFileSync(0, 'utf8'))"
-        ],
-        read: ["read"],
-        edit: ["edit"]
+          "const fs = require('node:fs'); console.error('log'); console.log(fs.readFileSync('marker', 'utf8'), process.argv[1], fs.readFileSync(0, 'utf8'))",
+          "read"
+        ]
       }).pipe(
         Effect.provideService(Console.Console, {
           ...console,
@@ -135,7 +129,7 @@ describe("agent process", () => {
   it.effect("marks a foreground agent's stderr lines and drops blank ones", () =>
     Effect.gen(function* () {
       const messages: Array<string> = []
-      const reply = yield* Agent.Agent.use((service) => service.run({ permission: "read", prompt })).pipe(
+      const reply = yield* Agent.Agent.use((service) => service.run(prompt)).pipe(
         Progress.withAgentProgress,
         Effect.provideService(Verbose, false),
         Effect.provide(
@@ -164,9 +158,9 @@ describe("agent process", () => {
         args: [
           "-e",
           "console.log(process.argv[1], process.argv[2] + require('node:fs').readFileSync(0, 'utf8'))",
-          "prefix{prompt}"
-        ],
-        read: ["{prompt}"]
+          "prefix{prompt}",
+          "{prompt}"
+        ]
       })
       assert.strictEqual(result._tag, "Success")
       if (result._tag === "Success") {
@@ -255,7 +249,6 @@ describe("agent process", () => {
         )
         assert.strictEqual(spawned, expectedReason !== "NotConfigured" && expectedReason !== "ProcessFailed")
         const agent = attributes("Agent.run")
-        assert.strictEqual(agent?.get("traits.agent.permission"), "read")
         assert.strictEqual(agent?.get("traits.agent.spawned"), spawned)
         assert.strictEqual(agent?.get("traits.agent.timeout_ms"), expectedReason === "TimeoutError" ? 100 : undefined)
         assert.deepEqual(messages, config !== undefined ? [`Agent (${config.command}) started`, "Agent finished"] : [])

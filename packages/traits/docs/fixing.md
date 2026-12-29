@@ -9,7 +9,8 @@ order: 3
 
 Every suspicion is settled one of two ways: the code is fixed, or the finding is
 dismissed as a false positive, with evidence. Your agent does both through MCP
-as it works. The CLI can have an agent do them after a check.
+as it works. The CLI never edits code: it can only have an agent review
+suspicions for false positives.
 
 A suspicion is a lead, not a verdict. The decision model writes no explanation,
 so whoever settles a finding reads the code against the trait and decides.
@@ -73,28 +74,27 @@ agent fixes it by proposing a revision of that trait for your approval.
 
 ## With the CLI
 
-By default, `traits check` stops after reporting findings. With an
-[agent configured](configuration.md#agent), it can hand them to the agent:
+`traits check` reports findings and stops. It never edits your code or your
+traits. To have an agent fix what a check finds, ask your own agent, connected
+to the [Traits MCP server](mcp.md): it calls `check`, fixes the code, dismisses
+false positives and checks again, as described [above](#through-mcp).
 
-- `traits check --review` has the agent review suspicions with read access and
-  applies the dismissals it gives. It prints the agent's summary to stderr,
-  which shows why a suspicion was kept. Custom commands must enforce read-only
-  access themselves.
-- `traits check --fix-violations` lets the agent edit the code and dismiss false
-  positives, then checks the edits with the remaining allowance. The CLI shows
-  counts before editing and lists remaining suspicions, unfinished checks and
-  uncertain findings in an outcomes table afterwards. Add `--verbose` to see the
-  initial report and full uncertain details.
+With an [agent configured](configuration.md#agent), the CLI can take one step
+further without editing anything, which suits CI:
 
-The repair agent works directly in the workspace. Review its changes even if
-validation fails: Traits does not roll back edits. `--review` cannot be combined
-with a fix flag. `--fix-uncertain`, which revises traits instead of code, is
-covered in [sharpening traits](refining.md).
+```sh
+traits check --review
+```
+
+`--review` has the agent read each suspicion against the code and the trait, and
+applies the dismissals it gives. It prints the agent's summary to stderr, which
+shows why a suspicion was kept. The presets run the agent without the means to
+edit files; a custom command must enforce that itself.
 
 The agent receives the report grouped by file. Every suspicion gets a
 `metadata.id`, numbered from 1 across the review. Only suspicions from completed
-assessments without preludes have `metadata.dismissible: true`; the agent can
-still fix the others. Review skips the agent when there is nothing eligible.
+assessments without preludes have `metadata.dismissible: true`. Review skips the
+agent when there is nothing eligible.
 
 While the agent runs, Traits shows a spinner and the elapsed time on stderr, and
 prints each line the agent writes to its stderr, marked with `│`:
@@ -111,28 +111,6 @@ appears depends on the agent: OpenCode writes its tool calls to stderr, and a
 custom command shows whatever it logs there. CI, redirected stderr and
 `--verbose` show separate start and finish lines instead of the spinner.
 Redirecting stdout saves the report without any of these messages.
-
-### Repeating fixes
-
-A fix can introduce a new violation. `--loop` repeats the selected fixes,
-without a limit, and `--loop=N` caps the total number of passes, including the
-first:
-
-```sh
-traits check --fix-violations --loop
-traits check --fix-violations --fix-uncertain --loop=3
-```
-
-Each pass runs the selected fixes in the same order, using the previous pass's
-verified results, and all passes share one allowance. The loop stops when no
-selected fix applies, the check result is unchanged, checks are incomplete, the
-allowance runs out, an error occurs or the pass limit is reached. Remaining
-suspicions still give exit code 1.
-
-The fix summary follows accepted dismissals by their original finding ID, and
-other findings by path, trait and exact source range, so a range that shifted
-can appear as one fixed finding and one new one. A finding that disappears
-during an incomplete check counts as unverified.
 
 ### How Traits reads the agent's dismissals
 
@@ -153,13 +131,10 @@ starts with another finding's ID.
 
 Extraction shares the check allowance and may batch large reports. If the
 allowance runs out or the answer is invalid, Traits saves no new dismissals and
-reports the run incomplete. A successful edit with empty stdout skips
-extraction.
+reports the run incomplete.
 
-A dismissal applies only to the file version the agent reviewed, so editing any
-part of the file discards the agent's dismissals for it, and Traits checks the
-edited file again. With `--loop`, the agent can review what remains on the next
-pass.
+A dismissal applies only to the file version the agent reviewed, so a file
+edited during the review keeps its suspicions.
 
 ## What a dismissal covers
 

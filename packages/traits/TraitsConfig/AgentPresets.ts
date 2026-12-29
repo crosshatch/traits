@@ -1,40 +1,27 @@
 import { Schema as S } from "effect"
 
-import type { CustomAgent } from "./CustomAgent.ts"
-
 /** The name of a built-in agent preset. */
 export type AgentPresetName = typeof AgentPresetName.Type
-export const AgentPresetName = S.Literals(["opencode", "claude", "codex", "grok", "copilot"])
+export const AgentPresetName = S.Literals(["opencode", "claude", "codex"])
 
+/** Each preset runs its harness without the means to edit files. Extra arguments go between the leading and trailing ones. */
 export const agentPresets = {
   opencode: {
     command: "opencode",
-    args: ["run"],
-    read: ["--agent", "plan"],
-    edit: ["--agent", "build"]
+    leading: ["run"],
+    trailing: ["--agent", "plan"]
   },
   claude: {
     command: "claude",
-    args: ["--print", "--strict-mcp-config", "--disallowedTools", "mcp__*"],
-    read: ["--tools", "Read,Glob,Grep"],
-    edit: ["--tools", "Read,Glob,Grep,Edit,Write", "--permission-mode", "acceptEdits"]
+    leading: ["--print", "--strict-mcp-config", "--disallowedTools", "mcp__*"],
+    trailing: ["--tools", "Read,Glob,Grep"]
   },
   codex: {
     command: "codex",
-    args: ["exec"],
-    read: ["--sandbox", "read-only", "-"],
-    edit: ["--sandbox", "workspace-write", "-"]
-  },
-  grok: {
-    command: "grok",
-    args: ["--single", "--deny", "mcp__*"],
-    read: ["--tools", "Read,Glob,Grep"],
-    edit: ["--tools", "Read,Glob,Grep,Edit,Write", "--permission-mode", "acceptEdits"]
-  },
-  copilot: {
-    command: "copilot",
-    args: ["--no-ask-user", "--disable-builtin-mcps"],
-    read: ["--silent", "--deny-tool=write"],
-    edit: ["--allow-tool=write"]
+    leading: ["exec"],
+    trailing: ["--sandbox", "read-only", "-"]
   }
-} as const satisfies Record<AgentPresetName, CustomAgent>
+} as const satisfies Record<
+  AgentPresetName,
+  { readonly command: string; readonly leading: ReadonlyArray<string>; readonly trailing: ReadonlyArray<string> }
+>

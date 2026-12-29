@@ -12,12 +12,6 @@ const params = {
       "Give each trait the recommended ruling without asking: disable a duplicate of a trait already checked against, enable the rest. Stops at the first trait that contradicts another."
     )
   ),
-  fixViolations: Flag.Boolean("fix-violations").pipe(
-    Flag.withDefault(false),
-    Flag.withDescription(
-      "After a trait is enabled, have the agent fix the violations it finds, dismiss false positives and verify the edits."
-    )
-  ),
   allowance,
   dotenv
 }

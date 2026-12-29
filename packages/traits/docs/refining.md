@@ -32,44 +32,13 @@ A refinement keeps the trait's purpose, scope and requirements. A clearer trait
 can turn an uncertain finding into a suspicion, which is the right outcome when
 the code does violate it. Never weaken a trait, or tailor it to pass one file.
 
-## Through MCP
+## How to change it
 
 `check` reports uncertain findings grouped by trait in `report.uncertain`, with
-each trait's wording and every uncertain segment. Your agent proposes a revision
-with a concrete example, which you approve like any other change; see
-[approving traits](adopting.md).
+each trait's wording and every uncertain segment. Your agent, connected to the
+[Traits MCP server](mcp.md), proposes a revision with a concrete example, which
+you approve like any other change; see [approving traits](adopting.md).
 
-## With the CLI
-
-```sh
-traits check --fix-uncertain
-```
-
-When a check has uncertain findings, `--fix-uncertain` runs the
-[configured agent](configuration.md#agent) with read access on the examples,
-grouped by trait. The agent may revise only the subject of a trait with
-uncertain applicability and only the assertion of one with uncertain
-conformance, each with a reason, and returns its proposals as a JSON array on
-stdout:
-
-```json
-[
-  {
-    "trait": "traits/direct-callbacks.md",
-    "subject": "Callbacks passed as arguments to calls.",
-    "reason": "Method references were read as callbacks."
-  }
-]
-```
-
-An empty array leaves everything unchanged. Traits validates each proposal,
-writes the revised traits and checks again with the remaining allowance. The
-summary counts the uncertain findings resolved, the suspicions among them and
-the unverified ones.
-
-Combine it with `--fix-violations` to fix code first, then refine traits against
-the verified results. `--loop` repeats both; see
-[repeating fixes](fixing.md#repeating-fixes).
-
-Because the CLI applies refinements without asking, review the changed traits
-before committing them, as you would the agent's code edits.
+The CLI shows the same findings, and `traits check --verbose` adds each trait's
+subject and assertion, but it never revises a trait. Ask your agent to sharpen
+the traits a check was unsure about, or edit the trait file yourself.

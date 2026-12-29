@@ -3,15 +3,12 @@
 ---
 
 `traits tensions` finds traits that duplicate, contradict or overlap one
-another, and with `--resolve` has the configured agent settle them. Every trait
-is compared with every other by the decision model. Answers are saved in
-`traits.sqlite` in the new `comparisons` table, so a later run asks only about
-traits that changed. An existing `traits.sqlite` has to gain the table. Traits
-shows the SQL needed to update the store. The resolver reports its reasons and
-remembers explicit false positives. Use `--verbose` to see saved dismissals.
-Predictions at or below 50% are reported as uncertain and excluded from
-automatic resolution. `traits prune` also deletes the saved comparisons the
-checkout cannot reuse.
+another. Every trait is compared with every other by the decision model. Answers
+are saved in `traits.sqlite` in the new `comparisons` table, so a later run asks
+only about traits that changed. An existing `traits.sqlite` has to gain the
+table. Traits shows the SQL needed to update the store. Use `--verbose` to see
+saved dismissals. Predictions at or below 50% are reported as uncertain.
+`traits prune` also deletes the saved comparisons the checkout cannot reuse.
 
 `reflect` no longer runs the configured agent to draft traits. After screening,
 it compares the feedback with every existing trait and returns the ones it may
