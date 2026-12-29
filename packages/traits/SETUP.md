@@ -27,9 +27,6 @@ When you are the one following this page:
 - Finish by telling the user to restart the MCP server, since it reads its
   command and its credentials only when it starts. Report any setup errors or
   warnings from the server’s startup instructions.
-- Tell the user too that Traits reports anonymous [telemetry](docs/telemetry.md)
-  by default, and that `npx traits telemetry disable` or `DO_NOT_TRACK=1` turns
-  it off. Leave that choice to them.
 
 ## A new project
 
