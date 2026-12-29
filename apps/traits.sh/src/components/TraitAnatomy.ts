@@ -186,5 +186,5 @@ export const TraitAnatomy = <M>(h: Html.H<M>) =>
           "Keep small errors beside the operations that produce them, unless ownership or dependencies justify separating them.",
           h.span.class("text-accent").attr("aria-hidden", "true").children("\u201D")
         ),
-      h.div.children(TraitSpecimen(h, { explained: false, only: ["subject", "assertion", "purpose", "prelude"] }))
+      h.div.children(TraitSpecimen(h, { explained: false, only: ["subject", "assertion", "purpose"] }))
     )
