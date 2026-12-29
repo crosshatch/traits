@@ -2,7 +2,7 @@ import { assert, layer } from "@effect/vitest"
 import { Array, Effect, Stream, String } from "effect"
 import { countTokens } from "gpt-tokenizer/encoding/o200k_base"
 
-import type { Input } from "../Input/index.ts"
+import type { Input } from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as Segment from "../Segmentation/Segment.ts"
 import { SegmentationPolicy } from "../Segmentation/SegmentationPolicy.ts"

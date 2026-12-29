@@ -1,6 +1,6 @@
 import { Effect, pipe } from "effect"
 
-import type { Input } from "../Input/index.ts"
+import type { Input } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
 import * as TempRepo from "./TempRepo.ts"

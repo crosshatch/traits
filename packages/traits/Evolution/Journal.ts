@@ -3,9 +3,8 @@ import { Array, DateTime, Effect, FileSystem, HashMap, Path, pipe } from "effect
 
 import * as Database from "../Database/index.ts"
 import { GitRoot } from "../Git/index.ts"
-import type * as Input from "../Input/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
-import { Digest, FilePin } from "../schema/index.ts"
+import { Digest, FilePin, type Input } from "../schema/index.ts"
 import { T } from "../Tables/index.ts"
 import * as JsonString from "../util/JsonString.ts"
 import { type AppliedEvolution, RecordedEvolution } from "./Evolution.ts"
@@ -18,7 +17,7 @@ const appendEvolution = Effect.fn("Journal.appendEvolution")(function* (current:
   const lineage = yield* Lineage.fromString(current)
   const records: Array<string> = []
   let versions = lineage.versions
-  const recordVersion = Effect.fnUntraced(function* (input: Input.Input) {
+  const recordVersion = Effect.fnUntraced(function* (input: Input) {
     const pin = yield* FilePin.fromInput(input)
     if (HashMap.has(versions, pin)) {
       return pin

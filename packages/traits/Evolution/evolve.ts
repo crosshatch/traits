@@ -2,9 +2,8 @@ import { Array, Effect, Exit, FileSystem, Option, Path, pipe, Record, Schema as 
 import { ChildProcess } from "effect/process"
 
 import { GitFiles, GitRoot } from "../Git/index.ts"
-import * as Input from "../Input/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
-import { atLeastOne, Digest, FilePin, GitCommitHash, Reason, WorkspacePath } from "../schema/index.ts"
+import { atLeastOne, Digest, FilePin, GitCommitHash, Reason, ResolvedFile, WorkspacePath } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as AtomicFile from "../util/AtomicFile.ts"
@@ -40,8 +39,8 @@ export const evolve = Effect.fn("Evolution.evolve")(
       refinement,
       expected
     }: {
-      readonly refinement?: Input.ResolvedFile<Trait.Trait>
-      readonly expected?: ReadonlyArray<Input.FilePin> | undefined
+      readonly refinement?: ResolvedFile.ResolvedFile<Trait.Trait>
+      readonly expected?: ReadonlyArray<FilePin.FilePin> | undefined
     } = {}
   ) {
     const {
@@ -89,7 +88,9 @@ export const evolve = Effect.fn("Evolution.evolve")(
         if (refinement !== undefined) {
           const current = yield* Effect.option(Trait.resolve(source))
           if (
-            !Option.exists(current, (current) => S.toEquivalence(Input.ResolvedFile(Trait.Trait))(refinement, current))
+            !Option.exists(current, (current) =>
+              S.toEquivalence(ResolvedFile.ResolvedFile(Trait.Trait))(refinement, current)
+            )
           ) {
             return yield* EvolutionError.make({
               reason: EvolutionErrorReason.cases.ChangedBeforeRefinement.make({ path: file })

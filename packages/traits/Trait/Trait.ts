@@ -2,8 +2,17 @@ import { Array, Effect, FileSystem, Path, pipe, Record, Schema as S, String } fr
 import * as VariantSchema from "effect/schema/VariantSchema"
 
 import { GitRoot } from "../Git/index.ts"
-import * as Input from "../Input/index.ts"
-import { Checks, Digest, GlobPatterns, Reason, RegexPatterns, WorkspacePath } from "../schema/index.ts"
+import {
+  Checks,
+  Digest,
+  FilePin,
+  GlobPatterns,
+  type Input,
+  Reason,
+  RegexPatterns,
+  type ResolvedFile,
+  WorkspacePath
+} from "../schema/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
 import * as WorkspaceFiles from "../WorkspaceFiles.ts"
@@ -113,12 +122,12 @@ export const pin = Effect.fn("Trait.pin")(function* ({
   const digest = yield* pipe(criteria, Digest.fromJson(TraitCriteria))
   return yield* pipe(
     { path, digest },
-    S.decodeEffect(Input.FilePin),
-    Effect.map((pin) => ({ pin, content }) satisfies Input.ResolvedFile<Trait>)
+    S.decodeEffect(FilePin.FilePin),
+    Effect.map((pin) => ({ pin, content }) satisfies ResolvedFile.ResolvedFile<Trait>)
   )
 })
 
-export const resolve = Effect.fn("Trait.resolve")(function* (input: Input.Input) {
+export const resolve = Effect.fn("Trait.resolve")(function* (input: Input) {
   const { frontmatter, body } = yield* pipe(input, Frontmatter.parse(TraitFrontmatter))
   const content = yield* pipe(body === "" ? frontmatter : { ...frontmatter, body }, S.decodeEffect(Trait))
   return yield* pin({ path: input.path, content })

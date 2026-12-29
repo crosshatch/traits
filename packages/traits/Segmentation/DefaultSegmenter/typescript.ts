@@ -1,7 +1,7 @@
 import { Array, Effect, Stream, String } from "effect"
 import type { Node } from "oxc-parser"
 
-import type { Input } from "../../Input/index.ts"
+import type { Input } from "../../schema/index.ts"
 import { SegmentationError } from "../SegmentationError.ts"
 import * as SegmentStream from "../SegmentStream/SegmentStream.ts"
 import type { SegmentStreamFactory } from "../SegmentStreamFactory.ts"

@@ -4,7 +4,7 @@ import { type Assessment, AssessmentStore, IncompleteAssessmentReason } from "..
 import { DecisionPolicy } from "../Decision/index.ts"
 import * as Input from "../Input/index.ts"
 import type { ProviderError } from "../Provider/index.ts"
-import { FilePin, PositionRange, type WorkspacePath } from "../schema/index.ts"
+import { FilePin, PositionRange, type ResolvedFile, type WorkspacePath } from "../schema/index.ts"
 import * as Segment from "../Segmentation/Segment.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
@@ -87,7 +87,7 @@ export const check = Effect.gen(function* () {
     const input = yield* Input.read(path)
     const file = yield* FilePin.fromInput(input)
     const pending: Array<{
-      readonly resolved: Input.ResolvedFile<Trait.Trait>
+      readonly resolved: ResolvedFile.ResolvedFile<Trait.Trait>
       readonly partial: Assessment | undefined
     }> = []
     const target = { model, file }

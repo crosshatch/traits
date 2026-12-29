@@ -2,8 +2,7 @@ import { Array, Effect, Record, Result, Schema as S, Stream } from "effect"
 import { Decision } from "effect/ai"
 
 import { Batches } from "../Decision/index.ts"
-import type { ResolvedFile } from "../Input/index.ts"
-import type { WorkspacePath } from "../schema/index.ts"
+import type { ResolvedFile, WorkspacePath } from "../schema/index.ts"
 import { type Trait, TraitClaim } from "../Trait/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import * as DigestPair from "../util/DigestPair.ts"
@@ -14,9 +13,9 @@ import { relationCriteria } from "./Relation.ts"
 /** How two traits relate, as the decision model answered or as their identical claims imply. */
 export interface Comparison {
   /** One trait of the pair, the earlier of the two among the traits compared. */
-  readonly first: ResolvedFile<Trait>
+  readonly first: ResolvedFile.ResolvedFile<Trait>
   /** The other trait of the pair. */
-  readonly second: ResolvedFile<Trait>
+  readonly second: ResolvedFile.ResolvedFile<Trait>
   /** The decision model's answer, or a certain duplicate when the claims are identical. */
   readonly answer: ComparisonStore.Answer
 }
@@ -38,7 +37,7 @@ export interface Comparisons {
 }
 
 export interface CompareOptions {
-  readonly traits: ReadonlyArray<ResolvedFile<Trait>>
+  readonly traits: ReadonlyArray<ResolvedFile.ResolvedFile<Trait>>
   /** Only pairs holding one of these paths are compared. */
   readonly focus?: ReadonlySet<WorkspacePath> | undefined
 }

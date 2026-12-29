@@ -24,13 +24,13 @@ import * as Check from "../Check/index.ts"
 import { Database, DatabaseError } from "../Database/index.ts"
 import { DecisionPolicy } from "../Decision/index.ts"
 import { GitRoot } from "../Git/index.ts"
-import { Input } from "../Input/index.ts"
 import * as Report from "../Report/index.ts"
 import { Dismissal } from "../Review/index.ts"
 import {
   Threshold,
   Digest,
   GlobPatterns,
+  Input,
   PositionRange,
   Reason,
   RegexPatterns,

@@ -4,20 +4,19 @@ import { Agent } from "../Agent/index.ts"
 import { type AllowanceError, AllowanceStore } from "../Allowance/index.ts"
 import { IncompleteAssessmentReason, PreludeFailureReason } from "../Assessment/index.ts"
 import type { Database, DatabaseError } from "../Database/index.ts"
-import type { Input, ResolvedFile } from "../Input/index.ts"
-import { WorkspacePath } from "../schema/index.ts"
+import { type Input, type ResolvedFile, WorkspacePath } from "../schema/index.ts"
 import type { Trait } from "../Trait/index.ts"
 import * as JsonString from "../util/JsonString.ts"
 
 /** Evidence is specific to this file and check. It never becomes part of the trait definition. */
 export interface PreparedTrait {
-  readonly resolved: ResolvedFile<Trait>
+  readonly resolved: ResolvedFile.ResolvedFile<Trait>
   readonly enrichment?: string
 }
 
 export const make = Effect.fn("PreparedTrait.make")(
   function* (
-    resolved: ResolvedFile<Trait>,
+    resolved: ResolvedFile.ResolvedFile<Trait>,
     input: Input
   ): Effect.fn.Return<
     Result.Result<PreparedTrait, IncompleteAssessmentReason.IncompleteAssessmentReason>,

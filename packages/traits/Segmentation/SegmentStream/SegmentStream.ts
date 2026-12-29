@@ -1,7 +1,6 @@
 import { Effect, Option, Result, Stream, String } from "effect"
 
-import type { Input } from "../../Input/index.ts"
-import { Offset } from "../../schema/index.ts"
+import { type Input, Offset } from "../../schema/index.ts"
 import * as Segment from "../Segment.ts"
 import { SegmentationError } from "../SegmentationError.ts"
 import { SegmentationPolicy } from "../SegmentationPolicy.ts"

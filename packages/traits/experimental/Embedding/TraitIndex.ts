@@ -1,6 +1,6 @@
 import { Array, Effect, Predicate, String } from "effect"
 
-import type { ResolvedFile } from "../../Input/index.ts"
+import type { ResolvedFile } from "../../schema/index.ts"
 import type { Trait } from "../../Trait/index.ts"
 import * as Embeddings from "./Embeddings.ts"
 import * as Vector from "./Vector.ts"
@@ -16,7 +16,7 @@ export const embeddingText = ({ name, subject, assertion, purpose }: Trait) =>
 
 /** One trait as a search finds it: by all it says and, when it has one, by its subject alone. */
 export interface TraitIndexEntry {
-  readonly trait: ResolvedFile<Trait>
+  readonly trait: ResolvedFile.ResolvedFile<Trait>
   readonly whole: Vector.Vector
   readonly subject: Vector.Vector | undefined
 }
@@ -30,7 +30,7 @@ export interface TraitIndex {
 }
 
 /** Embeds the traits not embedded before and gives the index of them all. */
-export const make = Effect.fn("TraitIndex.make")(function* (traits: ReadonlyArray<ResolvedFile<Trait>>) {
+export const make = Effect.fn("TraitIndex.make")(function* (traits: ReadonlyArray<ResolvedFile.ResolvedFile<Trait>>) {
   const subjects = Array.flatMap(traits, ({ content }, position) =>
     content.subject === undefined ? [] : [{ position, text: content.subject }]
   )

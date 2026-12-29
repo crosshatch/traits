@@ -1,7 +1,6 @@
 import { Schema as S, String } from "effect"
 
-import { Input } from "../Input/index.ts"
-import { Offset, OffsetRange, Position, type PositionRange } from "../schema/index.ts"
+import { Input, Offset, OffsetRange, Position, type PositionRange } from "../schema/index.ts"
 
 /** A nonempty part of an input file, or the whole file when no range is given. */
 export type Segment = typeof Segment.Type

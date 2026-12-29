@@ -2,9 +2,8 @@ import { and, eq, sql } from "drizzle-orm"
 import { Array, Effect } from "effect"
 
 import * as Database from "../Database/index.ts"
-import type { FilePin, ResolvedFile } from "../Input/index.ts"
 import type { ModelReference } from "../Provider/index.ts"
-import type { Threshold } from "../schema/index.ts"
+import type { FilePin, ResolvedFile, Threshold } from "../schema/index.ts"
 import { SegmentRow, T } from "../Tables/index.ts"
 import type { Trait } from "../Trait/index.ts"
 import type { Assessment } from "./Assessment.ts"
@@ -12,7 +11,7 @@ import { isDismissalValid, type SegmentAssessment } from "./SegmentAssessment.ts
 
 interface AssessmentTarget {
   readonly model: ModelReference
-  readonly file: FilePin
+  readonly file: FilePin.FilePin
 }
 
 /** A readable assessment always has at least one segment, even when incomplete. */
@@ -23,7 +22,7 @@ interface SavedAssessment {
 
 export interface TraitUpdate {
   /** The trait definition used for this assessment and the pin identifying the version of its criteria. */
-  readonly resolved: ResolvedFile<Trait>
+  readonly resolved: ResolvedFile.ResolvedFile<Trait>
   /** New results replace saved segments at the same locations. A final write may leave this empty. */
   readonly segments: ReadonlyArray<SegmentAssessment>
   /** True marks the assessment complete. False preserves any existing completion flag. */
@@ -59,7 +58,7 @@ export const lookup = Effect.fn("AssessmentStore.lookup")(function* ({
 }: {
   readonly target: AssessmentTarget
   readonly threshold: Threshold.Threshold
-  readonly traits: ReadonlyArray<ResolvedFile<Trait>>
+  readonly traits: ReadonlyArray<ResolvedFile.ResolvedFile<Trait>>
 }) {
   const digests = Array.dedupe(Array.map(traits, ({ pin }) => pin.digest))
   if (Array.isReadonlyArrayEmpty(digests)) {
@@ -79,7 +78,7 @@ export const lookup = Effect.fn("AssessmentStore.lookup")(function* ({
     })
     .pipe(Database.attempt)
   const byCriteria = new Map(Array.map(rows, (row) => [row.criteriaDigest, row] as const))
-  return ({ content, pin }: ResolvedFile<Trait>): SavedAssessment | "baselined" | undefined => {
+  return ({ content, pin }: ResolvedFile.ResolvedFile<Trait>): SavedAssessment | "baselined" | undefined => {
     const row = byCriteria.get(pin.digest)
     if (row === undefined) {
       return undefined
@@ -160,7 +159,7 @@ export const record = Effect.fn("AssessmentStore.record")(function* (
 /** Passes this version of a file for these versions of the traits' criteria without assessing it, and gives how many were not in the baseline already. Whatever the model has saved for them is kept but no longer read. */
 export const baseline = Effect.fn("AssessmentStore.baseline")(function* (
   { model, file: { path, digest } }: AssessmentTarget,
-  traits: ReadonlyArray<ResolvedFile<Trait>>
+  traits: ReadonlyArray<ResolvedFile.ResolvedFile<Trait>>
 ) {
   if (!Array.isReadonlyArrayNonEmpty(traits)) {
     return 0

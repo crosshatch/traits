@@ -1,7 +1,7 @@
 import { Array, Effect } from "effect"
 
 import * as Input from "../Input/index.ts"
-import { FilePin } from "../schema/index.ts"
+import { FilePin, type ResolvedFile } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
 import type { TraitReplacement } from "./Evolution.ts"
 import { EvolutionError, EvolutionErrorReason } from "./EvolutionError.ts"
@@ -9,9 +9,9 @@ import type { EvolveInput } from "./evolve.ts"
 
 /** A change with the traits it would write, each pinned at the path `evolve` would write it to. */
 export interface PlacedChange {
-  readonly expected: ReadonlyArray<Input.FilePin>
+  readonly expected: ReadonlyArray<FilePin.FilePin>
   readonly change: EvolveInput
-  readonly proposed: ReadonlyArray<Input.ResolvedFile<Trait.Trait>>
+  readonly proposed: ReadonlyArray<ResolvedFile.ResolvedFile<Trait.Trait>>
 }
 
 /**
