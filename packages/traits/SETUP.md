@@ -27,6 +27,9 @@ When you are the one following this page:
 - Finish by telling the user to restart the MCP server, since it reads its
   command and its credentials only when it starts. Report any setup errors or
   warnings from the server’s startup instructions.
+- Tell the user too that Traits reports anonymous [telemetry](docs/telemetry.md)
+  by default, and that `npx traits telemetry disable` or `DO_NOT_TRACK=1` turns
+  it off. Leave that choice to them.
 
 ## A new project
 
@@ -87,6 +90,11 @@ first four steps are done.
 1. Update the `traits` package to the latest release. It needs Node.js 26 or
    later.
 
+   If the project patches the installed version, such as through
+   `patchedDependencies` in pnpm, the patch does not carry over, and pnpm stops
+   the install while it is still registered. Show the user what it changes, and
+   remove the patch and its registration once they agree.
+
 2. Change the command that starts the server. Wherever a harness's configuration
    runs `traits` without a subcommand, such as `npx -y traits`, make it
    `traits mcp`, as shown for each harness below. The server does not start
@@ -107,6 +115,10 @@ first four steps are done.
    decision model was built from any other, ask the user which model to use
    instead. The credentials are read from the variables in the table of
    [A new project](#a-new-project), from the same `.env` file as before.
+
+   Then offer to remove `traits.ts`, and any dependency that only it imported,
+   such as an `@effect/ai-*` provider package. The package no longer exports
+   anything to import, so type checking fails for as long as the file is there.
 
 4. Rewrite the frontmatter of every trait. The files can stay where they are, in
    `.agents/traits`.
@@ -136,11 +148,12 @@ first four steps are done.
 
 5. Offer to remove what is left over, and remove it once the user agrees:
 
-   - `traits.ts`, and any dependency that only it imported, such as an
-     `@effect/ai-*` provider package.
+   - `traits.ts`, if it is still there.
    - A retired `traits.state` file or `state.lock` assessment snapshot.
    - `.agents/traits/traits.sqlite`, any `traits.sqlite-*` file beside it, and
      the lines of `.agents/traits/.gitignore` that name them.
+   - The `.agents/traits/.mcp-lock` directory, once no earlier release of the
+     server is running.
    - A copy of the `traits` skill, such as `.agents/skills/traits` or
      `.claude/skills/traits`. It tells an agent to call `derive_trait` and
      `check_traits`, which no longer exist.
