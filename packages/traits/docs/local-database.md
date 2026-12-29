@@ -9,8 +9,8 @@ order: 3
 
 Every part of Traits works from one file: `traits.sqlite`, a SQLite database at
 the root of the main working tree. The CLI, the MCP server in each agent
-session, the agents Traits starts for preludes, reviews and fixes, and every
-linked worktree of the repository open that same file. It has three roles.
+session, the agents Traits starts for preludes and reviews, and every linked
+worktree of the repository open that same file. It has three roles.
 
 - **The decision store.** Every answer the decision model gives is saved here,
   along with dismissals, the baseline and the comparisons between traits. A

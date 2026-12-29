@@ -20,6 +20,10 @@ Clients decide when to call tools, so how fully this happens depends on the
 agent following those instructions. [The MCP tools](mcp-tools.md) lists every
 tool and its input.
 
+The server is the only way Traits has code or traits changed. Your agent makes
+each change, and each change to a trait needs your approval. The CLI reports and
+records rulings; see [who does what](introduction.md#who-does-what).
+
 ## Which tools are listed
 
 The server lists every tool while Traits is on, and tells the client when the
@@ -31,8 +35,8 @@ list changes.
   in parent sessions only.
 
 A **child session** is one opened by an agent that Traits started itself, for a
-prelude, a review or a fix. Traits marks them with `TRAITS_SESSION_ID`, and they
-cannot reflect, propose or evolve.
+prelude or a review. Traits marks them with `TRAITS_SESSION_ID`, and they cannot
+reflect, propose or evolve.
 
 The server rechecks the list after every call. A limit changed from another
 worktree is picked up on this session's next call.

@@ -25,7 +25,7 @@ validation and completion in your editor.
 | ----------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `$schema`         | none           | The JSON Schema editors validate the file against, such as `./node_modules/traits/traits.schema.json`.                                                                      |
 | `models.decision` | required       | The model that matches subjects and assesses assertions, written as `provider/model`.                                                                                       |
-| `agent`           | none           | The agent preset or custom command for preludes, confirmation, trait drafting and fixes.                                                                                    |
+| `agent`           | none           | The agent preset or custom command for preludes and `traits check --review`. It never edits files.                                                                          |
 | `elicitation`     | `"auto"`       | How explicit answers are collected. `auto` uses MCP forms when supported; `client` always asks through the agent.                                                           |
 | `threshold`       | `[0.45, 0.55]` | The cutoffs for applicability and conformance. Scores from the lower cutoff up to but excluding the upper are uncertain. Equal cutoffs disable this.                        |
 | `concurrency`     | `8`            | How many files are checked at once.                                                                                                                                         |

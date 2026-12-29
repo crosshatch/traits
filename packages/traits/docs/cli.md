@@ -13,6 +13,11 @@ Settings that commands save, such as the allowance, live in the main working
 tree's `traits.sqlite`, so every worktree of the repository shares them.
 `traits --version` prints the installed version.
 
+No command edits code or trait files. The CLI checks, reports and records
+rulings. Fixing findings, sharpening traits and resolving tensions is the work
+of your own agent, connected to the [Traits MCP server](mcp.md); see
+[who does what](introduction.md#who-does-what).
+
 ## traits check
 
 Checks the integrity of all the traits, then checks files against traits, asking

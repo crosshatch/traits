@@ -45,6 +45,17 @@ Codex or Cursor, and as a CLI. Together they make a loop:
    wording is usually the problem, and the agent can sharpen it. See
    [Sharpening traits](refining.md).
 
+## Who does what
+
+Everything that changes your code or your traits is done by your own agent,
+through the MCP server: it fixes findings, proposes and revises traits with your
+approval, and resolves tensions.
+
+The CLI checks and reports. It records rulings, such as dismissals from
+`traits check --review` and which shared traits are enabled, but it never
+changes code or trait files. The agents Traits starts itself, for
+[preludes](preludes.md) and `--review`, only read.
+
 ## One database behind every integration
 
 Traits reaches you in several ways: the MCP server in each agent session, the
