@@ -9,7 +9,9 @@ export const FileRead = S.TaggedUnion({
   /** The file was read, so its outcomes are tied to the digest of the version checked. */
   Read: { digest: Digest.Digest },
   /** Every path filter ruled the file out before it was read. */
-  Unread: {}
+  Unread: {},
+  /** The file holds more bytes than the limit and the oversized setting does not cover it, so it was not read. */
+  Oversized: { bytes: S.Int.check(S.isGreaterThan(0)), limit: S.Int.check(S.isGreaterThan(0)) }
 })
 
 /** One file's outcome for each trait selected for it. */

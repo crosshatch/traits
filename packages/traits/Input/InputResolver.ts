@@ -30,6 +30,18 @@ export const select = Effect.gen(function* () {
   return yield* WorkspaceFiles.select((file) => included(file) && !excluded(file))
 }).pipe(Effect.withSpan("Input.select"))
 
+/** How many bytes one of the files to check holds on disk. */
+export const size = Effect.fn("Input.size")(
+  function* (file: WorkspacePath) {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const { root } = yield* GitRoot
+    const { size } = yield* fs.stat(path.join(root, file))
+    return Number(size)
+  },
+  (effect, file) => Effect.mapError(effect, (cause) => InputResolutionError.make({ path: file, cause }))
+)
+
 /** One of the files to check, with what it holds on disk. */
 export const read = Effect.fn("Input.read")(
   function* (file: WorkspacePath) {

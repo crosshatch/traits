@@ -24,6 +24,7 @@ import * as Check from "../Check/index.ts"
 import { Database, DatabaseError } from "../Database/index.ts"
 import { DecisionPolicy } from "../Decision/index.ts"
 import { GitRoot } from "../Git/index.ts"
+import { InputPolicy } from "../Input/index.ts"
 import * as Report from "../Report/index.ts"
 import { Dismissal } from "../Review/index.ts"
 import {
@@ -963,6 +964,68 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       }
       assert.deepEqual<unknown>(files["a.ts"]?.traits, unassessed)
       assert.deepEqual<unknown>(files["docs/.hidden.md"]?.traits, unassessed)
+    })
+  )
+
+  it.effect("leaves an oversized file unread unless the oversized setting covers it", () =>
+    Effect.gen(function* () {
+      const open = yield* pipe(
+        {
+          name: "open",
+          purpose: "Example",
+          assertion: "Check this."
+        },
+        S.decodeEffect(Trait.Trait),
+        Effect.flatMap(TestTrait.resolve)
+      )
+      const inputs = yield* pipe(
+        [
+          { path: "small.ts", content: "tiny" },
+          { path: "large.lock", content: String.repeat("x", 65) },
+          { path: "allowed/large.md", content: String.repeat("x", 65) }
+        ],
+        S.decodeEffect(S.Array(Input))
+      )
+      const config = yield* pipe(
+        {
+          models: { decision: "openrouter/example" },
+          include: Array.map(inputs, (input) => input.path),
+          oversized: ["allowed/"]
+        },
+        S.decodeEffect(TraitsConfig.TraitsConfig)
+      )
+      const root = yield* TempRepo.make({})
+      yield* TestTrait.write({ root, traits: [open.content], inputs })
+      const unavailable = AiError.make({ module: "Test", method: "decide", reason: AiError.UnknownError.make({}) })
+      const result = yield* Check.check.pipe(
+        Effect.provideService(Check.CheckSelection, {
+          files: [GlobPatterns.GlobPattern.make("large.lock"), GlobPatterns.GlobPattern.make("allowed/large.md")]
+        }),
+        Effect.provideService(InputPolicy, { maxBytes: 64 }),
+        Effect.provideService(Agent, TestAgent.unexpected),
+        Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
+        Effect.provide([
+          TempAllowance.layer(Money.Usd.make(10)),
+          DefaultSegmenter.layer,
+          Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({ decide: () => unavailable }))
+        ]),
+        Effect.provideService(GitRoot, { root, main: undefined }),
+        Effect.provide(TestDatabase.layerTemporary)
+      )
+      assert.deepEqual<unknown>(result.files["large.lock"], {
+        read: Check.FileRead.cases.Oversized.make({ bytes: 65, limit: 64 }),
+        traits: { "traits/open.md": Check.TraitResult.cases.Excluded.make({ by: "size" }) }
+      })
+      assert.strictEqual(result.files["allowed/large.md"]?.read._tag, "Read")
+      assert.strictEqual(
+        Check.oversizedNotice(result),
+        "Not checked for size: large.lock (1 KiB, over 1 KiB). In traits.json, add each to oversized to check it whatever its size, or to exclude to leave it out."
+      )
+      const report = yield* Report.make(result).pipe(Effect.provide(Report.FindingIdGenerator.layer))
+      assert.deepEqual<unknown>(
+        Array.map(report?.incomplete ?? [], (entry) => entry.path),
+        ["allowed/large.md"]
+      )
     })
   )
 

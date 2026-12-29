@@ -10,6 +10,7 @@ import {
   CheckSelection,
   hasUnfunded,
   IncompleteComparisons,
+  oversizedNotice,
   UnmatchedTraitSelectionError
 } from "../Check/index.ts"
 import { Database, DatabaseError, DatabaseProvider } from "../Database/index.ts"
@@ -55,6 +56,10 @@ export const CheckReply = S.Struct({
 export const narrowedNotice =
   "This check was narrowed and says nothing about the other files and traits. Finish with a check that gives neither files nor traits."
 
+/** What follows the files left unchecked for their size, so that the user decides what becomes of each. */
+export const oversizedInstruction =
+  "Ask the user which to do for each and edit traits.json only as they answer. Naming a file in files does not check it."
+
 /** The services the tool needs from the server, besides the client that calls it. */
 export const dependencies = [
   Database,
@@ -76,6 +81,7 @@ export const Check = Tool.make("check", {
   | Checks files against traits, the project's conventions. Results are cached per file except for traits with preludes, which gather fresh evidence on each check. Set verbose to true for all assessed segments and trait guidance. Use inspect to query the latest successful check without rerunning it. The first check that needs a prelude or a model request asks the user for a weekly USD allowance shared across worktrees. When more work needs funding, the user is asked to top it off. If they decline either prompt, unfunded checks are incomplete and paid tools are hidden across worktrees until explicitly resumed. Tell the user they can ask to resume Traits. If prompt is returned, follow its instructions and submit the explicit answer via setAllowance.
   | Give files or traits to narrow one check to some of the files and some of the traits the project selects: workspace-relative paths or globs, where a directory stands for everything under it. Use them to iterate on one trait or one area. Unchanged files cost nothing to recheck, so narrowing saves little otherwise, and a narrowed check says nothing about the rest: finish with a check that gives neither. A traits pattern that matches no trait file fails.
   | Returns { report }, with report omitted by default when there are no suspicions, incomplete checks, contradictions or uncertain matches. In verbose mode each entry in report.findings includes scores and a verdict whose _tag identifies the outcome. Dismissed findings already pass. It lists each file's suspicions and incomplete checks, plus guidance for each trait they violate.
+  | A file over 256 KiB is not checked unless oversized in traits.json covers it, even when files names it. warning lists each one skipped. Ask the user whether to add it to oversized, which checks all of it, or to exclude, and never decide for them.
   | report.incompleteComparisons counts unanswered trait pairs. Report this as an incomplete check even if files is empty.
   | report.contradictions lists pairs of traits that contradict each other, so no file can satisfy both. Those traits are not checked until the contradiction is resolved, and guidance includes both traits of each pair. Do not edit source for them. Resolve each contradiction first: propose revising, merging or narrowing the traits with proposeTraits, or keep both if the user says they do not conflict. Then check again.
   | Trait references and keys in guidance and uncertain are workspace-relative trait file paths. report.uncertain groups uncertain scores by trait. Each group lists every uncertain segment in the order checked in its segments array. Check the source against the subject for reason "applicability" or the assertion for "conformance". If the wording is ambiguous, propose a trait revision with concrete examples. Never fix source or dismiss based on these matches alone.
@@ -161,8 +167,10 @@ export const layer = toolkit.toLayer(
           const narrowed = files === undefined && traits === undefined ? undefined : selection
           const full = yield* findings.publish(checkResult, narrowed)
           const { warning: spending } = yield* AllowanceStore.status
+          const skipped = oversizedNotice(checkResult)
           const notices = [
             ...(spending === undefined ? [] : [spending]),
+            ...(skipped === undefined ? [] : [`${skipped} ${oversizedInstruction}`]),
             ...obsolete,
             ...(narrowed === undefined ? [] : [narrowedNotice])
           ]

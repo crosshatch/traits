@@ -53,6 +53,13 @@ export const TraitsConfig = S.Struct({
         "Project-relative globs for files and directories that are never checked. These win over include. They say nothing about which traits apply."
     })
     .pipe(S.withDecodingDefaultKey(Effect.succeed([]))),
+  /** Project-relative globs for files that are checked even when they hold more than 256 KiB, the size past which a file is otherwise left unchecked and reported. Add a file only when checking all of it is worth the cost. Use exclude for those that are not, such as lockfiles and generated files. */
+  oversized: S.Array(GlobPatterns.GlobPattern)
+    .annotateKey({
+      description:
+        "Project-relative globs for files that are checked even when they hold more than 256 KiB, the size past which a file is otherwise left unchecked and reported. Add a file only when checking all of it is worth the cost. Use exclude for those that are not, such as lockfiles and generated files."
+    })
+    .pipe(S.withDecodingDefaultKey(Effect.succeed([]))),
   /** Project-relative globs for trait files and directories of them that are not applied, such as project.traits/experimental or std.traits/some-trait.md. These win over inheritance. A disabled trait file is still checked as a file unless exclude covers it. */
   disable: S.Array(GlobPatterns.GlobPattern)
     .annotateKey({

@@ -46,6 +46,26 @@ decides, excerpt by excerpt, whether the trait applies within a matching file.
 files that apply, followed by those `disable` turns off. Neither needs
 credentials or a database.
 
+### Oversized files
+
+A file that holds more than 256 KiB is not checked, so that a lockfile or a
+generated artifact nobody meant to check cannot spend the allowance. The file is
+not read, and each check names it in a warning until `traits.json` settles it
+one way or the other:
+
+- add it to `oversized` to check all of it, whatever its size
+- add it to `exclude` to leave it out
+
+```json
+{
+  "oversized": ["docs/reference.md"],
+  "exclude": ["pnpm-lock.yaml"]
+}
+```
+
+Naming an oversized file in a narrowed check does not check it. Only `oversized`
+does. The warning does not fail the check.
+
 ## Where trait files live
 
 Traits finds trait files as Markdown directly inside a directory whose name ends

@@ -230,6 +230,20 @@
         "description": "A glob pattern for /-separated paths relative to some directory, such as **/*.{ts,tsx}: * matches within one name, ? one character, [abc] one of a set, ** any number of whole directories, and {a,b} either alternative. A pattern ending in / matches everything under that directory. Names starting with . are matched like any other, and malformed syntax matches literally."
       }
     },
+    "oversized": {
+      "type": "array",
+      "allOf": [
+        {
+          "description": "Project-relative globs for files that are checked even when they hold more than 256 KiB, the size past which a file is otherwise left unchecked and reported. Add a file only when checking all of it is worth the cost. Use exclude for those that are not, such as lockfiles and generated files."
+        }
+      ],
+      "items": {
+        "type": "string",
+        "pattern": "\\S",
+        "maxLength": 500,
+        "description": "A glob pattern for /-separated paths relative to some directory, such as **/*.{ts,tsx}: * matches within one name, ? one character, [abc] one of a set, ** any number of whole directories, and {a,b} either alternative. A pattern ending in / matches everything under that directory. Names starting with . are matched like any other, and malformed syntax matches literally."
+      }
+    },
     "disable": {
       "type": "array",
       "allOf": [

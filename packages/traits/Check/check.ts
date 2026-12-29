@@ -4,7 +4,7 @@ import { type Assessment, AssessmentStore, IncompleteAssessmentReason } from "..
 import { DecisionPolicy } from "../Decision/index.ts"
 import * as Input from "../Input/index.ts"
 import type { ProviderError } from "../Provider/index.ts"
-import { FilePin, PositionRange, type ResolvedFile, type WorkspacePath } from "../schema/index.ts"
+import { FilePin, GlobPatterns, PositionRange, type ResolvedFile, type WorkspacePath } from "../schema/index.ts"
 import * as Segment from "../Segmentation/Segment.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
@@ -38,7 +38,9 @@ interface PendingResults {
 }
 
 export const check = Effect.gen(function* () {
-  const { models, threshold, concurrency } = yield* CurrentTraitsConfig
+  const { models, threshold, concurrency, oversized } = yield* CurrentTraitsConfig
+  const { maxBytes } = yield* Input.InputPolicy
+  const allowed = GlobPatterns.covering(oversized)
   const segmenter = yield* Segmenter
   const { maxPackSegments, maxPackTokens } = yield* DecisionPolicy
   const counter = yield* TokenCounter
@@ -75,6 +77,7 @@ export const check = Effect.gen(function* () {
   const excludedByPath = TraitResult.TraitResult.cases.Excluded.make({ by: "path" })
   const excludedByContent = TraitResult.TraitResult.cases.Excluded.make({ by: "content" })
   const excludedByBaseline = TraitResult.TraitResult.cases.Excluded.make({ by: "baseline" })
+  const excludedBySize = TraitResult.TraitResult.cases.Excluded.make({ by: "size" })
   const unreadTraits = Record.fromIterableWith(assessable, (trait) => [trait.resolved.pin.path, excludedByPath])
   // Count file/trait pairs, including pairs completed entirely from cache.
   let cachedAssessments = 0
@@ -98,6 +101,21 @@ export const check = Effect.gen(function* () {
           path,
           FileResult.make({ read: FileRead.cases.Unread.make({}), traits: unreadTraits })
         ] as const)
+      }
+    }
+    if (!allowed(path)) {
+      const bytes = yield* Input.size(path)
+      if (bytes > maxBytes) {
+        for (const { resolved } of matched) {
+          traitResults[resolved.pin.path] = excludedBySize
+        }
+        return {
+          count: 0,
+          run: Effect.succeed([
+            path,
+            FileResult.make({ read: FileRead.cases.Oversized.make({ bytes, limit: maxBytes }), traits: traitResults })
+          ] as const)
+        }
       }
     }
     const input = yield* Input.read(path)

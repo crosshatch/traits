@@ -101,6 +101,10 @@ const run = Effect.fnUntraced(
     let report: Report.Report
     do {
       before = yield* Check.check.pipe(Progress.checks)
+      const skipped = Check.oversizedNotice(before)
+      if (skipped !== undefined) {
+        yield* Display.warning(skipped, true)
+      }
       const initial = yield* Report.make(before).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       const { suspicions } = Report.counts(initial)
       yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsSuspicionsBefore, suspicions)

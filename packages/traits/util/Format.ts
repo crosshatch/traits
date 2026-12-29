@@ -5,6 +5,9 @@ export const count = (n: number) => n.toLocaleString("en-US")
 
 export const pluralize = (n: number, noun: string) => `${count(n)} ${noun}${n === 1 ? "" : "s"}`
 
+/** Formats a size in whole kibibytes, rounded up. */
+export const kibibytes = (bytes: number) => `${count(Math.ceil(bytes / 1024))} KiB`
+
 /** Formats whole seconds as 59s, 1m 01s or 1h 02m 03s. */
 export const elapsed = (seconds: number) => {
   if (seconds < 60) {

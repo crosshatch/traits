@@ -5,6 +5,7 @@ import { ModelReferenceFromString } from "../../Provider/index.ts"
 import { PositionRange, Threshold, WorkspacePath } from "../../schema/index.ts"
 import { Tension } from "../../Tension/Tension.ts"
 import { TraitFiles } from "../../Trait/index.ts"
+import * as Format from "../../util/Format.ts"
 import { FileResult } from "./FileResult.ts"
 import { assessment, isDismissible } from "./TraitResult.ts"
 
@@ -60,6 +61,18 @@ export const hasUnfunded = (checkResult: CheckResult) =>
   Record.some(checkResult.files, (file) =>
     Record.some(file.traits, (result) => result._tag === "Incomplete" && result.reason._tag === "AllowanceExhausted")
   )
+
+/** Names the files left unread for their size and says how to settle each, or undefined when there are none. */
+export const oversizedNotice = (checkResult: CheckResult) => {
+  const lines = Array.flatMap(Record.toEntries(checkResult.files), ([path, file]) =>
+    file.read._tag === "Oversized"
+      ? [`${path} (${Format.kibibytes(file.read.bytes)}, over ${Format.kibibytes(file.read.limit)})`]
+      : []
+  )
+  return Array.isArrayNonEmpty(lines)
+    ? `Not checked for size: ${Array.join(lines, ", ")}. In traits.json, add each to oversized to check it whatever its size, or to exclude to leave it out.`
+    : undefined
+}
 
 /** Only completed assessments with stable evidence can be dismissed. */
 export const dismissible = (checkResult: CheckResult) => {
