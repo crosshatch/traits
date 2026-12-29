@@ -24,6 +24,7 @@ export type EffectModule =
   | "Config"
   | "Console"
   | "Context"
+  | "Data"
   | "Effect"
   | "HttpClient"
   | "HttpServerResponse"
@@ -40,6 +41,7 @@ const effectModules: ReadonlySet<string> = new Set<EffectModule>([
   "Config",
   "Console",
   "Context",
+  "Data",
   "Effect",
   "HttpClient",
   "HttpServerResponse",

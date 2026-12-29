@@ -3,7 +3,7 @@ import { Plugin, Tool } from "@opencode/plugin/effect"
 import type { ToolHooks } from "@opencode/plugin/effect/tool"
 import { FileDiff } from "@opencode/schema/file-diff"
 import { AbsolutePath } from "@opencode/schema/schema"
-import { Array, type Data, Effect, FileSystem, Match, Option, Path, pipe, Predicate, Result, Schema as S } from "effect"
+import { Array, Data, Effect, FileSystem, Match, Option, Path, pipe, Predicate, Result, Schema as S } from "effect"
 
 /** What a guard has to say about a call it lets through. */
 export interface TraitsReport {
@@ -48,6 +48,7 @@ export type CheckParams = Data.TaggedEnum<{
     readonly artifact: Artifact
   }
 }>
+export const CheckParams = Data.taggedEnum<CheckParams>()
 
 /** Checks a tool call before it runs, or a file a tool wrote; context it returns is appended to the call's result. */
 export type Check = (params: CheckParams) => Effect.Effect<void | TraitsReport, TraitSuspicionError>
@@ -140,7 +141,7 @@ export const make = (check: Check) =>
       yield* ctx.tool.hook(
         "execute.before",
         Effect.fn("TraitsPlugin.beforeTool")(function* (event) {
-          const verdict = yield* check({ _tag: "Tool", event }).pipe(
+          const verdict = yield* check(CheckParams.Tool({ event })).pipe(
             Effect.catchReason(
               "TraitSuspicionError",
               "ToolCall",
@@ -182,7 +183,7 @@ export const make = (check: Check) =>
           const relative = path.relative(directory, file)
           const shown = relative === "" ? file : relative
           return fs.readFileString(file).pipe(
-            Effect.flatMap((content) => check({ _tag: "Artifact", artifact: { path: file, content } })),
+            Effect.flatMap((content) => check(CheckParams.Artifact({ artifact: { path: file, content } }))),
             Effect.map((report) => Result.succeed(report?.context ?? [])),
             Effect.catchReason(
               "TraitSuspicionError",

@@ -1,4 +1,4 @@
-import { Array, Config, Effect, Record, Schema as S, pipe } from "effect"
+import { Array, Config, Effect, Record, Redacted, Schema as S, pipe } from "effect"
 
 import type { ModelProvider } from "./ModelProvider.ts"
 
@@ -21,21 +21,24 @@ export const variables = {
   cloudflare: { accountId: "CLOUDFLARE_ACCOUNT_ID", apiKey: "CLOUDFLARE_API_TOKEN" }
 } satisfies Record<ModelProvider, Record<string, string>>
 
-/** The values of the environment variables named, failing with the ones that are unset or empty. */
-export const read: <K extends string>(names: Record<K, string>) => Effect.Effect<Record<K, string>, CredentialsError> =
-  Effect.fnUntraced(function* (names: Record<string, string>) {
-    const found = yield* Effect.all(
-      Record.map(names, (name) => Config.NonEmptyString(name)),
-      { concurrency: "unbounded", mode: "result" }
-    )
-    const missing = pipe(
-      found,
-      Record.getFailures,
-      Record.keys,
-      Array.map((key) => names[key]!)
-    )
-    if (Array.isReadonlyArrayNonEmpty(missing)) {
-      return yield* CredentialsError.make({ variables: missing })
-    }
-    return Record.getSuccesses(found)
-  })
+/** The values of the environment variables named, each redacted, failing with the ones that are unset or empty. */
+export const read: <K extends string>(
+  names: Record<K, string>
+) => Effect.Effect<Record<K, Redacted.Redacted>, CredentialsError> = Effect.fnUntraced(function* (
+  names: Record<string, string>
+) {
+  const found = yield* Effect.all(
+    Record.map(names, (name) => Config.NonEmptyString(name).pipe(Config.map(Redacted.make))),
+    { concurrency: "unbounded", mode: "result" }
+  )
+  const missing = pipe(
+    found,
+    Record.getFailures,
+    Record.keys,
+    Array.map((key) => names[key]!)
+  )
+  if (Array.isReadonlyArrayNonEmpty(missing)) {
+    return yield* CredentialsError.make({ variables: missing })
+  }
+  return Record.getSuccesses(found)
+})

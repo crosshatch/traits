@@ -94,6 +94,7 @@ import { requireReadonlyTypeMembers } from "./require_readonly_type_members.ts"
 import { requireSameNamedTableType } from "./require_same_named_table_type.ts"
 import { requireSchemaTypeDocs } from "./require_schema_type_docs.ts"
 import { requireServiceMemberDocs } from "./require_service_member_docs.ts"
+import { requireTaggedEnumFactory } from "./require_tagged_enum_factory.ts"
 import { restrictDisableComments } from "./restrict_disable_comments.ts"
 import { schemaAsS } from "./schema_as_s.ts"
 import { stripMarginMultilineText } from "./strip_margin_multiline_text.ts"
@@ -195,6 +196,7 @@ export default definePlugin({
     "require-readonly-type-members": requireReadonlyTypeMembers,
     "require-schema-type-docs": requireSchemaTypeDocs,
     "require-service-member-docs": requireServiceMemberDocs,
+    "require-tagged-enum-factory": requireTaggedEnumFactory,
     "restrict-disable-comments": restrictDisableComments,
     "schema-as-s": schemaAsS,
     "strip-margin-multiline-text": stripMarginMultilineText
