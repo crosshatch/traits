@@ -1,6 +1,6 @@
 import { Schema as S } from "effect"
 
-import { WorkspaceDirectory, WorkspacePath } from "../schema/index.ts"
+import { WorkspacePath } from "../schema/index.ts"
 import * as CauseUtil from "../util/CauseUtil.ts"
 
 /** Why a change to trait files was rejected or could not be applied. */
@@ -15,9 +15,9 @@ export const EvolutionErrorReason = S.TaggedUnion({
   ChangedBeforeRefinement: { path: WorkspacePath },
   AmbiguousReplacement: { name: S.String },
   MissingDirectory: { name: S.String },
-  InvalidDirectory: { directory: WorkspaceDirectory },
-  MissingParent: { directory: WorkspaceDirectory },
-  IrregularDirectory: { directory: WorkspaceDirectory },
+  InvalidDirectory: { directory: WorkspacePath },
+  MissingParent: { directory: WorkspacePath },
+  IrregularDirectory: { directory: WorkspacePath },
   DuplicateReplacement: { path: WorkspacePath },
   AlreadyExists: { path: WorkspacePath },
   ChangedWhileEditing: { path: WorkspacePath },

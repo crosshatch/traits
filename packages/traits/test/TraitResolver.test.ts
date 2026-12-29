@@ -11,7 +11,7 @@ const collect = (root: string) => Trait.traits.pipe(Effect.provide(TempRepo.laye
 const trait = (name: string, body = "") => `---\nname: ${name}\npurpose: Example\n---\n${body}`
 
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Trait.traits", (it) => {
-  it.effect("decodes the files of traits directories and *.trait.md files, wherever they are", () =>
+  it.effect("decodes the files of traits directories, wherever they are", () =>
     Effect.gen(function* () {
       const root = yield* TempRepo.make({
         ".gitignore": "node_modules/\n",
@@ -28,10 +28,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Trait.tr
       const resolved = yield* collect(root)
       assert.deepEqual(
         Array.map(resolved, ({ content }) => content.name),
-        Array.map(["b", "d", "c", "a"], (name) => Trait.TraitName.make(name))
+        Array.map(["b", "c", "a"], (name) => Trait.TraitName.make(name))
       )
       const b = resolved.at(0)
-      const a = resolved.at(3)
+      const a = resolved.at(2)
       assert.strictEqual(a?.content.body, "Body text.")
       assert.strictEqual(a?.pin.path, "traits/a.md")
       const reformatted = yield* Trait.resolve({ path: "traits/a.md", content: trait("a", "Body text.") })

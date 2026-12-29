@@ -103,7 +103,6 @@ export const evolve = Effect.fn("Evolution.evolve")(
     )
     const first = originals[0]?.source.path
     const retained = Map.groupBy(originals, ({ name }) => name)
-    const existingDirectories = Trait.TraitLocation.directoriesWithTraits(traitFiles)
     const destinations = new Set<WorkspacePath>()
     const replacements = yield* Effect.forEach(
       after,
@@ -121,10 +120,8 @@ export const evolve = Effect.fn("Evolution.evolve")(
             return yield* EvolutionError.make({ reason: EvolutionErrorReason.cases.MissingDirectory.make({ name }) })
           }
           file = existing?.path ?? Trait.TraitLocation.sibling({ of: first, name })
-        } else if (directory === ".") {
-          file = Trait.TraitLocation.file({ directory, name })
         } else {
-          if (!Trait.TraitLocation.accepts({ directory, existingDirectories })) {
+          if (GitFiles.isInternal(directory)) {
             return yield* EvolutionError.make({
               reason: EvolutionErrorReason.cases.InvalidDirectory.make({ directory })
             })

@@ -73,8 +73,7 @@ content: '\bEffect\.gen\b'
 
 ## Where trait files are found
 
-Markdown directly inside a directory whose name ends in `traits`, and files
-named `*.trait.md` anywhere, among the files Git tracks or would track, plus any
-that `inheritance` in `traits.json` enables and minus any that `disable` turns
-off. See
+Markdown directly inside a directory whose name ends in `traits`, among the
+files Git tracks or would track, plus any that `inheritance` in `traits.json`
+enables and minus any that `disable` turns off. See
 [filters and placement](filters-and-placement.md#where-trait-files-live).

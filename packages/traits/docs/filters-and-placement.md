@@ -48,12 +48,9 @@ credentials or a database.
 
 ## Where trait files live
 
-Traits finds trait files in two places:
-
-- Markdown directly inside a directory whose name ends in `traits`, such as
-  `traits/`, `std.traits/` or `packages/core/api.traits/`. A directory like this
-  is a **collection**.
-- Files named `*.trait.md` anywhere.
+Traits finds trait files as Markdown directly inside a directory whose name ends
+in `traits`, such as `traits/`, `std.traits/` or `packages/core/api.traits/`. A
+directory like this is a **collection**.
 
 Discovery looks among the files Git tracks or would track, so ignored files and
 submodules are left out. A trait file in one of those places, such as a
@@ -92,11 +89,12 @@ Put a trait where the people who own the practice will find it.
   only there.
 - A named collection, such as `style.traits/` or `security.traits/`, to group
   traits by concern.
-- A `*.trait.md` file next to the code, for a single trait about one module.
+- A collection next to the code, such as `packages/core/api.traits/`, for traits
+  about one module.
 
 When your agent proposes a new trait it names a directory, chosen from the
 collections that already exist and the repository's ownership conventions, and
 you approve the placement with the trait. Only an approved change creates a
-directory, and `"."` places `<name>.trait.md` at the root. Moving a trait later
-keeps its saved decisions and dismissals, because a saved decision is keyed by
-the trait's criteria and not by its path. See [approving traits](adopting.md).
+directory. Moving a trait later keeps its saved decisions and dismissals,
+because a saved decision is keyed by the trait's criteria and not by its path.
+See [approving traits](adopting.md).

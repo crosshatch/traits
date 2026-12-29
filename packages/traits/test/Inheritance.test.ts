@@ -195,7 +195,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Inherita
       )
 
       // A trait the package adds in another of its directories is found from the rulings already given.
-      const added = "node_modules/dep/src/added.trait.md"
+      const added = "node_modules/dep/src/traits/added.md"
       yield* TempRepo.write({ root, file: added, content: definition("added") })
       const upgraded = yield* state(root)
       assert.deepEqual(upgraded.pending, [added])

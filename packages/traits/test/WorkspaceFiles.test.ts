@@ -24,7 +24,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Workspac
         "docs/b.md": "",
         "docs/skip/c.md": "",
         "traits/x.md": "",
-        "src/y.trait.md": "",
+        "src/traits/y.md": "",
         "node_modules/dep/index.js": "",
         "node_modules/dep/traits/z.md": "",
         "node_modules/other/traits/w.md": ""
@@ -32,14 +32,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Workspac
 
       const all = yield* list(root)
       assert.deepEqual(all, {
-        files: [".gitignore", "a.ts", "docs/b.md", "docs/skip/c.md", "src/y.trait.md", "traits/x.md"],
-        traitFiles: ["src/y.trait.md", "traits/x.md"]
+        files: [".gitignore", "a.ts", "docs/b.md", "docs/skip/c.md", "src/traits/y.md", "traits/x.md"],
+        traitFiles: ["src/traits/y.md", "traits/x.md"]
       })
 
       const typescript = yield* list(root, { include: ["*.ts"] })
       assert.deepEqual(typescript, {
         files: ["a.ts"],
-        traitFiles: ["src/y.trait.md", "traits/x.md"]
+        traitFiles: ["src/traits/y.md", "traits/x.md"]
       })
 
       const narrowed = yield* list(root, {
@@ -47,19 +47,19 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Workspac
         exclude: ["docs/skip"]
       })
       assert.deepEqual(narrowed, {
-        files: ["docs/b.md", "src/y.trait.md", "traits/x.md"],
-        traitFiles: ["src/y.trait.md", "traits/x.md"]
+        files: ["docs/b.md", "src/traits/y.md", "traits/x.md"],
+        traitFiles: ["src/traits/y.md", "traits/x.md"]
       })
 
       const excluded = yield* list(root, { exclude: ["traits"] })
       assert.deepEqual(excluded, {
-        files: [".gitignore", "a.ts", "docs/b.md", "docs/skip/c.md", "src/y.trait.md"],
-        traitFiles: ["src/y.trait.md", "traits/x.md"]
+        files: [".gitignore", "a.ts", "docs/b.md", "docs/skip/c.md", "src/traits/y.md"],
+        traitFiles: ["src/traits/y.md", "traits/x.md"]
       })
 
-      const disabled = yield* list(root, { disable: ["traits", "src/*.trait.md"] })
+      const disabled = yield* list(root, { disable: ["traits", "src/traits/*.md"] })
       assert.deepEqual(disabled, {
-        files: [".gitignore", "a.ts", "docs/b.md", "docs/skip/c.md", "src/y.trait.md", "traits/x.md"],
+        files: [".gitignore", "a.ts", "docs/b.md", "docs/skip/c.md", "src/traits/y.md", "traits/x.md"],
         traitFiles: []
       })
     })
@@ -90,7 +90,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Workspac
       const root = yield* TempRepo.make({ "skip/private.ts": "", ".worktrees/other/a.ts": "", "safe.ts": "" })
       const outside = yield* TempRepo.make({ "private.ts": "" })
       yield* fs.symlink(path.join(root, "skip/private.ts"), path.join(root, "alias.ts"))
-      yield* fs.symlink(path.join(root, "skip/private.ts"), path.join(root, "alias.trait.md"))
+      yield* fs.makeDirectory(path.join(root, "traits"))
+      yield* fs.symlink(path.join(root, "skip/private.ts"), path.join(root, "traits/alias.md"))
       yield* fs.symlink(path.join(root, ".git/config"), path.join(root, "metadata"))
       yield* fs.symlink(path.join(outside, "private.ts"), path.join(root, "external.ts"))
       const selected = yield* list(root, { exclude: ["skip"] })
@@ -104,9 +105,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Workspac
       const path = yield* Path.Path
       // Windows forbids tabs in filenames. Exercise Git's tab delimiter on systems that allow them.
       const filename = path.sep === "\\" ? "a b.ts" : "a\tb.ts"
-      const root = yield* TempRepo.make({ [filename]: "", "deleted.trait.md": "" })
+      const root = yield* TempRepo.make({ [filename]: "", "traits/deleted.md": "" })
       yield* ChildProcess.make("git", ["-C", root, "add", "--force", "."]).pipe(ProcessUtil.run, ProcessUtil.checked)
-      yield* fs.remove(path.join(root, "deleted.trait.md"))
+      yield* fs.remove(path.join(root, "traits/deleted.md"))
       const listed = yield* list(root)
       assert.deepEqual(listed, { files: [filename], traitFiles: [] })
     })

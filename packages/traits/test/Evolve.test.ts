@@ -48,12 +48,14 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Evolution.evol
 
     const valid = S.is(EvolveInput)
     const trait = { name: "example", purpose: "Explain why." }
-    const draft = { directory: ".", trait }
+    const draft = { directory: "traits", trait }
     const after = [draft]
     assert.isTrue(S.is(TraitDraft)(draft))
     assert.isFalse(S.is(TraitDraft)({ trait }))
+    assert.isFalse(S.is(TraitDraft)({ directory: ".", trait }))
+    assert.isFalse(S.is(TraitDraft)({ directory: "src", trait }))
     assert.isTrue(S.is(TraitReplacement)({ trait }))
-    assert.isFalse(S.is(TraitReplacement)({ ...trait, directory: "." }))
+    assert.isFalse(S.is(TraitReplacement)({ ...trait, directory: "traits" }))
     assert.isTrue(valid({ reason: removal.reason, after }))
     assert.isTrue(valid(removal))
     assert.isTrue(valid({ ...removal, after }))

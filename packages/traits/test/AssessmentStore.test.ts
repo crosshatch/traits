@@ -96,7 +96,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
           traits: [revised]
         })
         assert.isUndefined(revisedTrait(revised))
-        const moved = { ...example, pin: { ...example.pin, path: "other/example.trait.md" } }
+        const moved = { ...example, pin: { ...example.pin, path: "other.traits/example.md" } }
         const movedTrait = yield* Assessment.AssessmentStore.lookup({
           target,
           threshold: Threshold.standard,

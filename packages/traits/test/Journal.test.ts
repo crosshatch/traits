@@ -250,7 +250,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Journal", (it)
     Effect.gen(function* () {
       yield* setup
       const original = document("example")
-      const moved = { ...original, path: "moved.trait.md" }
+      const moved = { ...original, path: "other.traits/moved.md" }
       yield* Journal.append({ before: [original], after: [moved], reason: Reason.make("Move.") })
       const lineage = yield* Journal.read
       const before = yield* FilePin.fromInput(original)

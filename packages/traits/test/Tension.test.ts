@@ -212,7 +212,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
             },
             {
               after: [
-                { directory: "src", trait: { name: "e", purpose: "Consistency.", assertion: "Start with pipe." } }
+                {
+                  directory: "src.traits",
+                  trait: { name: "e", purpose: "Consistency.", assertion: "Start with pipe." }
+                }
               ],
               reason: "Add."
             }
@@ -223,7 +226,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
             Effect.sync(() =>
               assert.deepEqual(
                 Array.map(placed, ({ proposed }) => Array.map(proposed, ({ pin }) => pin.path)),
-                [["traits/b.md"], ["src/e.trait.md"]]
+                [["traits/b.md"], ["src.traits/e.md"]]
               )
             )
           ),
@@ -232,16 +235,18 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
         )
         assert.deepEqual(relations(tensions), [
           "traits/b.md traits/c.md contradiction",
-          "src/e.trait.md traits/c.md contradiction"
+          "src.traits/e.md traits/c.md contradiction"
         ])
         assert.strictEqual(Number.sumAll(asked), 5)
       })
   )
 
-  it("writes a trait outside a traits directory under a name that marks it as one", () => {
-    assert.strictEqual(Trait.TraitLocation.file({ directory: ".", name: "a" }), "a.trait.md")
-    assert.strictEqual(Trait.TraitLocation.file({ directory: "src", name: "a" }), "src/a.trait.md")
-    assert.strictEqual(Trait.TraitLocation.file({ directory: "src/traits", name: "a" }), "src/traits/a.md")
+  it("recognizes traits only as Markdown directly inside traits directories", () => {
+    assert.isTrue(Trait.TraitLocation.isFile("src/traits/a.md"))
+    assert.isTrue(Trait.TraitLocation.isFile("std.traits/a.md"))
+    assert.isFalse(Trait.TraitLocation.isFile("a.trait.md"))
+    assert.isFalse(Trait.TraitLocation.isFile("src/a.trait.md"))
+    assert.isFalse(Trait.TraitLocation.isFile("src/traits/nested/a.md"))
   })
 
   it.effect("applies the changes the agent proposes for traits in tension, and refuses ones outside them", () =>

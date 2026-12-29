@@ -87,8 +87,7 @@ it found it. Changing a `y` to an `n` by hand, or back, is the same as running
 
 Commit it, so everyone who works on the project and CI check against the same
 traits. Within those places the usual rules decide what a trait is: Markdown
-directly inside a directory whose name ends in `traits`, and files named
-`*.trait.md`. See
+directly inside a directory whose name ends in `traits`. See
 [where trait files live](filters-and-placement.md#where-trait-files-live).
 
 Enabling adds traits and nothing else. The files beside them are never checked,

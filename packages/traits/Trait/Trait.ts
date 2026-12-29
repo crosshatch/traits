@@ -175,5 +175,5 @@ export const partitioned = Effect.gen(function* () {
 /** The sorted paths of the trait files that apply: those located that disable does not cover. */
 export const discover = Effect.map(partitioned, ({ enabled }) => enabled).pipe(Effect.withSpan("Trait.discover"))
 
-/** Every trait definition of the project: Markdown directly inside *traits directories, or named *.trait.md anywhere, among the files Git lists and those inheritance enables. Fails on the first one that cannot be resolved. */
+/** Every trait definition of the project: Markdown directly inside *traits directories, among the files Git lists and those inheritance enables. Fails on the first one that cannot be resolved. */
 export const traits = discover.pipe(Effect.flatMap(Effect.forEach(read, { concurrency: 16 })))

@@ -817,7 +817,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       yield* TestDatabase.seed([file]).pipe(Effect.provide(state))
       const stale = yield* review(before, {
         ...before,
-        context: { ...before.context, traits: [{ ...resolved, pin: { ...resolved.pin, path: "moved.trait.md" } }] }
+        context: {
+          ...before.context,
+          traits: [{ ...resolved, pin: { ...resolved.pin, path: "other.traits/moved.md" } }]
+        }
       }).pipe(provide())
       assert.isEmpty(stale.accepted)
       const unchanged = yield* saved

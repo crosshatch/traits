@@ -14,15 +14,13 @@ whenever its file changes.
 
 Use metatraits for conventions about how traits are written: how examples
 compare code, how much prose a trait carries, or where a trait belongs. The
-patterns below cover the standard discovery locations, Markdown directly inside
-a directory whose name ends in `traits` and files named `*.trait.md`.
+pattern below covers the standard discovery location, Markdown directly inside a
+directory whose name ends in `traits`.
 
 ```markdown
 ---
 name: concise-comparisons
-path:
-  - "**/*traits/*.md"
-  - "**/*.trait.md"
+path: "**/*traits/*.md"
 subject: Trait examples that contrast two versions of code.
 assertion:
   Show each comparison in one fenced diff with minimal unchanged context.

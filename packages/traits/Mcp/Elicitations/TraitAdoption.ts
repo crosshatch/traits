@@ -89,9 +89,7 @@ const describe = Effect.fn("TraitAdoption.describe")(function* (
         trait.subject === undefined ? undefined : `Applies to: ${trait.subject}`,
         trait.assertion === undefined ? `Guidance only: ${trait.purpose}` : `Assertion: ${trait.assertion}`,
         trait.prelude === undefined ? undefined : "Runs an agent before each check.",
-        directory === undefined
-          ? `Save as: ${pin.path}`
-          : `Save in: ${directory === "." ? "repository root" : `${directory}/${found ? "" : " (create)"}`}`
+        directory === undefined ? `Save as: ${pin.path}` : `Save in: ${directory}/${found ? "" : " (create)"}`
       ]
     }),
     { concurrency: 1 }
@@ -128,7 +126,7 @@ const proposalTitle = ({ change, proposed }: Evolution.PlacedChange.PlacedChange
   if (first.directory === undefined) {
     return proposed[0]?.pin.path ?? first.trait.name
   }
-  return first.directory === "." ? first.trait.name : `${first.directory}/${first.trait.name}`
+  return `${first.directory}/${first.trait.name}`
 }
 
 const adopt = "Adopt"
