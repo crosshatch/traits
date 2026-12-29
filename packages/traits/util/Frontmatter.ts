@@ -13,6 +13,10 @@ export class MissingFrontmatterError extends S.TaggedError<
   override get message() {
     return "Document must start with YAML frontmatter"
   }
+
+  override get [CliError.userMessage]() {
+    return this.message
+  }
 }
 
 export class UnterminatedFrontmatterError extends S.TaggedError<
@@ -21,6 +25,10 @@ export class UnterminatedFrontmatterError extends S.TaggedError<
 >()("UnterminatedFrontmatterError", { path: S.String }) {
   override get message() {
     return "Frontmatter is missing its closing delimiter"
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message
   }
 }
 

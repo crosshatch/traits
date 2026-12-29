@@ -23,22 +23,29 @@ export const RejectionReason = S.Literals(["Stale", "Duplicate", "NotDismissible
 export const submit = Effect.fn("Review.dismiss")(function* ({ dismissals }: SubmitInput) {
   const findings = yield* Findings
   const reasons = new Map<Report.FindingId, RejectionReason>()
-  const groups = Map.groupBy(dismissals, ({ id }) => id)
+  const duplicated = new Set(
+    Array.flatMap(Array.fromIterable(Map.groupBy(dismissals, ({ id }) => id)), ([id, { length }]) =>
+      length > 1 ? [id] : []
+    )
+  )
   const publishedModel = findings.snapshot()?.checkContext.model
-  const items = Array.flatMap(Array.fromIterable(groups), ([id, entries]) => {
-    // Preserve request order. A finding is stale unless saved or rejected for a more specific reason.
-    reasons.set(id, entries.length > 1 ? "Duplicate" : "Stale")
-    const versioned = findings.resolve(id)
-    const [entry] = entries
-    if (versioned === undefined || entry === undefined || entries.length !== 1) {
-      return []
+  const items = Array.flatMap(
+    Array.dedupeWith(dismissals, (a, b) => a.id === b.id),
+    ({ id, reason }) => {
+      // Preserve request order. A finding is stale unless saved or rejected for a more specific reason.
+      const duplicate = duplicated.has(id)
+      reasons.set(id, duplicate ? "Duplicate" : "Stale")
+      const versioned = findings.resolve(id)
+      if (versioned === undefined || duplicate) {
+        return []
+      }
+      if (versioned === "NotDismissible") {
+        reasons.set(id, versioned)
+        return []
+      }
+      return [{ findingId: id, dismissal: Report.pinDismissal(versioned, reason) }]
     }
-    if (versioned === "NotDismissible") {
-      reasons.set(id, versioned)
-      return []
-    }
-    return [{ findingId: id, dismissal: Report.pinDismissal(versioned, entry.reason) }]
-  })
+  )
   const accepted: Array<Report.FindingId> = []
   if (Array.isReadonlyArrayNonEmpty(items)) {
     yield* Effect.gen(function* () {

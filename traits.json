@@ -93,6 +93,7 @@
       "pipe-over-nested-transformations": "y:4e85238088be8e6bdea1bfefafef3e53bd4052605624ee690f08b75437e3844c",
       "prefer-existing-effect-abstractions": "y:e08cb122239f18d1ab522fb4353abbcd5ce0cb1262f0bd5dca55fefec4cb5bdd",
       "prefer-relational-columns-for-structured-data": "y:62ca15dacf8aa0151839ad93aa3e093ec1becd8249dfdac0df6823dfda5aed5d",
+      "preserve-nonempty-collection-contracts": "y:b0033619ed36ba2a2689e6cad8ad08c3b38656148f34108f2fb2069ee6ff9eab",
       "preserve-original-errors-until-public-mapping": "y:22aeaebba39c3544a36bc811aadb9ab002f32553a960ff04c8ffb33914223800",
       "preserve-property-names-in-local-destructuring": "y:470969f0c68b8b71940254af6a521771f2989db457ebcdab4d7dd56f6d13e48b",
       "propagate-public-renames-internally": "y:228e70a953b301eb1cf5d140c8982421fa0f9efba9a73d19c417f1fb798407e5",
@@ -114,6 +115,7 @@
       "trait-examples-as-single-diff": "y:6146c926234912408a63f16eac7f3aa591d704cdd7612f0607bc3646b0587f00",
       "transport-independent-domain-logic": "y:bc1fe8e71462589fae996a5b7816ef2f834bbc48382caa62f6dc6c9e5e08b76e",
       "truthiness-guards-for-optional-object-spreads": "y:a3c21be5de0bb231533348131b9bab376c880cf930d198cf18902654981cea6c",
+      "user-messages-on-cli-domain-errors": "y:0675977923dc23ce8e73a10faeaf327791bcd41e7b194058a5f8fca51fa6ba67",
       "whole-operation-error-translation": "y:aedadf0fe256a6dc77a269345029adb745b250c05d619fa5ae1724f1d97b1e33",
       "workspace-packages-first": "y:e3496ef1bc7324f9dc13f08d1da6a8024e37817abfbbb26de5f81d9a363c3013",
       "yield-effectable-errors-directly": "y:03addf8751dd411e77e2dd19da58106d491796ce8476c868e8dd5ed009bf41e6"
