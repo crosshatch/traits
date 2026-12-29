@@ -16,7 +16,7 @@ import * as TestScores from "./TestScores.ts"
 
 const config = Layer.effect(
   TraitsConfig.CurrentTraitsConfig,
-  pipe({ models: { decision: "openai/example" } }, S.decodeEffect(TraitsConfig.TraitsConfig))
+  pipe({ models: { decision: "openrouter/example" } }, S.decodeEffect(TraitsConfig.TraitsConfig))
 )
 
 const findings = Effect.fnUntraced(function* (count: number) {
@@ -33,7 +33,7 @@ const findings = Effect.fnUntraced(function* (count: number) {
   const checkResult = yield* pipe(
     {
       context: {
-        model: "openai/example",
+        model: "openrouter/example",
         threshold: [0.45, 0.55],
         traits: [
           {

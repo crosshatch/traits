@@ -2,12 +2,14 @@ import { Runtime, Schema as S, type SchemaIssue } from "effect"
 import { McpSchema } from "effect/ai"
 import { CliError } from "effect/cli"
 
+import { ModelProvider } from "../Provider/index.ts"
+
 export const AllowanceErrorReason = S.TaggedUnion({
   NotSet: {},
-  MissingSetting: {},
   Exhausted: {},
   Paused: {},
-  Unpriced: {},
+  /** The decision model's provider reports no prices, so the finite limit cannot cap its spending. */
+  Uncapped: { provider: ModelProvider },
   TooLarge: { cause: S.instanceOf(S.SchemaError) },
   PromptFailed: { cause: McpSchema.ElicitationDeclined }
 })
@@ -24,13 +26,12 @@ export class AllowanceError extends S.TaggedError<AllowanceError, { readonly bra
 
   override get message() {
     return AllowanceErrorReason.match(this.reason, {
-      MissingSetting: () => "Specify --usd, --unpriced, or both.",
       NotSet: () =>
         "No decision model allowance is set for this checkout. Pass --allowance with a weekly USD amount, such as --allowance 2.50.",
       Paused: () => "Paid MCP tools are paused. Ask the user before resuming Traits.",
       Exhausted: () => "The decision model allowance was exhausted.",
-      Unpriced: () =>
-        "The provider omitted a request cost in the last seven days. Further requests are blocked because the USD balance is unknown. Check traits allowance status. Use traits allowance clear-unpriced to acknowledge current missing prices once, or --unpriced warn for future requests too. In MCP use setAllowance with configureUnpriced: true. Actual charges may then exceed the limit.",
+      Uncapped: (uncapped) =>
+        `The ${uncapped.provider} provider reports no request prices, so a USD limit cannot cap its spending. Ask the user whether to continue without a limit. If they agree, run traits allowance set --usd -1. Otherwise set models.decision in traits.json to an openrouter model, whose prices are reported.`,
       TooLarge: () => "The allowance is too large.",
       PromptFailed: () =>
         "The MCP client could not display or complete the allowance prompt. Check that it supports form elicitation."

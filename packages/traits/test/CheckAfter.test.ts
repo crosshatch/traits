@@ -936,7 +936,10 @@ describe("check --review", () => {
           decide: () => AiError.make({ module: "Test", method: "decide", reason })
         })
         const failure = yield* After.run({ mode: "fix", before, report: findings }).pipe(
-          Effect.provide([TempRepo.layer(root), TempAllowance.layer(Money.Usd.make(10))]),
+          Effect.provide([
+            TempRepo.layer(root, { models: { decision: "openrouter/gpt" } }),
+            TempAllowance.layer(Money.Usd.make(10))
+          ]),
           Effect.provideService(DecisionModel.DecisionModel, model),
           Effect.provideService(
             Agent.Agent,

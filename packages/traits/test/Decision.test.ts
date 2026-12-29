@@ -17,7 +17,7 @@ import * as TempAllowance from "./TempAllowance.ts"
 
 const config = Layer.effect(
   TraitsConfig.CurrentTraitsConfig,
-  pipe({ models: { decision: "openai/example" } }, S.decodeEffect(TraitsConfig.TraitsConfig))
+  pipe({ models: { decision: "openrouter/example" } }, S.decodeEffect(TraitsConfig.TraitsConfig))
 )
 
 const policy: typeof DecisionPolicy.Service = {
@@ -231,7 +231,7 @@ describe("decision batching", () => {
       assert.deepInclude(failure, {
         _tag: "ProviderError",
         problem: "Model",
-        model: { provider: "openai", model: "example" }
+        model: { provider: "openrouter", model: "example" }
       })
       assert.propertyVal(failure, "cause", cause)
       assert.strictEqual(calls, 1)

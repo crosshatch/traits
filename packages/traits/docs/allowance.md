@@ -56,40 +56,25 @@ that still need a decision are incomplete. The CLI asks for a new total. The MCP
 top-up asks how much to add. Declining a prompt pauses paid MCP tools across
 worktrees.
 
-## Missing prices
+## Providers that report no prices
 
-The OpenRouter integration can report a decision price. The direct OpenAI and
-Cloudflare integrations currently do not. A reported zero is free. An omitted
-price makes the weekly total incomplete.
+The allowance counts what each request cost, as its provider reports it. The
+OpenRouter integration reports a price. The direct OpenAI and Cloudflare
+integrations do not, so a dollar limit cannot cap what they spend.
 
-- `block` (default) stops further requests under a finite limit until all
-  missing prices are acknowledged or leave the seven-day window.
-- `warn` counts only known costs and warns when prices are missing. **Actual
-  spending can exceed the limit.** If the provider never reports a price, a
-  positive limit cannot cap its charges. A zero limit still blocks spending.
+With an `openai` or `cloudflare` decision model, the first-run prompt asks only
+whether to run without a limit. Traits refuses to make a request under a limit
+above zero and says why. Either remove the limit or use an `openrouter` model:
 
 ```sh
-traits allowance clear-unpriced
-traits allowance set --unpriced warn
-traits allowance set --usd 2.50 --unpriced block
-traits allowance status
+traits allowance set --usd -1    # run without a limit
 ```
 
-Use `clear-unpriced` to accept the risk of unknown charges once across all
-worktrees. Usage stays in the report and actual spending may exceed the limit.
-Known charges still count. With `block`, the next missing price blocks spending
-again. Clearing does not resume a paused allowance or raise the limit.
+Without a limit, usage is still recorded: the summary shows `cost unavailable`,
+and `--verbose` shows the token counts. A limit of `0` still blocks spending.
 
-The policy is shared across worktrees. Changing only the policy preserves the
-limit and pause state. Changing only the amount preserves the policy. The
-`check` command also accepts `--unpriced`. The status JSON includes `unpriced`,
-`blockedByPrice` and `spend.unpricedRequests`. Unlimited mode (`-1`) continues
-regardless of missing prices.
-
-When missing prices block spending, asking to resume Traits opens the
-missing-price prompt automatically through `setAllowance({})`. To change just
-the policy, ask your agent to change the missing-price policy. It calls
-`setAllowance` with `configureUnpriced: true` to prompt for your choice. When
-missing prices are pending, choose **Clear** to acknowledge only those included
-in the prompt. New requests are unaffected. Cancelling or declining that
-question leaves all allowance settings unchanged.
+A reported zero is free. If a provider that reports prices leaves one out, that
+request counts as nothing toward the limit, the total is marked `(partial)`, and
+Traits warns that actual charges may exceed the limit until the request leaves
+the seven-day window. `spend.unpricedRequests` in `traits allowance status`
+counts such requests.

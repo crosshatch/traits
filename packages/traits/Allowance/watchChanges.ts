@@ -5,7 +5,7 @@ import { emitAtDeadlines } from "../util/emitAtDeadlines.ts"
 import { watchFileChanges } from "../util/watchFileChanges.ts"
 import { nextExpiry } from "./AllowanceStore.ts"
 
-/** Recheck availability after writes and each expiry while blocked, since missing prices can clear before funds return. */
+/** Recheck availability after writes and each expiry while blocked. */
 export const watchChanges = Database.Database.useSync((db) =>
   watchFileChanges(db.$client.config.filename).pipe(
     // Start the expiry timer even if watching fails. Only debounce subsequent writes.

@@ -12,14 +12,8 @@ import * as AllowancePrompts from "./AllowancePrompts.ts"
 
 export const SetAllowance = Tool.make("setAllowance", {
   description:
-    "Call without arguments only when the user explicitly asks to resume Traits. If missing prices block spending, this prompts for a choice automatically. When explicitly asked to clear current missing prices once or configure future handling, use configureUnpriced: true to ask for the choice without changing the limit or pause state. For an InputRequired prompt from check or setAllowance, follow its instructions and submit the explicit response using answer with the same requestId. Amounts are in USD. Never infer an amount or retry a decline, cancellation or stale request. When available, refresh the tools and run check.",
+    "Call without arguments only when the user explicitly asks to resume Traits. For an InputRequired prompt from check or setAllowance, follow its instructions and submit the explicit response using answer with the same requestId. Amounts are in USD. Never infer an amount or retry a decline, cancellation or stale request. When available, refresh the tools and run check.",
   parameters: S.Struct({
-    configureUnpriced: S.Literal(true)
-      .annotateKey({
-        description:
-          "Whether the user is asked how to handle missing prices, without changing the limit or pause state. Ignored when answer is given."
-      })
-      .pipe(S.optionalKey),
     answer: AllowancePrompts.AllowanceAnswer.annotateKey({
       description: "The user's explicit response to an InputRequired prompt, with that prompt's requestId."
     }).pipe(S.optionalKey)
@@ -48,13 +42,10 @@ export const layer = toolkit.toLayer(
       setAllowance: Effect.fn("Mcp.setAllowance")(
         (params) =>
           Match.value(params.answer).pipe(
-            Match.when(Predicate.isUndefined, () =>
-              (params.configureUnpriced === true ? AllowancePrompts.configureUnpriced : AllowancePrompts.resume).pipe(
-                Effect.provide(TraitsConfig.layer)
-              )
-            ),
+            Match.when(Predicate.isUndefined, () => AllowancePrompts.resume),
             Match.orElse(AllowancePrompts.submit),
-            Effect.map((status) => ({ status }))
+            Effect.map((status) => ({ status })),
+            Effect.provide(TraitsConfig.layer)
           ),
         Effect.provide(session)
       )

@@ -6,11 +6,6 @@ inputs:
       Decision model spending limit in USD per run, such as 2.50 or -1 for no limit. In-flight requests may exceed the
       limit. Agent costs are separate.
     required: true
-  unpriced:
-    description:
-      How to handle missing prices. With warn, only known costs count and actual charges may exceed the limit.
-    required: false
-    default: block
   openrouter-api-key:
     description: OpenRouter credential for the decision model. The agent process inherits it.
     required: false
@@ -89,7 +84,6 @@ runs:
       shell: bash
       env:
         ALLOWANCE: ${{ inputs.allowance }}
-        UNPRICED: ${{ inputs.unpriced }}
         REVIEW: ${{ inputs.review }}
         FROZEN: ${{ inputs.frozen }}
         BASELINE: ${{ inputs.baseline }}

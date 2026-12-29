@@ -1,6 +1,6 @@
 import { Command, Flag } from "effect/cli"
 
-import { allowance, dotenv, unpriced, Verbose } from "../../Flags.ts"
+import { allowance, dotenv, Verbose } from "../../Flags.ts"
 import * as Handler from "../../Handler.ts"
 
 const params = {
@@ -9,7 +9,6 @@ const params = {
     Flag.withDescription("Have the agent resolve tensions by revising traits, then check again.")
   ),
   allowance,
-  unpriced,
   dotenv
 }
 

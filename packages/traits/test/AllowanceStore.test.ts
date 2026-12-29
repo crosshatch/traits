@@ -5,6 +5,7 @@ import { TestClock } from "effect/testing"
 
 import {
   AllowanceChangedError,
+  AllowanceError,
   AllowanceErrorReason,
   AllowanceStore,
   AllowanceWindow,
@@ -26,7 +27,10 @@ const used = (cost: Money.Usd, inputTokens = TokenCount.make(1)) =>
     cost
   })
 
-const store = TraitsSession.layer.pipe(Layer.provideMerge(TempAllowance.layerDatabase))
+const store = TraitsSession.layer.pipe(
+  Layer.provideMerge(TempAllowance.layerDatabase),
+  Layer.provideMerge(TempAllowance.layerConfig("openrouter"))
+)
 
 const storeAt = (root: string, main?: string) =>
   TraitsSession.layer.pipe(
@@ -36,9 +40,9 @@ const storeAt = (root: string, main?: string) =>
 
 layer(NodeServices.layer)("checkout allowance", (it) => {
   it.effect.prop(
-    "matches a rolling ledger across charges, missing prices, acknowledgments and expiry",
+    "matches a rolling ledger across charges, missing prices and expiry",
     [
-      Arbitrary.array(Arbitrary.schema(S.Literals(["charge", "missing", "clear", "day", "week"])), {
+      Arbitrary.array(Arbitrary.schema(S.Literals(["charge", "missing", "day", "week"])), {
         minLength: 2,
         maxLength: 20
       })
@@ -48,16 +52,11 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
         yield* AllowanceStore.set(undefined, Money.Usd.make(5))
         let day = 0
         const ledger: Array<{ readonly day: number; readonly cost: number }> = []
-        let acknowledged = 0
         for (const action of actions) {
           if (action === "day" || action === "week") {
             const days = action === "day" ? 1 : 7
             day += days
             yield* TestClock.adjust(days * 86_400_000)
-          } else if (action === "clear") {
-            const snapshot = yield* AllowanceStore.pendingUnpriced
-            yield* snapshot.clear
-            acknowledged = ledger.length
           } else {
             const cost = action === "charge" ? 1 : 0
             ledger.push({ day, cost })
@@ -66,11 +65,10 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
           const cutoff = day - 7
           const current = Array.filter(ledger, (row) => row.day > cutoff)
           const spent = Array.reduce(current, 0, (sum, row) => sum + row.cost)
-          const pending = Array.some(Array.drop(ledger, acknowledged), (row) => row.day > cutoff && row.cost === 0)
           const balance = yield* AllowanceStore.status
           assert.strictEqual(balance.spend.requests, current.length)
           assert.strictEqual(balance.spend.cost, spent)
-          assert.strictEqual(balance.available, pending ? 0 : Math.max(0, 5 - spent))
+          assert.strictEqual(balance.available, Math.max(0, 5 - spent))
         }
       }).pipe(Effect.provide(store)),
     { arbitrary: { runs: 30, concurrency: 1 } }
@@ -242,142 +240,55 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
     }).pipe(Effect.provide(store))
   )
 
-  it.effect("blocks finite spending while a price is missing and recovers at expiry", () =>
+  it.effect("counts only known costs under a finite limit and warns while a price is missing", () =>
     Effect.gen(function* () {
       const limit = Money.Usd.make(1)
       yield* AllowanceStore.set(undefined, limit)
       yield* AllowanceStore.record({ ...used(Money.Usd.make(0)), unpricedRequests: 1 })
-      const blocked = yield* Effect.flip(AllowanceStore.assertAvailable)
-      assert.strictEqual(blocked.reason._tag, "Unpriced")
+      yield* AllowanceStore.record(used(Money.Usd.make(0.25)))
+      const balance = yield* AllowanceStore.status
+      assert.strictEqual(balance.spend.unpricedRequests, 1)
+      assert.strictEqual(balance.available, 0.75)
+      assert.include(balance.warning ?? "", "Actual charges may exceed")
+      yield* AllowanceStore.assertAvailable
       yield* AllowanceStore.set(limit, Money.Unlimited)
-      yield* AllowanceStore.assertAvailable
+      const unlimited = yield* AllowanceStore.status
+      assert.isUndefined(unlimited.warning)
       yield* AllowanceStore.set(Money.Unlimited, limit)
-      yield* TestClock.adjust(AllowanceWindow)
-      yield* AllowanceStore.assertAvailable
-      const balance = yield* AllowanceStore.status
-      assert.strictEqual(balance.available, limit)
-    }).pipe(Effect.provide(store))
-  )
-
-  it.effect("acknowledges only the unpriced requests shown without changing history or funding", () =>
-    Effect.gen(function* () {
-      const other = yield* TraitsSession.layer.pipe(Layer.fresh, Layer.build)
-      const missing = { ...used(Money.Usd.make(0)), unpricedRequests: 1 }
-      yield* AllowanceStore.set(undefined, Money.Usd.make(1))
-      yield* AllowanceStore.record(used(Money.Usd.make(0.25)))
-      yield* AllowanceStore.record(missing)
-      const first = yield* AllowanceStore.pendingUnpriced
-      yield* AllowanceStore.record(missing).pipe(Effect.provide(other))
-      const initial = yield* first.clear
-      assert.strictEqual(initial, 1)
-      const partial = yield* AllowanceStore.status.pipe(Effect.provide(other))
-      assert.isTrue(partial.blockedByPrice)
-      const pending = yield* AllowanceStore.pendingUnpriced.pipe(Effect.provide(other))
-      assert.strictEqual(pending.count, 1)
-      const remaining = yield* pending.clear
-      assert.strictEqual(remaining, 1)
-      const balance = yield* AllowanceStore.status
-      assert.strictEqual(balance.spend.unpricedRequests, 2)
-      assert.strictEqual(balance.available, 0.75)
-      assert.strictEqual(balance.unpriced, "block")
-      assert.include(balance.warning ?? "", "Actual charges may exceed")
-      yield* AllowanceStore.assertAvailable
-      yield* AllowanceStore.record(missing)
-      const blocked = yield* AllowanceStore.status.pipe(Effect.provide(other))
-      assert.isTrue(blocked.blockedByPrice)
       yield* AllowanceStore.record(used(Money.Usd.make(0.75)))
-      yield* AllowanceStore.pause(balance.limit)
-      const latest = yield* AllowanceStore.pendingUnpriced
-      yield* latest.clear
-      const exhausted = yield* AllowanceStore.status.pipe(Effect.provide(other))
-      assert.isTrue(exhausted.paused)
-      assert.isFalse(exhausted.blockedByPrice)
-      assert.strictEqual(exhausted.available, 0)
-      const empty = yield* AllowanceStore.pendingUnpriced.pipe(Effect.provide(other))
-      assert.strictEqual(empty.count, 0)
-    }).pipe(Effect.provide(store))
-  )
-
-  it.effect("rejects stale policy changes after a pause with or without a funded limit", () =>
-    Effect.gen(function* () {
-      for (const limit of [undefined, Money.Usd.make(1)]) {
-        if (limit !== undefined) {
-          yield* AllowanceStore.set(undefined, limit)
-        }
-        const before = yield* AllowanceStore.status
-        yield* AllowanceStore.pause(limit)
-        const stale = yield* Effect.flip(AllowanceStore.configure({ expected: before, unpriced: "warn" }))
-        assert.instanceOf(stale, AllowanceChangedError)
-        const after = yield* AllowanceStore.status
-        assert.isTrue(after.paused)
-        assert.strictEqual(after.unpriced, before.unpriced)
-      }
-    }).pipe(Effect.provide(store))
-  )
-
-  it.effect("warns across worktrees without bypassing known costs, zero limits or explicit pauses", () =>
-    Effect.gen(function* () {
-      const limit = Money.Usd.make(1)
-      yield* AllowanceStore.set(undefined, limit)
-      yield* AllowanceStore.record({ ...used(Money.Usd.make(0)), unpricedRequests: 1 })
-      yield* AllowanceStore.record(used(Money.Usd.make(0.25)))
-      const blocked = yield* AllowanceStore.status
-      assert.strictEqual(blocked.unpriced, "block")
-      assert.isTrue(blocked.blockedByPrice)
-      yield* AllowanceStore.configure({ expected: blocked, unpriced: "warn" })
-      const other = yield* TraitsSession.layer.pipe(Layer.fresh, Layer.build)
-      const balance = yield* AllowanceStore.status.pipe(Effect.provide(other))
-      assert.strictEqual(balance.available, 0.75)
-      assert.include(balance.warning ?? "", "Actual charges may exceed")
-      yield* AllowanceStore.assertAvailable.pipe(Effect.provide(other))
-      const stale = yield* Effect.flip(AllowanceStore.configure({ expected: blocked, unpriced: "block" }))
-      assert.instanceOf(stale, AllowanceChangedError)
-      yield* AllowanceStore.record(used(Money.Usd.make(0.75)))
-      const exhausted = yield* AllowanceStore.assertAvailable.pipe(Effect.provide(other), Effect.flip)
+      const exhausted = yield* Effect.flip(AllowanceStore.assertAvailable)
       assert.strictEqual(exhausted.reason._tag, "Exhausted")
-      yield* AllowanceStore.set(limit, Money.Usd.make(0))
-      const zero = yield* AllowanceStore.status
-      assert.strictEqual(zero.unpriced, "warn")
-      assert.strictEqual(zero.available, 0)
-      yield* AllowanceStore.pause(zero.limit)
-      const paused = yield* AllowanceStore.status
-      yield* AllowanceStore.configure({ expected: paused, unpriced: "block" })
-      const restored = yield* AllowanceStore.status
-      assert.isTrue(restored.paused)
-      assert.isTrue(restored.blockedByPrice)
-      assert.strictEqual(restored.limit, 0)
-      assert.isUndefined(restored.warning)
+      yield* TestClock.adjust(AllowanceWindow)
+      const expired = yield* AllowanceStore.status
+      assert.deepEqual([expired.available, expired.warning], [limit, undefined])
     }).pipe(Effect.provide(store))
   )
 
-  for (const first of ["priced", "unpriced"] as const) {
-    it.effect(`signals both expiries when the ${first} request expires first`, () =>
+  for (const provider of ["openai", "cloudflare"] as const) {
+    it.effect(`refuses a finite limit for ${provider}, which reports no prices`, () =>
       Effect.gen(function* () {
-        yield* AllowanceStore.set(undefined, Money.Usd.make(1))
-        const priced = used(Money.Usd.make(1))
-        const unpriced = { ...used(Money.Usd.make(0)), unpricedRequests: 1 }
-        yield* AllowanceStore.record(first === "priced" ? priced : unpriced)
-        yield* TestClock.adjust(1000)
-        yield* AllowanceStore.record(first === "priced" ? unpriced : priced)
-        const events = yield* watchChanges.pipe(Stream.unwrap, Stream.toQueue({ capacity: "unbounded" }))
-        yield* Queue.take(events)
-        yield* TestClock.adjust(AllowanceWindow - 1000)
-        const changes = yield* Queue.clear(events)
-        assert.lengthOf(changes, 1)
-        const balance = yield* AllowanceStore.status
-        assert.strictEqual(balance.available, 0)
-        assert.strictEqual(balance.blockedByPrice, first === "priced")
-        yield* TestClock.adjust(1000)
-        yield* Queue.take(events)
+        const limit = Money.Usd.make(1)
+        const unpriced = Effect.provide(TempAllowance.layerConfig(provider))
+        yield* AllowanceStore.set(undefined, limit)
         yield* AllowanceStore.assertAvailable
+        const uncapped = yield* AllowanceStore.assertAvailable.pipe(unpriced, Effect.flip)
+        assert.deepEqual(
+          uncapped,
+          AllowanceError.make({ reason: AllowanceErrorReason.cases.Uncapped.make({ provider }) })
+        )
+        assert.include(uncapped.message, "traits allowance set --usd -1")
+        yield* AllowanceStore.set(limit, Money.Usd.make(0))
+        const blocked = yield* AllowanceStore.assertAvailable.pipe(unpriced, Effect.flip)
+        assert.deepEqual(blocked, AllowanceError.make({ reason: AllowanceErrorReason.cases.Exhausted.make({}) }))
+        yield* AllowanceStore.set(Money.Usd.make(0), Money.Unlimited)
+        yield* AllowanceStore.assertAvailable.pipe(unpriced)
       }).pipe(Effect.provide(store))
     )
   }
 
-  it.effect("warn mode wakes when known spend expires even if newer prices are missing", () =>
+  it.effect("wakes when known spend expires even if newer prices are missing", () =>
     Effect.gen(function* () {
-      const initial = yield* AllowanceStore.status
-      yield* AllowanceStore.configure({ expected: initial, unpriced: "warn", limit: Money.Usd.make(1) })
+      yield* AllowanceStore.set(undefined, Money.Usd.make(1))
       yield* AllowanceStore.record(used(Money.Usd.make(1)))
       yield* TestClock.adjust(1000)
       yield* AllowanceStore.record({ ...used(Money.Usd.make(0)), unpricedRequests: 1 })

@@ -94,7 +94,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
       const limit = Money.Usd.make(1)
       yield* AllowanceStore.set(Money.Unlimited, limit).pipe(Effect.provide(services))
       const run = Check.check.pipe(
-        Effect.provide([DefaultSegmenter.layer, TempRepo.layer(root, { include: ["*.py"], concurrency: 1 })]),
+        Effect.provide([
+          DefaultSegmenter.layer,
+          TempRepo.layer(root, { models: { decision: "openrouter/gpt" }, include: ["*.py"], concurrency: 1 })
+        ]),
         Effect.provide(services)
       )
       const failure = yield* Effect.flip(run)

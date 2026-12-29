@@ -54,9 +54,14 @@ that provider.
 times, then reports the check incomplete. Run it again later, or lower
 `concurrency` in `traits.json`.
 
+**Traits refuses to spend under the limit.** The `openai` and `cloudflare`
+providers report no prices, so a dollar limit cannot cap them. Remove the limit
+with `npx traits allowance set --usd -1` or use an `openrouter` model; see
+[providers that report no prices](allowance.md#providers-that-report-no-prices).
+
 **The weekly cost is incomplete.** A provider left out a price. Check
 `spend.unpricedRequests` in `npx traits allowance status`, and see
-[missing prices](allowance.md#missing-prices).
+[providers that report no prices](allowance.md#providers-that-report-no-prices).
 
 **Forms fail or disappear.** Set `"elicitation": "client"` in `traits.json` to
 have the agent ask you directly; see [questions](mcp.md#questions).

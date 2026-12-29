@@ -1,11 +1,13 @@
-import { Effect, FileSystem, Layer } from "effect"
+import { Effect, FileSystem, Layer, pipe, Schema as S } from "effect"
 
 import { AllowanceStore } from "../Allowance/index.ts"
 import { Database } from "../Database/index.ts"
 import { GitRoot } from "../Git/index.ts"
 import { LocalDatabase } from "../Local/index.ts"
+import type { ModelProvider } from "../Provider/index.ts"
 import type { Money } from "../schema/index.ts"
 import { T } from "../Tables/index.ts"
+import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 
 const root = Layer.effect(
@@ -15,6 +17,13 @@ const root = Layer.effect(
     return yield* fs.makeTempDirectoryScoped().pipe(Effect.map((root) => ({ root, main: undefined })))
   })
 )
+
+/** A project configuration whose decision model belongs to `provider`. */
+export const layerConfig = (provider: ModelProvider, fields: Partial<typeof TraitsConfig.TraitsConfig.Encoded> = {}) =>
+  Layer.effect(
+    TraitsConfig.CurrentTraitsConfig,
+    pipe({ ...fields, models: { decision: `${provider}/example` as const } }, S.decodeEffect(TraitsConfig.TraitsConfig))
+  )
 
 export const layerDatabase = LocalDatabase.layerFromGitRoot.pipe(Layer.provideMerge(root))
 

@@ -18,7 +18,7 @@ import { AiError, DecisionModel } from "effect/ai"
 import { Digest as CryptoDigest } from "effect/crypto"
 
 import { Agent, AgentError, AgentErrorReason } from "../Agent/index.ts"
-import { AllowanceError, AllowanceStore, Spend } from "../Allowance/index.ts"
+import { AllowanceStore, Spend } from "../Allowance/index.ts"
 import * as Assessment from "../Assessment/index.ts"
 import * as Check from "../Check/index.ts"
 import { Database, DatabaseError } from "../Database/index.ts"
@@ -81,7 +81,7 @@ describe("check results", () => {
         pipe(
           {
             context: {
-              model: "openai/example",
+              model: "openrouter/example",
               threshold: Threshold.standard,
               traits: [
                 {
@@ -112,7 +112,7 @@ describe("check results", () => {
     })
     const valid = accepts(Check.CheckResult)
     const run = (...paths: Array<string>) => ({
-      context: { model: "openai/example", threshold: Threshold.standard, traits: Array.map(paths, source) },
+      context: { model: "openrouter/example", threshold: Threshold.standard, traits: Array.map(paths, source) },
       files: {}
     })
     assert.isTrue(valid(run("traits/a.md")))
@@ -123,7 +123,7 @@ describe("check results", () => {
     const file = { path: "traits/shared.md", digest }
     const source = (name: string) => ({ pin: file, content: { name, purpose: "Example" } })
     const valid = accepts(Check.CheckResult)
-    const context = { model: "openai/example", threshold: Threshold.standard, traits: [source("example")] }
+    const context = { model: "openrouter/example", threshold: Threshold.standard, traits: [source("example")] }
     const files = (key: string) => ({
       "file.ts": {
         read: { _tag: "Read", digest },
@@ -160,7 +160,7 @@ describe("check results", () => {
     ]) {
       const run = (threshold: readonly [number, number]) => ({
         context: {
-          model: "openai/example",
+          model: "openrouter/example",
           threshold,
           traits: [{ pin: { path: "traits/example.md", digest }, content: { name: "example", purpose: "Example" } }]
         },
@@ -217,7 +217,7 @@ describe("check results", () => {
 describe("shared cutoff pair", () => {
   it.effect("validates the interval and applies it to the subject first, then the assertion", () =>
     Effect.gen(function* () {
-      const models = { decision: "openai/example" } as const
+      const models = { decision: "openrouter/example" } as const
       const decode = S.decodeEffect(TraitsConfig.TraitsConfig)
       const config = yield* decode({ models })
       assert.deepEqual<unknown>(config.threshold, [0.45, 0.55])
@@ -284,7 +284,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
     Effect.gen(function* () {
       const input = yield* pipe({ path: "a.ts", content: "target" }, S.decodeEffect(Input))
       const config = yield* pipe(
-        { models: { decision: "openai/example" }, include: [input.path] },
+        { models: { decision: "openrouter/example" }, include: [input.path] },
         S.decodeEffect(TraitsConfig.TraitsConfig)
       )
       const traits = yield* Effect.forEach(
@@ -359,15 +359,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
           Effect.provideService(GitRoot, { root, main: undefined }),
           Effect.provide(state)
         )
-      const unpriced = yield* TempAllowance.reset(Money.Usd.make(1)).pipe(
-        Effect.andThen(AllowanceStore.record(Spend.Spend.make({ requests: 1, unpricedRequests: 1 }))),
-        Effect.andThen(runCheck()),
-        Effect.provide(state),
-        Effect.flip
-      )
-      assert.instanceOf(unpriced, AllowanceError)
-      assert.strictEqual(unpriced.reason._tag, "Unpriced")
-      const invalid = yield* Database.use((db) => db.update(T.usage).set({ input: -1 })).pipe(
+      const invalid = yield* TempAllowance.reset(Money.Usd.make(1)).pipe(
+        Effect.andThen(AllowanceStore.record(Spend.Spend.make({ requests: 1 }))),
+        Effect.andThen(Database.use((db) => db.update(T.usage).set({ input: -1 }))),
         Effect.andThen(runCheck()),
         Effect.provide(state),
         Effect.flip
@@ -472,7 +466,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       )
       const config = yield* pipe(
         {
-          models: { decision: "openai/example" },
+          models: { decision: "openrouter/example" },
           include: Array.map(inputs, (input) => input.path),
           concurrency: 1
         },
@@ -551,8 +545,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         })
       }).pipe(Effect.flip)
       assert.strictEqual(unfunded._tag, "ProviderError")
-      assert.include(unfunded.message, "OPENAI_API_KEY")
-      assert.include(unfunded.message, "openai said: Insufficient credits.")
+      assert.include(unfunded.message, "OPENROUTER_API_KEY")
+      assert.include(unfunded.message, "openrouter said: Insufficient credits.")
       const untouched = yield* saved
       assert.isEmpty(untouched)
 
@@ -580,7 +574,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       })
       const target = yield* pipe("target", Digest.fromJson(S.String))
       const row = {
-        model: "openai/example",
+        model: "openrouter/example",
         fileDigest: target,
         criteriaDigest: resolved.pin.digest,
         assessment: failed
@@ -609,9 +603,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const unchanged = yield* saved
       assert.deepEqual<unknown>(unchanged, snapshot)
 
-      for (const decision of ["openai/other", "openrouter/example"] as const) {
+      for (const [decision, allowance] of [
+        ["openrouter/other", Money.Usd.make(1)],
+        ["openai/example", Money.Unlimited]
+      ] as const) {
         const settings = yield* pipe({ models: { decision } }, S.decodeEffect(TraitsConfig.TraitsConfig))
-        const changed = yield* runCheck({ allowance: Money.Usd.make(1), answer: unavailable, settings })
+        const changed = yield* runCheck({ allowance, answer: unavailable, settings })
         assert.notDeepEqual(changed.context.model, assessed.context.model)
         assert.strictEqual(changed.files["a.ts"]?.traits["traits/example.md"]?._tag, "Incomplete")
       }
@@ -642,7 +639,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const before = yield* pipe(
         {
           context: {
-            model: "openai/example",
+            model: "openrouter/example",
             threshold: Threshold.standard,
             traits: [
               {
@@ -663,8 +660,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const changed = Digest.Digest.make(String.repeat("b", 64))
       const state = yield* Layer.build(TestDatabase.layerTemporary)
       for (const [fileDigest, criteriaDigest, model] of [
-        [changed, digest, "openai/example"],
-        [digest, changed, "openai/example"],
+        [changed, digest, "openrouter/example"],
+        [digest, changed, "openrouter/example"],
         [digest, digest, "openai/other"]
       ] as const) {
         const current = [{ path: source, model, fileDigest, criteriaDigest, assessment }]
@@ -711,7 +708,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       )
       const resolved = yield* TestTrait.resolve(trait)
       const config = yield* pipe(
-        { models: { decision: "openai/example" }, include: [input.path] },
+        { models: { decision: "openrouter/example" }, include: [input.path] },
         S.decodeEffect(TraitsConfig.TraitsConfig)
       )
       const root = yield* TempRepo.make({})
@@ -841,7 +838,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const partial = yield* pipe(
         {
           context: {
-            model: "openai/example",
+            model: "openrouter/example",
             threshold: Threshold.standard,
             traits: [resolved]
           },
@@ -940,7 +937,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       )
       const config = yield* pipe(
         {
-          models: { decision: "openai/example" },
+          models: { decision: "openrouter/example" },
           include: Array.map(inputs, (input) => input.path)
         },
         S.decodeEffect(TraitsConfig.TraitsConfig)
@@ -988,7 +985,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         S.decodeEffect(S.Array(Input))
       )
       const config = yield* pipe(
-        { models: { decision: "openai/example" }, include: ["src", "docs"] },
+        { models: { decision: "openrouter/example" }, include: ["src", "docs"] },
         S.decodeEffect(TraitsConfig.TraitsConfig)
       )
       const root = yield* TempRepo.make({})
@@ -1050,7 +1047,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       )
       const inputs = yield* pipe([{ path: "a.ts", content: "target" }], S.decodeEffect(S.Array(Input)))
       const config = yield* pipe(
-        { models: { decision: "openai/example" }, include: ["a.ts"] },
+        { models: { decision: "openrouter/example" }, include: ["a.ts"] },
         S.decodeEffect(TraitsConfig.TraitsConfig)
       )
       const root = yield* TempRepo.make({})
@@ -1146,7 +1143,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       )
       const config = yield* pipe(
         {
-          models: { decision: "openai/example" },
+          models: { decision: "openrouter/example" },
           include: Array.map(inputs, (input) => input.path)
         },
         S.decodeEffect(TraitsConfig.TraitsConfig)
@@ -1220,7 +1217,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       )
       const config = yield* pipe(
         {
-          models: { decision: "openai/example" },
+          models: { decision: "openrouter/example" },
           include: Array.map(inputs, (input) => input.path),
           concurrency: 1
         },
@@ -1288,7 +1285,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         Effect.flatMap(TestTrait.resolve)
       )
       const config = yield* pipe(
-        { models: { decision: "openai/example" }, include: [input.path] },
+        { models: { decision: "openrouter/example" }, include: [input.path] },
         S.decodeEffect(TraitsConfig.TraitsConfig)
       )
       const root = yield* TempRepo.make({})

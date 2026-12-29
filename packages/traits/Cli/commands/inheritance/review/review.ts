@@ -1,6 +1,6 @@
 import { Command, Flag } from "effect/cli"
 
-import { allowance, dotenv, unpriced, Verbose } from "../../../Flags.ts"
+import { allowance, dotenv, Verbose } from "../../../Flags.ts"
 import * as Handler from "../../../Handler.ts"
 import { directory } from "../directory.ts"
 
@@ -19,7 +19,6 @@ const params = {
     )
   ),
   allowance,
-  unpriced,
   dotenv
 }
 

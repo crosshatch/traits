@@ -6,6 +6,7 @@ import { IncompleteAssessmentReason, PreludeFailureReason } from "../Assessment/
 import type { Database, DatabaseError } from "../Database/index.ts"
 import { type Input, type ResolvedFile, WorkspacePath } from "../schema/index.ts"
 import type { Trait } from "../Trait/index.ts"
+import type { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import * as JsonString from "../util/JsonString.ts"
 
 /** Evidence is specific to this file and check. It never becomes part of the trait definition. */
@@ -21,7 +22,7 @@ export const make = Effect.fn("PreparedTrait.make")(
   ): Effect.fn.Return<
     Result.Result<PreparedTrait, IncompleteAssessmentReason.IncompleteAssessmentReason>,
     AllowanceError | DatabaseError | S.SchemaError,
-    Agent | Database
+    Agent | CurrentTraitsConfig | Database
   > {
     const trait = resolved.content
     if (trait.prelude === undefined) {

@@ -13,8 +13,7 @@ Replace `--budget` with `--allowance` and handle `AllowanceExhausted` in place
 of `BudgetExhausted`. The GitHub Action now takes an `allowance` in USD per run.
 Agent costs are separate.
 
-Missing prices block further requests under a finite limit by default. Use
-`traits allowance set --unpriced warn` or the MCP policy prompt to count only
-known costs. Actual charges can then exceed the limit. The GitHub Action also
-accepts `unpriced`. Existing stores need the policy column described in
-`SETUP.md`. Only verbose summaries show token counts.
+The `openai` and `cloudflare` providers report no prices, so a limit above zero
+cannot cap them: Traits refuses to spend under one and asks for
+`traits allowance set --usd -1` or an `openrouter` model. Only verbose summaries
+show token counts.

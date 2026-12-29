@@ -25,10 +25,9 @@ loop.
 | `setAllowance`  | Submits an answer to an allowance prompt, or resumes Traits.            | Always                         |
 
 A child session is one an agent started by Traits opens, such as during a
-prelude or a fix. The allowance is paused when you decline a funding prompt or
-missing prices block spending. The server rechecks which tools to list after
-every call and when the allowance changes, and notifies the client when the list
-changes.
+prelude or a fix. The allowance is paused when you decline a funding prompt. The
+server rechecks which tools to list after every call and when the allowance
+changes, and notifies the client when the list changes.
 
 ## reflect
 
@@ -127,5 +126,4 @@ path or an overlapping location, with one-based lines and an exclusive end.
 
 Submits your explicit answer to an allowance prompt from `check` or
 `setAllowance`, using the same `requestId`, or resumes Traits when you ask.
-`configureUnpriced: true` asks how to handle missing prices without changing the
-limit. Amounts are in US dollars; the agent never infers one.
+Amounts are in US dollars; the agent never infers one.

@@ -65,7 +65,6 @@ and the later copy wins.
 | Input                | Default            | Meaning                                                                                                   |
 | -------------------- | ------------------ | --------------------------------------------------------------------------------------------------------- |
 | `allowance`          | required           | Decision model spending limit in USD for one run, or `-1` for no limit. In-flight requests can exceed it. |
-| `unpriced`           | `block`            | What to do about missing prices. `warn` accepts charges beyond the limit.                                 |
 | `openrouter-api-key` | none               | OpenRouter credential for the decision model. The agent process inherits it.                              |
 | `review`             | `false`            | Ask the agent to review suspicions and dismiss false positives. It runs with its read arguments.          |
 | `frozen`             | `true`             | Fail before checking when a [shared trait](sharing.md) awaits review or cannot be read. `false` warns.    |

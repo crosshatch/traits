@@ -1,9 +1,11 @@
-import { and, count, eq, gt, isNull, lte, max, min, sql, type SQL } from "drizzle-orm"
+import { and, count, eq, gt, isNull, min } from "drizzle-orm"
 import { Array, Clock, Context, Effect, Option, pipe, Schema as S, SchemaParser } from "effect"
 
 import * as Database from "../Database/index.ts"
+import { reportsCost } from "../Provider/index.ts"
 import { Money } from "../schema/index.ts"
 import { T } from "../Tables/index.ts"
+import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 import * as SqlUtil from "../util/SqlUtil.ts"
 import { AllowanceChangedError } from "./AllowanceChangedError.ts"
@@ -11,18 +13,11 @@ import { AllowanceError, AllowanceErrorReason } from "./AllowanceError.ts"
 import { AllowanceWindow } from "./AllowanceWindow.ts"
 import * as Balance from "./Balance.ts"
 import * as Spend from "./Spend.ts"
-import type { UnpricedPolicy } from "./UnpricedPolicy.ts"
 
 const readSpend = (row: typeof Spend.StoredSpend.Encoded | undefined) =>
   (row === undefined ? Spend.Spend.makeEffect({}) : pipe(row, SchemaParser.decodeEffect(Spend.StoredSpend))).pipe(
     Effect.mapError(Database.invalidData)
   )
-
-export interface PendingUnpriced {
-  readonly count: number
-  /** Only acknowledge the requests included in this snapshot. */
-  readonly clear: Effect.Effect<number, Database.DatabaseError>
-}
 
 const totals = {
   requests: count(),
@@ -30,48 +25,12 @@ const totals = {
   cost: SqlUtil.sumOrZero(T.usage.cost),
   unpricedRequests: SqlUtil.sumOrZero(T.usage.unpriced)
 }
-/** Usage whose price is unknown and not yet acknowledged. */
-const pending = and(gt(T.usage.unpriced, 0), eq(T.usage.acknowledged, false))!
-
-/** Count the unacknowledged requests without a known price in the last seven days. */
-export const pendingUnpriced: Effect.Effect<PendingUnpriced, Database.DatabaseError, Database.Database> = Effect.gen(
-  function* () {
-    const db = yield* Database.Database
-    const now = yield* Clock.currentTimeMillis
-    const [snapshot] = yield* db
-      .select({ count: count(), last: max(T.usage.id), created: max(T.usage.created) })
-      .from(T.usage)
-      .where(and(pending, gt(T.usage.created, now - AllowanceWindow)))
-    if (snapshot === undefined || snapshot.last === null || snapshot.created === null) {
-      return { count: 0, clear: Effect.succeed(0) }
-    }
-    // The ID separates simultaneous requests. The timestamp excludes reused IDs after pruning.
-    const clear = db
-      .update(T.usage)
-      .set({ acknowledged: true })
-      .where(
-        and(
-          pending,
-          lte(T.usage.id, snapshot.last),
-          lte(T.usage.created, snapshot.created),
-          gt(T.usage.created, now - AllowanceWindow)
-        )
-      )
-      .returning({ id: T.usage.id })
-      .pipe(
-        Effect.map((rows) => rows.length),
-        Database.attempt
-      )
-    return { count: snapshot.count, clear }
-  }
-).pipe(Database.attempt)
-
 const read = Effect.gen(function* () {
   const db = yield* Database.Database
   const now = yield* Clock.currentTimeMillis
   const [saved] = yield* db.select().from(T.allowances).where(eq(T.allowances.id, 1))
   const [usage] = yield* db
-    .select({ ...totals, oldest: min(T.usage.created), pending: sql<number>`count(*) filter (where ${pending})` })
+    .select({ ...totals, oldest: min(T.usage.created) })
     .from(T.usage)
     .where(gt(T.usage.created, now - AllowanceWindow))
   const limit = yield* pipe(
@@ -83,9 +42,7 @@ const read = Effect.gen(function* () {
   return yield* Balance.make({
     limit: limit ?? undefined,
     paused: saved?.paused ?? false,
-    unpriced: saved?.unpriced ?? "block",
-    spend,
-    pending: usage?.pending ?? 0
+    spend
   }).pipe(
     Effect.mapBoth({
       onFailure: Database.invalidData,
@@ -119,30 +76,28 @@ export const assertAvailable = Effect.gen(function* () {
   if (balance.paused && (yield* RespectPause)) {
     return yield* AllowanceError.make({ reason: AllowanceErrorReason.cases.Paused.make({}) })
   }
-  const reason = Balance.blocked(balance)
-  if (reason !== undefined) {
-    return yield* AllowanceError.make({ reason })
+  if (balance.available === 0) {
+    return yield* AllowanceError.make({ reason: AllowanceErrorReason.cases.Exhausted.make({}) })
+  }
+  const { provider } = (yield* CurrentTraitsConfig).models.decision
+  if (!reportsCost[provider] && balance.limit !== Money.Unlimited) {
+    return yield* AllowanceError.make({ reason: AllowanceErrorReason.cases.Uncapped.make({ provider }) })
   }
 })
 
 const save = Effect.fnUntraced(function* ({
   expectedLimit,
   paused,
-  limit,
-  unpriced,
-  unchanged
+  limit
 }: {
   readonly expectedLimit: Money.UsdLimit | undefined
   readonly paused: boolean
   readonly limit?: Money.UsdLimit | undefined
-  readonly unpriced?: UnpricedPolicy
-  readonly unchanged?: SQL | undefined
 }) {
   const db = yield* Database.Database
   const updated = yield* Clock.currentTimeMillis
   const values = {
     paused,
-    ...(unpriced !== undefined && { unpriced }),
     ...(limit !== undefined && { nanodollars: Money.toNanodollars(limit) }),
     updated
   }
@@ -154,14 +109,12 @@ const save = Effect.fnUntraced(function* ({
           .onConflictDoUpdate({
             target: T.allowances.id,
             set: values,
-            setWhere: and(isNull(T.allowances.nanodollars), unchanged)!
+            setWhere: isNull(T.allowances.nanodollars)
           })
       : db
           .update(T.allowances)
           .set(values)
-          .where(
-            and(eq(T.allowances.id, 1), eq(T.allowances.nanodollars, Money.toNanodollars(expectedLimit)), unchanged)
-          )
+          .where(and(eq(T.allowances.id, 1), eq(T.allowances.nanodollars, Money.toNanodollars(expectedLimit))))
   const rows = yield* write.returning().pipe(Database.attempt)
   if (Array.isReadonlyArrayEmpty(rows)) {
     return yield* AllowanceChangedError.make({})
@@ -189,26 +142,6 @@ export const resume = Effect.fn("AllowanceStore.resume")((expectedLimit: Money.U
 /** Save only if the limit still matches `expected` (undefined if unset). */
 export const set = Effect.fn("AllowanceStore.set")((expectedLimit: Money.UsdLimit | undefined, limit: Money.UsdLimit) =>
   save({ expectedLimit, limit, paused: false })
-)
-
-/** A policy-only change preserves both the limit and the pause state. */
-export const configure = Effect.fn("AllowanceStore.configure")(
-  ({
-    expected,
-    unpriced,
-    limit
-  }: {
-    readonly expected: Balance.Balance
-    readonly unpriced: UnpricedPolicy
-    readonly limit?: Money.UsdLimit | undefined
-  }) =>
-    save({
-      expectedLimit: expected.limit,
-      paused: limit === undefined && expected.paused,
-      limit,
-      unpriced,
-      unchanged: and(eq(T.allowances.unpriced, expected.unpriced), eq(T.allowances.paused, expected.paused))
-    })
 )
 
 /** Record one completed model request against this session and the allowance. */

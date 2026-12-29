@@ -11,7 +11,7 @@ export const request = AllowanceAmount.request({
   |
   | Declining hides checking and reflection across worktrees until you resume Traits. Cancelling pauses prompts for this session.
   |
-  | Zero blocks new spending. -1 removes the weekly limit. Your decision model provider may charge for these requests. In-flight requests may exceed the limit. Keep the current missing-price policy unless you want to change it. Block (default) stops further requests under a finite limit. Warn counts only known costs, so actual charges may exceed the limit.
+  | Zero blocks new spending. -1 removes the weekly limit. Your decision model provider may charge for these requests. In-flight requests may exceed the limit.
   `),
   title: Allowance.label,
   description: "The maximum decision model spend in USD over any seven days."

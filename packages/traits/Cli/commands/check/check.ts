@@ -1,7 +1,7 @@
 import { Schema as S } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 
-import { allowance, dotenv, optional, unpriced, Verbose } from "../../Flags.ts"
+import { allowance, dotenv, optional, Verbose } from "../../Flags.ts"
 import * as Handler from "../../Handler.ts"
 
 const params = {
@@ -29,7 +29,6 @@ const params = {
     )
   ),
   allowance,
-  unpriced,
   dotenv,
   fixUncertain: Flag.Boolean("fix-uncertain").pipe(
     Flag.withDefault(false),

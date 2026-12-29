@@ -378,14 +378,11 @@ resumes checking and reflection without raising the limit. You can also run
   list. If no Traits tools appear, check the harness's server logs.
 - **The agent reports that Traits cannot check files.** Check the reported
   configuration or credential error. Restart the server after changing `.env`.
-- **The weekly cost is incomplete.** Check `spend.unpricedRequests` in
-  `npx traits allowance status`. A provider omitted a price. The default policy
-  blocks further requests under a finite limit until missing prices expire or
-  are acknowledged. If the user explicitly accepts that charges may exceed the
-  limit, use `npx traits allowance clear-unpriced` for current requests only or
-  `npx traits allowance set --unpriced warn` for future requests too. Prompt via
-  `setAllowance` with `configureUnpriced: true`. Restore blocking with
-  `--unpriced block`. Never infer consent from an ordinary request to resume
+- **Traits refuses to spend under the limit.** The `openai` and `cloudflare`
+  providers report no prices, so a dollar limit cannot cap them. Ask the user
+  whether to continue without a limit, and if they agree run
+  `npx traits allowance set --usd -1`. Otherwise set `models.decision` to an
+  `openrouter` model. Never infer consent from an ordinary request to resume
   Traits.
 - **Forms fail or disappear.** Set `"elicitation": "client"` in `traits.json` to
   have the agent ask about allowances and trait adoption directly. The default

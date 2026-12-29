@@ -111,7 +111,7 @@ const run = Effect.fnUntraced(
 
 export default Effect.fn("Cli.Tensions")((args: Args) =>
   Display.setupWarnings.pipe(
-    Effect.andThen(AllowanceSetup.ensure(args.allowance, args.unpriced)),
+    Effect.andThen(AllowanceSetup.ensure(args.allowance)),
     Effect.andThen(run(args)),
     Effect.provide(
       ProjectStore.layer.pipe(Layer.provideMerge(Preflight.layerAgent), Layer.provideMerge(EnvFile.layer(args.dotenv)))

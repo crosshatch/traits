@@ -10,7 +10,7 @@ export const request = AllowanceAmount.request({
   |
   | Declining hides checking and reflection across worktrees until you resume Traits. Cancelling pauses prompts for this session.
   |
-  | -1 removes the weekly limit. Your decision model provider may charge for these requests. In-flight requests may exceed the limit. Keep the current missing-price policy unless you want to change it. Block (default) stops further requests under a finite limit. Warn counts only known costs, so actual charges may exceed the limit.
+  | -1 removes the weekly limit. Your decision model provider may charge for these requests. In-flight requests may exceed the limit.
   `),
   title: "Raise the weekly limit by (USD)",
   description: "The amount in USD to add to the weekly limit across worktrees."

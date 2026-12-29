@@ -248,7 +248,7 @@ export default Effect.fn("Cli.Check")(function* (args: Args) {
   }
   return yield* Display.setupWarnings.pipe(
     Effect.andThen(reviewed(args.frozen)),
-    Effect.andThen(AllowanceSetup.ensure(args.allowance, args.unpriced)),
+    Effect.andThen(AllowanceSetup.ensure(args.allowance)),
     Effect.andThen(run(args)),
     Effect.provideServiceEffect(
       Check.CheckSelection,

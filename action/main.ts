@@ -89,7 +89,6 @@ Effect.gen(function* () {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const runner = yield* Config.NonEmptyString("RUNNER_TEMP")
   const allowance = yield* Config.String("ALLOWANCE")
-  const unpriced = yield* Config.String("UNPRICED").pipe(Config.withDefault("block"))
   const review = yield* Config.Boolean("REVIEW")
   const frozen = yield* Config.Boolean("FROZEN").pipe(Config.withDefault(true))
   const baseline = yield* Config.Boolean("BASELINE").pipe(Config.withDefault(false))
@@ -121,7 +120,7 @@ Effect.gen(function* () {
     yield* overrideAgent(agent)
   }
   const cli = yield* path.fromFileUrl(new URL(import.meta.resolve("traits/Cli/main.ts")))
-  const args = baseline ? [cli, "baseline"] : [cli, "check", "--allowance", allowance, "--unpriced", unpriced]
+  const args = baseline ? [cli, "baseline"] : [cli, "check", "--allowance", allowance]
   if (review && !baseline) {
     args.push("--review")
   }

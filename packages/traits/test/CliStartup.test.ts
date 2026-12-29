@@ -187,7 +187,7 @@ describe("command startup", () => {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const unasked = yield* start({
-        args: ["inheritance", "review", "--allowance", "2", "--unpriced", "warn"],
+        args: ["inheritance", "review", "--allowance", "2"],
         canPrompt: false,
         files: pendingFiles
       })
@@ -195,7 +195,7 @@ describe("command startup", () => {
       assert.include(Array.join(unasked.lines, "\n"), "--unattended")
 
       const reviewed = yield* start({
-        args: ["inheritance", "review", "--unattended", "--allowance", "2", "--unpriced", "warn"],
+        args: ["inheritance", "review", "--unattended", "--allowance", "2"],
         canPrompt: false,
         files: pendingFiles
       })
@@ -254,7 +254,7 @@ describe("command startup", () => {
       const { lines, result } = yield* start({ args: ["check"], canPrompt: true, files: configured })
       Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 130))
       assert.isTrue(Exit.hasInterrupts(result))
-      assert.include(lines[1]!, "Weekly decision model allowance (USD)")
+      assert.include(lines[1]!, "Run without a limit?")
       assert.strictEqual(String.trim(Array.join(Array.drop(lines, 2), "")), "")
     })
   )
@@ -264,14 +264,6 @@ describe("command startup", () => {
       const { lines, result } = yield* start({ args: ["allowance", "set", "--usd=2.50"], canPrompt: false })
       Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 0))
       assert.deepEqual(Array.drop(lines, 1), ["Weekly allowance set to $2.50."])
-    })
-  )
-
-  it.effect("does nothing when there are no missing prices to clear", () =>
-    Effect.gen(function* () {
-      const { lines, result } = yield* start({ args: ["allowance", "clear-unpriced"], canPrompt: false })
-      assert.isTrue(Exit.isSuccess(result))
-      assert.include(lines, "No missing prices to acknowledge.")
     })
   )
 
@@ -290,19 +282,11 @@ describe("command startup", () => {
     })
   )
 
-  it.effect("allows explicit missing-price policy changes with or without a weekly limit", () =>
+  it.effect("requires a weekly limit to set", () =>
     Effect.gen(function* () {
-      const policy = yield* start({ args: ["allowance", "set", "--unpriced", "warn"], canPrompt: false })
-      assert.isTrue(Exit.isSuccess(policy.result))
-      assert.include(Array.join(policy.lines, " "), "Actual spending may exceed")
-      const combined = yield* start({
-        args: ["allowance", "set", "--usd", "0.50", "--unpriced", "block"],
-        canPrompt: false
-      })
-      assert.isTrue(Exit.isSuccess(combined.result))
-      assert.include(Array.join(combined.lines, " "), "$0.50")
-      const invalid = yield* start({ args: ["allowance", "set", "--unpriced", "ignore"], canPrompt: false })
-      assert.isTrue(Exit.isFailure(invalid.result))
+      const set = yield* start({ args: ["allowance", "set", "--usd", "0.50"], canPrompt: false })
+      assert.isTrue(Exit.isSuccess(set.result))
+      assert.include(Array.join(set.lines, " "), "$0.50")
       const empty = yield* start({ args: ["allowance", "set"], canPrompt: false })
       assert.isTrue(Exit.isFailure(empty.result))
     })
@@ -331,7 +315,51 @@ describe("command startup", () => {
       yield* ensure()
       yield* ensure(Money.Usd.make(5))
       assert.deepEqual(warnings, [unlimitedWarning, unlimitedWarning])
-    }).pipe(Effect.provide(TempAllowance.layer().pipe(Layer.provideMerge(NodeServices.layer))))
+    }).pipe(
+      Effect.provide([
+        TempAllowance.layer().pipe(Layer.provideMerge(NodeServices.layer)),
+        TempAllowance.layerConfig("openrouter")
+      ])
+    )
+  )
+
+  it.effect("asks only whether to run without a limit when the provider reports no prices", () =>
+    Effect.gen(function* () {
+      const output: Array<string> = []
+      const ensure = (answer: string) =>
+        Effect.gen(function* () {
+          const input = yield* Queue.unbounded<Terminal.UserInput, Cause.Done>()
+          for (const name of [answer, "enter"]) {
+            yield* Queue.offer(input, {
+              input: Option.some(name),
+              key: { name, ctrl: false, meta: false, shift: false }
+            })
+          }
+          yield* Queue.end(input)
+          yield* AllowanceSetup.ensure(undefined).pipe(
+            Effect.provideService(
+              Terminal.Terminal,
+              terminal(input, (text) => output.push(text))
+            ),
+            Effect.provideService(TerminalCapabilities.TerminalCapabilities, {
+              canPrompt: true,
+              canAnimate: false,
+              canColor: false
+            })
+          )
+          return yield* AllowanceStore.status
+        })
+      const declined = yield* ensure("n")
+      assert.isUndefined(declined.limit)
+      assert.include(Array.join(output, ""), "The openai provider reports no request prices")
+      const accepted = yield* ensure("y")
+      assert.strictEqual(accepted.limit, Money.Unlimited)
+    }).pipe(
+      Effect.provide([
+        TempAllowance.layer().pipe(Layer.provideMerge(NodeServices.layer)),
+        TempAllowance.layerConfig("openai")
+      ])
+    )
   )
 
   it("reads USD amounts and -1 without treating overflow as unlimited", () => {

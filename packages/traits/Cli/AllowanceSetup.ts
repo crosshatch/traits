@@ -2,7 +2,9 @@ import { Console, Data, Effect, Option, pipe, Schema as S, String } from "effect
 import { Prompt } from "effect/cli"
 
 import * as Allowance from "../Allowance/index.ts"
+import { type ModelProvider, reportsCost } from "../Provider/index.ts"
 import { Money } from "../schema/index.ts"
+import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import * as CliUtil from "./CliUtil.ts"
 import * as Display from "./Display.ts"
 
@@ -11,18 +13,13 @@ export const warnUnlimited = Display.warning(
 )
 
 /** Saves the allowance given by the flag. Without one, asks for an allowance the first time the checkout is checked. */
-export const ensure = Effect.fnUntraced(function* (
-  flag: Money.UsdLimit | undefined,
-  unpriced?: Allowance.UnpricedPolicy
-) {
-  const current = yield* Allowance.AllowanceStore.status
-  if (flag !== undefined || current.limit !== undefined) {
-    if (unpriced !== undefined) {
-      yield* Allowance.AllowanceStore.configure({ expected: current, unpriced, limit: flag })
-    } else if (flag !== undefined) {
-      yield* Allowance.AllowanceStore.set(current.limit, flag)
+export const ensure = Effect.fnUntraced(function* (flag: Money.UsdLimit | undefined) {
+  const { limit } = yield* Allowance.AllowanceStore.status
+  if (flag !== undefined || limit !== undefined) {
+    if (flag !== undefined) {
+      yield* Allowance.AllowanceStore.set(limit, flag)
     }
-    if ((flag ?? current.limit) === Money.Unlimited) {
+    if ((flag ?? limit) === Money.Unlimited) {
       yield* warnUnlimited
     }
     return
@@ -30,15 +27,15 @@ export const ensure = Effect.fnUntraced(function* (
   if (!(yield* CliUtil.canPrompt)) {
     return yield* Allowance.AllowanceError.make({ reason: Allowance.AllowanceErrorReason.cases.NotSet.make({}) })
   }
-  const answer = yield* prompt(Allowance.label, false).pipe(Effect.map(Option.getOrUndefined))
+  const { provider } = (yield* CurrentTraitsConfig).models.decision
+  const asked = reportsCost[provider] ? prompt(Allowance.label, false) : confirmUncapped(provider)
+  const answer = yield* asked.pipe(Effect.map(Option.getOrUndefined))
   if (answer === undefined) {
     return
   }
-  yield* Allowance.AllowanceStore.configure({
-    expected: current,
-    unpriced: unpriced ?? current.unpriced,
-    limit: answer
-  }).pipe(Effect.catchTags({ AllowanceChangedError: () => Effect.void }))
+  yield* Allowance.AllowanceStore.set(limit, answer).pipe(
+    Effect.catchTags({ AllowanceChangedError: () => Effect.void })
+  )
   if ((yield* Allowance.AllowanceStore.status).limit === Money.Unlimited) {
     yield* warnUnlimited
   }
@@ -49,12 +46,10 @@ export const raise = Effect.gen(function* () {
   if (!(yield* CliUtil.canPrompt)) {
     return false
   }
-  const status = yield* Allowance.AllowanceStore.status
-  const blocked = Allowance.Balance.blocked(status)
-  if (blocked?._tag !== "Exhausted") {
-    return blocked === undefined
+  const { available, limit } = yield* Allowance.AllowanceStore.status
+  if (available !== 0) {
+    return true
   }
-  const { limit } = status
   const current = limit ?? 0
   const answer = yield* prompt(
     `The weekly allowance of ${Money.format(current)} is used up. Enter a higher limit or -1 for no limit, or press Enter to keep these results`,
@@ -72,6 +67,17 @@ export const raise = Effect.gen(function* () {
   }
   return latest.available !== 0
 })
+
+const quit = { QuitError: () => Console.log("").pipe(Effect.andThen(Effect.interrupt)) }
+
+const confirmUncapped = (provider: ModelProvider) =>
+  Prompt.Confirm({
+    message: `The ${provider} provider reports no request prices, so a weekly USD limit cannot cap its spending. Run without a limit?`
+  }).pipe(
+    Prompt.run,
+    Effect.map((accepted) => (accepted ? Option.some<Money.UsdLimit>(Money.Unlimited) : Option.none())),
+    Effect.catchTags(quit)
+  )
 
 const Action = Data.taggedEnum<Prompt.ActionDefinition>()
 
@@ -99,4 +105,4 @@ const prompt = (label: string, skippable: boolean) =>
         /^(?:-1?|\d*(?:\.\d{0,9})?)$/u.test(next) ? Action.NextFrame({ state: next }) : Action.Beep()
       )
     }
-  }).pipe(Prompt.run, Effect.catchTags({ QuitError: () => Console.log("").pipe(Effect.andThen(Effect.interrupt)) }))
+  }).pipe(Prompt.run, Effect.catchTags(quit))

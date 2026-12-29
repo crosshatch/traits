@@ -157,11 +157,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         assert.notDeepEqual(first.files, second.files)
       }).pipe(
         Effect.provide(
-          Layer.mergeAll(
-            TestDatabase.layerAt(root),
-            TempAllowance.layer(Money.Usd.make(100)),
-            DefaultSegmenter.layer
-          ).pipe(Layer.provideMerge(TempRepo.layer(root)))
+          Layer.mergeAll(TestDatabase.layerAt(root), TempAllowance.layer(Money.Unlimited), DefaultSegmenter.layer).pipe(
+            Layer.provideMerge(TempRepo.layer(root))
+          )
         ),
         Effect.provideService(Agent, TestAgent.unexpected)
       )

@@ -57,12 +57,11 @@ available. `npx traits allowance set --usd 2.50` works too, and
 
 ## Questions
 
-Traits asks you three kinds of question: how much to allow, what to do about
-missing prices, and which proposed changes to adopt. With
-`"elicitation": "auto"`, the default, it uses MCP forms where the harness
-supports them, and otherwise has the agent ask with its question UI or in chat.
-For a delegated allowance question, the agent submits your answer to
-`setAllowance` with the one-use request ID it was given.
+Traits asks you two kinds of question: how much to allow, and which proposed
+changes to adopt. With `"elicitation": "auto"`, the default, it uses MCP forms
+where the harness supports them, and otherwise has the agent ask with its
+question UI or in chat. For a delegated allowance question, the agent submits
+your answer to `setAllowance` with the one-use request ID it was given.
 
 Set `"elicitation": "client"` in `traits.json` to always ask through the agent,
 for harnesses that answer forms silently.

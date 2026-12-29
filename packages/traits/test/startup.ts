@@ -26,7 +26,7 @@ Effect.gen(function* () {
     DO_NOT_TRACK: "1",
     OPENAI_API_KEY: "test"
   }
-  const check = ["check", "--allowance", "2", "--unpriced", "warn"]
+  const check = ["check", "--allowance", "2"]
   const run = (args: ReadonlyArray<string>, requests = 0) => {
     const start = performance.now()
     const result = spawnSync(process.execPath, ["--import", probe, cli, ...args], {
