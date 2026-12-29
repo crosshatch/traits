@@ -24,11 +24,6 @@ const SearchMessage = UiSchema.TaggedEnum({
   FollowedResult: {}
 })
 
-const focusResult = (index: number) =>
-  index === -1
-    ? HtmlCommand.focus(field, () => Component.noop)
-    : HtmlCommand.focus(Array.getUnsafe(results, index), () => Component.noop)
-
 // Follows an href through the Router, keeping its `#heading`: Enter in the
 // field goes straight to the best result. Silent: the route change is the
 // result.
@@ -124,7 +119,11 @@ const SearchBoxNoDeps = Html.component({
       const first = found[0]
       return key === "Enter" && first !== undefined
         ? $.evolve({ open: false, query: "" }).run(FollowLink.make({ href: first.entry.href }))
-        : $.run(focusResult(target))
+        : $.run(
+            target === -1
+              ? HtmlCommand.focus(field, () => Component.noop)
+              : HtmlCommand.focus(Array.getUnsafe(results, target), () => Component.noop)
+          )
     },
     FollowedResult: ($) => $.evolve({ open: false, query: "" })
   },

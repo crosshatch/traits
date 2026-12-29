@@ -70,9 +70,6 @@ export type EffectModuleNames = ReadonlyMap<EffectModule, ReadonlySet<string>>
 
 const isEffectModule = (name: string): name is EffectModule => effectModules.has(name)
 
-const importedName = (specifier: ESTree.ImportSpecifier): string =>
-  specifier.imported.type === "Identifier" ? specifier.imported.name : specifier.imported.value
-
 /**
  * Collect `import { Effect } from "effect"`, `import { HttpClient } from "effect/http"`,
  * `import * as Effect from "effect/Effect"`, and `import * as HttpClient from "effect/http/HttpClient"` bindings.
@@ -95,7 +92,7 @@ export function collectEffectModuleNames(program: ESTree.Program): EffectModuleN
         if (specifier.type !== "ImportSpecifier") {
           continue
         }
-        const name = importedName(specifier)
+        const name = specifier.imported.type === "Identifier" ? specifier.imported.name : specifier.imported.value
         if (isEffectModule(name)) {
           add(name, specifier.local.name)
         }

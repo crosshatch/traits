@@ -201,10 +201,6 @@ export function hasVisibleTypeBinding({
   )
 }
 
-function typeReferenceName(type: ESTree.TSTypeReference): string | null {
-  return type.typeName.type === "Identifier" ? type.typeName.name : null
-}
-
 function aliasSubstitutions({
   alias,
   reference,
@@ -251,7 +247,7 @@ export function resolvedTypeMatches({
     readonly resolvingAliases: ReadonlySet<ESTree.TSTypeAliasDeclaration>
   }): boolean => {
     if (current.type === "TSTypeReference") {
-      const name = typeReferenceName(current)
+      const name = current.typeName.type === "Identifier" ? current.typeName.name : null
       if (name !== null) {
         const substitution = substitutions.get(name)
         if (substitution !== undefined && (current.typeArguments?.params.length ?? 0) === 0) {

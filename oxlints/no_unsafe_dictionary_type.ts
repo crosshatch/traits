@@ -52,10 +52,6 @@ function isTypeNode(node: ESTree.Node): node is ESTree.TSType {
   return typeNodeKinds.has(node.type)
 }
 
-function typeReferenceName(type: ESTree.TSTypeReference): string | null {
-  return type.typeName.type === "Identifier" ? type.typeName.name : null
-}
-
 function isInsideTypeAliasDeclaration(node: ESTree.Node): boolean {
   let current: ESTree.Node | null = node.parent
   while (current !== null && current.type !== "Program") {
@@ -71,7 +67,7 @@ function isPlainAliasConsumerUse(node: ESTree.TSType, environment: TypeEnvironme
   if (node.type !== "TSTypeReference" || (node.typeArguments?.params.length ?? 0) > 0) {
     return false
   }
-  const name = typeReferenceName(node)
+  const name = node.typeName.type === "Identifier" ? node.typeName.name : null
   return (
     name !== null &&
     visibleTypeAlias({ name, use: node, environment: environment.typeAliases }) !== null &&

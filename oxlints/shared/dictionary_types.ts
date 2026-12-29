@@ -34,12 +34,6 @@ export type TypeEnvironment = {
   readonly typeAliases: LexicalTypeAliasEnvironment
 }
 
-function declaredStatement(statement: ESTree.Statement): ESTree.Node | null {
-  return statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
-    ? (statement.declaration ?? null)
-    : statement
-}
-
 export function createTypeEnvironment(
   program: ESTree.Program,
   visitorKeys: Readonly<Record<string, readonly string[]>>
@@ -47,7 +41,10 @@ export function createTypeEnvironment(
   const interfaces = new Map<string, ESTree.TSInterfaceDeclaration[]>()
 
   for (const statement of program.body) {
-    const declaration = declaredStatement(statement)
+    const declaration =
+      statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
+        ? statement.declaration
+        : statement
     if (declaration?.type !== "TSInterfaceDeclaration") {
       continue
     }
@@ -100,22 +97,14 @@ function unwrapTransparentType(type: ESTree.TSType): ESTree.TSType {
   return current
 }
 
-function isNeverType(type: ESTree.TSType): boolean {
-  return unwrapTransparentType(type).type === "TSNeverKeyword"
-}
-
 function isEffectivelyEmptyMember(member: ESTree.TSSignature): boolean {
   return (
     member.type === "TSPropertySignature" &&
     member.optional &&
     member.typeAnnotation !== null &&
     member.typeAnnotation !== undefined &&
-    isNeverType(member.typeAnnotation.typeAnnotation)
+    unwrapTransparentType(member.typeAnnotation.typeAnnotation).type === "TSNeverKeyword"
   )
-}
-
-function isEffectivelyEmptyTypeLiteral(type: ESTree.TSTypeLiteral): boolean {
-  return Array.isReadonlyArrayEmpty(type.members) || Array.every(type.members, isEffectivelyEmptyMember)
 }
 
 function isEffectivelyEmptyInterface(declarations: readonly ESTree.TSInterfaceDeclaration[]): boolean {
@@ -197,7 +186,7 @@ function unsafeDirectValue({
   if (unwrapped.type === "TSObjectKeyword") {
     return "object"
   }
-  if (unwrapped.type === "TSTypeLiteral" && isEffectivelyEmptyTypeLiteral(unwrapped)) {
+  if (unwrapped.type === "TSTypeLiteral" && Array.every(unwrapped.members, isEffectivelyEmptyMember)) {
     return "empty-object"
   }
   if (unwrapped.type === "TSUnionType") {

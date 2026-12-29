@@ -13,8 +13,6 @@ const CodeBlockMessage = UiSchema.TaggedEnum({
   ChangedStatus: { status: CopyStatus }
 })
 
-const plain = (code: string) => Array.map(String.split(code, "\n"), (line) => [[line, "foreground"] as const])
-
 const highlightMarker = /\s*(?:\/\/|#)\s*\[!code highlight\]\s*$/u
 
 const languageNames: Record<string, string> = {
@@ -41,12 +39,6 @@ const languageNames: Record<string, string> = {
 
 const unnumbered = new Set(["", "sh", "bash", "shell", "console", "text"])
 
-const withoutMarkers = (code: string) =>
-  Array.join(
-    Array.map(String.split(code, "\n"), (line) => String.replace(line, highlightMarker, "")),
-    "\n"
-  )
-
 export const CodeBlock = Html.component({
   name: "DocCodeBlock",
   props: S.Struct({ language: S.String, code: S.String }),
@@ -57,16 +49,19 @@ export const CodeBlock = Html.component({
   update: {
     ClickedCopy: ($) =>
       $.run(
-        CopyText.make({ text: withoutMarkers($.props.code) }).pipe(
-          Command.map((status) => CodeBlockMessage.ChangedStatus({ status }))
-        )
+        CopyText.make({
+          text: Array.join(
+            Array.map(String.split($.props.code, "\n"), (line) => String.replace(line, highlightMarker, "")),
+            "\n"
+          )
+        }).pipe(Command.map((status) => CodeBlockMessage.ChangedStatus({ status })))
       ),
     ChangedStatus: ($, { status }) => $.evolve({ status })
   },
   view: (h, { status }) => {
     const { code, language } = h.props
-    const lines = highlighted[`${language}\n${code}`] ?? plain(code)
     const source = String.split(code, "\n")
+    const lines = highlighted[`${language}\n${code}`] ?? Array.map(source, (line) => [[line, "foreground"] as const])
     const numbered = !unnumbered.has(language) && lines.length >= 4
     return h.figure.class("group/code relative my-6 overflow-hidden bg-fill").children(
       h.div

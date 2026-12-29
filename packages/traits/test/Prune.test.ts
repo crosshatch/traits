@@ -86,14 +86,15 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         const { pin } = yield* Trait.read("traits/example.md")
         const [model] = yield* db.insert(T.models).values({ provider: "openai", model: "gpt" }).returning()
         assert.isDefined(model)
-        const row = (index: number) => ({
-          path: index % 3 === 0 ? "gone.ts" : "a.ts",
-          model: model.id,
-          fileDigest: index === 700 ? file.digest : `${index}`,
-          criteriaDigest: pin.digest,
-          complete: true
-        })
-        yield* db.insert(T.assessments).values(Array.makeBy(1200, row))
+        yield* db.insert(T.assessments).values(
+          Array.makeBy(1200, (index: number) => ({
+            path: index % 3 === 0 ? "gone.ts" : "a.ts",
+            model: model.id,
+            fileDigest: index === 700 ? file.digest : `${index}`,
+            criteriaDigest: pin.digest,
+            complete: true
+          }))
+        )
         const pruned = yield* pruneAssessments({ dryRun: false })
         assert.deepEqual(pruned, { file: 400, model: 0, superseded: 799, kept: 1 })
         const left = yield* db.select({ fileDigest: T.assessments.fileDigest }).from(T.assessments)

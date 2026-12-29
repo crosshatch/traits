@@ -10,16 +10,12 @@ import * as Database from "../Database/index.ts"
 import { GitRoot } from "../Git/index.ts"
 import { relations, T } from "../Tables/index.ts"
 
-const stat = Effect.fnUntraced(function* (file: string) {
-  const fs = yield* FileSystem.FileSystem
-  return yield* fs.lstat(file).pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined))
-})
-
 const client = Effect.fn("LocalDatabase.client")(
   function* (directory: string) {
+    const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const file = path.join(directory, Database.filename)
-    const existing = yield* stat(file)
+    const existing = yield* fs.lstat(file).pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined))
     if (existing !== undefined && existing.type !== "File") {
       return yield* Database.DatabaseError.make({
         reason: Database.DatabaseErrorReason.cases.NotRegularFile.make({ path: file })

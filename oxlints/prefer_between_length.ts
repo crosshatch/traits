@@ -4,9 +4,6 @@ import { defineRule, type ESTree } from "vite-plus/lint/plugins"
 const memberName = (node: ESTree.Node): string | null =>
   node.type === "MemberExpression" && !node.computed && node.property.type === "Identifier" ? node.property.name : null
 
-const calledMember = (node: ESTree.Node): string | null =>
-  node.type === "CallExpression" ? memberName(node.callee) : null
-
 const isCheckCall = (node: ESTree.Node): node is ESTree.CallExpression =>
   node.type === "CallExpression" && memberName(node.callee) === "check"
 
@@ -39,7 +36,8 @@ export const preferBetweenLength = defineRule({
         return
       }
       const checks = isCheck ? chainedChecks(node) : node.arguments
-      const has = (name: string): boolean => Array.some(checks, (check) => calledMember(check) === name)
+      const has = (name: string): boolean =>
+        Array.some(checks, (check) => check.type === "CallExpression" && memberName(check.callee) === name)
       if (has("isMinLength") && has("isMaxLength")) {
         context.report({ node, messageId: "between" })
       }

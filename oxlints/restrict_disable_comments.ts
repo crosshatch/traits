@@ -1,4 +1,4 @@
-import { Array, Option, pipe, String } from "effect"
+import { Array, flow, Option, pipe, String } from "effect"
 import { defineRule } from "vite-plus/lint/plugins"
 
 const typeAssertionRules: ReadonlySet<string> = new Set([
@@ -10,15 +10,17 @@ const typeAssertionRules: ReadonlySet<string> = new Set([
 
 const directive = /^\s*(?:oxlint|eslint)-disable(?:-next-line|-line)?(?=\s|$)(?<rest>.*)$/su
 
-const normalize = (rule: string) => String.replace(String.trim(rule), /^@?typescript-eslint\//u, "typescript/")
-
 const parse = (comment: string) =>
   pipe(
     Option.fromNullishOr(directive.exec(comment)?.groups?.rest),
     Option.map((rest) => {
       const [list, ...reason] = String.split(rest, /\s--(?:\s|$)/u)
       return {
-        rules: pipe(String.split(list, ","), Array.map(normalize), Array.filter(String.isNonEmpty)),
+        rules: pipe(
+          String.split(list, ","),
+          Array.map(flow(String.trim, String.replace(/^@?typescript-eslint\//u, "typescript/"))),
+          Array.filter(String.isNonEmpty)
+        ),
         reason: String.trim(Array.join(reason, " -- "))
       }
     })
