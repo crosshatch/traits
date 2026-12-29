@@ -1,4 +1,4 @@
-import { Array, Effect, flow, Option, pipe, Predicate, Record, Ref, Result, Stream } from "effect"
+import { Array, Deferred, Effect, flow, pipe, Predicate, Record, Result, Stream } from "effect"
 
 import { type Assessment, AssessmentStore, IncompleteAssessmentReason } from "../Assessment/index.ts"
 import { DecisionPolicy } from "../Decision/index.ts"
@@ -18,7 +18,7 @@ import { checkPack } from "./checkPack.ts"
 import { CheckProgress } from "./CheckProgress.ts"
 import type { CheckResult } from "./CheckResult/CheckResult.ts"
 import { FileRead, FileResult } from "./CheckResult/FileResult.ts"
-import type { SegmentResult } from "./CheckResult/SegmentResult.ts"
+import * as SegmentResult from "./CheckResult/SegmentResult.ts"
 import * as TraitResult from "./CheckResult/TraitResult.ts"
 import * as CheckSelection from "./CheckSelection.ts"
 import * as PreparedTrait from "./PreparedTrait.ts"
@@ -32,7 +32,7 @@ interface PendingTrait {
 /** A pending trait with a result for each of the file's segments, where one is saved. */
 interface PendingResults {
   readonly trait: PendingTrait
-  readonly results: Array<SegmentResult | undefined>
+  readonly results: Array<SegmentResult.SegmentResult | undefined>
   /** How many segments have no saved result. */
   readonly count: number
 }
@@ -69,7 +69,7 @@ export const check = Effect.gen(function* () {
   const contradicting = new Set(
     Array.flatMap(contradictions, (contradiction) => [contradiction.first, contradiction.second])
   )
-  const rejection = yield* Ref.make(Option.none<ProviderError>())
+  const rejection = yield* Deferred.make<never, ProviderError>()
   const paths = Array.isReadonlyArrayEmpty(assessable)
     ? []
     : yield* Effect.map(Input.select, Array.filter(CheckSelection.selects(files)))
@@ -151,7 +151,7 @@ export const check = Effect.gen(function* () {
     const locations = Array.map(segments, flow(Segment.location, PositionRange.key))
     const work = Array.map(pending, (trait): PendingResults => {
       const saved = trait.partial === undefined ? undefined : PositionRange.index(trait.partial.segments)
-      const results: Array<SegmentResult | undefined> = Array.map(locations, (location) => {
+      const results: Array<SegmentResult.SegmentResult | undefined> = Array.map(locations, (location) => {
         const match = saved?.get(location)
         return match === undefined ? undefined : Result.succeed(match)
       })
@@ -180,16 +180,13 @@ export const check = Effect.gen(function* () {
             trait: { resolved, partial },
             count
           } = item
-          if (resolved.content.prelude !== undefined) {
-            const prior = yield* Ref.get(rejection)
-            if (Option.isSome(prior)) {
-              progress?.skip(count)
-              traitResults[resolved.pin.path] = TraitResult.TraitResult.cases.Incomplete.make({
-                reason: IncompleteAssessmentReason.IncompleteAssessmentReason.cases.ModelUnavailable.make({}),
-                ...(partial && { partial })
-              })
-              continue
-            }
+          if (resolved.content.prelude !== undefined && (yield* Deferred.isDone(rejection))) {
+            progress?.skip(count)
+            traitResults[resolved.pin.path] = TraitResult.TraitResult.cases.Incomplete.make({
+              reason: IncompleteAssessmentReason.IncompleteAssessmentReason.cases.ModelUnavailable.make({}),
+              ...(partial && { partial })
+            })
+            continue
           }
           const prepared = yield* PreparedTrait.make(resolved, input).pipe(
             Effect.tapError(() => Effect.sync(() => progress?.skip(count)))
@@ -210,12 +207,13 @@ export const check = Effect.gen(function* () {
           if (!Array.isArrayNonEmpty(asking)) {
             continue
           }
+          if (yield* Deferred.isDone(rejection)) {
+            progress?.skip(pack.length * asking.length)
+            continue
+          }
           yield* checkPack({
-            pack: {
-              segments: Array.map(pack, (entry) => entry.segment),
-              traits: Array.map(asking, (entry) => entry.prepared)
-            },
-            rejection
+            segments: Array.map(pack, (entry) => entry.segment),
+            traits: Array.map(asking, (entry) => entry.prepared)
           }).pipe(
             // Each request is saved as it returns, so a stopped pack asks again only for what is still missing.
             Stream.runForEach((assessed) =>
@@ -236,7 +234,8 @@ export const check = Effect.gen(function* () {
                   }
                 })
               )
-            )
+            ),
+            Effect.catchTags({ ProviderError: (error) => Deferred.fail(rejection, error) })
           )
         }
         for (const {
@@ -245,7 +244,9 @@ export const check = Effect.gen(function* () {
             results
           }
         } of ready) {
-          const outcome = TraitResult.fromSegmentResults(Array.filter(results, Predicate.isNotUndefined))
+          const outcome = TraitResult.fromSegmentResults(
+            Array.map(results, (result) => result ?? SegmentResult.unavailable)
+          )
           traitResults[resolved.pin.path] = outcome
           if (outcome._tag === "Assessed") {
             completedFromPending++
@@ -278,9 +279,8 @@ export const check = Effect.gen(function* () {
     [TelemetryConstants.TraitsAssessmentsCompleted]: cachedAssessments + completedFromPending,
     [TelemetryConstants.TraitsAssessmentsIncomplete]: pendingAssessments - completedFromPending
   })
-  const rejected = yield* Ref.get(rejection).pipe(Effect.map(Option.getOrUndefined))
-  if (rejected !== undefined) {
-    return yield* rejected
+  if (yield* Deferred.isDone(rejection)) {
+    return yield* Deferred.await(rejection)
   }
   return {
     context: { model, threshold, traits: defined },
