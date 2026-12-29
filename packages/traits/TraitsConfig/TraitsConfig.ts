@@ -4,6 +4,7 @@ import { GitRoot } from "../Git/index.ts"
 import { Threshold, GlobPatterns } from "../schema/index.ts"
 import * as JsonString from "../util/JsonString.ts"
 import { AgentConfig } from "./AgentConfig.ts"
+import { FormatConfig } from "./FormatConfig.ts"
 import { InheritanceConfig } from "./InheritanceConfig.ts"
 import { ModelConfig } from "./ModelConfig.ts"
 
@@ -20,6 +21,8 @@ export const TraitsConfig = S.Struct({
   agent: AgentConfig.annotateKey({
     description: "The agent preset or custom command for preludes, confirmation, trait drafting and fixes."
   }).pipe(S.optionalKey),
+  /** The formatter for the files Traits writes. Traits writes two-space JSON when omitted. */
+  format: FormatConfig.pipe(S.optionalKey),
   elicitation: S.Literals(["auto", "client"])
     .annotateKey({
       description:

@@ -29,6 +29,7 @@ validation and completion in your editor.
 | `elicitation`     | `"auto"`       | How explicit answers are collected. `auto` uses MCP forms when supported; `client` always asks through the agent.                                                           |
 | `threshold`       | `[0.45, 0.55]` | The cutoffs for applicability and conformance. Scores from the lower cutoff up to but excluding the upper are uncertain. Equal cutoffs disable this.                        |
 | `concurrency`     | `8`            | How many files are checked at once.                                                                                                                                         |
+| `format`          | none           | The formatter for the files Traits writes. See [formatting](#formatting).                                                                                                   |
 | `include`         | all Git files  | Globs that narrow which files are checked, such as `packages/core/**`. Trait discovery ignores it.                                                                          |
 | `inheritance`     | none           | The traits enabled or disabled from submodules and ignored directories, each with a digest. `traits inheritance` writes it. See [sharing](sharing.md).                      |
 | `exclude`         | `[]`           | Globs for files and directories that are never checked. They win over `include` and say nothing about which traits apply.                                                   |
@@ -36,6 +37,30 @@ validation and completion in your editor.
 
 By default Traits checks the files Git tracks or would track, outside
 submodules. Globs are relative to the repository root.
+
+## Formatting
+
+Traits rewrites `traits.json` when it saves a ruling on a trait from outside the
+project, and writes two-space JSON. If your formatter lays the file out
+differently, name it in `format` and Traits writes the formatter's output
+instead:
+
+```json
+{
+  "format": {
+    "command": "prettier",
+    "args": ["--stdin-filepath", "{path}"]
+  }
+}
+```
+
+The command runs from the repository root, receives the file's text on standard
+input and prints the formatted file to standard output. A formatter reading
+standard input cannot see which file it is formatting, so most need the name to
+pick a parser: a standalone `{path}` argument becomes the path of the file being
+written, relative to the repository root. If it exits with an error or prints
+something that is not a JSON object, the ruling is not saved and the file is
+left as it was.
 
 ## Models
 

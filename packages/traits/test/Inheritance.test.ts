@@ -256,6 +256,37 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Inherita
     })
   )
 
+  it.effect("writes the configuration as its formatter returns it and keeps the file when that is not JSON", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const config = (mode: string) =>
+        `{ "models": { "decision": "openai/gpt" }, "format": { "command": "node", "args": ["format.mjs", "${mode}", "{path}"] } }`
+      const root = yield* TempRepo.make({
+        ".gitignore": "node_modules/\n",
+        "traits.json": config("tabs"),
+        "format.mjs":
+          'let text = ""; process.stdin.on("data", (chunk) => (text += chunk)).on("end", () => process.stdout.write(process.argv[2] === "tabs" && process.argv[3] === "traits.json" ? JSON.stringify(JSON.parse(text), null, "\\t") : "formatted"))',
+        "node_modules/dep/traits/a.md": definition("a"),
+        "node_modules/dep/traits/b.md": definition("b")
+      })
+      const file = path.join(root, "traits.json")
+
+      yield* give({ root, path: "node_modules/dep/traits/a.md", enabled: true, directory: "node_modules/dep" })
+      const saved = yield* fs.readFileString(file)
+      assert.match(saved, /^\{\n\t"models": \{\n\t\t"decision": "openai\/gpt"\n\t\},/u)
+      assert.match(saved, /\n\t\t\t"a": "y:[0-9a-f]{64}"\n/u)
+
+      yield* fs.writeFileString(file, config("text"))
+      const failure = yield* Effect.flip(
+        give({ root, path: "node_modules/dep/traits/a.md", enabled: true, directory: "node_modules/dep" })
+      )
+      assert.strictEqual(failure._tag, "SchemaError")
+      const kept = yield* fs.readFileString(file)
+      assert.strictEqual(kept, config("text"))
+    })
+  )
+
   it.effect("finds submodule traits, leaves out disabled ones and ignores the project's own", () =>
     Effect.gen(function* () {
       const root = yield* TempRepo.make({
