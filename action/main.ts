@@ -94,6 +94,7 @@ Effect.gen(function* () {
   const baseline = yield* Config.Boolean("BASELINE").pipe(Config.withDefault(false))
   const agent = yield* Config.String("AGENT").pipe(Config.withDefault(""))
   const cache = yield* Config.Boolean("CACHE")
+  const published = yield* Config.String("CLI").pipe(Config.withDefault(""))
   const restored = yield* Config.Boolean("RESTORED")
   const file = yield* stat(TraitsConfig.filename)
   if (file?.type !== "File") {
@@ -119,7 +120,7 @@ Effect.gen(function* () {
   if (agent !== "") {
     yield* overrideAgent(agent)
   }
-  const cli = yield* path.fromFileUrl(new URL(import.meta.resolve("traits/Cli/main.ts")))
+  const cli = published === "" ? yield* path.fromFileUrl(new URL(import.meta.resolve("traits/Cli/main.ts"))) : published
   const args = baseline ? [cli, "baseline"] : [cli, "check", "--allowance", allowance]
   if (review && !baseline) {
     args.push("--review")

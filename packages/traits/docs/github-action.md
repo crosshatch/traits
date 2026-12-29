@@ -18,8 +18,10 @@ changed since an earlier run.
    provider, pass its [credentials](configuration.md#models) through the step's
    `env` instead.
 3. Save this workflow as `.github/workflows/traits.yml`. Replace `<commit-sha>`
-   with the full SHA of a Traits revision containing the
-   [action](https://github.com/crosshatch/traits/blob/main/action.yml).
+   with the full SHA of the commit tagged for a
+   [Traits release](https://github.com/crosshatch/traits/releases), 0.7.0 or
+   later. The action runs the published package of that release, so a commit
+   between releases can differ from the package it runs.
 
 ```yaml
 name: Traits
@@ -74,6 +76,7 @@ and the later copy wins.
 | `agent-timeout`      | none               | Maximum duration of one agent invocation, such as `15 minutes`. Applies only with `agent`.                |
 | `cache`              | `true`             | Restore and save decisions as a workflow artifact.                                                        |
 | `cache-key`          | `default`          | Namespace for saved decisions. Change it to start fresh.                                                  |
+| `from-source`        | `false`            | Run the CLI from the action's own revision, for developing Traits.                                        |
 | `github-token`       | the workflow token | Token that finds and downloads saved decisions.                                                           |
 
 The `state-restored` output is `true` when the run restored saved decisions.
@@ -106,8 +109,8 @@ submodule is not noticed until its traits have been reviewed once.
 
 ## What one run does
 
-1. **Install.** The action sets up Node and installs the Traits CLI from its own
-   revision.
+1. **Install.** The action sets up Node and installs the published Traits CLI of
+   the release it is pinned to.
 2. **Find.** It lists the repository's artifacts named
    `traits-decisions-<cache-key>` and takes the newest one that has not expired
    and was uploaded by a run of the repository itself. Artifacts from runs of

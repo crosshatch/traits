@@ -135,6 +135,18 @@ layer(NodeServices.layer)("the GitHub Action's check script", (it) => {
     120_000
   )
 
+  it.effect("runs the published CLI when one was installed", () =>
+    Effect.gen(function* () {
+      const { fs, cache, runCheck } = yield* setup
+      const path = yield* Path.Path
+      const cli = path.join(path.dirname(cache), "traits.mjs")
+      yield* fs.makeDirectory(path.dirname(cli), { recursive: true })
+      yield* fs.writeFileString(cli, `process.exitCode = process.argv[2] === "check" ? 7 : 8\n`)
+      const result = yield* runCheck(false, { CLI: cli })
+      assert.deepEqual<unknown>(result, { exitCode: 7, requests: 0, reported: "" })
+    }).pipe(TestClock.withLive)
+  )
+
   it.effect(
     "overrides the agent for the run and rejects an unknown preset or time limit",
     () =>
