@@ -127,6 +127,7 @@
       "unwrap-presence-only-options": "y:42d057011756768ebe0241905b6f63c8c39bb56a6626027e91b53294b0025ada",
       "user-messages-on-cli-domain-errors": "y:0675977923dc23ce8e73a10faeaf327791bcd41e7b194058a5f8fca51fa6ba67",
       "whole-operation-error-translation": "y:aedadf0fe256a6dc77a269345029adb745b250c05d619fa5ae1724f1d97b1e33",
+      "wildcard-reexports-in-barrels": "y:dd18c9b01fee24e8ce95cb30d17ae2b2ca23e0f051f09a1aa22f66283013f89e",
       "workspace-packages-first": "y:e3496ef1bc7324f9dc13f08d1da6a8024e37817abfbbb26de5f81d9a363c3013",
       "yield-effectable-errors-directly": "y:03addf8751dd411e77e2dd19da58106d491796ce8476c868e8dd5ed009bf41e6"
     }
