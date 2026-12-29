@@ -5,7 +5,7 @@ import * as Report from "../Report/index.ts"
 import { GlobPatterns } from "../schema/index.ts"
 import * as Tension from "../Tension/index.ts"
 import * as Trait from "../Trait/index.ts"
-import { withEnabled } from "../TraitsConfig/index.ts"
+import { withEnabled } from "../TraitsLock/index.ts"
 import type { Candidate } from "./Candidate.ts"
 import type { CandidateAnalysis, CandidatePreview } from "./CandidateAnalysis.ts"
 
@@ -21,7 +21,7 @@ const selecting = (candidate: Candidate) =>
   )
 
 /** The tensions between a candidate and the traits already checked against: those it duplicates, contradicts or overlaps. */
-export const detectTensions = Effect.fn("Inheritance.detectTensions")(function* (candidate: Candidate) {
+export const detectTensions = Effect.fn("Acquisition.detectTensions")(function* (candidate: Candidate) {
   const active = yield* Trait.traits
   const resolved = yield* Trait.pin({ path: candidate.path, content: candidate.trait })
   return yield* Tension.detect({
@@ -37,7 +37,7 @@ export const detectTensions = Effect.fn("Inheritance.detectTensions")(function* 
 export const check = (candidate: Candidate) => Check.check.pipe(selecting(candidate), withEnabled(candidate))
 
 /** What checking against the candidate finds: the files it flags, and how many checks could not be finished. */
-export const preview = Effect.fn("Inheritance.preview")(function* (candidate: Candidate) {
+export const preview = Effect.fn("Acquisition.preview")(function* (candidate: Candidate) {
   const result = yield* check(candidate)
   const report = yield* Report.make(result).pipe(Effect.provide(Report.FindingIdGenerator.layer))
   return {
@@ -51,7 +51,7 @@ export const preview = Effect.fn("Inheritance.preview")(function* (candidate: Ca
  * It is not checked against when it duplicates a trait, since it is then likely to be disabled, or when it has a
  * prelude, since that would have an agent act on a definition nobody has approved.
  */
-export const analyze = Effect.fn("Inheritance.analyze")(function* (candidate: Candidate) {
+export const analyze = Effect.fn("Acquisition.analyze")(function* (candidate: Candidate) {
   const tensions = yield* detectTensions(candidate)
   const unchecked = candidate.trait.prelude !== undefined || pipe(tensions, Tension.hasRelation("duplicate"))
   return {

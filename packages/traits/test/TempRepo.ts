@@ -3,6 +3,7 @@ import { ChildProcess } from "effect/process"
 
 import { GitRoot } from "../Git/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
+import * as TraitsLock from "../TraitsLock/index.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
 
 export const write = Effect.fnUntraced(function* ({
@@ -32,12 +33,17 @@ export const make = Effect.fnUntraced(function* (files: Record<string, string>) 
   return root
 })
 
-/** The Git root and a configuration with the selection settings given. */
+/** The rulings given, as the lock file would hold them. */
+export const layerRulings = (rulings: typeof TraitsLock.TraitsLock.Encoded) =>
+  Layer.effect(TraitsLock.CurrentTraitsLock, pipe(rulings, S.decodeEffect(TraitsLock.TraitsLock)))
+
+/** The Git root, a configuration with the selection settings given, and no rulings. */
 export const layer = (root: string, selection: Partial<typeof TraitsConfig.TraitsConfig.Encoded> = {}) =>
   Layer.mergeAll(
     Layer.succeed(GitRoot, { root, main: undefined }),
     Layer.effect(
       TraitsConfig.CurrentTraitsConfig,
       pipe({ models: { decision: "openai/gpt" }, ...selection }, S.decodeEffect(TraitsConfig.TraitsConfig))
-    )
+    ),
+    layerRulings({})
   )

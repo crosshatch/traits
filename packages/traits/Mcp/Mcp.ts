@@ -6,10 +6,10 @@ import { Database } from "../Database/index.ts"
 import { Findings } from "../Review/index.ts"
 import { TraitsSession } from "../TraitsSession.ts"
 import * as ContextUtil from "../util/ContextUtil.ts"
+import * as Acquire from "./Acquire.ts"
 import * as Check from "./Check.ts"
 import * as Dismiss from "./Dismiss.ts"
 import * as Evolve from "./Evolve.ts"
-import * as Inherit from "./Inherit.ts"
 import * as Inspect from "./Inspect.ts"
 import * as ProposeTraits from "./ProposeTraits.ts"
 import * as Reflect from "./Reflect.ts"
@@ -21,7 +21,7 @@ export const toolkit = Toolkit.merge(
   Inspect.toolkit,
   Dismiss.toolkit,
   Evolve.toolkit,
-  Inherit.toolkit,
+  Acquire.toolkit,
   Reflect.toolkit,
   ProposeTraits.toolkit,
   SetAllowance.toolkit
@@ -71,7 +71,7 @@ export const layer = toolkit.pipe(
             inspect: on,
             dismiss: on,
             evolve: top,
-            inherit: top,
+            acquire: top,
             proposeTraits: top,
             reflect: top,
             setAllowance: () => !nested
@@ -87,7 +87,7 @@ export const layer = toolkit.pipe(
       Inspect.layer,
       Dismiss.layer,
       Evolve.layer,
-      Inherit.layer,
+      Acquire.layer,
       Reflect.layer,
       ProposeTraits.layer,
       SetAllowance.layer

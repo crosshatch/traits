@@ -67,7 +67,7 @@ and the later copy wins.
 | `allowance`          | required           | Decision model spending limit in USD for one run, or `-1` for no limit. In-flight requests can exceed it. |
 | `openrouter-api-key` | none               | OpenRouter credential for the decision model. The agent process inherits it.                              |
 | `review`             | `false`            | Ask the agent to review suspicions and dismiss false positives. It runs with its read arguments.          |
-| `frozen`             | `true`             | Fail before checking when a [shared trait](sharing.md) awaits review or cannot be read. `false` warns.    |
+| `frozen`             | `true`             | Fail before checking when an [acquired trait](sharing.md) awaits review or cannot be read. `false` warns. |
 | `baseline`           | `false`            | Take the codebase as it stands as the baseline, passing every trait, in place of checking. Needs `cache`. |
 | `agent`              | none               | The agent preset for this run, such as `opencode`, in place of `agent` in `traits.json`.                  |
 | `agent-args`         | none               | Extra arguments for that preset, one per line. Applies only with `agent`.                                 |
@@ -78,9 +78,9 @@ and the later copy wins.
 
 The `state-restored` output is `true` when the run restored saved decisions.
 
-### Shared traits
+### Acquired traits
 
-A project that [inherits traits](sharing.md) from a submodule has to fetch it,
+A project that [acquires traits](sharing.md) from a submodule has to fetch it,
 since `actions/checkout` leaves submodules out unless asked. Fetch all of them
 with `submodules: true` on the checkout step, or only the one that holds traits:
 
@@ -96,13 +96,13 @@ not have, such as a deploy key, and a submodule given as an SSH URL needs to be
 fetched over HTTPS or with a key. Traits published in a package need the package
 installed before the action runs.
 
-The action runs the check with `--frozen`. A shared trait that awaits review or
-cannot be read, or a ruling in `traits.json` that no longer applies, fails the
-run before anything is checked, with a message naming the traits. This is what
-keeps a missing submodule from passing quietly with fewer traits. Set
+The action runs the check with `--frozen`. An acquired trait that awaits review
+or cannot be read, or a ruling in `traits-lock.json` that no longer applies,
+fails the run before anything is checked, with a message naming the traits. This
+is what keeps a missing submodule from passing quietly with fewer traits. Set
 `frozen: "false"` to leave such traits out with a warning. A frozen check looks
-only in the places `traits.json` has rulings for, so a newly added submodule is
-not noticed until its traits have been reviewed once.
+only in the places `traits-lock.json` has rulings for, so a newly added
+submodule is not noticed until its traits have been reviewed once.
 
 ## What one run does
 

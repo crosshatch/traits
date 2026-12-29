@@ -75,7 +75,7 @@ directory like this is a **collection**.
 Discovery looks among the files Git tracks or would track, so ignored files and
 submodules are left out. A trait file in one of those places, such as a
 collection in a shared submodule, is checked against once it is enabled with
-`traits inheritance`, without becoming a check target; see
+`traits acquired`, without becoming a check target; see
 [sharing traits](sharing.md). Neither `include` nor `exclude` affects discovery.
 
 Trait files are themselves checked like any other file, which is what lets
@@ -92,11 +92,11 @@ directories of them, that are not applied.
 }
 ```
 
-It works the same on the project's own traits and on shared ones, where it wins
-over `inheritance`. Use it too for a Markdown file in a collection that is not a
-trait. A disabled file is still a check target unless `exclude` covers it, so
-[metatraits](metatraits.md) keep judging a trait that is switched off. A pattern
-that matches no trait file is reported as a warning.
+It works the same on the project's own traits and on acquired ones, where it
+wins over the rulings in `traits-lock.json`. Use it too for a Markdown file in a
+collection that is not a trait. A disabled file is still a check target unless
+`exclude` covers it, so [metatraits](metatraits.md) keep judging a trait that is
+switched off. A pattern that matches no trait file is reported as a warning.
 
 ## Choosing a collection
 

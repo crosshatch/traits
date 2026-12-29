@@ -21,29 +21,30 @@ validation and completion in your editor.
 }
 ```
 
-| Setting           | Default        | Meaning                                                                                                                                                                     |
-| ----------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `$schema`         | none           | The JSON Schema editors validate the file against, such as `./node_modules/traits/traits.schema.json`.                                                                      |
-| `models.decision` | required       | The model that matches subjects and assesses assertions, written as `provider/model`.                                                                                       |
-| `agent`           | none           | The agent preset or custom command for preludes and `traits check --review`. It never edits files.                                                                          |
-| `elicitation`     | `"auto"`       | How explicit answers are collected. `auto` uses MCP forms when supported; `client` always asks through the agent.                                                           |
-| `threshold`       | `[0.45, 0.55]` | The cutoffs for applicability and conformance. Scores from the lower cutoff up to but excluding the upper are uncertain. Equal cutoffs disable this.                        |
-| `concurrency`     | `8`            | How many files are checked at once.                                                                                                                                         |
-| `format`          | none           | The formatter for the files Traits writes. See [formatting](#formatting).                                                                                                   |
-| `include`         | all Git files  | Globs that narrow which files are checked, such as `packages/core/**`. Trait discovery ignores it.                                                                          |
-| `inheritance`     | none           | The traits enabled or disabled from submodules and ignored directories, each with a digest. `traits inheritance` writes it. See [sharing](sharing.md).                      |
-| `exclude`         | `[]`           | Globs for files and directories that are never checked. They win over `include` and say nothing about which traits apply.                                                   |
-| `oversized`       | `[]`           | Globs for files that are checked even when they hold more than 256 KiB. See [oversized files](filters-and-placement.md#oversized-files).                                    |
-| `disable`         | `[]`           | Globs for trait files, and directories of them, that are not applied. They win over `inheritance`. See [turning a trait off](filters-and-placement.md#turning-a-trait-off). |
+| Setting           | Default        | Meaning                                                                                                                                                                                         |
+| ----------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `$schema`         | none           | The JSON Schema editors validate the file against, such as `./node_modules/traits/traits.schema.json`.                                                                                          |
+| `models.decision` | required       | The model that matches subjects and assesses assertions, written as `provider/model`.                                                                                                           |
+| `agent`           | none           | The agent preset or custom command for preludes and `traits check --review`. It never edits files.                                                                                              |
+| `elicitation`     | `"auto"`       | How explicit answers are collected. `auto` uses MCP forms when supported; `client` always asks through the agent.                                                                               |
+| `threshold`       | `[0.45, 0.55]` | The cutoffs for applicability and conformance. Scores from the lower cutoff up to but excluding the upper are uncertain. Equal cutoffs disable this.                                            |
+| `concurrency`     | `8`            | How many files are checked at once.                                                                                                                                                             |
+| `format`          | none           | The formatter for the files Traits writes. See [formatting](#formatting).                                                                                                                       |
+| `include`         | all Git files  | Globs that narrow which files are checked, such as `packages/core/**`. Trait discovery ignores it.                                                                                              |
+| `exclude`         | `[]`           | Globs for files and directories that are never checked. They win over `include` and say nothing about which traits apply.                                                                       |
+| `oversized`       | `[]`           | Globs for files that are checked even when they hold more than 256 KiB. See [oversized files](filters-and-placement.md#oversized-files).                                                        |
+| `disable`         | `[]`           | Globs for trait files, and directories of them, that are not applied. They win over the rulings in `traits-lock.json`. See [turning a trait off](filters-and-placement.md#turning-a-trait-off). |
 
 By default Traits checks the files Git tracks or would track, outside
 submodules. Globs are relative to the repository root.
 
 ## Formatting
 
-Traits rewrites `traits.json` when it saves a ruling on a trait from outside the
-project, and writes two-space JSON. If your formatter lays the file out
-differently, name it in `format` and Traits writes the formatter's output
+Traits never writes `traits.json`. Rulings on traits from outside the project
+are kept beside it in `traits-lock.json`, which `traits acquired` and your
+agent's review write; see [sharing](sharing.md). Traits rewrites that file when
+it saves a ruling, and writes two-space JSON. If your formatter lays the file
+out differently, name it in `format` and Traits writes the formatter's output
 instead:
 
 ```json

@@ -1,12 +1,28 @@
-import { Array, flow, Order, pipe, Record, Schema as S, SchemaTransformation, String } from "effect"
+import {
+  Array,
+  Context,
+  Effect,
+  FileSystem,
+  flow,
+  Layer,
+  Order,
+  Path,
+  pipe,
+  Record,
+  Schema as S,
+  SchemaTransformation,
+  String
+} from "effect"
 
+import { GitRoot } from "../Git/index.ts"
 import { Digest, WorkspacePath } from "../schema/index.ts"
+import * as JsonString from "../util/JsonString.ts"
 
 const Rulings = S.Record(WorkspacePath, S.toType(Digest.Digest))
 
-/** The rulings given on traits from places Git does not list for the project, each kept with the digest of the definition it was given on. They are stored grouped under each directory by file name without the .md every trait file ends in, each as y or n, for enabled or disabled, then the digest. */
-export type InheritanceConfig = typeof InheritanceConfig.Type
-export const InheritanceConfig = S.Record(
+/** The project's lock file: the rulings given on traits from places Git does not list for the project, each kept with the digest of the definition it was given on. They are stored grouped under each directory by file name without the .md every trait file ends in, each as y or n, for enabled or disabled, then the digest. */
+export type TraitsLock = typeof TraitsLock.Type
+export const TraitsLock = S.Record(
   S.String.check(
     S.isPattern(/^(?:\.|(?![A-Za-z]:)(?!(?:[\s\S]*\/)?\.{1,2}(?:\/|$))[^/\\\0]+(?:\/[^/\\\0]+)*)$/u, {
       message: 'Expected a workspace-relative directory, or "." for the workspace root.'
@@ -22,7 +38,7 @@ export const InheritanceConfig = S.Record(
 )
   .annotate({
     description:
-      "The traits enabled or disabled from places Git does not list for the project, such as submodules and ignored directories, grouped by workspace-relative directory and named without .md. Managed with traits inheritance."
+      "The traits enabled or disabled from places Git does not list for the project, such as submodules and ignored directories, grouped by workspace-relative directory and named without .md, stored in traits-lock.json. Managed with traits acquired."
   })
   .pipe(
     S.decodeTo(
@@ -70,10 +86,35 @@ export const InheritanceConfig = S.Record(
   )
 
 /** The rulings without those on the trait files given. */
-export const withoutRulings = (files: Iterable<WorkspacePath>) => (inheritanceConfig: InheritanceConfig) => {
+export const withoutRulings = (files: Iterable<WorkspacePath>) => (traitsLock: TraitsLock) => {
   const dropped = new Set(files)
   return {
-    enabled: Record.filter(inheritanceConfig.enabled, (_, file) => !dropped.has(file)),
-    disabled: Record.filter(inheritanceConfig.disabled, (_, file) => !dropped.has(file))
-  } satisfies InheritanceConfig
+    enabled: Record.filter(traitsLock.enabled, (_, file) => !dropped.has(file)),
+    disabled: Record.filter(traitsLock.disabled, (_, file) => !dropped.has(file))
+  } satisfies TraitsLock
 }
+
+/** The rulings for the current operation. */
+export class CurrentTraitsLock extends Context.Service<CurrentTraitsLock, TraitsLock>()(
+  "traits/TraitsLock/TraitsLock/CurrentTraitsLock"
+) {}
+
+export const filename = "traits-lock.json"
+
+/** Where the lock file belongs. */
+export const path = Effect.gen(function* () {
+  const { root } = yield* GitRoot
+  return yield* Path.Path.useSync((path) => path.join(root, filename))
+})
+
+/** The rulings the lock file holds, which are none when there is no file. */
+export const load = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem
+  const file = yield* path
+  const content = yield* fs
+    .readFileString(file)
+    .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed("{}")))
+  return yield* pipe(content, JsonString.decode(TraitsLock))
+}).pipe(Effect.withSpan("TraitsLock.load"))
+
+export const layer = Layer.effect(CurrentTraitsLock, load)

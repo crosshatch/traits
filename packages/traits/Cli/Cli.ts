@@ -4,10 +4,10 @@ import { Command } from "effect/cli"
 import * as Git from "../Git/index.ts"
 import PackageJson from "../package.json" with { type: "json" }
 import * as TraitsSession from "../TraitsSession.ts"
+import { acquired } from "./commands/acquired.ts"
 import { allowance } from "./commands/allowance.ts"
 import { baseline } from "./commands/baseline.ts"
 import { check } from "./commands/check/check.ts"
-import { inheritance } from "./commands/inheritance.ts"
 import { list } from "./commands/list.ts"
 import { mcp } from "./commands/mcp/mcp.ts"
 import { prune } from "./commands/prune.ts"
@@ -26,7 +26,7 @@ export const run = Display.updateWarning.pipe(
         allowance.pipe(Command.provide(project)),
         baseline.pipe(Command.provide(project)),
         check.pipe(Command.provide(project)),
-        inheritance.pipe(Command.provide(project)),
+        acquired.pipe(Command.provide(project)),
         list.pipe(Command.provide(project)),
         mcp.pipe(Command.provide(project)),
         prune.pipe(Command.provide(project)),

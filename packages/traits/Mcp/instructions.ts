@@ -1,6 +1,6 @@
 import { Array, Effect, Option, String } from "effect"
 
-import * as Inheritance from "../Inheritance/index.ts"
+import * as Acquisition from "../Acquisition/index.ts"
 import * as Preflight from "../Preflight/index.ts"
 import * as UpdateNotice from "../UpdateNotice.ts"
 import * as Format from "../util/Format.ts"
@@ -21,20 +21,20 @@ const usage = String.stripMargin(`
 |
 | When available, call check after project changes and before reporting completion. Follow check’s guidance to settle new suspicions, including metatrait findings, and recheck until no actionable findings remain. When the user authorizes a trait change, call evolve with the reason, then check if available. Relay spending warnings to the user. When a tool reports that no allowance is set, ask the user for a weekly amount in USD and call setAllowance with their answer, or with 0 if they decline. Never choose an amount for them. If a tool disappears, do not retry it. When setAllowance is the only tool listed, Traits is off until the user asks for trait checking.
 |
-| When the user asks to inherit, adopt or review traits from a submodule, a package or another directory, or traits from outside the project await review, call inherit and follow the instructions it returns.
+| When the user asks to acquire, adopt or review traits from a submodule, a package or another directory, or traits from outside the project await review, call acquire and follow the instructions it returns.
 `)
 
 export const instructions = Effect.gen(function* () {
   const notice = yield* UpdateNotice.UpdateNotice
   const update = Option.map(notice, (message) => `Warning: ${message}`)
   const [{ issues, warnings }, status] = yield* Effect.all(
-    [Preflight.check, Inheritance.survey().pipe(Effect.provide(Preflight.layerConfiguration), Effect.option)],
+    [Preflight.check, Acquisition.survey().pipe(Effect.provide(Preflight.layerConfiguration), Effect.option)],
     { concurrency: "unbounded" }
   )
   const unreviewed = Option.flatMap(status, ({ pending }) =>
     Array.isReadonlyArrayNonEmpty(pending)
       ? Option.some(
-          `${Format.pluralize(pending.length, "trait")} from outside the project ${pending.length === 1 ? "awaits" : "await"} review and ${pending.length === 1 ? "is" : "are"} not checked against. Tell the user, and offer to review them with inherit.`
+          `${Format.pluralize(pending.length, "trait")} from outside the project ${pending.length === 1 ? "awaits" : "await"} review and ${pending.length === 1 ? "is" : "are"} not checked against. Tell the user, and offer to review them with acquire.`
         )
       : Option.none()
   )

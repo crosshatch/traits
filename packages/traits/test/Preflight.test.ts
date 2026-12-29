@@ -50,6 +50,13 @@ layer(
       assert.strictEqual(unauthenticated.issues[0]._tag, "CredentialsMissing")
       assert.include(unauthenticated.message, "OPENAI_API_KEY")
 
+      const lock = path.join(root, "traits-lock.json")
+      yield* fs.writeFileString(lock, `{"traits":{"a":"maybe"}}`)
+      const unlocked = yield* failure
+      assert.strictEqual(unlocked.issues[0]._tag, "LockInvalid")
+      assert.include(unlocked.message, lock)
+      yield* fs.remove(lock)
+
       const checked = yield* Effect.service(TraitsConfig.CurrentTraitsConfig).pipe(
         Effect.provide(Preflight.layer.pipe(Layer.provide(setup))),
         environment({ OPENAI_API_KEY: "key" })

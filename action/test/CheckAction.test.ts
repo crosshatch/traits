@@ -11,7 +11,8 @@ import * as TempRepo from "traits/test/TempRepo.ts"
 import * as TestDatabase from "traits/test/TestDatabase.ts"
 import * as OfflineProvider from "traits/test/workers/OfflineProvider.ts"
 
-const config = `{"models":{"decision":"openai/example"},"include":["*.ts"],"inheritance":{"node_modules/dep/traits":{"shared":"y:${String.repeat("0", 64)}"}}}`
+const config = `{"models":{"decision":"openai/example"},"include":["*.ts"]}`
+const rulings = `{"node_modules/dep/traits":{"shared":"y:${String.repeat("0", 64)}"}}`
 
 const setup = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
@@ -21,6 +22,7 @@ const setup = Effect.gen(function* () {
   const output = path.join(runner, "output")
   const repo = yield* TempRepo.make({
     "traits.json": config,
+    "traits-lock.json": rulings,
     "traits/example.md": "---\nname: example\npurpose: Example\nassertion: Avoid bad.\n---\n",
     "a.ts": "bad\n"
   })
@@ -154,7 +156,7 @@ layer(NodeServices.layer)("the GitHub Action's check script", (it) => {
   )
 
   it.effect(
-    "fails a frozen run when the package of an enabled inherited trait is not installed",
+    "fails a frozen run when the package of an enabled acquired trait is not installed",
     () =>
       Effect.gen(function* () {
         const { runCheck } = yield* setup

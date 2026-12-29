@@ -21,6 +21,7 @@ import { Digest as CryptoDigest } from "effect/crypto"
 import type { HttpClient } from "effect/http"
 import { ChildProcess } from "effect/process"
 
+import * as Acquisition from "../Acquisition/index.ts"
 import { AllowanceError, AllowanceErrorReason, AllowanceStore, Spend } from "../Allowance/index.ts"
 import { IncompleteAssessmentReason } from "../Assessment/index.ts"
 import { CheckResult } from "../Check/index.ts"
@@ -28,7 +29,6 @@ import { Database, DatabaseProvider } from "../Database/index.ts"
 import { EvolveInput, PlacedChange, TraitChanges } from "../Evolution/index.ts"
 import { Journal, Lineage } from "../experimental/Journal/index.ts"
 import { GitRoot } from "../Git/index.ts"
-import * as Inheritance from "../Inheritance/index.ts"
 import { LocalDatabase } from "../Local/index.ts"
 import * as Mcp from "../Mcp/index.ts"
 import PackageJson from "../package.json" with { type: "json" }
@@ -169,18 +169,21 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         Effect.provide(services)
       )
       yield* TestDatabase.seedDistinctComparisons.pipe(
-        Effect.provide(TempRepo.layer(root, { inheritance: { "node_modules/dep/traits": { shared: `y:${digest}` } } })),
+        Effect.provide([
+          TempRepo.layer(root),
+          TempRepo.layerRulings({ "node_modules/dep/traits": { shared: `y:${digest}` } })
+        ]),
         Effect.provide(services)
       )
       const instructions = yield* Mcp.instructions.pipe(Effect.provide(services))
       assert.notInclude(instructions, "from outside the project awaits review")
 
-      const offered = yield* client.callTool({ name: "inherit", arguments: { directory: "node_modules/dep" } })
+      const offered = yield* client.callTool({ name: "acquire", arguments: { directory: "node_modules/dep" } })
       assert.isFalse(offered.isError === true)
       assert.deepInclude<unknown>(offered.structuredContent, { remaining: 1, unreadable: [] })
       const { next } = yield* pipe(
         offered.structuredContent,
-        S.decodeUnknownEffect(S.Struct({ next: Inheritance.CandidateAnalysis }), { onExcessProperty: "ignore" })
+        S.decodeUnknownEffect(S.Struct({ next: Acquisition.CandidateAnalysis }), { onExcessProperty: "ignore" })
       )
       assert.deepInclude<unknown>(next, { tensions: [], preview: { flagged: [], incomplete: 0 } })
       assert.deepInclude<unknown>(next.candidate, { path: shared, digest })
@@ -198,17 +201,17 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.isTrue(before.isError)
 
       const stale = yield* client.callTool({
-        name: "inherit",
+        name: "acquire",
         arguments: { ruling: { path: shared, digest: String.repeat("0", 64), enabled: true } }
       })
       assert.isTrue(stale.isError)
       const local = yield* client.callTool({
-        name: "inherit",
+        name: "acquire",
         arguments: { ruling: { path: "traits/example.md", digest, enabled: true } }
       })
       assert.isTrue(local.isError)
       const recorded = yield* client.callTool({
-        name: "inherit",
+        name: "acquire",
         arguments: { ruling: { path: shared, digest, enabled: true } }
       })
       assert.isFalse(recorded.isError === true)
@@ -217,21 +220,21 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         unreadable: [],
         recorded: { path: shared, digest, enabled: true }
       })
-      const saved = yield* fs.readFileString(path.join(root, "traits.json"))
-      assert.include(saved, `"node_modules/dep/traits": {\n      "shared": "y:${digest}"`)
+      const saved = yield* fs.readFileString(path.join(root, "traits-lock.json"))
+      assert.include(saved, `"node_modules/dep/traits": {\n    "shared": "y:${digest}"`)
       const after = yield* client.callTool({ name: "check", arguments: { traits: shared } })
       assert.isFalse(after.isError === true)
 
       const disabled = yield* client.callTool({
-        name: "inherit",
+        name: "acquire",
         arguments: { ruling: { path: shared, enabled: false } }
       })
       assert.isFalse(disabled.isError === true)
       assert.deepInclude<unknown>(disabled.structuredContent, { recorded: { path: shared, enabled: false } })
-      const turned = yield* fs.readFileString(path.join(root, "traits.json"))
+      const turned = yield* fs.readFileString(path.join(root, "traits-lock.json"))
       assert.include(turned, `"shared": "n:${digest}"`)
       const restored = yield* client.callTool({
-        name: "inherit",
+        name: "acquire",
         arguments: { ruling: { path: shared, enabled: true } }
       })
       assert.isFalse(restored.isError === true)
@@ -253,11 +256,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       )
       assert.include(warning, `rulings that no longer apply`)
       assert.include(warning, shared)
-      const kept = yield* fs.readFileString(path.join(root, "traits.json"))
+      const kept = yield* fs.readFileString(path.join(root, "traits-lock.json"))
       assert.include(kept, '"shared"')
-      const pruned = yield* client.callTool({ name: "inherit", arguments: {} })
+      const pruned = yield* client.callTool({ name: "acquire", arguments: {} })
       assert.deepInclude<unknown>(pruned.structuredContent, { remaining: 0, removed: [shared] })
-      const dropped = yield* fs.readFileString(path.join(root, "traits.json"))
+      const dropped = yield* fs.readFileString(path.join(root, "traits-lock.json"))
       assert.notInclude(dropped, '"shared"')
     })
   )
@@ -280,14 +283,17 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         Effect.provide(services)
       )
       yield* TestDatabase.seedDistinctComparisons.pipe(
-        Effect.provide(TempRepo.layer(root, { inheritance: { "node_modules/dep/traits": { shared: `y:${digest}` } } })),
+        Effect.provide([
+          TempRepo.layer(root),
+          TempRepo.layerRulings({ "node_modules/dep/traits": { shared: `y:${digest}` } })
+        ]),
         Effect.provide(services)
       )
-      const offered = yield* client.callTool({ name: "inherit", arguments: { directory: "node_modules/dep" } })
+      const offered = yield* client.callTool({ name: "acquire", arguments: { directory: "node_modules/dep" } })
       assert.isFalse(offered.isError === true)
       const { next, prompt } = yield* pipe(
         offered.structuredContent,
-        S.decodeUnknownEffect(S.Struct({ next: Inheritance.CandidateAnalysis, prompt: Mcp.Elicitation.Prompt }), {
+        S.decodeUnknownEffect(S.Struct({ next: Acquisition.CandidateAnalysis, prompt: Mcp.Elicitation.Prompt }), {
           onExcessProperty: "ignore"
         })
       )
@@ -377,7 +383,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         "inspect",
         "dismiss",
         "evolve",
-        "inherit",
+        "acquire",
         "reflect",
         "proposeTraits",
         "setAllowance"
@@ -1669,7 +1675,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const { tools } = yield* client.listTools()
       assert.deepEqual(
         Array.map(tools, (tool) => tool.name),
-        ["check", "inspect", "dismiss", "evolve", "inherit", "reflect", "proposeTraits", "setAllowance"]
+        ["check", "inspect", "dismiss", "evolve", "acquire", "reflect", "proposeTraits", "setAllowance"]
       )
 
       const unconfigured = yield* client.callTool({ name: "check", arguments: {} })

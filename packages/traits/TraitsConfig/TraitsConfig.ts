@@ -5,7 +5,6 @@ import { Threshold, GlobPatterns } from "../schema/index.ts"
 import * as JsonString from "../util/JsonString.ts"
 import { AgentConfig } from "./AgentConfig.ts"
 import { FormatConfig } from "./FormatConfig.ts"
-import { InheritanceConfig } from "./InheritanceConfig.ts"
 import { ModelConfig } from "./ModelConfig.ts"
 
 /** The project's Traits configuration file. */
@@ -44,8 +43,6 @@ export const TraitsConfig = S.Struct({
         "Project-relative globs that narrow which files are checked, such as packages/core/** or docs/*.md. By default, Traits checks files Git tracks or would track outside submodules. Trait discovery is independent of include."
     })
     .pipe(S.optionalKey),
-  /** The traits enabled or disabled from places Git does not list for the project, such as submodules and ignored directories, grouped by workspace-relative directory and named without .md. Managed with traits inheritance. */
-  inheritance: InheritanceConfig.pipe(S.withDecodingDefaultKey(Effect.succeed({}))),
   /** Project-relative globs for files and directories that are never checked. These win over include. They say nothing about which traits apply. */
   exclude: S.Array(GlobPatterns.GlobPattern)
     .annotateKey({
@@ -60,11 +57,11 @@ export const TraitsConfig = S.Struct({
         "Project-relative globs for files that are checked even when they hold more than 256 KiB, the size past which a file is otherwise left unchecked and reported. Add a file only when checking all of it is worth the cost. Use exclude for those that are not, such as lockfiles and generated files."
     })
     .pipe(S.withDecodingDefaultKey(Effect.succeed([]))),
-  /** Project-relative globs for trait files and directories of them that are not applied, such as project.traits/experimental or std.traits/some-trait.md. These win over inheritance. A disabled trait file is still checked as a file unless exclude covers it. */
+  /** Project-relative globs for trait files and directories of them that are not applied, such as project.traits/experimental or std.traits/some-trait.md. These win over the rulings in traits-lock.json. A disabled trait file is still checked as a file unless exclude covers it. */
   disable: S.Array(GlobPatterns.GlobPattern)
     .annotateKey({
       description:
-        "Project-relative globs for trait files and directories of them that are not applied, such as project.traits/experimental or std.traits/some-trait.md. These win over inheritance. A disabled trait file is still checked as a file unless exclude covers it."
+        "Project-relative globs for trait files and directories of them that are not applied, such as project.traits/experimental or std.traits/some-trait.md. These win over the rulings in traits-lock.json. A disabled trait file is still checked as a file unless exclude covers it."
     })
     .pipe(S.withDecodingDefaultKey(Effect.succeed([])))
 }).annotate({ description: "Project configuration for Traits, stored in traits.json." })

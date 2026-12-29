@@ -41,7 +41,7 @@ read and fill the same saved decisions as full ones.
 | Flag              | Meaning                                                                                                                                                          |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--trait path`    | Check only against these trait files. Repeat it to select more. Fails when one matches no trait file.                                                            |
-| `--frozen`        | Fail before checking when a [shared trait](sharing.md) awaits review or cannot be read, or a ruling on one no longer applies. Use it in CI.                      |
+| `--frozen`        | Fail before checking when an [acquired trait](sharing.md) awaits review or cannot be read, or a ruling on one no longer applies. Use it in CI.                   |
 | `--allowance usd` | Save a weekly USD limit shared across worktrees, such as `2.50`. `0` blocks spending and `-1` removes the limit. Required on the first run unless it can prompt. |
 | `--dotenv file`   | The `.env` file to read the model's credentials from. A variable already set in the environment wins.                                                            |
 | `--review`        | Have the agent review suspicions for false positives and dismiss the ones it confirms. It edits no files.                                                        |
@@ -55,12 +55,12 @@ The command never edits code or traits. To have findings fixed, ask an agent
 connected to the [Traits MCP server](mcp.md); see
 [settling findings](fixing.md).
 
-| Exit code | Meaning                                                                                                                                                                                                                   |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`       | No suspicions.                                                                                                                                                                                                            |
-| `1`       | A suspicion was found, or traits contradict each other and were not checked.                                                                                                                                              |
-| `2`       | Something could not be assessed, the allowance ran out, or the agent failed.                                                                                                                                              |
-| `3`       | The setup has to be fixed: invalid configuration or state, traits that fail the integrity check, unreviewed shared traits with `--frozen`, or credentials, credits or a model the provider rejects. The message says how. |
+| Exit code | Meaning                                                                                                                                                                                                                     |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`       | No suspicions.                                                                                                                                                                                                              |
+| `1`       | A suspicion was found, or traits contradict each other and were not checked.                                                                                                                                                |
+| `2`       | Something could not be assessed, the allowance ran out, or the agent failed.                                                                                                                                                |
+| `3`       | The setup has to be fixed: invalid configuration or state, traits that fail the integrity check, unreviewed acquired traits with `--frozen`, or credentials, credits or a model the provider rejects. The message says how. |
 
 ## traits tensions
 
@@ -77,38 +77,38 @@ Exits with `1` when tensions remain, `2` when some pairs could not be compared,
 and `3` when the setup has to be fixed. The command only reports: an agent
 connected to the Traits MCP server resolves tensions with your approval.
 
-## traits inheritance
+## traits acquired
 
 Traits in places Git does not list for the project, such as submodules and
 `node_modules`, are checked against only once enabled. See
 [sharing traits](sharing.md).
 
 ```sh
-traits inheritance status
-traits inheritance status node_modules/some-library   # a place with no rulings yet
-traits inheritance disable std.traits/tabs.md         # change one ruling
-traits inheritance enable std.traits/tabs.md
-traits inheritance verify                             # in a pre-commit hook
+traits acquired status
+traits acquired status node_modules/some-library   # a place with no rulings yet
+traits acquired disable std.traits/tabs.md         # change one ruling
+traits acquired enable std.traits/tabs.md
+traits acquired verify                             # in a pre-commit hook
 ```
 
 The CLI lists rulings and changes one at a time. Reviewing the traits that have
-no ruling is done with your agent, through the [`inherit`](mcp-tools.md#inherit)
+no ruling is done with your agent, through the [`acquire`](mcp-tools.md#acquire)
 tool: it shows what each trait duplicates and flags, asks you for a ruling, and
 fixes what an enabled trait flags.
 
 `status` lists the enabled, disabled, pending, unreadable and removed traits
-without calling the model or changing `traits.json`. It takes a directory to
-look in, which is needed only for a place no ruling has been given in yet: the
-submodule or package of every trait with a ruling is always looked in.
+without calling the model or changing `traits-lock.json`. It takes a directory
+to look in, which is needed only for a place no ruling has been given in yet:
+the submodule or package of every trait with a ruling is always looked in.
 
 `enable` and `disable` give a ruling on one trait file, whatever ruling it had,
-on the definition the file holds now, and save it in `traits.json` with the
+on the definition the file holds now, and save it in `traits-lock.json` with the
 digest of that definition. They compare and check nothing first.
 
 `verify` is for a pre-commit hook. It exits with `3` when the rulings staged in
-`traits.json` changed for a submodule whose current state a fresh clone would
-not get: uncommitted changes, a commit that is not staged, or one that was not
-pushed. It calls neither the model nor the network. See
+`traits-lock.json` changed for a submodule whose current state a fresh clone
+would not get: uncommitted changes, a commit that is not staged, or one that was
+not pushed. It calls neither the model nor the network. See
 [committing rulings on a submodule's traits](sharing.md#committing-rulings-on-a-submodules-traits).
 
 ## traits list

@@ -177,23 +177,6 @@
         "description": "A glob pattern for /-separated paths relative to some directory, such as **/*.{ts,tsx}: * matches within one name, ? one character, [abc] one of a set, ** any number of whole directories, and {a,b} either alternative. A pattern ending in / matches everything under that directory. Names starting with . are matched like any other, and malformed syntax matches literally."
       }
     },
-    "inheritance": {
-      "type": "object",
-      "patternProperties": {
-        "^(?:\\.|(?![A-Za-z]:)(?!(?:[\\s\\S]*\\/)?\\.{1,2}(?:\\/|$))[^/\\\\\\0]+(?:\\/[^/\\\\\\0]+)*)$": {
-          "type": "object",
-          "patternProperties": {
-            "^[^/\\\\\\0]+$": {
-              "type": "string",
-              "pattern": "^(?:y|n):[\\s\\S]*?$"
-            }
-          },
-          "additionalProperties": true
-        }
-      },
-      "additionalProperties": true,
-      "description": "The traits enabled or disabled from places Git does not list for the project, such as submodules and ignored directories, grouped by workspace-relative directory and named without .md. Managed with traits inheritance."
-    },
     "exclude": {
       "type": "array",
       "allOf": [
@@ -226,7 +209,7 @@
       "type": "array",
       "allOf": [
         {
-          "description": "Project-relative globs for trait files and directories of them that are not applied, such as project.traits/experimental or std.traits/some-trait.md. These win over inheritance. A disabled trait file is still checked as a file unless exclude covers it."
+          "description": "Project-relative globs for trait files and directories of them that are not applied, such as project.traits/experimental or std.traits/some-trait.md. These win over the rulings in traits-lock.json. A disabled trait file is still checked as a file unless exclude covers it."
         }
       ],
       "items": {

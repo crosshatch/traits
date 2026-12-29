@@ -4,9 +4,10 @@ import { GitFiles, GitRoot } from "../Git/index.ts"
 import { Digest, GlobPatterns, type WorkspaceDirectory, type WorkspacePath } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
+import { CurrentTraitsLock } from "../TraitsLock/index.ts"
 import * as PathUtil from "../util/PathUtil.ts"
+import type { AcquisitionStatus } from "./AcquisitionStatus.ts"
 import type { Candidate } from "./Candidate.ts"
-import type { InheritanceStatus } from "./InheritanceStatus.ts"
 
 /**
  * Whether a path is that of a trait file from outside the project's own files: one Git does not list for the project,
@@ -27,11 +28,9 @@ export const isOutside =
  * has content, its package is installed, or, for any other directory, the top-level directory it lies in exists.
  * Nothing is stored, so each call reflects the files as they are.
  */
-export const survey = Effect.fn("Inheritance.survey")(function* (directory?: WorkspaceDirectory) {
-  const {
-    inheritance: { enabled, disabled },
-    disable
-  } = yield* CurrentTraitsConfig
+export const survey = Effect.fn("Acquisition.survey")(function* (directory?: WorkspaceDirectory) {
+  const { disable } = yield* CurrentTraitsConfig
+  const { enabled, disabled } = yield* CurrentTraitsLock
   const { root } = yield* GitRoot
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
@@ -146,5 +145,5 @@ export const survey = Effect.fn("Inheritance.survey")(function* (directory?: Wor
       })
     }
   }
-  return { ...status, removed: Array.sort(status.removed, String.Order) } satisfies InheritanceStatus
+  return { ...status, removed: Array.sort(status.removed, String.Order) } satisfies AcquisitionStatus
 })

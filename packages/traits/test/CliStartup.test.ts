@@ -153,10 +153,10 @@ describe("command startup", () => {
   )
 
   const shared = "node_modules/dep/traits/shared.md"
-  const pendingConfig = `{"models":{"decision":"openai/gpt"},"inheritance":{"node_modules/dep/traits":{"shared":"y:${String.repeat("0", 64)}"}}}`
+  const pendingRulings = `{"node_modules/dep/traits":{"shared":"y:${String.repeat("0", 64)}"}}`
   const pendingFiles = {
     ...configured,
-    "traits.json": pendingConfig,
+    "traits-lock.json": pendingRulings,
     ".gitignore": `${configured[".gitignore"]}node_modules/\n`,
     [shared]: '---\nname: shared\npath: "**/*.rs"\npurpose: Explain why.\nassertion: Check this.\n---\n'
   }
@@ -170,14 +170,14 @@ describe("command startup", () => {
       const output = Array.join(frozen.lines, "\n")
       assert.include(output, `await review: ${shared}`)
       assert.notInclude(output, "Weekly decision model allowance")
-      const kept = yield* fs.readFileString(path.join(frozen.root, "traits.json"))
-      assert.strictEqual(kept, pendingConfig)
+      const kept = yield* fs.readFileString(path.join(frozen.root, "traits-lock.json"))
+      assert.strictEqual(kept, pendingRulings)
 
-      const status = yield* start({ args: ["inheritance", "status"], canPrompt: false, files: pendingFiles })
+      const status = yield* start({ args: ["acquired", "status"], canPrompt: false, files: pendingFiles })
       assert.isTrue(Exit.isSuccess(status.result))
       assert.include(
         status.lines,
-        "0 enabled, 0 disabled, 1 pending, 0 unreadable, 0 removed. Ask your agent to review them, or rule on each with `traits inheritance enable` or `disable`."
+        "0 enabled, 0 disabled, 1 pending, 0 unreadable, 0 removed. Ask your agent to review them, or rule on each with `traits acquired enable` or `disable`."
       )
     }).pipe(Effect.provide(NodeServices.layer))
   )
@@ -186,16 +186,16 @@ describe("command startup", () => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      const disabled = yield* start({ args: ["inheritance", "disable", shared], canPrompt: false, files: pendingFiles })
+      const disabled = yield* start({ args: ["acquired", "disable", shared], canPrompt: false, files: pendingFiles })
       assert.isTrue(Exit.isSuccess(disabled.result))
-      assert.include(disabled.lines, `Disabled ${shared}, so it is not checked against. Commit traits.json.`)
-      const turned = yield* fs.readFileString(path.join(disabled.root, "traits.json"))
-      assert.match(turned, /"node_modules\/dep\/traits": \{\n {6}"shared": "n:/u)
-      const enabled = yield* start({ args: ["inheritance", "enable", shared], canPrompt: false, files: pendingFiles })
+      assert.include(disabled.lines, `Disabled ${shared}, so it is not checked against. Commit traits-lock.json.`)
+      const turned = yield* fs.readFileString(path.join(disabled.root, "traits-lock.json"))
+      assert.match(turned, /"node_modules\/dep\/traits": \{\n {4}"shared": "n:/u)
+      const enabled = yield* start({ args: ["acquired", "enable", shared], canPrompt: false, files: pendingFiles })
       assert.isTrue(Exit.isSuccess(enabled.result))
       assert.include(Array.join(enabled.lines, "\n"), `Enabled ${shared}.`)
       const own = yield* start({
-        args: ["inheritance", "enable", "traits/example.md"],
+        args: ["acquired", "enable", "traits/example.md"],
         canPrompt: false,
         files: pendingFiles
       })

@@ -586,9 +586,9 @@ them, with a report for each trait: recall, false positives, the smallest margin
 from the cutoffs, known failures, and whether the trait lacks a `violation` case
 or a `clean` case. It differs from a check in two ways:
 
-- It covers traits enabled under `inheritance`, which a check does not treat as
-  targets. A project can then see how the traits it installed behave under its
-  own decision model.
+- It covers traits enabled in `traits-lock.json`, which a check does not treat
+  as targets. A project can then see how the traits it installed behave under
+  its own decision model.
 - A failing case of a trait that the project does not own is reported and does
   not change the exit code.
 
@@ -686,8 +686,8 @@ is shown the body's examples.
 - Add `std.traits/**/*.yaml` to `files` in `package.json`.
 - A project that installs traits runs `traits eval` to see how they behave under
   its own model.
-- A case is also the form of a report about a shared trait. A project that finds
-  a trait flagging good code under its model can send the case file.
+- A case is also the form of a report about an acquired trait. A project that
+  finds a trait flagging good code under its model can send the case file.
 - Where a project keeps the cases it writes for a trait it installed is still
   open. A field in the case file that names the trait would let such a case sit
   in any `.cases` directory. That has not been designed.
@@ -1030,7 +1030,7 @@ A later reading of the code added these:
   trait file, so editing a filter or the formatting made every saved assessment
   and dismissal of the trait stop applying. It now covers the subject, the
   assertion, the purpose and the body.
-- **A trait enabled under `inheritance` is not a check target.** Metatraits do
+- **A trait enabled in `traits-lock.json` is not a check target.** Metatraits do
   not check it, and neither would anything else that runs as part of a check.
 - **Markdown anywhere under the top-level `traits/` tree is discovered as a
   trait.** A case file there cannot be Markdown.

@@ -75,37 +75,36 @@ in your own `traits.sqlite` and are never uploaded, so the action and other
 machines ask the model again. See
 [why local decisions are not shared](local-database.md#why-local-decisions-are-not-shared).
 
-**A check warns that traits await review.** A shared trait is new or has changed
-since it was enabled or disabled, so it is not checked against. Ask your agent
-to review inherited traits, or rule on each with `traits inheritance enable` or
-`disable`, and commit `traits.json`. See
-[sharing traits](sharing.md#when-shared-traits-change).
+**A check warns that traits await review.** An acquired trait is new or has
+changed since it was enabled or disabled, so it is not checked against. Ask your
+agent to review acquired traits, or rule on each with `traits acquired enable`
+or `disable`, and commit `traits-lock.json`. See
+[sharing traits](sharing.md#when-acquired-traits-change).
 
-**`traits check --frozen` fails before checking.** A shared trait is pending,
-unreadable or removed. `traits inheritance status` lists which. Review the
-pending ones with your agent. For removed ones, delete their entries from
-`inheritance` in `traits.json`, or let the agent's review drop them, and commit
-`traits.json`. For unreadable ones, fetch the submodule or install the package
-they come from, or remove their entries from `inheritance` in `traits.json`.
+**`traits check --frozen` fails before checking.** An acquired trait is pending,
+unreadable or removed. `traits acquired status` lists which. Review the pending
+ones with your agent. For removed ones, delete their entries from
+`traits-lock.json`, or let the agent's review drop them, and commit it. For
+unreadable ones, fetch the submodule or install the package they come from, or
+remove their entries from `traits-lock.json`.
 
-**A check warns that rulings no longer apply.** `traits.json` holds a ruling on
-a shared trait that is gone, or on a file that is now one of the project's own.
-A check never changes `traits.json`. Delete the entries from `inheritance`, or
-ask your agent to review inherited traits, which drops them, and commit
-`traits.json`.
+**A check warns that rulings no longer apply.** `traits-lock.json` holds a
+ruling on an acquired trait that is gone, or on a file that is now one of the
+project's own. A check never changes `traits-lock.json`. Delete the entries, or
+ask your agent to review acquired traits, which drops them, and commit it.
 
 **The GitHub Action fails before checking.** It runs frozen, so the cause is the
 same as above. Most often the workflow did not fetch the submodule that holds
-the enabled traits; see [shared traits](github-action.md#shared-traits).
+the enabled traits; see [acquired traits](github-action.md#acquired-traits).
 
 **A trait you enabled is not being checked against.** Run
-`traits inheritance status`. A pending trait changed since its ruling and an
+`traits acquired status`. A pending trait changed since its ruling and an
 unreadable one cannot be found, and neither is checked against until settled.
 `traits list traits` shows every trait a check uses.
 
 **A new submodule's or package's traits are not found.** Traits looks only in
-places `traits.json` has rulings for. Name the directory once: ask your agent to
-inherit the traits in it, or run `traits inheritance status <directory>`.
+places `traits-lock.json` has rulings for. Name the directory once: ask your
+agent to acquire the traits in it, or run `traits acquired status <directory>`.
 
 **You moved or renamed a trait.** Its saved decisions and dismissals are kept,
 because they are keyed by the trait's subject, assertion, purpose and body.

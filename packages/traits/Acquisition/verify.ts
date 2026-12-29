@@ -3,16 +3,16 @@ import { ChildProcess } from "effect/process"
 
 import { GitFiles, GitRoot } from "../Git/index.ts"
 import { GitCommitHash } from "../schema/index.ts"
-import { filename, InheritanceConfig } from "../TraitsConfig/index.ts"
+import { filename, TraitsLock } from "../TraitsLock/index.ts"
 import * as JsonString from "../util/JsonString.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
 import * as UnpublishedSubmoduleError from "./UnpublishedSubmoduleError.ts"
 
 /**
- * Fails when the staged configuration changes rulings on traits of a submodule whose current state a fresh clone would
+ * Fails when the staged lock file changes rulings on traits of a submodule whose current state a fresh clone would
  * not get: the submodule has uncommitted changes, the commit it has checked out is not the one staged for it, or that
  * commit is on none of its remote-tracking branches. Rulings are compared with those of the last commit, where a
- * configuration that is missing or does not decode counts as having none. Only local Git state is read, so a commit
+ * lock file that is missing or does not decode counts as having none. Only local Git state is read, so a commit
  * counts as pushed as of the last fetch or push. Submodules that are not checked out are passed over.
  */
 export const verify = Effect.gen(function* () {
@@ -28,13 +28,12 @@ export const verify = Effect.gen(function* () {
     if (exit.exitCode !== 0) {
       return undefined
     }
-    const document = yield* pipe(stdout, JsonString.decode(S.JsonObject))
     return yield* pipe(
-      document.inheritance ?? {},
-      S.decodeUnknownEffect(InheritanceConfig),
-      Effect.map((inheritance) => ({
-        ...Record.map(inheritance.disabled, (digest) => `n:${digest}`),
-        ...Record.map(inheritance.enabled, (digest) => `y:${digest}`)
+      stdout,
+      JsonString.decode(TraitsLock),
+      Effect.map((traitsLock) => ({
+        ...Record.map(traitsLock.disabled, (digest) => `n:${digest}`),
+        ...Record.map(traitsLock.enabled, (digest) => `y:${digest}`)
       }))
     )
   })
@@ -80,4 +79,4 @@ export const verify = Effect.gen(function* () {
   if (Array.isArrayNonEmpty(unpublished)) {
     return yield* UnpublishedSubmoduleError.UnpublishedSubmoduleError.make({ submodules: unpublished })
   }
-}).pipe(Effect.withSpan("Inheritance.verify"))
+}).pipe(Effect.withSpan("Acquisition.verify"))

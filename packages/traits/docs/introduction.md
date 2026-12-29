@@ -52,7 +52,7 @@ through the MCP server: it fixes findings, proposes and revises traits with your
 approval, and resolves tensions.
 
 The CLI checks and reports. It records rulings, such as dismissals from
-`traits check --review` and which shared traits are enabled, but it never
+`traits check --review` and which acquired traits are enabled, but it never
 changes code or trait files. The agents Traits starts itself, for
 [preludes](preludes.md) and `--review`, only read.
 

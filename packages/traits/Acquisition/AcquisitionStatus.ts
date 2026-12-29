@@ -4,8 +4,8 @@ import { WorkspacePath } from "../schema/index.ts"
 import { Candidate } from "./Candidate.ts"
 
 /** Where every trait file from outside the project's own files stands: given a ruling, awaiting one, unreadable, or removed. */
-export type InheritanceStatus = typeof InheritanceStatus.Type
-export const InheritanceStatus = S.Struct({
+export type AcquisitionStatus = typeof AcquisitionStatus.Type
+export const AcquisitionStatus = S.Struct({
   enabled: S.Array(WorkspacePath).annotateKey({
     description: "The trait files that are checked against, which hold the definitions that were enabled."
   }),
@@ -26,7 +26,7 @@ export const InheritanceStatus = S.Struct({
 })
 
 /** Whether anything is left to review or repair before the rulings cover every trait file found. */
-export const isSettled = (inheritanceStatus: InheritanceStatus) =>
-  Array.isReadonlyArrayEmpty(inheritanceStatus.pending) &&
-  Array.isReadonlyArrayEmpty(inheritanceStatus.unreadable) &&
-  Array.isReadonlyArrayEmpty(inheritanceStatus.removed)
+export const isSettled = (acquisitionStatus: AcquisitionStatus) =>
+  Array.isReadonlyArrayEmpty(acquisitionStatus.pending) &&
+  Array.isReadonlyArrayEmpty(acquisitionStatus.unreadable) &&
+  Array.isReadonlyArrayEmpty(acquisitionStatus.removed)

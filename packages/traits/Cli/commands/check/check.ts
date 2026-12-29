@@ -26,7 +26,7 @@ const params = {
   frozen: Flag.Boolean("frozen").pipe(
     Flag.withDefault(false),
     Flag.withDescription(
-      "Fail before checking when a trait from outside the project awaits review or cannot be read, or a ruling on one no longer applies, as in CI, where traits.json should already hold a ruling on every such trait and no others."
+      "Fail before checking when a trait from outside the project awaits review or cannot be read, or a ruling on one no longer applies, as in CI, where traits-lock.json should already hold a ruling on every such trait and no others."
     )
   ),
   allowance,

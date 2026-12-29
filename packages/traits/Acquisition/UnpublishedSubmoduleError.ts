@@ -42,7 +42,7 @@ export class UnpublishedSubmoduleError extends S.TaggedError<
         })
       ),
       Array.prepend(
-        "traits.json changes rulings on traits from submodules whose current state a fresh clone, such as one in CI, would not get."
+        "traits-lock.json changes rulings on traits from submodules whose current state a fresh clone, such as one in CI, would not get."
       ),
       Array.join("\n")
     )

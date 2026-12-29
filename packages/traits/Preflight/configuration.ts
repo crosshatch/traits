@@ -1,12 +1,12 @@
 import { Effect, Layer } from "effect"
 
 import * as TraitsConfig from "../TraitsConfig/index.ts"
+import * as TraitsLock from "../TraitsLock/index.ts"
 import * as JsonSchema from "../util/JsonSchema.ts"
 import { PreflightError } from "./PreflightError.ts"
 import { PreflightIssue } from "./PreflightIssue.ts"
 
-/** Provides the configuration, failing with the issue that says why it could not be used. */
-export const layerConfiguration = Layer.effect(
+const layerConfig = Layer.effect(
   TraitsConfig.CurrentTraitsConfig,
   Effect.gen(function* () {
     const path = yield* TraitsConfig.path
@@ -30,3 +30,19 @@ export const layerConfiguration = Layer.effect(
     )
   })
 )
+
+const layerLock = Layer.effect(
+  TraitsLock.CurrentTraitsLock,
+  Effect.gen(function* () {
+    const path = yield* TraitsLock.path
+    return yield* TraitsLock.load.pipe(
+      Effect.catchTags({
+        SchemaError: (cause) =>
+          Effect.fail(PreflightError.make({ issues: [PreflightIssue.cases.LockInvalid.make({ path, cause })] }))
+      })
+    )
+  })
+)
+
+/** Provides the configuration and the rulings of the lock file, failing with the issue that says why either could not be used. */
+export const layerConfiguration = Layer.merge(layerConfig, layerLock)

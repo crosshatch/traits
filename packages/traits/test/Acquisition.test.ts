@@ -4,13 +4,14 @@ import { Array, Effect, FileSystem, Layer, Option, Path, pipe, Schema as S, Stri
 import { Digest as CryptoDigest } from "effect/crypto"
 import { ChildProcess } from "effect/process"
 
+import * as Acquisition from "../Acquisition/index.ts"
 import { evolve } from "../Evolution/index.ts"
 import { Journal } from "../experimental/Journal/index.ts"
 import { GitRoot } from "../Git/index.ts"
-import * as Inheritance from "../Inheritance/index.ts"
 import { Digest, Reason } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
+import * as TraitsLock from "../TraitsLock/index.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
 import * as TempRepo from "./TempRepo.ts"
 import * as TestDatabase from "./TestDatabase.ts"
@@ -19,7 +20,7 @@ const definition = (name: string, assertion = "Functions are named.") =>
   `---\nname: ${name}\nsubject: Functions.\nassertion: ${assertion}\npurpose: Names help readers.\n---\n`
 
 const configured = (root: string) =>
-  Layer.merge(TraitsConfig.layer, TestDatabase.layerLockAt(root)).pipe(
+  Layer.mergeAll(TraitsConfig.layer, TraitsLock.layer, TestDatabase.layerLockAt(root)).pipe(
     Layer.provideMerge(Layer.succeed(GitRoot, { root, main: undefined }))
   )
 
@@ -33,7 +34,7 @@ interface State {
 }
 
 const state = (root: string, directory?: string) =>
-  Effect.all({ status: Inheritance.survey(directory), traitFiles: Trait.discover }, { concurrency: 1 }).pipe(
+  Effect.all({ status: Acquisition.survey(directory), traitFiles: Trait.discover }, { concurrency: 1 }).pipe(
     Effect.map(({ status, traitFiles }): State => {
       const { pending, ...settled } = status
       return {
@@ -59,7 +60,7 @@ const give = Effect.fnUntraced(
     readonly enabled: boolean
     readonly directory?: string
   }) {
-    const { pending } = yield* Inheritance.survey(directory)
+    const { pending } = yield* Acquisition.survey(directory)
     const candidate = pipe(
       Array.findFirst(pending, (candidate) => candidate.path === path),
       Option.getOrUndefined
@@ -67,12 +68,12 @@ const give = Effect.fnUntraced(
     if (candidate === undefined) {
       return assert.fail(`Expected ${path} to be pending`)
     }
-    yield* Inheritance.record({ path, digest: candidate.digest, enabled })
+    yield* Acquisition.record({ path, digest: candidate.digest, enabled })
   },
   (effect, args) => Effect.provide(effect, configured(args.root))
 )
 
-layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Inheritance", (it) => {
+layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisition", (it) => {
   it.effect("finds ignored traits in a directory and checks against them only once enabled", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
@@ -115,15 +116,15 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Inherita
 
       const outdated = yield* pipe("0", String.repeat(64), S.decodeEffect(Digest.Digest))
       const stale = yield* Effect.flip(
-        Inheritance.record({ path: a, digest: outdated, enabled: true }).pipe(Effect.provide(configured(root)))
+        Acquisition.record({ path: a, digest: outdated, enabled: true }).pipe(Effect.provide(configured(root)))
       )
       assert.strictEqual(stale._tag, "StaleRulingError")
       const own = yield* Effect.flip(
-        Inheritance.record({ path: "traits/local.md", digest: outdated, enabled: true }).pipe(
+        Acquisition.record({ path: "traits/local.md", digest: outdated, enabled: true }).pipe(
           Effect.provide(configured(root))
         )
       )
-      assert.strictEqual(own._tag, "NotInheritableError")
+      assert.strictEqual(own._tag, "NotAcquirableError")
       // The directory is needed only until a ruling names a file of the package.
       yield* give({ root, path: a, enabled: true, directory: "node_modules/dep" })
       yield* expectState(
@@ -139,11 +140,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Inherita
       )
 
       yield* give({ root, path: b, enabled: false })
-      const saved = yield* fs.readFileString(path.join(root, "traits.json"))
+      const saved = yield* fs.readFileString(path.join(root, "traits-lock.json"))
       assert.match(
         saved,
-        /^\{\n {2}"models": \{[^}]*\},\n {2}"exclude": \[\n {4}"skip"\n {2}\],\n {2}"inheritance": \{\n {4}"node_modules\/dep\/traits": \{\n {6}"a": "y:[0-9a-f]{64}",\n {6}"b": "n:[0-9a-f]{64}"\n {4}\}\n {2}\}\n\}\n$/u
+        /^\{\n {2}"node_modules\/dep\/traits": \{\n {4}"a": "y:[0-9a-f]{64}",\n {4}"b": "n:[0-9a-f]{64}"\n {2}\}\n\}\n$/u
       )
+      const config = yield* fs.readFileString(path.join(root, "traits.json"))
+      assert.strictEqual(config, `{ "models": { "decision": "openai/gpt" }, "exclude": ["skip"] }`)
       yield* expectState(
         { root },
         {
@@ -157,14 +160,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Inherita
       )
 
       // A ruling without a digest is on the definition as it stands, and replaces the ruling already given.
-      yield* Inheritance.record({ path: a, enabled: false }).pipe(Effect.provide(configured(root)))
-      yield* Inheritance.record({ path: b, enabled: true }).pipe(Effect.provide(configured(root)))
+      yield* Acquisition.record({ path: a, enabled: false }).pipe(Effect.provide(configured(root)))
+      yield* Acquisition.record({ path: b, enabled: true }).pipe(Effect.provide(configured(root)))
       yield* expectState(
         { root },
         { enabled: [b], disabled: [a], pending: [], unreadable: [], removed: [], traitFiles: [b, "traits/local.md"] }
       )
-      yield* Inheritance.record({ path: a, enabled: true }).pipe(Effect.provide(configured(root)))
-      yield* Inheritance.record({ path: b, enabled: false }).pipe(Effect.provide(configured(root)))
+      yield* Acquisition.record({ path: a, enabled: true }).pipe(Effect.provide(configured(root)))
+      yield* Acquisition.record({ path: b, enabled: false }).pipe(Effect.provide(configured(root)))
       yield* expectState(
         { root },
         { enabled: [a], disabled: [b], pending: [], unreadable: [], removed: [], traitFiles: [a, "traits/local.md"] }
@@ -218,11 +221,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Inherita
           traitFiles: ["traits/local.md"]
         }
       )
-      const config = Effect.map(fs.readFileString(path.join(root, "traits.json")), String.includes('"b"'))
-      const kept = yield* config
+      const rulings = Effect.map(fs.readFileString(path.join(root, "traits-lock.json")), String.includes('"b"'))
+      const kept = yield* rulings
       assert.isTrue(kept)
-      yield* Inheritance.reconcile().pipe(Effect.provide(configured(root)))
-      const dropped = yield* config
+      yield* Acquisition.reconcile().pipe(Effect.provide(configured(root)))
+      const dropped = yield* rulings
       assert.isFalse(dropped)
       yield* expectState(
         { root },
@@ -244,20 +247,21 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Inherita
       const path = yield* Path.Path
       const digest = String.repeat("0", 64)
       const root = yield* TempRepo.make({
-        "traits.json": `{ "models": { "decision": "openai/gpt" }, "inheritance": { "traits": { "local": "y:${digest}" }, ".": { "notes": "n:${digest}" } } }`,
+        "traits.json": `{ "models": { "decision": "openai/gpt" } }`,
+        "traits-lock.json": `{ "traits": { "local": "y:${digest}" }, ".": { "notes": "n:${digest}" } }`,
         "traits/local.md": definition("local"),
         "notes.md": ""
       })
       const found = yield* state(root)
       assert.deepEqual(found.removed, ["notes.md", "traits/local.md"])
       assert.deepEqual(found.traitFiles, ["traits/local.md"])
-      yield* Inheritance.reconcile().pipe(Effect.provide(configured(root)))
-      const saved = yield* fs.readFileString(path.join(root, "traits.json"))
-      assert.notInclude(saved, digest)
+      yield* Acquisition.reconcile().pipe(Effect.provide(configured(root)))
+      const saved = yield* fs.readFileString(path.join(root, "traits-lock.json"))
+      assert.strictEqual(saved, "{}\n")
     })
   )
 
-  it.effect("writes the configuration as its formatter returns it and keeps the file when that is not JSON", () =>
+  it.effect("writes the lock file as the formatter returns it and keeps the file when that is not JSON", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
@@ -267,24 +271,23 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Inherita
         ".gitignore": "node_modules/\n",
         "traits.json": config("tabs"),
         "format.mjs":
-          'let text = ""; process.stdin.on("data", (chunk) => (text += chunk)).on("end", () => process.stdout.write(process.argv[2] === "tabs" && process.argv[3] === "traits.json" ? JSON.stringify(JSON.parse(text), null, "\\t") : "formatted"))',
+          'let text = ""; process.stdin.on("data", (chunk) => (text += chunk)).on("end", () => process.stdout.write(process.argv[2] === "tabs" && process.argv[3] === "traits-lock.json" ? JSON.stringify(JSON.parse(text), null, "\\t") : "formatted"))',
         "node_modules/dep/traits/a.md": definition("a"),
         "node_modules/dep/traits/b.md": definition("b")
       })
-      const file = path.join(root, "traits.json")
+      const file = path.join(root, "traits-lock.json")
 
       yield* give({ root, path: "node_modules/dep/traits/a.md", enabled: true, directory: "node_modules/dep" })
       const saved = yield* fs.readFileString(file)
-      assert.match(saved, /^\{\n\t"models": \{\n\t\t"decision": "openai\/gpt"\n\t\},/u)
-      assert.match(saved, /\n\t\t\t"a": "y:[0-9a-f]{64}"\n/u)
+      assert.match(saved, /^\{\n\t"node_modules\/dep\/traits": \{\n\t\t"a": "y:[0-9a-f]{64}"\n\t\}\n\}$/u)
 
-      yield* fs.writeFileString(file, config("text"))
+      yield* fs.writeFileString(path.join(root, "traits.json"), config("text"))
       const failure = yield* Effect.flip(
-        give({ root, path: "node_modules/dep/traits/a.md", enabled: true, directory: "node_modules/dep" })
+        give({ root, path: "node_modules/dep/traits/b.md", enabled: true, directory: "node_modules/dep" })
       )
       assert.strictEqual(failure._tag, "SchemaError")
       const kept = yield* fs.readFileString(file)
-      assert.strictEqual(kept, config("text"))
+      assert.strictEqual(kept, saved)
     })
   )
 
@@ -429,11 +432,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Inherita
       const rule = (digit: string) =>
         TempRepo.write({
           root,
-          file: "traits.json",
-          content: `{ "models": { "decision": "openai/gpt" }, "inheritance": { "vendor/traits": { "shared": "y:${pipe(digit, String.repeat(64))}" } } }`
-        }).pipe(Effect.andThen(git(root, ["add", "traits.json"])))
+          file: "traits-lock.json",
+          content: `{ "vendor/traits": { "shared": "y:${pipe(digit, String.repeat(64))}" } }`
+        }).pipe(Effect.andThen(git(root, ["add", "traits-lock.json"])))
       const expectProblems = (expected: ReadonlyArray<string>) =>
-        Inheritance.verify.pipe(
+        Acquisition.verify.pipe(
           Effect.match({
             onSuccess: () => Array.empty<string>(),
             onFailure: (error) =>

@@ -14,6 +14,7 @@ import {
   WorkspacePath
 } from "../schema/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
+import { CurrentTraitsLock } from "../TraitsLock/index.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
 import * as WorkspaceFiles from "../WorkspaceFiles.ts"
 import * as TraitLocation from "./TraitLocation.ts"
@@ -145,15 +146,12 @@ export const read = Effect.fn("Trait.read")(
   (effect, file) => Effect.mapError(effect, (cause) => TraitResolutionError.make({ path: file, cause }))
 )
 
-/** The sorted paths of every trait file, whether or not disable covers it: those Git lists, and those from elsewhere that inheritance enables and that still hold the definition that was enabled. */
+/** The sorted paths of every trait file, whether or not disable covers it: those Git lists, and those from elsewhere that the lock file enables and that still hold the definition that was enabled. */
 export const located = Effect.gen(function* () {
-  const { inheritance } = yield* CurrentTraitsConfig
+  const { enabled } = yield* CurrentTraitsLock
   const local = yield* WorkspaceFiles.select(TraitLocation.isFile)
   return yield* Effect.filter(
-    Array.filter(
-      Record.toEntries(inheritance.enabled),
-      ([file]) => TraitLocation.isFile(file) && !Array.contains(local, file)
-    ),
+    Array.filter(Record.toEntries(enabled), ([file]) => TraitLocation.isFile(file) && !Array.contains(local, file)),
     ([file, accepted]) =>
       read(file).pipe(
         Effect.flatMap((trait) => pipe(trait.content, Digest.fromJson(Trait))),
@@ -161,7 +159,7 @@ export const located = Effect.gen(function* () {
         Effect.catchTags({ TraitResolutionError: () => Effect.succeed(false) })
       ),
     { concurrency: 16 }
-  ).pipe(Effect.map((inherited) => Array.sort([...local, ...Array.map(inherited, ([file]) => file)], String.Order)))
+  ).pipe(Effect.map((acquired) => Array.sort([...local, ...Array.map(acquired, ([file]) => file)], String.Order)))
 }).pipe(Effect.withSpan("Trait.located"))
 
 /** The trait files split into those that apply and those that disable covers, each sorted by path. */
@@ -175,5 +173,5 @@ export const partitioned = Effect.gen(function* () {
 /** The sorted paths of the trait files that apply: those located that disable does not cover. */
 export const discover = Effect.map(partitioned, (groups) => groups.enabled).pipe(Effect.withSpan("Trait.discover"))
 
-/** Every trait definition of the project: Markdown directly inside *traits directories, among the files Git lists and those inheritance enables. Fails on the first one that cannot be resolved. */
+/** Every trait definition of the project: Markdown directly inside *traits directories, among the files Git lists and those the lock file enables. Fails on the first one that cannot be resolved. */
 export const traits = discover.pipe(Effect.flatMap(Effect.forEach(read, { concurrency: 16 })))

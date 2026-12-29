@@ -44,6 +44,7 @@ import { Segmenter } from "../Segmentation/Segmenter.ts"
 import { SegmentRow, T } from "../Tables/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
+import * as TraitsLock from "../TraitsLock/index.ts"
 import * as JsonString from "../util/JsonString.ts"
 import * as TempAllowance from "./TempAllowance.ts"
 import * as TempRepo from "./TempRepo.ts"
@@ -53,6 +54,8 @@ import * as TestScores from "./TestScores.ts"
 import * as TestTrait from "./TestTrait.ts"
 
 const digest = Digest.Digest.make(String.repeat("a", 64))
+
+const noRulings: TraitsLock.TraitsLock = { enabled: {}, disabled: {} }
 
 const distinct = (decisions: Record<string, unknown>) =>
   Effect.succeed({
@@ -325,6 +328,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
             })
           ),
           Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
+          Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
           Effect.provide(
             Layer.effect(
               DecisionModel.DecisionModel,
@@ -369,6 +373,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       assert.strictEqual(invalid.reason._tag, "InvalidData")
       yield* TestDatabase.seedDistinctComparisons.pipe(
         Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
+        Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
         Effect.provideService(GitRoot, { root, main: undefined }),
         Effect.provide(state)
       )
@@ -500,6 +505,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
           Effect.andThen(Check.check),
           Effect.provideService(Agent, TestAgent.unexpected),
           Effect.provideService(TraitsConfig.CurrentTraitsConfig, settings),
+          Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
           Effect.provide([
             DefaultSegmenter.layer,
             Layer.effect(
@@ -585,6 +591,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       yield* TestDatabase.seed(snapshot).pipe(Effect.provide(state))
       yield* TestDatabase.seedDistinctComparisons.pipe(
         Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
+        Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
         Effect.provideService(GitRoot, { root, main: undefined }),
         Effect.provide(state)
       )
@@ -731,6 +738,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
             Effect.provide([
               Layer.succeed(Agent, TestAgent.unexpected),
               Layer.succeed(TraitsConfig.CurrentTraitsConfig, config),
+              Layer.succeed(TraitsLock.CurrentTraitsLock, noRulings),
               Layer.succeed(Segmenter, { segment: () => Stream.fromIterable(segments) }),
               Layer.succeed(GitRoot, { root, main: undefined }),
               Layer.succeedContext(state),
@@ -947,6 +955,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const { files } = yield* Check.check.pipe(
         Effect.provideService(Agent, TestAgent.unexpected),
         Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
+        Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
         Effect.provide([
           TempAllowance.layer(Money.Usd.make(10)),
           DefaultSegmenter.layer,
@@ -1002,6 +1011,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         Effect.provideService(InputPolicy, { maxBytes: 64 }),
         Effect.provideService(Agent, TestAgent.unexpected),
         Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
+        Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
         Effect.provide([
           TempAllowance.layer(Money.Usd.make(10)),
           DefaultSegmenter.layer,
@@ -1064,6 +1074,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
           ),
           Effect.provideService(Agent, TestAgent.unexpected),
           Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
+          Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
           Effect.provide([
             TempAllowance.layer(Money.Usd.make(10)),
             DefaultSegmenter.layer,
@@ -1131,6 +1142,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         return Check.check.pipe(
           Effect.provideService(Agent, TestAgent.unexpected),
           Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
+          Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
           Effect.provide([
             TempAllowance.layer(Money.Usd.make(10)),
             DefaultSegmenter.layer,
@@ -1216,6 +1228,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const provide = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
         effect.pipe(
           Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
+          Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
           Effect.provideService(GitRoot, { root, main: undefined }),
           Effect.provide(state)
         )
@@ -1292,6 +1305,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         Effect.andThen(Check.check),
         Effect.provideService(Agent, TestAgent.unexpected),
         Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
+        Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
         Effect.provide([
           DefaultSegmenter.layer,
           Layer.effect(
@@ -1369,6 +1383,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
           Effect.andThen(Check.check),
           Effect.provideService(Agent, TestAgent.unexpected),
           Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
+          Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
           Effect.provideService(DecisionPolicy, { ...policy, maxQuestions: 1 }),
           Effect.provideService(Segmenter, { segment: () => Stream.fromIterable(segments) }),
           Effect.provide([

@@ -6,6 +6,7 @@ import * as Report from "../../Report/index.ts"
 import { type Digest, FilePin, Reason, type WorkspacePath } from "../../schema/index.ts"
 import * as Trait from "../../Trait/index.ts"
 import * as TraitsConfig from "../../TraitsConfig/index.ts"
+import * as TraitsLock from "../../TraitsLock/index.ts"
 import { Findings } from "../Findings.ts"
 import type { DismissalProposal } from "./DismissalProposal.ts"
 import { save } from "./save.ts"
@@ -92,7 +93,7 @@ export const submit = Effect.fn("Review.dismiss")(function* ({ dismissals }: Sub
         reasons.delete(id)
       }
       findings.dismiss(new Map(Array.map(saved, (entry) => [entry.findingId, entry.dismissal.value.reason] as const)))
-    }).pipe(Effect.provide(TraitsConfig.layer))
+    }).pipe(Effect.provide([TraitsConfig.layer, TraitsLock.layer]))
   }
   return {
     accepted,

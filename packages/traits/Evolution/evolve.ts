@@ -6,7 +6,7 @@ import { GitFiles, GitRoot } from "../Git/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
 import { atLeastOne, Digest, FilePin, GitCommitHash, Reason, WorkspacePath } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
-import * as TraitsConfig from "../TraitsConfig/index.ts"
+import * as TraitsLock from "../TraitsLock/index.ts"
 import * as AtomicFile from "../util/AtomicFile.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
@@ -184,12 +184,12 @@ export const evolve = Effect.fn("Evolution.evolve")(
         Exit.isFailure(exit) ? fs.remove(target).pipe(Effect.orDie) : Effect.void
       )
     }
-    const inherited = Array.filter(replacements, (replacement) => inSubmodule(replacement.file))
+    const acquired = Array.filter(replacements, (replacement) => inSubmodule(replacement.file))
     const dropped = Array.filter(before, (file) => inSubmodule(file) && !destinations.has(file))
-    let { inheritance } = yield* TraitsConfig.CurrentTraitsConfig
-    if (Array.isReadonlyArrayNonEmpty(inherited) || Array.isReadonlyArrayNonEmpty(dropped)) {
+    let traitsLock = yield* TraitsLock.CurrentTraitsLock
+    if (Array.isReadonlyArrayNonEmpty(acquired) || Array.isReadonlyArrayNonEmpty(dropped)) {
       const accepted = yield* Effect.forEach(
-        inherited,
+        acquired,
         Effect.fnUntraced(function* ({ file }) {
           const { content } = yield* Trait.read(file)
           return yield* pipe(
@@ -200,16 +200,16 @@ export const evolve = Effect.fn("Evolution.evolve")(
         }),
         { concurrency: 1 }
       )
-      const touched = new Set([...dropped, ...Array.map(inherited, (entry) => entry.file)])
-      const retain = TraitsConfig.withoutRulings(touched)
+      const touched = new Set([...dropped, ...Array.map(acquired, (entry) => entry.file)])
+      const retain = TraitsLock.withoutRulings(touched)
       const rulings = yield* Effect.acquireRelease(
-        TraitsConfig.updateInheritance((current) => {
+        TraitsLock.update((current) => {
           const { enabled, disabled } = retain(current)
           return { enabled: { ...enabled, ...Record.fromEntries(accepted) }, disabled }
         }),
         ({ previous }, exit) =>
           Exit.isFailure(exit)
-            ? TraitsConfig.updateInheritance((current) => {
+            ? TraitsLock.update((current) => {
                 const { enabled, disabled } = retain(current)
                 return {
                   enabled: { ...enabled, ...Record.filter(previous.enabled, (_, file) => touched.has(file)) },
@@ -218,9 +218,9 @@ export const evolve = Effect.fn("Evolution.evolve")(
               }).pipe(Effect.orDie)
             : Effect.void
       )
-      inheritance = rulings.current
+      traitsLock = rulings.current
     }
-    const updated = yield* Trait.discover.pipe(TraitsConfig.withInheritance(inheritance))
+    const updated = yield* Trait.discover.pipe(TraitsLock.withRulings(traitsLock))
     const visible = new Set(updated)
     for (const { file } of replacements) {
       if (!visible.has(file)) {

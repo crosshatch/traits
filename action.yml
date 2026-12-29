@@ -15,8 +15,8 @@ inputs:
   frozen:
     description:
       Fail before checking when a trait from outside the project, such as one of a submodule, awaits review or cannot be
-      read, or when traits.json holds a ruling that no longer applies. Set it to false to leave such traits out with a
-      warning.
+      read, or when traits-lock.json holds a ruling that no longer applies. Set it to false to leave such traits out
+      with a warning.
     default: "true"
   baseline:
     description:

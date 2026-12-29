@@ -4,6 +4,7 @@ import * as Input from "../Input/index.ts"
 import { FilePin, type WorkspacePath } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
+import * as TraitsLock from "../TraitsLock/index.ts"
 import * as Format from "../util/Format.ts"
 import { Findings } from "./Findings.ts"
 import type { Snapshot } from "./Snapshot.ts"
@@ -67,4 +68,4 @@ export const warning = Effect.gen(function* () {
     )
   }
   return Array.isArrayNonEmpty(notices) ? Array.join(notices, " ") : undefined
-}).pipe(Effect.provide(TraitsConfig.layer), Effect.withSpan("Drift.warning"))
+}).pipe(Effect.provide([TraitsConfig.layer, TraitsLock.layer]), Effect.withSpan("Drift.warning"))

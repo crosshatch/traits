@@ -1,8 +1,8 @@
 import { Array, Effect, Layer, pipe, Runtime, Schema as S } from "effect"
 import { CliError } from "effect/cli"
 
+import * as Acquisition from "../../../Acquisition/index.ts"
 import * as Check from "../../../Check/index.ts"
-import * as Inheritance from "../../../Inheritance/index.ts"
 import { ProjectStore, EnvFile } from "../../../Local/index.ts"
 import * as Preflight from "../../../Preflight/index.ts"
 import * as Report from "../../../Report/index.ts"
@@ -53,21 +53,21 @@ const selection = Effect.fnUntraced(function* (patterns: ReadonlyArray<string>) 
 
 /** Traits from outside the project that await review or cannot be read are left out of the check, which a frozen check refuses to do. Nothing is changed either way. */
 const reviewed = Effect.fnUntraced(function* (frozen: boolean) {
-  const status = yield* Inheritance.survey()
-  if (Inheritance.isSettled(status)) {
+  const status = yield* Acquisition.survey()
+  if (Acquisition.isSettled(status)) {
     return
   }
   const { unreadable, removed } = status
   const pending = Array.map(status.pending, (candidate) => candidate.path)
   if (frozen) {
-    return yield* Inheritance.UnreviewedTraitsError.make({ pending, unreadable, removed })
+    return yield* Acquisition.UnreviewedTraitsError.make({ pending, unreadable, removed })
   }
-  const unchecked = Inheritance.unreviewed({ pending, unreadable, removed: [] })
+  const unchecked = Acquisition.unreviewed({ pending, unreadable, removed: [] })
   if (Array.isArrayNonEmpty(unchecked)) {
     yield* Display.warning(`${Array.join(unchecked, " ")} Until then they are not checked against.`)
   }
   yield* Effect.forEach(
-    Inheritance.unreviewed({ pending: [], unreadable: [], removed }),
+    Acquisition.unreviewed({ pending: [], unreadable: [], removed }),
     (line) => Display.warning(line),
     {
       concurrency: 1,

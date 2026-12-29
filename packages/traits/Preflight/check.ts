@@ -1,6 +1,7 @@
 import { Array, Effect, Layer, Result } from "effect"
 
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
+import { CurrentTraitsLock } from "../TraitsLock/index.ts"
 import { agent } from "./agent.ts"
 import { layerConfiguration } from "./configuration.ts"
 import { database } from "./database.ts"
@@ -12,6 +13,7 @@ import { traits } from "./traits.ts"
 export const prepare = Effect.gen(function* () {
   const rest = Effect.gen(function* () {
     const config = yield* CurrentTraitsConfig
+    const traitsLock = yield* CurrentTraitsLock
     const { credentials, files } = yield* Effect.all(
       { credentials: model.pipe(Effect.flatMap(Layer.build), Effect.result), files: traits },
       { concurrency: "unbounded" }
@@ -28,7 +30,11 @@ export const prepare = Effect.gen(function* () {
     )
     return {
       services: Result.isSuccess(credentials)
-        ? Layer.merge(Layer.succeed(CurrentTraitsConfig, config), Layer.succeedContext(credentials.success))
+        ? Layer.mergeAll(
+            Layer.succeed(CurrentTraitsConfig, config),
+            Layer.succeed(CurrentTraitsLock, traitsLock),
+            Layer.succeedContext(credentials.success)
+          )
         : undefined,
       issues: [...(Result.isFailure(credentials) ? credentials.failure.issues : []), ...files.issues, ...issues],
       warnings: [...files.warnings, ...warnings]

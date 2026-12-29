@@ -31,7 +31,7 @@ list changes.
 
 - While the weekly limit is `0`, Traits is off and only `setAllowance` is
   listed, so the other tools take no room in the agent's context.
-- `reflect`, `proposeTraits`, `evolve`, `inherit` and `setAllowance` are listed
+- `reflect`, `proposeTraits`, `evolve`, `acquire` and `setAllowance` are listed
   in parent sessions only.
 
 A **child session** is one opened by an agent that Traits started itself, for a

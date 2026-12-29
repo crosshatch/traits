@@ -1,7 +1,5 @@
 export * from "./AgentConfig.ts"
 export * from "./AgentPresets.ts"
 export * from "./FormatConfig.ts"
-export * from "./InheritanceConfig.ts"
 export * from "./ModelConfig.ts"
 export * from "./TraitsConfig.ts"
-export * from "./updateInheritance.ts"

@@ -12,6 +12,8 @@ export const PreflightIssue = S.TaggedUnion({
   ConfigMissing: { path: S.String, schema: S.String },
   /** The configuration file is not JSON or does not decode as a Traits configuration. */
   ConfigInvalid: { path: S.String, cause: S.instanceOf(S.SchemaError), schema: S.String },
+  /** The lock file is not JSON or does not decode as rulings. */
+  LockInvalid: { path: S.String, cause: S.instanceOf(S.SchemaError) },
   /** The environment lacks variables that the credentials of a configured model's provider are read from. */
   CredentialsMissing: {
     path: S.String,
@@ -39,6 +41,8 @@ export const describe: (issue: PreflightIssue) => string = PreflightIssue.match(
     `There is no Traits configuration at ${configMissing.path}. If migrating an existing project, follow "Coming from an earlier release" in node_modules/traits/SETUP.md. Otherwise, create it as JSON that conforms to this JSON Schema, asking the user for any value you cannot determine:\n\n${configMissing.schema}`,
   ConfigInvalid: (configInvalid) =>
     `The Traits configuration at ${configInvalid.path} is invalid.\n\n${configInvalid.cause.message}\n\nCorrect it to conform to this JSON Schema, changing nothing else:\n\n${configInvalid.schema}`,
+  LockInvalid: (lockInvalid) =>
+    `The rulings on traits from outside the project at ${lockInvalid.path} are invalid.\n\n${lockInvalid.cause.message}\n\nRestore the file from Git, or delete it and ask the user to review acquired traits again.`,
   CredentialsMissing: (credentialsMissing) =>
     `The ${credentialsMissing.role} model in ${credentialsMissing.path} is served by ${credentialsMissing.provider}, whose credentials are read from environment variables that are not set: ${Array.join(credentialsMissing.variables, ", ")}. Ask the user to set them in the environment Traits is started from, or in a .env file at the project root, without sharing the values with you. If Traits runs as an MCP server, then ask the user to restart it afterwards.`,
   DatabaseUnusable: (databaseUnusable) =>

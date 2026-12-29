@@ -4,6 +4,7 @@ import { Digest } from "effect/crypto"
 import { HttpClient } from "effect/http"
 import { ChildProcessSpawner } from "effect/process"
 
+import * as Acquisition from "../Acquisition/index.ts"
 import { AllowanceError, AllowanceStore } from "../Allowance/index.ts"
 import {
   check,
@@ -15,7 +16,6 @@ import {
 } from "../Check/index.ts"
 import { Database, DatabaseError, DatabaseProvider } from "../Database/index.ts"
 import { GitRoot } from "../Git/index.ts"
-import * as Inheritance from "../Inheritance/index.ts"
 import { InputResolutionError } from "../Input/index.ts"
 import * as Preflight from "../Preflight/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
@@ -131,7 +131,7 @@ export const layer = toolkit.toLayer(
     const findings = yield* Findings.Findings
     return {
       check: Effect.fn("Mcp.check")(function* ({ verbose = false, files, traits }) {
-        const { removed } = yield* Inheritance.survey()
+        const { removed } = yield* Acquisition.survey()
         const selection = {
           ...(files && { files: Array.ensure(files) }),
           ...(traits && { traits: Array.ensure(traits) })
@@ -147,7 +147,7 @@ export const layer = toolkit.toLayer(
         }
         const obsolete = Array.isReadonlyArrayNonEmpty(removed)
           ? [
-              `traits.json holds rulings that no longer apply, about traits that are gone or are now the project's own: ${Array.join(removed, ", ")}. Call inherit to drop them, then tell the user to commit traits.json.`
+              `traits-lock.json holds rulings that no longer apply, about traits that are gone or are now the project's own: ${Array.join(removed, ", ")}. Call acquire to drop them, then tell the user to commit traits-lock.json.`
             ]
           : []
         const narrowed = files === undefined && traits === undefined ? undefined : selection

@@ -12,6 +12,7 @@ import { FileAccessError, FilePin, WorkspacePath } from "../schema/index.ts"
 import * as Tension from "../Tension/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
+import * as TraitsLock from "../TraitsLock/index.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
 import { ProcessError } from "../util/ProcessUtil.ts"
 
@@ -67,9 +68,12 @@ export const Evolve = Tool.make("evolve", {
 export const toolkit = Toolkit.make(Evolve)
 
 export const layer = toolkit.toLayer({
-  evolve: Effect.fn("Mcp.evolve")(function* ({ evolution, expected, dismissals = [] }) {
-    const saved = yield* Evolution.evolve(evolution, { expected })
-    yield* Tension.dismiss(dismissals)
-    return saved
-  }, Effect.provide(TraitsConfig.layer))
+  evolve: Effect.fn("Mcp.evolve")(
+    function* ({ evolution, expected, dismissals = [] }) {
+      const saved = yield* Evolution.evolve(evolution, { expected })
+      yield* Tension.dismiss(dismissals)
+      return saved
+    },
+    Effect.provide([TraitsConfig.layer, TraitsLock.layer])
+  )
 })
