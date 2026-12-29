@@ -1,7 +1,6 @@
 {
   "$schema": "./packages/traits/traits.schema.json",
   "agent": "claude",
-  "elicitation": "client",
   "format": {
     "command": "node_modules/.bin/vp",
     "args": ["fmt", "--stdin-filepath", "{path}"]

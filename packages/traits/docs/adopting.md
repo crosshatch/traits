@@ -104,12 +104,11 @@ share a name, but every output needs a distinct path.
 
 ## Approval in your harness
 
-By default, `"elicitation": "auto"` in `traits.json`, Traits asks through MCP
-forms where the harness supports them. Elsewhere it has the agent ask with its
-own question UI, or in chat, one question per change. Set
-`"elicitation": "client"` to always ask through the agent, for harnesses that
-answer forms silently. Either way, the agent needs your explicit approval before
-it calls `evolve`.
+By default, `"elicitation": "agent"` in `traits.json`, Traits has the agent ask
+with its own question UI, or in chat, one question per change. Set
+`"elicitation": "form"` to be asked through MCP forms where the harness supports
+them. Either way, the agent needs your explicit approval before it calls
+`evolve`.
 
 ## Editing by hand
 

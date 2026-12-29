@@ -71,13 +71,14 @@ A trait that duplicates another, or that has a prelude, has no `preview`: it is
 not checked against until it is enabled, so a prelude never has an agent act on
 a definition you have not approved.
 
-Like `proposeTraits`, it asks you in a form when the client has one, and records
-your answer itself, returned as `recorded`. Otherwise it returns the question as
-a `prompt` for the agent to relay, and the agent calls again with `ruling`: the
-candidate's `path` and `digest` and whether it is `enabled`. A ruling is refused
-when the path is not an acquired trait or the definition has changed since it
-was shown. After a trait is enabled, the agent checks against it and settles
-what it flags before calling again for the next.
+Like `proposeTraits`, it returns the question as a `prompt` for the agent to
+relay, and the agent calls again with `ruling`: the candidate's `path` and
+`digest` and whether it is `enabled`. A ruling is refused when the path is not
+an acquired trait or the definition has changed since it was shown. With
+`"elicitation": "form"` and a client that has forms, it asks you in a form
+instead and records your answer itself, returned as `recorded`. After a trait is
+enabled, the agent checks against it and settles what it flags before calling
+again for the next.
 
 It also changes a ruling already given. Ask your agent to enable or disable one
 acquired trait and it calls `acquire` with a `ruling` that has the `path` and no

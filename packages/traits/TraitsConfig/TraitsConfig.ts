@@ -22,12 +22,12 @@ export const TraitsConfig = S.Struct({
   }).pipe(S.optionalKey),
   /** The formatter for the files Traits writes. Traits writes two-space JSON when omitted. */
   format: FormatConfig.pipe(S.optionalKey),
-  elicitation: S.Literals(["auto", "client"])
+  elicitation: S.Literals(["agent", "form"])
     .annotateKey({
       description:
-        "How explicit answers are collected. Auto uses native MCP forms when supported. Client always delegates to the calling agent."
+        "How explicit answers are collected. Agent has the calling agent ask the user. Form uses native MCP forms when the client supports them, and the agent otherwise. Defaults to agent."
     })
-    .pipe(S.withDecodingDefaultKey(Effect.succeed("auto" as const))),
+    .pipe(S.withDecodingDefaultKey(Effect.succeed("agent" as const))),
   threshold: Threshold.Threshold.annotateKey({
     description:
       "Shared cutoffs for applicability and conformance. Scores from the lower cutoff up to but excluding the upper cutoff are uncertain. Equal cutoffs disable uncertainty. Defaults to [0.45, 0.55]."

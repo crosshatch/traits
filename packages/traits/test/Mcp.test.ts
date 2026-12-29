@@ -447,9 +447,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         message: "Choose a project.",
         schema: S.Struct({ project: S.Struct({ name: S.String }) }),
         instructions: "Ask for the project name."
-      }).pipe(Effect.provide(formClient(() => Effect.die("Unexpected native prompt"))))
-      if (result.action !== "client") {
-        return assert.fail("Expected client delegation")
+      }).pipe(
+        Effect.provide([
+          formClient(() => Effect.die("Unexpected native prompt")),
+          TempRepo.layer("/", { elicitation: "form" })
+        ])
+      )
+      if (result.action !== "agent") {
+        return assert.fail("Expected agent delegation")
       }
       assert.deepEqual(result.prompt, { question: "Choose a project.", options: [] })
       assert.include(result.instructions, "verbatim")
@@ -487,13 +492,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.lengthOf(namesakes, 2)
       const propose = (
         elicit: McpSchema.McpReverseClient["elicit"],
-        selection?: Parameters<typeof TempRepo.layer>[1]
+        selection: Parameters<typeof TempRepo.layer>[1] = { elicitation: "form" }
       ) =>
         proposals(changes).pipe(
           Effect.flatMap(Mcp.TraitAdoption.propose),
           Effect.provide([formClient(elicit), TempRepo.layer("/", selection)])
         )
-      const review = yield* propose(() => Effect.die("Unexpected native prompt"), { elicitation: "client" })
+      const review = yield* propose(() => Effect.die("Unexpected native prompt"), { elicitation: "agent" })
       if (review.status._tag !== "Review") {
         return assert.fail("Expected a review")
       }
@@ -633,9 +638,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         })
         const reconciling = (
           elicit: McpSchema.McpReverseClient["elicit"],
-          selection?: { readonly elicitation: "client" }
+          selection: Parameters<typeof TempRepo.layer>[1] = { elicitation: "form" }
         ) => Effect.provide(reconciled, [formClient(elicit), TempRepo.layer(root, selection)])
-        const review = yield* reconciling(() => Effect.die("Unexpected native prompt"), { elicitation: "client" })
+        const review = yield* reconciling(() => Effect.die("Unexpected native prompt"), { elicitation: "agent" })
         if (review.status._tag !== "Review") {
           return assert.fail("Expected a review")
         }
@@ -1300,7 +1305,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       yield* TempRepo.write({
         root,
         file: "traits.json",
-        content: '{"models":{"decision":"openai/gpt"},"elicitation":"client"}'
+        content: '{"models":{"decision":"openai/gpt"}}'
       })
       const second = "traits/second.md"
       const text = "---\nname: second\npurpose: Example.\n---\n"
@@ -1360,7 +1365,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       )
       const proposal = yield* proposals(changes).pipe(
         Effect.flatMap(Mcp.TraitAdoption.propose),
-        Effect.provide(
+        Effect.provide([
           formClient((request) => {
             assert.match(request.message, /Save in: style\.traits\/$/u)
             return Effect.succeed(
@@ -1369,9 +1374,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
                 content: { proposal1: true }
               })
             )
-          })
-        ),
-        Effect.provideService(GitRoot, { root, main: undefined })
+          }),
+          TempRepo.layer(root, { elicitation: "form" })
+        ])
       )
       const evolution = proposal.status._tag === "Approved" ? proposal.status.adoptions[0]?.evolution : undefined
       if (evolution === undefined) {
@@ -1398,7 +1403,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       )
       const proposal = yield* proposals(changes).pipe(
         Effect.flatMap(Mcp.TraitAdoption.propose),
-        Effect.provide(
+        Effect.provide([
           formClient((request) => {
             assert.match(request.message, /Save in: project\.traits\/ \(create\)$/u)
             return Effect.succeed(
@@ -1407,9 +1412,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
                 content: { proposal1: true }
               })
             )
-          })
-        ),
-        Effect.provideService(GitRoot, { root, main: undefined })
+          }),
+          TempRepo.layer(root, { elicitation: "form" })
+        ])
       )
       const before = yield* fs.exists(folder)
       assert.isFalse(before)

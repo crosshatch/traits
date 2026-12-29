@@ -60,13 +60,15 @@ amount. See [cost](allowance.md).
 
 ## Questions
 
-Traits asks you which proposed changes to adopt. With `"elicitation": "auto"`,
-the default, it uses MCP forms where the harness supports them, and otherwise
-has the agent ask with its question UI or in chat. The agent asks about the
-allowance itself.
+Traits asks you which proposed changes to adopt. With `"elicitation": "agent"`,
+the default, the agent asks with its question UI or in chat, which works in
+every harness. The agent asks about the allowance itself.
 
-Set `"elicitation": "client"` in `traits.json` to always ask through the agent,
-for harnesses that answer forms silently.
+Set `"elicitation": "form"` in `traits.json` to be asked through MCP forms
+instead, where the harness supports them. The agent still asks where it does
+not. Some harnesses answer forms themselves without showing them, which ends a
+proposal as if you had declined it, so use `form` only where you have seen the
+forms appear.
 
 ## Several sessions at once
 
