@@ -130,6 +130,7 @@
       "track-published-files-where-they-ship": "y:317d1eecc5e15fd0998ebaafeed09e2bee29272d4306aadd9fb30b17911187ae",
       "trait-assertions-state-requirements": "y:7d5180563ac63039d0c3b0f785096892165b9263de6fb835a4ec55ed3fa4aefe",
       "trait-examples-as-single-diff": "y:6146c926234912408a63f16eac7f3aa591d704cdd7612f0607bc3646b0587f00",
+      "trait-purposes-state-consequences": "y:020e6d541222f2b6bde15769a9f7d8a2592c61b5ef5935e0ebc5737e7eb221cc",
       "transport-independent-domain-logic": "y:bc1fe8e71462589fae996a5b7816ef2f834bbc48382caa62f6dc6c9e5e08b76e",
       "truthiness-guards-for-optional-object-spreads": "y:a3c21be5de0bb231533348131b9bab376c880cf930d198cf18902654981cea6c",
       "unwrap-presence-only-options": "y:42d057011756768ebe0241905b6f63c8c39bb56a6626027e91b53294b0025ada",

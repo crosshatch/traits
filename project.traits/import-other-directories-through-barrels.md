@@ -4,7 +4,7 @@ path: packages/traits/**/*.{ts,tsx}
 content: from\s+["'](?:\.\./)+(?:[\w.-]+/)*?(?:Agent|Allowance|Assessment|Check|Database|DefaultSegmenter|Evolution|Input|Mcp|Preflight|ProjectLock|Report|Review|Tables|Telemetry|Trait|TraitsConfig)/(?!index\.ts["'])[^"']+["']
 subject: "Imports from a file inside another packages/traits directory that has an index.ts barrel: Agent, Allowance, Assessment, Check, Database, DefaultSegmenter, Evolution, Input, Mcp, Preflight, ProjectLock, Report, Review, Tables, Telemetry, Trait and TraitsConfig."
 assertion: "Import another directory's items through its index.ts barrel, not from the file that defines them. If the barrel does not re-export a needed item, re-export it there, as a namespace when the module is used as one. Exception: a file that the target barrel itself depends on, directly or transitively, imports the defining file, because going through the barrel would create an import cycle."
-purpose: Each file has one import per directory it uses.
+purpose: A directory's barrel is its public surface, so moving or renaming a module inside it changes no importer, and a reader sees each file's dependencies on other directories in one import apiece.
 ---
 
 ```diff

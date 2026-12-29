@@ -3,7 +3,7 @@ name: shared-struct-fields-in-common-fields-module
 path: packages/traits/**/*.ts
 subject: A schema field definition that two or more structs in one directory share.
 assertion: This is the project's convention for where a single shared field's definition lives and how it is named, which hold-associated-and-shared-data-as-named-fields leaves to the project. The field is exported under its own key name from a module named CommonFields.ts in that directory. Structs import it by that name and use the shorthand property. It does not get a module of its own or a PascalCase schema-style name.
-purpose: Structs can use the shorthand property, and a directory's shared fields are all in one predictable module.
+purpose: A reader looking for a shared field finds it in one known module instead of searching the directory, and editing it there changes every struct that uses it, so their definitions cannot drift apart.
 ---
 
 ```diff
