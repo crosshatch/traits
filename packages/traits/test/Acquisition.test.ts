@@ -20,7 +20,7 @@ const definition = (name: string, assertion = "Functions are named.") =>
   `---\nname: ${name}\nsubject: Functions.\nassertion: ${assertion}\npurpose: Names help readers.\n---\n`
 
 const configured = (root: string) =>
-  Layer.mergeAll(TraitsConfig.layer, TraitsLock.layer, TestDatabase.layerLockAt(root)).pipe(
+  Layer.mergeAll(TraitsConfig.layer, TraitsLock.layer, TestDatabase.layerLockFromDirectory(root)).pipe(
     Layer.provideMerge(Layer.succeed(GitRoot, { root, main: undefined }))
   )
 

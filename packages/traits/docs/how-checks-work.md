@@ -119,19 +119,18 @@ Every answer is saved in [`traits.sqlite`](local-database.md), keyed by:
 An unchanged pair is never asked about again. Editing a file asks again about
 that file, and editing a trait's criteria asks again about every file it applies
 to, and so does moving or renaming the trait file. Changing a trait's name or
-filters keeps its decisions, and so does changing the threshold, the allowance
-or the concurrency. A change behind the same model name at the provider goes
+filters keeps its decisions, and so does changing the threshold or the
+concurrency. A change behind the same model name at the provider goes
 undetected.
 
-Answers are saved as each request returns, so a check stopped by the allowance
-or an error picks up where it left off. Traits with preludes are the exception:
-their decisions depend on context gathered fresh each time, so they are never
-saved, and every check runs them again.
+Answers are saved as each request returns, so a check stopped by an error picks
+up where it left off. Traits with preludes are the exception: their decisions
+depend on context gathered fresh each time, so they are never saved, and every
+check runs them again.
 
 ## Incomplete checks
 
 A check that could not finish for a file and trait is reported as incomplete,
-with the reason: the allowance ran out, the model was unavailable, timed out or
-rate limited, its answer was invalid, the network failed, or a prelude failed.
-Incomplete checks are retried on the next run, and exit with code 2 when nothing
-else failed.
+with the reason: the model was unavailable, timed out or rate limited, its
+answer was invalid, the network failed, or a prelude failed. Incomplete checks
+are retried on the next run, and exit with code 2 when nothing else failed.

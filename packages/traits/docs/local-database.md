@@ -24,8 +24,8 @@ worktree of the repository open that same file. It has three roles.
   for the codebase as it stands, and each run of the action starts from a
   snapshot of the file and uploads a new one.
 - **The point of coordination.** Traits processes never talk to each other. They
-  agree by reading and writing this file, which holds the allowance and what has
-  been spent against it, and the locks that order their writes.
+  agree by reading and writing this file, which holds the settings they share
+  and the locks that order their writes.
 
 ## What it holds
 
@@ -35,7 +35,7 @@ worktree of the repository open that same file. It has three roles.
 | Dismissals                     | A finding shown to be a false positive stays passed. See [settling findings](fixing.md).                        |
 | The baseline                   | A codebase you trust is not paid for.                                                                           |
 | Comparisons between traits     | [Tensions](tensions.md) are worked out once for each pair of traits.                                            |
-| The allowance and usage        | One weekly limit caps every process together. See [cost](allowance.md).                                         |
+| Settings                       | Turning Traits [off](mcp.md#turning-traits-on-and-off) holds in every worktree.                                 |
 | Locks                          | Two processes never write the same trait file at once.                                                          |
 
 ## Why one SQLite file
@@ -55,9 +55,9 @@ A file needs none of that, and SQLite gives every process that opens it the same
 transactions.
 
 **Work is never lost.** Each answer is saved in its own transaction as its
-request returns. A check stopped by the allowance, an error or a closed terminal
-keeps everything it finished, and the next check, from any process, asks only
-for the rest.
+request returns. A check stopped by an error or a closed terminal keeps
+everything it finished, and the next check, from any process, asks only for the
+rest.
 
 **Decisions travel as rows.** Because rows are keyed by content, moving
 decisions between machines is copying rows from one database into another.
@@ -88,21 +88,20 @@ step.
   over if its holder has died.
 - **A new database is set up once.** Processes that start together on an empty
   file create its tables under the write lock, so only one of them does.
-- **Sessions notice each other.** Each MCP server watches the file and updates
-  the tools it lists when another process changes the allowance.
+- **Sessions notice each other.** Each MCP server rereads the file after a call
+  and updates the tools it lists when another process turned Traits off or on.
 
-Two things are not coordinated. Checks that start at the same moment on the same
+One thing is not coordinated. Checks that start at the same moment on the same
 undecided file can each ask the model, and both answers are saved without
-conflict. Requests already in flight when the allowance runs out are still
-charged, so spending can pass the limit by their cost.
+conflict.
 
 ## Room to grow
 
 Whatever Traits needs to share between processes becomes a table in this file,
-as the allowance, the comparisons between traits and the locks are. Whatever
+as the settings, the comparisons between traits and the locks are. Whatever
 needs to move between machines is hydrated into it, as CI decisions are. A new
 integration takes part by opening the file, and inherits the saved decisions,
-the allowance and the locks without any work of its own.
+the settings and the locks without any work of its own.
 
 Traits does not guess at a database it does not recognize. One whose tables
 differ from what the installed release expects stops every command with the

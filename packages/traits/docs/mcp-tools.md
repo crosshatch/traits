@@ -22,12 +22,13 @@ loop.
 | `check`         | Checks files against traits and reports suspicions.                     | While on                   |
 | `dismiss`       | Marks verified false positives from the latest check as passing.        | While on                   |
 | `inspect`       | Reads the last successful check without running it again.               | While on                   |
-| `setAllowance`  | Sets the weekly limit, which turns Traits on or off.                    | Parent sessions, on or off |
+| `disable`       | Turns Traits off, hiding every tool but `enable`.                       | Parent sessions, while on  |
+| `enable`        | Turns Traits back on.                                                   | Parent sessions, while off |
 
 A child session is one an agent started by Traits opens, such as during a
-prelude or a fix. Traits is off while the weekly limit is `0`. The server
-rechecks which tools to list after every call and notifies the client when the
-list changes.
+prelude or a fix. Traits is on until `disable` turns it off. The server rechecks
+which tools to list after every call and notifies the client when the list
+changes.
 
 ## reflect
 
@@ -37,8 +38,8 @@ details or raw transcripts, and asks the decision model whether it holds a
 lasting preference. Its `outcome` is `None` for routine messages, `Skipped` when
 screening went unanswered, or `Draft` with the existing traits it may repeat,
 contradict or refine, the directories that hold traits, and instructions for
-drafting the change. Screening counts against the [allowance](allowance.md). It
-never changes traits.
+drafting the change. Screening asks the decision model, which [costs](cost.md) a
+little on every message. It never changes traits.
 
 ## proposeTraits
 
@@ -87,7 +88,8 @@ acquired trait and it calls `acquire` with a `ruling` that has the `path` and no
 Give `directory` the first time traits are taken from a place. Rulings are saved
 in `traits-lock.json`, and those that no longer apply are dropped from it and
 listed in `removed`. `remaining` counts the traits still without a ruling.
-Comparing and checking a candidate count against the [allowance](allowance.md).
+Comparing and checking a candidate ask the decision model, which
+[costs](cost.md) as any check does.
 
 ## check
 
@@ -120,12 +122,13 @@ accepted IDs and the rejected ones with a reason: `Stale`, `Duplicate`,
 
 Reads the last successful check in the session: passes, suspicions, accepted
 dismissals, incomplete checks, filter exclusions and baseline passes. It reads
-no files, calls no model and uses no allowance. Filter by input path, trait file
-path or an overlapping location, with one-based lines and an exclusive end.
+no files and calls no model. Filter by input path, trait file path or an
+overlapping location, with one-based lines and an exclusive end.
 
-## setAllowance
+## enable and disable
 
-Sets the weekly limit to the amount you gave, in US dollars. `0` turns Traits
-off and hides its other tools, and `-1` removes the limit. The agent calls it
-when a tool reports that no allowance is set, or when you ask to turn trait
-checking on or off or to change the limit. It never chooses an amount itself.
+`disable` turns Traits off for the repository and its worktrees: every tool but
+`enable` is hidden, across restarts, until `enable` turns it back on. Neither
+takes any input. The agent calls `disable` when you ask to turn Traits or trait
+checking off, and `enable` when you ask for trait checking again. The CLI and
+child sessions are unaffected.

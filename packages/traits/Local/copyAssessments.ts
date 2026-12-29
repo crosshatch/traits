@@ -16,7 +16,9 @@ export const copyAssessments = Effect.fn("Local.copyAssessments")(function* (dir
     return 0
   }
   const db = yield* Database.Database
-  const source = yield* Layer.build(LocalDatabase.layerAt(directory)).pipe(Effect.map(Context.get(Database.Database)))
+  const source = yield* Layer.build(LocalDatabase.layerFromDirectory(directory)).pipe(
+    Effect.map(Context.get(Database.Database))
+  )
   const models = new Map<number, number>()
   let added = 0
   yield* Stream.paginate(0, (after) =>

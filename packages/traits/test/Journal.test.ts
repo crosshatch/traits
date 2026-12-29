@@ -18,7 +18,7 @@ import * as TempRepo from "./TempRepo.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 
 const environment = TempRepo.make({}).pipe(
-  Effect.map((root) => Layer.mergeAll(TempRepo.layer(root), TestDatabase.layerLockAt(root))),
+  Effect.map((root) => Layer.mergeAll(TempRepo.layer(root), TestDatabase.layerLockFromDirectory(root))),
   Layer.unwrap
 )
 

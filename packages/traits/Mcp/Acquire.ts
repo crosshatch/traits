@@ -2,7 +2,6 @@ import { Array, Effect, pipe, Schema as S } from "effect"
 import { McpSchema, Tool, Toolkit } from "effect/ai"
 
 import * as Acquisition from "../Acquisition/index.ts"
-import { AllowanceError, AllowanceStore } from "../Allowance/index.ts"
 import { UnmatchedTraitSelectionError } from "../Check/index.ts"
 import { DatabaseError } from "../Database/index.ts"
 import { InputResolutionError } from "../Input/index.ts"
@@ -32,10 +31,9 @@ export const AcquireParameters = S.Struct({
 
 export const Acquire = Tool.make("acquire", {
   description:
-    "Call this when the user asks to acquire, adopt, import or review traits from a submodule, a package or another directory, or when traits from outside the project await review. Traits in places Git does not list for the project, such as submodules and ignored directories like node_modules, are checked against only once enabled here. Each call takes the next trait without a ruling, compares it with the traits already checked against and, unless it duplicates one or has a prelude, checks the project against it. It then returns the question of whether to enable it as a prompt for you to relay, and you call again with ruling set to the user's answer. When traits.json asks for forms and the client has them, it asks the user in a form instead and records the answer. Give directory the first time traits are taken from a place. Also call this when the user asks to enable or disable one trait from outside the project: give ruling with its path and no digest, which changes a ruling already given. Rulings are saved in traits-lock.json with the digest of the definition they were made about, so a trait whose definition later changes is asked about again. Rulings that no longer apply are dropped from traits-lock.json. Comparing and checking a candidate use the shared allowance. Never enable a trait the user has not approved. Follow the returned instructions.",
+    "Call this when the user asks to acquire, adopt, import or review traits from a submodule, a package or another directory, or when traits from outside the project await review. Traits in places Git does not list for the project, such as submodules and ignored directories like node_modules, are checked against only once enabled here. Each call takes the next trait without a ruling, compares it with the traits already checked against and, unless it duplicates one or has a prelude, checks the project against it. It then returns the question of whether to enable it as a prompt for you to relay, and you call again with ruling set to the user's answer. When traits.json asks for forms and the client has them, it asks the user in a form instead and records the answer. Give directory the first time traits are taken from a place. Also call this when the user asks to enable or disable one trait from outside the project: give ruling with its path and no digest, which changes a ruling already given. Rulings are saved in traits-lock.json with the digest of the definition they were made about, so a trait whose definition later changes is asked about again. Rulings that no longer apply are dropped from traits-lock.json. Never enable a trait the user has not approved. Follow the returned instructions.",
   parameters: AcquireParameters,
   success: S.Struct({
-    warning: S.String.pipe(S.optionalKey),
     remaining: S.Int.annotateKey({ description: "How many traits have no ruling, the candidate included." }),
     unreadable: S.Array(WorkspacePath).annotateKey({
       description:
@@ -55,7 +53,6 @@ export const Acquire = Tool.make("acquire", {
     instructions: S.String
   }),
   failure: S.Union([
-    AllowanceError,
     DatabaseError,
     ProviderError,
     FileAccessError,
@@ -132,9 +129,7 @@ export const layer = toolkit.toLayer({
       readonly prompt?: Elicitation.Prompt
       readonly recorded?: Acquisition.Ruling
     }) {
-      const { warning } = yield* AllowanceStore.status
       return {
-        ...(warning === undefined ? {} : { warning }),
         ...counts,
         remaining,
         ...rest,

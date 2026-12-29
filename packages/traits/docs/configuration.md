@@ -123,4 +123,4 @@ answer to stdout and diagnostics to stderr. Use a trusted command, and make sure
 a custom command's arguments really keep it from editing files.
 
 Agent usage is billed by the agent's own provider, separately from the decision
-model [allowance](allowance.md).
+model. See [cost](cost.md).

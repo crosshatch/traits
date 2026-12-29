@@ -17,7 +17,7 @@ Effect.gen(function* () {
   const directory = yield* Config.NonEmptyString("TRAITS_DATABASE_DIR").pipe(Config.option)
   const database = Option.match(directory, {
     onNone: () => LocalDatabase.layerFromGitRoot,
-    onSome: LocalDatabase.layerAt
+    onSome: LocalDatabase.layerFromDirectory
   })
   return yield* Cli.run.pipe(
     Effect.provideService(DatabaseProvider, database),

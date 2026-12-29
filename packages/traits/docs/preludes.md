@@ -29,7 +29,7 @@ Because the gathered context can change without the file changing, the decisions
 of a trait with a prelude are never saved. Every check runs its prelude again
 and asks the model again, and its findings cannot be dismissed. A
 [baseline](local-database.md#taking-the-existing-codebase-as-the-baseline) still
-covers it. Agent usage is billed separately from the decision model allowance.
+covers it. Agent usage is billed separately from the decision model.
 
 Keep preludes for the traits that need them, and write each one as a concrete
 request for facts: what to find, and what to report when nothing is found.

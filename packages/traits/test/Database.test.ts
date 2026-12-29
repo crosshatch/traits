@@ -18,7 +18,7 @@ layer(NodeServices.layer)("Database", (it) => {
       const outside = yield* fs.makeTempDirectoryScoped()
       const target = path.join(outside, "other.sqlite")
       yield* fs.symlink(target, path.join(directory, Database.filename))
-      const error = yield* Layer.build(TestDatabase.layerAt(directory)).pipe(Effect.flip)
+      const error = yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(Effect.flip)
       assert.strictEqual(error._tag, "DatabaseError")
       assert.deepEqual(error.reason, { _tag: "NotRegularFile", path: path.join(directory, Database.filename) })
       assert.include(error.message, "regular traits.sqlite file")
@@ -32,8 +32,8 @@ layer(NodeServices.layer)("Database", (it) => {
       const fs = yield* FileSystem.FileSystem
       const directory = yield* fs.makeTempDirectoryScoped()
       const denied = PlatformError.systemError({ _tag: "PermissionDenied", module: "FileSystem", method: "lstat" })
-      const error = yield* Layer.build(TestDatabase.layerAt(directory)).pipe(
-        Effect.provideService(FileSystem.FileSystem, { ...fs, lstat: () => Effect.fail(denied) }),
+      const error = yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(
+        Effect.provideService(FileSystem.FileSystem, { ...fs, lstat: () => denied }),
         Effect.flip
       )
       if (error.reason._tag !== "FileSystem") {
@@ -64,7 +64,7 @@ layer(NodeServices.layer)("Database", (it) => {
         assert.strictEqual(raw.reason.cause._tag, "SqlError")
         const other = yield* Effect.fail("unrelated" as const).pipe(Database.transaction, Effect.flip)
         assert.strictEqual(other, "unrelated")
-      }).pipe(Effect.provide(TestDatabase.layerAt(directory)))
+      }).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
     })
   )
 
@@ -74,11 +74,11 @@ layer(NodeServices.layer)("Database", (it) => {
       const path = yield* Path.Path
       const directory = yield* fs.makeTempDirectoryScoped()
       yield* Database.Database.use((db) => db.$client.unsafe("ALTER TABLE segments DROP COLUMN dismissed")).pipe(
-        Effect.provide(TestDatabase.layerAt(directory))
+        Effect.provide(TestDatabase.layerFromDirectory(directory))
       )
       const file = path.join(directory, Database.filename)
       const before = yield* fs.readFile(file)
-      const error = yield* Layer.build(TestDatabase.layerAt(directory)).pipe(Effect.scoped, Effect.flip)
+      const error = yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(Effect.scoped, Effect.flip)
       if (error.reason._tag !== "SchemaDrift") {
         return assert.fail("Expected schema drift")
       }
@@ -108,8 +108,8 @@ layer(NodeServices.layer)("Database", (it) => {
       const directory = yield* fs.makeTempDirectoryScoped()
       yield* Database.Database.use((db) =>
         db.$client.unsafe("ALTER TABLE segments RENAME COLUMN dismissed TO reason")
-      ).pipe(Effect.provide(TestDatabase.layerAt(directory)))
-      const error = yield* Layer.build(TestDatabase.layerAt(directory)).pipe(Effect.scoped, Effect.flip)
+      ).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
+      const error = yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(Effect.scoped, Effect.flip)
       if (error.reason._tag !== "SchemaDrift") {
         return assert.fail("Expected schema drift")
       }
@@ -127,9 +127,9 @@ layer(NodeServices.layer)("Database", (it) => {
       const fs = yield* FileSystem.FileSystem
       const directory = yield* fs.makeTempDirectoryScoped()
       yield* Database.Database.use((db) => db.$client.unsafe("DROP INDEX segments_by_location")).pipe(
-        Effect.provide(TestDatabase.layerAt(directory))
+        Effect.provide(TestDatabase.layerFromDirectory(directory))
       )
-      const error = yield* Layer.build(TestDatabase.layerAt(directory)).pipe(Effect.scoped, Effect.flip)
+      const error = yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(Effect.scoped, Effect.flip)
       if (error.reason._tag !== "SchemaDrift") {
         return assert.fail("Expected schema drift")
       }
@@ -176,7 +176,7 @@ layer(NodeServices.layer)("Database", (it) => {
         yield* db.delete(T.models)
         const left = yield* db.select().from(T.segments)
         assert.isEmpty(left)
-      }).pipe(Effect.provide(TestDatabase.layerAt(directory)))
+      }).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
     })
   )
 
@@ -198,11 +198,11 @@ layer(NodeServices.layer)("Database", (it) => {
           Effect.provide(LocalDatabase.layerFromGitRoot),
           Effect.provideService(GitRoot, { root: worktree, main })
         )
-      yield* TestDatabase.seed([row]).pipe(Effect.provide(TestDatabase.layerAt(main)))
+      yield* TestDatabase.seed([row]).pipe(Effect.provide(TestDatabase.layerFromDirectory(main)))
       const shared = yield* linked(TestDatabase.assessments)
       assert.deepEqual(shared, [row])
       yield* linked(TestDatabase.seed([]))
-      const cleared = yield* TestDatabase.assessments.pipe(Effect.provide(TestDatabase.layerAt(main)))
+      const cleared = yield* TestDatabase.assessments.pipe(Effect.provide(TestDatabase.layerFromDirectory(main)))
       assert.deepEqual(cleared, [])
       const separate = yield* fs.exists(path.join(worktree, Database.filename))
       assert.isFalse(separate)

@@ -1,8 +1,7 @@
-import { Effect, Schema as S, SchemaParser, SchemaTransformation, String } from "effect"
+import { Effect, Schema as S, SchemaParser, SchemaTransformation } from "effect"
 
-export const Unlimited = -1
 const scale = 1_000_000_000
-const roundNanodollars = (amount: number) => Math.round(amount * scale)
+export const roundNanodollars = (amount: number) => Math.round(amount * scale)
 
 /** US dollars, representable as a nonnegative whole number of nanodollars. */
 export type Usd = typeof Usd.Type
@@ -23,13 +22,7 @@ export const Usd = S.Finite.check(
   )
 ).pipe(S.brand("traits/schema/Usd"))
 
-/** A USD spending limit or -1 for explicitly unlimited spending. */
-export type UsdLimit = typeof UsdLimit.Type
-export const UsdLimit = S.Union([Usd, S.Literal(Unlimited)])
-
-export const toNanodollars = (amount: UsdLimit) => (amount === Unlimited ? Unlimited : roundNanodollars(amount))
-
-/** USD encoded as an exact integer number of nanodollars in SQLite. */
+/** USD encoded as an exact integer number of nanodollars. */
 export const UsdFromNanodollars = S.Int.check(
   S.makeFilter((units) => roundNanodollars(units / scale) === units || "Expected an exact USD amount.", {
     identifier: "ExactNanodollars",
@@ -48,12 +41,9 @@ export const UsdFromNanodollars = S.Int.check(
 
 export const fromNanodollarsEffect = SchemaParser.decodeEffect(UsdFromNanodollars)
 
-/** A USD spending limit as SQLite stores it: -1 for unlimited, otherwise nanodollars. */
-export const UsdLimitFromNanodollars = S.Union([S.Literal(Unlimited), UsdFromNanodollars])
-
 /** Round reported charges to the storage precision. Only an explicit zero is free. */
-export const reportedCost = (cost: number | undefined) => {
-  if (cost === undefined || !Number.isFinite(cost) || cost < 0) {
+export const reportedCost = (cost: number) => {
+  if (!Number.isFinite(cost) || cost < 0) {
     return Effect.undefined
   }
   return fromNanodollarsEffect(cost === 0 ? 0 : Math.max(1, roundNanodollars(cost))).pipe(
@@ -61,36 +51,11 @@ export const reportedCost = (cost: number | undefined) => {
   )
 }
 
-/** Add in storage units so decimal top-ups do not accumulate floating-point error. */
-export const increase = Effect.fnUntraced(function* (limit: UsdLimit | undefined, amount: UsdLimit) {
-  if (amount === Unlimited || limit === Unlimited) {
-    return Unlimited
-  }
-  if (limit === undefined) {
-    return amount
-  }
-  return yield* fromNanodollarsEffect(toNanodollars(limit) + toNanodollars(amount))
-})
-
-export const UsdLimitFromString = S.Trim.check(
-  S.isPattern(/^(?:-1|(?:\d+(?:\.\d{1,9})?|\.\d{1,9}))$/u, {
-    message: "Expected a USD amount such as 2.50, or -1 for no limit."
-  })
-).pipe(
-  S.decodeTo(
-    UsdLimit,
-    SchemaTransformation.transform({
-      decode: Number,
-      encode: (amount) => String.replace(amount.toFixed(9), /\.?0+$/u, "")
-    })
-  )
-)
-
-const currency = { style: "currency", currency: "USD", maximumFractionDigits: 9 } as const
-
-// oxlint-disable-next-line typescript/unbound-method -- Intl.NumberFormat returns a bound format function.
-export const format = new Intl.NumberFormat("en-US", currency).format
-
 /** Format a reported charge to at least micro-dollar precision. */
 // oxlint-disable-next-line typescript/unbound-method -- Intl.NumberFormat returns a bound format function.
-export const formatCost = new Intl.NumberFormat("en-US", { ...currency, minimumFractionDigits: 6 }).format
+export const formatCost = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 6,
+  maximumFractionDigits: 9
+}).format

@@ -11,7 +11,7 @@ import * as Trait from "../Trait/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import * as DigestPair from "../util/DigestPair.ts"
 
-/** Let file checks run without spending any allowance on trait comparisons. */
+/** Let file checks run without asking the model to compare traits. */
 export const seedDistinctComparisons = Effect.gen(function* () {
   const { models } = yield* CurrentTraitsConfig
   const traits = yield* Trait.traits
@@ -27,13 +27,14 @@ export const seedDistinctComparisons = Effect.gen(function* () {
   )
 })
 
-export const layerAt = (directory: string) => LocalDatabase.layerAt(directory)
+export const layerFromDirectory = (directory: string) => LocalDatabase.layerFromDirectory(directory)
 
-export const layerLockAt = (directory: string) => ProjectLock.layer.pipe(Layer.provideMerge(layerAt(directory)))
+export const layerLockFromDirectory = (directory: string) =>
+  ProjectLock.layer.pipe(Layer.provideMerge(layerFromDirectory(directory)))
 
 /** A database of its own in a new temporary directory, kept for the scope. */
-export const layerTemporary = FileSystem.FileSystem.use((fs) => fs.makeTempDirectoryScoped()).pipe(
-  Effect.map(layerAt),
+export const layerFromTemporaryDirectory = FileSystem.FileSystem.use((fs) => fs.makeTempDirectoryScoped()).pipe(
+  Effect.map(layerFromDirectory),
   Layer.unwrap
 )
 

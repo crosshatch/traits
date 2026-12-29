@@ -129,9 +129,8 @@ from a second verdict on one line. Traits requires a probability above 50%,
 rejects a line chosen twice, and keeps a finding open when its chosen line
 starts with another finding's ID.
 
-Extraction shares the check allowance and may batch large reports. If the
-allowance runs out or the answer is invalid, Traits saves no new dismissals and
-reports the run incomplete.
+Extraction asks the decision model and may batch large reports. If the answer is
+invalid, Traits saves no new dismissals and reports the run incomplete.
 
 A dismissal applies only to the file version the agent reviewed, so a file
 edited during the review keeps its suspicions.

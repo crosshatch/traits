@@ -62,9 +62,9 @@ Traits reaches you in several ways: the MCP server in each agent session, the
 CLI, the agents Traits starts itself and the GitHub Action. On one machine they
 all work from the same file, `traits.sqlite`, at the root of the repository. It
 is where every decision is saved, where decisions made elsewhere, such as in CI,
-are loaded, and how separate processes share one allowance and keep out of each
-other's way. Nothing runs in the background, and a decision paid for in one
-place is reused in all of them. See [the local database](local-database.md).
+are loaded, and how separate processes keep out of each other's way. Nothing
+runs in the background, and a decision paid for in one place is reused in all of
+them. See [the local database](local-database.md).
 
 ## What Traits is not
 
@@ -81,8 +81,8 @@ Checks ask a decision model you choose, through OpenAI, OpenRouter or
 Cloudflare, and you pay that provider. Traits saves every decision in
 [the local database](local-database.md), keyed by the file's content and the
 trait's wording, so an unchanged file is not asked about again, apart from
-traits that gather fresh context each time. A weekly allowance you set caps the
-spending. See [Cost](allowance.md).
+traits that gather fresh context each time. Traits does not cap the spending:
+set a limit with your model provider. See [Cost](cost.md).
 
 ## Where to go next
 

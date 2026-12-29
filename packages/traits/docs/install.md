@@ -45,7 +45,7 @@ The rest of this page walks through setting it up by hand.
    optional. For [preludes](preludes.md) or `traits check --review`, set `agent`
    in `traits.json` to an installed preset such as `"claude"` or `"codex"`, or
    configure a custom command. The agent only reads: it never edits files. Agent
-   usage is billed separately from the decision model allowance.
+   usage is billed separately from the decision model.
 
 3. Give Traits the credentials of that provider.
 
@@ -260,7 +260,7 @@ Neither needs credentials or a database.
 Ask your agent to check the project against its traits. It calls the server's
 `check` tool. The first check that needs the decision model asks how much it may
 spend in any seven days, in USD, and saves the answer for later sessions. See
-[cost](allowance.md).
+[cost](cost.md).
 
 To start from a codebase you trust without paying to check all of it, run
 `npx traits baseline` first; see

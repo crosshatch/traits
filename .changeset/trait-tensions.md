@@ -12,7 +12,6 @@ some pairs could not be compared.
 A check makes the same comparison before it assesses files. Neither trait of a
 contradicting pair is checked until the contradiction is resolved or dismissed:
 the pairs are listed in `report.contradictions` and in CLI output, and
-`traits check` exits with 1. Comparisons count against the allowance. A check
-stops when it runs out during comparison and reuses the saved comparisons on
-retry, and pairs the model leaves unanswered make the check incomplete, counted
-in `report.incompleteComparisons`.
+`traits check` exits with 1. A check that stops during comparison reuses the
+saved comparisons on retry, and pairs the model leaves unanswered make the check
+incomplete, counted in `report.incompleteComparisons`.

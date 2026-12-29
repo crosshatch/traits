@@ -1,19 +1,20 @@
 import { Effect, Layer, Semaphore } from "effect"
 import { type McpSchema, McpServer, type Tool, Toolkit } from "effect/ai"
 
-import { AllowanceStore } from "../Allowance/index.ts"
+import * as Activation from "../Activation.ts"
 import { Database } from "../Database/index.ts"
 import { Findings } from "../Review/index.ts"
 import { TraitsSession } from "../TraitsSession.ts"
 import * as ContextUtil from "../util/ContextUtil.ts"
 import * as Acquire from "./Acquire.ts"
 import * as Check from "./Check.ts"
+import * as Disable from "./Disable.ts"
 import * as Dismiss from "./Dismiss.ts"
+import * as Enable from "./Enable.ts"
 import * as Evolve from "./Evolve.ts"
 import * as Inspect from "./Inspect.ts"
 import * as ProposeTraits from "./ProposeTraits.ts"
 import * as Reflect from "./Reflect.ts"
-import * as SetAllowance from "./SetAllowance.ts"
 import { toolVisibility } from "./toolVisibility.ts"
 
 export const toolkit = Toolkit.merge(
@@ -24,7 +25,8 @@ export const toolkit = Toolkit.merge(
   Acquire.toolkit,
   Reflect.toolkit,
   ProposeTraits.toolkit,
-  SetAllowance.toolkit
+  Enable.toolkit,
+  Disable.toolkit
 )
 
 type Services = Exclude<
@@ -56,16 +58,17 @@ export const layer = toolkit.pipe(
       Effect.gen(function* () {
         const context = yield* ContextUtil.pick(Database)
         const { nested } = yield* TraitsSession
-        // A weekly limit of zero turns Traits off, leaving only the tool that turns it back on.
+        // Turning Traits off leaves only the tool that turns it back on. A server that a Traits run started stays on.
         const on = (off: boolean) => !off
         const top = (off: boolean) => !off && !nested
         return toolVisibility({
           toolkit,
-          state: AllowanceStore.status.pipe(
-            Effect.map((balance) => balance.limit === 0),
-            Effect.orElseSucceed(() => false),
-            Effect.provide(context)
-          ),
+          state: nested
+            ? Effect.succeed(false)
+            : Activation.disabled.pipe(
+                Effect.orElseSucceed(() => false),
+                Effect.provide(context)
+              ),
           rules: {
             check: on,
             inspect: on,
@@ -74,7 +77,8 @@ export const layer = toolkit.pipe(
             acquire: top,
             proposeTraits: top,
             reflect: top,
-            setAllowance: () => !nested
+            enable: (off) => off,
+            disable: top
           }
         })
       })
@@ -90,7 +94,8 @@ export const layer = toolkit.pipe(
       Acquire.layer,
       Reflect.layer,
       ProposeTraits.layer,
-      SetAllowance.layer
+      Enable.layer,
+      Disable.layer
     ).pipe(Layer.provide(Findings.layer))
   )
 )

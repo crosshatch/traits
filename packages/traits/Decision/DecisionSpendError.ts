@@ -1,6 +1,6 @@
 import { Schema as S } from "effect"
 
-/** A request was answered, but what its provider reported it consumed cannot be counted against the allowance. */
+/** A request was answered, but what its provider reported it consumed cannot be counted. */
 export class DecisionSpendError extends S.TaggedError<DecisionSpendError, { readonly brand: unique symbol }>()(
   "DecisionSpendError",
   {

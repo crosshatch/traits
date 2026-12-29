@@ -141,13 +141,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         assert.deepEqual(replaced(revised), { assessment: fail, complete: true })
         const entries = yield* fs.readDirectory(root)
         assert.sameMembers(entries, ["traits.sqlite"])
-      }).pipe(Effect.provide(TestDatabase.layerAt(root)))
+      }).pipe(Effect.provide(TestDatabase.layerFromDirectory(root)))
     })
   )
 
   it.effect("loads only the requested trait revisions for an unchanged file", () =>
     Effect.gen(function* () {
-      const state = yield* Layer.build(TestDatabase.layerTemporary)
+      const state = yield* Layer.build(TestDatabase.layerFromTemporaryDirectory)
       const { target, example, revised, fail } = yield* fixtures
       yield* Effect.gen(function* () {
         const update = { ...fail, complete: true }
@@ -168,7 +168,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
 
   it.effect("keeps a dismissal when a late check reports the same scores", () =>
     Effect.gen(function* () {
-      const state = yield* Layer.build(TestDatabase.layerTemporary)
+      const state = yield* Layer.build(TestDatabase.layerFromTemporaryDirectory)
       const { dismiss, pinned, target, example, fail } = yield* fixtures
       yield* Effect.gen(function* () {
         const segment = fail.segments[1]!
@@ -201,7 +201,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
 
   it.effect("returns partial results and keeps them when a final write adds no segments", () =>
     Effect.gen(function* () {
-      const state = yield* Layer.build(TestDatabase.layerTemporary)
+      const state = yield* Layer.build(TestDatabase.layerFromTemporaryDirectory)
       const { dismiss, pinned, target, example, fail } = yield* fixtures
       yield* Effect.gen(function* () {
         const assessment: Assessment.Assessment = { segments: [fail.segments[1]!] }
@@ -233,7 +233,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
 
   it.effect("ignores only the unreadable assessment until its scores are replaced", () =>
     Effect.gen(function* () {
-      const state = yield* Layer.build(TestDatabase.layerTemporary)
+      const state = yield* Layer.build(TestDatabase.layerFromTemporaryDirectory)
       const { dismiss, pinned, target, example, fail } = yield* fixtures
       const other = yield* resolve({ name: "other", assertion: "Check the other." })
       yield* Effect.gen(function* () {
@@ -276,7 +276,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
 
   it.effect("dismisses only the exact range when two suspicions start together", () =>
     Effect.gen(function* () {
-      const state = yield* Layer.build(TestDatabase.layerTemporary)
+      const state = yield* Layer.build(TestDatabase.layerFromTemporaryDirectory)
       const { dismiss, pinned, target, example } = yield* fixtures
       const assessment = yield* pipe(
         {
@@ -312,7 +312,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
     "ignores a dismissal while the subject or assertion is uncertain and restores it when the threshold changes back",
     () =>
       Effect.gen(function* () {
-        const state = yield* Layer.build(TestDatabase.layerTemporary)
+        const state = yield* Layer.build(TestDatabase.layerFromTemporaryDirectory)
         const { target, example, pinned, dismiss } = yield* fixtures
         const assessment = yield* pipe(
           { segments: [{ location: "2:1-4:5", scores: TestScores.make(0.6, 0.1) }] },
@@ -341,7 +341,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
 
   it.effect("rolls back the first dismissal if a later proposal fails to save", () =>
     Effect.gen(function* () {
-      const state = yield* Layer.build(TestDatabase.layerTemporary)
+      const state = yield* Layer.build(TestDatabase.layerFromTemporaryDirectory)
       const { pinned, target, example, fail } = yield* fixtures
       yield* Effect.gen(function* () {
         const db = yield* Database
@@ -375,7 +375,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
 
   it.effect("saves a dismissal against the versions it was reported for, and reads it only while it applies", () =>
     Effect.gen(function* () {
-      const state = yield* Layer.build(TestDatabase.layerTemporary)
+      const state = yield* Layer.build(TestDatabase.layerFromTemporaryDirectory)
       const { dismiss, pinned, target, other, changed, example, fail } = yield* fixtures
       yield* Effect.gen(function* () {
         const location = fail.segments[1]?.location

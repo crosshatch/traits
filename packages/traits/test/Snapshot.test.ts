@@ -71,7 +71,7 @@ const setup = Effect.gen(function* () {
   return { fs, path, repo, runner, snapshot, run }
 })
 
-const check = ["check", "--allowance", "-1"]
+const check = ["check"]
 
 layer(NodeServices.layer)("--snapshot", (it) => {
   it.effect(
@@ -84,31 +84,25 @@ layer(NodeServices.layer)("--snapshot", (it) => {
         const counts = yield* Effect.gen(function* () {
           const db = yield* Database.Database
           return yield* Effect.all(
-            [
-              db.$count(T.assessments),
-              db.$count(T.segments),
-              db.$count(T.locks),
-              db.$count(T.allowances),
-              db.$count(T.usage)
-            ],
+            [db.$count(T.assessments), db.$count(T.segments), db.$count(T.locks), db.$count(T.settings)],
             { concurrency: 1 }
           )
-        }).pipe(Effect.provide(TestDatabase.layerAt(snapshot)))
-        assert.deepEqual(counts, [1, 1, 0, 0, 0])
+        }).pipe(Effect.provide(TestDatabase.layerFromDirectory(snapshot)))
+        assert.deepEqual(counts, [1, 1, 0, 0])
 
         const unchanged = yield* run(check)
         assert.deepEqual<unknown>(unchanged, { exitCode: 1, requests: 0, saved: [] })
 
         yield* Database.Database.use((db) =>
           db.insert(T.locks).values({ key: "other", holder: "test", pid: process.pid })
-        ).pipe(Effect.provide(TestDatabase.layerAt(runner)))
+        ).pipe(Effect.provide(TestDatabase.layerFromDirectory(runner)))
         yield* TempRepo.write({ root: repo, file: "a.ts", content: "changed\n" })
         const changed = yield* run(check)
         assert.deepEqual<unknown>(changed, { exitCode: 1, requests: 1, saved: [Database.filename] })
         const state = yield* Effect.gen(function* () {
           const db = yield* Database.Database
           return yield* Effect.all([db.$count(T.assessments), db.$count(T.locks)], { concurrency: 1 })
-        }).pipe(Effect.provide(TestDatabase.layerAt(snapshot)))
+        }).pipe(Effect.provide(TestDatabase.layerFromDirectory(snapshot)))
         assert.deepEqual(state, [2, 0])
       }).pipe(TestClock.withLive),
     120_000

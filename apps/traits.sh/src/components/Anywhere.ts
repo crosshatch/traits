@@ -13,13 +13,13 @@ const places = [
   {
     title: "Coding Agents",
     command: "traits mcp",
-    text: "Your agent’s harness starts it. The agent reflects, proposes, checks and fixes through its tools, drawing on a weekly allowance you set.",
+    text: "Your agent’s harness starts it. The agent reflects, proposes, checks and fixes through its tools, and you can turn it off for a repository at any time.",
     link: guide("mcp")
   },
   {
     title: "CLI",
     command: "traits check",
-    text: "Check the project, fix or review what it finds, find tensions, and manage the allowance. Every command is scriptable.",
+    text: "Check the project, fix or review what it finds, and find tensions. Every command is scriptable.",
     link: guide("cli")
   },
   {

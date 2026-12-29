@@ -29,40 +29,36 @@ records rulings; see [who does what](introduction.md#who-does-what).
 The server lists every tool while Traits is on, and tells the client when the
 list changes.
 
-- While the weekly limit is `0`, Traits is off and only `setAllowance` is
-  listed, so the other tools take no room in the agent's context.
-- `reflect`, `proposeTraits`, `evolve`, `acquire` and `setAllowance` are listed
-  in parent sessions only.
+- While Traits is off, only `enable` is listed, so the other tools take no room
+  in the agent's context.
+- `reflect`, `proposeTraits`, `evolve`, `acquire`, `enable` and `disable` are
+  listed in parent sessions only.
 
 A **child session** is one opened by an agent that Traits started itself, for a
 prelude or a review. Traits marks them with `TRAITS_SESSION_ID`, and they cannot
 reflect, propose or evolve.
 
-The server rechecks the list after every call. A limit changed from another
-worktree is picked up on this session's next call.
+The server rechecks the list after every call. Turning Traits off or on from
+another worktree is picked up on this session's next call.
 
 ## Turning Traits on and off
 
-The first call that needs to spend fails until a weekly limit is set, and tells
-the agent to ask you how much the decision model may spend in any seven days.
-The agent passes your answer to `setAllowance`. Answer `0`, or decline, and
-Traits turns **off**: every tool but `setAllowance` is hidden across worktrees
-and restarts, while usage is kept.
+Traits is on until you turn it off. Ask your agent to turn Traits off and it
+calls `disable`: every tool but `enable` is hidden across the repository's
+worktrees and across restarts. A child session stays on, so
+`traits check --review` and preludes keep working, and so does the CLI.
 
-Ask your agent for trait checking to turn it back on. It asks for a weekly
-amount and calls `setAllowance`, and the other tools return.
-`npx traits allowance set --usd 2.50` works too.
+Ask your agent for trait checking to turn it back on. It calls `enable`, and the
+other tools return.
 
-When the limit is used up, Traits stays on. `reflect` skips screening, and
-`check` returns what it could decide with a warning that the rest is incomplete.
-The limit frees up as spending ages out, or you can give your agent a higher
-amount. See [cost](allowance.md).
+Traits does not cap what the decision model spends. Set a limit with your model
+provider. See [cost](cost.md).
 
 ## Questions
 
 Traits asks you which proposed changes to adopt. With `"elicitation": "agent"`,
 the default, the agent asks with its question UI or in chat, which works in
-every harness. The agent asks about the allowance itself.
+every harness.
 
 Set `"elicitation": "form"` in `traits.json` to be asked through MCP forms
 instead, where the harness supports them. The agent still asks where it does
@@ -73,11 +69,10 @@ forms appear.
 ## Several sessions at once
 
 Every session in every worktree of a repository shares one
-[local database](local-database.md), with its saved decisions and allowance. A
-decision one session pays for is reused by all of them, and the allowance caps
-their combined spending. Writes to trait files are coordinated by a lock on the
-project. The sessions never talk to each other: the database is the only thing
-they share. See
+[local database](local-database.md), with its saved decisions. A decision one
+session pays for is reused by all of them. Writes to trait files are coordinated
+by a lock on the project. The sessions never talk to each other: the database is
+the only thing they share. See
 [how processes stay in step](local-database.md#how-processes-stay-in-step).
 
 ## Updates

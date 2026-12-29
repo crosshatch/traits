@@ -15,5 +15,4 @@ ones, each with a reason: `Stale`, `Duplicate`, `NotDismissible` or
 `Unreadable`. A dismissal holds until the file or the trait's criteria change.
 
 `inspect` reads the last successful check of the session again without reading
-files, asking the model or spending allowance. It filters by path, trait and
-location.
+files or asking the model. It filters by path, trait and location.

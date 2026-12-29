@@ -5,7 +5,6 @@ import { Array, Console, Effect, Layer } from "effect"
 import { Digest } from "effect/crypto"
 import { FetchHttpClient } from "effect/http"
 
-import { AllowanceStore } from "../Allowance/index.ts"
 import { DatabaseProvider } from "../Database/index.ts"
 import { screen } from "../Evolution/index.ts"
 import * as Git from "../Git/index.ts"
@@ -13,7 +12,7 @@ import { ProjectStore, EnvFile, LocalDatabase } from "../Local/index.ts"
 import * as Preflight from "../Preflight/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
 
-// Run explicitly with node packages/traits/test/Reflect.live.ts. Uses the configured model and allowance.
+// Run explicitly with node packages/traits/test/Reflect.live.ts. Uses the configured model.
 const cases = [
   ["Use Effect's Match module. The example is a switch in MCP visibility.", "derive"],
   ["Use Match only in MCP visibility policies. Leave other switches alone.", "derive"],
@@ -57,8 +56,6 @@ const cases = [
 ] as const
 
 Effect.gen(function* () {
-  const balance = yield* AllowanceStore.status
-  assert.ok(balance.available !== 0, "The allowance is unset or used up.")
   const mismatches = yield* Effect.forEach(
     cases,
     Effect.fnUntraced(function* ([insight, expected]) {

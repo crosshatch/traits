@@ -22,7 +22,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("ProjectL
       )
       // Each layer has its own connection, as each process would, so the two contend only through the database.
       yield* Effect.forEach(
-        [TestDatabase.layerLockAt(directory), TestDatabase.layerLockAt(directory)],
+        [TestDatabase.layerLockFromDirectory(directory), TestDatabase.layerLockFromDirectory(directory)],
         (process) =>
           increment.pipe(
             Effect.replicateEffect(10, { concurrency: "unbounded", discard: true }),
@@ -56,7 +56,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("ProjectL
         )
         const left = yield* db.select().from(T.locks)
         assert.deepEqual(left, [])
-      }).pipe(Effect.provide(TestDatabase.layerLockAt(directory)), TestClock.withLive)
+      }).pipe(Effect.provide(TestDatabase.layerLockFromDirectory(directory)), TestClock.withLive)
     })
   )
 
@@ -74,7 +74,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("ProjectL
         yield* db.delete(T.locks)
         const taken = yield* Effect.void.pipe(ProjectLock.withLock("work"), Effect.timeoutOption("2 seconds"))
         assert.isTrue(Option.isSome(taken))
-      }).pipe(Effect.provide(TestDatabase.layerLockAt(directory)), TestClock.withLive)
+      }).pipe(Effect.provide(TestDatabase.layerLockFromDirectory(directory)), TestClock.withLive)
     })
   )
 })

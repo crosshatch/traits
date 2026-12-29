@@ -6,7 +6,6 @@ import * as Preflight from "../../../Preflight/index.ts"
 import * as Tension from "../../../Tension/index.ts"
 import * as Trait from "../../../Trait/index.ts"
 import * as Format from "../../../util/Format.ts"
-import * as AllowanceSetup from "../../AllowanceSetup.ts"
 import * as Display from "../../Display.ts"
 import { Verbose } from "../../Flags.ts"
 import { printSpend } from "../check/printSpend.ts"
@@ -83,7 +82,6 @@ const run = Effect.gen(function* () {
 
 export default Effect.fn("Cli.Tensions")((args: Args) =>
   Display.setupWarnings.pipe(
-    Effect.andThen(AllowanceSetup.ensure(args.allowance)),
     Effect.andThen(run),
     Effect.provide(
       ProjectStore.layer.pipe(Layer.provideMerge(Preflight.layerAgent), Layer.provideMerge(EnvFile.layer(args.dotenv)))

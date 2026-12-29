@@ -1,24 +1,38 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, describe, it } from "@effect/vitest"
-import { Array, Deferred, Effect, flow, Layer, Order, pipe, Record, Result, Schema as S, Stream, String } from "effect"
+import {
+  Array,
+  Deferred,
+  Effect,
+  flow,
+  Layer,
+  Order,
+  pipe,
+  Record,
+  Result,
+  Schema as S,
+  Stream,
+  String,
+  SynchronizedRef
+} from "effect"
 import { AiError, Decision, DecisionModel } from "effect/ai"
 
-import { AllowanceStore, Spend } from "../Allowance/index.ts"
 import { type Check, CheckProgress, decideConformance, trackPack } from "../Check/index.ts"
-import type { Database } from "../Database/index.ts"
-import { Batches, DecisionPolicy } from "../Decision/index.ts"
+import { Batches, DecisionPolicy, Spend, SpendTally } from "../Decision/index.ts"
 import { Digest, Reason, TokenCount, Money } from "../schema/index.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
-import type { TraitsSession } from "../TraitsSession.ts"
 import { chunksByWeight } from "../util/chunksByWeight.ts"
-import * as TempAllowance from "./TempAllowance.ts"
 
 const config = Layer.effect(
   TraitsConfig.CurrentTraitsConfig,
   pipe({ models: { decision: "openrouter/example" } }, S.decodeEffect(TraitsConfig.TraitsConfig))
 )
+
+/** A tally of its own, so that one test's requests are not counted in another's. */
+const tally = Layer.sync(SpendTally, () => SynchronizedRef.makeUnsafe(Spend.Spend.make({})))
+const tallied = SpendTally.use(SynchronizedRef.get)
 
 const policy: typeof DecisionPolicy.Service = {
   maxRequestTokens: 1_000_000,
@@ -172,12 +186,12 @@ describe("decision spend", () => {
           decisions: { a: Decision.classify({ instructions: "a", criteria }) }
         }).pipe(Batches.collect, Effect.provideService(DecisionModel.DecisionModel, model))
       }
-      const spend = yield* AllowanceStore.sessionSpend
+      const spend = yield* tallied
       assert.strictEqual(spend.requests, 2)
       assert.strictEqual(spend.cost, 0.5)
       assert.strictEqual(spend.tokens.input, 1)
       assert.strictEqual(spend.tokens.output, 2)
-    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(1)), config]), Effect.provide(NodeServices.layer))
+    }).pipe(Effect.provide([tally, config]), Effect.provide(NodeServices.layer))
   )
 })
 
@@ -187,7 +201,7 @@ describe("decision batching", () => {
     assert.deepEqual(groups, [[3, 3], [3], [9], [1, 1], [1]])
   })
 
-  it.effect("skips empty batches and blocks unfunded requests until the allowance is topped up", () =>
+  it.effect("skips empty batches", () =>
     Effect.gen(function* () {
       const requests: Array<Request> = []
       const batch = {
@@ -198,14 +212,10 @@ describe("decision batching", () => {
       const model = layerModel(requests)
       const empty = yield* Batches.stream({ ...batch, decisions: {} }).pipe(Batches.collect, Effect.provide(model))
       assert.deepEqual(empty, {})
-      const run = Batches.stream(batch).pipe(Batches.collect, Effect.provide(model))
-      const failure = yield* Effect.flip(run)
-      assert.deepInclude(failure, { _tag: "AllowanceError", reason: { _tag: "Exhausted" } })
       assert.isEmpty(requests)
-      yield* AllowanceStore.set(undefined, Money.Usd.make(1))
-      yield* run
+      yield* Batches.stream(batch).pipe(Batches.collect, Effect.provide(model))
       assert.lengthOf(requests, 1)
-    }).pipe(Effect.provide([TempAllowance.layer(), config]), Effect.provide(NodeServices.layer))
+    }).pipe(Effect.provide([tally, config]), Effect.provide(NodeServices.layer))
   )
 
   it.effect("propagates a missing model without splitting the batch", () =>
@@ -235,38 +245,9 @@ describe("decision batching", () => {
       })
       assert.propertyVal(failure, "cause", cause)
       assert.strictEqual(calls, 1)
-      const spend = yield* AllowanceStore.sessionSpend
+      const spend = yield* tallied
       assert.deepEqual(spend, Spend.Spend.make({}))
-    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config]), Effect.provide(NodeServices.layer))
-  )
-
-  it.effect("checks the latest spend before retrying a rejected batch", () =>
-    Effect.gen(function* () {
-      let calls = 0
-      const context = yield* Effect.context<Database | TraitsSession>()
-      const model = yield* DecisionModel.make({
-        decide: Effect.fnUntraced(function* () {
-          calls++
-          // A concurrent request consumes the remaining allowance while this request is in flight.
-          yield* AllowanceStore.record(
-            Spend.Spend.make({
-              requests: 1,
-              tokens: { input: TokenCount.make(1) },
-              cost: Money.Usd.make(10)
-            })
-          ).pipe(Effect.provide(context), Effect.orDie)
-          return yield* AiError.make({ module: "Test", method: "decide", reason: AiError.InvalidRequestError.make({}) })
-        })
-      })
-      const question = Decision.classify({ instructions: "a", criteria })
-      const failure = yield* Batches.stream({
-        input: S.Struct({}),
-        value: {},
-        decisions: { a: question, b: question }
-      }).pipe(Batches.collect, Effect.provideService(DecisionModel.DecisionModel, model), Effect.flip)
-      assert.deepInclude(failure, { _tag: "AllowanceError", reason: { _tag: "Exhausted" } })
-      assert.strictEqual(calls, 1)
-    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config]), Effect.provide(NodeServices.layer))
+    }).pipe(Effect.provide([tally, config]), Effect.provide(NodeServices.layer))
   )
 
   it.effect("asks each decision once, narrowing a rejected request to the questions that cause it", () =>
@@ -308,7 +289,7 @@ describe("decision batching", () => {
         Array.flatMap(Array.getFailures(batches), (failure) => failure.questions),
         ["g"]
       )
-      const spend = yield* AllowanceStore.sessionSpend
+      const spend = yield* tallied
       assert.strictEqual(spend.requests, 5)
       assert.strictEqual(spend.tokens.input, 50)
       assert.strictEqual(spend.tokens.output, 15)
@@ -339,12 +320,12 @@ describe("decision batching", () => {
         ),
         names
       )
-      const unchanged = yield* AllowanceStore.sessionSpend
+      const unchanged = yield* tallied
       assert.deepEqual(unchanged, spend)
     }).pipe(
       Effect.provideService(TokenCounter, characterCounter),
       Effect.provideService(DecisionPolicy, { ...policy, maxQuestions: 4 }),
-      Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config]),
+      Effect.provide([tally, config]),
       Effect.provide(NodeServices.layer)
     )
   )
@@ -381,7 +362,7 @@ describe("decision batching", () => {
         Effect.provideService(DecisionPolicy, { ...policy, maxQuestions: 1 })
       )
       assert.deepEqual(batches, [["fast"], ["slow"]])
-    }).pipe(Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config]), Effect.provide(NodeServices.layer))
+    }).pipe(Effect.provide([tally, config]), Effect.provide(NodeServices.layer))
   )
 
   it.effect("retires answered checks immediately and clears only outstanding checks on failure", () =>
@@ -475,7 +456,7 @@ describe("decision batching", () => {
       )
     }).pipe(
       Effect.provideService(TokenCounter, characterCounter),
-      Effect.provide([TempAllowance.layer(Money.Usd.make(10)), config]),
+      Effect.provide([tally, config]),
       Effect.provide(NodeServices.layer)
     )
   )

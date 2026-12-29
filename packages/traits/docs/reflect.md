@@ -105,7 +105,7 @@ The draft goes to you for approval with `proposeTraits`; see
 
 ## Cost
 
-Screening and the related-trait comparisons count against the
-[allowance](allowance.md), and the comparisons are not saved. `reflect` is
-listed only while there is funding, so it never asks you to raise the allowance
-on its own. See [Traits in your agent](mcp.md#which-tools-are-listed).
+Screening and the related-trait comparisons ask the decision model, which
+[costs](cost.md) a little on every message, and the comparisons are not saved.
+To stop it, turn Traits off. See
+[turning Traits on and off](mcp.md#turning-traits-on-and-off).

@@ -7,7 +7,6 @@ import * as PreludeFailureReason from "./PreludeFailureReason.ts"
 /** Operational causes identified locally, without requesting an explanation from the model. */
 export type IncompleteAssessmentReason = typeof IncompleteAssessmentReason.Type
 export const IncompleteAssessmentReason = S.TaggedUnion({
-  AllowanceExhausted: {},
   ModelUnavailable: {},
   ModelTimeout: {},
   InvalidModelResponse: {},
@@ -43,7 +42,6 @@ export const render = (reason: IncompleteAssessmentReason): string =>
     Match.tag("ModelUnavailable", "UnknownError", () => "The decision model is unavailable."),
     Match.tag("InvalidModelResponse", "InvalidResponseError", () => "The decision model returned an invalid response."),
     Match.tagsExhaustive({
-      AllowanceExhausted: () => "The decision model allowance was exhausted.",
       NetworkError: () => "The request to the decision model failed. Check the network connection and provider URL.",
       InternalProviderError: () => "The decision model's provider encountered an internal error. Try again later.",
       RateLimitError: ({ retryAfterSeconds }) =>
