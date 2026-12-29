@@ -58,6 +58,5 @@
   },
   "engines": {
     "node": ">=26"
-  },
-  "channel": "dev"
+  }
 }

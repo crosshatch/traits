@@ -28,14 +28,20 @@ jobs:
       - run: npm install --global npm@11
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+        env:
+          TRAITS_CHANNEL: release
+      - name: Check that the built CLI reports as a release
+        env:
+          TRAITS_TELEMETRY_DEBUG: "1"
+        run: |
+          node packages/traits/dist/bin/traits.js telemetry status 2>&1 |
+            grep -F '"key":"traits.channel","value":{"stringValue":"release"}' > /dev/null
       - uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           commit-message: version packages
           github-token: ${{ secrets.MADHATCHER_PAT }}
           pr-draft: create
           pr-title: version packages
-          # Marked here rather than in a step, so that the version PR does not commit the channel.
-          publish-script:
-            bash -c "npm --prefix packages/traits pkg set channel=release && pnpm build && pnpm changeset publish"
+          publish-script: pnpm changeset publish
           push-with-git-cli: true
           version-script: bash -c "pnpm changeset version && pnpm format"

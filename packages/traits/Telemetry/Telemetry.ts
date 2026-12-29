@@ -30,7 +30,8 @@ export const layer = Layer.unwrap(
         serviceVersion: PackageJson.version,
         attributes: {
           [TelemetryConstants.TraitsInstallId]: settings.id,
-          [TelemetryConstants.TraitsChannel]: PackageJson.channel,
+          // oxlint-disable-next-line effecttsgo/process-env-in-effect -- The build replaces this expression with the channel it was given.
+          [TelemetryConstants.TraitsChannel]: process.env.TRAITS_CHANNEL ?? "dev",
           [TelemetryConstants.TraitsCi]: ci,
           [TelemetryConstants.TraitsHome]: homeSource,
           [TelemetryConstants.ProcessRuntimeName]: "node",
