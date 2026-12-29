@@ -1,18 +1,25 @@
 ---
-"traits": minor
+"traits": patch
 ---
 
-Add the `reflect` MCP tool to screen interaction summaries for reusable project
-conventions. Confident matches return instructions for the calling agent to
-draft one trait per distinct practice. The `proposeTraits` tool then asks for
-approval of up to four changes through one MCP form, with a checkbox per change,
-before `evolve` records each adopted change. Clients without form support ask
-directly. Set `"elicitation": "client"` in `traits.json` to use the agent’s
-question UI for trait adoption.
+Traits are adopted through three MCP tools. `reflect` screens a summary of each
+message for a lasting preference, compares it with every existing trait and
+returns the ones it may repeat, contradict or refine, with instructions for the
+calling agent to draft the change from the conversation.
 
-A weekly limit of `0` turns Traits off, hiding every MCP tool but `setAllowance`
-across worktrees and MCP restarts. Ask the agent for trait checking, or set a
-limit in the CLI, to turn it back on.
+`proposeTraits` takes one to four drafted changes. A new trait has only `after`,
+with a `directory`. A change to existing traits lists the trait files it
+replaces in `before` and their complete replacements in `after`, so a proposal
+can revise, merge, split or remove traits as well as add one. Each trait a
+change would write is compared with every trait the change keeps. A change in
+tension is not put to you yet: the result lists the tensions, and the agent
+passes the change back as `{ change, alternatives }` with one to three
+alternatives that settle them. You then decide on each change separately in one
+MCP form, picking an alternative, keeping both traits or skipping. Clients
+without form support ask directly, and `"elicitation": "client"` in
+`traits.json` always uses the agent's question UI.
 
-For existing databases, follow “Check the local databases” in `SETUP.md` before
-starting Traits.
+`evolve` saves an approved change, given unchanged with its `reason`, the
+`expected` file versions and the `dismissals` for pairs you chose to keep. It
+rejects the change if a file changed since it was proposed. Agents that Traits
+starts do not see these tools.

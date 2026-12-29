@@ -1,14 +1,12 @@
 ---
-"traits": minor
+"traits": patch
 ---
 
-`agent` in `traits.json` accepts
+`agent` in `traits.json` names the agent Traits starts for preludes and
+`traits check --review`. It only reads and never edits files. It is a preset
+name, `opencode`, `claude` or `codex`, or
 `{ "preset": "...", "args": [...], "timeout": "..." }`, which runs a preset with
-extra arguments after its shared ones and an optional time limit. Use it to pass
-an agent its own flags, such as a model.
-
-The GitHub Action no longer installs or configures OpenCode. Its `agent-model`
-input is replaced by `agent` (a preset name), `agent-args` (extra arguments, one
-per line) and `agent-timeout`, which replace the workspace's agent setting for
-the run. Install the agent in an earlier workflow step, and set its model
-through its own configuration or through `agent-args`.
+extra arguments and an optional time limit, such as to pass the agent a model.
+Any other harness is a custom command,
+`{ "command": "...", "args": [...], "timeout": "..." }`. The prompt goes to
+standard input unless a standalone `{prompt}` argument takes its place.
