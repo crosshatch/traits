@@ -1,5 +1,5 @@
-import { and, count, eq, gt, isNull, min } from "drizzle-orm"
-import { Array, Clock, Context, Effect, Option, pipe, Schema as S, SchemaParser } from "effect"
+import { and, count, eq, gt, isNull } from "drizzle-orm"
+import { Array, Clock, Effect, pipe, Schema as S, SchemaParser } from "effect"
 
 import * as Database from "../Database/index.ts"
 import { reportsCost } from "../Provider/index.ts"
@@ -25,12 +25,13 @@ const totals = {
   cost: SqlUtil.sumOrZero(T.usage.cost),
   unpricedRequests: SqlUtil.sumOrZero(T.usage.unpriced)
 }
-const read = Effect.gen(function* () {
+/** Read the current limit, spend over the last seven days, and remaining USD across worktrees. */
+export const status = Effect.gen(function* () {
   const db = yield* Database.Database
   const now = yield* Clock.currentTimeMillis
   const [saved] = yield* db.select().from(T.allowances).where(eq(T.allowances.id, 1))
   const [usage] = yield* db
-    .select({ ...totals, oldest: min(T.usage.created) })
+    .select(totals)
     .from(T.usage)
     .where(gt(T.usage.created, now - AllowanceWindow))
   const limit = yield* pipe(
@@ -39,68 +40,44 @@ const read = Effect.gen(function* () {
     Effect.mapError(Database.invalidData)
   )
   const spend = yield* readSpend(usage)
-  return yield* Balance.make({
-    limit: limit ?? undefined,
-    paused: saved?.paused ?? false,
-    spend
-  }).pipe(
-    Effect.mapBoth({
-      onFailure: Database.invalidData,
-      onSuccess: (balance) => ({ balance, oldest: Option.fromNullishOr(usage?.oldest) })
-    })
-  )
-}).pipe(Database.transaction)
+  return yield* Balance.make({ limit: limit ?? undefined, spend }).pipe(Effect.mapError(Database.invalidData))
+}).pipe(Database.transaction, Effect.withSpan("AllowanceStore.status"))
 
-/** Read the current limit, spend over the last seven days, and remaining USD across worktrees. */
-export const status = read.pipe(
-  Effect.map((status) => status.balance),
-  Effect.withSpan("AllowanceStore.status")
-)
-
-/** When the oldest counted usage expires while an exhausted limit blocks spending, which can restore availability without a write. */
-export const nextExpiry = read.pipe(
-  Effect.map(({ balance, oldest }) =>
-    !balance.paused && balance.limit !== undefined && balance.limit > 0 && balance.available === 0
-      ? Option.map(oldest, (created) => created + AllowanceWindow)
-      : Option.none()
-  ),
-  Effect.withSpan("AllowanceStore.nextExpiry")
-)
-
-/** Pausing paid MCP tools leaves explicit CLI invocations available. */
-export const RespectPause = Context.Reference("traits/Allowance/RespectPause", { defaultValue: () => false })
-
-/** Check the latest spend before starting paid work. In-flight requests may still incur charges. */
-export const assertAvailable = Effect.gen(function* () {
-  const balance = yield* status
-  if (balance.paused && (yield* RespectPause)) {
-    return yield* AllowanceError.make({ reason: AllowanceErrorReason.cases.Paused.make({}) })
+/** Fails until a weekly limit has been chosen, so that the first tool call that needs funds asks for one. */
+export const assertSet = Effect.gen(function* () {
+  const { limit } = yield* status
+  if (limit === undefined) {
+    return yield* AllowanceError.make({ reason: AllowanceErrorReason.cases.NotSet.make({}) })
   }
-  if (balance.available === 0) {
-    return yield* AllowanceError.make({ reason: AllowanceErrorReason.cases.Exhausted.make({}) })
-  }
+})
+
+/** Fails when the decision model's provider reports no prices and `limit` would be a cap above zero. */
+export const assertCappable = Effect.fnUntraced(function* (limit: Money.UsdLimit) {
   const { provider } = (yield* CurrentTraitsConfig).models.decision
-  if (!reportsCost[provider] && balance.limit !== Money.Unlimited) {
+  if (!reportsCost[provider] && limit > 0) {
     return yield* AllowanceError.make({ reason: AllowanceErrorReason.cases.Uncapped.make({ provider }) })
   }
 })
 
-const save = Effect.fnUntraced(function* ({
-  expectedLimit,
-  paused,
-  limit
-}: {
-  readonly expectedLimit: Money.UsdLimit | undefined
-  readonly paused: boolean
-  readonly limit?: Money.UsdLimit | undefined
-}) {
+/** Check the latest spend before starting paid work. In-flight requests may still incur charges. */
+export const assertAvailable = Effect.gen(function* () {
+  const balance = yield* status
+  if (balance.available === 0) {
+    return yield* AllowanceError.make({ reason: AllowanceErrorReason.cases.Exhausted.make({}) })
+  }
+  if (balance.limit !== undefined) {
+    yield* assertCappable(balance.limit)
+  }
+})
+
+/** Save only if the limit still matches `expectedLimit` (undefined if unset). */
+export const set = Effect.fn("AllowanceStore.set")(function* (
+  expectedLimit: Money.UsdLimit | undefined,
+  limit: Money.UsdLimit
+) {
   const db = yield* Database.Database
   const updated = yield* Clock.currentTimeMillis
-  const values = {
-    paused,
-    ...(limit !== undefined && { nanodollars: Money.toNanodollars(limit) }),
-    updated
-  }
+  const values = { nanodollars: Money.toNanodollars(limit), updated }
   const write =
     expectedLimit === undefined
       ? db
@@ -128,21 +105,6 @@ export const sessionSpend = Effect.gen(function* () {
   const [row] = yield* db.select(totals).from(T.usage).where(eq(T.usage.session, id)).pipe(Database.attempt)
   return yield* readSpend(row)
 }).pipe(Effect.withSpan("AllowanceStore.sessionSpend"))
-
-/** Pause paid MCP tools without changing the limit or usage. */
-export const pause = Effect.fn("AllowanceStore.pause")((expectedLimit: Money.UsdLimit | undefined) =>
-  save({ expectedLimit, paused: true })
-)
-
-/** Resume paid MCP tools without changing the funded limit. */
-export const resume = Effect.fn("AllowanceStore.resume")((expectedLimit: Money.UsdLimit) =>
-  save({ expectedLimit, paused: false })
-)
-
-/** Save only if the limit still matches `expected` (undefined if unset). */
-export const set = Effect.fn("AllowanceStore.set")((expectedLimit: Money.UsdLimit | undefined, limit: Money.UsdLimit) =>
-  save({ expectedLimit, limit, paused: false })
-)
 
 /** Record one completed model request against this session and the allowance. */
 export const record = Effect.fn("AllowanceStore.record")(function* (spend: Spend.Spend) {

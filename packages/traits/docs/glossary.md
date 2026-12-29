@@ -71,9 +71,9 @@ with the others. See [the local database](local-database.md).
 **Metatrait.** A trait whose `path` matches trait files, so it checks traits.
 See [metatraits](metatraits.md).
 
-**Pause.** The state Traits enters when you decline a funding prompt, which
-hides `check` and `reflect` until you resume. See
-[pausing and resuming](mcp.md#pausing-and-resuming).
+**Off.** The state Traits is in while the weekly limit is `0`, which hides every
+MCP tool but `setAllowance`. See
+[turning Traits on and off](mcp.md#turning-traits-on-and-off).
 
 **Pending trait.** A shared trait with no ruling, or whose definition has
 changed since its ruling. It is not checked against until reviewed. See

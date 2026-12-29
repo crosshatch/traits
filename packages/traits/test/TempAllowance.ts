@@ -19,10 +19,10 @@ const root = Layer.effect(
 )
 
 /** A project configuration whose decision model belongs to `provider`. */
-export const layerConfig = (provider: ModelProvider, fields: Partial<typeof TraitsConfig.TraitsConfig.Encoded> = {}) =>
+export const layerConfig = (provider: ModelProvider) =>
   Layer.effect(
     TraitsConfig.CurrentTraitsConfig,
-    pipe({ ...fields, models: { decision: `${provider}/example` as const } }, S.decodeEffect(TraitsConfig.TraitsConfig))
+    pipe({ models: { decision: `${provider}/example` as const } }, S.decodeEffect(TraitsConfig.TraitsConfig))
   )
 
 export const layerDatabase = LocalDatabase.layerFromGitRoot.pipe(Layer.provideMerge(root))

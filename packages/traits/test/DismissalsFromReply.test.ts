@@ -126,7 +126,7 @@ describe("dismissal extraction", () => {
       assert.instanceOf(result, Allowance.AllowanceError)
       assert.strictEqual(result.reason._tag, "Exhausted")
       assert.strictEqual(Runtime.getErrorExitCode(result), 2)
-      assert.strictEqual(CliError.getUserMessage(result), "The decision model allowance was exhausted.")
+      assert.include(CliError.getUserMessage(result), "The decision model allowance was exhausted.")
     }).pipe(Effect.provide([noExtraction(), config]), Effect.provide(NodeServices.layer))
   )
 

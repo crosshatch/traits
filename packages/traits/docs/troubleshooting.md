@@ -37,11 +37,11 @@ access, and CLI fixes one with edit access.
 
 ## Common problems
 
-**The agent has no `check` tool.** Traits is paused. If `setAllowance` is
-listed, ask your agent to resume Traits; see
-[pausing and resuming](mcp.md#pausing-and-resuming). If your client still shows
-an old list of tools, refresh it or reconnect. If no Traits tools appear at all,
-look at the harness's MCP server logs.
+**The agent has no `check` tool.** Traits is off. If `setAllowance` is listed,
+ask your agent for trait checking and give it a weekly amount; see
+[turning Traits on and off](mcp.md#turning-traits-on-and-off). If your client
+still shows an old list of tools, refresh it or reconnect. If no Traits tools
+appear at all, look at the harness's MCP server logs.
 
 **The agent reports that Traits cannot check files.** Read the configuration or
 credential problem it reports, fix it, and restart the server.

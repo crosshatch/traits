@@ -183,7 +183,7 @@ the schema is unfamiliar, stop and ask the user, or
 3. If the GitHub Action restores decisions saved in the old format, change its
    `cache-key` input to a fresh value.
 4. Restart Traits in the main checkout first. It creates a fresh database. Set
-   the shared allowance again if prompted, then resume linked worktrees.
+   the shared allowance again when asked, then restart linked worktrees.
 
 ## The command
 
@@ -360,38 +360,35 @@ checkout.
 
 Ask your agent to check the project against its traits. It calls the server's
 `check` tool. Cached checks need no allowance. If the checkout has no allowance
-yet, the first prelude or model request asks how much the decision model may
-spend in USD in any seven days. It is saved for later sessions. If the week's
-allowance runs out, you can raise it to continue or decline to keep the results
-so far.
+yet, the first prelude or model request fails and tells the agent to ask how
+much the decision model may spend in USD in any seven days. The agent saves your
+answer with `setAllowance` for later sessions. If the week's allowance runs out,
+the check returns what it could decide and says the rest is incomplete. Give the
+agent a higher amount to continue.
 
-Declining either form hides `check` and `reflect` across worktrees and server
-restarts. Traits remembers the choice in the main checkout's `traits.sqlite`.
-Usage and the existing weekly limit are preserved. Cancelling the form without
-making a choice pauses prompting only in that server session.
+Answering `0`, or declining, turns Traits off: every tool but `setAllowance` is
+hidden across worktrees and server restarts. Traits remembers the choice in the
+main checkout's `traits.sqlite`. Usage is preserved.
 
-Ask your agent to “resume Traits.” The `setAllowance` tool remains available. It
-asks for a limit if funding is needed. If funds have become available, it
-resumes checking and reflection without raising the limit. You can also run
-`npx traits allowance set --usd 2.50` with your preferred limit. Run
-`npx traits allowance status` to check the `paused` flag.
+Ask your agent for trait checking to turn it back on. It asks for a weekly
+amount and calls `setAllowance`. You can also run
+`npx traits allowance set --usd 2.50` with your preferred limit.
 
-- **The agent has no `check` tool.** If `setAllowance` is listed, ask to resume
-  Traits. Refresh the tool list or reconnect if your client still shows the old
-  list. If no Traits tools appear, check the harness's server logs.
+- **The agent has no `check` tool.** If `setAllowance` is listed, ask for trait
+  checking and give a weekly amount. Refresh the tool list or reconnect if your
+  client still shows the old list. If no Traits tools appear, check the
+  harness's server logs.
 - **The agent reports that Traits cannot check files.** Check the reported
   configuration or credential error. Restart the server after changing `.env`.
 - **Traits refuses to spend under the limit.** The `openai` and `cloudflare`
   providers report no prices, so a dollar limit cannot cap them. Ask the user
   whether to continue without a limit, and if they agree run
   `npx traits allowance set --usd -1`. Otherwise set `models.decision` to an
-  `openrouter` model. Never infer consent from an ordinary request to resume
-  Traits.
+  `openrouter` model. Never infer consent from an ordinary request for trait
+  checking.
 - **Forms fail or disappear.** Set `"elicitation": "client"` in `traits.json` to
-  have the agent ask about allowances and trait adoption directly. The default
-  `"auto"` delegates only when forms are unsupported. An explicit decline or
-  cancellation ends the request. For a delegated allowance prompt, the agent
-  submits your answer with the one-use request ID to `setAllowance`. If another
-  worktree changes the limit, ask to resume Traits for a fresh prompt.
+  have the agent ask about trait adoption directly. The default `"auto"`
+  delegates only when forms are unsupported. An explicit decline or cancellation
+  ends the request.
 - **The agent says a later release of Traits is out.** Update the package, then
   restart the server. Checks keep working in the meantime.

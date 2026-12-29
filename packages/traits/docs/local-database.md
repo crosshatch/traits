@@ -25,18 +25,18 @@ linked worktree of the repository open that same file. It has three roles.
   snapshot of the file and uploads a new one.
 - **The point of coordination.** Traits processes never talk to each other. They
   agree by reading and writing this file, which holds the allowance and what has
-  been spent against it, the pause and the locks that order their writes.
+  been spent against it, and the locks that order their writes.
 
 ## What it holds
 
-| Kept                               | So that                                                                                                         |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Assessments and their segments     | A file and trait decided once are not decided again. See [how checks work](how-checks-work.md#saved-decisions). |
-| Dismissals                         | A finding shown to be a false positive stays passed. See [settling findings](fixing.md).                        |
-| The baseline                       | A codebase you trust is not paid for.                                                                           |
-| Comparisons between traits         | [Tensions](tensions.md) are worked out once for each pair of traits.                                            |
-| The allowance, usage and the pause | One weekly limit caps every process together. See [cost](allowance.md).                                         |
-| Locks                              | Two processes never write the same trait file at once.                                                          |
+| Kept                           | So that                                                                                                         |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| Assessments and their segments | A file and trait decided once are not decided again. See [how checks work](how-checks-work.md#saved-decisions). |
+| Dismissals                     | A finding shown to be a false positive stays passed. See [settling findings](fixing.md).                        |
+| The baseline                   | A codebase you trust is not paid for.                                                                           |
+| Comparisons between traits     | [Tensions](tensions.md) are worked out once for each pair of traits.                                            |
+| The allowance and usage        | One weekly limit caps every process together. See [cost](allowance.md).                                         |
+| Locks                          | Two processes never write the same trait file at once.                                                          |
 
 ## Why one SQLite file
 
@@ -81,8 +81,8 @@ step.
 - **Spending is counted once.** Every request's cost goes into the shared usage,
   and every process reads the latest total before it starts paid work. A change
   to the limit applies only if the limit is still the one that process read, so
-  two sessions cannot overwrite each other's answer. A pause in one session
-  hides the paid tools in all of them.
+  two sessions cannot overwrite each other's answer. A limit of `0` set in one
+  session turns the MCP tools off in all of them.
 - **Changes to traits are ordered.** A change to a trait file takes a lock, a
   row naming the process that holds it. Other processes wait, and take the lock
   over if its holder has died.

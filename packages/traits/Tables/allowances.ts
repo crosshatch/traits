@@ -6,6 +6,5 @@ export const allowances = sqliteTable("allowances", {
   id: integer().primaryKey(),
   /** Null means unset. Zero blocks spending and -1 removes the limit. */
   nanodollars: integer(),
-  paused: integer({ mode: "boolean" }).notNull().default(false),
   updated: integer().notNull()
 })

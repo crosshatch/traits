@@ -58,7 +58,7 @@ const cases = [
 
 Effect.gen(function* () {
   const balance = yield* AllowanceStore.status
-  assert.ok(!balance.paused && balance.available !== 0, "Reflection is paused.")
+  assert.ok(balance.available !== 0, "The allowance is unset or used up.")
   const mismatches = yield* Effect.forEach(
     cases,
     Effect.fnUntraced(function* ([insight, expected]) {

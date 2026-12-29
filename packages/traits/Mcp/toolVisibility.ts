@@ -1,17 +1,15 @@
-import { Array, Effect, Record, Semaphore, Stream, String } from "effect"
+import { Array, Effect, Record, Semaphore, String } from "effect"
 import { McpServer, type Tool, type Toolkit } from "effect/ai"
 
-/** Gate discovery and invocation together, rechecking on external changes and after calls. Unspecified tools stay visible. */
+/** Gate discovery and invocation together, rechecking after calls. Unspecified tools stay visible. */
 export const toolVisibility = <Tools extends Record<string, Tool.Any>, State>({
   toolkit,
   state,
-  rules,
-  changes = Stream.empty
+  rules
 }: {
   readonly toolkit: Toolkit.Toolkit<Tools>
   readonly state: Effect.Effect<State>
   readonly rules: { readonly [Name in keyof NoInfer<Tools>]?: (state: NoInfer<State>) => boolean }
-  readonly changes?: Stream.Stream<void>
 }) => {
   const names = Record.keys(toolkit.tools)
   const visible = Effect.map(state, (value) => Array.filter(names, (name) => rules[name]?.(value) ?? true))
@@ -34,10 +32,6 @@ export const toolVisibility = <Tools extends Record<string, Tool.Any>, State>({
           previous = current
           yield* server.notifications["notifications/tools/list_changed"]({})
         })
-      )
-      yield* changes.pipe(
-        Stream.runForEach(() => refresh),
-        Effect.forkScoped
       )
       return (effect, request) => (request.method === "tools/call" ? Effect.ensuring(effect, refresh) : effect)
     })

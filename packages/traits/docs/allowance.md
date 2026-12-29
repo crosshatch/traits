@@ -52,9 +52,9 @@ USD. Use `--verbose` for input and output token counts.
 
 The limit is soft. Concurrent requests can exceed it, and an interrupted request
 may still be billed. Agent charges are separate. When funding runs out, checks
-that still need a decision are incomplete. The CLI asks for a new total. The MCP
-top-up asks how much to add. Declining a prompt pauses paid MCP tools across
-worktrees.
+that still need a decision are incomplete. The CLI asks for a new total. Over
+MCP the check says so, and you can give your agent a higher weekly amount. A
+limit of `0` turns the MCP tools off across worktrees.
 
 ## Providers that report no prices
 
@@ -62,9 +62,10 @@ The allowance counts what each request cost, as its provider reports it. The
 OpenRouter integration reports a price. The direct OpenAI and Cloudflare
 integrations do not, so a dollar limit cannot cap what they spend.
 
-With an `openai` or `cloudflare` decision model, the first-run prompt asks only
-whether to run without a limit. Traits refuses to make a request under a limit
-above zero and says why. Either remove the limit or use an `openrouter` model:
+With an `openai` or `cloudflare` decision model, the CLI's first-run prompt asks
+only whether to run without a limit. Traits refuses to make a request under a
+limit above zero and says why. Either remove the limit or use an `openrouter`
+model:
 
 ```sh
 traits allowance set --usd -1    # run without a limit

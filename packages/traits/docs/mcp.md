@@ -22,46 +22,44 @@ tool and its input.
 
 ## Which tools are listed
 
-The server lists only the tools that can work right now, and tells the client
-when the list changes.
+The server lists every tool while Traits is on, and tells the client when the
+list changes.
 
-- `reflect` is listed only in a funded parent session, so screening never asks
-  you for money on its own.
-- `proposeTraits` and `evolve` are listed in parent sessions. A parent can still
-  propose when screening has used up the allowance.
-- `check` is hidden while Traits is paused.
-- `dismiss`, `inspect` and `setAllowance` are always listed.
+- While the weekly limit is `0`, Traits is off and only `setAllowance` is
+  listed, so the other tools take no room in the agent's context.
+- `reflect`, `proposeTraits`, `evolve`, `inherit` and `setAllowance` are listed
+  in parent sessions only.
 
 A **child session** is one opened by an agent that Traits started itself, for a
 prelude, a review or a fix. Traits marks them with `TRAITS_SESSION_ID`, and they
 cannot reflect, propose or evolve.
 
-The server rechecks the list after every call and whenever the shared database
-changes, such as another worktree raising the allowance. It watches the SQLite
-file and schedules a wake-up for when expiring usage will restore funding. Where
-file watching is unavailable, changes from another process are picked up on the
-next call or list request.
+The server rechecks the list after every call. A limit changed from another
+worktree is picked up on this session's next call.
 
-## Pausing and resuming
+## Turning Traits on and off
 
-The first check that needs to spend asks how much the decision model may spend
-in any seven days, and a check that runs out asks whether to add more. Declining
-either prompt **pauses** Traits: `check` and `reflect` are hidden across
-worktrees and restarts, while usage and the limit are kept. Cancelling a prompt
-without choosing pauses prompting only for that session.
+The first call that needs to spend fails until a weekly limit is set, and tells
+the agent to ask you how much the decision model may spend in any seven days.
+The agent passes your answer to `setAllowance`. Answer `0`, or decline, and
+Traits turns **off**: every tool but `setAllowance` is hidden across worktrees
+and restarts, while usage is kept.
 
-Ask your agent to "resume Traits". It calls `setAllowance`, which asks for a
-limit if funding is needed, or resumes without raising it if funds have become
-available. `npx traits allowance set --usd 2.50` works too, and
-`npx traits allowance status` shows the `paused` flag. See [cost](allowance.md).
+Ask your agent for trait checking to turn it back on. It asks for a weekly
+amount and calls `setAllowance`, and the other tools return.
+`npx traits allowance set --usd 2.50` works too.
+
+When the limit is used up, Traits stays on. `reflect` skips screening, and
+`check` returns what it could decide with a warning that the rest is incomplete.
+The limit frees up as spending ages out, or you can give your agent a higher
+amount. See [cost](allowance.md).
 
 ## Questions
 
-Traits asks you two kinds of question: how much to allow, and which proposed
-changes to adopt. With `"elicitation": "auto"`, the default, it uses MCP forms
-where the harness supports them, and otherwise has the agent ask with its
-question UI or in chat. For a delegated allowance question, the agent submits
-your answer to `setAllowance` with the one-use request ID it was given.
+Traits asks you which proposed changes to adopt. With `"elicitation": "auto"`,
+the default, it uses MCP forms where the harness supports them, and otherwise
+has the agent ask with its question UI or in chat. The agent asks about the
+allowance itself.
 
 Set `"elicitation": "client"` in `traits.json` to always ask through the agent,
 for harnesses that answer forms silently.

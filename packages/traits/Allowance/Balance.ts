@@ -6,11 +6,10 @@ import { Spend } from "./Spend.ts"
 const unpricedWarning =
   "Some provider prices are missing. Only known costs count toward the weekly USD limit. Actual charges may exceed it."
 
-/** The state of the weekly allowance: its limit, what is spent and left, and whether spending is paused. */
+/** The state of the weekly allowance: its limit and what is spent and left. */
 export type Balance = typeof Balance.Type
 export const Balance = S.Struct({
   limit: Money.UsdLimit.pipe(S.UndefinedOr),
-  paused: S.Boolean,
   spend: Spend,
   /** Remaining USD, or -1 when unlimited. */
   available: Money.UsdLimit,
@@ -19,11 +18,9 @@ export const Balance = S.Struct({
 
 export const make = Effect.fnUntraced(function* ({
   limit,
-  paused,
   spend
 }: {
   readonly limit: Money.UsdLimit | undefined
-  readonly paused: boolean
   readonly spend: Spend
 }) {
   const available =
@@ -34,7 +31,6 @@ export const make = Effect.fnUntraced(function* ({
         )
   return {
     limit,
-    paused,
     spend,
     available,
     warning:

@@ -13,21 +13,21 @@ Clients decide when to call tools, so automatic coverage depends on the client
 following those instructions. [Traits in your agent](mcp.md) walks through the
 loop.
 
-| Tool            | What it does                                                            | Listed                         |
-| --------------- | ----------------------------------------------------------------------- | ------------------------------ |
-| `reflect`       | Screens a message for a lasting preference and finds related traits.    | Funded parent sessions only    |
-| `proposeTraits` | Asks you to approve drafted changes, after comparing them for tensions. | Parent sessions                |
-| `evolve`        | Adds, edits, splits, merges, renames or removes traits, with a reason.  | Parent sessions                |
-| `inherit`       | Returns the next shared trait to review, and records the ruling.        | Unpaused parent sessions       |
-| `check`         | Checks files against traits and reports suspicions.                     | Unless the allowance is paused |
-| `dismiss`       | Marks verified false positives from the latest check as passing.        | Always                         |
-| `inspect`       | Reads the last successful check without running it again.               | Always                         |
-| `setAllowance`  | Submits an answer to an allowance prompt, or resumes Traits.            | Always                         |
+| Tool            | What it does                                                            | Listed                     |
+| --------------- | ----------------------------------------------------------------------- | -------------------------- |
+| `reflect`       | Screens a message for a lasting preference and finds related traits.    | Parent sessions, while on  |
+| `proposeTraits` | Asks you to approve drafted changes, after comparing them for tensions. | Parent sessions, while on  |
+| `evolve`        | Adds, edits, splits, merges, renames or removes traits, with a reason.  | Parent sessions, while on  |
+| `inherit`       | Returns the next shared trait to review, and records the ruling.        | Parent sessions, while on  |
+| `check`         | Checks files against traits and reports suspicions.                     | While on                   |
+| `dismiss`       | Marks verified false positives from the latest check as passing.        | While on                   |
+| `inspect`       | Reads the last successful check without running it again.               | While on                   |
+| `setAllowance`  | Sets the weekly limit, which turns Traits on or off.                    | Parent sessions, on or off |
 
 A child session is one an agent started by Traits opens, such as during a
-prelude or a fix. The allowance is paused when you decline a funding prompt. The
-server rechecks which tools to list after every call and when the allowance
-changes, and notifies the client when the list changes.
+prelude or a fix. Traits is off while the weekly limit is `0`. The server
+rechecks which tools to list after every call and notifies the client when the
+list changes.
 
 ## reflect
 
@@ -124,6 +124,7 @@ path or an overlapping location, with one-based lines and an exclusive end.
 
 ## setAllowance
 
-Submits your explicit answer to an allowance prompt from `check` or
-`setAllowance`, using the same `requestId`, or resumes Traits when you ask.
-Amounts are in US dollars; the agent never infers one.
+Sets the weekly limit to the amount you gave, in US dollars. `0` turns Traits
+off and hides its other tools, and `-1` removes the limit. The agent calls it
+when a tool reports that no allowance is set, or when you ask to turn trait
+checking on or off or to change the limit. It never chooses an amount itself.

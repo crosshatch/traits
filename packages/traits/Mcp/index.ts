@@ -1,4 +1,3 @@
-export * as AllowancePrompts from "./AllowancePrompts.ts"
 export * as Dismiss from "./Dismiss.ts"
 export * as Elicitation from "./Elicitation.ts"
 export * as Check from "./Check.ts"

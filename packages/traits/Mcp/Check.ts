@@ -28,15 +28,12 @@ import { Segmenter } from "../Segmentation/Segmenter.ts"
 import { Tension } from "../Tension/Tension.ts"
 import { TraitGuidance, TraitResolutionError } from "../Trait/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
-import * as ContextUtil from "../util/ContextUtil.ts"
 import { ProcessError } from "../util/ProcessUtil.ts"
-import * as AllowancePrompts from "./AllowancePrompts.ts"
 
-/** The check tool's result: the report when there is something to act on, with any warning or funding prompt. */
+/** The check tool's result: the report when there is something to act on, with any warning. */
 export type CheckReply = typeof CheckReply.Type
 export const CheckReply = S.Struct({
   warning: S.String.pipe(S.optionalKey),
-  prompt: AllowancePrompts.AllowanceOutcome.cases.InputRequired.pipe(S.optionalKey),
   report: S.Struct({
     files: Report.ReviewInput.ReviewInput.fields.files,
     guidance: Report.Report.fields.guidance,
@@ -51,6 +48,10 @@ export const CheckReply = S.Struct({
     })
     .pipe(S.optionalKey)
 })
+
+/** What a check's reply says when the weekly allowance ran out before every check was paid for. */
+export const unfundedNotice =
+  "The weekly allowance is used up, so some checks are incomplete. Tell the user once. It frees up as spending from the last seven days ages out, or they can name a higher weekly amount for setAllowance."
 
 /** What a narrowed check's reply says, so that a pass is not read as a pass of the whole project. */
 export const narrowedNotice =
@@ -78,7 +79,7 @@ export const dependencies = [
 export const Check = Tool.make("check", {
   description: String.stripMargin(`
   | Call this tool whenever a project file or directory changes, or a command runs that may have changed one, including your own fixes. If unsure whether anything changed, call it. Investigate every newly reported suspicion, including metatrait findings in existing traits. A suspicion says that something within its location may violate the trait, or something in the file when it has no location. Verify each against all of that source and its trait. Fix confirmed violations with minimal behavior-preserving edits. Use evolve for authorized trait changes and preserve scope and exceptions. Never weaken a trait to silence a finding.
-  | Checks files against traits, the project's conventions. Results are cached per file except for traits with preludes, which gather fresh evidence on each check. Set verbose to true for all assessed segments and trait guidance. Use inspect to query the latest successful check without rerunning it. The first check that needs a prelude or a model request asks the user for a weekly USD allowance shared across worktrees. When more work needs funding, the user is asked to top it off. If they decline either prompt, unfunded checks are incomplete and paid tools are hidden across worktrees until explicitly resumed. Tell the user they can ask to resume Traits. If prompt is returned, follow its instructions and submit the explicit answer via setAllowance.
+  | Checks files against traits, the project's conventions. Results are cached per file except for traits with preludes, which gather fresh evidence on each check. Set verbose to true for all assessed segments and trait guidance. Use inspect to query the latest successful check without rerunning it. Preludes and model requests draw on a weekly USD allowance shared across worktrees. When it is used up, the checks it could not pay for are incomplete and warning says so.
   | Give files or traits to narrow one check to some of the files and some of the traits the project selects: workspace-relative paths or globs, where a directory stands for everything under it. Use them to iterate on one trait or one area. Unchanged files cost nothing to recheck, so narrowing saves little otherwise, and a narrowed check says nothing about the rest: finish with a check that gives neither. A traits pattern that matches no trait file fails.
   | Returns { report }, with report omitted by default when there are no suspicions, incomplete checks, contradictions or uncertain matches. In verbose mode each entry in report.findings includes scores and a verdict whose _tag identifies the outcome. Dismissed findings already pass. It lists each file's suspicions and incomplete checks, plus guidance for each trait they violate.
   | A file over 256 KiB is not checked unless oversized in traits.json covers it, even when files names it. warning lists each one skipped. Ask the user whether to add it to oversized, which checks all of it, or to exclude, and never decide for them.
@@ -128,79 +129,61 @@ export const toolkit = Toolkit.make(Check)
 export const layer = toolkit.toLayer(
   Effect.gen(function* () {
     const findings = yield* Findings.Findings
-    const session = yield* ContextUtil.pick(AllowancePrompts.PromptSession)
     return {
-      check: Effect.fn("Mcp.check")(
-        function* ({ verbose = false, files, traits }) {
-          const { removed } = yield* Inheritance.survey()
-          const selection = {
-            ...(files && { files: Array.ensure(files) }),
-            ...(traits && { traits: Array.ensure(traits) })
-          }
-          const attempt = check.pipe(
-            Effect.provideService(CheckSelection, selection),
-            Effect.catchReason("AllowanceError", "Exhausted", (_, error) => Effect.succeed(error))
+      check: Effect.fn("Mcp.check")(function* ({ verbose = false, files, traits }) {
+        const { removed } = yield* Inheritance.survey()
+        const selection = {
+          ...(files && { files: Array.ensure(files) }),
+          ...(traits && { traits: Array.ensure(traits) })
+        }
+        const checkResult = yield* check.pipe(
+          Effect.provideService(CheckSelection, selection),
+          Effect.catchReason("AllowanceError", "Exhausted", (_, error) =>
+            Effect.andThen(AllowanceStore.assertSet, error)
           )
-          let checkResult = yield* attempt
-          let prompt
-          while (S.is(AllowanceError)(checkResult) || hasUnfunded(checkResult)) {
-            const outcome = yield* AllowancePrompts.requestFunding
-            if (outcome._tag === "InputRequired") {
-              prompt = outcome
-            }
-            if (outcome._tag !== "Available") {
-              break
-            }
-            checkResult = yield* attempt
+        )
+        if (hasUnfunded(checkResult)) {
+          yield* AllowanceStore.assertSet
+        }
+        const obsolete = Array.isReadonlyArrayNonEmpty(removed)
+          ? [
+              `traits.json holds rulings that no longer apply, about traits that are gone or are now the project's own: ${Array.join(removed, ", ")}. Call inherit to drop them, then tell the user to commit traits.json.`
+            ]
+          : []
+        const narrowed = files === undefined && traits === undefined ? undefined : selection
+        const full = yield* findings.publish(checkResult, narrowed)
+        const { warning: spending } = yield* AllowanceStore.status
+        const skipped = oversizedNotice(checkResult)
+        const notices = [
+          ...(spending === undefined ? [] : [spending]),
+          ...(hasUnfunded(checkResult) ? [unfundedNotice] : []),
+          ...(skipped === undefined ? [] : [`${skipped} ${oversizedInstruction}`]),
+          ...obsolete,
+          ...(narrowed === undefined ? [] : [narrowedNotice])
+        ]
+        const warnings = Array.isArrayNonEmpty(notices) ? { warning: Array.join(notices, " ") } : {}
+        if (full === undefined || (!verbose && !Report.needsAttention(full))) {
+          return warnings
+        }
+        const uncertain = Report.Uncertain.fromReport(full)
+        const review = Report.ReviewInput.fromReport(full)
+        return {
+          ...warnings,
+          report: {
+            files: review.files,
+            guidance: verbose
+              ? Record.fromIterableWith(checkResult.context.traits, (trait) => [
+                  trait.pin.path,
+                  TraitGuidance.make(trait.content)
+                ])
+              : review.guidance,
+            ...(full.incompleteComparisons && { incompleteComparisons: full.incompleteComparisons }),
+            ...(full.contradictions && { contradictions: full.contradictions }),
+            ...(uncertain && { uncertain }),
+            ...(verbose && Array.isReadonlyArrayNonEmpty(full.findings) && { findings: full.findings })
           }
-          const obsolete = Array.isReadonlyArrayNonEmpty(removed)
-            ? [
-                `traits.json holds rulings that no longer apply, about traits that are gone or are now the project's own: ${Array.join(removed, ", ")}. Call inherit to drop them, then tell the user to commit traits.json.`
-              ]
-            : []
-          if (S.is(AllowanceError)(checkResult)) {
-            if (prompt !== undefined) {
-              return { ...(Array.isArrayNonEmpty(obsolete) && { warning: Array.join(obsolete, " ") }), prompt }
-            }
-            return yield* checkResult
-          }
-          const narrowed = files === undefined && traits === undefined ? undefined : selection
-          const full = yield* findings.publish(checkResult, narrowed)
-          const { warning: spending } = yield* AllowanceStore.status
-          const skipped = oversizedNotice(checkResult)
-          const notices = [
-            ...(spending === undefined ? [] : [spending]),
-            ...(skipped === undefined ? [] : [`${skipped} ${oversizedInstruction}`]),
-            ...obsolete,
-            ...(narrowed === undefined ? [] : [narrowedNotice])
-          ]
-          const warnings = Array.isArrayNonEmpty(notices) ? { warning: Array.join(notices, " ") } : {}
-          if (full === undefined || (!verbose && !Report.needsAttention(full))) {
-            return warnings
-          }
-          const uncertain = Report.Uncertain.fromReport(full)
-          const review = Report.ReviewInput.fromReport(full)
-          return {
-            ...warnings,
-            ...(prompt && { prompt }),
-            report: {
-              files: review.files,
-              guidance: verbose
-                ? Record.fromIterableWith(checkResult.context.traits, (trait) => [
-                    trait.pin.path,
-                    TraitGuidance.make(trait.content)
-                  ])
-                : review.guidance,
-              ...(full.incompleteComparisons && { incompleteComparisons: full.incompleteComparisons }),
-              ...(full.contradictions && { contradictions: full.contradictions }),
-              ...(uncertain && { uncertain }),
-              ...(verbose && Array.isReadonlyArrayNonEmpty(full.findings) && { findings: full.findings })
-            }
-          }
-        },
-        Effect.provide(Preflight.layerAgent),
-        Effect.provide(session)
-      )
+        }
+      }, Effect.provide(Preflight.layerAgent))
     }
   })
 )

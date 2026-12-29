@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Arbitrary, Array, Effect, FileSystem, Layer, PlatformError, Queue, Schema as S, Stream } from "effect"
+import { Arbitrary, Array, Effect, FileSystem, Layer, Schema as S } from "effect"
 import { TestClock } from "effect/testing"
 
 import {
@@ -9,8 +9,7 @@ import {
   AllowanceErrorReason,
   AllowanceStore,
   AllowanceWindow,
-  Spend,
-  watchChanges
+  Spend
 } from "../Allowance/index.ts"
 import { Database } from "../Database/index.ts"
 import { GitRoot } from "../Git/index.ts"
@@ -138,52 +137,13 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
     })
   )
 
-  it.effect("shares a pause across worktrees and rejects stale pause requests after funding", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem
-      const main = yield* fs.makeTempDirectoryScoped()
-      const root = yield* fs.makeTempDirectoryScoped()
-      yield* AllowanceStore.pause(undefined).pipe(Effect.provide(storeAt(root, main)))
-      const paused = yield* AllowanceStore.status.pipe(Effect.provide(storeAt(main)))
-      assert.isTrue(paused.paused)
-      assert.isUndefined(paused.limit)
-      yield* AllowanceStore.set(undefined, Money.Usd.make(100)).pipe(Effect.provide(storeAt(main)))
-      const stale = yield* AllowanceStore.pause(undefined).pipe(Effect.provide(storeAt(root, main)), Effect.flip)
-      assert.instanceOf(stale, AllowanceChangedError)
-      const resumed = yield* AllowanceStore.status.pipe(Effect.provide(storeAt(root, main)))
-      assert.isFalse(resumed.paused)
-      assert.strictEqual(resumed.limit, 100)
-    })
-  )
-
-  it.effect("preserves the limit and usage on resume and rejects a stale resume", () =>
-    Effect.gen(function* () {
-      const initial = Money.Usd.make(100)
-      yield* AllowanceStore.set(undefined, initial)
-      yield* AllowanceStore.record(used(Money.Usd.make(60)))
-      yield* AllowanceStore.pause(initial)
-      yield* AllowanceStore.set(initial, Money.Unlimited)
-      yield* AllowanceStore.pause(Money.Unlimited)
-      const stale = yield* Effect.flip(AllowanceStore.resume(initial))
-      assert.instanceOf(stale, AllowanceChangedError)
-      const paused = yield* AllowanceStore.status
-      assert.isTrue(paused.paused)
-      yield* AllowanceStore.resume(Money.Unlimited)
-      const resumed = yield* AllowanceStore.status
-      assert.deepEqual(resumed, { ...paused, paused: false })
-      assert.strictEqual(resumed.limit, -1)
-      assert.strictEqual(resumed.spend.cost, 60)
-    }).pipe(Effect.provide(store))
-  )
-
-  it.effect("distinguishes a zero budget from unset, paused and unlimited", () =>
+  it.effect("distinguishes a zero budget from unset and unlimited", () =>
     Effect.gen(function* () {
       const zero = Money.Usd.make(0)
       yield* AllowanceStore.set(undefined, zero)
       const balance = yield* AllowanceStore.status
       assert.strictEqual(balance.limit, 0)
       assert.strictEqual(balance.available, 0)
-      assert.isFalse(balance.paused)
       const blocked = yield* Effect.flip(AllowanceStore.assertAvailable)
       assert.strictEqual(blocked.reason._tag, "Exhausted")
       const stale = yield* Effect.flip(AllowanceStore.set(undefined, Money.Unlimited))
@@ -286,22 +246,6 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
     )
   }
 
-  it.effect("wakes when known spend expires even if newer prices are missing", () =>
-    Effect.gen(function* () {
-      yield* AllowanceStore.set(undefined, Money.Usd.make(1))
-      yield* AllowanceStore.record(used(Money.Usd.make(1)))
-      yield* TestClock.adjust(1000)
-      yield* AllowanceStore.record({ ...used(Money.Usd.make(0)), unpricedRequests: 1 })
-      const events = yield* watchChanges.pipe(Stream.unwrap, Stream.toQueue({ capacity: "unbounded" }))
-      yield* Queue.take(events)
-      yield* TestClock.adjust(AllowanceWindow - 1000)
-      yield* Queue.take(events)
-      const balance = yield* AllowanceStore.status
-      assert.strictEqual(balance.available, 1)
-      assert.isDefined(balance.warning)
-    }).pipe(Effect.provide(store))
-  )
-
   it.effect("rejects writes when the expected limit is missing or stale", () =>
     Effect.gen(function* () {
       const missing = yield* Effect.flip(AllowanceStore.set(Money.Usd.make(100), Money.Usd.make(200)))
@@ -331,111 +275,6 @@ layer(NodeServices.layer)("checkout allowance", (it) => {
       assert.deepEqual([raised.limit, raised.available], [200, 50])
     }).pipe(Effect.provide(store))
   )
-
-  it.effect("signals each expiry after an overshoot until funds return without any writes", () =>
-    Effect.gen(function* () {
-      yield* AllowanceStore.set(undefined, Money.Usd.make(100))
-      yield* AllowanceStore.record(used(Money.Usd.make(10)))
-      yield* TestClock.adjust(1000)
-      yield* AllowanceStore.record(used(Money.Usd.make(80)))
-      yield* TestClock.adjust(1000)
-      yield* AllowanceStore.record(used(Money.Usd.make(40)))
-      const events = yield* watchChanges.pipe(Stream.unwrap, Stream.toQueue({ capacity: "unbounded" }))
-      yield* Queue.take(events)
-      yield* TestClock.adjust(AllowanceWindow - 1001)
-      const changes = yield* Queue.clear(events)
-      assert.lengthOf(changes, 1)
-      yield* TestClock.adjust(1)
-      yield* Queue.take(events)
-      const balance = yield* AllowanceStore.status
-      assert.strictEqual(balance.available, 60)
-      yield* TestClock.adjust(AllowanceWindow)
-      const later = yield* Queue.clear(events)
-      assert.isEmpty(later)
-    }).pipe(Effect.provide(store))
-  )
-
-  for (const mode of ["paused", "zero limit"] as const) {
-    it.effect(`skips usage expiries (${mode})`, () =>
-      Effect.gen(function* () {
-        const limit = Money.Usd.make(mode === "paused" ? 1 : 0)
-        yield* AllowanceStore.set(undefined, limit)
-        yield* AllowanceStore.record(used(Money.Usd.make(1)))
-        if (mode === "paused") {
-          yield* AllowanceStore.pause(limit)
-        }
-        const events = yield* watchChanges.pipe(Stream.unwrap, Stream.toQueue({ capacity: "unbounded" }))
-        yield* Queue.take(events)
-        yield* TestClock.adjust(AllowanceWindow)
-        const later = yield* Queue.clear(events)
-        assert.isEmpty(later)
-      }).pipe(Effect.provide(store))
-    )
-  }
-
-  it.effect("checks immediately on readiness and once after a burst of writes", () =>
-    Effect.gen(function* () {
-      const writes = yield* Queue.unbounded<FileSystem.WatchEvent>()
-      const changes = yield* watchChanges.pipe(
-        Stream.unwrap,
-        Stream.toQueue({ capacity: "unbounded" }),
-        Effect.updateService(FileSystem.FileSystem, (fs) => ({
-          ...fs,
-          watch: (_, options) =>
-            Stream.suspend(() => {
-              options?.onReady?.()
-              return Stream.fromQueue(writes)
-            })
-        }))
-      )
-      yield* Queue.take(changes)
-      yield* Queue.offer(writes, { _tag: "Update", path: "file" })
-      yield* TestClock.adjust(50)
-      yield* Queue.offer(writes, { _tag: "Update", path: "file" })
-      yield* TestClock.adjust(99)
-      const early = yield* Queue.clear(changes)
-      assert.isEmpty(early)
-      yield* TestClock.adjust(1)
-      const afterBurst = yield* Queue.clear(changes)
-      assert.lengthOf(afterBurst, 1)
-    }).pipe(Effect.provide(store))
-  )
-
-  for (const timing of ["before", "after"] as const) {
-    it.effect(`still schedules replenishment when watching fails ${timing} readiness`, () =>
-      Effect.gen(function* () {
-        yield* AllowanceStore.set(undefined, Money.Usd.make(100))
-        yield* AllowanceStore.record(used(Money.Usd.make(100)))
-        const events = yield* watchChanges.pipe(Stream.unwrap, Stream.toQueue({ capacity: "unbounded" }))
-        yield* Queue.take(events)
-        yield* TestClock.adjust(AllowanceWindow - 1)
-        const early = yield* Queue.clear(events)
-        assert.isEmpty(early)
-        yield* TestClock.adjust(1)
-        yield* Queue.take(events)
-        yield* AllowanceStore.assertAvailable
-      }).pipe(
-        Effect.provide(store),
-        Effect.updateService(FileSystem.FileSystem, (fs) => ({
-          ...fs,
-          watch: (_, options) =>
-            Stream.fromEffectDrain(
-              Effect.gen(function* () {
-                if (timing === "after") {
-                  options?.onReady?.()
-                  yield* Effect.sleep("10 millis")
-                }
-                return yield* PlatformError.systemError({
-                  _tag: "PermissionDenied",
-                  module: "FileSystem",
-                  method: "watch"
-                })
-              })
-            )
-        }))
-      )
-    )
-  }
 
   it.effect("counts only the last seven days and prunes expired usage when the database reopens", () =>
     Effect.gen(function* () {
