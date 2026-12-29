@@ -44,14 +44,14 @@
     "@effect/ai-openrouter": "catalog:",
     "@effect/platform-node": "catalog:",
     "@effect/sql-sqlite-node": "catalog:",
-    "drizzle-kit": "catalog:",
     "drizzle-orm": "catalog:",
     "gpt-tokenizer": "catalog:",
     "oxc-parser": "catalog:",
     "yaml": "catalog:"
   },
   "devDependencies": {
-    "@effect/vitest": "catalog:"
+    "@effect/vitest": "catalog:",
+    "drizzle-kit": "catalog:"
   },
   "peerDependencies": {
     "effect": "catalog:"

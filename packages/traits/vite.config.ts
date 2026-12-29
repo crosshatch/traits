@@ -6,7 +6,7 @@ export default defineConfig({
   publicDir: false,
   ssr: {
     noExternal: true,
-    external: ["drizzle-kit", "gpt-tokenizer", "oxc-parser"]
+    external: ["gpt-tokenizer", "oxc-parser"]
   },
   build: {
     ssr: "Cli/main.ts",
@@ -14,6 +14,13 @@ export default defineConfig({
     outDir: "dist/bin",
     emptyOutDir: true,
     license: { fileName: "licenses.md" },
-    rolldownOptions: { output: { entryFileNames: "traits.js" } }
+    rolldownOptions: {
+      // drizzle-kit can load a driver for every database it supports, none of which Traits uses or installs.
+      external: (id, importer) =>
+        importer !== undefined &&
+        /[\\/]drizzle-kit[\\/]/u.test(importer) &&
+        !/^(?:[./\\]|[A-Za-z]:|node:|drizzle-orm(?:$|\/(?:_relations|casing|[a-z]+-core)$))/u.test(id),
+      output: { entryFileNames: "traits.js" }
+    }
   }
 })
