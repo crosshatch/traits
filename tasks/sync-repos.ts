@@ -19,7 +19,7 @@ export const syncRepos = Command.make("sync-repos", {
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
       const reposDir = path.resolve("repos")
 
-      yield* ChildProcess.make`git submodule update --init -- repos`.pipe(
+      yield* ChildProcess.make`git submodule update --init --checkout -- repos`.pipe(
         (command) => spawner.exitCode(command),
         Effect.filterOrFail(
           (exitCode) => exitCode === 0,
