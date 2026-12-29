@@ -68,18 +68,20 @@ const Elsewhere = <M>(h: Html.H<M>, key: string) =>
     .class("flex items-center justify-between border-b border-rule pb-4")
     .children(Socials(h), ThemeToggle(h, { key }))
 
+interface Outline {
+  readonly outline: ReadonlyArray<Anchor>
+  readonly active: string | null
+}
+
 // The rail on wide screens: the community links, then the page's headings.
-const Rail = <M>(h: Html.H<M>, options: { readonly outline: ReadonlyArray<Anchor>; readonly active: string | null }) =>
+const Rail = <M>(h: Html.H<M>, options: Outline) =>
   h.aside
     .class(
       "sticky top-14 col-start-3 row-start-2 grid max-h-[calc(100svh-3.5rem)] gap-10 self-start overflow-y-auto py-10 pr-6 pl-8 max-xl:hidden print:hidden scrollbar-block"
     )
     .children(Socials(h, { stacked: true }), OnThisPage(h, options))
 
-const OnThisPage = <M>(
-  h: Html.H<M>,
-  { outline, active }: { readonly outline: ReadonlyArray<Anchor>; readonly active: string | null }
-) =>
+const OnThisPage = <M>(h: Html.H<M>, { outline, active }: Outline) =>
   outline.length > 1 &&
   h.nav.attr("aria-label", "On this page").children(
     h.h2.class(eyebrow, "m-0 mb-3 text-eyebrow text-muted").children("On this page"),

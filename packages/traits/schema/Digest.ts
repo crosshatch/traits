@@ -15,17 +15,12 @@ export const Digest = S.String.check(
     description: "The SHA-256 digest of a value's canonical JSON, as 64 lowercase hexadecimal characters."
   })
 
-const hashers = new WeakMap<
-  S.Constraint,
-  (
-    value: S.Constraint["Type"]
-  ) => Effect.Effect<Digest, S.SchemaError | PlatformError.PlatformError, CryptoDigest.Digest>
->()
+type Hasher<A> = (value: A) => Effect.Effect<Digest, S.SchemaError | PlatformError.PlatformError, CryptoDigest.Digest>
+
+const hashers = new WeakMap<S.Constraint, Hasher<S.Constraint["Type"]>>()
 
 /** Hash schema-encoded JSON with sorted keys and two-space indentation. */
-export const fromJson = <T extends S.Constraint & { readonly EncodingServices: never }>(
-  schema: T
-): ((value: T["Type"]) => Effect.Effect<Digest, S.SchemaError | PlatformError.PlatformError, CryptoDigest.Digest>) =>
+export const fromJson = <T extends S.Constraint & { readonly EncodingServices: never }>(schema: T): Hasher<T["Type"]> =>
   hashers.getOrInsertComputed(schema, () =>
     Effect.fn("Digest.fromJson")(function* (value: T["Type"]) {
       const crypto = yield* CryptoDigest.Digest

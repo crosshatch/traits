@@ -73,6 +73,7 @@
       "match-for-multi-branch-conditionals": "y:545bc9933a87214cb6fde322feb4d0132ca45350c77b99171c7d5aa257174c26",
       "model-cohesive-data-as-explicit-objects": "y:e3ea88945c7a5411d667f81c5ae3389ea005f0757a87bddf1440a6b2733b93ed",
       "module-functions-over-dependency-wrapping-services": "y:17f40efaaecc96cd271530963b8efb3a574a91090b2c84c83bacd0be268a93df",
+      "name-repeated-types-for-shared-abstractions": "y:4b2038873fac90cf52e975a542c0149a8306b25611f8f379d7574fa7a271602e",
       "named-effect-fn-for-effectful-functions": "y:e6c324bed1e2b3bd72b361604d74824fb07370161803cd96bff2211f9e7662b4",
       "named-subsets-over-omit": "y:231def66361fa7c40cfdbe0fb3defe219178daa457f4d02c2482715a4411ac89",
       "named-types-over-indexed-access": "y:0a0115f8b057088dc05e84771758f93a7a9fd49072f747eec646dbe5551af388",
