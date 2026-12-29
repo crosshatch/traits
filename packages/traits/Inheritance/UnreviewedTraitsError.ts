@@ -15,7 +15,7 @@ export const unreviewed = ({
 }) => [
   ...(Array.isReadonlyArrayNonEmpty(pending)
     ? [
-        `Traits from outside the project await review: ${Array.join(pending, ", ")}. Review them with traits inheritance review and commit traits.json.`
+        `Traits from outside the project await review: ${Array.join(pending, ", ")}. Ask your agent to review inherited traits, or rule on each with traits inheritance enable or disable, and commit traits.json.`
       ]
     : []),
   ...(Array.isReadonlyArrayNonEmpty(unreadable)
@@ -25,7 +25,7 @@ export const unreviewed = ({
     : []),
   ...(Array.isReadonlyArrayNonEmpty(removed)
     ? [
-        `traits.json holds rulings that no longer apply, about traits that are gone or are now the project's own: ${Array.join(removed, ", ")}. Run traits inheritance review to drop them, and commit traits.json.`
+        `traits.json holds rulings that no longer apply, about traits that are gone or are now the project's own: ${Array.join(removed, ", ")}. Remove them from inheritance in traits.json, or ask your agent to review inherited traits, which drops them, and commit traits.json.`
       ]
     : [])
 ]

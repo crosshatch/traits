@@ -22,7 +22,7 @@ import { CliError, Command, TerminalCapabilities } from "effect/cli"
 import { Digest as CryptoDigest } from "effect/crypto"
 
 import * as Agent from "../Agent/index.ts"
-import { IncompleteAssessmentReason } from "../Assessment/index.ts"
+import { IncompleteAssessmentReason, SegmentAssessment } from "../Assessment/index.ts"
 import * as Check from "../Check/index.ts"
 import * as After from "../Cli/commands/check/After.ts"
 import { check } from "../Cli/commands/check/check.ts"
@@ -312,18 +312,21 @@ describe("check --review", () => {
       [conflicting, 1],
       ["", 2]
     ] as const) {
-      const config = yield* JsonString.encode(S.toEncoded(TraitsConfig))({
-        models: { decision: "openai/example" },
-        include: ["file.ts"],
-        agent: {
-          command: process.execPath,
-          args: [
-            "-e",
-            "const fs = require('node:fs'); const prompt = fs.readFileSync(0, 'utf8'); if (!prompt.includes('read-only')) process.exit(1); process.stdout.write(process.argv[1])",
-            evidence
-          ]
-        }
-      })
+      const config = yield* pipe(
+        {
+          models: { decision: "openai/example" },
+          include: ["file.ts"],
+          agent: {
+            command: process.execPath,
+            args: [
+              "-e",
+              "const fs = require('node:fs'); const prompt = fs.readFileSync(0, 'utf8'); if (!prompt.includes('read-only')) process.exit(1); process.stdout.write(process.argv[1])",
+              evidence
+            ]
+          }
+        },
+        JsonString.encode(S.toEncoded(TraitsConfig))
+      )
       const root = yield* TempRepo.make({
         "traits.json": config,
         "file.ts": "bad",
@@ -438,7 +441,8 @@ describe("check --review", () => {
       assert.notInclude(Array.join(output, "\n"), "Encoded value")
       assert.strictEqual(result, expected)
       const stored = yield* TestDatabase.assessments.pipe(
-        Effect.flatMap(S.encodeUnknownEffect(S.fromJsonString(S.Unknown))),
+        Effect.map(Array.flatMap((row) => row.assessment.segments)),
+        Effect.flatMap(JsonString.encode(S.Array(S.toEncoded(SegmentAssessment)))),
         Effect.provide(saved)
       )
       const dismissed = expected === 0
@@ -459,7 +463,7 @@ describe("check --review", () => {
         Array.some(Array.drop(output, previousOutput), String.includes("file.ts\n  dismissed  traits/example.md")),
         dismissed
       )
-      assert.include(stored, '"conformance":0.1')
+      assert.include(stored, '"conformance": 0.1')
       if (dismissed) {
         assert.isTrue(Array.some(messages, String.includes("cost unavailable + unknown agent costs")))
       }
@@ -500,15 +504,15 @@ describe("check --review", () => {
         [AiError.QuotaExhaustedError.make({}), "ProviderError", 3]
       ] as const) {
         const messages: Array<string> = []
-        const model = yield* DecisionModel.make({
-          decide: () => AiError.make({ module: "Test", method: "decide", reason })
-        })
         const failure = yield* After.run({ before, report: findings }).pipe(
           Effect.provide([
             TempRepo.layer(root, { models: { decision: "openrouter/gpt" } }),
             TempAllowance.layer(Money.Usd.make(10))
           ]),
-          Effect.provideService(DecisionModel.DecisionModel, model),
+          Effect.provideServiceEffect(
+            DecisionModel.DecisionModel,
+            DecisionModel.make({ decide: () => AiError.make({ module: "Test", method: "decide", reason }) })
+          ),
           Effect.provideService(
             Agent.Agent,
             TestAgent.make(() => Effect.succeed("Evidence"))

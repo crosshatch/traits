@@ -16,24 +16,19 @@ export const Balance = S.Struct({
   warning: S.String.pipe(S.UndefinedOr)
 })
 
-export const make = Effect.fnUntraced(function* ({
-  limit,
-  spend
-}: {
-  readonly limit: Money.UsdLimit | undefined
-  readonly spend: Spend
-}) {
-  const available =
+export const make = ({ limit, spend }: { readonly limit: Money.UsdLimit | undefined; readonly spend: Spend }) =>
+  Effect.map(
     limit === Money.Unlimited
-      ? Money.Unlimited
-      : yield* Money.fromNanodollarsEffect(
+      ? Effect.succeed<Money.UsdLimit>(Money.Unlimited)
+      : Money.fromNanodollarsEffect(
           limit === undefined ? 0 : Math.max(0, Money.toNanodollars(limit) - Money.toNanodollars(spend.cost))
-        )
-  return {
-    limit,
-    spend,
-    available,
-    warning:
-      limit !== undefined && limit !== Money.Unlimited && spend.unpricedRequests > 0 ? unpricedWarning : undefined
-  } satisfies Balance
-})
+        ),
+    (available) =>
+      ({
+        limit,
+        spend,
+        available,
+        warning:
+          limit !== undefined && limit !== Money.Unlimited && spend.unpricedRequests > 0 ? unpricedWarning : undefined
+      }) satisfies Balance
+  )

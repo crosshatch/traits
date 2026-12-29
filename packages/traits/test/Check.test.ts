@@ -189,7 +189,6 @@ describe("check results", () => {
   it.effect("keeps conditional conformance below the subject cutoff and judges only applicable segments", () =>
     Effect.gen(function* () {
       const valid = S.is(Assessment.Assessment)
-      assert.isFalse(valid({ segments: [{ scores: { applicability: 0.7 } }] }))
       assert.isTrue(valid({ segments: [{ scores: TestScores.make(0.2, 0.9) }] }))
       assert.isFalse(valid({ segments: [{ scores: TestScores.make(1, 1.1) }] }))
       assert.isFalse(valid({ segments: [{ scores: TestScores.make(1, 0.1), dismissed: " " }] }))

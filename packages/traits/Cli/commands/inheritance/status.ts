@@ -31,7 +31,7 @@ export const status = Command.make("status", { directory }).pipe(
         yield* Display.log(FileTree.renderSection(title, paths), true)
       }
       yield* Display.log(
-        `${Format.count(enabled.length)} enabled, ${Format.count(disabled.length)} disabled, ${Format.count(pending.length)} pending, ${Format.count(unreadable.length)} unreadable, ${Format.count(removed.length)} removed.${Array.isReadonlyArrayNonEmpty(pending) ? " Review pending traits with `traits inheritance review`." : ""}`
+        `${Format.count(enabled.length)} enabled, ${Format.count(disabled.length)} disabled, ${Format.count(pending.length)} pending, ${Format.count(unreadable.length)} unreadable, ${Format.count(removed.length)} removed.${Array.isReadonlyArrayNonEmpty(pending) ? " Ask your agent to review them, or rule on each with `traits inheritance enable` or `disable`." : ""}`
       )
     })
   ),

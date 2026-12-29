@@ -36,8 +36,7 @@ export const size = Effect.fn("Input.size")(
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const { root } = yield* GitRoot
-    const { size } = yield* fs.stat(path.join(root, file))
-    return Number(size)
+    return yield* fs.stat(path.join(root, file)).pipe(Effect.map((info) => Number(info.size)))
   },
   (effect, file) => Effect.mapError(effect, (cause) => InputResolutionError.make({ path: file, cause }))
 )

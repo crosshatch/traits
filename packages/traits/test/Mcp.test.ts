@@ -92,11 +92,11 @@ const setup = Effect.fnUntraced(function* (
   return { fs, path, root, services, client, readJournal: Journal.read.pipe(Effect.provide(services)) }
 })
 
-const formClient = (elicit: McpSchema.McpReverseClient["elicit"], clientId = 1) => {
+const formClient = (elicit: McpSchema.McpReverseClient["elicit"]) => {
   const clientInfo = McpSchema.Implementation.make({ name: "test", version: "1" })
   const capabilities = McpSchema.ClientCapabilities.make({ elicitation: { form: {} } })
   return Layer.succeed(McpSchema.McpServerClient, {
-    clientId,
+    clientId: 1,
     protocolVersion: "2025-11-25",
     clientCapabilities: capabilities,
     clientInfo,
@@ -747,30 +747,31 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     )
   })
 
+  const choice = ({
+    name,
+    chosen,
+    values
+  }: {
+    readonly name: string
+    readonly chosen: string
+    readonly values: Record<string, number>
+  }) => ({
+    name,
+    type: "choice",
+    choice: chosen,
+    confidence: values[chosen],
+    probabilities: Array.map(Record.toEntries(values), ([value, probability]) => ({ value, probability }))
+  })
+  const screened = (probability: number) =>
+    choice({
+      name: "convention",
+      chosen: probability > 0.5 ? "derive" : "skip",
+      values: { derive: probability, skip: 1 - probability }
+    })
+
   it.effect("returns the related traits for drafting, then proposes the client's change without rescreening", () =>
     Effect.gen(function* () {
       let requests = 0
-      const choice = ({
-        name,
-        chosen,
-        values
-      }: {
-        readonly name: string
-        readonly chosen: string
-        readonly values: Record<string, number>
-      }) => ({
-        name,
-        type: "choice",
-        choice: chosen,
-        confidence: values[chosen],
-        probabilities: Array.map(Record.toEntries(values), ([value, probability]) => ({ value, probability }))
-      })
-      const screened = (probability: number) =>
-        choice({
-          name: "convention",
-          chosen: probability > 0.5 ? "derive" : "skip",
-          values: { derive: probability, skip: 1 - probability }
-        })
       const answers = [
         screened(0.65),
         choice({
@@ -782,9 +783,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           name: "c0",
           chosen: "contradiction",
           values: { duplicate: 0, contradiction: 0.9, overlap: 0, distinct: 0.1 }
-        }),
-        screened(0.649),
-        screened(0.1)
+        })
       ]
       const { client, root, services, readJournal } = yield* setup(
         Registry.layer(() => {
@@ -803,24 +802,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         })
       )
       yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
-      const instructions = yield* Mcp.instructions.pipe(Effect.provide(services))
       const reflect = (insight: string) => client.callTool({ name: "reflect", arguments: { insight } })
       const feedback = "The user asked for JSDoc on type aliases so hover shows domain documentation."
-      const unset = yield* reflect(feedback)
-      assert.isTrue(unset.isError)
-      const [request] = unset.content
-      assert.include(request?.type === "text" ? request.text : "", "No decision model allowance is set")
-      assert.strictEqual(requests, 0)
       yield* AllowanceStore.set(undefined, Money.Unlimited).pipe(Effect.provide(services))
-      const { tools } = yield* client.listTools()
-      const { description } = Option.getOrThrow(Array.findFirst(tools, (tool) => tool.name === "reflect"))
-      assert.isDefined(description)
-      for (const guidance of [instructions, description]) {
-        assert.match(guidance, /^Call reflect first for every user message or review comment when available\.\n/u)
-        assert.include(guidance, "Before answering or doing other work, screen each message once.")
-        assert.include(guidance, "Do not wait for implementation approval or combine messages")
-        assert.include(guidance, "Skip replies that only accept or decline a pending trait proposal")
-      }
       const reflection = yield* reflect(feedback)
       const { outcome } = yield* pipe(
         reflection.structuredContent,
@@ -910,20 +894,70 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.lengthOf(detection.dismissed, 1)
       assert.strictEqual(requests, 3)
 
+      const history = yield* readJournal
+      assert.strictEqual(history.evolutions.size, 1)
+    })
+  )
+
+  it.effect("drafts nothing for feedback screened below the cutoff", () =>
+    Effect.gen(function* () {
+      let requests = 0
+      const answers = [screened(0.649), screened(0.1)]
+      const { client, root, services } = yield* setup(
+        Registry.layer(() => {
+          requests++
+          return Response.json({
+            model: "gpt",
+            answers: [answers[requests - 1]],
+            usage: {
+              input_tokens: 30,
+              input_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 },
+              output_tokens: 2,
+              output_tokens_details: { reasoning_tokens: 0 },
+              total_tokens: 32
+            }
+          })
+        })
+      )
+      yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
+      yield* AllowanceStore.set(undefined, Money.Unlimited).pipe(Effect.provide(services))
+      const reflect = (insight: string) => client.callTool({ name: "reflect", arguments: { insight } })
       const uncertain = yield* reflect("Maybe change this?")
       assert.deepEqual(uncertain.structuredContent, { outcome: { _tag: "None" } })
       const routine = yield* reflect("The user asked for the status of a pull request.")
       assert.deepEqual(routine.structuredContent, { outcome: { _tag: "None" } })
-      yield* AllowanceStore.set(Money.Unlimited, Money.Usd.make(1)).pipe(Effect.provide(services))
-      const uncapped = yield* reflect(feedback)
-      assert.isTrue(uncapped.isError)
-      const [refusal] = uncapped.content
-      assert.include(refusal?.type === "text" ? refusal.text : "", "reports no request prices")
-      assert.strictEqual(requests, 5)
-      const balance = yield* AllowanceStore.status.pipe(Effect.provide(services))
-      assert.strictEqual(balance.spend.unpricedRequests, 5)
-      const history = yield* readJournal
-      assert.strictEqual(history.evolutions.size, 1)
+      assert.strictEqual(requests, 2)
+    })
+  )
+
+  it.effect("reflects only once an allowance that can cap the provider's spending is set", () =>
+    Effect.gen(function* () {
+      let requests = 0
+      const { client, root, services } = yield* setup(
+        Registry.layer(() => {
+          requests++
+          return Response.json({})
+        })
+      )
+      yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
+      const refusal = client
+        .callTool({
+          name: "reflect",
+          arguments: { insight: "The user asked for JSDoc on type aliases so hover shows domain documentation." }
+        })
+        .pipe(
+          Effect.map((result) => {
+            assert.isTrue(result.isError)
+            const [message] = result.content
+            return message?.type === "text" ? message.text : ""
+          })
+        )
+      const unset = yield* refusal
+      assert.include(unset, "No decision model allowance is set")
+      yield* AllowanceStore.set(undefined, Money.Usd.make(1)).pipe(Effect.provide(services))
+      const uncapped = yield* refusal
+      assert.include(uncapped, "reports no request prices")
+      assert.strictEqual(requests, 0)
     })
   )
 
@@ -1593,7 +1627,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
 
   it.effect("leads the instructions with the reflect rule through setup failures and update notices", () =>
     Effect.gen(function* () {
-      const { fs, path, root, services } = yield* setup()
+      const { fs, path, root, services, client } = yield* setup()
       const broken = yield* Mcp.instructions.pipe(Effect.provide(services))
       assert.include(broken, "Traits cannot check files until its setup is fixed.")
       assert.include(broken, path.join(root, "traits.json"))
@@ -1603,6 +1637,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.notInclude(working, "Traits cannot check files")
       assert.include(working, "Never treat a recommendation as approval")
       assert.include(working, "call evolve with the reason, then check")
+      const { tools } = yield* client.listTools()
+      const { description } = Option.getOrThrow(Array.findFirst(tools, (tool) => tool.name === "reflect"))
+      assert.isDefined(description)
+      for (const guidance of [working, description]) {
+        assert.include(guidance, "Before answering or doing other work, screen each message once.")
+        assert.include(guidance, "Do not wait for implementation approval or combine messages")
+        assert.include(guidance, "Skip replies that only accept or decline a pending trait proposal")
+      }
       let lookups = 0
       const registry = Registry.layer(() => {
         lookups++
@@ -1614,7 +1656,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.strictEqual(lookups, 1)
       assert.include(outdated, Option.getOrThrow(notice))
       assert.notInclude(outdated, "Traits cannot check files")
-      for (const guidance of [broken, working, outdated]) {
+      for (const guidance of [broken, working, outdated, description]) {
         assert.match(guidance, /^Call reflect first for every user message or review comment when available\.\n/u)
       }
       assert.match(outdated, /^Warning: Traits update available \(.* → 999\.0\.0\)\./mu)

@@ -24,7 +24,6 @@ const services = Layer.mergeAll(
   SecureRandom.layerWebCrypto,
   UserDirectories.layer
 )
-type Requirements = Layer.Success<typeof services>
 
 layer(services)("Telemetry", (it) => {
   it.effect("explains invalid settings without printing their contents", () =>
@@ -71,7 +70,7 @@ layer(services)("Telemetry", (it) => {
       )
       const use = (
         variables: Record<string, string>,
-        during: Effect.Effect<void, never, Requirements | TraitsEnv.TraitsEnv> = Effect.void
+        during: Effect.Effect<void, never, Layer.Success<typeof services> | TraitsEnv.TraitsEnv> = Effect.void
       ) =>
         RejectedError.make({}).pipe(
           Effect.asVoid,

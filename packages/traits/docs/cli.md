@@ -79,44 +79,26 @@ Traits in places Git does not list for the project, such as submodules and
 [sharing traits](sharing.md).
 
 ```sh
-traits inheritance review node_modules/some-library   # the first time
-traits inheritance review                             # after an upgrade
 traits inheritance status
+traits inheritance status node_modules/some-library   # a place with no rulings yet
 traits inheritance disable std.traits/tabs.md         # change one ruling
 traits inheritance enable std.traits/tabs.md
 traits inheritance verify                             # in a pre-commit hook
 ```
 
-`review` goes through the traits without a ruling, one at a time. For each it
-shows the definition, the traits already checked against that it duplicates,
-contradicts or overlaps, and the files it would flag, then asks whether to
-enable it, disable it or skip it. A trait that duplicates another, or that has a
-prelude, is checked against only after you enable it, so a prelude never has an
-agent act on a definition you have not approved. Each ruling is saved in
-`traits.json` with the digest of the definition it was given on. Comparing and
-checking a trait count against the [allowance](allowance.md). Suspicions against
-an enabled trait do not stop the review, which names those traits when it ends.
+The CLI lists rulings and changes one at a time. Reviewing the traits that have
+no ruling is done with your agent, through the [`inherit`](mcp-tools.md#inherit)
+tool: it shows what each trait duplicates and flags, asks you for a ruling, and
+fixes what an enabled trait flags.
 
-| Flag            | Meaning                                                                                                    |
-| --------------- | ---------------------------------------------------------------------------------------------------------- |
-| `--unattended`  | Give the recommended ruling without asking: disable duplicates, enable the rest. Stops at a contradiction. |
-| `--allowance`   | As for [`traits check`](#traits-check).                                                                    |
-| `--dotenv file` | The `.env` file to read the model's credentials from.                                                      |
-
-`review` ends by saying how many traits it reviewed and how many are left. It
-exits with `1` when a trait needs attention: a contradiction in an unattended
-review or checks that could not be finished, which stop it, or suspicions that
-remain once it is through. Stopping or skipping by choice exits with `0`, and
-`3` means the setup has to be fixed. `status` lists the enabled, disabled,
-pending, unreadable and removed traits without calling the model or changing
-`traits.json`. `review` drops the rulings on removed traits, which
-`traits check` only warns about. Both take a directory to look in, which is
-needed only the first time traits are taken from a place: after that the
-submodule or package of every reviewed trait is looked in.
+`status` lists the enabled, disabled, pending, unreadable and removed traits
+without calling the model or changing `traits.json`. It takes a directory to
+look in, which is needed only for a place no ruling has been given in yet: the
+submodule or package of every trait with a ruling is always looked in.
 
 `enable` and `disable` give a ruling on one trait file, whatever ruling it had,
-on the definition the file holds now. They compare and check nothing first, so
-use `review` to see what a trait duplicates and flags before ruling on it.
+on the definition the file holds now, and save it in `traits.json` with the
+digest of that definition. They compare and check nothing first.
 
 `verify` is for a pre-commit hook. It exits with `3` when the rulings staged in
 `traits.json` changed for a submodule whose current state a fresh clone would

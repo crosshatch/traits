@@ -64,7 +64,7 @@ const decisionModel = (requests: Array<number>) =>
     })
   )
 
-const setup = Effect.fnUntraced(function* () {
+const setup = Effect.gen(function* () {
   const root = yield* TempRepo.make(files)
   const asked: Array<number> = []
   const services = yield* Layer.build(
@@ -88,7 +88,7 @@ const relations = Array.map((tension: Tension.Tension) => `${tension.first} ${te
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension", (it) => {
   it.effect("resumes after allowance exhaustion without repeating completed comparisons", () =>
     Effect.gen(function* () {
-      const { root, services, asked } = yield* setup()
+      const { root, services, asked } = yield* setup
       const limit = Money.Usd.make(1)
       yield* AllowanceStore.set(Money.Unlimited, limit).pipe(Effect.provide(services))
       const run = Check.check.pipe(
@@ -121,7 +121,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
 
   it.effect("finds the traits that duplicate or contradict one another, and asks again only about what changed", () =>
     Effect.gen(function* () {
-      const { root, asked, detect } = yield* setup()
+      const { root, asked, detect } = yield* setup
       const first = yield* detect
       assert.deepEqual(relations(first.tensions), [
         "traits/a.md traits/b.md duplicate",
@@ -149,7 +149,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
 
   it.effect("takes traits with the same claim as duplicates without asking", () =>
     Effect.gen(function* () {
-      const { root, asked, detect } = yield* setup()
+      const { root, asked, detect } = yield* setup
       yield* TempRepo.write({
         root,
         file: "traits/e.md",
@@ -163,7 +163,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
 
   it.effect("compares only the pairs that hold a trait in focus", () =>
     Effect.gen(function* () {
-      const { services } = yield* setup()
+      const { services } = yield* setup
       const traits = yield* Trait.traits.pipe(Effect.provide(services))
       const draft = yield* Trait.pin({
         path: "traits/new.md",
@@ -187,7 +187,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
     "compares the traits a change would write with the traits it keeps, and not with the ones it replaces",
     () =>
       Effect.gen(function* () {
-        const { services, asked } = yield* setup()
+        const { services, asked } = yield* setup
         const tensions = yield* pipe(
           [
             {
@@ -245,7 +245,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
 
   it.effect("reports inconclusive classifications as uncertain instead of as tensions", () =>
     Effect.gen(function* () {
-      const { services, detect } = yield* setup()
+      const { services, detect } = yield* setup
       yield* detect
       yield* Database.Database.use((db) => db.update(T.comparisons).set({ probability: 0.5 })).pipe(
         Effect.provide(services)
@@ -259,7 +259,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
 
   it.effect("remembers explicit dismissals and rechecks changed claims", () =>
     Effect.gen(function* () {
-      const { root, services, detect } = yield* setup()
+      const { root, services, detect } = yield* setup
       const initial = yield* detect
       yield* Tension.dismiss([
         {
@@ -285,7 +285,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
 
   it.effect("never dismisses identical claims", () =>
     Effect.gen(function* () {
-      const { root, detect, services } = yield* setup()
+      const { root, detect, services } = yield* setup
       yield* TempRepo.write({
         root,
         file: "traits/e.md",
@@ -307,7 +307,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
 
   it.effect("prunes comparisons of traits as they no longer are", () =>
     Effect.gen(function* () {
-      const { root, services, detect } = yield* setup()
+      const { root, services, detect } = yield* setup
       yield* detect
       yield* TempRepo.write({
         root,

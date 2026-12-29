@@ -76,22 +76,22 @@ machines ask the model again. See
 [why local decisions are not shared](local-database.md#why-local-decisions-are-not-shared).
 
 **A check warns that traits await review.** A shared trait is new or has changed
-since it was enabled or disabled, so it is not checked against. Run
-`traits inheritance review`, or ask your agent to review inherited traits, and
-commit `traits.json`. See
+since it was enabled or disabled, so it is not checked against. Ask your agent
+to review inherited traits, or rule on each with `traits inheritance enable` or
+`disable`, and commit `traits.json`. See
 [sharing traits](sharing.md#when-shared-traits-change).
 
 **`traits check --frozen` fails before checking.** A shared trait is pending,
 unreadable or removed. `traits inheritance status` lists which. Review the
-pending ones. For removed ones, run `traits inheritance review` to drop their
-rulings and commit `traits.json`. For unreadable ones, fetch the submodule or
-install the package they come from, or remove their entries from `inheritance`
-in `traits.json`.
+pending ones with your agent. For removed ones, delete their entries from
+`inheritance` in `traits.json`, or let the agent's review drop them, and commit
+`traits.json`. For unreadable ones, fetch the submodule or install the package
+they come from, or remove their entries from `inheritance` in `traits.json`.
 
 **A check warns that rulings no longer apply.** `traits.json` holds a ruling on
 a shared trait that is gone, or on a file that is now one of the project's own.
-A check never changes `traits.json`. Run `traits inheritance review`, or ask
-your agent to review inherited traits, to drop the rulings, and commit
+A check never changes `traits.json`. Delete the entries from `inheritance`, or
+ask your agent to review inherited traits, which drops them, and commit
 `traits.json`.
 
 **The GitHub Action fails before checking.** It runs frozen, so the cause is the
@@ -104,8 +104,8 @@ unreadable one cannot be found, and neither is checked against until settled.
 `traits list traits` shows every trait a check uses.
 
 **A new submodule's or package's traits are not found.** Traits looks only in
-places `traits.json` has rulings for. Name the directory once:
-`traits inheritance review <directory>`.
+places `traits.json` has rulings for. Name the directory once: ask your agent to
+inherit the traits in it, or run `traits inheritance status <directory>`.
 
 **You moved or renamed a trait.** Its saved decisions and dismissals are kept,
 because they are keyed by the trait's subject, assertion, purpose and body.

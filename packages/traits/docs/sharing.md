@@ -30,39 +30,31 @@ project enables it. A trait is an instruction to the model and to your agent, so
 installing a package or updating a submodule never changes what is enforced
 until someone has reviewed it.
 
-Review the traits of a place by naming its directory:
+Your agent reviews them with you. Ask it to inherit the traits of a place,
+naming the directory:
 
-```sh
-traits inheritance review node_modules/some-library
+```text
+Inherit the traits in node_modules/some-library.
 ```
 
-The review goes through the traits one at a time. For each it shows the
-definition, the traits you already check against that it duplicates, contradicts
-or overlaps, and the files it would flag, then asks whether to enable it,
-disable it or skip it. A trait with a [prelude](preludes.md) is shown with the
-prelude in full and is checked against only after you enable it, since a prelude
-has an agent act on the definition. In an agent, ask it to inherit traits from
-the directory and it walks you through the same rounds with the
-[`inherit`](mcp-tools.md#inherit) tool, fixing what each enabled trait flags
-before the next.
+With the [`inherit`](mcp-tools.md#inherit) tool it goes through the traits one
+at a time. For each it shows you the definition, the traits you already check
+against that it duplicates, contradicts or overlaps, and the files it would
+flag, then asks whether to enable it, disable it or skip it. A trait with a
+[prelude](preludes.md) is shown with the prelude in full and is checked against
+only after you enable it, since a prelude has an agent act on the definition.
+After each trait you enable, the agent fixes or dismisses what it flags before
+the next.
 
 Name the directory the first time. Traits looks for shared traits only in the
 places `traits.json` already has rulings for, so a submodule or package you have
 just added is not noticed by `traits check`, `traits inheritance status` or a
-frozen check until its first review.
+frozen check until its first ruling.
 
-To take a whole collection at once, add `--unattended`:
-
-```sh
-traits inheritance review shared --unattended
-```
-
-It enables every trait and disables the ones that duplicate a trait you already
-check against. It stops at a trait that contradicts one of yours, which needs
-your ruling, and when a check cannot be finished. Suspicions against the traits
-it enabled do not stop it: it names those traits when it ends and exits with
-`1`. Run `traits check --trait` on each to see them, and have your agent settle
-them through the [MCP server](fixing.md#through-mcp).
+The CLI does not review. `traits inheritance status <directory>` lists the
+traits of a place and where each stands, and `traits inheritance enable <trait>`
+or `disable <trait>` rules on one you name, without comparing or checking it
+first.
 
 Each ruling, to enable or to disable, is saved in `traits.json` with a digest of
 the definition it was given on:
@@ -108,25 +100,25 @@ is how the project records its ruling on each, under `inheritance` in
 | Pending    | It has no ruling, or its definition has changed since the ruling. Nothing is saved for this state: it is worked out by comparing digests. | No              |
 | Unreadable | It has a ruling, but the file no longer parses as a trait, or is missing along with the place it came from.                               | No              |
 
-A review settles pending traits, and `traits check --frozen` passes only when
+A ruling settles a pending trait, and `traits check --frozen` passes only when
 none is pending or unreadable.
 
 A ruling on a trait that is gone no longer applies, and neither does one on a
 file that has become one of the project's own. A check warns about them, and the
-next review drops them from `traits.json`, in the CLI or in your agent. A
-missing trait counts as gone only when the place it came from is still there:
-its submodule has content, or its package is installed. Until then, as in a
-clone that has not fetched its submodules, the trait is unreadable and its
-ruling is kept.
+next review in your agent drops them from `traits.json`; you can also delete
+their entries by hand. A missing trait counts as gone only when the place it
+came from is still there: its submodule has content, or its package is
+installed. Until then, as in a clone that has not fetched its submodules, the
+trait is unreadable and its ruling is kept.
 
 ## When shared traits change
 
 When an upgrade adds a trait or changes one, its digest no longer matches a
 ruling. A new trait is not checked against, a changed one stops being checked
 against, and a changed one you disabled comes up again. `traits check` warns
-that traits await review, and `traits inheritance review` goes through them. No
-directory is needed then: the submodule or package of every reviewed trait is
-always looked in, so a trait added anywhere in it is found.
+that traits await review, and asking your agent to review inherited traits goes
+through them. No directory is needed then: the submodule or package of every
+reviewed trait is always looked in, so a trait added anywhere in it is found.
 
 To change one ruling later, run `traits inheritance disable <trait>` or
 `traits inheritance enable <trait>`, or ask your agent to.
@@ -156,13 +148,11 @@ To publish traits with a package:
 1. Put them in a collection in the package, such as `traits/`.
 2. Make sure the collection is published. In `package.json`, a `files` list must
    include it, such as `"traits/**/*.md"`.
-3. Tell users to review them with `traits inheritance review`.
+3. Tell users to ask their agent to inherit them, naming the package's directory
+   in `node_modules`.
 
-To use them, install the package and review its traits:
-
-```sh
-traits inheritance review node_modules/some-library
-```
+To use them, install the package and ask your agent to inherit the traits in
+`node_modules/some-library`.
 
 Rulings are keyed by the path through `node_modules`, which stays the same
 across versions, so an upgrade asks only about the traits it added or changed.
@@ -182,11 +172,11 @@ team-practices/
     └── named-errors.md
 ```
 
-Add it to each project as a submodule and review its traits:
+Add it to each project as a submodule, then ask your agent to inherit the traits
+in `shared`:
 
 ```sh
 git submodule add https://github.com/acme/team-practices shared
-traits inheritance review shared
 ```
 
 The project records the exact commit of the shared repository, so its traits
@@ -243,8 +233,9 @@ submodule with the same wording reuses everything saved for it.
 
 1. Put the trait files in a collection of the shared repository and push it.
 2. Remove them from the project and add the repository as a submodule.
-3. Run `traits inheritance review <directory> --unattended` and commit
-   `traits.json`, `.gitmodules` and the submodule.
+3. Ask your agent to inherit the traits in the submodule's directory, or run
+   `traits inheritance enable` on each, and commit `traits.json`, `.gitmodules`
+   and the submodule.
 4. If a [metatrait](metatraits.md) of yours names the old directory, such as one
    about where traits belong, update it.
 

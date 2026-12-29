@@ -41,7 +41,7 @@ export const enable = ruling({
   name: "enable",
   enabled: true,
   description:
-    "Enables one trait from outside the project's own files, so that it is checked against, whatever ruling it had. The ruling is saved in traits.json with the digest of the definition the file holds now. Nothing is compared or checked first: use traits inheritance review to see what a trait duplicates and what it would flag before ruling on it."
+    "Enables one trait from outside the project's own files, so that it is checked against, whatever ruling it had. The ruling is saved in traits.json with the digest of the definition the file holds now. Nothing is compared or checked first: to see what a trait duplicates and what it would flag before ruling on it, ask an agent connected to the Traits MCP server to review it."
 })
 
 export const disable = ruling({

@@ -11,17 +11,11 @@ export interface Comparison {
 }
 
 /** Count which of the reported suspicions a review dismissed, by the IDs of the dismissals it accepted. */
-export const make = ({
-  before,
-  acceptedIds
-}: {
-  readonly before: Report
-  readonly acceptedIds: ReadonlySet<FindingId>
-}): Comparison => {
-  const previous = suspicions(before)
-  const dismissed = Array.countBy(previous, ({ suspicion }) => acceptedIds.has(suspicion.metadata.id))
+export const make = (review: { readonly before: Report; readonly acceptedIds: ReadonlySet<FindingId> }): Comparison => {
+  const previous = suspicions(review.before)
+  const dismissed = Array.countBy(previous, (entry) => review.acceptedIds.has(entry.suspicion.metadata.id))
   return { reported: previous.length, dismissed, remaining: previous.length - dismissed }
 }
 
-export const render = ({ reported, dismissed, remaining }: Comparison): string =>
-  `Reported: ${reported} · Dismissed: ${dismissed} · Remaining: ${remaining}`
+export const render = (comparison: Comparison): string =>
+  `Reported: ${comparison.reported} · Dismissed: ${comparison.dismissed} · Remaining: ${comparison.remaining}`

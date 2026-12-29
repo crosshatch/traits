@@ -1,6 +1,7 @@
 import { Effect, FileSystem, pipe, Schema as S } from "effect"
 
 import * as ProjectLock from "../ProjectLock/index.ts"
+import type { Digest, WorkspacePath } from "../schema/index.ts"
 import * as AtomicFile from "../util/AtomicFile.ts"
 import * as JsonString from "../util/JsonString.ts"
 import * as FormatConfig from "./FormatConfig.ts"
@@ -14,6 +15,16 @@ import * as TraitsConfig from "./TraitsConfig.ts"
  */
 export const withInheritance = (inheritance: InheritanceConfig) =>
   Effect.updateService(TraitsConfig.CurrentTraitsConfig, (config) => ({ ...config, inheritance }))
+
+/** Runs an effect as if the trait file were enabled on the definition with the digest, without recording that it is. */
+export const withEnabled = (ruling: { readonly path: WorkspacePath; readonly digest: Digest.Digest }) =>
+  Effect.updateService(TraitsConfig.CurrentTraitsConfig, (config) => ({
+    ...config,
+    inheritance: {
+      ...config.inheritance,
+      enabled: { ...config.inheritance.enabled, [ruling.path]: ruling.digest }
+    }
+  }))
 
 /**
  * Replaces the rulings on traits from outside the project in the configuration file, and gives them as they stood

@@ -8,7 +8,3 @@ a submodule, now keeps its saved assessments and dismissals.
 
 `traits prune` no longer counts assessments of traits that are gone apart from
 those of earlier criteria.
-
-`traits inheritance review` no longer stops at a trait whose suspicions remain.
-It goes through every trait, names the enabled ones that suspicions remain
-against when it ends, and exits with `1`.

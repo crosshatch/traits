@@ -177,35 +177,8 @@ describe("command startup", () => {
       assert.isTrue(Exit.isSuccess(status.result))
       assert.include(
         status.lines,
-        "0 enabled, 0 disabled, 1 pending, 0 unreadable, 0 removed. Review pending traits with `traits inheritance review`."
+        "0 enabled, 0 disabled, 1 pending, 0 unreadable, 0 removed. Ask your agent to review them, or rule on each with `traits inheritance enable` or `disable`."
       )
-    }).pipe(Effect.provide(NodeServices.layer))
-  )
-
-  it.effect("reviews pending traits only with --unattended when it cannot prompt, and saves the ruling", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem
-      const path = yield* Path.Path
-      const unasked = yield* start({
-        args: ["inheritance", "review", "--allowance", "2"],
-        canPrompt: false,
-        files: pendingFiles
-      })
-      Runtime.defaultTeardown(unasked.result, (code) => assert.strictEqual(code, 3))
-      assert.include(Array.join(unasked.lines, "\n"), "--unattended")
-
-      const reviewed = yield* start({
-        args: ["inheritance", "review", "--unattended", "--allowance", "2"],
-        canPrompt: false,
-        files: pendingFiles
-      })
-      assert.isTrue(Exit.isSuccess(reviewed.result))
-      const review = Array.join(reviewed.lines, "\n")
-      assert.include(review, `Enabled ${shared}.`)
-      assert.include(review, "Reviewed 1 of 1 trait. Commit traits.json.")
-      const saved = yield* fs.readFileString(path.join(reviewed.root, "traits.json"))
-      assert.notInclude(saved, String.repeat("0", 64))
-      assert.include(saved, '"node_modules/dep/traits": {\n      "shared": "y:')
     }).pipe(Effect.provide(NodeServices.layer))
   )
 

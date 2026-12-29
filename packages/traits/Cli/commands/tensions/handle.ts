@@ -69,25 +69,22 @@ const print = Effect.fnUntraced(function* ({ tensions, counts, uncertain, dismis
   )
 })
 
-const run = Effect.fnUntraced(
-  function* () {
-    const detection = yield* Tension.detect({ traits: yield* Trait.traits })
-    yield* print(detection)
-    const { unanswered } = detection.counts
-    if (unanswered > 0) {
-      return yield* IncompleteComparisonError.make({ unanswered })
-    }
-    if (Array.isReadonlyArrayNonEmpty(detection.tensions)) {
-      return yield* TensionsFoundError.make({})
-    }
-  },
-  Effect.onExit(() => printSpend)
-)
+const run = Effect.gen(function* () {
+  const detection = yield* Tension.detect({ traits: yield* Trait.traits })
+  yield* print(detection)
+  const { unanswered } = detection.counts
+  if (unanswered > 0) {
+    return yield* IncompleteComparisonError.make({ unanswered })
+  }
+  if (Array.isReadonlyArrayNonEmpty(detection.tensions)) {
+    return yield* TensionsFoundError.make({})
+  }
+}).pipe(Effect.onExit(() => printSpend))
 
 export default Effect.fn("Cli.Tensions")((args: Args) =>
   Display.setupWarnings.pipe(
     Effect.andThen(AllowanceSetup.ensure(args.allowance)),
-    Effect.andThen(run()),
+    Effect.andThen(run),
     Effect.provide(
       ProjectStore.layer.pipe(Layer.provideMerge(Preflight.layerAgent), Layer.provideMerge(EnvFile.layer(args.dotenv)))
     )

@@ -16,7 +16,7 @@ export const prepare = Effect.gen(function* () {
       { credentials: model.pipe(Effect.flatMap(Layer.build), Effect.result), files: traits },
       { concurrency: "unbounded" }
     )
-    const agents = yield* agent.pipe(
+    const { issues, warnings } = yield* agent.pipe(
       Effect.updateService(
         Needs,
         Array.prependAll(
@@ -26,13 +26,12 @@ export const prepare = Effect.gen(function* () {
         )
       )
     )
-    const issues = Result.isFailure(credentials) ? credentials.failure.issues : []
     return {
       services: Result.isSuccess(credentials)
         ? Layer.merge(Layer.succeed(CurrentTraitsConfig, config), Layer.succeedContext(credentials.success))
         : undefined,
-      issues: [...issues, ...files.issues, ...agents.issues],
-      warnings: [...files.warnings, ...agents.warnings]
+      issues: [...(Result.isFailure(credentials) ? credentials.failure.issues : []), ...files.issues, ...issues],
+      warnings: [...files.warnings, ...warnings]
     }
   }).pipe(
     Effect.provide(layerConfiguration),

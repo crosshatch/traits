@@ -5,22 +5,12 @@ import * as Report from "../Report/index.ts"
 import { GlobPatterns } from "../schema/index.ts"
 import * as Tension from "../Tension/index.ts"
 import * as Trait from "../Trait/index.ts"
-import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
+import { withEnabled } from "../TraitsConfig/index.ts"
 import type { Candidate } from "./Candidate.ts"
 import type { CandidateAnalysis, CandidatePreview } from "./CandidateAnalysis.ts"
 
-/** Runs an effect as if the candidate were enabled, without recording that it is. */
-export const enabling = (candidate: Candidate) =>
-  Effect.updateService(CurrentTraitsConfig, (config) => ({
-    ...config,
-    inheritance: {
-      ...config.inheritance,
-      enabled: { ...config.inheritance.enabled, [candidate.path]: candidate.digest }
-    }
-  }))
-
 /** Narrows the checks an effect runs to the candidate's trait alone. */
-export const selecting = (candidate: Candidate) =>
+const selecting = (candidate: Candidate) =>
   Effect.provideServiceEffect(
     Check.CheckSelection,
     pipe(
@@ -44,7 +34,7 @@ export const detectTensions = Effect.fn("Inheritance.detectTensions")(function* 
  * Checks against the candidate as if it were enabled, without recording that it is. The assessments are saved, so the
  * check that follows a ruling that enables it asks the model nothing more.
  */
-export const check = (candidate: Candidate) => Check.check.pipe(selecting(candidate), enabling(candidate))
+export const check = (candidate: Candidate) => Check.check.pipe(selecting(candidate), withEnabled(candidate))
 
 /** What checking against the candidate finds: the files it flags, and how many checks could not be finished. */
 export const preview = Effect.fn("Inheritance.preview")(function* (candidate: Candidate) {

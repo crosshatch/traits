@@ -48,7 +48,8 @@ export const describe: (issue: PreflightIssue) => string = PreflightIssue.match(
   TraitInvalid: ({ cause }) => `The trait at ${cause.path} is invalid: ${CauseUtil.rootMessage(cause.cause)}`,
   DisableUnmatched: (disableUnmatched) =>
     `No trait file matches ${Array.join(disableUnmatched.patterns, ", ")} in disable of traits.json, so a trait meant to be off may be on. Correct the patterns or remove them. Run traits list traits to see the trait files.`,
-  AgentUnconfigured: ({ use }) => `${use} needs an agent, and none is configured. Set agent in traits.json.`,
+  AgentUnconfigured: (agentUnconfigured) =>
+    `${agentUnconfigured.use} needs an agent, and none is configured. Set agent in traits.json.`,
   AgentNotExecutable: ({ command, use }) =>
     `${use === undefined ? "The configured agent cannot run" : `${use} needs the configured agent, which cannot run`}: ${command} is not an executable file on PATH. Install it or correct agent in traits.json.`
 })

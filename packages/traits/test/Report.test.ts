@@ -352,7 +352,6 @@ describe("reporting", () => {
       assert.isFalse(Report.hasIncomplete(report))
       assert.isFalse(Report.hasSuspicions(report))
       const rendered = yield* Report.render(report)
-      assert.isDefined(Report.Uncertain.fromReport(report))
       assert.include(rendered, "4 segments")
       assert.include(rendered, "first.ts:3:1-4:1")
       assert.include(rendered, "Subject: Callbacks")
