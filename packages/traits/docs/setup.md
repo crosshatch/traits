@@ -23,7 +23,8 @@ When you are the one following this page:
 - Keep what is already configured, and ask before you replace or delete
   anything.
 - Add `.env`, `/traits.sqlite` and `/traits.sqlite-*` to the root `.gitignore`.
-  Traits always skips files named `.env` during discovery. Ignore any custom
+  Traits always skips files named `.env`, `traits.sqlite` or `traits.sqlite-*`
+  during discovery, whether or not Git ignores them. Ignore any custom
   `--dotenv` file in the repository too.
 - Finish by telling the user to restart the MCP server, since it reads its
   command and its credentials only when it starts. Report any setup errors or

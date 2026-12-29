@@ -83,6 +83,25 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Workspac
     })
   )
 
+  it.effect("always skips the database and its sidecar files, even when Git lists them", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const root = yield* TempRepo.make({
+        "traits.sqlite": "",
+        "traits.sqlite-journal": "",
+        "traits.sqlite-wal": "",
+        "nested/traits.sqlite": "",
+        "traits.sqlite.md": "",
+        "other.sqlite": ""
+      })
+      yield* fs.symlink(path.join(root, "traits.sqlite"), path.join(root, "alias.ts"))
+      yield* ChildProcess.make("git", ["-C", root, "add", "--force", "."]).pipe(ProcessUtil.run, ProcessUtil.checked)
+      const listed = yield* list(root)
+      assert.deepEqual(listed, { files: ["other.sqlite", "traits.sqlite.md"], traitFiles: [] })
+    })
+  )
+
   it.effect("excludes aliases of skipped files, Git metadata, nested worktrees and external targets", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem

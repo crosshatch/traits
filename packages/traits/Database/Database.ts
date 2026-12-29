@@ -15,6 +15,9 @@ export class Database extends Context.Service<
 
 export const filename = "traits.sqlite"
 
+/** Whether a path names the database or a file SQLite keeps beside it, such as its journal, in any directory. */
+export const isFile = (path: string) => /(?:^|\/)traits\.sqlite(?:-[^/]*)?$/u.test(path)
+
 export const attempt = <A, E, R>(operation: Effect.Effect<A, E, R>) =>
   Effect.catchIf(operation, S.is(DatabaseErrorReason.cases.Query.fields.cause), (cause) =>
     DatabaseError.make({ reason: DatabaseErrorReason.cases.Query.make({ cause }) })
