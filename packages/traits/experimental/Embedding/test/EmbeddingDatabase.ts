@@ -5,7 +5,7 @@ import { Effect, Layer, Array } from "effect"
 import * as Database from "../../../Database/index.ts"
 import { LocalDatabase } from "../../../Local/index.ts"
 import { relations, T } from "../../../Tables/index.ts"
-import { embeddings } from "../Tables/embeddings.ts"
+import { T as EmbeddingT } from "../Tables/index.ts"
 
 const database = Effect.gen(function* () {
   const client = yield* SqliteClient.SqliteClient
@@ -16,8 +16,13 @@ const database = Effect.gen(function* () {
       return
     }
     const { generateDrizzleJson, generateMigration } = yield* Effect.promise(() => import("drizzle-kit/payload/sqlite"))
-    const empty = yield* Effect.promise(() => generateDrizzleJson({}))
-    const current = yield* Effect.promise(() => generateDrizzleJson({ ...T, embeddings }))
+    const [empty, current] = yield* Effect.all(
+      [
+        Effect.promise(() => generateDrizzleJson({})),
+        Effect.promise(() => generateDrizzleJson({ ...T, ...EmbeddingT }))
+      ],
+      { concurrency: "unbounded" }
+    )
     const statements = yield* Effect.promise(() => generateMigration(empty, current))
     yield* Effect.forEach(statements, (statement) => client.unsafe(statement), { discard: true, concurrency: 1 })
   }).pipe(client.withTransaction)

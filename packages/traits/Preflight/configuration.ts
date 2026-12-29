@@ -38,7 +38,7 @@ const layerLock = Layer.effect(
     return yield* TraitsLock.load.pipe(
       Effect.catchTags({
         SchemaError: (cause) =>
-          Effect.fail(PreflightError.make({ issues: [PreflightIssue.cases.LockInvalid.make({ path, cause })] }))
+          PreflightError.make({ issues: [PreflightIssue.cases.LockInvalid.make({ path, cause })] })
       })
     )
   })

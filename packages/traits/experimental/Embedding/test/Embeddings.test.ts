@@ -11,7 +11,7 @@ import { Money } from "../../../schema/index.ts"
 import * as TempRepo from "../../../test/TempRepo.ts"
 import * as TraitsSession from "../../../TraitsSession.ts"
 import * as Embeddings from "../Embeddings.ts"
-import { embeddings } from "../Tables/embeddings.ts"
+import { T as EmbeddingT } from "../Tables/index.ts"
 import * as EmbeddingDatabase from "./EmbeddingDatabase.ts"
 import * as TestEmbeddingModel from "./TestEmbeddingModel.ts"
 
@@ -47,7 +47,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Embeddin
       const second = yield* embed(["pipe", "both error and pipe"])
       assert.deepEqual(requests, [["error", "pipe"], ["both error and pipe"]])
       assert.deepEqual(second[0], first[1])
-      const saved = yield* Database.use((db) => db.$count(embeddings)).pipe(Effect.provide(state))
+      const saved = yield* Database.use((db) => db.$count(EmbeddingT.embeddings)).pipe(Effect.provide(state))
       assert.strictEqual(saved, 3)
     })
   )
@@ -122,7 +122,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Embeddin
       const saved = Effect.fnUntraced(function* (texts: ReadonlyArray<string>) {
         yield* Embeddings.expire
         yield* Embeddings.embed(texts)
-        return yield* Database.use((db) => db.$count(embeddings))
+        return yield* Database.use((db) => db.$count(EmbeddingT.embeddings))
       }, Effect.provide(state))
       const initial = yield* saved(["kept", "dropped"])
       assert.strictEqual(initial, 2)
