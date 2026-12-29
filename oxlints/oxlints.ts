@@ -49,6 +49,7 @@ import { noSequentialEffectAll } from "./no_sequential_effect_all.ts"
 import { noSingleUseLocalBindings } from "./no_single_use_local_bindings.ts"
 import { noSingleUseModuleBindings } from "./no_single_use_module_bindings.ts"
 import { noStaticEffectServiceForwarders } from "./no_static_effect_service_forwarders.ts"
+import { noStoredTextCoder } from "./no_stored_text_coder.ts"
 import { noTautologicalAssertion } from "./no_tautological_assertion.ts"
 import { noTestCodeInProduction } from "./no_test_code_in_production.ts"
 import { noTestLifecycleHooks } from "./no_test_lifecycle_hooks.ts"
@@ -140,6 +141,7 @@ export default definePlugin({
     "no-single-use-local-bindings": noSingleUseLocalBindings,
     "no-single-use-module-bindings": noSingleUseModuleBindings,
     "no-static-effect-service-forwarders": noStaticEffectServiceForwarders,
+    "no-stored-text-coder": noStoredTextCoder,
     "no-tautological-assertion": noTautologicalAssertion,
     "no-test-code-in-production": noTestCodeInProduction,
     "no-test-lifecycle-hooks": noTestLifecycleHooks,
