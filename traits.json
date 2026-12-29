@@ -84,6 +84,7 @@
       "no-pick-aliases-of-schema-types": "y:13ad11fb508626b9c04814b18513269efc1504adead77ef4b1330f6816e352a8",
       "no-unneeded-helper-variants": "y:d24167234c5ff098b56f553ec8e2477e9630d192965a0c93ca598b4dcf5faec5",
       "no-unused-parameters": "y:c7e51201603e81e2ddfee4a1739121d7613f783683a607ebfdb2d5ad42b72fd6",
+      "nonredundant-trait-applicability-metadata": "y:90dc70da550892fc2ce6be02f9d5cbcbc6bd4454acc5e6882057105559f94714",
       "observe-streams-without-reshaping-elements": "y:8b35dfb1576becd837de55ad501e08a748eba1648261f004d6c9d81b2b80419b",
       "parameterless-operations-as-effect-values": "y:97f45fc41c9be0c29348f37824628b093b34bc24721cedd26a98913af546a5f0",
       "params-object-for-three-or-more-parameters": "y:74243df59e74fff5817c94a0ef8eb2854780f52ef0c585777f136655f0612120",
