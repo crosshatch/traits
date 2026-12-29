@@ -15,6 +15,7 @@
       "alphabetical-unordered-configuration": "n:2f595188df32685b62186ef13122f66b45e3712f18d673acd1ee9109af5ca898",
       "annotate-current-span-instead-of-passing-spans": "y:f0ff2c67122294f92fae4f44525af273e9dd839e5079a5a0298f2c2dbc82651e",
       "arguments-for-cli-query-variants": "y:730144ba53e708a3994d0abb631071fd31843ca3d322984d0171b09832716b19",
+      "assertions-decidable-from-current-code": "y:9ee2b9f6a875cccb57ec556d1bc3e6a7b6ef6ec0496153d5f17efacd4dd4c41e",
       "attach-documentation-to-type-symbols": "y:08c59696e6e08c673f3941f4e09a3c84573497946af7d9447749e300df5c04ee",
       "audience-focused-consumer-guidance": "y:189c54b289e23b9a0f2dfd4386daa082bafe6b3789ddd3844e3d1503c7f2d3c6",
       "avoid-unnecessary-operation-error-wrappers": "y:5465f2ee0a2b7be7eb74b4fd8d1c21f1f4b520946e4660ac4755688d0ed9805d",
