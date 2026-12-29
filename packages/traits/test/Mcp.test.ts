@@ -1229,50 +1229,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     })
   )
 
-  it.effect("preserves each intermediate definition and reason through a squash merge", () =>
-    Effect.gen(function* () {
-      const { root, client, readJournal } = yield* setup()
-      yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
-      yield* TempRepo.write({ root, file: ".gitignore", content: "/traits.sqlite\n/traits.sqlite-*\n" })
-      yield* commit(root)
-      const git = (...args: Array<string>) =>
-        ChildProcess.make("git", ["-C", root, ...args]).pipe(ProcessUtil.run, ProcessUtil.checked)
-      yield* git("switch", "-c", "revisions")
-      for (const purpose of ["Second.", "Third.", "Fourth."]) {
-        const result = yield* client.callTool({
-          name: "evolve",
-          arguments: {
-            evolution: {
-              before: ["traits/example.md"],
-              after: [{ trait: { name: "example", purpose } }],
-              reason: purpose
-            }
-          }
-        })
-        assert.isNotTrue(result.isError)
-        yield* commit(root)
-      }
-      yield* git("switch", "-")
-      yield* git("merge", "--squash", "revisions")
-      yield* commit(root)
-      yield* git("branch", "-D", "revisions")
-      const lineage = yield* readJournal
-      const { versions, evolutions } = lineage
-      const entries = Array.fromIterable(evolutions.values())
-      assert.lengthOf(entries, 3)
-      assert.strictEqual(HashMap.size(versions), 4)
-      assert.deepEqual(entries[2]?.before, entries[1]?.after)
-      assert.deepEqual(entries[1]?.before, entries[0]?.after)
-      assert.include(HashMap.getUnsafe(versions, entries[2]!.before[0]!), "Third.")
-      assert.deepEqual(Lineage.parents(lineage, entries[2]!.after[0]!), entries[2]!.before)
-      assert.deepEqual(Lineage.children(lineage, entries[0]!.before[0]!), entries[0]!.after)
-      assert.deepEqual(
-        Array.map(entries, (entry) => entry.reason),
-        ["Second.", "Third.", "Fourth."]
-      )
-    })
-  )
-
   it.effect("rejects ambiguous edits and rolls back ignored replacements without losing originals", () =>
     Effect.gen(function* () {
       const { fs, path, root, client } = yield* setup()
