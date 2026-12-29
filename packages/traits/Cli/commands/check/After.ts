@@ -60,7 +60,7 @@ export const run = Effect.fn("Cli.Check.after")(function* ({
     [TelemetryConstants.TraitsSuspicionsBefore]: comparison.reported,
     [TelemetryConstants.TraitsSuspicionsAfter]: comparison.remaining
   })
-  if (comparison.dismissed > 0) {
+  if (comparison.dismissed > 0 && after !== undefined) {
     yield* printReport(after)
     if (!(yield* Verbose)) {
       yield* printSummary(after, "uncertain")

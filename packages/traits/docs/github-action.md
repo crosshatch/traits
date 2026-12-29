@@ -14,12 +14,11 @@ changed since an earlier run.
 ## Set it up
 
 1. Commit `traits.json` and your trait files.
-2. Add an `OPENROUTER_API_KEY` Actions secret to the repository. For another
-   provider, pass its [credentials](configuration.md#models) through the step's
-   `env` instead.
-3. Save this workflow as `.github/workflows/traits.yml`. Replace `<commit-sha>`
-   with the full SHA of a Traits revision containing the
-   [action](https://github.com/crosshatch/traits/blob/main/action.yml).
+2. Add the [credentials](configuration.md#models) of your decision model's
+   provider as Actions secrets, such as `OPENROUTER_API_KEY`. The action has no
+   input for them: set them in the `env` of the step or the job, under the names
+   the provider reads, and the CLI and the agent inherit them.
+3. Save this workflow as `.github/workflows/traits.yml`.
 
 ```yaml
 name: Traits
@@ -37,15 +36,38 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: crosshatch/traits@<commit-sha>
+      - uses: crosshatch/traits@v0
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         with:
           allowance: "2.50"
-          openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
 ```
 
-The action installs its own CLI. Your repository does not need a Node project.
-Only run with secrets on trusted code, since a project can configure agent
-commands.
+Your repository does not need a Node project: without one the action installs
+the CLI itself. See [which version runs](#which-version-runs). Only run with
+secrets on trusted code, since a project can configure agent commands and choose
+the CLI that runs.
+
+### Which version runs
+
+The [action](https://github.com/crosshatch/traits/blob/main/action.yml) is a
+thin wrapper. The checking, the reviewing and the saving of decisions are all
+done by the Traits CLI, so CI behaves like the version you run locally. The
+action picks the CLI in this order:
+
+1. The `version` input, when set: an npm version or tag such as `0.7.0`, or a
+   package URL.
+2. The CLI the repository has installed, when `node_modules/.bin/traits` exists
+   at the repository root. Install your dependencies in an earlier step.
+3. The release the action's own revision belongs to.
+
+Each release is tagged `v<version>`, and the major tag, such as `v0`, moves to
+the newest release of that major. Pin the action to a full commit SHA instead
+when your workflow must not change without a commit of your own. A repository
+with `traits` in its dependencies keeps running that version either way.
+
+To try unreleased changes, point `uses` at a branch or commit of the Traits
+repository for the wrapper, and set `version` to a preview build of the CLI.
 
 ### What the workflow settings do
 
@@ -62,21 +84,16 @@ and the later copy wins.
 
 ### Inputs
 
-| Input                | Default            | Meaning                                                                                                   |
-| -------------------- | ------------------ | --------------------------------------------------------------------------------------------------------- |
-| `allowance`          | required           | Decision model spending limit in USD for one run, or `-1` for no limit. In-flight requests can exceed it. |
-| `openrouter-api-key` | none               | OpenRouter credential for the decision model. The agent process inherits it.                              |
-| `review`             | `false`            | Ask the agent to review suspicions and dismiss false positives. It runs with its read arguments.          |
-| `frozen`             | `true`             | Fail before checking when an [acquired trait](sharing.md) awaits review or cannot be read. `false` warns. |
-| `baseline`           | `false`            | Take the codebase as it stands as the baseline, passing every trait, in place of checking. Needs `cache`. |
-| `agent`              | none               | The agent preset for this run, such as `opencode`, in place of `agent` in `traits.json`.                  |
-| `agent-args`         | none               | Extra arguments for that preset, one per line. Applies only with `agent`.                                 |
-| `agent-timeout`      | none               | Maximum duration of one agent invocation, such as `15 minutes`. Applies only with `agent`.                |
-| `cache`              | `true`             | Restore and save decisions as a workflow artifact.                                                        |
-| `cache-key`          | `default`          | Namespace for saved decisions. Change it to start fresh.                                                  |
-| `github-token`       | the workflow token | Token that finds and downloads saved decisions.                                                           |
-
-The `state-restored` output is `true` when the run restored saved decisions.
+| Input          | Default            | Meaning                                                                                                   |
+| -------------- | ------------------ | --------------------------------------------------------------------------------------------------------- |
+| `allowance`    | required           | Decision model spending limit in USD for one run, or `-1` for no limit. In-flight requests can exceed it. |
+| `version`      | see above          | The Traits CLI to run. See [which version runs](#which-version-runs).                                     |
+| `review`       | `false`            | Ask the agent to review suspicions and dismiss false positives. It runs with its read arguments.          |
+| `frozen`       | `true`             | Fail before checking when an [acquired trait](sharing.md) awaits review or cannot be read. `false` warns. |
+| `baseline`     | `false`            | Take the codebase as it stands as the baseline, passing every trait, in place of checking. Needs `cache`. |
+| `cache`        | `true`             | Restore and save decisions as a workflow artifact.                                                        |
+| `cache-key`    | `default`          | Namespace for saved decisions. Change it to start fresh.                                                  |
+| `github-token` | the workflow token | Token that finds and downloads saved decisions.                                                           |
 
 ### Acquired traits
 
@@ -106,29 +123,27 @@ submodule is not noticed until its traits have been reviewed once.
 
 ## What one run does
 
-1. **Install.** The action sets up Node and installs the Traits CLI from its own
-   revision.
-2. **Find.** It lists the repository's artifacts named
-   `traits-decisions-<cache-key>` and takes the newest one that has not expired
-   and was uploaded by a run of the repository itself. Artifacts from runs of
-   forks are never used.
-3. **Restore.** It downloads that artifact, a `traits.sqlite` holding models,
-   assessments and segments. A failed lookup or download only warns, and the run
-   continues without saved decisions.
-4. **Check.** It runs `traits check --frozen` with a database of its own outside
-   the checkout. That database starts with the restored decisions, or with those
-   of a `traits.sqlite` in the checkout when there is one. Unchanged files and
-   traits reuse their decisions, including suspicions and dismissals. Anything
-   else goes to the decision model, within the run's allowance.
-5. **Review.** With `review: "true"`, [the reviewer](#the-reviewer) reads each
+1. **Install.** The action sets up Node and finds the Traits CLI, installing it
+   when the repository has not. See [which version runs](#which-version-runs).
+2. **Restore.** It runs [`traits pull`](cli.md#traits-pull) into a database of
+   the run's own outside the checkout, set with
+   [`TRAITS_DATABASE_DIR`](local-database.md#where-it-lives). That takes the
+   newest artifact named `traits-decisions-<cache-key>` that has not expired and
+   was uploaded by a run of the repository itself, a `traits.sqlite` holding
+   models, assessments and segments. Artifacts from runs of forks are never
+   used. A failed lookup or download only warns, and the run continues without
+   saved decisions.
+3. **Check.** It runs `traits check --frozen` against that database. Unchanged
+   files and traits reuse their decisions, including suspicions and dismissals.
+   Anything else goes to the decision model, within the run's allowance.
+4. **Review.** With `review: "true"`, [the reviewer](#the-reviewer) reads each
    suspicion and dismisses the ones it judges false.
-6. **Save.** The action copies models, assessments and segments into a fresh
-   `traits.sqlite` and uploads it as the artifact when it holds assessments and
-   differs from the restored copy. This happens even when the check reports
+5. **Save.** With `--snapshot`, the CLI copies models, assessments and segments
+   into a fresh `traits.sqlite` when the run added or changed any, and the
+   action uploads it as the artifact. This happens even when the check reports
    suspicions or finishes incomplete.
-7. **Exit.** The step fails when the check reports suspicions or cannot run. The
-   action restores the workspace configuration, removes the database it created
-   and never commits changes.
+6. **Exit.** The step fails when the check reports suspicions or cannot run. The
+   action writes nothing in the checkout and never commits changes.
 
 ## How decisions carry across runs
 
@@ -175,17 +190,26 @@ which reported suspicions are false positives. It is off unless you set
 
 ### Choosing the agent
 
-The reviewer is whatever [agent](configuration.md#agent) the run is configured
-with. The action knows nothing about any particular one, so your workflow does
-three things:
+The reviewer is the [agent](configuration.md#agent) that `traits.json`
+configures, with its arguments and time limit. The action knows nothing about
+any particular one and has no inputs for it, so CI and a local
+`traits check --review` run the same agent the same way. Your workflow does two
+things:
 
 1. **Install it** in a step before the action.
-2. **Name it.** Leave the `agent` input out to use the `agent` setting in
-   `traits.json`, or set it to a preset name to use a different agent in CI than
-   locally. A custom command can only come from `traits.json`.
-3. **Configure it its own way.** The model comes from the agent's own
-   configuration, or from `agent-args`, which Traits passes through untouched.
-   Credentials and any stricter permissions go in the job's `env`.
+2. **Give it what it needs.** Credentials and any stricter permissions go in the
+   job's `env`. The model comes from the agent's own configuration, or from the
+   `args` of the `agent` setting, which Traits passes through untouched.
+
+```json
+{
+  "agent": {
+    "preset": "opencode",
+    "args": ["--model", "openrouter/<model>"],
+    "timeout": "15 minutes"
+  }
+}
+```
 
 ```yaml
 env:
@@ -197,27 +221,22 @@ steps:
   - run: |
       npm install --prefix "$RUNNER_TEMP/opencode" @opencode/cli
       echo "$RUNNER_TEMP/opencode/node_modules/.bin" >> "$GITHUB_PATH"
-  - uses: crosshatch/traits@<commit-sha>
+  - uses: crosshatch/traits@v0
+    env:
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
     with:
       allowance: "2.50"
-      openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
       review: "true"
-      agent: opencode
-      agent-args: |
-        --model
-        openrouter/<model>
-      agent-timeout: 15 minutes
 ```
 
-Set `agent-timeout`. When it passes, the run fails but still saves its
-decisions. A reviewer with no limit can hold the job until GitHub cancels it,
-which saves nothing.
+Set a `timeout`. When it passes, the run fails but still saves its decisions. A
+reviewer with no limit can hold the job until GitHub cancels it, which saves
+nothing.
 
 ### What it does
 
-1. Traits runs the agent that `traits.json` configures, or the one the `agent`
-   input names. The action installs no agent and sets no model: see
-   [Choosing the agent](#choosing-the-agent).
+1. Traits runs the agent that `traits.json` configures. The action installs no
+   agent and sets no model: see [Choosing the agent](#choosing-the-agent).
 2. After the check, every dismissible suspicion goes to the reviewer in one
    prompt, with the trait's guidance and the location of each finding.
 3. The reviewer runs read-only. It opens the cited files and traits, then writes
@@ -232,8 +251,8 @@ which saves nothing.
 ### What to expect
 
 - **Time.** One review of about 60 suspicions takes around five minutes. When
-  `agent-timeout` passes, Traits stops the reviewer and the run fails with no
-  dismissals saved.
+  the agent's `timeout` passes, Traits stops the reviewer and the run fails with
+  no dismissals saved.
 - **Cost.** The reviewer's model usage is billed by the agent's own provider and
   is not counted against `allowance`. Picking out the dismissals is, and costs a
   few cents.
@@ -280,6 +299,9 @@ positives are therefore reported again in CI. To settle them:
 - **Privacy.** Anyone who can read the repository's workflow runs can download
   the snapshot, which contains file paths and dismissal explanations. Set
   `cache: "false"` to keep them out of artifacts.
+- **Restoring.** Saved decisions are restored with the GitHub CLI, `gh`, which
+  GitHub's own runners have. A self-hosted runner without it starts every run
+  from nothing.
 - **Agents.** The runner has no agent unless your workflow installs one, so
   review and traits with preludes cannot run without it.
 - **Serialization is opt-in.** The action cannot set `concurrency` for you. A

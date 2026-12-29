@@ -38,14 +38,19 @@ leaves out or `exclude` removes stays unchecked, so passing a list of changed
 files is safe. Quote a glob to keep the shell from expanding it. Narrowed runs
 read and fill the same saved decisions as full ones.
 
-| Flag              | Meaning                                                                                                                                                          |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--trait path`    | Check only against these trait files. Repeat it to select more. Fails when one matches no trait file.                                                            |
-| `--frozen`        | Fail before checking when an [acquired trait](sharing.md) awaits review or cannot be read, or a ruling on one no longer applies. Use it in CI.                   |
-| `--allowance usd` | Save a weekly USD limit shared across worktrees, such as `2.50`. `0` blocks spending and `-1` removes the limit. Required on the first run unless it can prompt. |
-| `--dotenv file`   | The `.env` file to read the model's credentials from. A variable already set in the environment wins.                                                            |
-| `--review`        | Have the agent review suspicions for false positives and dismiss the ones it confirms. It edits no files.                                                        |
-| `--verbose`       | Show all assessed segments and scores.                                                                                                                           |
+| Flag                   | Meaning                                                                                                                                                          |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--trait path`         | Check only against these trait files. Repeat it to select more. Fails when one matches no trait file.                                                            |
+| `--frozen`             | Fail before checking when an [acquired trait](sharing.md) awaits review or cannot be read, or a ruling on one no longer applies. Use it in CI.                   |
+| `--allowance usd`      | Save a weekly USD limit shared across worktrees, such as `2.50`. `0` blocks spending and `-1` removes the limit. Required on the first run unless it can prompt. |
+| `--dotenv file`        | The `.env` file to read the model's credentials from. A variable already set in the environment wins.                                                            |
+| `--review`             | Have the agent review suspicions for false positives and dismiss the ones it confirms. It edits no files.                                                        |
+| `--snapshot directory` | Save the decisions, without the allowance or spending, as a `traits.sqlite` in this directory when the run adds or changes any.                                  |
+| `--verbose`            | Show all assessed segments and scores.                                                                                                                           |
+
+`--snapshot` is how the [GitHub Action](github-action.md) carries decisions from
+one run to the next: it uploads the file a run leaves there. Decisions are saved
+even when the check reports suspicions or finishes incomplete.
 
 `--dotenv` looks for the file from the current directory, then the workspace
 root, then the root of the repository's main worktree. Without it, Traits reads
@@ -128,6 +133,8 @@ codebase you trust, so that checks cover only what changes afterwards. A
 baseline pass holds for one version of a file, one version of a trait's criteria
 and the configured decision model. See
 [saved decisions](local-database.md#taking-the-existing-codebase-as-the-baseline).
+`--snapshot directory` saves the decisions as it does for
+[`traits check`](#traits-check).
 
 ## traits pull
 

@@ -179,9 +179,6 @@ catalogs:
     '@changesets/cli':
       specifier: ^3.2.0
       version: 3.2.0
-    '@distilled.cloud/github':
-      specifier: ^1.0.0-rc.23
-      version: 1.0.0-rc.23
     '@effect/ai-cloudflare':
       specifier: ^4.2.2
       version: 4.2.2
@@ -318,25 +315,6 @@ importers:
       vite-plus:
         specifier: 'catalog:'
         version: 1.10.0(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1)
-
-  action:
-    dependencies:
-      '@distilled.cloud/github':
-        specifier: 'catalog:'
-        version: 1.0.0-rc.23(effect@4.2.2)
-      '@effect/platform-node':
-        specifier: ^4.2.2
-        version: 4.2.2(effect@4.2.2)(redis@6.4.0(@opentelemetry/api@1.10.0))
-      effect:
-        specifier: ^4.2.2
-        version: 4.2.2
-      traits:
-        specifier: workspace:*
-        version: link:../packages/traits
-    devDependencies:
-      '@effect/vitest':
-        specifier: 'catalog:'
-        version: 4.2.2(effect@4.2.2)(vitest@5.1.2)
 
   apps/telemetry.traits.sh:
     dependencies:
@@ -5944,7 +5922,7 @@ snapshots:
   '@effect/vitest@4.2.2(effect@4.2.2)(vitest@5.1.2)':
     dependencies:
       effect: 4.2.2
-      vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/browser-preview@5.1.2)(@vitest/ui@5.1.2)(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)
+      vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/browser-preview@5.1.2)(@vitest/ui@5.1.2)(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1)
 
   '@emnapi/runtime@1.11.3':
     dependencies:
@@ -7953,7 +7931,6 @@ snapshots:
       - utf-8-validate
       - vue-tsc
       - yaml
-    optional: true
 
   '@vitest/browser@5.1.2(@types/node@26.6.12)(jiti@2.7.0)(typescript@5.9.3)(vitest@5.1.2)(yaml@2.9.1)':
     dependencies:
@@ -8030,7 +8007,6 @@ snapshots:
       - utf-8-validate
       - vue-tsc
       - yaml
-    optional: true
 
   '@vitest/mocker@5.1.2(@types/node@26.6.12)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1)':
     dependencies:
@@ -9826,7 +9802,6 @@ snapshots:
       '@typescript/typescript-sunos-x64': 7.0.2
       '@typescript/typescript-win32-arm64': 7.0.2
       '@typescript/typescript-win32-x64': 7.0.2
-    optional: true
 
   undici-types@8.9.0: {}
 

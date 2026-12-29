@@ -22,6 +22,14 @@ export const dotenv = Flag.String("dotenv").pipe(
   optional
 )
 
+export const snapshot = Flag.String("snapshot").pipe(
+  Flag.withMetavar("directory"),
+  Flag.withDescription(
+    "Save the decisions of the database, without its allowance or spending, as a traits.sqlite in this directory when the run adds or changes any. The GitHub Action uses it to carry decisions from one run to the next."
+  ),
+  optional
+)
+
 export const Verbose = GlobalFlag.Setting("verbose")({
   flag: Flag.Boolean("verbose").pipe(
     Flag.withDefault(false),

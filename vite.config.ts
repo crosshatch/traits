@@ -247,14 +247,6 @@ export default defineConfig({
   },
   test: {
     projects: [
-      {
-        test: {
-          alias: { vitest: import.meta.resolve("vite-plus/test") },
-          include: ["action/**/*.test.ts"],
-          name: "@traits/action",
-          server: { deps: { inline: ["@effect/vitest"] } }
-        }
-      },
       "oxlints/vite.config.ts",
       "packages/@traits/opencode/vite.config.ts",
       {

@@ -5,12 +5,9 @@ import * as Format from "../../../util/Format.ts"
 import * as Display from "../../Display.ts"
 
 export const printSummary = Effect.fnUntraced(function* (
-  report: Report.Report | undefined,
+  report: Report.Report,
   include: "all" | "suspicions" | "uncertain"
 ) {
-  if (report === undefined) {
-    return
-  }
   const lines: Array<string> = []
   if (include !== "uncertain" && report.contradictions !== undefined) {
     lines.push(

@@ -3,7 +3,7 @@ import { CliError } from "effect/cli"
 
 import * as Acquisition from "../../../Acquisition/index.ts"
 import * as Check from "../../../Check/index.ts"
-import { ProjectStore, EnvFile } from "../../../Local/index.ts"
+import { ProjectStore, EnvFile, withSnapshot } from "../../../Local/index.ts"
 import * as Preflight from "../../../Preflight/index.ts"
 import * as Report from "../../../Report/index.ts"
 import { GlobPatterns } from "../../../schema/index.ts"
@@ -129,7 +129,7 @@ export default Effect.fn("Cli.Check")(function* (args: Args) {
   return yield* Display.setupWarnings.pipe(
     Effect.andThen(reviewed(args.frozen)),
     Effect.andThen(AllowanceSetup.ensure(args.allowance)),
-    Effect.andThen(run(args)),
+    Effect.andThen(args.snapshot === undefined ? run(args) : withSnapshot(run(args), args.snapshot)),
     Effect.provideServiceEffect(
       Check.CheckSelection,
       Effect.all({ files: selection(args.paths), traits: selection(args.trait) }, { concurrency: "unbounded" })

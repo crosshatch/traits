@@ -24,10 +24,7 @@ export const noCrossPackageDeepImport = defineRule({
   },
   create: (context) => {
     const directory = fileDirectory(context)
-    const check = (source: ESTree.StringLiteral | null) => {
-      if (source === null) {
-        return
-      }
+    const check = (source: ESTree.StringLiteral) => {
       if (INTERNAL.test(source.value)) {
         context.report({ node: source, messageId: "internal" })
         return
@@ -42,7 +39,11 @@ export const noCrossPackageDeepImport = defineRule({
     }
     return {
       ExportAllDeclaration: (node) => check(node.source),
-      ExportNamedDeclaration: (node) => check(node.source),
+      ExportNamedDeclaration: (node) => {
+        if (node.source !== null) {
+          check(node.source)
+        }
+      },
       ImportDeclaration: (node) => check(node.source)
     }
   }

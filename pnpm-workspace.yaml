@@ -1,5 +1,4 @@
 packages:
-  - action
   - apps/telemetry.traits.sh
   - apps/traits.sh
   - packages/@traits/opencode
@@ -16,7 +15,6 @@ catalog:
   "@alchemy.run/github": ^2.0.0-beta.88
   "@changesets/changelog-github": ^2.0.1
   "@changesets/cli": ^3.2.0
-  "@distilled.cloud/github": ^1.0.0-rc.23
   "@effect/ai-amazon-bedrock": ^4.2.2
   "@effect/ai-anthropic": ^4.2.2
   "@effect/ai-cloudflare": ^4.2.2

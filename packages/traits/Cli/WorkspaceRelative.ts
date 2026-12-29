@@ -14,11 +14,8 @@ export const fromCurrentDirectory = Effect.fnUntraced(function* (given: string) 
     .pipe(Effect.map((current) => pipe({ from: root, to: path.resolve(current, given) }, PathUtil.relative(path))))
 })
 
-/** A directory a terminal gives relative to the current directory, as a workspace directory, or undefined when none was given. */
-export const directory = Effect.fnUntraced(function* (given: string | undefined) {
-  if (given === undefined) {
-    return undefined
-  }
+/** A directory a terminal gives relative to the current directory, as a workspace directory. */
+export const directory = Effect.fnUntraced(function* (given: string) {
   const relative = yield* fromCurrentDirectory(given)
   return yield* pipe(relative === "" ? "." : relative, S.decodeEffect(WorkspaceDirectory))
 })

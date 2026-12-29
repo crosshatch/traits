@@ -1,6 +1,6 @@
 import { Argument, Command, Flag } from "effect/cli"
 
-import { allowance, dotenv, Verbose } from "../../Flags.ts"
+import { allowance, dotenv, snapshot, Verbose } from "../../Flags.ts"
 import * as Handler from "../../Handler.ts"
 
 const params = {
@@ -29,6 +29,7 @@ const params = {
       "Fail before checking when a trait from outside the project awaits review or cannot be read, or a ruling on one no longer applies, as in CI, where traits-lock.json should already hold a ruling on every such trait and no others."
     )
   ),
+  snapshot,
   allowance,
   dotenv
 }

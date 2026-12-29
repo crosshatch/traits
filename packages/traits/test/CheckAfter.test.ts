@@ -160,7 +160,6 @@ describe("check --review", () => {
       assert.include(output[3]!, "Dismissed")
       yield* printReport(findings).pipe(capture)
       assert.include(output[4]!, "suspicion")
-      yield* printReport(undefined).pipe(capture)
       assert.include(output[5]!, "Incomplete")
       assert.include(output[5]!, "Suspicion")
       assert.lengthOf(output, 6)

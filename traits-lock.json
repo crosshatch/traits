@@ -13,6 +13,7 @@
     "bounded-quantities-in-traits": "y:6bd528a6e59c159aef475b68c8408166f582635a86d43cab3ea6765d35024c77",
     "built-in-effect-cli-user-errors": "y:f008af622dddd9c8885213cfa6bb213fefc0e0a669adbc9ac57fe7b2bb0f1c54",
     "built-in-json-object-schema": "y:a0d13e48adf29044839cc59d051e2e3ec93cac168960b23732bd14d51be60b0c",
+    "callers-skip-operations-with-absent-inputs": "y:b18dbfe24c30670bf52d1337498aaa9f8ad492d4f608db7d5511ae4faba314a0",
     "canonical-reusable-schema-descriptions": "y:a7d6ec1bec17dfd0e3146a5ec35c22bc00040b743d57c6b781c1b46ef3a03e9d",
     "capture-fixed-inputs-in-local-helpers": "y:c6dac06862088df9e3d62b8339816bb6c1273f8a158161ce177b3fa635e20c64",
     "case-lexical-chunks-as-whole-words": "y:69ac92f7c057d7f2975e0921ba78eca1d4c360083483292f889f37d1257c4178",
