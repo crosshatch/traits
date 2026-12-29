@@ -99,7 +99,7 @@ export const Prose = <M>(h: Html.H<M>, document: Markdown.Document) => {
             "my-4 pl-6 marker:text-accent",
             list.isOrdered ? "list-decimal marker:font-mono marker:text-[0.9em]" : "list-['–__']"
           )
-          .attrs(Option.isSome(list.startNumber) ? { start: `${list.startNumber.value}` } : {})
+          .attrs(Option.match(list.startNumber, { onNone: () => ({}), onSome: (start) => ({ start: `${start}` }) }))
           .children(items),
       ListItem: (h, _item, blocks) =>
         h.li.class("my-3 pl-1 text-[1.0625rem] leading-[1.75] *:my-4 *:first:mt-0 *:last:mb-0").children(blocks),

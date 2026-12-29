@@ -56,11 +56,14 @@ const give = Effect.fnUntraced(
     readonly directory?: string
   }) {
     const { pending } = yield* Inheritance.survey(directory)
-    const candidate = Array.findFirst(pending, (candidate) => candidate.path === path)
-    if (Option.isNone(candidate)) {
+    const candidate = pipe(
+      Array.findFirst(pending, (candidate) => candidate.path === path),
+      Option.getOrUndefined
+    )
+    if (candidate === undefined) {
       return assert.fail(`Expected ${path} to be pending`)
     }
-    yield* Inheritance.record({ path, digest: candidate.value.digest, enabled })
+    yield* Inheritance.record({ path, digest: candidate.digest, enabled })
   },
   (effect, { root }) => Effect.provide(effect, configured(root))
 )

@@ -15,8 +15,8 @@ export const layer = Layer.unwrap(
     if (doNotTrack) {
       return Layer.empty
     }
-    const settings = yield* Effect.option(TelemetrySettings.load)
-    if (Option.isNone(settings) || !settings.value.enabled) {
+    const settings = yield* TelemetrySettings.load.pipe(Effect.option, Effect.map(Option.getOrUndefined))
+    if (settings === undefined || !settings.enabled) {
       return Layer.empty
     }
     return OtlpTracer.layer({
@@ -25,7 +25,7 @@ export const layer = Layer.unwrap(
         serviceName: "traits",
         serviceVersion: PackageJson.version,
         attributes: {
-          [TelemetryConstants.TraitsInstallId]: settings.value.id,
+          [TelemetryConstants.TraitsInstallId]: settings.id,
           [TelemetryConstants.TraitsChannel]: PackageJson.channel,
           [TelemetryConstants.TraitsCi]: ci,
           [TelemetryConstants.TraitsHome]: homeSource,

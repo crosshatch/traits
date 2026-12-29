@@ -63,10 +63,14 @@ export const codeModeTool = "execute"
 export const writtenPaths = (event: CompletedCall): ReadonlyArray<string> => {
   // What a call wrote, read the way core reads it: the `FileDiff.Info` list a tool reports in `metadata.files`, or, for
   // the built-in `write`, which reports none, its input's path. Core does not export its reader publicly.
-  const reported = pipe(event.result.metadata, S.decodeUnknownOption(S.Struct({ files: S.Array(FileDiff.Info) })))
-  if (Option.isSome(reported)) {
+  const reported = pipe(
+    event.result.metadata,
+    S.decodeUnknownOption(S.Struct({ files: S.Array(FileDiff.Info) })),
+    Option.getOrUndefined
+  )
+  if (reported !== undefined) {
     return pipe(
-      reported.value.files,
+      reported.files,
       Array.filter((file) => file.status !== "deleted"),
       Array.map((file) => file.file)
     )

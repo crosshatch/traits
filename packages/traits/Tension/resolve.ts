@@ -65,14 +65,17 @@ export const resolve = Effect.fn("Tension.resolve")(function* (tensions: Readonl
       continue
     }
     const { first, second, decision } = action
-    const pair = Array.findFirst(
-      tensions,
-      (item) => (item.first === first && item.second === second) || (item.first === second && item.second === first)
+    const pair = pipe(
+      Array.findFirst(
+        tensions,
+        (item) => (item.first === first && item.second === second) || (item.first === second && item.second === first)
+      ),
+      Option.getOrUndefined
     )
-    if (Option.isNone(pair) || reviewed.has(pair.value)) {
+    if (pair === undefined || reviewed.has(pair)) {
       return yield* unexpected
     }
-    reviewed.add(pair.value)
+    reviewed.add(pair)
     if (decision === "defer") {
       continue
     }

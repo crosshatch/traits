@@ -15,7 +15,7 @@ export const codegen = Command.make("codegen").pipe(
   Command.withHandler(
     Effect.fn("tasks.codegen")(function* () {
       const ci = yield* Config.Boolean("CI").pipe(Config.withDefault(false))
-      const pushTo = yield* Config.NonEmptyString("PUSH_TO").pipe(Config.option)
+      const pushTo = yield* Config.NonEmptyString("PUSH_TO").pipe(Config.option, Config.map(Option.getOrUndefined))
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const dest = path.resolve("packages/traits/traits.schema.json")
@@ -29,19 +29,19 @@ export const codegen = Command.make("codegen").pipe(
           .readFileString(dest)
           .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined))
         if (written !== code) {
-          if (Option.isSome(pushTo)) {
+          if (pushTo !== undefined) {
             yield* fs.writeFileString(dest, code)
             yield* Effect.forEach(
               [
                 ["add", dest],
                 ["commit", "-m", "Update traits.schema.json"],
-                ["push", "origin", `HEAD:refs/heads/${pushTo.value}`]
+                ["push", "origin", `HEAD:refs/heads/${pushTo}`]
               ],
               (args) => ChildProcess.make("git", args).pipe(ProcessUtil.run, ProcessUtil.checked),
               { concurrency: 1, discard: true }
             )
             return yield* CliError.UserError.make({
-              cause: `"${dest}" was out of date. Pushed the generated schema to ${pushTo.value}.`
+              cause: `"${dest}" was out of date. Pushed the generated schema to ${pushTo}.`
             })
           }
           return yield* CliError.UserError.make({

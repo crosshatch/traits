@@ -49,8 +49,8 @@ export const make = Effect.fn("Elicitation.make")(function* <
       " "
     )
   }
-  const config = yield* Effect.serviceOption(CurrentTraitsConfig)
-  if (Option.isSome(config) && config.value.elicitation === "client") {
+  const config = yield* Effect.serviceOption(CurrentTraitsConfig).pipe(Effect.map(Option.getOrUndefined))
+  if (config?.elicitation === "client") {
     return delegate
   }
   const request = yield* pipe(

@@ -25,12 +25,12 @@ export const listing = Effect.gen(function* () {
     { concurrency: "unbounded" }
   )
   const entries = Array.filterMap(staged, (entry) => {
-    const separator = String.indexOf(entry, "\t")
-    return Option.isNone(separator)
+    const separator = pipe(entry, String.indexOf("\t"), Option.getOrUndefined)
+    return separator === undefined
       ? Result.failVoid
       : Result.succeed({
           gitlink: String.startsWith(entry, "160000 "),
-          path: String.slice(entry, separator.value + 1)
+          path: String.slice(entry, separator + 1)
         })
   })
   const paths = (gitlink: boolean) =>

@@ -124,6 +124,7 @@
       "trait-examples-as-single-diff": "y:6146c926234912408a63f16eac7f3aa591d704cdd7612f0607bc3646b0587f00",
       "transport-independent-domain-logic": "y:bc1fe8e71462589fae996a5b7816ef2f834bbc48382caa62f6dc6c9e5e08b76e",
       "truthiness-guards-for-optional-object-spreads": "y:a3c21be5de0bb231533348131b9bab376c880cf930d198cf18902654981cea6c",
+      "unwrap-presence-only-options": "y:42d057011756768ebe0241905b6f63c8c39bb56a6626027e91b53294b0025ada",
       "user-messages-on-cli-domain-errors": "y:0675977923dc23ce8e73a10faeaf327791bcd41e7b194058a5f8fca51fa6ba67",
       "whole-operation-error-translation": "y:aedadf0fe256a6dc77a269345029adb745b250c05d619fa5ae1724f1d97b1e33",
       "workspace-packages-first": "y:e3496ef1bc7324f9dc13f08d1da6a8024e37817abfbbb26de5f81d9a363c3013",

@@ -90,9 +90,9 @@ export const warning = (text: string, endSection?: boolean) =>
   diagnostic(`${styleStderr("yellowBright", "Warning:")} ${text}`, endSection)
 
 export const updateWarning = Effect.gen(function* () {
-  const notice = yield* UpdateNotice.UpdateNotice
-  if (Option.isSome(notice)) {
-    yield* warning(notice.value, true)
+  const notice = yield* UpdateNotice.UpdateNotice.pipe(Effect.map(Option.getOrUndefined))
+  if (notice !== undefined) {
+    yield* warning(notice, true)
   }
 })
 

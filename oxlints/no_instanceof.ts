@@ -35,10 +35,10 @@ export const noInstanceof = defineRule({
       const { right } = node
       const check =
         right.type === "Identifier" && !isDeclared(context.sourceCode.getScope(right), right.name)
-          ? Record.get(builtinChecks, right.name)
-          : Option.none()
-      if (Option.isSome(check) && right.type === "Identifier") {
-        context.report({ node, messageId: "builtin", data: { name: right.name, check: check.value } })
+          ? Option.getOrUndefined(Record.get(builtinChecks, right.name))
+          : undefined
+      if (check !== undefined && right.type === "Identifier") {
+        context.report({ node, messageId: "builtin", data: { name: right.name, check } })
         return
       }
       context.report({ node, messageId: "instanceof" })

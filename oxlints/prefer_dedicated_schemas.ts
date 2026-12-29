@@ -54,22 +54,25 @@ export const preferDedicatedSchemas = defineRule({
       if (base === undefined || base.object.type !== "Identifier") {
         return
       }
-      const found = Array.findFirst(
-        dedicated,
-        (entry) =>
-          entry.base === base.name && entry.called === (receiver.type === "CallExpression") && entry.matches(first)
+      const found = pipe(
+        Array.findFirst(
+          dedicated,
+          (entry) =>
+            entry.base === base.name && entry.called === (receiver.type === "CallExpression") && entry.matches(first)
+        ),
+        Option.getOrUndefined
       )
-      if (Option.isNone(found)) {
+      if (found === undefined) {
         return
       }
       const text = context.sourceCode.getText()
-      const replacement = `${base.object.name}.${found.value.dedicated}${
+      const replacement = `${base.object.name}.${found.dedicated}${
         receiver.type === "CallExpression" ? pipe(text, String.slice(receiver.callee.range[1], receiver.range[1])) : ""
       }`
       context.report({
         node: first,
         messageId: "dedicated",
-        data: { dedicated: found.value.dedicated, base: base.name },
+        data: { dedicated: found.dedicated, base: base.name },
         fix: (fixer) =>
           pipe(
             Array.head(rest),

@@ -217,9 +217,9 @@ const delegate = Effect.fnUntraced(function* ({
 const prompt = Effect.fn("AllowancePrompts.prompt")(function* (balance: Balance.Balance) {
   const { open } = yield* PromptSession
   const { clientId } = yield* McpSchema.McpServerClient
-  const asked = yield* openAmount(clientId)
-  if (Option.isSome(asked) && unchanged(asked.value.context.balance, balance)) {
-    return asked.value.request
+  const asked = yield* openAmount(clientId).pipe(Effect.map(Option.getOrUndefined))
+  if (asked !== undefined && unchanged(asked.context.balance, balance)) {
+    return asked.request
   }
   yield* Ref.set(open, Option.none())
   const { limit, unpriced } = balance
@@ -311,15 +311,11 @@ export const submit = Effect.fn("AllowancePrompts.submit")(function* ({ requestI
   }
   const { open } = yield* PromptSession
   const { clientId } = yield* McpSchema.McpServerClient
-  const asked = yield* Ref.get(open)
-  if (
-    Option.isNone(asked) ||
-    asked.value.context.clientId !== clientId ||
-    asked.value.request.requestId !== requestId
-  ) {
+  const asked = yield* Ref.get(open).pipe(Effect.map(Option.getOrUndefined))
+  if (asked === undefined || asked.context.clientId !== clientId || asked.request.requestId !== requestId) {
     return yield* AllowanceChangedError.make({})
   }
-  const { balance, subject } = asked.value.context
+  const { balance, subject } = asked.context
   yield* Ref.set(open, Option.none())
   const latest = yield* AllowanceStore.status
   if (!unchanged(balance, latest)) {

@@ -33,12 +33,12 @@ const identical = Effect.fnUntraced(function* (source: string, target: string) {
   const left = yield* fs.open(source)
   const right = yield* fs.open(target)
   while (true) {
-    const a = yield* left.readAlloc(64 * 1024)
-    const b = yield* right.readAlloc(64 * 1024)
-    if (Option.isNone(a)) {
-      return Option.isNone(b)
+    const a = yield* left.readAlloc(64 * 1024).pipe(Effect.map(Option.getOrUndefined))
+    const b = yield* right.readAlloc(64 * 1024).pipe(Effect.map(Option.getOrUndefined))
+    if (a === undefined) {
+      return b === undefined
     }
-    if (Option.isNone(b) || !Bytes.Equivalence(a.value, b.value)) {
+    if (b === undefined || !Bytes.Equivalence(a, b)) {
       return false
     }
   }

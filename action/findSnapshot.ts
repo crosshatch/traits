@@ -1,7 +1,7 @@
 import { CredentialsFromEnv } from "@distilled.cloud/github"
 import { listArtifactsForRepo } from "@distilled.cloud/github/actions"
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
-import { Config, Console, Effect, FileSystem, Option, Predicate, Schema as S, Stream } from "effect"
+import { Config, Console, Effect, FileSystem, Predicate, Schema as S, Stream } from "effect"
 import { FetchHttpClient } from "effect/http"
 
 /** Reports the run that uploaded the newest snapshot of decisions. GitHub lists them in no dependable order, so every one is read. Runs of forks are never trusted. */
@@ -13,7 +13,7 @@ Effect.gen(function* () {
   const name = yield* Config.NonEmptyString("SNAPSHOT_NAME")
   const newest = yield* listArtifactsForRepo.items({ owner, repo, name, per_page: 100 }).pipe(
     Stream.runFold(
-      Option.none<{ readonly created: number; readonly run: number }>,
+      (): { readonly created: number; readonly run: number } | undefined => undefined,
       (newest, { created_at, expired, workflow_run }) => {
         if (
           expired ||
@@ -25,18 +25,16 @@ Effect.gen(function* () {
           return newest
         }
         const created = Date.parse(created_at)
-        return Option.isSome(newest) && newest.value.created >= created
-          ? newest
-          : Option.some({ created, run: workflow_run.id })
+        return newest !== undefined && newest.created >= created ? newest : { created, run: workflow_run.id }
       }
     )
   )
-  if (Option.isNone(newest)) {
+  if (newest === undefined) {
     return
   }
   const fs = yield* FileSystem.FileSystem
   const output = yield* Config.NonEmptyString("GITHUB_OUTPUT")
-  yield* fs.writeFileString(output, `run-id=${newest.value.run}\n`, { flag: "a" })
+  yield* fs.writeFileString(output, `run-id=${newest.run}\n`, { flag: "a" })
 }).pipe(
   Effect.provide(CredentialsFromEnv),
   Effect.timeout("1 minute"),

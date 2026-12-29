@@ -36,9 +36,11 @@ export const cachedAt = Effect.fn("UpdateNotice.cachedAt")(function* (directory:
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const file = path.join(directory, "latest.json")
-  const cached = yield* fs.readFileString(file).pipe(Effect.flatMap(S.decodeEffect(entry)), Effect.option)
+  const cached = yield* fs
+    .readFileString(file)
+    .pipe(Effect.flatMap(S.decodeEffect(entry)), Effect.option, Effect.map(Option.getOrUndefined))
   const now = yield* Clock.currentTimeMillis
-  if (Option.isNone(cached) || cached.value.checked > now || now - cached.value.checked >= 86_400_000) {
+  if (cached === undefined || cached.checked > now || now - cached.checked >= 86_400_000) {
     yield* Effect.gen(function* () {
       const version = yield* latest
       const content = yield* S.encodeEffect(entry)({ checked: now, version })
@@ -46,7 +48,7 @@ export const cachedAt = Effect.fn("UpdateNotice.cachedAt")(function* (directory:
       yield* AtomicFile.write(content, file)
     }).pipe(Effect.ignore, Effect.forkScoped)
   }
-  return Option.isSome(cached) ? yield* notice(cached.value.version) : Option.none<string>()
+  return cached === undefined ? Option.none<string>() : yield* notice(cached.version)
 })
 
 export const layerCached = Layer.effect(

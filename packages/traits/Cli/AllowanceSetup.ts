@@ -30,14 +30,14 @@ export const ensure = Effect.fnUntraced(function* (
   if (!(yield* CliUtil.canPrompt)) {
     return yield* Allowance.AllowanceError.make({ reason: Allowance.AllowanceErrorReason.cases.NotSet.make({}) })
   }
-  const answer = yield* prompt(Allowance.label, false)
-  if (Option.isNone(answer)) {
+  const answer = yield* prompt(Allowance.label, false).pipe(Effect.map(Option.getOrUndefined))
+  if (answer === undefined) {
     return
   }
   yield* Allowance.AllowanceStore.configure({
     expected: current,
     unpriced: unpriced ?? current.unpriced,
-    limit: answer.value
+    limit: answer
   }).pipe(Effect.catchTags({ AllowanceChangedError: () => Effect.void }))
   if ((yield* Allowance.AllowanceStore.status).limit === Money.Unlimited) {
     yield* warnUnlimited
@@ -59,11 +59,11 @@ export const raise = Effect.gen(function* () {
   const answer = yield* prompt(
     `The weekly allowance of ${Money.format(current)} is used up. Enter a higher limit or -1 for no limit, or press Enter to keep these results`,
     true
-  )
-  if (Option.isNone(answer) || (answer.value !== Money.Unlimited && answer.value <= current)) {
+  ).pipe(Effect.map(Option.getOrUndefined))
+  if (answer === undefined || (answer !== Money.Unlimited && answer <= current)) {
     return false
   }
-  yield* Allowance.AllowanceStore.set(limit, answer.value).pipe(
+  yield* Allowance.AllowanceStore.set(limit, answer).pipe(
     Effect.catchTags({ AllowanceChangedError: () => Effect.void })
   )
   const latest = yield* Allowance.AllowanceStore.status
