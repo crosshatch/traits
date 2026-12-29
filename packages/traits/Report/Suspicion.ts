@@ -9,7 +9,7 @@ export const FindingId = S.Int.check(S.isGreaterThan(0)).pipe(S.brand("traits/Re
 export const SuspicionMetadata = S.Struct({
   id: FindingId,
   /** Only completed assessments without preludes support dismissal. */
-  dismissible: S.Boolean
+  dismissible: S.Boolean.annotateKey({ description: "Only completed assessments without preludes support dismissal." })
 })
 
 /** One place where a trait's assertion does not hold. */
@@ -18,8 +18,13 @@ export const Suspicion = S.Struct({
   metadata: SuspicionMetadata,
   trait: WorkspacePath,
   /** Omitted when the suspicion applies to the whole file. */
-  location: PositionRange.PositionRange.pipe(S.optionalKey),
+  location: PositionRange.PositionRange.annotateKey({
+    description: "Omitted when the suspicion applies to the whole file."
+  }).pipe(S.optionalKey),
   /** The model's probability that the assertion holds. The closer to the threshold, the less certain the finding. */
-  conformance: Probability,
+  conformance: Probability.annotateKey({
+    description:
+      "The model's probability that the assertion holds. The closer to the threshold, the less certain the finding."
+  }),
   threshold: Threshold.Threshold
 })

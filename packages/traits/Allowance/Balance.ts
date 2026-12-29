@@ -12,7 +12,7 @@ export const Balance = S.Struct({
   limit: Money.UsdLimit.pipe(S.UndefinedOr),
   spend: Spend,
   /** Remaining USD, or -1 when unlimited. */
-  available: Money.UsdLimit,
+  available: Money.UsdLimit.annotateKey({ description: "Remaining USD, or -1 when unlimited." }),
   warning: S.String.pipe(S.UndefinedOr)
 })
 

@@ -19,7 +19,7 @@ export const directory = WorkspacePath.check(
 
 export const digests = S.Struct({
   /** Digest stored in the journal. */
-  expected: Digest.Digest,
+  expected: Digest.Digest.annotateKey({ description: "Digest stored in the journal." }),
   /** Digest computed from the stored content. */
-  actual: Digest.Digest
+  actual: Digest.Digest.annotateKey({ description: "Digest computed from the stored content." })
 })

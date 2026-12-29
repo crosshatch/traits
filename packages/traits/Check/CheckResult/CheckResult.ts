@@ -25,7 +25,7 @@ export type CheckResult = typeof CheckResult.Type
 export const CheckResult = S.Struct({
   context: CheckContext,
   /** Keyed by workspace-relative input path. */
-  files: S.Record(WorkspacePath, FileResult),
+  files: S.Record(WorkspacePath, FileResult).annotateKey({ description: "Keyed by workspace-relative input path." }),
   incompleteComparisons: IncompleteComparisons.pipe(S.optionalKey),
   contradictions: S.NonEmptyArray(Tension).pipe(S.optionalKey)
 }).check(
