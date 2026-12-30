@@ -181,9 +181,8 @@ layer(NodeServices.layer)("Database", (it) => {
         assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] }
       }
       yield* TestDatabase.seed([row]).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
-      const migrations = yield* Database.Migrations
       const later = yield* Database.compileMigrations([
-        ...migrations,
+        ...Database.migrations,
         // Rebuilds a table that others refer to, as SQLite needs for most changes to a column.
         {
           name: "2_rebuild",
@@ -196,10 +195,7 @@ layer(NodeServices.layer)("Database", (it) => {
         },
         { name: "3_index", statements: ["CREATE INDEX models_by_note ON models (note)"] }
       ])
-      const opened = TestDatabase.assessments.pipe(
-        Effect.provide(TestDatabase.layerFromDirectory(directory)),
-        Effect.provideService(Database.Migrations, later)
-      )
+      const opened = TestDatabase.assessments.pipe(Effect.provide(TestDatabase.layerFromDirectory(directory, later)))
       const migrated = yield* opened
       assert.deepEqual(migrated, [row])
       const reopened = yield* opened
@@ -214,6 +210,8 @@ layer(NodeServices.layer)("Database", (it) => {
 
   it.effect("updates foreign keys and views on rename even when the connection starts in legacy mode", () =>
     Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const directory = yield* fs.makeTempDirectoryScoped()
       const migrations = yield* Database.compileMigrations([
         {
           name: "1_create",
@@ -235,10 +233,7 @@ layer(NodeServices.layer)("Database", (it) => {
           const ids = yield* db.$client`SELECT id FROM parent_ids`
           assert.isEmpty(ids)
         })
-      ).pipe(
-        Effect.provide(TestDatabase.layerFromTemporaryDirectory),
-        Effect.provideService(Database.Migrations, migrations)
-      )
+      ).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory, migrations)))
     })
   )
 
@@ -256,17 +251,15 @@ layer(NodeServices.layer)("Database", (it) => {
         ])
       ).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
       const before = yield* fs.readFile(file)
-      const migrations = yield* Database.Migrations
       const later = yield* Database.compileMigrations([
-        ...migrations,
+        ...Database.migrations,
         {
           name: "2_unique",
           statements: ["ALTER TABLE models ADD COLUMN note text", "CREATE UNIQUE INDEX one ON models (provider)"]
         }
       ])
-      const error = yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(
+      const error = yield* Layer.build(TestDatabase.layerFromDirectory(directory, later)).pipe(
         Effect.scoped,
-        Effect.provideService(Database.Migrations, later),
         Effect.flip
       )
       assert.strictEqual(error.reason._tag, "Migration")
@@ -280,14 +273,12 @@ layer(NodeServices.layer)("Database", (it) => {
       const fs = yield* FileSystem.FileSystem
       const directory = yield* fs.makeTempDirectoryScoped()
       yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(Effect.scoped)
-      const migrations = yield* Database.Migrations
       const later = yield* Database.compileMigrations([
-        ...migrations,
+        ...Database.migrations,
         { name: "2_seed", statements: ["INSERT INTO settings (id, disabled) VALUES (1, 1)"] }
       ])
       const open = Database.Database.use((db) => db.select().from(T.settings)).pipe(
-        Effect.provide(TestDatabase.layerFromDirectory(directory)),
-        Effect.provideService(Database.Migrations, later)
+        Effect.provide(TestDatabase.layerFromDirectory(directory, later))
       )
       const migrated = yield* open
       const reopened = yield* open
@@ -314,15 +305,13 @@ layer(NodeServices.layer)("Database", (it) => {
       ]).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
       const file = path.join(directory, Database.filename)
       const before = yield* fs.readFile(file)
-      const migrations = yield* Database.Migrations
       const later = yield* Database.compileMigrations([
-        ...migrations,
+        ...Database.migrations,
         { name: "2_alter", statements: ["ALTER TABLE models ADD COLUMN note text"] },
         { name: "3_orphan", statements: ["DELETE FROM models"] }
       ])
-      const error = yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(
+      const error = yield* Layer.build(TestDatabase.layerFromDirectory(directory, later)).pipe(
         Effect.scoped,
-        Effect.provideService(Database.Migrations, later),
         Effect.flip
       )
       assert.strictEqual(error.reason._tag, "Migration")
@@ -339,9 +328,8 @@ layer(NodeServices.layer)("Database", (it) => {
       const path = yield* Path.Path
       const directory = yield* path.fromFileUrl(new URL("../Database/migrations", import.meta.url))
       const names = yield* fs.readDirectory(directory).pipe(Effect.map(Array.sort(Order.String)))
-      const migrations = yield* Database.Migrations
       assert.deepEqual(
-        Array.map(migrations, (migration) => migration.name),
+        Array.map(Database.migrations, (migration) => migration.name),
         names,
         "Run `pnpm tasks codegen`"
       )

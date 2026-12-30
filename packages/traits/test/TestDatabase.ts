@@ -7,7 +7,7 @@ import * as S from "effect/Schema"
 
 import { SegmentAssessment } from "../Assessment/index.ts"
 import { Claim, ComparisonStore } from "../Comparison/index.ts"
-import { Database } from "../Database/index.ts"
+import { Database, type Migration } from "../Database/index.ts"
 import { LocalDatabase } from "../Local/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
 import { ModelReferenceFromString } from "../Provider/index.ts"
@@ -32,7 +32,8 @@ export const seedDistinctComparisons = Effect.gen(function* () {
   )
 })
 
-export const layerFromDirectory = (directory: string) => LocalDatabase.layerFromDirectory(directory)
+export const layerFromDirectory = (directory: string, migrations?: ReadonlyArray<Migration>) =>
+  LocalDatabase.layerFromDirectory(directory, migrations)
 
 export const layerLockFromDirectory = (directory: string) =>
   ProjectLock.layer.pipe(Layer.provideMerge(layerFromDirectory(directory)))
