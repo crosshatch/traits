@@ -1,6 +1,5 @@
 import { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import * as Array from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as CliError from "effect/cli/CliError"
 import * as Match from "effect/Match"
 import * as PlatformError from "effect/PlatformError"
@@ -23,7 +22,7 @@ export const DatabaseErrorReason = S.TaggedUnion({
     actual: S.Array(S.String)
   },
   LiveSnapshot: {},
-  MissingModelRow: { cause: S.instanceOf(Cause.NoSuchElementError) },
+  MissingModelRow: {},
   NotRegularFile: { path: S.String },
   FileSystem: { cause: S.Union([S.instanceOf(PlatformError.PlatformError), S.instanceOf(PlatformError.BadArgument)]) },
   Migration: { name: S.String, cause: S.Unknown },

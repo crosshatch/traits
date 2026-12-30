@@ -14,11 +14,10 @@ export const saveModel = Effect.fnUntraced(function* (model: ModelReference) {
     .onConflictDoUpdate({ target: [T.models.provider, T.models.model], set: model })
     .returning({ id: T.models.id })
     .pipe(
-      Effect.map(([row]) => row),
-      Effect.flatMap(Effect.fromNullishOr),
-      Effect.catchTags({
-        NoSuchElementError: (cause) =>
-          DatabaseError.make({ reason: DatabaseErrorReason.cases.MissingModelRow.make({ cause }) })
-      })
+      Effect.flatMap(([row]) =>
+        row === undefined
+          ? DatabaseError.make({ reason: DatabaseErrorReason.cases.MissingModelRow.make({}) })
+          : Effect.succeed(row)
+      )
     )
 })
