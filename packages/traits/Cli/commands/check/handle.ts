@@ -8,7 +8,7 @@ import * as S from "effect/Schema"
 
 import * as Acquisition from "../../../Acquisition/index.ts"
 import * as Check from "../../../Check/index.ts"
-import { ProjectStore, EnvFile, withSnapshot } from "../../../Local/index.ts"
+import { ProjectStore, EnvFile, prepareSnapshot } from "../../../Local/index.ts"
 import * as Preflight from "../../../Preflight/index.ts"
 import * as Report from "../../../Report/index.ts"
 import { GlobPatterns } from "../../../schema/index.ts"
@@ -91,43 +91,54 @@ const run = Effect.fnUntraced(
     const { suspicions } = Report.counts(report)
     yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsSuspicionsBefore, suspicions)
     if (report === undefined) {
-      return yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsSuspicionsAfter, 0)
+      yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsSuspicionsAfter, 0)
+      return
     }
 
     yield* printReport(report)
     yield* printSummary(report, (yield* Verbose) ? "suspicions" : "all")
     const remaining = args.review ? (yield* After.run({ before, report })).report : report
     yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsSuspicionsAfter, Report.counts(remaining).suspicions)
-    if (remaining === undefined) {
-      return
-    }
-    if (remaining.incompleteComparisons !== undefined) {
-      return yield* IncompleteCheckError.make({
-        reason: IncompleteCheckErrorReason.cases.IncompleteComparisons.make({
-          count: remaining.incompleteComparisons.unanswered
-        })
-      })
-    }
-    if (Report.hasIncomplete(remaining)) {
-      return yield* IncompleteCheckError.make({
-        reason: IncompleteCheckErrorReason.cases.IncompleteChecks.make({ count: remaining.incomplete.length })
-      })
-    }
-    if (Report.hasSuspicions(remaining)) {
-      return yield* SuspicionsFoundError.make({})
-    }
-    if (remaining.contradictions !== undefined) {
-      return yield* ContradictionsFoundError.make({})
-    }
+    return remaining
   },
   Effect.onExit(() => printSpend)
 )
 
+const exitForReport = Effect.fnUntraced(function* (remaining: Report.Report | undefined) {
+  if (remaining === undefined) {
+    return
+  }
+  if (remaining.incompleteComparisons !== undefined) {
+    return yield* IncompleteCheckError.make({
+      reason: IncompleteCheckErrorReason.cases.IncompleteComparisons.make({
+        count: remaining.incompleteComparisons.unanswered
+      })
+    })
+  }
+  if (Report.hasIncomplete(remaining)) {
+    return yield* IncompleteCheckError.make({
+      reason: IncompleteCheckErrorReason.cases.IncompleteChecks.make({ count: remaining.incomplete.length })
+    })
+  }
+  if (Report.hasSuspicions(remaining)) {
+    return yield* SuspicionsFoundError.make({})
+  }
+  if (remaining.contradictions !== undefined) {
+    return yield* ContradictionsFoundError.make({})
+  }
+})
+
 export default Effect.fn("Cli.Check")(function* (args: Args) {
   yield* Effect.annotateCurrentSpan(TelemetryConstants.TraitsReview, args.review)
-  return yield* Display.setupWarnings.pipe(
-    Effect.andThen(reviewed(args.frozen)),
-    Effect.andThen(args.snapshot === undefined ? run(args) : withSnapshot(run(args), args.snapshot)),
+  return yield* Effect.gen(function* () {
+    yield* Display.setupWarnings
+    yield* reviewed(args.frozen)
+    const saveSnapshot = args.snapshot === undefined ? () => Effect.void : yield* prepareSnapshot(args.snapshot)
+    // A failed review can still leave reusable decisions.
+    const report = yield* run(args).pipe(Effect.onExit(saveSnapshot))
+    yield* exitForReport(report)
+  }).pipe(
+    Effect.scoped,
     Effect.provideServiceEffect(
       Check.CheckSelection,
       Effect.all({ files: selection(args.paths), traits: selection(args.trait) }, { concurrency: "unbounded" })

@@ -24,6 +24,11 @@ pnpm install
 5. If the change affects the published `traits` package, run `pnpm changeset`
    and commit the file it writes.
 
+`pnpm test` runs `*.test.ts` files from source without a build. After
+`pnpm build`, use `pnpm test:package` to run `*.package.ts` files. The CLI test
+installs the tarball in a temporary project with strict peer dependencies and
+may need registry access. `pnpm check` runs both suites.
+
 ## Pull requests
 
 - Title the pull request with a sentence in the imperative, such as "Leave

@@ -2,7 +2,7 @@ import * as Command from "effect/cli/Command"
 import * as Effect from "effect/Effect"
 
 import * as Check from "../../Check/index.ts"
-import { ProjectStore, withSnapshot } from "../../Local/index.ts"
+import { ProjectStore, prepareSnapshot } from "../../Local/index.ts"
 import * as Format from "../../util/Format.ts"
 import * as Display from "../Display.ts"
 import { snapshot } from "../Flags.ts"
@@ -14,9 +14,11 @@ export const baseline = Command.make("baseline", { snapshot }).pipe(
   ),
   Command.withHandler(
     Effect.fn("Cli.Baseline")(function* (args) {
-      const added = yield* args.snapshot === undefined ? Check.baseline : withSnapshot(Check.baseline, args.snapshot)
+      const saveSnapshot = args.snapshot === undefined ? () => Effect.void : yield* prepareSnapshot(args.snapshot)
+      const added = yield* Check.baseline
+      yield* saveSnapshot()
       yield* Display.log(`Added ${Format.pluralize(added, "check")} of a file against a trait to the baseline.`)
-    })
+    }, Effect.scoped)
   ),
   Command.provide(ProjectStore.layerConfigured)
 )

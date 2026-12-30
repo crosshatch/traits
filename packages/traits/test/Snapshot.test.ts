@@ -1,38 +1,37 @@
-import { fileURLToPath } from "node:url"
-
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { assert, layer } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import { pipe } from "effect/Function"
 import * as Path from "effect/Path"
-import * as ChildProcess from "effect/process/ChildProcess"
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
-import * as Stream from "effect/Stream"
+import * as S from "effect/Schema"
 import * as String from "effect/String"
-import * as TestClock from "effect/testing/TestClock"
 
 import * as Database from "../Database/index.ts"
+import * as Settings from "../Settings.ts"
 import { T } from "../Tables/index.ts"
+import { TraitsConfig } from "../TraitsConfig/index.ts"
+import * as JsonString from "../util/JsonString.ts"
+import * as TempRemote from "./TempRemote.ts"
 import * as TempRepo from "./TempRepo.ts"
+import * as TestCli from "./TestCli.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 import * as OfflineProvider from "./workers/OfflineProvider.ts"
 
-const config = `{"models":{"decision":"openai/example"},"include":["*.ts"]}`
+const files = {
+  ...TestCli.example,
+  "a.ts": "bad\n"
+}
 
 const setup = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const runner = yield* fs.makeTempDirectoryScoped().pipe(Effect.flatMap(fs.realPath))
   const snapshot = path.join(runner, "snapshot")
-  const repo = yield* TempRepo.make({
-    "traits.json": config,
-    "traits/example.md": "---\nname: example\npurpose: Example\nassertion: Avoid bad.\n---\n",
-    "a.ts": "bad\n"
-  })
-  /** Runs the CLI as a CI run does, with a database of its own that starts from the last snapshot, and gives how it exited, how many model requests it made and whether it saved a snapshot. */
-  const run = Effect.fnUntraced(function* (args: ReadonlyArray<string>) {
+  const { root: repo, run: cli } = yield* TestCli.make(files)
+  /** Restore the last snapshot into a fresh database, as CI does. */
+  const run = Effect.fnUntraced(function* (args: ReadonlyArray<string>, code: 0 | 1 = 0) {
     const before = yield* fs.readDirectory(repo)
     const database = yield* fs.makeTempDirectoryScoped({ directory: runner })
     const restored = path.join(runner, Database.filename)
@@ -42,39 +41,18 @@ const setup = Effect.gen(function* () {
     if (yield* fs.exists(restored)) {
       yield* fs.copyFile(restored, path.join(database, Database.filename))
     }
-    const handle = yield* spawner.spawn(
-      ChildProcess.make(
-        process.execPath,
-        [fileURLToPath(new URL("../Cli/main.ts", import.meta.url)), ...args, "--snapshot", snapshot],
-        {
-          cwd: repo,
-          extendEnv: true,
-          env: {
-            TRAITS_DATABASE_DIR: database,
-            NODE_OPTIONS: `--import=${import.meta.resolve("./workers/OfflineProviderPreload.ts")}`,
-            CI: "true",
-            DO_NOT_TRACK: "1",
-            OPENAI_API_KEY: "test"
-          }
-        }
-      )
-    )
-    const [exitCode, output] = yield* Effect.all(
-      [handle.exitCode, handle.all.pipe(Stream.decodeText, Stream.mkString)],
-      { concurrency: "unbounded" }
-    )
+    const output = yield* cli([...args, "--snapshot", snapshot], { code, variables: { TRAITS_DATABASE_DIR: database } })
     const left = yield* fs.readDirectory(repo)
     assert.sameMembers(left, before)
     const saved = yield* fs
       .readDirectory(snapshot)
       .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed([])))
     return {
-      exitCode,
       requests: Array.filter(String.split(output, "\n"), String.includes(OfflineProvider.marker)).length,
       saved
     }
-  }, Effect.scoped)
-  return { fs, path, repo, runner, snapshot, run }
+  })
+  return { repo, runner, snapshot, run }
 })
 
 const check = ["check"]
@@ -85,8 +63,8 @@ layer(NodeServices.layer)("--snapshot", (it) => {
     () =>
       Effect.gen(function* () {
         const { repo, runner, snapshot, run } = yield* setup
-        const first = yield* run(check)
-        assert.deepEqual<unknown>(first, { exitCode: 1, requests: 1, saved: [Database.filename] })
+        const first = yield* run(check, 1)
+        assert.deepEqual(first, { requests: 1, saved: [Database.filename] })
         const counts = yield* Effect.gen(function* () {
           const db = yield* Database.Database
           return yield* Effect.all(
@@ -96,22 +74,45 @@ layer(NodeServices.layer)("--snapshot", (it) => {
         }).pipe(Effect.provide(TestDatabase.layerFromDirectory(snapshot)))
         assert.deepEqual(counts, [1, 1, 0, 0])
 
-        const unchanged = yield* run(check)
-        assert.deepEqual<unknown>(unchanged, { exitCode: 1, requests: 0, saved: [] })
+        const unchanged = yield* run(check, 1)
+        assert.deepEqual(unchanged, { requests: 0, saved: [] })
 
         yield* Database.Database.use((db) =>
           db.insert(T.locks).values({ key: "other", holder: "test", pid: process.pid })
         ).pipe(Effect.provide(TestDatabase.layerFromDirectory(runner)))
         yield* TempRepo.write({ root: repo, file: "a.ts", content: "changed\n" })
-        const changed = yield* run(check)
-        assert.deepEqual<unknown>(changed, { exitCode: 1, requests: 1, saved: [Database.filename] })
+        const changed = yield* run(check, 1)
+        assert.deepEqual(changed, { requests: 1, saved: [Database.filename] })
         const state = yield* Effect.gen(function* () {
           const db = yield* Database.Database
           return yield* Effect.all([db.$count(T.assessments), db.$count(T.locks)], { concurrency: 1 })
         }).pipe(Effect.provide(TestDatabase.layerFromDirectory(snapshot)))
         assert.deepEqual(state, [2, 0])
-      }).pipe(TestClock.withLive),
+      }),
     120_000
+  )
+
+  it.effect("keeps decisions made before the review agent failed", () =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path
+      const { env, run } = yield* TestCli.make({
+        ...files,
+        "traits.json": yield* pipe(
+          {
+            models: { decision: "openai/test" },
+            include: ["**/*.ts"],
+            agent: { command: process.execPath, args: ["-e", "process.exit(7)"] }
+          },
+          JsonString.encode(S.toEncoded(TraitsConfig))
+        )
+      })
+      const snapshot = path.join(env.HOME, "snapshot")
+      const failed = yield* run(["check", "--review", "--snapshot", snapshot], { code: 2 })
+      assert.include(failed, "Agent exited with code 7")
+      assert.include(failed, OfflineProvider.marker)
+      const retry = yield* run(check, { code: 1, variables: { TRAITS_DATABASE_DIR: snapshot } })
+      assert.notInclude(retry, OfflineProvider.marker)
+    })
   )
 
   it.effect(
@@ -120,12 +121,64 @@ layer(NodeServices.layer)("--snapshot", (it) => {
       Effect.gen(function* () {
         const { run } = yield* setup
         const baseline = yield* run(["baseline"])
-        assert.deepEqual<unknown>(baseline, { exitCode: 0, requests: 0, saved: [Database.filename] })
+        assert.deepEqual(baseline, { requests: 0, saved: [Database.filename] })
         const again = yield* run(["baseline"])
-        assert.deepEqual<unknown>(again, { exitCode: 0, requests: 0, saved: [] })
+        assert.deepEqual(again, { requests: 0, saved: [] })
         const checked = yield* run(check)
-        assert.deepEqual<unknown>(checked, { exitCode: 0, requests: 0, saved: [] })
-      }).pipe(TestClock.withLive),
+        assert.deepEqual(checked, { requests: 0, saved: [] })
+      }),
     120_000
+  )
+
+  it.effect(
+    "keeps the live database intact through aliases and linked worktrees",
+    () =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path
+        const fs = yield* FileSystem.FileSystem
+        const { root, env, run } = yield* TestCli.make(files)
+        const database = TestDatabase.layerFromDirectory(root)
+        yield* run(["baseline"])
+        yield* Settings.update({ disabled: true }).pipe(Effect.provide(database))
+        yield* TempRepo.write({ root, file: "a.ts", content: "changed" })
+        const alias = path.join(env.HOME, "alias")
+        yield* fs.symlink(root, alias)
+        for (const target of [".", alias]) {
+          const error = yield* run(["baseline", "--snapshot", target], {
+            code: 3,
+            variables: { TRAITS_DATABASE_DIR: root }
+          })
+          assert.include(error, "live database directory")
+        }
+        const before = yield* Settings.read.pipe(Effect.provide(database))
+        assert.isTrue(before.disabled)
+        yield* TempRemote.git(root, ["add", "."])
+        yield* TempRemote.git(root, ["commit", "-qm", "Seed"])
+        const cwd = path.join(env.HOME, "worktree")
+        yield* TempRemote.git(root, ["worktree", "add", "-q", "--detach", cwd])
+        yield* run(["baseline"])
+        const cached = yield* run(check, { cwd })
+        assert.notInclude(cached, OfflineProvider.marker)
+        const error = yield* run(["baseline", "--snapshot", root], { cwd, code: 3 })
+        assert.include(error, "live database directory")
+        const after = yield* Settings.read.pipe(Effect.provide(database))
+        assert.isTrue(after.disabled)
+      }),
+    120_000
+  )
+
+  it.effect("neither saves assessments nor publishes a snapshot for a partial baseline", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const { root, env, run } = yield* TestCli.make(files)
+      yield* fs.symlink("missing", path.join(root, "z.ts"))
+      const target = path.join(env.HOME, "snapshot")
+      yield* run(["baseline", "--snapshot", target], { code: 2 })
+      const rows = yield* TestDatabase.assessments.pipe(Effect.provide(TestDatabase.layerFromDirectory(root)))
+      assert.isEmpty(rows)
+      const published = yield* fs.exists(path.join(target, Database.filename))
+      assert.isFalse(published)
+    })
   )
 })

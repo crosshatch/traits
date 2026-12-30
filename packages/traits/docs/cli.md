@@ -48,7 +48,8 @@ read and fill the same saved decisions as full ones.
 
 `--snapshot` is how the [GitHub Action](github-action.md) carries decisions from
 one run to the next: it uploads the file a run leaves there. Decisions are saved
-even when the check reports suspicions or finishes incomplete.
+even when the check reports suspicions or finishes incomplete. Choose a
+directory separate from the live database.
 
 `--dotenv` looks for the file from the current directory, then the workspace
 root, then the root of the repository's main worktree. Without it, Traits reads
