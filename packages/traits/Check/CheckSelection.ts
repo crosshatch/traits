@@ -1,5 +1,9 @@
-import { Array, Context, Function, Runtime, Schema as S } from "effect"
-import { CliError } from "effect/cli"
+import * as Array from "effect/Array"
+import * as CliError from "effect/cli/CliError"
+import * as Context from "effect/Context"
+import * as Function from "effect/Function"
+import * as Runtime from "effect/Runtime"
+import * as S from "effect/Schema"
 
 import { GlobPatterns } from "../schema/index.ts"
 

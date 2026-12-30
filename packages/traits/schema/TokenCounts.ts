@@ -1,5 +1,7 @@
-import { Effect, pipe, Schema as S } from "effect"
-import type { DecisionModel } from "effect/ai"
+import { pipe } from "effect"
+import type * as DecisionModel from "effect/ai/DecisionModel"
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
 
 import { TokenCount } from "./TokenCount.ts"
 

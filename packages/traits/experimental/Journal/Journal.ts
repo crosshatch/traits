@@ -1,5 +1,11 @@
 import { eq } from "drizzle-orm"
-import { Array, DateTime, Effect, FileSystem, HashMap, Path, pipe } from "effect"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as HashMap from "effect/HashMap"
+import * as Path from "effect/Path"
 
 import * as Database from "../../Database/index.ts"
 import { type AppliedEvolution, RecordedEvolution } from "../../Evolution/Evolution.ts"

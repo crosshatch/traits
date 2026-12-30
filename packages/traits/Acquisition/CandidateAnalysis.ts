@@ -1,4 +1,6 @@
-import { Array, pipe, Schema as S } from "effect"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as S from "effect/Schema"
 
 import { WorkspacePath } from "../schema/index.ts"
 import { hasRelation, Tension } from "../Tension/Tension.ts"

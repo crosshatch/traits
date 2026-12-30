@@ -1,5 +1,6 @@
-import { Effect, MutableRef } from "effect"
-import { Command } from "effect/cli"
+import * as Command from "effect/cli/Command"
+import * as Effect from "effect/Effect"
+import * as MutableRef from "effect/MutableRef"
 
 import * as Telemetry from "../../../Telemetry/index.ts"
 import * as Display from "../../Display.ts"

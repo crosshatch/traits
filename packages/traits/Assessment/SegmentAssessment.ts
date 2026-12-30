@@ -1,4 +1,4 @@
-import { Schema as S } from "effect"
+import * as S from "effect/Schema"
 
 import { Threshold, PositionRange, Probability, Reason } from "../schema/index.ts"
 import { ConformanceProbabilities } from "./ConformanceProbabilities.ts"

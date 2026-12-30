@@ -1,4 +1,4 @@
-import type { Html } from "effect/ui/html"
+import type * as Html from "effect/ui/html/Html"
 
 /** A drawn magnifier, sized by its caller, in the current text colour. */
 export const SearchIcon = <M>(h: Html.H<M>, size: string) =>

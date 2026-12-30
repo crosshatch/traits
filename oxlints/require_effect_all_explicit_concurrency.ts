@@ -1,4 +1,4 @@
-import { Match } from "effect"
+import * as Match from "effect/Match"
 import { defineRule } from "vite-plus/lint/plugins"
 
 export const requireEffectAllExplicitConcurrency = defineRule({

@@ -1,4 +1,4 @@
-import { Schema as S } from "effect"
+import * as S from "effect/Schema"
 
 /** The name of a built-in agent preset. */
 export type AgentPresetName = typeof AgentPresetName.Type

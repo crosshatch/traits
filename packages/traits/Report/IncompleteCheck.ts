@@ -1,4 +1,4 @@
-import { Schema as S } from "effect"
+import * as S from "effect/Schema"
 
 import { IncompleteAssessmentReason } from "../Assessment/index.ts"
 import { WorkspacePath } from "../schema/index.ts"

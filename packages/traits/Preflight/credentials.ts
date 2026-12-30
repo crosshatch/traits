@@ -1,4 +1,5 @@
-import { type Context, Layer } from "effect"
+import type * as Context from "effect/Context"
+import * as Layer from "effect/Layer"
 
 import type { Credentials, ModelProvider, ModelRole } from "../Provider/index.ts"
 import { PreflightError } from "./PreflightError.ts"

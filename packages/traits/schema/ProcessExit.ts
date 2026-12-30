@@ -1,4 +1,4 @@
-import { Schema as S } from "effect"
+import * as S from "effect/Schema"
 
 /** How a process ended: the command that ran, its exit status and the tail of its stderr. */
 export type ProcessExit = typeof ProcessExit.Type

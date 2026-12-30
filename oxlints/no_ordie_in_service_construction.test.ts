@@ -1,4 +1,4 @@
-import { String } from "effect"
+import * as String from "effect/String"
 import { RuleTester } from "vite-plus/lint/plugins-dev"
 import { describe, it } from "vite-plus/test"
 

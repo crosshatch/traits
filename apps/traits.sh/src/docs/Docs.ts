@@ -1,5 +1,11 @@
-import { Array, Option, Order, pipe, Record, Schema as S, String } from "effect"
-import { Markdown } from "effect/ui/html"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as Order from "effect/Order"
+import * as Record from "effect/Record"
+import * as S from "effect/Schema"
+import * as String from "effect/String"
+import * as Markdown from "effect/ui/html/Markdown"
 
 import * as Vocabulary from "./Vocabulary.ts"
 

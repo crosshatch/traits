@@ -1,4 +1,5 @@
-import { pipe, String } from "effect"
+import { pipe } from "effect"
+import * as String from "effect/String"
 import { defineRule } from "vite-plus/lint/plugins"
 
 /** Require a doc comment on each exported type alias inferred from a schema, so the modeled value is described on hover. */

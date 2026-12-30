@@ -1,4 +1,9 @@
-import { Array, Function, Glob, pipe, Schema as S, String } from "effect"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Function from "effect/Function"
+import * as Glob from "effect/Glob"
+import * as S from "effect/Schema"
+import * as String from "effect/String"
 
 import { isNonBlankPattern } from "./checks.ts"
 

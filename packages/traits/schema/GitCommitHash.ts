@@ -1,4 +1,4 @@
-import { Schema as S } from "effect"
+import * as S from "effect/Schema"
 
 /** A full lowercase SHA-1 or SHA-256 Git commit hash. */
 export type GitCommitHash = typeof GitCommitHash.Type

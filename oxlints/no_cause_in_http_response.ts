@@ -1,4 +1,6 @@
-import { Array, Match, Option } from "effect"
+import * as Array from "effect/Array"
+import * as Match from "effect/Match"
+import * as Option from "effect/Option"
 import { defineRule, type ESTree } from "vite-plus/lint/plugins"
 
 import { collectEffectModuleNames, type EffectModuleNames, moduleCallName } from "./shared/effect_modules.ts"

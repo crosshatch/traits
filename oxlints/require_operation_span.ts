@@ -1,4 +1,5 @@
-import { Array, Predicate } from "effect"
+import * as Array from "effect/Array"
+import * as Predicate from "effect/Predicate"
 import { defineRule, type ESTree, type SourceCode } from "vite-plus/lint/plugins"
 
 import {

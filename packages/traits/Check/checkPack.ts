@@ -1,4 +1,6 @@
-import { Array, Effect, Stream } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Stream from "effect/Stream"
 
 import * as SegmentResult from "./CheckResult/SegmentResult.ts"
 import * as Conformance from "./Conformance/decideConformance.ts"

@@ -1,4 +1,6 @@
-import { Array, Effect, String } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as String from "effect/String"
 
 import { Agent } from "../../../Agent/index.ts"
 import * as Check from "../../../Check/index.ts"

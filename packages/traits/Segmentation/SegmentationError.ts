@@ -1,5 +1,6 @@
-import { Schema as S, Cause } from "effect"
-import { CliError } from "effect/cli"
+import * as Cause from "effect/Cause"
+import * as CliError from "effect/cli/CliError"
+import * as S from "effect/Schema"
 
 export class SegmentationError extends S.TaggedError<SegmentationError, { readonly brand: unique symbol }>()(
   "SegmentationError",

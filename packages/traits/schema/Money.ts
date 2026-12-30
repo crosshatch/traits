@@ -1,4 +1,7 @@
-import { Effect, Schema as S, SchemaParser, SchemaTransformation } from "effect"
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+import * as SchemaParser from "effect/SchemaParser"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 const scale = 1_000_000_000
 export const roundNanodollars = (amount: number) => Math.round(amount * scale)

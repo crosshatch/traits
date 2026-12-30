@@ -1,5 +1,6 @@
-import { Effect, Layer } from "effect"
-import { TerminalCapabilities } from "effect/cli"
+import * as TerminalCapabilities from "effect/cli/TerminalCapabilities"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 
 import * as TraitsEnv from "../TraitsEnv.ts"
 

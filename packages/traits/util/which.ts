@@ -1,4 +1,10 @@
-import { Array, Config, ConfigProvider, Effect, FileSystem, Path, String } from "effect"
+import * as Array from "effect/Array"
+import * as Config from "effect/Config"
+import * as ConfigProvider from "effect/ConfigProvider"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Path from "effect/Path"
+import * as String from "effect/String"
 
 /** The executable file that spawning the command from the directory would run, found on the process PATH unless the command names a directory. */
 export const which = Effect.fn("which")(function* (command: string, cwd: string) {

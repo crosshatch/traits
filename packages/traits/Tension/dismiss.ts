@@ -1,4 +1,6 @@
-import { Array, Effect, Schema as S } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
 
 import { Claim, ComparisonStore } from "../Comparison/index.ts"
 import { Reason, WorkspacePath } from "../schema/index.ts"

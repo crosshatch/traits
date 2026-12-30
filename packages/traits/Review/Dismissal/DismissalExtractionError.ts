@@ -1,5 +1,7 @@
-import { Match, Runtime, Schema as S } from "effect"
-import { CliError } from "effect/cli"
+import * as CliError from "effect/cli/CliError"
+import * as Match from "effect/Match"
+import * as Runtime from "effect/Runtime"
+import * as S from "effect/Schema"
 
 /** Why dismissals could not be extracted from an agent's reply. */
 export type ExtractionErrorReason = typeof ExtractionErrorReason.Type

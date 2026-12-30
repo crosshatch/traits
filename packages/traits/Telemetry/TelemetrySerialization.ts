@@ -1,5 +1,9 @@
-import { Array, Effect, Layer, pipe } from "effect"
-import { OtlpSerialization, type OtlpTracer } from "effect/observability"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as OtlpSerialization from "effect/observability/OtlpSerialization"
+import type * as OtlpTracer from "effect/observability/OtlpTracer"
 
 import * as TelemetryConstants from "./TelemetryConstants.ts"
 

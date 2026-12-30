@@ -1,5 +1,10 @@
-import { Array, Effect, Layer, pipe, Runtime, Schema as S } from "effect"
-import { CliError } from "effect/cli"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as CliError from "effect/cli/CliError"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Runtime from "effect/Runtime"
+import * as S from "effect/Schema"
 
 import * as Acquisition from "../../../Acquisition/index.ts"
 import * as Check from "../../../Check/index.ts"

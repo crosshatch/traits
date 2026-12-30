@@ -1,4 +1,6 @@
-import { Context, Layer, MutableRef } from "effect"
+import * as Context from "effect/Context"
+import * as Layer from "effect/Layer"
+import * as MutableRef from "effect/MutableRef"
 
 import { FindingId } from "./Suspicion.ts"
 

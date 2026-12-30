@@ -1,4 +1,7 @@
-import { Array, Effect, pipe, Schema as S } from "effect"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
 
 import { SegmentScores, UncertaintyReason } from "../Assessment/index.ts"
 import { PositionRange, Reason, Threshold, WorkspacePath } from "../schema/index.ts"

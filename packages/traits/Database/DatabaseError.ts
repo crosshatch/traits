@@ -1,7 +1,12 @@
 import { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
-import { Array, Match, PlatformError, Runtime, Schema as S, type SchemaIssue } from "effect"
-import { CliError } from "effect/cli"
-import { SqlError } from "effect/sql/SqlError"
+import * as Array from "effect/Array"
+import * as CliError from "effect/cli/CliError"
+import * as Match from "effect/Match"
+import * as PlatformError from "effect/PlatformError"
+import * as Runtime from "effect/Runtime"
+import * as S from "effect/Schema"
+import type * as SchemaIssue from "effect/SchemaIssue"
+import * as SqlError from "effect/sql/SqlError"
 
 import * as CauseUtil from "../util/CauseUtil.ts"
 
@@ -21,7 +26,7 @@ export const DatabaseErrorReason = S.TaggedUnion({
   FileSystem: { cause: S.Union([S.instanceOf(PlatformError.PlatformError), S.instanceOf(PlatformError.BadArgument)]) },
   SchemaInitialization: { cause: S.Unknown },
   InvalidData: { cause: S.instanceOf(S.SchemaError) },
-  Query: { cause: S.Union([SqlError, EffectDrizzleQueryError]) }
+  Query: { cause: S.Union([SqlError.SqlError, EffectDrizzleQueryError]) }
 })
 
 export class DatabaseError extends S.TaggedError<DatabaseError, { readonly brand: unique symbol }>()("DatabaseError", {

@@ -1,4 +1,7 @@
-import { Array, Effect, Option, String } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 
 import * as Acquisition from "../Acquisition/index.ts"
 import * as Preflight from "../Preflight/index.ts"

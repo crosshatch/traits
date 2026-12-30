@@ -2,24 +2,23 @@ import { stripVTControlCharacters } from "node:util"
 
 import { NodeServices } from "@effect/platform-node"
 import { assert, describe, it } from "@effect/vitest"
-import {
-  Array,
-  type Cause,
-  Console,
-  Effect,
-  Exit,
-  FileSystem,
-  Path,
-  Queue,
-  Runtime,
-  Stdio,
-  String,
-  Terminal,
-  Tracer,
-  pipe
-} from "effect"
-import { TerminalCapabilities } from "effect/cli"
-import { Digest, SecureRandom } from "effect/crypto"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import type * as Cause from "effect/Cause"
+import * as TerminalCapabilities from "effect/cli/TerminalCapabilities"
+import * as Console from "effect/Console"
+import * as Digest from "effect/crypto/Digest"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as FileSystem from "effect/FileSystem"
+import * as Path from "effect/Path"
+import * as Queue from "effect/Queue"
+import * as Runtime from "effect/Runtime"
+import * as Stdio from "effect/Stdio"
+import * as String from "effect/String"
+import * as Terminal from "effect/Terminal"
+import * as Tracer from "effect/Tracer"
 
 import * as Cli from "../Cli/Cli.ts"
 import { DatabaseProvider } from "../Database/index.ts"

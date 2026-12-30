@@ -1,4 +1,6 @@
-import { Array, Order, Record } from "effect"
+import * as Array from "effect/Array"
+import * as Order from "effect/Order"
+import * as Record from "effect/Record"
 
 import type { WorkspacePath } from "../../schema/index.ts"
 import type { TraitIndex } from "./TraitIndex.ts"

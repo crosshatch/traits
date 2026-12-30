@@ -1,4 +1,8 @@
-import { Array, Effect, Iterable, Result, Schema as S } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Iterable from "effect/Iterable"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 
 import * as Input from "../../Input/index.ts"
 import { sameModelReference } from "../../Provider/index.ts"

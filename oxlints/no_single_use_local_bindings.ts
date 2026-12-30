@@ -1,4 +1,4 @@
-import { Array } from "effect"
+import * as Array from "effect/Array"
 import { defineRule, type ESTree } from "vite-plus/lint/plugins"
 
 import { contains, isFunction } from "./shared/effect_modules.ts"

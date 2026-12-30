@@ -1,4 +1,5 @@
-import type { Html, Markdown } from "effect/ui/html"
+import type * as Html from "effect/ui/html/Html"
+import type * as Markdown from "effect/ui/html/Markdown"
 
 import { eyebrow } from "../components/Classes.ts"
 

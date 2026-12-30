@@ -1,6 +1,6 @@
 import { createRequire } from "node:module"
 
-import { Context } from "effect"
+import * as Context from "effect/Context"
 import type * as Encoding from "gpt-tokenizer/encoding/o200k_base"
 
 export class TokenCounter extends Context.Reference<{

@@ -1,6 +1,10 @@
-import { Array, Effect, Result, Schema as S } from "effect"
-import { Command, Component } from "effect/ui"
-import { Html } from "effect/ui/html"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Command from "effect/ui/Command"
+import * as Component from "effect/ui/Component"
+import * as Html from "effect/ui/html/Html"
 
 // The theme lives on <html data-theme>, which index.html restores before
 // paint. Storage can be refused, such as in a private window; the toggle

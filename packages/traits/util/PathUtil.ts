@@ -1,4 +1,7 @@
-import { Array, flow, type Path, pipe, String } from "effect"
+import { flow, pipe } from "effect"
+import * as Array from "effect/Array"
+import type * as Path from "effect/Path"
+import * as String from "effect/String"
 
 /** A path written with slashes, whatever separator the platform uses. */
 export const slashed = (path: Path.Path) => flow(String.split(path.sep), Array.join("/"))

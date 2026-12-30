@@ -1,4 +1,4 @@
-import { Schema as S } from "effect"
+import * as S from "effect/Schema"
 
 import { SegmentScores, UncertaintyReason } from "../Assessment/index.ts"
 import { PositionRange, WorkspacePath } from "../schema/index.ts"

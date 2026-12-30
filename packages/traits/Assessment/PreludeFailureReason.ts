@@ -1,4 +1,5 @@
-import { type Cause, Schema as S } from "effect"
+import type * as Cause from "effect/Cause"
+import * as S from "effect/Schema"
 
 import { type AgentError, AgentErrorReason } from "../Agent/index.ts"
 

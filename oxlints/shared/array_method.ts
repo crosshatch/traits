@@ -1,4 +1,5 @@
-import { Array, Predicate } from "effect"
+import * as Array from "effect/Array"
+import * as Predicate from "effect/Predicate"
 import type { ESTree, Scope, SourceCode, Variable } from "vite-plus/lint/plugins"
 
 /** Unwrap syntax-only wrappers when inspecting array methods and accumulator references. */

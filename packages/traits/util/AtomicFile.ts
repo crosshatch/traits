@@ -1,4 +1,8 @@
-import { Effect, FileSystem, Function, Path, PlatformError } from "effect"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Function from "effect/Function"
+import * as Path from "effect/Path"
+import * as PlatformError from "effect/PlatformError"
 
 export const prefix = ".traits-"
 

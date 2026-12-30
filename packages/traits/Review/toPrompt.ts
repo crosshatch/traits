@@ -1,4 +1,5 @@
-import { Effect, pipe } from "effect"
+import { pipe } from "effect"
+import * as Effect from "effect/Effect"
 
 import { type Report, ReviewInput } from "../Report/index.ts"
 import * as JsonString from "../util/JsonString.ts"

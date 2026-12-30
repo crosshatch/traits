@@ -1,4 +1,5 @@
-import { Array, Effect } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 
 import * as Input from "../Input/index.ts"
 import { FilePin, type ResolvedFile } from "../schema/index.ts"

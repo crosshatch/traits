@@ -1,5 +1,5 @@
-import { Array } from "effect"
-import type { Html } from "effect/ui/html"
+import * as Array from "effect/Array"
+import type * as Html from "effect/ui/html/Html"
 
 import { OutArrow } from "./OutArrow.ts"
 import { links } from "./Start.ts"

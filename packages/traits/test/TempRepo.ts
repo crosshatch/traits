@@ -1,5 +1,11 @@
-import { Effect, FileSystem, Layer, Path, pipe, Record, Schema as S } from "effect"
-import { ChildProcess } from "effect/process"
+import { pipe } from "effect"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
+import * as Path from "effect/Path"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as Record from "effect/Record"
+import * as S from "effect/Schema"
 
 import { GitRoot } from "../Git/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"

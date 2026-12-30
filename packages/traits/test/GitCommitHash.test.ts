@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Schema as S, String } from "effect"
+import * as S from "effect/Schema"
+import * as String from "effect/String"
 
 import { GitCommitHash } from "../schema/index.ts"
 

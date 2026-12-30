@@ -1,5 +1,6 @@
-import { Effect, Layer } from "effect"
-import { DecisionModel } from "effect/ai"
+import * as DecisionModel from "effect/ai/DecisionModel"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 
 import {
   DeferredClient,

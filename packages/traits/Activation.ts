@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm"
-import { Effect } from "effect"
+import * as Effect from "effect/Effect"
 
 import * as Database from "./Database/index.ts"
 import { T } from "./Tables/index.ts"

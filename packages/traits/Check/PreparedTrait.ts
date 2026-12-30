@@ -1,4 +1,8 @@
-import { Effect, pipe, Result, type Schema as S, String } from "effect"
+import { pipe } from "effect"
+import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
+import type * as S from "effect/Schema"
+import * as String from "effect/String"
 
 import { Agent } from "../Agent/index.ts"
 import { IncompleteAssessmentReason, PreludeFailureReason } from "../Assessment/index.ts"

@@ -1,5 +1,12 @@
-import { Array, Effect, FileSystem, Path, pipe, Record, Schema as S, String } from "effect"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Path from "effect/Path"
+import * as Record from "effect/Record"
+import * as S from "effect/Schema"
 import * as VariantSchema from "effect/schema/VariantSchema"
+import * as String from "effect/String"
 
 import { GitRoot } from "../Git/index.ts"
 import {

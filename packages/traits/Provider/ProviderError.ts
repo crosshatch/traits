@@ -1,6 +1,10 @@
-import { Array, Match, Record, Runtime, Schema as S } from "effect"
-import type { AiError } from "effect/ai"
-import { CliError } from "effect/cli"
+import type * as AiError from "effect/ai/AiError"
+import * as Array from "effect/Array"
+import * as CliError from "effect/cli/CliError"
+import * as Match from "effect/Match"
+import * as Record from "effect/Record"
+import * as Runtime from "effect/Runtime"
+import * as S from "effect/Schema"
 
 import * as Credentials from "./Credentials.ts"
 import { ModelReference } from "./ModelReference.ts"

@@ -1,5 +1,6 @@
-import { Array, String } from "effect"
-import type { Html } from "effect/ui/html"
+import * as Array from "effect/Array"
+import * as String from "effect/String"
+import type * as Html from "effect/ui/html/Html"
 
 import { type LifecycleStep, steps } from "../domain/lifecycle/LifecycleStep.ts"
 import { subhead } from "./Classes.ts"

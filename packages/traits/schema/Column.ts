@@ -1,4 +1,4 @@
-import { Schema as S } from "effect"
+import * as S from "effect/Schema"
 
 /** A one-based column measured in UTF-16 code units. */
 export type Column = typeof Column.Type

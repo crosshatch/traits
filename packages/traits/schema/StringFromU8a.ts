@@ -1,4 +1,5 @@
-import { SchemaTransformation, Schema as S } from "effect"
+import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 export const StringFromU8a = S.Uint8Array.pipe(
   S.decodeTo(

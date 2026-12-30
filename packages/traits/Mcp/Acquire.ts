@@ -1,5 +1,10 @@
-import { Array, Effect, pipe, Schema as S } from "effect"
-import { McpSchema, Tool, Toolkit } from "effect/ai"
+import { pipe } from "effect"
+import * as McpSchema from "effect/ai/McpSchema"
+import * as Tool from "effect/ai/Tool"
+import * as Toolkit from "effect/ai/Toolkit"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
 
 import * as Acquisition from "../Acquisition/index.ts"
 import { UnmatchedTraitSelectionError } from "../Check/index.ts"

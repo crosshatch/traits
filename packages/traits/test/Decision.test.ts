@@ -1,21 +1,20 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, describe, it } from "@effect/vitest"
-import {
-  Array,
-  Deferred,
-  Effect,
-  flow,
-  Layer,
-  Order,
-  pipe,
-  Record,
-  Result,
-  Schema as S,
-  Stream,
-  String,
-  SynchronizedRef
-} from "effect"
-import { AiError, Decision, DecisionModel } from "effect/ai"
+import { flow, pipe } from "effect"
+import * as AiError from "effect/ai/AiError"
+import * as Decision from "effect/ai/Decision"
+import * as DecisionModel from "effect/ai/DecisionModel"
+import * as Array from "effect/Array"
+import * as Deferred from "effect/Deferred"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Order from "effect/Order"
+import * as Record from "effect/Record"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
+import * as String from "effect/String"
+import * as SynchronizedRef from "effect/SynchronizedRef"
 
 import { type Check, CheckProgress, decideConformance, trackPack } from "../Check/index.ts"
 import { Batches, DecisionPolicy, Spend, SpendTally } from "../Decision/index.ts"

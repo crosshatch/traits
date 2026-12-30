@@ -1,5 +1,6 @@
-import { Array, Effect } from "effect"
-import { Command } from "effect/cli"
+import * as Array from "effect/Array"
+import * as Command from "effect/cli/Command"
+import * as Effect from "effect/Effect"
 
 import * as Acquisition from "../../../Acquisition/index.ts"
 import * as Preflight from "../../../Preflight/index.ts"

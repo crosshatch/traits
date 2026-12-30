@@ -1,5 +1,5 @@
-import { Option } from "effect"
-import { Argument } from "effect/cli"
+import * as Argument from "effect/cli/Argument"
+import * as Option from "effect/Option"
 
 export const directory = Argument.String("directory").pipe(
   Argument.withDescription(

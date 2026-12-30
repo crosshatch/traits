@@ -1,5 +1,6 @@
-import { pipe, String } from "effect"
-import type { Html } from "effect/ui/html"
+import { pipe } from "effect"
+import * as String from "effect/String"
+import type * as Html from "effect/ui/html/Html"
 
 import { chapterTitle, eyebrow } from "./Classes.ts"
 import { OutArrow } from "./OutArrow.ts"

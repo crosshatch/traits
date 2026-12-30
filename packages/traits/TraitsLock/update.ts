@@ -1,4 +1,7 @@
-import { Effect, FileSystem, pipe, Schema as S } from "effect"
+import { pipe } from "effect"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as S from "effect/Schema"
 
 import * as ProjectLock from "../ProjectLock/index.ts"
 import type { Digest, WorkspacePath } from "../schema/index.ts"

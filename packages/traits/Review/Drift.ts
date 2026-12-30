@@ -1,4 +1,7 @@
-import { Array, Effect, Result, String } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
+import * as String from "effect/String"
 
 import * as Input from "../Input/index.ts"
 import { FilePin, type WorkspacePath } from "../schema/index.ts"

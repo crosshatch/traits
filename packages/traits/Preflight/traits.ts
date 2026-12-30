@@ -1,4 +1,6 @@
-import { Array, Effect, Result } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
 
 import { GlobPatterns } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"

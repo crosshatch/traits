@@ -1,4 +1,7 @@
-import { Array, flow, Option, pipe, String } from "effect"
+import { flow, pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import { defineRule } from "vite-plus/lint/plugins"
 
 const typeAssertionRules: ReadonlySet<string> = new Set([

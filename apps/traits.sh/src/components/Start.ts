@@ -1,6 +1,10 @@
-import { Array, Match, Schema as S, String } from "effect"
-import { Command, UiSchema } from "effect/ui"
-import { Html } from "effect/ui/html"
+import * as Array from "effect/Array"
+import * as Match from "effect/Match"
+import * as S from "effect/Schema"
+import * as String from "effect/String"
+import * as Command from "effect/ui/Command"
+import * as Html from "effect/ui/html/Html"
+import * as UiSchema from "effect/ui/UiSchema"
 
 import { CopyStatus, CopyText } from "../clipboard/commands/CopyText.ts"
 import { SiteRoute } from "../routes.ts"

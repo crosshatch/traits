@@ -1,4 +1,5 @@
-import { Duration, Schema as S } from "effect"
+import * as Duration from "effect/Duration"
+import * as S from "effect/Schema"
 
 /** A duration longer than zero, written as text such as "10 minutes". */
 export const PositiveDurationFromString = S.DurationFromString.check(

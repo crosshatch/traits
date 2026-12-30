@@ -1,4 +1,4 @@
-import { Effect } from "effect"
+import * as Effect from "effect/Effect"
 
 import type { WorkspaceDirectory } from "../schema/index.ts"
 import { analyze } from "./analyze.ts"

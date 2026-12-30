@@ -1,4 +1,4 @@
-import { Schema as S } from "effect"
+import * as S from "effect/Schema"
 
 import { PositionRange, Probability, Threshold, WorkspacePath } from "../schema/index.ts"
 

@@ -1,5 +1,11 @@
-import { Console, Context, Effect, FileSystem, Layer, MutableRef } from "effect"
-import { HttpClient, HttpClientResponse } from "effect/http"
+import * as Console from "effect/Console"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
+import * as Layer from "effect/Layer"
+import * as MutableRef from "effect/MutableRef"
 
 import * as TraitsEnv from "../TraitsEnv.ts"
 import * as ContextUtil from "../util/ContextUtil.ts"

@@ -1,4 +1,7 @@
-import { Option, pipe, String, Array } from "effect"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import { defineRule, type ESTree, type Location, type SourceCode } from "vite-plus/lint/plugins"
 
 import { isExpressionWrapper, unwrapWrappers } from "./shared/expression_wrappers.ts"

@@ -1,4 +1,4 @@
-import { Schema as S } from "effect"
+import * as S from "effect/Schema"
 
 import { digests } from "../../Evolution/CommonFields.ts"
 import { FilePin, WorkspacePath } from "../../schema/index.ts"

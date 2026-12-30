@@ -1,5 +1,8 @@
 import { assert, layer } from "@effect/vitest"
-import { Array, Effect, Stream, String } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Stream from "effect/Stream"
+import * as String from "effect/String"
 import { countTokens } from "gpt-tokenizer/encoding/o200k_base"
 
 import type { Input } from "../schema/index.ts"

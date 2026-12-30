@@ -1,5 +1,10 @@
-import { Effect, FileSystem, Function, Path, pipe, Schema as S } from "effect"
-import { SecureRandom } from "effect/crypto"
+import { pipe } from "effect"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Function from "effect/Function"
+import * as Path from "effect/Path"
+import * as S from "effect/Schema"
 
 import * as TraitsEnv from "../TraitsEnv.ts"
 import * as AtomicFile from "../util/AtomicFile.ts"

@@ -1,18 +1,16 @@
-import {
-  Array,
-  Effect,
-  identity,
-  pipe,
-  type PlatformError,
-  Predicate,
-  Redacted,
-  Result,
-  Schema as S,
-  Stream,
-  String
-} from "effect"
-import { CliError } from "effect/cli"
-import { type ChildProcess, ChildProcessSpawner } from "effect/process"
+import { identity, pipe } from "effect"
+import * as Array from "effect/Array"
+import * as CliError from "effect/cli/CliError"
+import * as Effect from "effect/Effect"
+import type * as PlatformError from "effect/PlatformError"
+import * as Predicate from "effect/Predicate"
+import type * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+import * as Redacted from "effect/Redacted"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
+import * as String from "effect/String"
 
 import { ProcessExit } from "../schema/index.ts"
 

@@ -1,4 +1,4 @@
-import { Schema as S } from "effect"
+import * as S from "effect/Schema"
 
 /** A service that models are reached through. */
 export type ModelProvider = typeof ModelProvider.Type

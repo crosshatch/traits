@@ -1,4 +1,7 @@
-import { Array, Graph, pipe, Schema as S } from "effect"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Graph from "effect/Graph"
+import * as S from "effect/Schema"
 
 import { Relation } from "../Comparison/index.ts"
 import { Probability, WorkspacePath } from "../schema/index.ts"

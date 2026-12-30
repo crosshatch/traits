@@ -1,5 +1,7 @@
-import { flow, Option } from "effect"
-import { Flag, GlobalFlag } from "effect/cli"
+import { flow } from "effect"
+import * as Flag from "effect/cli/Flag"
+import * as GlobalFlag from "effect/cli/GlobalFlag"
+import * as Option from "effect/Option"
 
 export const optional = flow(Flag.optional, Flag.map(Option.getOrUndefined))
 

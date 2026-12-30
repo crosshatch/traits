@@ -1,4 +1,6 @@
-import { Array, Match, Schema as S } from "effect"
+import * as Array from "effect/Array"
+import * as Match from "effect/Match"
+import * as S from "effect/Schema"
 
 import { Assessment, IncompleteAssessmentReason } from "../../Assessment/index.ts"
 import type { Trait } from "../../Trait/index.ts"

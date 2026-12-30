@@ -1,4 +1,5 @@
-import { Match, Schema as S } from "effect"
+import * as Match from "effect/Match"
+import * as S from "effect/Schema"
 
 import { Probability } from "./Probability.ts"
 

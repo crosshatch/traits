@@ -1,4 +1,7 @@
-import { Array, Option, pipe, String } from "effect"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import { defineRule, type ESTree, type Variable } from "vite-plus/lint/plugins"
 
 type BroadTypeKind = "top" | "object" | "record"

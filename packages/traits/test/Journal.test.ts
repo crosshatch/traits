@@ -1,7 +1,16 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Array, DateTime, Effect, FileSystem, HashMap, Layer, Path, pipe, Schema as S, String } from "effect"
-import { Digest } from "effect/crypto"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Digest from "effect/crypto/Digest"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as HashMap from "effect/HashMap"
+import * as Layer from "effect/Layer"
+import * as Path from "effect/Path"
+import * as S from "effect/Schema"
+import * as String from "effect/String"
 
 import { RecordedEvolution } from "../Evolution/index.ts"
 import {

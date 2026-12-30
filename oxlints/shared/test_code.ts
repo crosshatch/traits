@@ -1,4 +1,6 @@
-import { Array, pipe, String } from "effect"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 
 /** Directory names that hold test code. */
 export const testDirectories: ReadonlySet<string> = new Set(["test", "tests", "__tests__"])

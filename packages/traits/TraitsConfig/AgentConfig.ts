@@ -1,4 +1,5 @@
-import { Predicate, Schema as S } from "effect"
+import * as Predicate from "effect/Predicate"
+import * as S from "effect/Schema"
 
 import { AgentPresetName, agentPresets } from "./AgentPresets.ts"
 import { CustomAgent } from "./CustomAgent.ts"

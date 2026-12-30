@@ -1,4 +1,4 @@
-import { Predicate } from "effect"
+import * as Predicate from "effect/Predicate"
 
 /** Printed to stderr for each request the model is sent. */
 export const marker = "offline-provider-request"

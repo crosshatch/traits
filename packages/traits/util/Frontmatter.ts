@@ -1,5 +1,9 @@
-import { Cause, Effect, pipe, Schema as S, String } from "effect"
-import { CliError } from "effect/cli"
+import { pipe } from "effect"
+import * as Cause from "effect/Cause"
+import * as CliError from "effect/cli/CliError"
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+import * as String from "effect/String"
 import * as Yaml from "yaml"
 
 import { Column, type Input, Line } from "../schema/index.ts"

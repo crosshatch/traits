@@ -1,5 +1,8 @@
-import { Context, Effect, Layer, type Scope } from "effect"
-import type { HttpClient } from "effect/http"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import type * as HttpClient from "effect/http/HttpClient"
+import * as Layer from "effect/Layer"
+import type * as Scope from "effect/Scope"
 
 /**
  * A provider's client, imported and built the first time it is needed and kept from then on. Credentials are validated

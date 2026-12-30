@@ -1,4 +1,4 @@
-import { Schema as S } from "effect"
+import * as S from "effect/Schema"
 
 /** A canonical, slash-separated path relative to the workspace root. */
 export type WorkspacePath = typeof WorkspacePath.Type

@@ -1,6 +1,6 @@
-import { Array } from "effect"
-import type { View } from "effect/ui"
-import type { Html } from "effect/ui/html"
+import * as Array from "effect/Array"
+import type * as Html from "effect/ui/html/Html"
+import type * as View from "effect/ui/View"
 
 import { eyebrow } from "../../components/Classes.ts"
 import { Footer } from "../../components/Footer.ts"
