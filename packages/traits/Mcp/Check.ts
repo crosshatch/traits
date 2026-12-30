@@ -34,6 +34,7 @@ import { Segmenter } from "../Segmentation/Segmenter.ts"
 import { Tension } from "../Tension/Tension.ts"
 import { TraitGuidance, TraitResolutionError } from "../Trait/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
+import * as Format from "../util/Format.ts"
 import { ProcessError } from "../util/ProcessUtil.ts"
 
 /** The check tool's result: the report when there is something to act on, with any warning. */
@@ -65,9 +66,26 @@ export const nextSteps = {
   contradictions:
     "Contradictions: do not edit source for them. Propose revising, merging or narrowing the traits with proposeTraits, or keep both if the user says they do not conflict.",
   suspicions:
-    "Suspicions: verify each newly reported one against its source and trait. Fix confirmed violations with minimal behavior-preserving edits, call dismiss once for all verified false positives, then call check again until no new suspicions are reported.",
+    "Suspicions: verify each against its source and trait. Fix confirmed violations with minimal behavior-preserving edits, call dismiss once for all verified false positives, then call check again.",
+  noNewSuspicions:
+    "Suspicions: none are new since the last check. Settle the ones still listed or tell the user which you leave open.",
   incomplete:
     "Incomplete checks: the next check retries them, after retryAfterSeconds for a RateLimitError. When you report your work, tell the user which remain and why."
+}
+
+const shown = 5
+
+/** The step for a report's suspicions, which names the files of those no earlier check of the session reported, so that the agent settles what its changes brought and is not sent after the rest. */
+export const suspicionStep = ({ total, fresh }: { readonly total: number; readonly fresh: ReadonlyArray<string> }) => {
+  if (fresh.length === total) {
+    return nextSteps.suspicions
+  }
+  if (!Array.isReadonlyArrayNonEmpty(fresh)) {
+    return nextSteps.noNewSuspicions
+  }
+  const paths = Array.dedupe(fresh)
+  const rest = paths.length - shown
+  return `Suspicions: ${Format.count(fresh.length)} of ${Format.count(total)} are new since the last check, in ${Array.join(Array.take(paths, shown), ", ")}${rest > 0 ? ` and ${Format.pluralize(rest, "more file")}` : ""}. Verify those, fix or dismiss them, then call check again.`
 }
 
 /** What a narrowed check's reply says, so that a pass is not read as a pass of the whole project. */
@@ -172,7 +190,9 @@ export const layer = toolkit.toLayer(
         const uncertain = Report.Uncertain.fromReport(full)
         const next = [
           ...(full.contradictions === undefined ? [] : [nextSteps.contradictions]),
-          ...(Report.hasSuspicions(full) ? [nextSteps.suspicions] : []),
+          ...(Report.hasSuspicions(full)
+            ? [suspicionStep({ total: Report.Finding.suspicions(full).length, fresh: findings.fresh() })]
+            : []),
           ...(Report.hasIncomplete(full) ? [nextSteps.incomplete] : [])
         ]
         const review = Report.ReviewInput.fromReport(full)

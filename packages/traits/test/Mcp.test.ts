@@ -1998,6 +1998,27 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     })
   )
 
+  it.effect("names the files of suspicions that are new since the last check", () =>
+    Effect.gen(function* () {
+      const { root, runCheck, cache } = yield* setupDismissals
+      yield* cache({ files: ["a.ts"] })
+      const next = runCheck.pipe(
+        Effect.flatMap((result) => pipe(result.structuredContent, S.decodeUnknownEffect(Mcp.Check.CheckReply))),
+        Effect.map((reply) => reply.next)
+      )
+      const first = yield* next
+      assert.deepEqual<unknown>(first, [Mcp.Check.nextSteps.suspicions])
+      const repeated = yield* next
+      assert.deepEqual<unknown>(repeated, [Mcp.Check.nextSteps.noNewSuspicions])
+      yield* TempRepo.write({ root, file: "b.ts", content: "export {}" })
+      yield* cache({ files: ["a.ts", "b.ts"] })
+      const added = yield* next
+      assert.deepEqual<unknown>(added, [
+        "Suspicions: 1 of 2 are new since the last check, in b.ts. Verify those, fix or dismiss them, then call check again."
+      ])
+    })
+  )
+
   it.effect("marks a narrowed check as partial and names files added since until a full check", () =>
     Effect.gen(function* () {
       const { root, client, runCheck, cache } = yield* setupDismissals
