@@ -10,4 +10,6 @@ import { SiteRoute } from "./routes.ts"
 // Every route renders App, which shows the route's page.
 export default HtmlServerHttp.layerHttp(App, { routes: SiteRoute, document })
 
-export const prerender = ["/", "/docs", ...Array.map(docs, (doc) => `/docs/${doc.slug}`)]
+// `/404` matches no page, so it renders NotFound to the 404.html that
+// alchemy.run.ts serves for every unknown address.
+export const prerender = ["/", "/docs", "/404", ...Array.map(docs, (doc) => `/docs/${doc.slug}`)]

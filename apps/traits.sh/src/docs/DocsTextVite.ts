@@ -11,11 +11,12 @@ import * as S from "effect/Schema"
 import * as String from "effect/String"
 import type { PluginOption } from "vite-plus"
 
+import { SiteRoute } from "../routes.ts"
 import { sections } from "./Vocabulary.ts"
 
 // Every docs page as plain Markdown, for agents: `/docs/<slug>.md`, and an
 // index of them at `/llms.txt`. Served from content/docs in dev and emitted
-// as files in a build.
+// as files in a build. A build also emits `/sitemap.xml`, for search engines.
 
 const frontmatter = /^---\n(?<fields>[\s\S]*?)\n---\n+/u
 
@@ -94,6 +95,25 @@ const llms = (origin: string, pages: ReadonlyArray<Page>) =>
     "\n"
   )
 
+const sitemap = (origin: string, pages: ReadonlyArray<Page>) =>
+  Array.join(
+    [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+      ...Array.map(
+        [
+          SiteRoute.Landing.href(),
+          SiteRoute.DocsIndex.href(),
+          ...Array.map(pages, (page) => SiteRoute.Doc.href({ params: { slug: page.slug } }))
+        ],
+        (href) => `  <url><loc>${origin}${href}</loc></url>`
+      ),
+      "</urlset>",
+      ""
+    ],
+    "\n"
+  )
+
 export const docsText = (options: {
   readonly content: string
   readonly setup: string
@@ -160,6 +180,7 @@ export const docsText = (options: {
         this.emitFile({ type: "asset", fileName: `docs/${page.slug}.md`, source: page.text })
       }
       this.emitFile({ type: "asset", fileName: "llms.txt", source: llms(options.origin, pages) })
+      this.emitFile({ type: "asset", fileName: "sitemap.xml", source: sitemap(options.origin, pages) })
       this.emitFile({ type: "asset", fileName: "SETUP.md", source: await readFile(setup, "utf8") })
     }
   }

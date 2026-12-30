@@ -1,11 +1,10 @@
 import * as Array from "effect/Array"
 import * as S from "effect/Schema"
-import * as Head from "effect/ui/Head"
 import * as Html from "effect/ui/html/Html"
-import * as HtmlHead from "effect/ui/html/HtmlHead"
 
 import { eyebrow } from "../../components/Classes.ts"
 import * as Docs from "../../docs/Docs.ts"
+import { pageHead } from "../../head.ts"
 import { SiteRoute } from "../../routes.ts"
 import { DocsLayout } from "./DocsLayout.ts"
 
@@ -17,13 +16,12 @@ export const DocsIndex = Html.component({
 }).make({
   init: () => ({}),
   update: ($) => $.model,
-  head: () => [
-    Head.title("Docs"),
-    HtmlHead.meta({
-      name: "description",
-      content: "Learn the loop, write traits, and run Traits in your agent and in CI."
-    })
-  ],
+  head: () =>
+    pageHead({
+      title: "Docs",
+      description: "Learn the loop, write traits, and run Traits in your agent and in CI.",
+      href: SiteRoute.DocsIndex.href()
+    }),
   view: (h) =>
     DocsLayout(h, {
       current: undefined,

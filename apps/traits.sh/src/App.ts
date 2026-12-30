@@ -6,6 +6,7 @@ import * as Router from "effect/ui/Router"
 import * as UiSchema from "effect/ui/UiSchema"
 
 import { Footer } from "./components/Footer.ts"
+import { documentTitle } from "./head.ts"
 import { DocPage } from "./pages/docs/DocPage.ts"
 import { DocsIndex } from "./pages/docs/DocsIndex.ts"
 import { Landing } from "./pages/Landing.ts"
@@ -31,12 +32,7 @@ export const App = Html.component({
     ChangedRoute: ($, { route }) => $.evolve({ route })
   },
   subscriptions: ($) => [Router.subscription(SiteRoute, $.model.route, (route) => AppMessage.ChangedRoute({ route }))],
-  head: () => [
-    Head.titleTemplate((title) =>
-      title === "Traits" ? "Traits — Fix the pattern, not the instance" : `${title} · Traits`
-    ),
-    HtmlHead.lang("en")
-  ],
+  head: () => [Head.titleTemplate(documentTitle), HtmlHead.lang("en")],
   view: (h, model) =>
     h.div(
       SiteRoute.match(model.route, {
