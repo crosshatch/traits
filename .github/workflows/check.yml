@@ -1,6 +1,7 @@
 name: Check
 
 on:
+  merge_group:
   pull_request:
     types: [converted_to_draft, opened, ready_for_review, reopened, synchronize]
   push:
@@ -83,3 +84,13 @@ jobs:
           node-version-file: .node-version
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+
+  ok:
+    if: ${{ always() }}
+    needs: [check, codegen, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    permissions: {}
+    steps:
+      - if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: exit 1
