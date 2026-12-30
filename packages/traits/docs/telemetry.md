@@ -33,6 +33,8 @@ left out. Beyond that, only the following leaves your machine:
 | `host.cpus`, `host.memory_mb`                                                                                                                 | How many processors and how much memory the machine has.                                                                 |
 | `telemetry.sdk.name`, `telemetry.sdk.language`, `telemetry.sdk.version`                                                                       | `effect`, `nodejs`, and the version of the library that sends the trace.                                                 |
 | `exception.type`                                                                                                                              | The kind of error a step ended with, such as `PreflightError`.                                                           |
+| `effect.error.reason`                                                                                                                         | Which case of that error it was, such as `NonZeroExit`.                                                                  |
+| `exception.stacktrace`                                                                                                                        | Where in the code the error came from, as described below.                                                               |
 | `http.request.method`, `http.response.status_code`                                                                                            | The method and status of a request Traits made. Never its address.                                                       |
 | `gen_ai.provider.name`, `gen_ai.operation.name`                                                                                               | The model provider, and the kind of call made to it.                                                                     |
 | `gen_ai.request.model`, `gen_ai.response.model`                                                                                               | The model asked for, and the model that answered.                                                                        |
@@ -48,14 +50,31 @@ left out. Beyond that, only the following leaves your machine:
 | `traits.dismissals.candidates`, `traits.dismissals.extracted`, `traits.dismissals.accepted`, `traits.dismissals.rejected`                     | Counts of eligible findings, proposed dismissals and their outcomes.                                                     |
 | `decisions.count`, `decisions.requests`, `decisions.input_tokens`, `decisions.output_tokens`, `decisions.unpriced_requests`, `decisions.cost` | On each `Batches.send` request: decisions asked, requests, tokens, whether it was unpriced and its reported cost in USD. |
 
-Everything else is removed before a trace is sent: error messages, stack traces,
-log lines, addresses of requests, and every attribute not listed above. So no
-paths, file contents, traits, configuration files, prompts, generated text,
+A stack trace is reduced to where the failure happened. It keeps the kind of
+each error and its system error code, such as `ENOENT`, and the functions, files
+and lines it passed through in Traits itself, its dependencies and Node.js. What
+an error said is removed, since a message can quote a path, a file or the output
+of a command. So are the directories those packages are installed in, and any
+line about other code:
+
+```
+InputResolutionError
+    at Input.read (traits/Check/baseline.js:27:36)
+  [cause]: PlatformError
+      at Module.systemError (effect/dist/PlatformError.js:177:39)
+    [cause]: Error [EACCES]
+```
+
+Everything else is removed before a trace is sent: error messages, log lines,
+addresses of requests, and every attribute not listed above. So no paths in your
+project, file contents, traits, configuration files, prompts, generated text,
 credentials or environment variables are reported. Someone who already knows the
 address of a repository can compute its digest, and so tell whether an
 installation reported from it.
 [`TelemetrySerialization.ts`](https://github.com/crosshatch/traits/blob/main/packages/traits/Telemetry/TelemetrySerialization.ts)
-is what decides.
+is what decides, and
+[`StackTrace.ts`](https://github.com/crosshatch/traits/blob/main/packages/traits/Telemetry/StackTrace.ts)
+is what reduces a stack trace.
 
 Traces go to `telemetry.traits.sh/v1/traces`, a relay we run that forwards them
 to [Axiom](https://axiom.co) without the address they came from.

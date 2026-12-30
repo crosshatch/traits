@@ -1,3 +1,4 @@
+export * as StackTrace from "./StackTrace.ts"
 export * from "./Telemetry.ts"
 export * as TelemetryClient from "./TelemetryClient.ts"
 export * as TelemetryConstants from "./TelemetryConstants.ts"

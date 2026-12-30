@@ -18,7 +18,9 @@ import * as S from "effect/Schema"
 
 import { AgentError, AgentErrorReason } from "../Agent/index.ts"
 import { status } from "../Cli/commands/telemetry/status.ts"
+import { InputResolutionError } from "../Input/index.ts"
 import { Dismissal } from "../Review/index.ts"
+import { WorkspacePath } from "../schema/index.ts"
 import * as Telemetry from "../Telemetry/index.ts"
 import * as TraitsEnv from "../TraitsEnv.ts"
 
@@ -113,6 +115,11 @@ layer(services)("Telemetry", (it) => {
         yield* AgentError.make({
           reason: AgentErrorReason.cases.NonZeroExit.make({ exitCode: 1, diagnostics: "private diagnostics" })
         }).pipe(Effect.withSpan("RunAgent"), Effect.ignore)
+        yield* fs.readFileString("/private/file.ts").pipe(
+          Effect.mapError((cause) => InputResolutionError.make({ path: WorkspacePath.make("private/file.ts"), cause })),
+          Effect.withSpan("ReadSource"),
+          Effect.ignore
+        )
         yield* Effect.void.pipe(Effect.withSpan("sqlite"))
       })
       yield* use({}, failures)
@@ -128,9 +135,11 @@ layer(services)("Telemetry", (it) => {
       assert.include(bodies[0], "RejectedError")
       assert.include(bodies[0], "DismissalExtractionError")
       assert.include(bodies[0], "AgentError")
-      assert.notInclude(bodies[0], "traits.error.reason")
+      assert.include(bodies[0], `"stringValue":"NonZeroExit"`)
+      assert.include(bodies[0], "[cause]: PlatformError\\n")
+      assert.include(bodies[0], "[cause]: Error [ENOENT]")
+      assert.match(bodies[0]!, / at [^/]*effect\/[^)]+:\d+:\d+/u)
       assert.notInclude(bodies[0], "exception.message")
-      assert.notInclude(bodies[0], "exception.stacktrace")
       assert.include(bodies[0], "traits.agent.spawned")
       assert.include(bodies[0], "traits.agent.timeout_ms")
       assert.notInclude(bodies[0], "traits.agent.command")

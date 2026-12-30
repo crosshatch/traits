@@ -5,6 +5,7 @@ import * as Layer from "effect/Layer"
 import * as OtlpSerialization from "effect/observability/OtlpSerialization"
 import type * as OtlpTracer from "effect/observability/OtlpTracer"
 
+import * as StackTrace from "./StackTrace.ts"
 import * as TelemetryConstants from "./TelemetryConstants.ts"
 
 const attributes = new Set([
@@ -44,9 +45,15 @@ const attributes = new Set([
   TelemetryConstants.GenAiUsageOutputTokens
 ])
 
+const exceptionAttributes = new Set([
+  TelemetryConstants.ExceptionType,
+  TelemetryConstants.ExceptionStacktrace,
+  TelemetryConstants.EffectErrorReason
+])
+
 const unreported = new Set(["sqlite", "JsonString.encode", "Digest.fromJson"])
 
-/** Serializes traces as JSON reduced to what may leave the machine: the listed attributes and the error name of a failure. Steps too frequent to be worth reporting are left out. */
+/** Serializes traces as JSON reduced to what may leave the machine: the listed attributes, and the type and redacted stack trace of a failure. Steps too frequent to be worth reporting are left out. */
 export const layer = Layer.effect(
   OtlpSerialization.OtlpSerialization,
   OtlpSerialization.OtlpSerialization.use((json) =>
@@ -69,9 +76,17 @@ export const layer = Layer.effect(
                     Array.filter((event) => event.name === TelemetryConstants.ExceptionEvent),
                     Array.map((event) => ({
                       ...event,
-                      attributes: Array.filter(
+                      attributes: pipe(
                         event.attributes,
-                        (attribute) => attribute.key === TelemetryConstants.ExceptionType
+                        Array.filter((attribute) => exceptionAttributes.has(attribute.key)),
+                        Array.map((attribute) =>
+                          attribute.key === TelemetryConstants.ExceptionStacktrace
+                            ? {
+                                ...attribute,
+                                value: { stringValue: StackTrace.redact(attribute.value.stringValue ?? "") }
+                              }
+                            : attribute
+                        )
                       )
                     }))
                   ),

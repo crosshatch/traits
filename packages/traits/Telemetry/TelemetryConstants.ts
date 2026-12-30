@@ -50,3 +50,5 @@ export const GenAiUsageOutputTokens = "gen_ai.usage.output_tokens"
 
 export const ExceptionEvent = "exception"
 export const ExceptionType = "exception.type"
+export const ExceptionStacktrace = "exception.stacktrace"
+export const EffectErrorReason = "effect.error.reason"
