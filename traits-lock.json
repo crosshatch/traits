@@ -20,7 +20,7 @@
     "centralize-workspace-dependency-constraints": "y:64753400bf67e98522cc1d3895309bf4a7d0c47dc543ed30ddadaf8908d2f3c2",
     "centralized-domain-schema-variants": "y:f22b0a2796b1e0de76a097b334c9bbfca952e125a6085fa220335f35340454fc",
     "choose-import-style-by-api-cohesion": "y:defea5e7d04d98bedb91b68cf6db2c2ef03013fa76bc3c9b4c147b6686370de0",
-    "colocate-domain-types-and-operations": "y:ef7832d2bab5df85ebffed3eae5a18089a6ff6ddf30800e02c323fe9121ad19d",
+    "colocate-domain-types-and-operations": "y:08614744903baf2190e6c8551096205e88edc4884592f6fe49085cd587d03090",
     "compatible-dependency-version-ranges": "y:5d1ff3d3ccff512901e6fc4d4f38ff9af5dfcd7d77edb1fdd796efb31e4b26f6",
     "compute-derived-labels-where-used": "y:12b434af47125161fd216c5c47e682a73404d3629c440531dc6393a688c861f4",
     "concise-high-value-tests": "y:2ead3acc88ec1864c30f5494a04c9164d4c5321e670d90de71d81aecd2a7eb2c",
