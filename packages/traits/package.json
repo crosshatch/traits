@@ -43,15 +43,13 @@
     "@effect/sql-sqlite-node": "catalog:",
     "drizzle-kit": "catalog:",
     "drizzle-orm": "catalog:",
+    "effect": "catalog:",
     "gpt-tokenizer": "catalog:",
     "oxc-parser": "catalog:",
     "yaml": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:"
-  },
-  "peerDependencies": {
-    "effect": "catalog:"
   },
   "engines": {
     "node": ">=26"
