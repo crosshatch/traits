@@ -5,13 +5,17 @@ import type * as Html from "effect/ui/html/Html"
 import { SiteRoute } from "../routes.ts"
 import { links } from "./Start.ts"
 
+const newTab = { target: "_blank", rel: "noopener noreferrer" }
+
 // The colophon's links, in the order they're read after the mark.
 const colophon = [
-  { label: "docs", href: SiteRoute.DocsIndex.href(), external: false },
-  { label: "github", href: links.repo, external: true },
-  { label: "discord", href: links.discord, external: true },
-  { label: "x", href: links.x, external: true },
-  { label: "llms.txt", href: "/llms.txt", external: false }
+  { label: "docs", attrs: { href: SiteRoute.DocsIndex.href() } },
+  { label: "github", attrs: { href: links.repo, ...newTab } },
+  { label: "discord", attrs: { href: links.discord, ...newTab } },
+  { label: "x", attrs: { href: links.x, ...newTab } },
+  // A file, not a page. Without `external`, the Router follows the link and
+  // shows NotFound.
+  { label: "llms.txt", attrs: { href: "/llms.txt", rel: "external" } }
 ] as const
 
 /**
@@ -43,11 +47,11 @@ export const Footer = <M>(h: Html.H<M>, props: { readonly inDocs: boolean }) =>
               ),
             ...Array.map(
               Array.filter(colophon, (entry) => !(props.inDocs && entry.label === "docs")),
-              ({ label, href, external }) =>
+              ({ label, attrs }) =>
                 h.a
                   .key(label)
                   .class("text-muted no-underline transition-colors duration-150 hover:text-ink focus-visible:text-ink")
-                  .attrs(external ? { href, target: "_blank", rel: "noopener noreferrer" } : { href })
+                  .attrs(attrs)
                   .children(label)
             )
           ),
