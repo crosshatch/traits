@@ -26,7 +26,7 @@ and you reply:
 
 ## 2. The agent reflects
 
-Before answering, the agent calls `reflect` with a summary of what you said. The
+As it starts, the agent calls `reflect` with a summary of what you said. The
 decision model judges it a practice worth keeping, not a one-off request, and
 Traits returns the existing traits it may relate to, along with instructions for
 drafting. See [learning from feedback](reflect.md).

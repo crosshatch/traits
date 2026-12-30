@@ -8,10 +8,9 @@ order: 2
 # MCP tools
 
 The server tells the agent how to use its tools when it starts: reflect on each
-message first, propose what is worth keeping, and check after every change.
-Clients decide when to call tools, so automatic coverage depends on the client
-following those instructions. [Traits in your agent](mcp.md) walks through the
-loop.
+message, propose what is worth keeping, and check after every change. Clients
+decide when to call tools, so automatic coverage depends on the client following
+those instructions. [Traits in your agent](mcp.md) walks through the loop.
 
 | Tool            | What it does                                                            | Listed                     |
 | --------------- | ----------------------------------------------------------------------- | -------------------------- |
@@ -32,14 +31,16 @@ changes.
 
 ## reflect
 
-Call it first for every user message or review comment. It takes a summary of
-the message as `insight`, up to 4,000 characters, without secrets, personal
-details or raw transcripts, and asks the decision model whether it holds a
-lasting preference. Its `outcome` is `None` for routine messages, `Skipped` when
-screening went unanswered, or `Draft` with the existing traits it may repeat,
-contradict or refine, the directories that hold traits, and instructions for
-drafting the change. Screening asks the decision model, which [costs](cost.md) a
-little on every message. It never changes traits.
+Call it for every user message or review comment, except those that only say to
+proceed, retry or stop or that answer a trait proposal, in the same step as the
+first other tool calls. It takes a summary of the message as `insight`, up to
+4,000 characters, without secrets, personal details or raw transcripts, and asks
+the decision model whether it holds a lasting preference. Its `outcome` is
+`None` for routine messages, `Skipped` when screening went unanswered, or
+`Draft` with the existing traits it may repeat, contradict or refine, the
+directories that hold traits, and instructions for drafting the change.
+Screening asks the decision model, which [costs](cost.md) a little on every
+message. It never changes traits.
 
 ## proposeTraits
 

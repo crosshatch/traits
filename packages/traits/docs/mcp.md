@@ -11,7 +11,7 @@ Traits reaches your agent as an MCP server, which its harness starts with
 `traits mcp`; [install](install.md) shows how for each harness. When it starts,
 the server tells the agent how to use its tools:
 
-1. Call [`reflect`](reflect.md) on every message, before answering.
+1. Call [`reflect`](reflect.md) on your messages, alongside its first step.
 2. Draft what is worth keeping and [propose it](adopting.md) for your approval.
 3. Call [`check`](how-checks-work.md) after changing the project, and
    [settle](fixing.md) what it finds before reporting the work done.

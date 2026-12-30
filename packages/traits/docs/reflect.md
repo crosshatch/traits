@@ -13,9 +13,10 @@ what you say applies only to the change in front of you. Some of it is a
 practice you would want kept everywhere, and saying it twice is what Traits
 exists to save you from.
 
-`reflect` is how your agent tells the two apart. It calls `reflect` on every
-message you send, before answering, and Traits decides whether the message holds
-a practice worth keeping.
+`reflect` is how your agent tells the two apart. It calls `reflect` on the
+messages you send, alongside the first step of its work, and Traits decides
+whether each one holds a practice worth keeping. You hear about it only when
+there is a trait to propose or something needs your attention.
 
 ## What the agent sends
 
@@ -32,9 +33,11 @@ left out.
 ```
 
 The agent screens each message separately as it arrives, even mid-turn,
-including questions, corrections and routine requests. It skips replies that
-only accept or decline a pending proposal, and for a mixed reply it summarizes
-only the new feedback.
+including questions, corrections and routine requests. It skips messages that
+only say to proceed, retry or stop, and replies that only accept or decline a
+pending proposal. Approving a practice the agent suggested is feedback, even
+when all you say is "yes". For a mixed reply it summarizes only the new
+feedback.
 
 ## Screening
 
