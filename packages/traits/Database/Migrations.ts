@@ -36,9 +36,9 @@ const verify = Effect.fn("Database.verify")(function* (
   }
 })
 
-/** The caller holds the write lock in a transaction, with foreign key enforcement off. Commit the version with the changes, including migrations that only change data.
+/** Commit the version with the changes, including migrations that only change data.
  * No copy is saved first: a failure rolls back, and a copy beside the store would be left in the user's repository. */
-export const migrate = Effect.gen(function* () {
+const upgrade = Effect.gen(function* () {
   const client = yield* SqliteClient.SqliteClient
   const migrations = yield* Migrations
   const [{ user_version: version }] = yield* client`PRAGMA user_version`.pipe(
@@ -67,3 +67,13 @@ export const migrate = Effect.gen(function* () {
   }
   yield* client.unsafe(`PRAGMA user_version = ${migrations.length}`)
 })
+
+/** Bring the store to the latest version in one transaction, which holds the write lock so that processes opening it together migrate it once.
+ * Foreign keys are off around the transaction, which cannot turn them off itself: with them on, a migration that rebuilds a table deletes the rows that refer to it. */
+export const migrate = SqliteClient.SqliteClient.use((client) =>
+  Effect.acquireUseRelease(
+    client.unsafe("PRAGMA foreign_keys = OFF"),
+    () => client.withTransaction(upgrade),
+    () => client.unsafe("PRAGMA foreign_keys = ON")
+  )
+)

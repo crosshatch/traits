@@ -40,22 +40,11 @@ export const layerClientFromDirectory = (directory: string) =>
 // oxlint-disable-next-line custom/no-single-use-module-bindings -- One semaphore must serialize every opening.
 const opening = Semaphore.makeUnsafe(1)
 
-/** Turns foreign keys off around a transaction, which cannot do so itself. With them on, a migration that rebuilds a table deletes the rows that refer to it. */
-const withoutForeignKeys = <A, E, R>(transaction: Effect.Effect<A, E, R>) =>
-  SqliteClient.SqliteClient.use((client) =>
-    Effect.acquireUseRelease(
-      client.unsafe("PRAGMA foreign_keys = OFF"),
-      () => transaction,
-      () => client.unsafe("PRAGMA foreign_keys = ON")
-    )
-  )
-
 /** The Drizzle database over the supplied client, with the current schema. */
 const database = Effect.gen(function* () {
-  const client = yield* SqliteClient.SqliteClient
   const db = yield* SqliteDrizzle.makeWithDefaults({ relations })
-  // Check under the write lock so concurrent CLI and MCP launches migrate a store only once.
-  yield* Database.migrate.pipe(client.withTransaction, withoutForeignKeys, opening.withPermits(1))
+  // Migrating takes the write lock, so concurrent CLI and MCP launches migrate a store only once.
+  yield* Database.migrate.pipe(opening.withPermits(1))
   return db
 }).pipe(Database.attempt, Layer.effect(Database.Database))
 
