@@ -26,7 +26,7 @@ export const toolVisibility = <Tools extends Record<string, Tool.Any>, State>({
   })
   const notify = McpServer.middleware(
     Effect.gen(function* () {
-      const server = yield* McpServer.McpServer
+      const { notifications } = yield* McpServer.McpServer
       const lock = yield* Semaphore.make(1)
       let previous = yield* visible
       const refresh = lock.withPermit(
@@ -36,7 +36,7 @@ export const toolVisibility = <Tools extends Record<string, Tool.Any>, State>({
             return
           }
           previous = current
-          yield* server.notifications["notifications/tools/list_changed"]({})
+          yield* notifications["notifications/tools/list_changed"]({})
         })
       )
       return (effect, request) => (request.method === "tools/call" ? Effect.ensuring(effect, refresh) : effect)

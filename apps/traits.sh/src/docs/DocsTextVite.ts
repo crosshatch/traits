@@ -5,7 +5,6 @@ import * as Array from "effect/Array"
 import { pipe } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
-import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as S from "effect/Schema"
 import * as String from "effect/String"
@@ -17,8 +16,6 @@ import { sections } from "./Vocabulary.ts"
 // Every docs page as plain Markdown, for agents: `/docs/<slug>.md`, and an
 // index of them at `/llms.txt`. Served from content/docs in dev and emitted
 // as files in a build. A build also emits `/sitemap.xml`, for search engines.
-
-const frontmatter = /^---\n(?<fields>[\s\S]*?)\n---\n+/u
 
 interface Page {
   readonly slug: string
@@ -49,31 +46,41 @@ const readPages = async (directory: string): Promise<ReadonlyArray<Page>> => {
   const pages = await Promise.all(
     Array.map(names, async (name) => {
       const source = await readFile(path.join(directory, name), "utf8")
-      const match = frontmatter.exec(source)
-      if (match === null) {
-        return undefined
-      }
-      const meta = fields(match.groups?.fields ?? "")
-      return {
-        slug: String.slice(name, 0, -".md".length),
-        title: meta.title ?? name,
-        description: meta.description ?? "",
-        rank: [(sections as ReadonlyArray<string | undefined>).indexOf(meta.section), Number(meta.order)] as const,
-        // Island directives read as plain Markdown: a tab's label becomes a bold
-        // line, a callout's title a bold lead, and the rest of the fences go. The
-        // specimen only illustrates, so it is dropped.
-        text: pipe(
-          String.slice(source, match[0].length),
-          String.replace(/^:{3,}Tab\{label="(?<label>[^"]*)"\}\n/gmu, "**$<label>**\n"),
-          String.replace(/^:{3,}Callout\{[^}]*?title="(?<title>[^"]*)"[^}]*\}\n/gmu, "**$<title>.** "),
-          String.replace(/^:{2,}\w*(?:\{[^}]*\})?\n/gmu, ""),
-          String.replace(/\n{3,}/gu, "\n\n")
-        )
-      }
+      return pipe(
+        source,
+        S.decodeUnknownOption(
+          S.TemplateLiteralParser([
+            "---\n",
+            S.String.check(S.isPattern(/^(?![\s\S]*\n---(?:\n|$))/u)),
+            "\n---\n",
+            S.String
+          ])
+        ),
+        Option.map(([, block, , body]) => {
+          const meta = fields(block)
+          return {
+            slug: String.slice(name, 0, -".md".length),
+            title: meta.title ?? name,
+            description: meta.description ?? "",
+            rank: [(sections as ReadonlyArray<string | undefined>).indexOf(meta.section), Number(meta.order)] as const,
+            // Island directives read as plain Markdown: a tab's label becomes a bold
+            // line, a callout's title a bold lead, and the rest of the fences go. The
+            // specimen only illustrates, so it is dropped.
+            text: pipe(
+              body,
+              String.replace(/^\n+/u, ""),
+              String.replace(/^:{3,}Tab\{label="(?<label>[^"]*)"\}\n/gmu, "**$<label>**\n"),
+              String.replace(/^:{3,}Callout\{[^}]*?title="(?<title>[^"]*)"[^}]*\}\n/gmu, "**$<title>.** "),
+              String.replace(/^:{2,}\w*(?:\{[^}]*\})?\n/gmu, ""),
+              String.replace(/\n{3,}/gu, "\n\n")
+            )
+          }
+        })
+      )
     })
   )
   // Reading order: by section, then by `order` within it.
-  return Array.sort(Array.filter(pages, Predicate.isNotUndefined), readingOrder)
+  return Array.sort(Array.getSomes(pages), readingOrder)
 }
 
 const llms = (origin: string, pages: ReadonlyArray<Page>) =>

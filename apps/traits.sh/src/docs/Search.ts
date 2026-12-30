@@ -61,7 +61,9 @@ interface Section {
 const entries: ReadonlyArray<Entry> = Array.flatMap(docs, (doc) => {
   const ids = anchors(doc.document)
   const href = SiteRoute.Doc.href({ params: { slug: doc.slug } })
-  const found: Array.NonEmptyArray<Section> = [{ heading: undefined, id: undefined, parts: [doc.description] }]
+  const found: Array.NonEmptyArray<Section> = [
+    { heading: undefined, id: undefined, parts: [doc.frontmatter.description] }
+  ]
   for (const block of doc.document.blocks) {
     const anchor = block._tag === "Heading" ? ids.get(block) : undefined
     if (anchor !== undefined && anchor.level <= 3) {
@@ -73,12 +75,12 @@ const entries: ReadonlyArray<Entry> = Array.flatMap(docs, (doc) => {
   return Array.map(found, ({ heading, id, parts }) => {
     const text = pipe(Array.join(parts, " "), String.replace(/\s+/gu, " "), String.trim)
     return {
-      section: doc.section,
-      page: doc.title,
+      section: doc.frontmatter.section,
+      page: doc.frontmatter.title,
       heading,
       href: id === undefined ? href : `${href}#${id}`,
       text,
-      haystack: String.toLowerCase(`${doc.title} ${heading ?? ""} ${text}`)
+      haystack: String.toLowerCase(`${doc.frontmatter.title} ${heading ?? ""} ${text}`)
     }
   })
 })

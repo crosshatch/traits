@@ -19,7 +19,7 @@ export default Alchemy.Stack(
   Effect.gen(function* () {
     const stage = yield* Alchemy.Stage
     const env = yield* GitHub.GitHubEnv
-    const site = yield* Cloudflare.Website.Vite("Website", {
+    const { url } = yield* Cloudflare.Website.Vite("Website", {
       ...Match.value({ stage, pr: env?.pr }).pipe(
         Match.when({ stage: "prod" }, () => ({ domain: "traits.sh" })),
         Match.when({ pr: Predicate.isNotUndefined }, (target) => ({ domain: `pr-${target.pr}.traits.sh` })),
@@ -32,19 +32,19 @@ export default Alchemy.Stack(
         owner: env.owner,
         repository: env.repository,
         issueNumber: env.pr,
-        body: site.url.pipe(
-          Output.map((url) =>
+        body: url.pipe(
+          Output.map((href) =>
             String.stripMargin(`
             |### traits.sh Preview
             |
             |Commit: ${env.sha}
             |
-            |URL: ${url}
+            |URL: ${href}
             `)
           )
         )
       })
     }
-    return { url: site.url.as<string>() }
+    return { url: url.as<string>() }
   })
 )

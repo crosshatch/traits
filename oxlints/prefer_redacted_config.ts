@@ -3,12 +3,7 @@ import * as Match from "effect/Match"
 import * as Predicate from "effect/Predicate"
 import { defineRule, type ESTree } from "vite-plus/lint/plugins"
 
-import {
-  collectEffectModuleNames,
-  type EffectModuleNames,
-  moduleCallName,
-  moduleMemberName
-} from "./shared/effect_modules.ts"
+import { collectEffectModuleNames, moduleCallName, moduleMemberName } from "./shared/effect_modules.ts"
 
 const secretKey =
   /api[_-]?key|auth[_-]?token|token|secret|password|passwd|private[_-]?key|client[_-]?secret|database[_-]?url|db[_-]?url|connection[_-]?string|dsn/iu
@@ -28,27 +23,6 @@ const keyName = (property: Field): string | undefined =>
         Match.orElse((key) => literalString(key))
       )
 
-const isSecretStringField = (property: Field, names: EffectModuleNames): boolean => {
-  const key = keyName(property)
-  const schema = moduleMemberName({ node: property.value, names, module: "Schema" })
-  return key !== undefined && secretKey.test(key) && schema !== null && stringLoaders.has(schema)
-}
-
-function secretSchemaFields(call: ESTree.CallExpression, names: EffectModuleNames): readonly Field[] {
-  const struct = call.arguments[0]
-  if (struct?.type !== "CallExpression" || moduleCallName({ node: struct, names, module: "Schema" }) !== "Struct") {
-    return []
-  }
-  const fields = struct.arguments[0]
-  if (fields?.type !== "ObjectExpression") {
-    return []
-  }
-  return Array.filter(
-    fields.properties,
-    (property): property is Field => property.type === "Property" && isSecretStringField(property, names)
-  )
-}
-
 /** Require secret-looking configuration to be loaded redacted. */
 export const preferRedactedConfig = defineRule({
   meta: {
@@ -66,6 +40,25 @@ export const preferRedactedConfig = defineRule({
   },
   create(context) {
     const names = collectEffectModuleNames(context.sourceCode.ast)
+    const isSecretStringField = (property: Field): boolean => {
+      const key = keyName(property)
+      const schema = moduleMemberName({ node: property.value, names, module: "Schema" })
+      return key !== undefined && secretKey.test(key) && schema !== null && stringLoaders.has(schema)
+    }
+    const secretSchemaFields = (call: ESTree.CallExpression): readonly Field[] => {
+      const struct = call.arguments[0]
+      if (struct?.type !== "CallExpression" || moduleCallName({ node: struct, names, module: "Schema" }) !== "Struct") {
+        return []
+      }
+      const fields = struct.arguments[0]
+      if (fields?.type !== "ObjectExpression") {
+        return []
+      }
+      return Array.filter(
+        fields.properties,
+        (property): property is Field => property.type === "Property" && isSecretStringField(property)
+      )
+    }
     return {
       CallExpression(node) {
         const loader = moduleCallName({ node, names, module: "Config" })
@@ -78,7 +71,7 @@ export const preferRedactedConfig = defineRule({
           return
         }
         if (loader === "schema") {
-          for (const field of secretSchemaFields(node, names)) {
+          for (const field of secretSchemaFields(node)) {
             context.report({ node: field, messageId: "plainSecretField", data: { key: keyName(field) ?? "" } })
           }
         }

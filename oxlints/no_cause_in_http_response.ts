@@ -14,25 +14,22 @@ type Leak = {
   readonly caught: Option.Option<string>
 }
 
-const isCaught = (node: ESTree.Node, leak: Leak): boolean =>
-  node.type === "Identifier" && Option.contains(leak.caught, node.name)
-
 const on = Match.discriminator("type")
 
-function leaks(node: ESTree.Node | null, leak: Leak): boolean {
-  if (node === null) {
-    return false
-  }
-  const any = (nodes: readonly (ESTree.Node | null)[]) => Array.some(nodes, (child) => leaks(child, leak))
+function leaks(node: ESTree.Node, leak: Leak): boolean {
+  const isCaught = (candidate: ESTree.Node): boolean =>
+    candidate.type === "Identifier" && Option.contains(leak.caught, candidate.name)
+  const any = (nodes: readonly (ESTree.Node | null)[]) =>
+    Array.some(nodes, (child) => child !== null && leaks(child, leak))
   return Match.value(node).pipe(
-    on("Identifier", (identifier) => isCaught(identifier, leak)),
+    on("Identifier", (identifier) => isCaught(identifier)),
     on("CallExpression", (call) => {
       const rendered = moduleCallName({ node: call, names: leak.names, module: "Cause" })
       return (
         (rendered !== null && causeRenderers.has(rendered)) ||
         (call.callee.type === "Identifier" &&
           call.callee.name === "String" &&
-          Array.some(call.arguments, (argument) => isCaught(argument, leak))) ||
+          Array.some(call.arguments, (argument) => isCaught(argument))) ||
         any(call.arguments)
       )
     }),
@@ -41,7 +38,7 @@ function leaks(node: ESTree.Node | null, leak: Leak): boolean {
       "MemberExpression",
       (member) =>
         (!member.computed &&
-          isCaught(member.object, leak) &&
+          isCaught(member.object) &&
           member.property.type === "Identifier" &&
           member.property.name === "message") ||
         leaks(member.object, leak)
@@ -104,21 +101,23 @@ export const noCauseInHttpResponse = defineRule({
   },
   create(context) {
     const names = collectEffectModuleNames(context.sourceCode.ast)
-    const check = (node: ESTree.Node, body: ESTree.Node | undefined) => {
-      if (body !== undefined && leaks(body, { names, caught: caughtBinding(node, names) })) {
+    const check = (node: ESTree.Node, body: ESTree.Node) => {
+      if (leaks(body, { names, caught: caughtBinding(node, names) })) {
         context.report({ node, messageId: "leak" })
       }
     }
     return {
       CallExpression(node) {
         const constructor = moduleCallName({ node, names, module: "HttpServerResponse" })
-        if (constructor !== null && bodyConstructors.has(constructor)) {
-          check(node, node.arguments[0])
+        const body = node.arguments[0]
+        if (constructor !== null && bodyConstructors.has(constructor) && body !== undefined) {
+          check(node, body)
         }
       },
       NewExpression(node) {
-        if (node.callee.type === "Identifier" && node.callee.name === "Response") {
-          check(node, node.arguments[0])
+        const body = node.arguments[0]
+        if (node.callee.type === "Identifier" && node.callee.name === "Response" && body !== undefined) {
+          check(node, body)
         }
       }
     }

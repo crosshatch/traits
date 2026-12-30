@@ -132,12 +132,7 @@
       },
       "required": ["command"],
       "additionalProperties": true,
-      "description": "A formatter command for the files Traits writes. It receives a file's text on standard input and its standard output is written in its place. Traits writes two-space JSON when omitted.",
-      "allOf": [
-        {
-          "description": "The formatter for the files Traits writes. Traits writes two-space JSON when omitted."
-        }
-      ]
+      "description": "A formatter command for the files Traits writes. It receives a file's text on standard input and its standard output is written in its place. Traits writes two-space JSON when omitted."
     },
     "elicitation": {
       "type": "string",

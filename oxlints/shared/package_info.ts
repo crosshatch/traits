@@ -58,4 +58,4 @@ export const findPackageInfo = (context: Context, from: string): PackageInfo | n
 }
 
 /** The directory of the file being linted. */
-export const fileDirectory = (context: Context) => Path.dirname(normalizePath(context.filename))
+export const fileDirectory = (context: Context) => pipe(context.filename, normalizePath, Path.dirname)

@@ -6,11 +6,17 @@ import * as S from "effect/Schema"
 import * as Comparison from "../Comparison/index.ts"
 import { Tension } from "./Tension.ts"
 
+/** A tension a review said can stay, with the reason it gave. */
+export interface DismissedTension {
+  readonly tension: Tension
+  readonly reason: string
+}
+
 /** What a search for tensions found, and how much of it the decision model had to be asked. */
 export interface TensionDetection {
   readonly tensions: ReadonlyArray<Tension>
   readonly uncertain: ReadonlyArray<Tension>
-  readonly dismissed: ReadonlyArray<{ readonly tension: Tension; readonly reason: string }>
+  readonly dismissed: ReadonlyArray<DismissedTension>
   readonly counts: Comparison.ComparisonCounts
 }
 
@@ -20,7 +26,7 @@ export interface TensionDetection {
  */
 export const detect = Effect.fn("Tension.detect")(function* (options: Comparison.CompareOptions) {
   const { comparisons, counts } = yield* Comparison.compare(options)
-  const dismissed: Array<{ readonly tension: Tension; readonly reason: string }> = []
+  const dismissed: Array<DismissedTension> = []
   const uncertain: Array<Tension> = []
   const tensions: Array<Tension> = []
   for (const {

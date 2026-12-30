@@ -36,7 +36,7 @@ const Pages = <M>(h: Html.H<M>, current: string | undefined) =>
                   href: SiteRoute.Doc.href({ params: { slug: doc.slug } }),
                   "aria-current": doc.slug === current ? "page" : undefined
                 })
-                .children(doc.title)
+                .children(doc.frontmatter.title)
             )
           )
         )
@@ -63,23 +63,10 @@ const TopBar = <M>(h: Html.H<M>) =>
         .children(ThemeToggle(h, { key: "docs-theme" }))
     )
 
-const Elsewhere = <M>(h: Html.H<M>, key: string) =>
-  h.div
-    .class("flex items-center justify-between border-b border-rule pb-4")
-    .children(Socials(h), ThemeToggle(h, { key }))
-
 interface Outline {
   readonly outline: ReadonlyArray<Anchor>
   readonly active: string | null
 }
-
-// The rail on wide screens: the community links, then the page's headings.
-const Rail = <M>(h: Html.H<M>, options: Outline) =>
-  h.aside
-    .class(
-      "sticky top-14 col-start-3 row-start-2 grid max-h-[calc(100svh-3.5rem)] gap-10 self-start overflow-y-auto py-10 pr-6 pl-8 max-xl:hidden print:hidden scrollbar-block"
-    )
-    .children(Socials(h, { stacked: true }), OnThisPage(h, options))
 
 const OnThisPage = <M>(h: Html.H<M>, { outline, active }: Outline) =>
   outline.length > 1 &&
@@ -138,25 +125,28 @@ export const DocsLayout = <M>(
         .children(
           h.div.class("flex items-center").children(Home(h)),
           SearchBox(h, { key: "docs-search-menu", props: { shortcut: false } }),
-          h.details
-            .class("group flex")
-            .children(
-              h.summary
-                .class(
-                  "-mr-5 flex h-full cursor-pointer list-none items-center px-5 font-mono text-small tracking-[0.08em] text-muted uppercase outline-none transition-colors hover:bg-fill hover:text-ink focus-visible:bg-fill focus-visible:text-ink [&::-webkit-details-marker]:hidden"
-                )
-                .children(
-                  h.span.class("group-open:hidden").children("menu"),
-                  h.span.class("hidden group-open:inline").children("close")
-                ),
-              h.nav
-                .class(
-                  "absolute inset-x-0 top-full grid max-h-[calc(100svh-3.5rem)] gap-8 overflow-y-auto border-b border-rule bg-paper px-5 pt-3 pb-6",
-                  "motion-safe:group-open:animate-[menu-enter_220ms_cubic-bezier(0.2,0.8,0.2,1)]"
-                )
-                .attr("aria-label", "Docs")
-                .children(Elsewhere(h, "docs-theme-menu"), Pages(h, options.current))
-            )
+          h.details.class("group flex").children(
+            h.summary
+              .class(
+                "-mr-5 flex h-full cursor-pointer list-none items-center px-5 font-mono text-small tracking-[0.08em] text-muted uppercase outline-none transition-colors hover:bg-fill hover:text-ink focus-visible:bg-fill focus-visible:text-ink [&::-webkit-details-marker]:hidden"
+              )
+              .children(
+                h.span.class("group-open:hidden").children("menu"),
+                h.span.class("hidden group-open:inline").children("close")
+              ),
+            h.nav
+              .class(
+                "absolute inset-x-0 top-full grid max-h-[calc(100svh-3.5rem)] gap-8 overflow-y-auto border-b border-rule bg-paper px-5 pt-3 pb-6",
+                "motion-safe:group-open:animate-[menu-enter_220ms_cubic-bezier(0.2,0.8,0.2,1)]"
+              )
+              .attr("aria-label", "Docs")
+              .children(
+                h.div
+                  .class("flex items-center justify-between border-b border-rule pb-4")
+                  .children(Socials(h), ThemeToggle(h, { key: "docs-theme-menu" })),
+                Pages(h, options.current)
+              )
+          )
         ),
       h.main
         .class(
@@ -167,5 +157,9 @@ export const DocsLayout = <M>(
           h.div.class("mx-auto w-full max-w-[42rem] flex-1").children(...options.content),
           Footer(h, { inDocs: true })
         ),
-      Rail(h, options)
+      h.aside
+        .class(
+          "sticky top-14 col-start-3 row-start-2 grid max-h-[calc(100svh-3.5rem)] gap-10 self-start overflow-y-auto py-10 pr-6 pl-8 max-xl:hidden print:hidden scrollbar-block"
+        )
+        .children(Socials(h, { stacked: true }), OnThisPage(h, options))
     )

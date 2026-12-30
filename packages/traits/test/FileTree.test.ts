@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 
-import * as FileTree from "../Cli/FileTree.ts"
+import * as FileTree from "../util/FileTree.ts"
 
 describe("file tree rendering", () => {
   it("sorts paths and collapses single-child directories", () => {
