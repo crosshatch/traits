@@ -25,7 +25,6 @@ import * as S from "effect/Schema"
 import * as String from "effect/String"
 
 import * as Acquisition from "../Acquisition/index.ts"
-import * as Activation from "../Activation.ts"
 import { IncompleteAssessmentReason } from "../Assessment/index.ts"
 import { CheckResult } from "../Check/index.ts"
 import { Database, DatabaseProvider } from "../Database/index.ts"
@@ -40,6 +39,7 @@ import * as Report from "../Report/index.ts"
 import { Findings } from "../Review/index.ts"
 import { Digest, FilePin, Reason } from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
+import * as Settings from "../Settings.ts"
 import * as Tension from "../Tension/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
@@ -404,7 +404,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     () =>
       Effect.gen(function* () {
         const { services } = yield* setup()
-        yield* Activation.save(true).pipe(Effect.provide(services))
+        yield* Settings.update({ disabled: true }).pipe(Effect.provide(services))
         const client = yield* McpTest.makeClient(Mcp.layer, {
           protocols: [McpProtocol.v2025_11_25]
         }).pipe(Effect.provide(Context.add(services, TraitsSession.TraitsSession, { id: "parent", nested: true })))

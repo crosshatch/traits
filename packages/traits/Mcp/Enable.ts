@@ -3,8 +3,8 @@ import * as Toolkit from "effect/ai/Toolkit"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import * as Activation from "../Activation.ts"
 import { Database, DatabaseError } from "../Database/index.ts"
+import * as Settings from "../Settings.ts"
 
 export const Enable = Tool.make("enable", {
   description:
@@ -21,7 +21,7 @@ export const toolkit = Toolkit.make(Enable)
 
 export const layer = toolkit.toLayer({
   enable: Effect.fn("Mcp.enable")(function* () {
-    yield* Activation.save(false)
+    yield* Settings.update({ disabled: false })
     return { instructions: "Traits is on. Refresh the tools and call check." }
   })
 })

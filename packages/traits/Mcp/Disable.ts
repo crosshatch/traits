@@ -3,8 +3,8 @@ import * as Toolkit from "effect/ai/Toolkit"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import * as Activation from "../Activation.ts"
 import { Database, DatabaseError } from "../Database/index.ts"
+import * as Settings from "../Settings.ts"
 
 export const Disable = Tool.make("disable", {
   description:
@@ -21,7 +21,7 @@ export const toolkit = Toolkit.make(Disable)
 
 export const layer = toolkit.toLayer({
   disable: Effect.fn("Mcp.disable")(function* () {
-    yield* Activation.save(true)
+    yield* Settings.update({ disabled: true })
     return {
       instructions:
         "Traits is off and its other tools are hidden. Tell the user they can ask for trait checking to turn it back on."
