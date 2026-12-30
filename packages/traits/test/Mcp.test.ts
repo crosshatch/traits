@@ -1813,7 +1813,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         assert.deepEqual(rejected.structuredContent, {
           accepted: [],
           rejected: [{ id: 1, reason: "Stale" }],
-          next: [Mcp.Dismiss.nextSteps.Stale]
+          next: [Mcp.Dismiss.staleStep]
         })
       })
   )
@@ -1855,7 +1855,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const file = path.join(root, "traits/example.md")
       const moved = path.join(root, "traits/moved.md")
       const content = yield* fs.readFileString(file)
-      const stale = { accepted: [], rejected: [{ id: 1, reason: "Stale" }], next: [Mcp.Dismiss.nextSteps.Stale] }
+      const stale = { accepted: [], rejected: [{ id: 1, reason: "Stale" }], next: [Mcp.Dismiss.staleStep] }
       const edited = { ...stale, warning: unchecked("traits/example.md") }
       yield* fs.rename(file, moved)
       const renamed = yield* dismiss
@@ -1890,7 +1890,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual(expired.structuredContent, {
         accepted: [],
         rejected: [{ id: 1, reason: "Stale" }],
-        next: [Mcp.Dismiss.nextSteps.Stale]
+        next: [Mcp.Dismiss.staleStep]
       })
       const config = path.join(root, "traits.json")
       const original = yield* fs.readFileString(config)
@@ -1899,7 +1899,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual(switched.structuredContent, {
         accepted: [],
         rejected: [{ id: 2, reason: "Stale" }],
-        next: [Mcp.Dismiss.nextSteps.Stale]
+        next: [Mcp.Dismiss.staleStep]
       })
       yield* fs.writeFileString(config, original)
       yield* fs.writeFileString(path.join(root, "a.ts"), "changed")
@@ -1907,7 +1907,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual(changed.structuredContent, {
         accepted: [],
         rejected: [{ id: 2, reason: "Stale" }],
-        next: [Mcp.Dismiss.nextSteps.Stale],
+        next: [Mcp.Dismiss.staleStep],
         warning: unchecked("a.ts")
       })
       yield* fs.writeFileString(path.join(root, "a.ts"), "export {}")
@@ -1937,7 +1937,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual(duplicate.structuredContent, {
         accepted: [],
         rejected: [{ id: 3, reason: "Stale" }],
-        next: [Mcp.Dismiss.nextSteps.Stale]
+        next: [Mcp.Dismiss.staleStep]
       })
       const segments = yield* saved
       assert.include(
@@ -1981,8 +1981,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const duplicate = yield* client.callTool({ name: "dismiss", arguments: { dismissals: [entry, entry] } })
       assert.deepEqual(duplicate.structuredContent, {
         accepted: [],
-        rejected: [{ id: 1, reason: "Duplicate" }],
-        next: [Mcp.Dismiss.nextSteps.Duplicate]
+        rejected: [{ id: 1, reason: "Duplicate" }]
       })
       const responses = yield* Effect.all(
         Array.makeBy(2, () => client.callTool({ name: "dismiss", arguments: { dismissals: [entry] } })),
@@ -1992,7 +1991,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         Array.map(responses, (response) => response.structuredContent),
         [
           { accepted: [1], rejected: [] },
-          { accepted: [], rejected: [{ id: 1, reason: "Stale" }], next: [Mcp.Dismiss.nextSteps.Stale] }
+          { accepted: [], rejected: [{ id: 1, reason: "Stale" }], next: [Mcp.Dismiss.staleStep] }
         ]
       )
     })
@@ -2029,14 +2028,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual(settled.structuredContent, {
         accepted: [],
         rejected: [{ id: 999, reason: "Stale" }],
-        next: [Mcp.Dismiss.nextSteps.Stale]
+        next: [Mcp.Dismiss.staleStep]
       })
       yield* TempRepo.write({ root, file: "c.ts", content: "export {}" })
       const added = yield* dismiss(999)
       assert.deepEqual(added.structuredContent, {
         accepted: [],
         rejected: [{ id: 999, reason: "Stale" }],
-        next: [Mcp.Dismiss.nextSteps.Stale],
+        next: [Mcp.Dismiss.staleStep],
         warning: unchecked("c.ts")
       })
     })
@@ -2085,7 +2084,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           { id: ids["f.ts"], reason: "Unreadable" },
           { id: 999, reason: "Stale" }
         ],
-        next: [Mcp.Dismiss.nextSteps.Stale, Mcp.Dismiss.nextSteps.Duplicate, Mcp.Dismiss.nextSteps.Unreadable],
+        next: [Mcp.Dismiss.staleStep],
         warning: unchecked("b.ts", "f.ts")
       })
       const segments = yield* saved

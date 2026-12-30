@@ -5,10 +5,10 @@
 The MCP `check` tool's reply carries `next`, with one short step for each of
 suspicions, contradictions and incomplete checks that its report holds. The step
 for suspicions tells the agent to fix or dismiss them and check again. The
-`dismiss` tool's reply carries `next` for stale, duplicate and unreadable
-rejections. The `acquire` tool's reply names its steps `next` too, in place of
-`instructions`, and returns the candidate trait as `analysis`. The descriptions
-of `check`, `dismiss` and `acquire` no longer repeat these steps.
+`dismiss` tool's reply carries `next` for stale IDs. The `acquire` tool's reply
+names its steps `next` too, in place of `instructions`, and returns the
+candidate trait as `analysis`. The descriptions of `check`, `dismiss` and
+`acquire` no longer repeat these steps.
 
 The tool definitions the MCP server sends are about 60% smaller: schemas that
 several tools repeat, such as a trait definition, are now defined once and

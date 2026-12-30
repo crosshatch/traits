@@ -63,11 +63,10 @@ export const CheckReply = S.Struct({
 /** The steps a reply gives for the results that call for one, so that the agent need not recall the tool description. Uncertain matches call for none. */
 export const nextSteps = {
   contradictions:
-    "Contradictions: do not edit source for them. Propose revising, merging or narrowing the traits with proposeTraits, or keep both if the user says they do not conflict.",
+    "Contradictions: do not edit source for them. Propose a change to the traits with proposeTraits, or keep both if the user says they do not conflict.",
   suspicions:
-    "Suspicions: verify each against its source and trait. Fix confirmed violations with minimal behavior-preserving edits, call dismiss once for all verified false positives, then call check again.",
-  incomplete:
-    "Incomplete checks: the next check retries them, after retryAfterSeconds for a RateLimitError. When you report your work, tell the user which remain and why."
+    "Suspicions: verify each against its source and trait. Fix confirmed violations, dismiss verified false positives, then call check again.",
+  incomplete: "Incomplete checks: when you report your work, tell the user which remain and why."
 }
 
 /** What a narrowed check's reply says, so that a pass is not read as a pass of the whole project. */
@@ -95,13 +94,13 @@ export const dependencies = [
 
 export const Check = Tool.make("check", {
   description: String.stripMargin(`
-  | Call this tool whenever a project file or directory changes, or a command runs that may have changed one, including your own fixes. If unsure whether anything changed, call it.
+  | Call this tool whenever a project file or directory changes, or a command runs that may have changed one, including your own fixes.
   | Checks files against traits, the project's conventions. Results are cached per file except for traits with preludes, which gather fresh evidence on each check. Set verbose to true for all assessed segments and trait guidance. Use inspect to query the latest successful check without rerunning it.
-  | Give files or traits to narrow one check to some of the files and some of the traits the project selects: workspace-relative paths or globs, where a directory stands for everything under it. Use them to iterate on one trait or one area. Unchanged files cost nothing to recheck, so narrowing saves little otherwise, and a narrowed check says nothing about the rest: finish with a check that gives neither. A traits pattern that matches no trait file fails.
-  | Returns { report, next }, with report omitted by default when there are no suspicions, incomplete checks, contradictions or uncertain matches. next gives the steps that suspicions, contradictions and incomplete checks call for: follow it. The report lists each file's suspicions and incomplete checks, plus guidance for each trait they violate. A suspicion says that something within its location may violate the trait, or something in the file when it has no location. One in a trait file is a metatrait finding. In verbose mode each entry in report.findings includes scores and a verdict whose _tag identifies the outcome. Dismissed findings already pass.
+  | Give files or traits to narrow one check to some of the files and some of the traits the project selects: workspace-relative paths or globs, where a directory stands for everything under it. Use them to iterate on one trait or one area. A narrowed check says nothing about the rest: finish with a check that gives neither. A traits pattern that matches no trait file fails.
+  | Returns { report, next }, with report omitted by default when there are no suspicions, incomplete checks, contradictions or uncertain matches. next gives the steps that suspicions, contradictions and incomplete checks call for. The report lists each file's suspicions and incomplete checks, plus guidance for each trait they violate. A suspicion says that something within its location may violate the trait, or something in the file when it has no location. One in a trait file is a metatrait finding. In verbose mode each entry in report.findings includes scores and a verdict whose _tag identifies the outcome. Dismissed findings already pass.
   | A file over 128 KiB is not checked unless oversized in traits.json covers it, even when files names it. warning lists each one skipped.
   | report.incompleteComparisons counts unanswered trait pairs, which are incomplete checks too, even if files is empty.
-  | report.contradictions lists pairs of traits that contradict each other, so no file can satisfy both. Those traits are not checked until the contradiction is resolved, and guidance includes both traits of each pair.
+  | report.contradictions lists pairs of traits that contradict each other. Those traits are not checked until the contradiction is resolved, and guidance includes both traits of each pair.
   | Trait references and keys in guidance and uncertain are workspace-relative trait file paths. report.uncertain groups uncertain scores by trait. Each group lists every uncertain segment in the order checked in its segments array, with reason "applicability" when the subject is in doubt or "conformance" when the assertion is. An uncertain match is not a suspicion and is no basis for a fix or a dismissal.
   | Conformance is the probability that the assertion holds given that the subject applies. Suspicions fall below the lower cutoff. Incomplete checks are informational, and the next call retries them.
   | Finding IDs expire when dismiss accepts them or the next check succeeds.
@@ -154,7 +153,7 @@ export const layer = toolkit.toLayer(
         const checkResult = yield* check.pipe(Effect.provideService(CheckSelection, selection))
         const obsolete = Array.isReadonlyArrayNonEmpty(removed)
           ? [
-              `traits-lock.json holds rulings that no longer apply, about traits that are gone or are now the project's own: ${Array.join(removed, ", ")}. Call acquire to drop them, then tell the user to commit traits-lock.json.`
+              `traits-lock.json holds rulings that no longer apply, about traits that are gone or are now the project's own: ${Array.join(removed, ", ")}. Call acquire to drop them.`
             ]
           : []
         const narrowed = files === undefined && traits === undefined ? undefined : selection

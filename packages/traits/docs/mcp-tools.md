@@ -82,8 +82,8 @@ instead and records your answer itself, returned as `recorded`. After a trait is
 enabled, the agent checks against it and settles what it flags before calling
 again for the next.
 
-Each reply carries `next`, the steps for the agent to take, such as how to
-answer the `prompt` or what to tell you about rulings that were dropped.
+A reply carries `next` when there is a step for the agent to take, such as how
+to answer the `prompt`.
 
 It also changes a ruling already given. Ask your agent to enable or disable one
 acquired trait and it calls `acquire` with a `ruling` that has the `path` and no
@@ -123,8 +123,8 @@ finding's ID once, with concrete evidence of up to 2,000 characters, and only
 for findings marked dismissible. A dismissal passes the finding's location, or
 the whole file, until the file or the trait's criteria change. It returns the
 accepted IDs and the rejected ones with a reason: `Stale`, `Duplicate`,
-`NotDismissible` or `Unreadable`. `next` gives a step for the reasons that call
-for one. See [settling findings](fixing.md#through-mcp).
+`NotDismissible` or `Unreadable`. `next` says what to do about stale IDs. See
+[settling findings](fixing.md#through-mcp).
 
 ## inspect
 
