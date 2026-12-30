@@ -1,5 +1,6 @@
 import * as Tool from "effect/ai/Tool"
 import * as Toolkit from "effect/ai/Toolkit"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
@@ -9,7 +10,7 @@ import * as Settings from "../Settings.ts"
 export const Disable = Tool.make("disable", {
   description:
     "Turn Traits off for this repository and its worktrees. Its tools are then hidden, this one included, leaving only enable. Call it only when the user asks to turn Traits or trait checking off.",
-  success: S.Struct({ instructions: S.String }),
+  success: S.Struct({ next: S.NonEmptyArray(S.String) }),
   failure: DatabaseError,
   dependencies: [Database]
 })
@@ -23,8 +24,9 @@ export const layer = toolkit.toLayer({
   disable: Effect.fn("Mcp.disable")(function* () {
     yield* Settings.update({ disabled: true })
     return {
-      instructions:
+      next: Array.make(
         "Traits is off and its other tools are hidden. Tell the user they can ask for trait checking to turn it back on."
+      )
     }
   })
 })

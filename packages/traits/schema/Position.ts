@@ -11,7 +11,7 @@ export type Position = typeof Position.Type
 export const Position = S.Struct({
   line: Line,
   column: Column
-})
+}).annotate({ identifier: "Position" })
 
 export const PositionFromString = S.TemplateLiteralParser([Line, ":", Column]).pipe(
   S.decodeTo(

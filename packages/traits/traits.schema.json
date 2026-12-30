@@ -220,6 +220,12 @@
     "PositiveDurationEncoded": {
       "type": "string"
     },
+    "Probability": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "A probability, from 0 to 1."
+    },
     "OrderedCutoffs": {
       "type": "array",
       "maxItems": 2,
@@ -227,16 +233,10 @@
       "description": "The lower and upper cutoffs between which a score is uncertain.",
       "items": [
         {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1,
-          "description": "A probability, from 0 to 1."
+          "$ref": "#/definitions/Probability"
         },
         {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1,
-          "description": "A probability, from 0 to 1."
+          "$ref": "#/definitions/Probability"
         }
       ]
     },

@@ -72,9 +72,15 @@ export const fromCheckResult = ({
 /** The file, trait and location that narrow a snapshot to matching results. */
 export type SnapshotFilter = typeof SnapshotFilter.Type
 export const SnapshotFilter = S.Struct({
-  path: WorkspacePath.pipe(S.optionalKey),
-  trait: WorkspacePath.pipe(S.optionalKey),
-  location: PositionRange.PositionRange.pipe(S.optionalKey)
+  path: WorkspacePath.annotateKey({
+    description: "The workspace-relative path of the checked file whose results are returned."
+  }).pipe(S.optionalKey),
+  trait: WorkspacePath.annotateKey({
+    description: "The workspace-relative path of the trait file whose results are returned."
+  }).pipe(S.optionalKey),
+  location: PositionRange.PositionRange.annotateKey({
+    description: "The range that returned results overlap. A whole-file result overlaps every range."
+  }).pipe(S.optionalKey)
 })
 
 export const filter = (snapshot: Snapshot, { path, trait, location }: SnapshotFilter): Snapshot => {

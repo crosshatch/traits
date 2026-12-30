@@ -48,7 +48,7 @@ export const EvolveParameters = S.Struct({
 
 export const Evolve = Tool.make("evolve", {
   description:
-    "Edit, split, merge, rename, add or remove project traits. Omit before to create traits or omit after to delete them. Omitted fields in replacement definitions are removed. Pass the entire approved adoption unchanged, including expected and the approved directory. Propose new collections before saving. If several inputs share a retained name, specify directory to disambiguate. path filters check targets. Returns workspace-relative paths. Never weaken a trait to silence a finding.",
+    "Saves one change the user approved to project traits: an edit, split, merge, rename, addition or removal. Pass an adoption from proposeTraits unchanged, including expected and directory. Omit before to create traits or omit after to delete them. Each replacement definition is complete, so a field it omits is removed. A trait's path limits the files it is checked against, while directory says where it is saved. A new trait directory needs approval through proposeTraits first. When several replaced traits share a name that is kept, directory says which one each replacement stands for. Returns the workspace-relative paths replaced and saved. Never weaken a trait to silence a finding.",
   parameters: EvolveParameters,
   success: S.Struct({ before: S.Array(WorkspacePath), after: S.Array(WorkspacePath) }),
   failure: S.Union([

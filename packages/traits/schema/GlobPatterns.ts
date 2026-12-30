@@ -16,11 +16,10 @@ export const GlobPattern = S.String.check(isNonBlankPattern, S.isMaxLength(500))
       "A glob pattern for /-separated paths relative to some directory, such as **/*.{ts,tsx}: * matches within one name, ? one character, [abc] one of a set, ** any number of whole directories, and {a,b} either alternative. A pattern ending in / matches everything under that directory. Names starting with . are matched like any other, and malformed syntax matches literally."
   })
 
-/** Glob patterns that a path matches when it matches any one of them. */
+/** One glob pattern or several, of which a path matches any one. */
 export type GlobPatterns = typeof GlobPatterns.Type
 export const GlobPatterns = S.Union([GlobPattern, S.NonEmptyArray(GlobPattern)]).annotate({
-  description:
-    "Glob patterns that a path matches when it matches any one of them. One pattern can be written on its own in place of a list of one."
+  description: "One glob pattern or several, of which a path matches any one."
 })
 
 const cache = new Map<GlobPattern, Glob.Glob>()
