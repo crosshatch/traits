@@ -3,7 +3,17 @@ import { Plugin, Tool } from "@opencode/plugin/effect"
 import type { ToolHooks } from "@opencode/plugin/effect/tool"
 import { FileDiff } from "@opencode/schema/file-diff"
 import { AbsolutePath } from "@opencode/schema/schema"
-import { Array, Data, Effect, FileSystem, Match, Option, Path, pipe, Predicate, Result, Schema as S } from "effect"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Data from "effect/Data"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Match from "effect/Match"
+import * as Option from "effect/Option"
+import * as Path from "effect/Path"
+import * as Predicate from "effect/Predicate"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 
 /** What a guard has to say about a call it lets through. */
 export interface TraitsReport {

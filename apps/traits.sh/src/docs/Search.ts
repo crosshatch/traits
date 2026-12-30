@@ -1,5 +1,9 @@
-import { Array, Option, Order, pipe, String } from "effect"
-import type { Markdown } from "effect/ui/html"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as Order from "effect/Order"
+import * as String from "effect/String"
+import type * as Markdown from "effect/ui/html/Markdown"
 
 import { SiteRoute } from "../routes.ts"
 import { docs } from "./Docs.ts"

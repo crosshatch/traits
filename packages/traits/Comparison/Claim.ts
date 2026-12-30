@@ -1,4 +1,6 @@
-import { Effect, pipe, Schema as S } from "effect"
+import { pipe } from "effect"
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
 
 import { Digest } from "../schema/index.ts"
 import { type Trait, TraitClaim } from "../Trait/index.ts"

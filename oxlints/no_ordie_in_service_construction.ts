@@ -1,4 +1,6 @@
-import { Array, String, pipe } from "effect"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import { defineRule, type ESTree } from "vite-plus/lint/plugins"
 
 import {

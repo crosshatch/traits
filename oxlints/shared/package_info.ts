@@ -2,7 +2,11 @@ import Fs from "node:fs"
 import Path from "node:path"
 import { fileURLToPath } from "node:url"
 
-import { MutableHashMap, Option, pipe, Schema as S, String } from "effect"
+import { pipe } from "effect"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as Option from "effect/Option"
+import * as S from "effect/Schema"
+import * as String from "effect/String"
 import type { Context } from "vite-plus/lint/plugins"
 
 export interface PackageInfo {

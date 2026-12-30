@@ -1,5 +1,7 @@
-import { Effect, Option } from "effect"
-import { Command, Flag } from "effect/cli"
+import * as Command from "effect/cli/Command"
+import * as Flag from "effect/cli/Flag"
+import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 
 import { ProjectStore, pullAssessments } from "../../Local/index.ts"
 import * as Format from "../../util/Format.ts"

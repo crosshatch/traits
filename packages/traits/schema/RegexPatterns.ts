@@ -1,4 +1,6 @@
-import { Array, Result, Schema as S } from "effect"
+import * as Array from "effect/Array"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 
 import { isNonBlankPattern } from "./checks.ts"
 

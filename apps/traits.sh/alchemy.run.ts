@@ -2,7 +2,11 @@ import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as GitHub from "@alchemy.run/github"
 import * as Alchemy from "alchemy"
 import * as Output from "alchemy/Output"
-import { Effect, Layer, Match, Predicate, String } from "effect"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Match from "effect/Match"
+import * as Predicate from "effect/Predicate"
+import * as String from "effect/String"
 
 import PackageJson from "./package.json" with { type: "json" }
 

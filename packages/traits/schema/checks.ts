@@ -1,4 +1,4 @@
-import { Schema as S } from "effect"
+import * as S from "effect/Schema"
 
 export const isKebabCasePattern = S.isPattern(/^(?=.{1,200}$)[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u, {
   message:

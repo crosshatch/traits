@@ -1,4 +1,9 @@
-import { Array, Effect, FileSystem, Layer, pipe, Schema as S } from "effect"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
+import * as S from "effect/Schema"
 
 import { SegmentAssessment } from "../Assessment/index.ts"
 import { Claim, ComparisonStore } from "../Comparison/index.ts"

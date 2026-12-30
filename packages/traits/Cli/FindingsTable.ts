@@ -1,4 +1,5 @@
-import { Array, String } from "effect"
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 
 import * as Display from "./Display.ts"
 import * as FileChecks from "./FileChecks.ts"

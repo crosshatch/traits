@@ -1,4 +1,5 @@
-import { pipe, String } from "effect"
+import { pipe } from "effect"
+import * as String from "effect/String"
 import type { ESTree, Rule } from "vite-plus/lint/plugins"
 
 import { fileDirectory, findPackageInfo } from "./shared/package_info.ts"

@@ -1,5 +1,11 @@
-import { Cause, Effect, FileSystem, Function, Path, pipe, Schema as S } from "effect"
-import { CliError } from "effect/cli"
+import { pipe } from "effect"
+import * as Cause from "effect/Cause"
+import * as CliError from "effect/cli/CliError"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Function from "effect/Function"
+import * as Path from "effect/Path"
+import * as S from "effect/Schema"
 
 import { GitRoot } from "../Git/index.ts"
 import { GlobPatterns, Input, WorkspacePath } from "../schema/index.ts"

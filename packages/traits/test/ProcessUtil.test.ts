@@ -1,7 +1,9 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Effect, Redacted, String } from "effect"
-import { ChildProcess } from "effect/process"
+import * as Effect from "effect/Effect"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as Redacted from "effect/Redacted"
+import * as String from "effect/String"
 
 import * as ProcessUtil from "../util/ProcessUtil.ts"
 

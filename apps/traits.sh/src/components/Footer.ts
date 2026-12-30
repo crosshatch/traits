@@ -1,5 +1,6 @@
-import { Array, DateTime } from "effect"
-import type { Html } from "effect/ui/html"
+import * as Array from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import type * as Html from "effect/ui/html/Html"
 
 import { SiteRoute } from "../routes.ts"
 import { links } from "./Start.ts"

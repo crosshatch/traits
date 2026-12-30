@@ -1,4 +1,5 @@
-import { Function, Option } from "effect"
+import * as Function from "effect/Function"
+import * as Option from "effect/Option"
 
 import { GlobPatterns, RegexPatterns, type ResolvedFile } from "../schema/index.ts"
 import type * as Trait from "../Trait/index.ts"

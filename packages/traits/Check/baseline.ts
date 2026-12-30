@@ -1,4 +1,6 @@
-import { Array, Effect, Number } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
 
 import { AssessmentStore } from "../Assessment/index.ts"
 import * as Input from "../Input/index.ts"

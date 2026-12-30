@@ -1,4 +1,4 @@
-import { Array } from "effect"
+import * as Array from "effect/Array"
 import { defineRule } from "vite-plus/lint/plugins"
 
 import { declaredTable, tableFactories } from "./shared/drizzle_tables.ts"

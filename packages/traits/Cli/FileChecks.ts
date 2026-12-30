@@ -1,4 +1,7 @@
-import { Array, Number, Order, String } from "effect"
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as Order from "effect/Order"
+import * as String from "effect/String"
 
 import type { PositionRange, WorkspacePath } from "../schema/index.ts"
 

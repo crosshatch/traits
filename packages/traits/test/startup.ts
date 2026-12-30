@@ -3,7 +3,13 @@ import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
-import { Array as Arr, Config, Effect, Number as Num, Path, Record, String as Str } from "effect"
+import * as Arr from "effect/Array"
+import * as Config from "effect/Config"
+import * as Effect from "effect/Effect"
+import * as Num from "effect/Number"
+import * as Path from "effect/Path"
+import * as Record from "effect/Record"
+import * as Str from "effect/String"
 
 import * as TempRepo from "./TempRepo.ts"
 import { marker } from "./workers/OfflineProvider.ts"
@@ -11,7 +17,7 @@ import { marker } from "./workers/OfflineProvider.ts"
 // Run after building. Exercise the published entry point in fresh processes with no network or real credentials.
 Effect.gen(function* () {
   const path = yield* Path.Path
-  const cli = yield* path.fromFileUrl(new URL("../dist/bin/traits.js", import.meta.url))
+  const cli = yield* path.fromFileUrl(new URL("../dist/Cli/main.js", import.meta.url))
   const probe = new URL("../dist/test/workers/StartupProbe.js", import.meta.url).href
   const cwd = yield* TempRepo.make({
     "traits/example.md": "---\nname: example\npurpose: Example\nassertion: Avoid bad.\n---\n",

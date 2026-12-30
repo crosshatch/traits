@@ -1,4 +1,10 @@
-import { Array, Effect, FileSystem, Path, Predicate, Record, Schema as S } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Path from "effect/Path"
+import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
+import * as S from "effect/Schema"
 
 import * as Evolution from "../../Evolution/index.ts"
 import { GitRoot } from "../../Git/index.ts"

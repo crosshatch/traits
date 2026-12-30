@@ -1,5 +1,6 @@
-import type { Result } from "effect"
-import { type AiError, Decision } from "effect/ai"
+import type * as AiError from "effect/ai/AiError"
+import * as Decision from "effect/ai/Decision"
+import type * as Result from "effect/Result"
 
 import { conformanceCriteria } from "../../Assessment/index.ts"
 import type { DecisionSpendError } from "../../Decision/index.ts"

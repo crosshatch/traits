@@ -4,7 +4,7 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
-    "build": "tsrs -b tsconfig.json && vp build packages/traits",
+    "build": "tsrs -b tsconfig.json",
     "changeset": "changeset",
     "check": "vp check && pnpm build && pnpm test",
     "format": "vp fmt .",

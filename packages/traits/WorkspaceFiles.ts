@@ -1,4 +1,9 @@
-import { Array, Effect, FileSystem, Path, pipe, String } from "effect"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Path from "effect/Path"
+import * as String from "effect/String"
 
 import * as Database from "./Database/index.ts"
 import { GitFiles, GitRoot } from "./Git/index.ts"

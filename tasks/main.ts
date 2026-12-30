@@ -1,7 +1,7 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
-import { Effect } from "effect"
-import { Command } from "effect/cli"
-import { FetchHttpClient } from "effect/http"
+import * as Command from "effect/cli/Command"
+import * as Effect from "effect/Effect"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
 import { clean } from "./clean.ts"
 import { codegen } from "./codegen.ts"

@@ -1,4 +1,5 @@
-import { pipe, String } from "effect"
+import { pipe } from "effect"
+import * as String from "effect/String"
 import { defineRule, type ESTree } from "vite-plus/lint/plugins"
 
 const isPipeCall = (node: ESTree.Node): node is ESTree.CallExpression =>

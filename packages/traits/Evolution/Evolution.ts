@@ -1,4 +1,4 @@
-import { Schema as S } from "effect"
+import * as S from "effect/Schema"
 import * as VariantSchema from "effect/schema/VariantSchema"
 
 import { FilePin, GitCommitHash, Input, Reason } from "../schema/index.ts"

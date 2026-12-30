@@ -1,5 +1,7 @@
-import { PlatformError, Runtime, Schema as S } from "effect"
-import { CliError } from "effect/cli"
+import * as CliError from "effect/cli/CliError"
+import * as PlatformError from "effect/PlatformError"
+import * as Runtime from "effect/Runtime"
+import * as S from "effect/Schema"
 
 /** Why an agent run failed. */
 export type AgentErrorReason = typeof AgentErrorReason.Type

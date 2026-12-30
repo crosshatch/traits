@@ -1,7 +1,8 @@
 import * as Axiom from "@alchemy.run/axiom"
 import type { Input } from "alchemy/Input"
 import * as Output from "alchemy/Output"
-import { Array, Effect } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 
 import { Traces } from "./Traces.ts"
 

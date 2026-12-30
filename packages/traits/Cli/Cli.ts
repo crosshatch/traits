@@ -1,5 +1,6 @@
-import { Effect, Layer } from "effect"
-import { Command } from "effect/cli"
+import * as Command from "effect/cli/Command"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 
 import * as Git from "../Git/index.ts"
 import PackageJson from "../package.json" with { type: "json" }

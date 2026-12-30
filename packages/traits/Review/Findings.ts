@@ -1,4 +1,8 @@
-import { Array, Context, Effect, Layer, MutableRef } from "effect"
+import * as Array from "effect/Array"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as MutableRef from "effect/MutableRef"
 
 import type { PinnedAssessment } from "../Assessment/index.ts"
 import type * as Check from "../Check/index.ts"

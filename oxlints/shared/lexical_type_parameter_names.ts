@@ -1,4 +1,7 @@
-import { Array, Option, Predicate, Record } from "effect"
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import type { ESTree } from "vite-plus/lint/plugins"
 
 type VisitorKeys = Readonly<Record<string, readonly string[]>>

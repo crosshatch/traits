@@ -1,5 +1,9 @@
-import { Array, Context, type Effect, Redacted, Stream } from "effect"
-import { ChildProcess } from "effect/process"
+import * as Array from "effect/Array"
+import * as Context from "effect/Context"
+import type * as Effect from "effect/Effect"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as Redacted from "effect/Redacted"
+import * as Stream from "effect/Stream"
 
 import * as TraitsSession from "../TraitsSession.ts"
 

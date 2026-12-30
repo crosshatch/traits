@@ -1,5 +1,5 @@
-import { Effect } from "effect"
-import { DecisionModel as AiDecisionModel } from "effect/ai"
+import * as AiDecisionModel from "effect/ai/DecisionModel"
+import * as Effect from "effect/Effect"
 
 import { DecisionModel } from "../Decision/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"

@@ -1,5 +1,7 @@
-import { Array, Effect, Layer } from "effect"
-import { EmbeddingModel } from "effect/ai"
+import * as EmbeddingModel from "effect/ai/EmbeddingModel"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 
 import { DeferredClient, type ModelReference, ProviderClient, type ProviderLayers } from "../Provider/index.ts"
 

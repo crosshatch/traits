@@ -1,21 +1,20 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, describe, it, layer } from "@effect/vitest"
-import {
-  Array,
-  Cause,
-  Effect,
-  Exit,
-  FileSystem,
-  Layer,
-  pipe,
-  Record,
-  Result,
-  Schema as S,
-  Stream,
-  String
-} from "effect"
-import { AiError, DecisionModel } from "effect/ai"
-import { Digest as CryptoDigest } from "effect/crypto"
+import { pipe } from "effect"
+import * as AiError from "effect/ai/AiError"
+import * as DecisionModel from "effect/ai/DecisionModel"
+import * as Array from "effect/Array"
+import * as Cause from "effect/Cause"
+import * as CryptoDigest from "effect/crypto/Digest"
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
+import * as Record from "effect/Record"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
+import * as String from "effect/String"
 
 import { Agent, AgentError, AgentErrorReason } from "../Agent/index.ts"
 import * as Assessment from "../Assessment/index.ts"

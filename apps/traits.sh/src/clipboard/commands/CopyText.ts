@@ -1,5 +1,7 @@
-import { Effect, Schema as S, Stream } from "effect"
-import { Command } from "effect/ui"
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
+import * as Command from "effect/ui/Command"
 
 /**
  * What a copy button shows: the clipboard took the text, refused it (such as

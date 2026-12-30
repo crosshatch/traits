@@ -1,4 +1,10 @@
-import { Array, Config, Effect, Record, Redacted, Schema as S, pipe } from "effect"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Config from "effect/Config"
+import * as Effect from "effect/Effect"
+import * as Record from "effect/Record"
+import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
 
 import type { ModelProvider } from "./ModelProvider.ts"
 

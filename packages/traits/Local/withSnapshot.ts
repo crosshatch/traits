@@ -1,4 +1,6 @@
-import { Effect, FileSystem, Path } from "effect"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Path from "effect/Path"
 
 import * as Database from "../Database/index.ts"
 import * as AtomicFile from "../util/AtomicFile.ts"

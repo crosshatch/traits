@@ -1,7 +1,12 @@
 import { styleText } from "node:util"
 
-import { Config, Console, Context, Effect, Option, String } from "effect"
-import { TerminalCapabilities } from "effect/cli"
+import * as TerminalCapabilities from "effect/cli/TerminalCapabilities"
+import * as Config from "effect/Config"
+import * as Console from "effect/Console"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 
 import * as Preflight from "../Preflight/index.ts"
 import * as UpdateNotice from "../UpdateNotice.ts"

@@ -1,4 +1,5 @@
-import { pipe, String } from "effect"
+import { pipe } from "effect"
+import * as String from "effect/String"
 import { defineRule } from "vite-plus/lint/plugins"
 
 import { unwrapExpression } from "./shared/effect_modules.ts"

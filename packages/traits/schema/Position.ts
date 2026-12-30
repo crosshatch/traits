@@ -1,4 +1,6 @@
-import { Array, Schema as S, SchemaTransformation } from "effect"
+import * as Array from "effect/Array"
+import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { Column } from "./Column.ts"
 import { Line } from "./Line.ts"

@@ -1,5 +1,11 @@
-import { Array, Effect, Record, Semaphore, String } from "effect"
-import { McpServer, type Tool, type Toolkit } from "effect/ai"
+import * as McpServer from "effect/ai/McpServer"
+import type * as Tool from "effect/ai/Tool"
+import type * as Toolkit from "effect/ai/Toolkit"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Record from "effect/Record"
+import * as Semaphore from "effect/Semaphore"
+import * as String from "effect/String"
 
 /** Gate discovery and invocation together, rechecking after calls. Unspecified tools stay visible. */
 export const toolVisibility = <Tools extends Record<string, Tool.Any>, State>({

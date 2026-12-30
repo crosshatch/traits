@@ -1,5 +1,7 @@
-import { Array, Runtime, Schema as S } from "effect"
-import { CliError } from "effect/cli"
+import * as Array from "effect/Array"
+import * as CliError from "effect/cli/CliError"
+import * as Runtime from "effect/Runtime"
+import * as S from "effect/Schema"
 
 import { describe, PreflightIssue } from "./PreflightIssue.ts"
 

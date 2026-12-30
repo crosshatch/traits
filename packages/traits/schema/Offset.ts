@@ -1,4 +1,4 @@
-import { Schema as S } from "effect"
+import * as S from "effect/Schema"
 
 /** A zero-based UTF-16 code unit offset in the original source. */
 export type Offset = typeof Offset.Type

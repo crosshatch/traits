@@ -1,4 +1,7 @@
-import { Array, pipe, Predicate, String } from "effect"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Predicate from "effect/Predicate"
+import * as String from "effect/String"
 import { defineRule, type ESTree } from "vite-plus/lint/plugins"
 
 import { isTestCode, testDirectories } from "./shared/test_code.ts"

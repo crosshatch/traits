@@ -1,4 +1,5 @@
-import { Stream, String } from "effect"
+import * as Stream from "effect/Stream"
+import * as String from "effect/String"
 
 import * as SegmentStream from "../SegmentStream/SegmentStream.ts"
 import type { SegmentStreamFactory } from "../SegmentStreamFactory.ts"

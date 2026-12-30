@@ -1,5 +1,9 @@
 import { and, eq, gt, inArray, notExists } from "drizzle-orm"
-import { Array, Effect, Match, Option, Stream } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Match from "effect/Match"
+import * as Option from "effect/Option"
+import * as Stream from "effect/Stream"
 
 import { attempt, Database, findModel } from "../Database/index.ts"
 import * as Input from "../Input/index.ts"

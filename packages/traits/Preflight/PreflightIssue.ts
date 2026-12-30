@@ -1,4 +1,5 @@
-import { Array, Schema as S } from "effect"
+import * as Array from "effect/Array"
+import * as S from "effect/Schema"
 
 import { DatabaseError } from "../Database/index.ts"
 import { ModelRole } from "../Provider/index.ts"

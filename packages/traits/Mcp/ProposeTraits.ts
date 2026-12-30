@@ -1,5 +1,9 @@
-import { Array, Effect, Schema as S } from "effect"
-import { McpSchema, Tool, Toolkit } from "effect/ai"
+import * as McpSchema from "effect/ai/McpSchema"
+import * as Tool from "effect/ai/Tool"
+import * as Toolkit from "effect/ai/Toolkit"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
 
 import * as Evolution from "../Evolution/index.ts"
 import * as Preflight from "../Preflight/index.ts"

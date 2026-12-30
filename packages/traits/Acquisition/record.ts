@@ -1,4 +1,6 @@
-import { Effect, pipe, Record } from "effect"
+import { pipe } from "effect"
+import * as Effect from "effect/Effect"
+import * as Record from "effect/Record"
 
 import { GitFiles } from "../Git/index.ts"
 import { Digest, GlobPatterns } from "../schema/index.ts"

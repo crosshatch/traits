@@ -1,5 +1,8 @@
 import { gt, inArray } from "drizzle-orm"
-import { Array, Effect, Option, Stream } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as Stream from "effect/Stream"
 
 import { attempt, Database, findModel } from "../Database/index.ts"
 import { T } from "../Tables/index.ts"

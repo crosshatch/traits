@@ -1,5 +1,10 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Array, Effect, Exit, pipe, Schema as S, String } from "effect"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as S from "effect/Schema"
+import * as String from "effect/String"
 
 import { IncompleteAssessmentReason, SegmentAssessment, type SegmentScores } from "../Assessment/index.ts"
 import * as Check from "../Check/index.ts"

@@ -1,5 +1,8 @@
-import { Effect, flow, Schema as S, String } from "effect"
-import { ChildProcess } from "effect/process"
+import { flow } from "effect"
+import * as Effect from "effect/Effect"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as S from "effect/Schema"
+import * as String from "effect/String"
 
 import { Digest } from "../schema/index.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"

@@ -1,6 +1,9 @@
-import { Schema as S } from "effect"
-import { Head, Router, UiSchema } from "effect/ui"
-import { Html, HtmlHead } from "effect/ui/html"
+import * as S from "effect/Schema"
+import * as Head from "effect/ui/Head"
+import * as Html from "effect/ui/html/Html"
+import * as HtmlHead from "effect/ui/html/HtmlHead"
+import * as Router from "effect/ui/Router"
+import * as UiSchema from "effect/ui/UiSchema"
 
 import { Footer } from "./components/Footer.ts"
 import { DocPage } from "./pages/docs/DocPage.ts"

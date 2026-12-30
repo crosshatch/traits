@@ -1,4 +1,4 @@
-import { Schema as S } from "effect"
+import * as S from "effect/Schema"
 
 import { scoresFromProbabilities, SegmentAssessment } from "../Assessment/SegmentAssessment.ts"
 import type * as T from "./T.ts"

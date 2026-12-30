@@ -1,5 +1,7 @@
-import { Effect, Layer } from "effect"
-import { HttpClient, HttpClientResponse } from "effect/http"
+import * as Effect from "effect/Effect"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
+import * as Layer from "effect/Layer"
 
 /** Answers every request with the response given, in place of the network. */
 export const layer = (response: () => Response) =>

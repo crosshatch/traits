@@ -1,5 +1,5 @@
-import { Effect } from "effect"
-import { TerminalCapabilities } from "effect/cli"
+import * as TerminalCapabilities from "effect/cli/TerminalCapabilities"
+import * as Effect from "effect/Effect"
 
 import * as TraitsSession from "../TraitsSession.ts"
 

@@ -1,9 +1,12 @@
 import assert from "node:assert/strict"
 
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
-import { Array, Console, Effect, Layer } from "effect"
-import { Digest } from "effect/crypto"
-import { FetchHttpClient } from "effect/http"
+import * as Array from "effect/Array"
+import * as Console from "effect/Console"
+import * as Digest from "effect/crypto/Digest"
+import * as Effect from "effect/Effect"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as Layer from "effect/Layer"
 
 import { DatabaseProvider } from "../Database/index.ts"
 import { screen } from "../Evolution/index.ts"

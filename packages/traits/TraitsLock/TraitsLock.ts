@@ -1,18 +1,15 @@
-import {
-  Array,
-  Context,
-  Effect,
-  FileSystem,
-  flow,
-  Layer,
-  Order,
-  Path,
-  pipe,
-  Record,
-  Schema as S,
-  SchemaTransformation,
-  String
-} from "effect"
+import { flow, pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
+import * as Order from "effect/Order"
+import * as Path from "effect/Path"
+import * as Record from "effect/Record"
+import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as String from "effect/String"
 
 import { GitRoot } from "../Git/index.ts"
 import { Digest, WorkspacePath } from "../schema/index.ts"

@@ -1,5 +1,6 @@
-import { Effect, Result } from "effect"
-import { Command } from "effect/cli"
+import * as Command from "effect/cli/Command"
+import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
 
 import * as Telemetry from "../../../Telemetry/index.ts"
 import * as TraitsEnv from "../../../TraitsEnv.ts"

@@ -1,5 +1,9 @@
-import { Config, Context, Effect, Layer, Option } from "effect"
-import { SecureRandom } from "effect/crypto"
+import * as Config from "effect/Config"
+import * as Context from "effect/Context"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
 
 export const envKey = "TRAITS_SESSION_ID"
 

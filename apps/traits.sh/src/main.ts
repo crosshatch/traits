@@ -1,6 +1,10 @@
-import { Effect, Layer, pipe, Schema as S } from "effect"
-import { Router } from "effect/ui"
-import { BrowserRouter, HtmlHydrate } from "effect/ui/html"
+import { pipe } from "effect"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as S from "effect/Schema"
+import * as BrowserRouter from "effect/ui/html/BrowserRouter"
+import * as HtmlHydrate from "effect/ui/html/HtmlHydrate"
+import * as Router from "effect/ui/Router"
 
 import { App } from "./App.ts"
 import { SiteRoute } from "./routes.ts"

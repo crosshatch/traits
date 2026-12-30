@@ -1,4 +1,4 @@
-import { Schema as S } from "effect"
+import * as S from "effect/Schema"
 
 /** A probability, from 0 to 1. */
 export type Probability = typeof Probability.Type

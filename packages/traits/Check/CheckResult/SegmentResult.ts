@@ -1,4 +1,7 @@
-import { Effect, pipe, Result, Schema as S } from "effect"
+import { pipe } from "effect"
+import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 
 import {
   IncompleteAssessmentReason,

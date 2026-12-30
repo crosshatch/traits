@@ -1,6 +1,7 @@
-import { Schema as S } from "effect"
-import { Head } from "effect/ui"
-import { Html, HtmlHead } from "effect/ui/html"
+import * as S from "effect/Schema"
+import * as Head from "effect/ui/Head"
+import * as Html from "effect/ui/html/Html"
+import * as HtmlHead from "effect/ui/html/HtmlHead"
 
 import { Anywhere } from "../components/Anywhere.ts"
 import { Chapter } from "../components/Chapter.ts"

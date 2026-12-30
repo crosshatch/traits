@@ -1,9 +1,14 @@
 import { readdir, readFile } from "node:fs/promises"
 import path from "node:path"
 
-import { Array, Option, pipe, Record, Schema as S, String } from "effect"
-import type { Markdown } from "effect/ui/html"
-import { parseMarkdownLenient } from "effect/ui/html/MarkdownParser"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as Record from "effect/Record"
+import * as S from "effect/Schema"
+import * as String from "effect/String"
+import type * as Markdown from "effect/ui/html/Markdown"
+import * as MarkdownParser from "effect/ui/html/MarkdownParser"
 import { createCssVariablesTheme, createHighlighter, type BundledLanguage } from "shiki"
 import type { PluginOption } from "vite-plus"
 
@@ -90,7 +95,7 @@ export const docsHighlight = (options: { readonly content: string }): PluginOpti
         this.addWatchFile(file)
       }
       for (const text of sources) {
-        const { document } = parseMarkdownLenient(text)
+        const { document } = MarkdownParser.parseMarkdownLenient(text)
         for (const { code, language } of blocksIn(document.blocks)) {
           const lang = languages[language]
           if (lang === undefined) {

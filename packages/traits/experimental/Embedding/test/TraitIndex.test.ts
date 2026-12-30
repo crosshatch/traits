@@ -1,7 +1,11 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Array, Effect, Layer, pipe, Schema as S } from "effect"
-import { Digest as CryptoDigest } from "effect/crypto"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as CryptoDigest from "effect/crypto/Digest"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as S from "effect/Schema"
 
 import * as TempRepo from "../../../test/TempRepo.ts"
 import * as Trait from "../../../Trait/index.ts"

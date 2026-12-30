@@ -1,4 +1,4 @@
-import { Predicate } from "effect"
+import * as Predicate from "effect/Predicate"
 import { defineRule, type ESTree } from "vite-plus/lint/plugins"
 
 import { collectEffectModuleNames, moduleCallName } from "./shared/effect_modules.ts"

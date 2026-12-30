@@ -1,4 +1,4 @@
-import { Command } from "effect/cli"
+import * as Command from "effect/cli/Command"
 
 import { lazyDefault } from "../../../util/lazyDefault.ts"
 import { dotenv, Verbose } from "../../Flags.ts"

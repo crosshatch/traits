@@ -1,4 +1,6 @@
-import { Array, Record, Schema as S } from "effect"
+import * as Array from "effect/Array"
+import * as Record from "effect/Record"
+import * as S from "effect/Schema"
 
 type OptionalFields = { readonly [key: string]: S.Top }
 

@@ -1,4 +1,7 @@
-import { Array, Effect, Predicate, String } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Predicate from "effect/Predicate"
+import * as String from "effect/String"
 
 import type { ResolvedFile } from "../../schema/index.ts"
 import type { Trait } from "../../Trait/index.ts"

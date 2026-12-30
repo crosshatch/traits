@@ -1,5 +1,7 @@
-import { Array, pipe, String } from "effect"
-import type { Markdown } from "effect/ui/html"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as String from "effect/String"
+import type * as Markdown from "effect/ui/html/Markdown"
 
 /** The text of inline Markdown, without its formatting. */
 export const plainText = (content: ReadonlyArray<Markdown.Inline>): string =>

@@ -1,4 +1,4 @@
-import { Schema as S } from "effect"
+import * as S from "effect/Schema"
 
 import type { FilePin } from "../schema/index.ts"
 import { SegmentAssessment } from "./SegmentAssessment.ts"

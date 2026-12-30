@@ -1,5 +1,9 @@
-import { Duration, Match, Option, pipe, Schema as S } from "effect"
-import type { AiError } from "effect/ai"
+import { pipe } from "effect"
+import type * as AiError from "effect/ai/AiError"
+import * as Duration from "effect/Duration"
+import * as Match from "effect/Match"
+import * as Option from "effect/Option"
+import * as S from "effect/Schema"
 
 import * as Format from "../util/Format.ts"
 import * as PreludeFailureReason from "./PreludeFailureReason.ts"

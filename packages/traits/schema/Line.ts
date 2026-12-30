@@ -1,4 +1,4 @@
-import { Schema as S } from "effect"
+import * as S from "effect/Schema"
 
 /** A file line number, counted from 1. */
 export type Line = typeof Line.Type

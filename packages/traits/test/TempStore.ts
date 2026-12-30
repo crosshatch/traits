@@ -1,4 +1,6 @@
-import { Effect, FileSystem, Layer } from "effect"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
 
 import { GitRoot } from "../Git/index.ts"
 import { LocalDatabase } from "../Local/index.ts"

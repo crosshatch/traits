@@ -1,7 +1,11 @@
 import { assert, it } from "@effect/vitest"
-import { Clock, Duration, Effect, Fiber, Result } from "effect"
-import { AiError } from "effect/ai"
-import { TestClock } from "effect/testing"
+import * as AiError from "effect/ai/AiError"
+import * as Clock from "effect/Clock"
+import * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
+import * as Result from "effect/Result"
+import * as TestClock from "effect/testing/TestClock"
 
 import { retryRateLimited } from "../Provider/index.ts"
 

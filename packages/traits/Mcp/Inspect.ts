@@ -1,5 +1,7 @@
-import { Effect, Schema as S } from "effect"
-import { Tool, Toolkit } from "effect/ai"
+import * as Tool from "effect/ai/Tool"
+import * as Toolkit from "effect/ai/Toolkit"
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
 
 import { Findings, Snapshot } from "../Review/index.ts"
 

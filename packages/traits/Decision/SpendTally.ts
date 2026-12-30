@@ -1,4 +1,5 @@
-import { Context, SynchronizedRef } from "effect"
+import * as Context from "effect/Context"
+import * as SynchronizedRef from "effect/SynchronizedRef"
 
 import * as Spend from "./Spend.ts"
 

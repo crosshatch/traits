@@ -1,4 +1,8 @@
-import { Effect, Option, Result, Stream, String } from "effect"
+import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as Result from "effect/Result"
+import * as Stream from "effect/Stream"
+import * as String from "effect/String"
 
 import { type Input, Offset } from "../../schema/index.ts"
 import * as Segment from "../Segment.ts"

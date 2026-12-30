@@ -1,4 +1,4 @@
-import { Schema as S } from "effect"
+import * as S from "effect/Schema"
 
 // The docs' Markdown vocabulary, shared by vite.config.ts and the pages. It
 // imports no components, so the Vite config can load it.

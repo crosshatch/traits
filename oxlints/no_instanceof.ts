@@ -1,4 +1,5 @@
-import { Option, Record } from "effect"
+import * as Option from "effect/Option"
+import * as Record from "effect/Record"
 import { defineRule, type ESTree, type Scope } from "vite-plus/lint/plugins"
 
 const builtinChecks: Record.ReadonlyRecord<string, string> = {

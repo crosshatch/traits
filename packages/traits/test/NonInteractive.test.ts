@@ -1,7 +1,10 @@
 import { assert, describe, it } from "@effect/vitest"
-import { ConfigProvider, Effect, Layer, Path } from "effect"
-import { TerminalCapabilities } from "effect/cli"
-import { UserDirectories } from "effect/persistence"
+import * as TerminalCapabilities from "effect/cli/TerminalCapabilities"
+import * as ConfigProvider from "effect/ConfigProvider"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Path from "effect/Path"
+import * as UserDirectories from "effect/persistence/UserDirectories"
 
 import * as NonInteractive from "../Cli/NonInteractive.ts"
 import * as TraitsEnv from "../TraitsEnv.ts"

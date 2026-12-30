@@ -1,4 +1,6 @@
-import { Array, Match, Predicate } from "effect"
+import * as Array from "effect/Array"
+import * as Match from "effect/Match"
+import * as Predicate from "effect/Predicate"
 import type { ESTree } from "vite-plus/lint/plugins"
 
 const assertionSources: ReadonlySet<string> = new Set([

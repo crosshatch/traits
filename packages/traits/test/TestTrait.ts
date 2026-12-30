@@ -1,4 +1,5 @@
-import { Effect, pipe } from "effect"
+import { pipe } from "effect"
+import * as Effect from "effect/Effect"
 
 import type { Input } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"

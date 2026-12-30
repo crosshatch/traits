@@ -1,4 +1,6 @@
-import { Array, pipe, String } from "effect"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import type { ESTree, SourceCode } from "vite-plus/lint/plugins"
 
 export type FunctionParameter = ESTree.ParamPattern

@@ -1,4 +1,6 @@
-import { Option, pipe, String } from "effect"
+import { pipe } from "effect"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import { type Context, defineRule, type ESTree } from "vite-plus/lint/plugins"
 
 const reportMissingReadonly = (context: Context, node: ESTree.TSIndexSignature | ESTree.TSPropertySignature) => {

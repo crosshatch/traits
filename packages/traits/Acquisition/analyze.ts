@@ -1,4 +1,6 @@
-import { Effect, pipe, Schema as S } from "effect"
+import { pipe } from "effect"
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
 
 import * as Check from "../Check/index.ts"
 import * as Report from "../Report/index.ts"

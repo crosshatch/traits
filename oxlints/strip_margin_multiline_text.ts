@@ -1,4 +1,7 @@
-import { Array, Match, pipe, String } from "effect"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Match from "effect/Match"
+import * as String from "effect/String"
 import { defineRule, type ESTree } from "vite-plus/lint/plugins"
 
 const isStripMarginCall = (node: ESTree.Node): node is ESTree.CallExpression =>

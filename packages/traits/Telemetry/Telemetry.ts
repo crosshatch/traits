@@ -1,7 +1,11 @@
 import * as Os from "node:os"
 
-import { ConfigProvider, Effect, Layer, Logger, Option } from "effect"
-import { OtlpTracer } from "effect/observability"
+import * as ConfigProvider from "effect/ConfigProvider"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
+import * as OtlpTracer from "effect/observability/OtlpTracer"
+import * as Option from "effect/Option"
 
 import PackageJson from "../package.json" with { type: "json" }
 import * as TraitsEnv from "../TraitsEnv.ts"

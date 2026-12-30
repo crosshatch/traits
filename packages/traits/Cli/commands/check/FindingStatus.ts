@@ -1,4 +1,7 @@
-import { Array, Record, String, pipe } from "effect"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Record from "effect/Record"
+import * as String from "effect/String"
 
 import * as Display from "../../Display.ts"
 import * as Table from "../../Table.ts"

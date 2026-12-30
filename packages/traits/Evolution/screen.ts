@@ -1,5 +1,7 @@
-import { Effect, Result, Schema as S } from "effect"
-import { Decision } from "effect/ai"
+import * as Decision from "effect/ai/Decision"
+import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 
 import { Batches } from "../Decision/index.ts"
 import { Checks } from "../schema/index.ts"

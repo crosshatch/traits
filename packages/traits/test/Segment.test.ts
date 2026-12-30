@@ -1,5 +1,8 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Effect, Option, pipe, Schema as S } from "effect"
+import { pipe } from "effect"
+import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as S from "effect/Schema"
 
 import { Offset, OffsetRange, Position, PositionRange } from "../schema/index.ts"
 import * as Segment from "../Segmentation/Segment.ts"

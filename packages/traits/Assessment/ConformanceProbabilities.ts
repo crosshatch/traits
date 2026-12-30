@@ -1,5 +1,6 @@
-import { Record, Schema as S } from "effect"
-import type { Decision } from "effect/ai"
+import type * as Decision from "effect/ai/Decision"
+import * as Record from "effect/Record"
+import * as S from "effect/Schema"
 
 import { Probability } from "../schema/index.ts"
 
