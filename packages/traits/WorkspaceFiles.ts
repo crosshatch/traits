@@ -17,7 +17,7 @@ export const select = Effect.fn("WorkspaceFiles.select")(function* (filter: (fil
   const { root } = yield* GitRoot
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const listed = yield* GitFiles.list
+  const listed = yield* GitFiles.CurrentListing.useSync((listing) => listing.files)
   const excluded = GlobPatterns.covering(exclude)
   const eligible = (file: WorkspacePath) =>
     path.basename(file) !== ".env" && !Database.isFile(file) && !GitFiles.isInternal(file)

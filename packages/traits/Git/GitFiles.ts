@@ -1,6 +1,8 @@
 import * as Array from "effect/Array"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { flow, pipe } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as Result from "effect/Result"
@@ -12,8 +14,19 @@ import { GitRoot } from "./GitRoot.ts"
 /** Whether a root-relative path lies in Git metadata or a nested worktree. Git treats these names case-insensitively. */
 export const isInternal = (path: string) => /(?:^|\/)(?:\.git|\.worktrees)(?:\/|$)/iu.test(path)
 
-/** What Git lists for the project: the root-relative paths of the files it tracks or would track, and of its submodules, which are the gitlink entries of its index. Files that .gitignore rules ignore are left out, and so are the contents of submodules. */
-export const listing = Effect.gen(function* () {
+/** What Git lists for the project, as the operation under way found it: the root-relative paths of the files it tracks or would track, and of its submodules, which are the gitlink entries of its index. Files that .gitignore rules ignore are left out, and so are the contents of submodules. An operation that changes which files Git lists and carries on provides the layer to what follows with local set, which takes the listing again where a plain provide would reuse the one the operation began with. */
+export class CurrentListing extends Context.Service<
+  CurrentListing,
+  {
+    /** The files Git tracks or would track, leaving out those it lists as deleted and the contents of submodules. */
+    readonly files: ReadonlyArray<string>
+    /** The submodules, which are the gitlink entries of the index. */
+    readonly submodules: ReadonlyArray<string>
+  }
+>()("traits/Git/GitFiles/CurrentListing") {}
+
+/** Asks Git for the listing once, when the layer is built. */
+export const layer = Effect.gen(function* () {
   const { root } = yield* GitRoot
   const run = (args: ReadonlyArray<string>) =>
     ChildProcess.make("git", ["-C", root, "ls-files", "-z", ...args]).pipe(
@@ -51,10 +64,4 @@ export const listing = Effect.gen(function* () {
     ),
     submodules: paths(true)
   }
-}).pipe(Effect.withSpan("GitFiles.listing"))
-
-/** The root-relative paths of the project's submodules, which are the gitlink entries of its index. */
-export const submodules = Effect.map(listing, (result) => result.submodules)
-
-/** The root-relative paths of the files Git tracks or would track in the repository, which leaves out the contents of submodules. Files that .gitignore rules ignore are left out. */
-export const list = Effect.map(listing, (result) => result.files)
+}).pipe(Effect.withSpan("GitFiles.listing"), Layer.effect(CurrentListing))

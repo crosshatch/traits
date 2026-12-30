@@ -62,7 +62,7 @@ export const evolve = Effect.fn("Evolution.evolve")(
     const path = yield* Path.Path
     const { root } = yield* GitRoot
     const traitFiles = yield* Trait.discover
-    const submodules = yield* GitFiles.submodules
+    const { submodules } = yield* GitFiles.CurrentListing
     const inSubmodule = (file: WorkspacePath) =>
       Array.some(submodules, (submodule) => String.startsWith(file, `${submodule}/`))
     const discovered = new Set(traitFiles)
@@ -229,7 +229,10 @@ export const evolve = Effect.fn("Evolution.evolve")(
       )
       traitsLock = rulings.current
     }
-    const updated = yield* Trait.discover.pipe(TraitsLock.withRulings(traitsLock))
+    const updated = yield* Trait.discover.pipe(
+      TraitsLock.withRulings(traitsLock),
+      Effect.provide(GitFiles.layer, { local: true })
+    )
     const visible = new Set(updated)
     for (const { file } of replacements) {
       if (!visible.has(file)) {

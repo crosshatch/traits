@@ -20,7 +20,7 @@ import { Agent, AgentError, AgentErrorReason } from "../Agent/index.ts"
 import * as Assessment from "../Assessment/index.ts"
 import * as Check from "../Check/index.ts"
 import { DecisionPolicy } from "../Decision/index.ts"
-import { GitRoot } from "../Git/index.ts"
+import { GitFiles } from "../Git/index.ts"
 import { InputPolicy } from "../Input/index.ts"
 import * as Report from "../Report/index.ts"
 import { Dismissal } from "../Review/index.ts"
@@ -352,13 +352,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
             )
           ),
           Effect.provideService(Segmenter, { segment: () => Stream.fromIterable(Array.makeBy(5, () => ({ input }))) }),
-          Effect.provideService(GitRoot, { root, main: undefined }),
+          Effect.provide(TempRepo.layerRoot(root)),
           Effect.provide(state)
         )
       yield* TestDatabase.seedDistinctComparisons.pipe(
         Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
         Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
-        Effect.provideService(GitRoot, { root, main: undefined }),
+        Effect.provide(TempRepo.layerRoot(root)),
         Effect.provide(state)
       )
       for (const round of [1, 2]) {
@@ -485,7 +485,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
               })
             )
           ]),
-          Effect.provideService(GitRoot, { root, main: undefined }),
+          Effect.provide(TempRepo.layerRoot(root)),
           Effect.provide(state)
         )
       const first = yield* runCheck({ answer: unavailable })
@@ -555,7 +555,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       yield* TestDatabase.seedDistinctComparisons.pipe(
         Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
         Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
-        Effect.provideService(GitRoot, { root, main: undefined }),
+        Effect.provide(TempRepo.layerRoot(root)),
         Effect.provide(state)
       )
       const second = yield* runCheck({
@@ -689,13 +689,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         } = {}) =>
         <A, E, R>(effect: Effect.Effect<A, E, R>) =>
           TestTrait.write({ root, traits: [version.content], inputs: [source] }).pipe(
-            Effect.andThen(effect),
+            Effect.andThen(Effect.provide(effect, GitFiles.layer, { local: true })),
             Effect.provide([
               Layer.succeed(Agent, TestAgent.unexpected),
               Layer.succeed(TraitsConfig.CurrentTraitsConfig, config),
               Layer.succeed(TraitsLock.CurrentTraitsLock, noRulings),
               Layer.succeed(Segmenter, { segment: () => Stream.fromIterable(segments) }),
-              Layer.succeed(GitRoot, { root, main: undefined }),
+              TempRepo.layerRoot(root),
               Layer.succeedContext(state),
               Layer.effect(
                 DecisionModel.DecisionModel,
@@ -862,7 +862,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         assert.deepEqual(Record.keys(before.files), ["a.ts"])
         yield* fs.rename(`${root}/a.ts`, `${root}/b.ts`)
         yield* TempRepo.write({ root, file: "traits/second.md", content: trait("second") })
-        const after = yield* Check.check
+        const after = yield* Effect.provide(Check.check, GitFiles.layer, { local: true })
         assert.deepEqual(Record.keys(after.files), ["b.ts"])
         assert.deepEqual(Record.keys(after.files["b.ts"]!.traits), ["traits/first.md", "traits/second.md"])
       }).pipe(
@@ -920,8 +920,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
           DefaultSegmenter.layer,
           Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({ decide: () => unavailable }))
         ]),
-        Effect.provideService(GitRoot, { root, main: undefined }),
-        Effect.provide(TestDatabase.layerFromTemporaryDirectory)
+        Effect.provide([TempRepo.layerRoot(root), TestDatabase.layerFromTemporaryDirectory])
       )
       const unassessed = {
         "traits/open.md": Check.TraitResult.cases.Incomplete.make({
@@ -976,8 +975,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
           DefaultSegmenter.layer,
           Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({ decide: () => unavailable }))
         ]),
-        Effect.provideService(GitRoot, { root, main: undefined }),
-        Effect.provide(TestDatabase.layerFromTemporaryDirectory)
+        Effect.provide([TempRepo.layerRoot(root), TestDatabase.layerFromTemporaryDirectory])
       )
       assert.deepEqual<unknown>(result.files["large.lock"], {
         read: Check.FileRead.cases.Oversized.make({ bytes: 65, limit: 64 }),
@@ -1039,8 +1037,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
             DefaultSegmenter.layer,
             Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({ decide: () => unavailable }))
           ]),
-          Effect.provideService(GitRoot, { root, main: undefined }),
-          Effect.provide(TestDatabase.layerFromTemporaryDirectory)
+          Effect.provide([TempRepo.layerRoot(root), TestDatabase.layerFromTemporaryDirectory])
         )
       const outcomes = (result: Check.CheckResult) => Record.map(result.files, (file) => Record.keys(file.traits))
       const all = yield* run({})
@@ -1123,8 +1120,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
               })
             )
           ]),
-          Effect.provideService(GitRoot, { root, main: undefined }),
-          Effect.provide(TestDatabase.layerFromTemporaryDirectory)
+          Effect.provide([TempRepo.layerRoot(root), TestDatabase.layerFromTemporaryDirectory])
         )
       }
       const failed = yield* run(false)
@@ -1187,7 +1183,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         effect.pipe(
           Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
           Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
-          Effect.provideService(GitRoot, { root, main: undefined }),
+          Effect.provide(TempRepo.layerRoot(root)),
           Effect.provide(state)
         )
       const check = Check.check.pipe(
@@ -1254,8 +1250,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         Effect.provideService(InputPolicy, { maxBytes: 64 }),
         Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
         Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
-        Effect.provideService(GitRoot, { root, main: undefined }),
-        Effect.provide(TestDatabase.layerFromTemporaryDirectory)
+        Effect.provide([TempRepo.layerRoot(root), TestDatabase.layerFromTemporaryDirectory])
       )
       assert.strictEqual(added, 2)
     })
@@ -1315,7 +1310,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
             })
           )
         ]),
-        Effect.provideService(GitRoot, { root, main: undefined }),
+        Effect.provide(TempRepo.layerRoot(root)),
         Effect.provide(state),
         Effect.exit
       )
@@ -1393,7 +1388,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
               })
             )
           ]),
-          Effect.provideService(GitRoot, { root, main: undefined }),
+          Effect.provide(TempRepo.layerRoot(root)),
           Effect.provide(state),
           Effect.exit
         )

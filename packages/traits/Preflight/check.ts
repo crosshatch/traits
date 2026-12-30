@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 
+import { GitFiles } from "../Git/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import { CurrentTraitsLock } from "../TraitsLock/index.ts"
 import { agent } from "./agent.ts"
@@ -17,6 +18,7 @@ export const prepare = Effect.gen(function* () {
   const rest = Effect.gen(function* () {
     const config = yield* CurrentTraitsConfig
     const traitsLock = yield* CurrentTraitsLock
+    const listing = yield* GitFiles.CurrentListing
     const { credentials, files } = yield* Effect.all(
       { credentials: model.pipe(Effect.flatMap(Layer.build), Effect.result), files: traits },
       { concurrency: "unbounded" }
@@ -36,6 +38,7 @@ export const prepare = Effect.gen(function* () {
         ? Layer.mergeAll(
             Layer.succeed(CurrentTraitsConfig, config),
             Layer.succeed(CurrentTraitsLock, traitsLock),
+            Layer.succeed(GitFiles.CurrentListing, listing),
             Layer.succeedContext(credentials.success)
           )
         : undefined,

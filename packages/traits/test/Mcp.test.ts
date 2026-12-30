@@ -432,7 +432,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       }).pipe(
         Effect.provide([
           formClient(() => Effect.die("Unexpected native prompt")),
-          TempRepo.layer("/", { elicitation: "form" })
+          TempRepo.layerSelection({ elicitation: "form" })
         ])
       )
       if (result.action !== "agent") {
@@ -478,7 +478,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       ) =>
         proposals(changes).pipe(
           Effect.flatMap(Mcp.TraitAdoption.propose),
-          Effect.provide([formClient(elicit), TempRepo.layer("/", selection)])
+          Effect.provide([
+            formClient(elicit),
+            TempRepo.layerSelection(selection),
+            Layer.succeed(GitRoot, { root: "/", main: undefined })
+          ])
         )
       const review = yield* propose(() => Effect.die("Unexpected native prompt"), { elicitation: "agent" })
       if (review.status._tag !== "Review") {
