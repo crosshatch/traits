@@ -1,0 +1,6 @@
+# Cloudflare's rules for response headers. File names under /assets/ contain a
+# hash of their content, so a cached one is never out of date. Rules also apply
+# to a 404, which a visitor can get while a deploy rolls out, so these are not
+# `immutable` and expire after a day.
+/assets/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=31536000
