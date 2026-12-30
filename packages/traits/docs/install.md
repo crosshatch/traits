@@ -134,7 +134,7 @@ args = ["traits", "mcp"]
 
 :::
 
-:::Tab{label="Cursor"}
+:::Tab{label="Grok Build (formerly Cursor)"}
 
 Create `.cursor/mcp.json` at the root of the project, or add the server to
 `~/.cursor/mcp.json` for yourself alone:
@@ -150,8 +150,14 @@ Create `.cursor/mcp.json` at the root of the project, or add the server to
 }
 ```
 
-Check that the server is listed and enabled with `cursor-agent mcp list`, or in
-Cursor's MCP settings.
+Grok Build kept these paths from Cursor. The desktop app and the `grok` terminal
+interface both read them, so one file serves both. Check that the server is
+listed with `grok inspect`, with `cursor-agent mcp list` in the older Cursor
+CLI, or on the desktop app's Customize page.
+
+If you only use the terminal interface, you can run
+`grok mcp add --scope project traits -- npx traits mcp` instead. This writes
+`.grok/config.toml`, which takes precedence over `.cursor/mcp.json` there.
 
 :::
 
@@ -177,26 +183,6 @@ This writes `opencode.json` at the root of the project:
 ```
 
 For yourself alone, add `--global`.
-
-:::
-
-:::Tab{label="Grok"}
-
-```sh
-grok mcp add --scope project traits -- npx traits mcp
-```
-
-This writes `.grok/config.toml` at the root of the project:
-
-```toml
-[mcp_servers.traits]
-command = "npx"
-args = ["traits", "mcp"]
-enabled = true
-```
-
-For yourself alone, leave out `--scope project`, which writes
-`~/.grok/config.toml`.
 
 :::
 

@@ -28,7 +28,7 @@ its work drifts from what you asked for, and so do you.
 ## The loop
 
 Traits runs as an MCP server inside your agent's harness, such as Claude Code,
-Codex or Cursor, and as a CLI. Together they make a loop:
+Codex or Grok Build (formerly Cursor), and as a CLI. Together they make a loop:
 
 1. **Reflect.** When you give feedback, the agent asks Traits whether it states
    a lasting preference. Routine messages pass through. See
