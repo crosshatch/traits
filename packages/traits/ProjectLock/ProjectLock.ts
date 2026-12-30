@@ -57,7 +57,17 @@ export const layer = Effect.gen(function* () {
       const release = db
         .delete(T.locks)
         .where(and(eq(T.locks.key, key), eq(T.locks.holder, holder)))
-        .pipe(Effect.retry({ times: 5, schedule: Schedule.exponential("25 millis") }), Database.attempt)
+        .pipe(
+          Effect.retry({ times: 5, schedule: Schedule.exponential("25 millis") }),
+          Database.attempt,
+          // The work is done by now, so failing here would report it as failed.
+          Effect.catchTags({
+            DatabaseError: ({ message }) =>
+              Effect.logWarning(
+                `Could not release the lock on ${key}. Commands that need it will wait until this process exits. ${message}`
+              )
+          })
+        )
       return Effect.acquireUseRelease(
         claim(key, holder).pipe(
           Database.attempt,

@@ -7,6 +7,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Effect from "effect/Effect"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
 import * as Option from "effect/Option"
 import * as UserDirectories from "effect/persistence/UserDirectories"
 
@@ -50,5 +51,7 @@ Effect.gen(function* () {
       )
     )
   ),
+  // Standard output holds only what a command prints.
+  Effect.provideService(Logger.LogToStderr, true),
   NodeRuntime.runMain
 )

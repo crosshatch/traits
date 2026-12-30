@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
 import * as Option from "effect/Option"
 import * as Path from "effect/Path"
 import * as TestClock from "effect/testing/TestClock"
@@ -109,7 +110,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("ProjectL
     })
   )
 
-  it.effect("fails when the database stays too busy to release the lock", () =>
+  it.effect("keeps the result and warns when the database stays too busy to release the lock", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const directory = yield* fs.makeTempDirectoryScoped()
@@ -120,8 +121,28 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("ProjectL
           Effect.map(Context.get(Database.Database))
         )
         yield* db.$client.unsafe("PRAGMA busy_timeout = 0")
-        const error = yield* writer.$client.unsafe("BEGIN IMMEDIATE").pipe(ProjectLock.withLock("work"), Effect.flip)
-        assert.strictEqual(error.message, "Cannot access the Traits database: database is locked")
+        const warnings: Array<unknown> = []
+        const result = yield* writer.$client.unsafe("BEGIN IMMEDIATE").pipe(
+          Effect.as("done"),
+          ProjectLock.withLock("work"),
+          Effect.provideService(
+            Logger.CurrentLoggers,
+            new Set([
+              Logger.make(({ logLevel, message }) => {
+                warnings.push({ logLevel, message })
+              })
+            ])
+          )
+        )
+        assert.strictEqual(result, "done")
+        assert.deepEqual(warnings, [
+          {
+            logLevel: "Warn",
+            message: [
+              "Could not release the lock on work. Commands that need it will wait until this process exits. Cannot access the Traits database: database is locked"
+            ]
+          }
+        ])
       }).pipe(Effect.provide(TestDatabase.layerLockFromDirectory(directory)), TestClock.withLive)
     })
   )
