@@ -48,7 +48,7 @@ export const UsageDashboard = Axiom.Dashboard(
             selectType: "list",
             options: [
               { key: "releases", value: "release", default: true },
-              { key: "releases and previews", value: "" }
+              { key: "all builds", value: "" }
             ]
           }
         ]

@@ -47,6 +47,12 @@ jobs:
         env:
           CHANNEL:
             ${{ github.event.number && format('pr-{0}', github.event.number) || format('commit-{0}', github.sha) }}
-        run: npm pkg set channel="$CHANNEL"
+          SOURCE: ${{ github.event.number && format('pr-{0}', github.event.number) || 'commit' }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        # A prerelease of the next patch is newer than the current release and older than the next one, so the update notice
+        # stays quiet until there is a later release. pnpm pack would drop build metadata from package.json.
+        run: |
+          next="$(node -p 'const [major, minor, patch] = require("./package.json").version.split("."); `${major}.${minor}.${Number(patch) + 1}`')"
+          pnpm pkg set version="$next-$SOURCE-${SHA::7}" channel="$CHANNEL"
       - run: pnpm build
       - run: pnpm exec pkg-pr-new publish --pnpm --comment=update './packages/traits'
