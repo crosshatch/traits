@@ -7,7 +7,7 @@ import * as S from "effect/Schema"
 
 import { SegmentAssessment } from "../Assessment/index.ts"
 import { Claim, ComparisonStore } from "../Comparison/index.ts"
-import { Database, type Migration } from "../Database/index.ts"
+import { Database, type Migration, saveModel } from "../Database/index.ts"
 import { LocalDatabase } from "../Local/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
 import { ModelReferenceFromString } from "../Provider/index.ts"
@@ -95,18 +95,10 @@ export const seed = Effect.fn("TestDatabase.seed")(function* (rows: ReadonlyArra
   yield* db.delete(T.models)
   for (const { assessment, model, ...row } of rows) {
     const segments = yield* pipe(assessment.segments, S.decodeEffect(S.Array(SegmentAssessment)))
-    const by = yield* pipe(model, S.decodeUnknownEffect(ModelReferenceFromString))
-    const [of] = yield* db
-      .insert(T.models)
-      .values(by)
-      .onConflictDoUpdate({ target: [T.models.provider, T.models.model], set: by })
-      .returning()
-    if (of === undefined) {
-      continue
-    }
+    const { id } = yield* pipe(model, S.decodeUnknownEffect(ModelReferenceFromString), Effect.flatMap(saveModel))
     const [saved] = yield* db
       .insert(T.assessments)
-      .values({ complete: true, ...row, model: of.id })
+      .values({ complete: true, ...row, model: id })
       .returning()
     if (saved === undefined || Array.isReadonlyArrayEmpty(segments)) {
       continue
