@@ -162,7 +162,7 @@ layer(NodeServices.layer)("Database", (it) => {
         const before = yield* fs.readFile(file)
         const error = yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(Effect.scoped, Effect.flip)
         assert.strictEqual(error.reason._tag, "SchemaDrift")
-        assert.include(error.message, "weekly limit of zero")
+        assert.include(error.message, "no Traits database version")
         const after = yield* fs.readFile(file)
         assert.deepEqual(after, before)
       }

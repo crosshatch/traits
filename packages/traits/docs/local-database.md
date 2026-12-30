@@ -103,14 +103,19 @@ needs to move between machines is hydrated into it, as CI decisions are. A new
 integration takes part by opening the file, and inherits the saved decisions,
 the settings and the locks without any work of its own.
 
-Starting with 0.7, Traits records the number of completed migrations in SQLite's
-`user_version`. On upgrade it saves a copy beside the database as
-`traits.sqlite-before-<migration>`, adding a number if needed. It applies the
-remaining migrations and checks the schema and foreign keys in one transaction.
-A failure rolls back the whole upgrade.
+## Upgrades
 
-Traits leaves a newer database, an unversioned preview or a database whose
-schema differs from its recorded version untouched. See
+When a release changes the tables, Traits upgrades the database the next time it
+opens it. It first saves a copy beside the database as
+`traits.sqlite-before-<migration>`, adding a number if that name is taken, then
+makes every change in one transaction. If anything fails, the database stays as
+it was. The copy is what the earlier release can still open. Delete it once you
+no longer need to go back.
+
+Traits does not guess at a database it does not recognize: one from a later
+release, one whose tables differ from the version it records, or one with tables
+and no version. It leaves the file untouched and says what is wrong, and your
+agent can repair it with
 [Check the local databases](setup.md#check-the-local-databases).
 
 ## Where it lives
@@ -120,8 +125,9 @@ of the repository uses it. To keep it somewhere else, set `TRAITS_DATABASE_DIR`
 to the directory that should hold `traits.sqlite`. The GitHub Action uses it to
 give each run a database of its own.
 
-Add `/traits.sqlite` and `/traits.sqlite-*` to `.gitignore`. SQLite can create a
-temporary rollback journal during writes and removes it on commit.
+Add `/traits.sqlite` and `/traits.sqlite-*` to `.gitignore`. The second covers
+the copies saved before upgrades and the temporary rollback journal that SQLite
+creates during writes and removes on commit.
 
 ## What identifies a decision
 

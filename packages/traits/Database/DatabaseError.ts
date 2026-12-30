@@ -41,18 +41,19 @@ export class DatabaseError extends S.TaggedError<DatabaseError, { readonly brand
             return `${path} is at database version ${version}. This release supports up to ${latest}. Leave the file in place and update Traits.`
           }
           if (version <= 0) {
-            return `${path} has no recognized Traits database version. Leave it in place and follow "Check the local databases" in SETUP.md. If a preview used a weekly limit of zero, keep Traits disabled when recovering the store.`
+            return `${path} has tables but no Traits database version, so Traits cannot tell which migrations it has had. Leave it in place and follow "Check the local databases" in SETUP.md to repair it. Do not set user_version only to clear this error.`
           }
           return Array.join(
             [
-              `${path} differs from the schema for database version ${version}. Stop Traits and save a backup outside the repository before repairing it. Do not change user_version. See "Check the local databases" in SETUP.md.`,
+              `${path} differs from the schema for database version ${version}. Follow "Check the local databases" in SETUP.md to repair it: stop Traits, save a backup outside the repository, then change the tables to match the expected schema. Leave user_version as it is.`,
               `Expected schema for version ${version}:\n\n${Array.join(expected, "\n")}`,
               `Schema of ${path}:\n\n${Array.join(actual, "\n")}`
             ],
             "\n\n"
           )
         },
-        Migration: ({ name, cause }) => `Migration ${name} failed: ${CauseUtil.rootMessage(cause)}`,
+        Migration: ({ name, cause }) =>
+          `Migration ${name} failed: ${CauseUtil.rootMessage(cause)}\n\nThe database was left as it was. Follow "Check the local databases" in SETUP.md to apply the migration by hand.`,
         NotRegularFile: () => "Expected a regular traits.sqlite file."
       }),
       Match.orElse((reason) => CauseUtil.rootMessage(reason.cause))

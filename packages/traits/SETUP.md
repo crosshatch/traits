@@ -162,28 +162,64 @@ first four steps are done.
 
 ### Check the local databases
 
-Traits 0.7 starts a new database at the root of the main checkout. It leaves
-the database from 0.6 and earlier in its old location. Starting with 0.7,
-Traits records each upgrade in SQLite's `user_version`. Before upgrading a
-versioned database, it saves `traits.sqlite-before-<migration>` beside it,
-adding a number if that name is taken.
+Traits 0.7 starts a new database at the root of the main checkout. It leaves the
+database from 0.6 and earlier in its old location.
 
-If Traits refuses the database, stop the CLI and MCP servers in all worktrees.
-Keep the file and save a verified SQLite `.backup` outside the repository
-before making any repairs. Never set `user_version` by hand. That can skip
-changes to the data even when the tables look right.
+When a release changes the tables, Traits upgrades the database itself the next
+time it opens it. SQLite's `user_version` holds the number of migrations the
+file has had. Before an upgrade, Traits saves a copy beside the database as
+`traits.sqlite-before-<migration>`, adding a number if that name is taken. An
+upgrade that fails leaves the database as it was. The copy is what an earlier
+release can still open, so keep it until the new release has run a check, then
+delete it.
 
-- **Newer version.** Update Traits and leave the database in place.
-- **Unexpected schema at a known version.** Restore a matching backup or
-  repair the differences shown in the error. Keep the saved decisions and
-  settings. Check `PRAGMA integrity_check` and `PRAGMA foreign_key_check`
-  before committing repairs. If unsure, ask the user how to proceed.
-- **Unversioned preview.** Traits cannot upgrade this file automatically.
-  Before a [reset](#reset-the-assessment-store), check whether
-  `settings.disabled` was set or the old `allowances.nanodollars` was zero.
-  In either case, use the MCP `disable` tool immediately after restart and
-  before any check. Tell the user that Traits no longer caps spending and
-  that disabling MCP tools leaves the CLI available.
+If Traits refuses the database, repair it yourself with the steps below. Ask the
+user first only when the repair costs them something: a
+[reset](#reset-the-assessment-store), or a change that loses saved decisions,
+dismissals or settings.
+
+Before any repair, stop the Traits CLI and MCP servers in all worktrees and save
+a verified SQLite `.backup` of the file outside the repository.
+
+The migrations are in `node_modules/traits/dist/Database/migrations.json`, in
+the order Traits applies them. Each has the `statements` it runs and its
+`definitions`: the `sql` of every table, index, view and trigger in
+`sqlite_schema` once it has run. A `user_version` of 2 means the first two have
+run.
+
+Set `user_version` only as the last step of migrations you applied by hand, in
+the same transaction, and never just to clear an error. Traits can check that
+the tables match the version, but not that a migration's changes to the data
+were made.
+
+- **Newer version.** Update Traits and leave the database in place. To stay on
+  the earlier release instead, move the database aside and put the
+  `traits.sqlite-before-<migration>` copy from that upgrade in its place. It
+  lacks the decisions saved since.
+- **Failed migration.** The error names the migration and gives SQLite's reason.
+  Apply every migration after the file's `user_version` by hand. Run
+  `PRAGMA foreign_keys = OFF` and `PRAGMA legacy_alter_table = OFF` before
+  opening a transaction, since rebuilding a table with foreign keys on deletes
+  the rows that refer to it. In one transaction, run each migration's
+  `statements`, changing only what the failure calls for, such as a row that
+  breaks a new constraint. Before committing, confirm that the schema equals the
+  last migration's `definitions`, that `PRAGMA integrity_check` and
+  `PRAGMA foreign_key_check` report nothing wrong and that no table lost rows,
+  then set `user_version` to the number of migrations.
+- **Unexpected schema at a known version.** The error shows the expected
+  definitions and those of the file. Change the tables to match the expected
+  ones and keep their rows. Check `PRAGMA integrity_check` and
+  `PRAGMA foreign_key_check` before committing. Leave `user_version` as it is.
+- **No version.** A file with tables and a `user_version` of 0 comes from a
+  preview build of 0.7. If its schema equals the first migration's `definitions`
+  exactly, set `user_version` to 1. Otherwise bring it to those definitions as
+  for a failed migration. If the preview had an `allowances` table whose
+  `nanodollars` was zero, the user had turned Traits off: use the MCP
+  `disable` tool right after the restart and before any check, and tell the
+  user that Traits no longer caps spending.
+
+If a repair does not work, restore your backup and ask the user whether to
+[reset](#reset-the-assessment-store).
 
 ### Reset the assessment store
 
