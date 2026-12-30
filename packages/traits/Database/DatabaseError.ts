@@ -13,8 +13,14 @@ import * as CauseUtil from "../util/CauseUtil.ts"
 /** Why opening, initializing or querying the store failed. */
 export type DatabaseErrorReason = typeof DatabaseErrorReason.Type
 export const DatabaseErrorReason = S.TaggedUnion({
-  /** An existing store holds a schema that no migration leaves behind. */
-  SchemaDrift: { path: S.String, expected: S.Array(S.String), actual: S.Array(S.String) },
+  /** A version is unknown or its schema differs from the one that shipped. */
+  SchemaDrift: {
+    path: S.String,
+    version: S.Int,
+    latest: S.Int,
+    expected: S.Array(S.String),
+    actual: S.Array(S.String)
+  },
   NotRegularFile: { path: S.String },
   FileSystem: { cause: S.Union([S.instanceOf(PlatformError.PlatformError), S.instanceOf(PlatformError.BadArgument)]) },
   Migration: { name: S.String, cause: S.Unknown },
@@ -30,15 +36,23 @@ export class DatabaseError extends S.TaggedError<DatabaseError, { readonly brand
   override get message() {
     const detail = Match.value(this.reason).pipe(
       Match.tags({
-        SchemaDrift: ({ path, expected, actual }) =>
-          Array.join(
+        SchemaDrift: ({ path, version, latest, expected, actual }) => {
+          if (version > latest) {
+            return `${path} is at database version ${version}. This release supports up to ${latest}. Leave the file in place and update Traits.`
+          }
+          if (version <= 0) {
+            return `${path} has no recognized Traits database version. Leave it in place and follow "Check the local databases" in SETUP.md. If a preview used a weekly limit of zero, keep Traits disabled when recovering the store.`
+          }
+          return Array.join(
             [
-              `${path} holds a schema that this release does not know. If a later release of Traits wrote it, update Traits and leave the file as it is. Otherwise a preview build wrote it or it was changed by hand: migrate it in place to the current schema below and keep every row of models, assessments and segments, which hold past checks. Never delete or recreate the file. Stop other Traits processes and save a backup outside the repository first, then run PRAGMA foreign_keys = OFF before opening a transaction, since it has no effect inside one and rebuilding a table with foreign keys on deletes the rows that refer to it. Make the changes in one transaction, and before committing check PRAGMA integrity_check and PRAGMA foreign_key_check and confirm that the row counts of models, assessments and segments are unchanged. A column missing from one schema and one missing from the other may be a rename, so ask the user when the names do not settle it.`,
-              `Current schema:\n\n${Array.join(expected, "\n")}`,
+              `${path} differs from the schema for database version ${version}. Stop Traits and save a backup outside the repository before repairing it. Do not change user_version. See "Check the local databases" in SETUP.md.`,
+              `Expected schema for version ${version}:\n\n${Array.join(expected, "\n")}`,
               `Schema of ${path}:\n\n${Array.join(actual, "\n")}`
             ],
             "\n\n"
-          ),
+          )
+        },
+        Migration: ({ name, cause }) => `Migration ${name} failed: ${CauseUtil.rootMessage(cause)}`,
         NotRegularFile: () => "Expected a regular traits.sqlite file."
       }),
       Match.orElse((reason) => CauseUtil.rootMessage(reason.cause))

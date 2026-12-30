@@ -2,10 +2,8 @@
 "traits": patch
 ---
 
-From this release on, a later release brings `traits.sqlite` to its own schema
-when it opens it, after copying the file to `traits.sqlite-before-<migration>`.
-The migrations are part of the package, so it no longer installs `drizzle-kit`.
-Traits refuses a store whose schema it does not know. The error names the file
-and shows the current schema and the schema of the file, so an agent can migrate
-the store in place and keep past checks. `SETUP.md` has the procedure under
-"Check the local databases".
+Traits now ships its database migrations and no longer installs `drizzle-kit`.
+Starting with 0.7, Traits records the database version in `traits.sqlite` and
+backs up the file before upgrading it. The database used by 0.6 stays in its old
+location. For an unversioned preview database, see "Check the local databases"
+in `SETUP.md`.

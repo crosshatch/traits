@@ -162,25 +162,28 @@ first four steps are done.
 
 ### Check the local databases
 
-A project coming from 0.6 or earlier has no database to migrate: the new one is
-created when the server restarts. This section is for a `traits.sqlite` that
-Traits refuses or cannot open.
+Traits 0.7 starts a new database at the root of the main checkout. It leaves
+the database from 0.6 and earlier in its old location. Starting with 0.7,
+Traits records each upgrade in SQLite's `user_version`. Before upgrading a
+versioned database, it saves `traits.sqlite-before-<migration>` beside it,
+adding a number if that name is taken.
 
-Stop Traits CLI and MCP processes in all worktrees. Check the main checkout
-first, then each linked worktree. Skip missing or empty `traits.sqlite` files.
+If Traits refuses the database, stop the CLI and MCP servers in all worktrees.
+Keep the file and save a verified SQLite `.backup` outside the repository
+before making any repairs. Never set `user_version` by hand. That can skip
+changes to the data even when the tables look right.
 
-Traits brings the store of an earlier release to the current schema when it
-opens it, and first copies the file to `traits.sqlite-before-<migration>` beside
-it. It refuses a store whose schema no release up to its own has had. The error
-names the file and shows the current schema and the schema of the file. If a
-later release of Traits wrote the store, update Traits and leave the file as it
-is. Otherwise save a verified SQLite `.backup` outside the repository, then
-follow the error: run `PRAGMA foreign_keys = OFF` before opening a transaction,
-make the changes in one transaction, and before committing check `PRAGMA
-integrity_check` and `PRAGMA foreign_key_check`. Keep the rows of `models`,
-`assessments` and `segments`, which hold past checks. If the schema is
-unfamiliar, stop and ask the user, or [reset the assessment
-store](#reset-the-assessment-store).
+- **Newer version.** Update Traits and leave the database in place.
+- **Unexpected schema at a known version.** Restore a matching backup or
+  repair the differences shown in the error. Keep the saved decisions and
+  settings. Check `PRAGMA integrity_check` and `PRAGMA foreign_key_check`
+  before committing repairs. If unsure, ask the user how to proceed.
+- **Unversioned preview.** Traits cannot upgrade this file automatically.
+  Before a [reset](#reset-the-assessment-store), check whether
+  `settings.disabled` was set or the old `allowances.nanodollars` was zero.
+  In either case, use the MCP `disable` tool immediately after restart and
+  before any check. Tell the user that Traits no longer caps spending and
+  that disabling MCP tools leaves the CLI available.
 
 ### Reset the assessment store
 

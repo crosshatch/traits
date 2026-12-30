@@ -11,7 +11,7 @@ import * as Path from "effect/Path"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as S from "effect/Schema"
 import * as String from "effect/String"
-import { Migration } from "traits/Database/index.ts"
+import { compileMigrations, Migration } from "traits/Database/index.ts"
 import { TraitsConfig } from "traits/TraitsConfig/index.ts"
 import * as JsonSchema from "traits/util/JsonSchema.ts"
 import * as ProcessUtil from "traits/util/ProcessUtil.ts"
@@ -45,16 +45,15 @@ export const codegen = Command.make("codegen").pipe(
                 Effect.forEach(
                   (name) =>
                     fs.readFileString(path.join(migrations, name, "migration.sql")).pipe(
-                      Effect.map((sql) =>
-                        Migration.make({
-                          name,
-                          statements: Array.map(String.split(sql, "--> statement-breakpoint"), String.trim)
-                        })
-                      )
+                      Effect.map((sql) => ({
+                        name,
+                        statements: Array.map(String.split(sql, "--> statement-breakpoint"), String.trim)
+                      }))
                     ),
                   { concurrency: 1 }
                 )
               ),
+              Effect.flatMap(compileMigrations),
               Effect.flatMap(S.encodeEffect(S.fromJsonString(S.Array(Migration))))
             )
           }

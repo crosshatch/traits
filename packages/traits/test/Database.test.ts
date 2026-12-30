@@ -1,8 +1,8 @@
 import * as NodeServices from "@effect/platform-node/NodeServices"
+import * as SqliteClient from "@effect/sql-sqlite-node/SqliteClient"
 import { assert, layer } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
@@ -120,18 +120,52 @@ layer(NodeServices.layer)("Database", (it) => {
     })
   )
 
-  it.effect("accepts the current schema however the tables came to it", () =>
+  it.effect("rejects drift even when ordinary columns, foreign keys and indexes still match", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
-      const directory = yield* fs.makeTempDirectoryScoped()
-      yield* Database.Database.use((db) =>
-        Effect.andThen(
-          db.$client.unsafe("ALTER TABLE comparisons DROP COLUMN dismissed"),
-          db.$client.unsafe("ALTER TABLE comparisons ADD COLUMN dismissed TEXT")
-        )
-      ).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
-      const reopened = yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(Effect.scoped, Effect.exit)
-      assert.isTrue(Exit.isSuccess(reopened))
+      for (const statements of [
+        [
+          "DROP TABLE settings",
+          "CREATE TABLE settings (id integer PRIMARY KEY, journal integer DEFAULT false NOT NULL, disabled integer DEFAULT false NOT NULL CHECK(disabled = 0))"
+        ],
+        ["ALTER TABLE settings ADD COLUMN extra INTEGER AS (disabled + 1)"],
+        ["CREATE TRIGGER custom AFTER INSERT ON settings BEGIN DELETE FROM settings; END"],
+        [
+          "DROP TABLE models",
+          "CREATE TABLE models (id integer PRIMARY KEY, provider text NOT NULL, model text NOT NULL, UNIQUE(provider, model))"
+        ]
+      ]) {
+        const directory = yield* fs.makeTempDirectoryScoped()
+        yield* Database.Database.use((db) =>
+          Effect.forEach(statements, (sql) => db.$client.unsafe(sql), { concurrency: 1, discard: true })
+        ).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
+        const error = yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(Effect.scoped, Effect.flip)
+        assert.strictEqual(error.reason._tag, "SchemaDrift")
+      }
+    })
+  )
+
+  it.effect("leaves unversioned stores alone, even a matching preview or a single view", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      for (const preview of [true, false]) {
+        const directory = yield* fs.makeTempDirectoryScoped()
+        yield* preview
+          ? Database.Database.use((db) => db.$client.unsafe("PRAGMA user_version = 0")).pipe(
+              Effect.provide(TestDatabase.layerFromDirectory(directory))
+            )
+          : SqliteClient.SqliteClient.use((client) => client.unsafe("CREATE VIEW custom AS SELECT 1")).pipe(
+              Effect.provide(LocalDatabase.layerClientFromDirectory(directory))
+            )
+        const file = path.join(directory, Database.filename)
+        const before = yield* fs.readFile(file)
+        const error = yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(Effect.scoped, Effect.flip)
+        assert.strictEqual(error.reason._tag, "SchemaDrift")
+        assert.include(error.message, "weekly limit of zero")
+        const after = yield* fs.readFile(file)
+        assert.deepEqual(after, before)
+      }
     })
   )
 
@@ -149,7 +183,7 @@ layer(NodeServices.layer)("Database", (it) => {
       }
       yield* TestDatabase.seed([row]).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
       const migrations = yield* Database.Migrations
-      const later = [
+      const later = yield* Database.compileMigrations([
         ...migrations,
         // Rebuilds a table that others refer to, as SQLite needs for most changes to a column.
         {
@@ -162,7 +196,7 @@ layer(NodeServices.layer)("Database", (it) => {
           ]
         },
         { name: "3_index", statements: ["CREATE INDEX models_by_note ON models (note)"] }
-      ]
+      ])
       const opened = TestDatabase.assessments.pipe(
         Effect.provide(TestDatabase.layerFromDirectory(directory)),
         Effect.provideService(Database.Migrations, later)
@@ -201,15 +235,16 @@ layer(NodeServices.layer)("Database", (it) => {
       ).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
       const before = yield* fs.readFile(file)
       const migrations = yield* Database.Migrations
+      const later = yield* Database.compileMigrations([
+        ...migrations,
+        {
+          name: "2_unique",
+          statements: ["ALTER TABLE models ADD COLUMN note text", "CREATE UNIQUE INDEX one ON models (provider)"]
+        }
+      ])
       const error = yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(
         Effect.scoped,
-        Effect.provideService(Database.Migrations, [
-          ...migrations,
-          {
-            name: "2_unique",
-            statements: ["ALTER TABLE models ADD COLUMN note text", "CREATE UNIQUE INDEX one ON models (provider)"]
-          }
-        ]),
+        Effect.provideService(Database.Migrations, later),
         Effect.flip
       )
       assert.strictEqual(error.reason._tag, "Migration")
@@ -218,25 +253,68 @@ layer(NodeServices.layer)("Database", (it) => {
     })
   )
 
-  it.effect("changes the schema in every migration, which is how a store shows the ones it has had", () =>
+  it.effect("runs a data-only migration once, preserves an earlier backup and refuses a downgrade", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const directory = yield* fs.makeTempDirectoryScoped()
+      yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(Effect.scoped)
+      const old = path.join(directory, `${Database.filename}-before-2_seed`)
+      yield* fs.writeFileString(old, "earlier backup")
       const migrations = yield* Database.Migrations
-      const open = (directory: string, count: number) =>
-        Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(
-          Effect.scoped,
-          Effect.provideService(Database.Migrations, Array.take(migrations, count))
-        )
-      yield* Effect.forEach(
-        Array.range(1, migrations.length),
-        Effect.fnUntraced(function* (count) {
-          const directory = yield* fs.makeTempDirectoryScoped()
-          yield* open(directory, count)
-          const error = yield* open(directory, count - 1).pipe(Effect.flip)
-          assert.strictEqual(error.reason._tag, "SchemaDrift")
-        }),
-        { concurrency: 1, discard: true }
+      const later = yield* Database.compileMigrations([
+        ...migrations,
+        { name: "2_seed", statements: ["INSERT INTO settings (id, disabled) VALUES (1, 1)"] }
+      ])
+      const open = Database.Database.use((db) => db.select().from(T.settings)).pipe(
+        Effect.provide(TestDatabase.layerFromDirectory(directory)),
+        Effect.provideService(Database.Migrations, later)
       )
+      const migrated = yield* open
+      const reopened = yield* open
+      assert.deepEqual(migrated, [{ id: 1, journal: false, disabled: true }])
+      assert.deepEqual(reopened, migrated)
+      const original = yield* fs.readFileString(old)
+      assert.strictEqual(original, "earlier backup")
+      const files = yield* fs.readDirectory(directory)
+      assert.sameMembers(files, [Database.filename, path.basename(old), `${path.basename(old)}-1`])
+      const older = yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(Effect.scoped, Effect.flip)
+      assert.include(older.message, "update Traits")
+    })
+  )
+
+  it.effect("rolls back the whole upgrade and its version when a migration orphans an assessment", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const directory = yield* fs.makeTempDirectoryScoped()
+      yield* TestDatabase.seed([
+        {
+          path: "a.ts",
+          model: "openai/m",
+          fileDigest: "f",
+          criteriaDigest: "t",
+          assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] }
+        }
+      ]).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
+      const file = path.join(directory, Database.filename)
+      const before = yield* fs.readFile(file)
+      const migrations = yield* Database.Migrations
+      const later = yield* Database.compileMigrations([
+        ...migrations,
+        { name: "2_alter", statements: ["ALTER TABLE models ADD COLUMN note text"] },
+        { name: "3_orphan", statements: ["DELETE FROM models"] }
+      ])
+      const error = yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(
+        Effect.scoped,
+        Effect.provideService(Database.Migrations, later),
+        Effect.flip
+      )
+      assert.strictEqual(error.reason._tag, "Migration")
+      assert.include(error.message, "Foreign key check failed")
+      const after = yield* fs.readFile(file)
+      assert.deepEqual(after, before)
+      yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(Effect.scoped)
     })
   )
 

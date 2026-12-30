@@ -103,11 +103,15 @@ needs to move between machines is hydrated into it, as CI decisions are. A new
 integration takes part by opening the file, and inherits the saved decisions,
 the settings and the locks without any work of its own.
 
-A new release brings the database of an earlier one to its own tables when it
-opens it, and first copies the file to `traits.sqlite-before-<migration>` beside
-it. Traits does not guess at a database it does not recognize. One whose tables
-no release up to the installed one has had stops every command with both schemas
-and how to resolve it. See [troubleshooting](troubleshooting.md).
+Starting with 0.7, Traits records the number of completed migrations in SQLite's
+`user_version`. On upgrade it saves a copy beside the database as
+`traits.sqlite-before-<migration>`, adding a number if needed. It applies the
+remaining migrations and checks the schema and foreign keys in one transaction.
+A failure rolls back the whole upgrade.
+
+Traits leaves a newer database, an unversioned preview or a database whose
+schema differs from its recorded version untouched. See
+[Check the local databases](setup.md#check-the-local-databases).
 
 ## Where it lives
 
