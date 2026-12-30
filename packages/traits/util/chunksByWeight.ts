@@ -1,4 +1,4 @@
-import { Array } from "effect"
+import * as Array from "effect/Array"
 
 /** Splits items into consecutive groups within the item count and total weight, with a group of its own for an overweight item. */
 export const chunksByWeight = <A>(

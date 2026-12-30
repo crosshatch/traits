@@ -1,5 +1,6 @@
-import { Array, String } from "effect"
-import { CliOutput } from "effect/cli"
+import * as Array from "effect/Array"
+import * as CliOutput from "effect/cli/CliOutput"
+import * as String from "effect/String"
 
 export const count = (n: number) => n.toLocaleString("en-US")
 

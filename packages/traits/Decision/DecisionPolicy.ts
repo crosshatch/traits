@@ -1,4 +1,4 @@
-import { Context } from "effect"
+import * as Context from "effect/Context"
 
 export class DecisionPolicy extends Context.Reference<{
   /** The most tokens one request may carry, counting its input and every question. */

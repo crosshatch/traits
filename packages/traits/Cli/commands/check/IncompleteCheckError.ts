@@ -1,6 +1,8 @@
-import { Cause, Runtime, Schema as S } from "effect"
-import { AiError } from "effect/ai"
-import { CliError } from "effect/cli"
+import * as AiError from "effect/ai/AiError"
+import * as Cause from "effect/Cause"
+import * as CliError from "effect/cli/CliError"
+import * as Runtime from "effect/Runtime"
+import * as S from "effect/Schema"
 
 import { IncompleteAssessmentReason } from "../../../Assessment/index.ts"
 import * as Format from "../../../util/Format.ts"

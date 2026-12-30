@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm"
-import { Array, Effect } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 
 import * as Database from "../Database/index.ts"
 import type { ModelReference } from "../Provider/index.ts"

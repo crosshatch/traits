@@ -1,4 +1,7 @@
-import { Number, Option, pipe, String } from "effect"
+import { pipe } from "effect"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import { defineRule } from "vite-plus/lint/plugins"
 
 type Kind = "bidi" | "invisible" | "tag"

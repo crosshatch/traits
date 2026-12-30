@@ -1,4 +1,7 @@
-import { Array, Match, Predicate, Result } from "effect"
+import * as Array from "effect/Array"
+import * as Match from "effect/Match"
+import * as Predicate from "effect/Predicate"
+import * as Result from "effect/Result"
 import { defineRule, type ESTree } from "vite-plus/lint/plugins"
 
 import { collectEffectModuleNames, moduleCallName } from "./shared/effect_modules.ts"

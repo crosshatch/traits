@@ -1,4 +1,7 @@
-import { Array, Effect, Layer, Result } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Result from "effect/Result"
 
 import * as Agent from "../Agent/index.ts"
 import { DatabaseProvider } from "../Database/index.ts"

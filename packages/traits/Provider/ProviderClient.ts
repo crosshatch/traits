@@ -1,6 +1,8 @@
 import type { OpenAiClient } from "@effect/ai-openai-compat"
-import { Effect, Layer } from "effect"
-import { HttpClient, HttpClientRequest } from "effect/http"
+import * as Effect from "effect/Effect"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
+import * as Layer from "effect/Layer"
 
 import type { CredentialsError } from "./Credentials.ts"
 import * as Endpoint from "./Endpoint.ts"

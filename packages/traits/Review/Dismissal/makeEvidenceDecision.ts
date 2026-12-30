@@ -1,5 +1,5 @@
-import { Record } from "effect"
-import { Decision } from "effect/ai"
+import * as Decision from "effect/ai/Decision"
+import * as Record from "effect/Record"
 
 import type { PinnedAssessment } from "../../Assessment/index.ts"
 import type { Suspicion } from "../../Report/index.ts"

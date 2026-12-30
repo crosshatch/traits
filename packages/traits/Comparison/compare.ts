@@ -1,5 +1,10 @@
-import { Array, Effect, Record, Result, Schema as S, Stream } from "effect"
-import { Decision } from "effect/ai"
+import * as Decision from "effect/ai/Decision"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Record from "effect/Record"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
 
 import { Batches } from "../Decision/index.ts"
 import type { ResolvedFile, WorkspacePath } from "../schema/index.ts"

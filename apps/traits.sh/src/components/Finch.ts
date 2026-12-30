@@ -1,4 +1,4 @@
-import type { Html } from "effect/ui/html"
+import type * as Html from "effect/ui/html/Html"
 
 /**
  * The Traits finch, perched on whatever positioned element holds it: it stands

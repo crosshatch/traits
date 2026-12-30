@@ -1,4 +1,7 @@
-import { Effect, pipe, Predicate, Schema as S } from "effect"
+import { pipe } from "effect"
+import * as Effect from "effect/Effect"
+import * as Predicate from "effect/Predicate"
+import * as S from "effect/Schema"
 
 import * as Comparison from "../Comparison/index.ts"
 import { Tension } from "./Tension.ts"

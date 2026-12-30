@@ -1,7 +1,12 @@
 import { stripVTControlCharacters } from "node:util"
 
-import { Array, Clock, Effect, Exit, String, pipe } from "effect"
-import { CliOutput } from "effect/cli"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as CliOutput from "effect/cli/CliOutput"
+import * as Clock from "effect/Clock"
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as String from "effect/String"
 
 import { Agent, AgentLog } from "../Agent/index.ts"
 import { type Check, CheckProgress } from "../Check/index.ts"

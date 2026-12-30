@@ -1,4 +1,5 @@
-import { Effect, Layer } from "effect"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 
 import { DatabaseProvider } from "../Database/index.ts"
 import { layerConfiguration } from "../Preflight/index.ts"

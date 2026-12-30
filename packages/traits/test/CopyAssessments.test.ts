@@ -1,6 +1,8 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Effect, FileSystem, String } from "effect"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as String from "effect/String"
 
 import { copyAssessments } from "../Local/index.ts"
 import * as TestDatabase from "./TestDatabase.ts"

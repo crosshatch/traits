@@ -1,25 +1,28 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import {
-  Array,
-  ConfigProvider,
-  Context,
-  Effect,
-  FileSystem,
-  HashMap,
-  Layer,
-  Option,
-  Path,
-  pipe,
-  Queue,
-  Record,
-  Schema as S,
-  String
-} from "effect"
-import { McpProtocol, McpSchema, McpServer, McpTest, Tool, Toolkit } from "effect/ai"
-import { Digest as CryptoDigest } from "effect/crypto"
-import type { HttpClient } from "effect/http"
-import { ChildProcess } from "effect/process"
+import { pipe } from "effect"
+import * as McpProtocol from "effect/ai/McpProtocol"
+import * as McpSchema from "effect/ai/McpSchema"
+import * as McpServer from "effect/ai/McpServer"
+import * as McpTest from "effect/ai/McpTest"
+import * as Tool from "effect/ai/Tool"
+import * as Toolkit from "effect/ai/Toolkit"
+import * as Array from "effect/Array"
+import * as ConfigProvider from "effect/ConfigProvider"
+import * as Context from "effect/Context"
+import * as CryptoDigest from "effect/crypto/Digest"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as HashMap from "effect/HashMap"
+import type * as HttpClient from "effect/http/HttpClient"
+import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
+import * as Path from "effect/Path"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as Queue from "effect/Queue"
+import * as Record from "effect/Record"
+import * as S from "effect/Schema"
+import * as String from "effect/String"
 
 import * as Acquisition from "../Acquisition/index.ts"
 import * as Activation from "../Activation.ts"

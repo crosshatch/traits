@@ -1,4 +1,5 @@
-import { Schema as S, SchemaTransformation } from "effect"
+import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { Position, PositionFromString } from "./Position.ts"
 

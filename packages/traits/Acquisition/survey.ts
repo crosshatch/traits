@@ -1,4 +1,12 @@
-import { Array, Effect, FileSystem, Option, Path, pipe, Record, Result, String } from "effect"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Option from "effect/Option"
+import * as Path from "effect/Path"
+import * as Record from "effect/Record"
+import * as Result from "effect/Result"
+import * as String from "effect/String"
 
 import { GitFiles, GitRoot } from "../Git/index.ts"
 import { Digest, GlobPatterns, type WorkspaceDirectory, type WorkspacePath } from "../schema/index.ts"

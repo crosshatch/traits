@@ -1,5 +1,6 @@
 import { presets, recommended } from "@effect/tsgo/oxlint-presets"
-import { Array, Record } from "effect"
+import * as Array from "effect/Array"
+import * as Record from "effect/Record"
 import { defineConfig } from "vite-plus"
 
 import custom from "./oxlints/oxlints.ts"

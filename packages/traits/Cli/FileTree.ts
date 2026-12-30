@@ -1,4 +1,7 @@
-import { Array, Order, pipe, String } from "effect"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Order from "effect/Order"
+import * as String from "effect/String"
 
 type Tree = Map<string, Tree>
 

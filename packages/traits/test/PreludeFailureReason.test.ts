@@ -1,5 +1,9 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Cause, Effect, pipe, PlatformError, Schema as S } from "effect"
+import { pipe } from "effect"
+import * as Cause from "effect/Cause"
+import * as Effect from "effect/Effect"
+import * as PlatformError from "effect/PlatformError"
+import * as S from "effect/Schema"
 
 import { AgentError, AgentErrorReason } from "../Agent/index.ts"
 import { IncompleteAssessmentReason as Incomplete, PreludeFailureReason } from "../Assessment/index.ts"

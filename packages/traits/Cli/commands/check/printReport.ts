@@ -1,4 +1,7 @@
-import { Array, Console, Effect, Record } from "effect"
+import * as Array from "effect/Array"
+import * as Console from "effect/Console"
+import * as Effect from "effect/Effect"
+import * as Record from "effect/Record"
 
 import { IncompleteAssessmentReason, renderScores } from "../../../Assessment/index.ts"
 import * as Report from "../../../Report/index.ts"

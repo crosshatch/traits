@@ -1,5 +1,6 @@
-import { Array, String } from "effect"
-import type { Html } from "effect/ui/html"
+import * as Array from "effect/Array"
+import * as String from "effect/String"
+import type * as Html from "effect/ui/html/Html"
 
 // Marcellus SC's T in font units: 1223 wide, its cap 1442 tall above the baseline.
 const letter =

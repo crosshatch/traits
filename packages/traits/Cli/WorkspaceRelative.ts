@@ -1,4 +1,8 @@
-import { Effect, FileSystem, Path, pipe, Schema as S } from "effect"
+import { pipe } from "effect"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Path from "effect/Path"
+import * as S from "effect/Schema"
 
 import { GitRoot } from "../Git/index.ts"
 import { WorkspaceDirectory, WorkspacePath } from "../schema/index.ts"

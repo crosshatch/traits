@@ -1,4 +1,5 @@
-import { Array, Order } from "effect"
+import * as Array from "effect/Array"
+import * as Order from "effect/Order"
 
 /** An embedding: a point in the space a model embeds text into, given by its coordinates. */
 export type Vector = Float32Array<ArrayBuffer>

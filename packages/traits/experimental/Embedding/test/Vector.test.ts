@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Array, Number } from "effect"
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 
 import * as Vector from "../Vector.ts"
 

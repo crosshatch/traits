@@ -1,6 +1,8 @@
 import { SqliteClient } from "@effect/sql-sqlite-node"
 import * as SqliteDrizzle from "drizzle-orm/effect-sqlite-node"
-import { Effect, Layer, Array } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 
 import * as Database from "../../../Database/index.ts"
 import { LocalDatabase } from "../../../Local/index.ts"

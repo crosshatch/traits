@@ -1,4 +1,4 @@
-import { Schema as S } from "effect"
+import * as S from "effect/Schema"
 
 /** What a configured model is used for. */
 export type ModelRole = typeof ModelRole.Type

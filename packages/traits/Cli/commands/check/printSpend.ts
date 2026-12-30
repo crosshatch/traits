@@ -1,4 +1,5 @@
-import { Effect, SynchronizedRef } from "effect"
+import * as Effect from "effect/Effect"
+import * as SynchronizedRef from "effect/SynchronizedRef"
 
 import { Agent } from "../../../Agent/index.ts"
 import { Spend, SpendTally } from "../../../Decision/index.ts"

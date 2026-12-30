@@ -1,5 +1,9 @@
-import { Array, Effect, Layer, Result, String } from "effect"
-import { ChildProcess } from "effect/process"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as Result from "effect/Result"
+import * as String from "effect/String"
 
 import * as Database from "../Database/index.ts"
 import { GitRoot } from "../Git/index.ts"

@@ -1,5 +1,7 @@
-import { Duration, Effect, Schedule } from "effect"
-import { AiError } from "effect/ai"
+import * as AiError from "effect/ai/AiError"
+import * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
+import * as Schedule from "effect/Schedule"
 
 /** The longest wait a provider can ask for before the request fails instead, such as for a daily limit. */
 // oxlint-disable-next-line custom/no-single-use-module-bindings -- Names a documented limit, as a literal constant would.

@@ -1,4 +1,5 @@
-import { Array, Schema as S } from "effect"
+import * as Array from "effect/Array"
+import * as S from "effect/Schema"
 
 import { ResolvedFile } from "../schema/index.ts"
 import { Trait } from "./Trait.ts"

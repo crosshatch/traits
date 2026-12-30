@@ -1,6 +1,7 @@
 import Path from "node:path"
 
-import { pipe, String } from "effect"
+import { pipe } from "effect"
+import * as String from "effect/String"
 import { defineRule, type ESTree } from "vite-plus/lint/plugins"
 
 import { fileDirectory, findPackageInfo } from "./shared/package_info.ts"

@@ -1,25 +1,26 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, describe, it } from "@effect/vitest"
-import {
-  Array,
-  Cause,
-  Console,
-  Duration,
-  Effect,
-  FileSystem,
-  Layer,
-  Path,
-  pipe,
-  Runtime,
-  Schema as S,
-  Sink,
-  Stdio,
-  String,
-  Tracer
-} from "effect"
-import { AiError, DecisionModel } from "effect/ai"
-import { CliError, Command, TerminalCapabilities } from "effect/cli"
-import { Digest as CryptoDigest } from "effect/crypto"
+import { pipe } from "effect"
+import * as AiError from "effect/ai/AiError"
+import * as DecisionModel from "effect/ai/DecisionModel"
+import * as Array from "effect/Array"
+import * as Cause from "effect/Cause"
+import * as CliError from "effect/cli/CliError"
+import * as Command from "effect/cli/Command"
+import * as TerminalCapabilities from "effect/cli/TerminalCapabilities"
+import * as Console from "effect/Console"
+import * as CryptoDigest from "effect/crypto/Digest"
+import * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
+import * as Path from "effect/Path"
+import * as Runtime from "effect/Runtime"
+import * as S from "effect/Schema"
+import * as Sink from "effect/Sink"
+import * as Stdio from "effect/Stdio"
+import * as String from "effect/String"
+import * as Tracer from "effect/Tracer"
 
 import * as Agent from "../Agent/index.ts"
 import { IncompleteAssessmentReason, SegmentAssessment } from "../Assessment/index.ts"

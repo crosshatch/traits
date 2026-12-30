@@ -1,4 +1,9 @@
-import { Array, Effect, pipe, Record, Schema as S, Struct } from "effect"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Record from "effect/Record"
+import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import {
   type Dismissal,

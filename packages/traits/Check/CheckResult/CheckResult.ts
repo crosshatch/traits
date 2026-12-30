@@ -1,4 +1,6 @@
-import { Array, Record, Schema as S } from "effect"
+import * as Array from "effect/Array"
+import * as Record from "effect/Record"
+import * as S from "effect/Schema"
 
 import { type Dismissal, isDismissalValid, type PinnedAssessment } from "../../Assessment/index.ts"
 import { ModelReferenceFromString } from "../../Provider/index.ts"

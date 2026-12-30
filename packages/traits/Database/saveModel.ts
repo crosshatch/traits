@@ -1,4 +1,4 @@
-import { Effect } from "effect"
+import * as Effect from "effect/Effect"
 
 import type { ModelReference } from "../Provider/index.ts"
 import { T } from "../Tables/index.ts"

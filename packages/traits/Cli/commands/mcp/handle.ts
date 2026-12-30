@@ -1,5 +1,8 @@
-import { Effect, Layer, Logger } from "effect"
-import { McpProtocol, McpServer } from "effect/ai"
+import * as McpProtocol from "effect/ai/McpProtocol"
+import * as McpServer from "effect/ai/McpServer"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
 
 import { EnvFile, ProjectStore } from "../../../Local/index.ts"
 import * as Mcp from "../../../Mcp/index.ts"

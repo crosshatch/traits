@@ -1,6 +1,10 @@
+import { pipe } from "effect"
 /* oxlint-disable max-params -- Markdown.view and Markdown.islandsFor call each renderer with the node and its rendered content as separate arguments. */
-import { Array, Option, pipe, Schema as S } from "effect"
-import { type Html, Markdown } from "effect/ui/html"
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as S from "effect/Schema"
+import type * as Html from "effect/ui/html/Html"
+import * as Markdown from "effect/ui/html/Markdown"
 
 import { OutArrow } from "../components/OutArrow.ts"
 import { TraitSpecimen } from "../components/TraitAnatomy.ts"

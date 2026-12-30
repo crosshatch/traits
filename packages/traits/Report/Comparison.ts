@@ -1,4 +1,4 @@
-import { Array } from "effect"
+import * as Array from "effect/Array"
 
 import { suspicions } from "./Finding.ts"
 import type { Report } from "./Report.ts"

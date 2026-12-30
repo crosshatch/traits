@@ -1,4 +1,5 @@
-import { Array, Predicate } from "effect"
+import * as Array from "effect/Array"
+import * as Predicate from "effect/Predicate"
 import type { ESTree } from "vite-plus/lint/plugins"
 
 const isStringLiteral = (node: ESTree.Node | null | undefined): node is ESTree.StringLiteral =>

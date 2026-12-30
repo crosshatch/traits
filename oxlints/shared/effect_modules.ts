@@ -1,4 +1,9 @@
-import { Array, Option, pipe, Predicate, Record, String } from "effect"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
+import * as String from "effect/String"
 import type { ESTree, Scope, SourceCode, Variable } from "vite-plus/lint/plugins"
 
 /** Resolve an identifier node to its binding by walking lexical scopes upward. */

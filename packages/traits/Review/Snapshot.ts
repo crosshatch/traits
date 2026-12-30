@@ -1,4 +1,6 @@
-import { Array, Record, Schema as S } from "effect"
+import * as Array from "effect/Array"
+import * as Record from "effect/Record"
+import * as S from "effect/Schema"
 
 import * as Check from "../Check/index.ts"
 import { type Report, ReportResults } from "../Report/index.ts"

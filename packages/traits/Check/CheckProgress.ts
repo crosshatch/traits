@@ -1,4 +1,9 @@
-import { Array, Context, Effect, Record, Result, Stream } from "effect"
+import * as Array from "effect/Array"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Record from "effect/Record"
+import * as Result from "effect/Result"
+import * as Stream from "effect/Stream"
 
 import { isSuspicious } from "../Assessment/index.ts"
 import type { WorkspacePath } from "../schema/index.ts"

@@ -1,6 +1,6 @@
 import tailwindcss from "@tailwindcss/vite"
-import { plugin as htmlServer } from "effect/ui/html/HtmlServerVite"
-import { markdown } from "effect/ui/html/MarkdownVite"
+import * as HtmlServerVite from "effect/ui/html/HtmlServerVite"
+import * as MarkdownVite from "effect/ui/html/MarkdownVite"
 import { defineConfig } from "vite-plus"
 
 import { docsHighlight } from "./src/docs/DocsHighlightVite.ts"
@@ -14,12 +14,12 @@ export default defineConfig({
   root: import.meta.dirname,
   plugins: [
     tailwindcss(),
-    markdown({
+    MarkdownVite.markdown({
       islands: DocIslands,
       frontmatter: DocFrontmatter
     }),
     docsHighlight({ content }),
     docsText({ content, setup: "../../packages/traits/SETUP.md", origin }),
-    htmlServer({ entry: "/src/entry.server.ts", origin })
+    HtmlServerVite.plugin({ entry: "/src/entry.server.ts", origin })
   ]
 })

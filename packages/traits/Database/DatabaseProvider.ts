@@ -1,4 +1,7 @@
-import { Context, type FileSystem, type Layer, type Path } from "effect"
+import * as Context from "effect/Context"
+import type * as FileSystem from "effect/FileSystem"
+import type * as Layer from "effect/Layer"
+import type * as Path from "effect/Path"
 
 import type { GitRoot } from "../Git/index.ts"
 import type { Database } from "./Database.ts"

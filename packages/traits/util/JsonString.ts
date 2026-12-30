@@ -1,4 +1,6 @@
-import { Effect, Schema as S, type SchemaGetter } from "effect"
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+import type * as SchemaGetter from "effect/SchemaGetter"
 
 import { sortKeys } from "./sortKeys.ts"
 

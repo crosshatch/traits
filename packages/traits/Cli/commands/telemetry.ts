@@ -1,4 +1,4 @@
-import { Command } from "effect/cli"
+import * as Command from "effect/cli/Command"
 
 import { disable } from "./telemetry/disable.ts"
 import { enable } from "./telemetry/enable.ts"

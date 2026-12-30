@@ -1,5 +1,6 @@
-import { Runtime, Schema as S } from "effect"
-import { CliError } from "effect/cli"
+import * as CliError from "effect/cli/CliError"
+import * as Runtime from "effect/Runtime"
+import * as S from "effect/Schema"
 
 /** The project configuration names no embedding model, and something needs one. */
 export class EmbeddingUnconfiguredError extends S.TaggedError<

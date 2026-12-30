@@ -1,7 +1,7 @@
 import { stripVTControlCharacters } from "node:util"
 
 import { assert, describe, it } from "@effect/vitest"
-import { String } from "effect"
+import * as String from "effect/String"
 
 import * as FindingStatus from "../Cli/commands/check/FindingStatus.ts"
 

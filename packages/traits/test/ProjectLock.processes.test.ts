@@ -2,9 +2,14 @@ import { fileURLToPath } from "node:url"
 
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Effect, FileSystem, Path, Stream, String } from "effect"
-import { ChildProcess, ChildProcessSpawner } from "effect/process"
-import { TestClock } from "effect/testing"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Path from "effect/Path"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+import * as Stream from "effect/Stream"
+import * as String from "effect/String"
+import * as TestClock from "effect/testing/TestClock"
 
 const spawn = (mode: "increment" | "hang" | "take", directory: string) =>
   ChildProcessSpawner.ChildProcessSpawner.use((spawner) =>

@@ -1,6 +1,6 @@
 import { registerHooks } from "node:module"
 
-import { Predicate } from "effect"
+import * as Predicate from "effect/Predicate"
 
 import * as OfflineProvider from "./OfflineProvider.ts"
 

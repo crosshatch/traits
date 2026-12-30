@@ -1,4 +1,5 @@
-import { Schema as S, String } from "effect"
+import * as S from "effect/Schema"
+import * as String from "effect/String"
 
 import { Input, Offset, OffsetRange, Position, type PositionRange } from "../schema/index.ts"
 

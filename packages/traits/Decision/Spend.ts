@@ -1,5 +1,6 @@
-import { Effect, Schema as S } from "effect"
-import type { DecisionModel } from "effect/ai"
+import type * as DecisionModel from "effect/ai/DecisionModel"
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
 
 import { Money, TokenCounts } from "../schema/index.ts"
 import * as Format from "../util/Format.ts"

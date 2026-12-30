@@ -1,5 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Effect, pipe, Schema as S } from "effect"
+import { pipe } from "effect"
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
 
 import { GlobPatterns } from "../schema/index.ts"
 

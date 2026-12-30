@@ -1,4 +1,5 @@
-import { PlatformError, Schema as S } from "effect"
+import * as PlatformError from "effect/PlatformError"
+import * as S from "effect/Schema"
 
 /** A failure to read or decode a file. */
 export type FileAccessError = typeof FileAccessError.Type

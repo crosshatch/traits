@@ -1,5 +1,8 @@
-import { Array, Effect, Schema as S, Stream } from "effect"
-import { ChildProcess } from "effect/process"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
 
 import { GitRoot } from "../Git/index.ts"
 import { Checks } from "../schema/index.ts"

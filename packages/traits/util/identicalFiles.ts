@@ -1,4 +1,8 @@
-import { Array, Bytes, Effect, FileSystem, Option } from "effect"
+import * as Array from "effect/Array"
+import * as Bytes from "effect/Bytes"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Option from "effect/Option"
 
 /** Whether two regular files hold the same bytes. A missing file is identical to nothing. */
 export const identicalFiles = Effect.fn("identicalFiles")(function* (first: string, second: string) {

@@ -1,6 +1,8 @@
 import type { SqliteClient } from "@effect/sql-sqlite-node"
 import type * as SqliteDrizzle from "drizzle-orm/effect-sqlite-node"
-import { Context, Effect, Schema as S } from "effect"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
 
 import type { relations } from "../Tables/index.ts"
 import { DatabaseError, DatabaseErrorReason } from "./DatabaseError.ts"

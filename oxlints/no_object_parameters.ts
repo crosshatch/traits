@@ -1,4 +1,4 @@
-import { Array } from "effect"
+import * as Array from "effect/Array"
 import { defineRule, type ESTree } from "vite-plus/lint/plugins"
 
 import { functionParameterBindingName, functionParameterTypeAnnotation } from "./shared/function_parameters.ts"

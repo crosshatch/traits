@@ -1,5 +1,8 @@
-import { Effect, pipe, type PlatformError, Schema as S } from "effect"
-import { Digest as CryptoDigest } from "effect/crypto"
+import { pipe } from "effect"
+import * as CryptoDigest from "effect/crypto/Digest"
+import * as Effect from "effect/Effect"
+import type * as PlatformError from "effect/PlatformError"
+import * as S from "effect/Schema"
 
 import * as JsonString from "../util/JsonString.ts"
 

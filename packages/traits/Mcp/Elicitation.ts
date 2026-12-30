@@ -1,5 +1,10 @@
-import { Array, Effect, Option, pipe, Predicate, Schema as S } from "effect"
-import { McpSchema } from "effect/ai"
+import { pipe } from "effect"
+import * as McpSchema from "effect/ai/McpSchema"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
+import * as S from "effect/Schema"
 
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 

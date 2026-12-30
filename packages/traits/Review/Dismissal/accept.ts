@@ -1,4 +1,6 @@
-import { Array, Effect, Equal } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
 
 import * as Check from "../../Check/index.ts"
 import { type ModelReference, sameModelReference } from "../../Provider/index.ts"

@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Array } from "effect"
+import * as Array from "effect/Array"
 
 import * as FileTree from "../Cli/FileTree.ts"
 

@@ -1,5 +1,8 @@
-import { Array, pipe, Runtime, Schema as S } from "effect"
-import { CliError } from "effect/cli"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as CliError from "effect/cli/CliError"
+import * as Runtime from "effect/Runtime"
+import * as S from "effect/Schema"
 
 import { WorkspacePath } from "../schema/index.ts"
 

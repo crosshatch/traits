@@ -1,6 +1,10 @@
-import { Array, Match, Schema as S } from "effect"
-import { Component, UiSchema } from "effect/ui"
-import { Html, HtmlCommand } from "effect/ui/html"
+import * as Array from "effect/Array"
+import * as Match from "effect/Match"
+import * as S from "effect/Schema"
+import * as Component from "effect/ui/Component"
+import * as Html from "effect/ui/html/Html"
+import * as HtmlCommand from "effect/ui/html/HtmlCommand"
+import * as UiSchema from "effect/ui/UiSchema"
 
 // `::::Tabs` around `:::Tab{label="…"}` panels: one panel shows at a time.
 // Every panel is in the page, so a server render (and a reader without

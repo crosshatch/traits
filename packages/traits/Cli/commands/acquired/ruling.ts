@@ -1,5 +1,6 @@
-import { Effect } from "effect"
-import { Argument, Command } from "effect/cli"
+import * as Argument from "effect/cli/Argument"
+import * as Command from "effect/cli/Command"
+import * as Effect from "effect/Effect"
 
 import * as Acquisition from "../../../Acquisition/index.ts"
 import { ProjectStore } from "../../../Local/index.ts"

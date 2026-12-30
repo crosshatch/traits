@@ -1,4 +1,4 @@
-import { Schema as S } from "effect"
+import * as S from "effect/Schema"
 
 /** How one trait relates to another. */
 export type Relation = typeof Relation.Type

@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Schema as S } from "effect"
+import * as S from "effect/Schema"
 import { expectTypeOf } from "vite-plus/test"
 
 import { atLeastOne } from "../schema/index.ts"

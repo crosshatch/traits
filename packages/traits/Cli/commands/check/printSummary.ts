@@ -1,4 +1,5 @@
-import { Array, Effect } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 
 import * as Report from "../../../Report/index.ts"
 import * as Format from "../../../util/Format.ts"

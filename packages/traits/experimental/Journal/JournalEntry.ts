@@ -1,4 +1,4 @@
-import { Schema as S } from "effect"
+import * as S from "effect/Schema"
 
 import { RecordedEvolution } from "../../Evolution/Evolution.ts"
 import { Digest, ResolvedFile } from "../../schema/index.ts"

@@ -1,5 +1,8 @@
-import { Array, Effect, Layer, String } from "effect"
-import { EmbeddingModel } from "effect/ai"
+import * as EmbeddingModel from "effect/ai/EmbeddingModel"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as String from "effect/String"
 
 /** Embeds a text by which of the words it holds, and records the texts of each request. */
 export const layer = (words: ReadonlyArray<string>, requests: Array<ReadonlyArray<string>>) =>

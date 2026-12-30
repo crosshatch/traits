@@ -1,4 +1,4 @@
-import { Array } from "effect"
+import * as Array from "effect/Array"
 import type { ESTree, SourceCode } from "vite-plus/lint/plugins"
 
 import { resolveVariable } from "./resolve_variable.ts"

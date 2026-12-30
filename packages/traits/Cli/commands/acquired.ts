@@ -1,4 +1,4 @@
-import { Command } from "effect/cli"
+import * as Command from "effect/cli/Command"
 
 import { disable, enable } from "./acquired/ruling.ts"
 import { status } from "./acquired/status.ts"

@@ -1,6 +1,6 @@
-import { Schema as S } from "effect"
-import { Head } from "effect/ui"
-import { Html } from "effect/ui/html"
+import * as S from "effect/Schema"
+import * as Head from "effect/ui/Head"
+import * as Html from "effect/ui/html/Html"
 
 import { Mark } from "../components/Mark.ts"
 import { SiteRoute } from "../routes.ts"

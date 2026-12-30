@@ -1,4 +1,5 @@
-import { Array, Schema as S } from "effect"
+import * as Array from "effect/Array"
+import * as S from "effect/Schema"
 
 import { WorkspacePath } from "../schema/index.ts"
 import { TraitGuidance } from "../Trait/index.ts"

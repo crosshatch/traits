@@ -1,4 +1,9 @@
-import { Array, Order, pipe, Predicate, Record, type Schema as S } from "effect"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Order from "effect/Order"
+import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
+import type * as S from "effect/Schema"
 
 const order = Order.mapInput(Order.String, ([key]: [string, S.Json]) => key)
 

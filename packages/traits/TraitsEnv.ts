@@ -1,7 +1,14 @@
 import * as Os from "node:os"
 
-import { Cause, Config, ConfigProvider, Context, Effect, Layer, Path, Struct } from "effect"
-import { UserDirectories } from "effect/persistence"
+import * as Cause from "effect/Cause"
+import * as Config from "effect/Config"
+import * as ConfigProvider from "effect/ConfigProvider"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Path from "effect/Path"
+import * as UserDirectories from "effect/persistence/UserDirectories"
+import * as Struct from "effect/Struct"
 
 import * as TruthyConfig from "./util/TruthyConfig.ts"
 

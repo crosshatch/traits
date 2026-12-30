@@ -1,4 +1,4 @@
-import { Array } from "effect"
+import * as Array from "effect/Array"
 import { RuleTester } from "vite-plus/lint/plugins-dev"
 import { describe, it } from "vite-plus/test"
 

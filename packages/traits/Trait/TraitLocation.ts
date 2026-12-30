@@ -1,4 +1,7 @@
-import { Array, PathFilter, pipe, String } from "effect"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as PathFilter from "effect/PathFilter"
+import * as String from "effect/String"
 
 import type { WorkspaceDirectory, WorkspacePath } from "../schema/index.ts"
 

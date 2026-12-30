@@ -1,7 +1,8 @@
 import { stripVTControlCharacters } from "node:util"
 
 import { assert, describe, it } from "@effect/vitest"
-import { Array, String } from "effect"
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 
 import * as Display from "../Cli/Display.ts"
 import * as Progress from "../Cli/Progress.ts"

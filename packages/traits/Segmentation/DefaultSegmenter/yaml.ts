@@ -1,4 +1,5 @@
-import { String, Array } from "effect"
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import { isCollection, isPair, LineCounter, Composer, Parser, type YAMLMap, type YAMLSeq } from "yaml"
 
 import * as SegmentStream from "../SegmentStream/SegmentStream.ts"

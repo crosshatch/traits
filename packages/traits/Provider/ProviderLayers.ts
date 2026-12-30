@@ -1,5 +1,6 @@
-import type { Effect, Layer } from "effect"
-import type { HttpClient } from "effect/http"
+import type * as Effect from "effect/Effect"
+import type * as HttpClient from "effect/http/HttpClient"
+import type * as Layer from "effect/Layer"
 
 import type { CredentialsError } from "./Credentials.ts"
 import type { ModelProvider } from "./ModelProvider.ts"

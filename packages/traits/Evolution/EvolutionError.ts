@@ -1,4 +1,4 @@
-import { Schema as S } from "effect"
+import * as S from "effect/Schema"
 
 import { WorkspacePath } from "../schema/index.ts"
 import * as CauseUtil from "../util/CauseUtil.ts"

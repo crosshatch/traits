@@ -1,5 +1,12 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
-import { Console, Effect, type FileSystem, Layer, type Path, pipe, type PlatformError, Schema as S } from "effect"
+import { pipe } from "effect"
+import * as Console from "effect/Console"
+import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
+import type * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import * as S from "effect/Schema"
 
 import type { DatabaseError } from "../../Database/index.ts"
 import { GitRoot } from "../../Git/index.ts"

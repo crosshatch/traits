@@ -1,4 +1,6 @@
-import { Layer, Stream, String } from "effect"
+import * as Layer from "effect/Layer"
+import * as Stream from "effect/Stream"
+import * as String from "effect/String"
 
 import { Segmenter } from "../Segmenter.ts"
 import * as SegmentStream from "../SegmentStream/SegmentStream.ts"

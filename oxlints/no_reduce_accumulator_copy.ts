@@ -1,4 +1,5 @@
-import { Array, Option } from "effect"
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import { defineRule, type ESTree, type SourceCode, type Variable } from "vite-plus/lint/plugins"
 
 import {

@@ -1,4 +1,11 @@
-import { Array, Deferred, Effect, flow, pipe, Predicate, Record, Result, Stream } from "effect"
+import { flow, pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Deferred from "effect/Deferred"
+import * as Effect from "effect/Effect"
+import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
+import * as Result from "effect/Result"
+import * as Stream from "effect/Stream"
 
 import { type Assessment, AssessmentStore, IncompleteAssessmentReason } from "../Assessment/index.ts"
 import { DecisionPolicy } from "../Decision/index.ts"

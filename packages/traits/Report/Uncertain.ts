@@ -1,4 +1,6 @@
-import { type Array, Record, Schema as S } from "effect"
+import type * as Array from "effect/Array"
+import * as Record from "effect/Record"
+import * as S from "effect/Schema"
 
 import { Threshold, type WorkspacePath } from "../schema/index.ts"
 import { Trait } from "../Trait/index.ts"

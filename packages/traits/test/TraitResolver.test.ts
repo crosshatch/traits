@@ -1,7 +1,9 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Array, Effect, Layer } from "effect"
-import { Digest as CryptoDigest } from "effect/crypto"
+import * as Array from "effect/Array"
+import * as CryptoDigest from "effect/crypto/Digest"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 
 import * as Trait from "../Trait/index.ts"
 import * as TempRepo from "./TempRepo.ts"

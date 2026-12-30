@@ -1,4 +1,7 @@
-import { Effect, JsonSchema, pipe, Schema as S } from "effect"
+import { pipe } from "effect"
+import * as Effect from "effect/Effect"
+import * as JsonSchema from "effect/JsonSchema"
+import * as S from "effect/Schema"
 
 /** The titled draft-07 JSON Schema of a schema's encoded form, as JSON text with its definitions inline. */
 export const make = Effect.fn("JsonSchema.make")(function* (schema: S.Top, title: string) {

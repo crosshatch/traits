@@ -1,4 +1,9 @@
-import { Array, Effect, Record, Result, Schema as S, String } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Record from "effect/Record"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as String from "effect/String"
 
 import type { PinnedAssessment } from "../../Assessment/index.ts"
 import { Batches } from "../../Decision/index.ts"

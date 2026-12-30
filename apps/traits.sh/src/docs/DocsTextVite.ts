@@ -1,7 +1,14 @@
 import { readdir, readFile } from "node:fs/promises"
 import path from "node:path"
 
-import { Array, Option, Order, pipe, Predicate, Record, Schema as S, String } from "effect"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as Order from "effect/Order"
+import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
+import * as S from "effect/Schema"
+import * as String from "effect/String"
 import type { PluginOption } from "vite-plus"
 
 import { sections } from "./Vocabulary.ts"

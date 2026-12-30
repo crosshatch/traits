@@ -1,4 +1,5 @@
-import { Result, String } from "effect"
+import * as Result from "effect/Result"
+import * as String from "effect/String"
 
 import { largestFitting } from "../../util/largestFitting.ts"
 import { splitsPair } from "../../util/splitsPair.ts"

@@ -1,5 +1,11 @@
-import { Array, Effect, FileSystem, Option, Order, pipe, String } from "effect"
-import { ChildProcess } from "effect/process"
+import { pipe } from "effect"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Option from "effect/Option"
+import * as Order from "effect/Order"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as String from "effect/String"
 
 import { GitRoot } from "../Git/index.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"

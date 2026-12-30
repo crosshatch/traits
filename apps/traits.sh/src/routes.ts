@@ -1,5 +1,5 @@
-import { Schema as S } from "effect"
-import { Route } from "effect/ui"
+import * as S from "effect/Schema"
+import * as Route from "effect/ui/Route"
 
 // The site's routes. Build links with `SiteRoute.<Page>.href(...)`, never by
 // hand. Pages import this file to print links, and App imports the pages.

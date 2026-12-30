@@ -1,4 +1,4 @@
-import type { Html } from "effect/ui/html"
+import type * as Html from "effect/ui/html/Html"
 
 /**
  * The arrow after a link that leaves the site. A drawn arrow, not the "↗"

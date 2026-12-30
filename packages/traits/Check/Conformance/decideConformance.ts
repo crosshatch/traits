@@ -1,4 +1,8 @@
-import { Array, Record, Result, Schema as S, Stream } from "effect"
+import * as Array from "effect/Array"
+import * as Record from "effect/Record"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
 
 import { Batches } from "../../Decision/index.ts"
 import { PositionRange, WorkspacePath } from "../../schema/index.ts"
