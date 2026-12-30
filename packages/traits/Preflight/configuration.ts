@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 
+import { GitFiles } from "../Git/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as TraitsLock from "../TraitsLock/index.ts"
 import * as JsonSchema from "../util/JsonSchema.ts"
@@ -45,5 +46,5 @@ const layerLock = Layer.effect(
   })
 )
 
-/** Provides the configuration and the rulings of the lock file, failing with the issue that says why either could not be used. */
-export const layerConfiguration = Layer.merge(layerConfig, layerLock)
+/** Provides the configuration, the rulings of the lock file and what Git lists for the project, failing with the issue that says why the configuration or the rulings could not be used. */
+export const layerConfiguration = Layer.mergeAll(layerConfig, layerLock, GitFiles.layer)

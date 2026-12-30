@@ -18,6 +18,7 @@ import * as Check from "../Check/index.ts"
 import * as Comparison from "../Comparison/index.ts"
 import * as Database from "../Database/index.ts"
 import * as Evolution from "../Evolution/index.ts"
+import { GitFiles } from "../Git/index.ts"
 import * as Report from "../Report/index.ts"
 import { Snapshot } from "../Review/index.ts"
 import { Reason, WorkspacePath } from "../schema/index.ts"
@@ -90,7 +91,7 @@ const setup = Effect.gen(function* () {
   const detect = Effect.gen(function* () {
     const traits = yield* Trait.traits
     return yield* Tension.detect({ traits })
-  }).pipe(Effect.provide(services))
+  }).pipe(Effect.provide(GitFiles.layer, { local: true }), Effect.provide(services))
   return { root, services, asked, provider, detect }
 })
 

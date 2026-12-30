@@ -22,7 +22,7 @@ import { isOutside } from "./survey.ts"
  */
 export const record = Effect.fn("Acquisition.record")(function* ({ path: file, digest, enabled: enable }: Ruling) {
   const { disable } = yield* TraitsConfig.CurrentTraitsConfig
-  const tracked = yield* GitFiles.list
+  const tracked = yield* GitFiles.CurrentListing.useSync((listing) => listing.files)
   if (!pipe(file, isOutside({ listed: new Set(tracked), disabled: GlobPatterns.covering(disable) }))) {
     return yield* NotAcquirableError.make({ path: file })
   }

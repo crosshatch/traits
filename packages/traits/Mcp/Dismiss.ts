@@ -9,7 +9,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as S from "effect/Schema"
 
 import { Database, DatabaseError } from "../Database/index.ts"
-import { GitRoot } from "../Git/index.ts"
+import { GitFiles, GitRoot } from "../Git/index.ts"
 import * as Input from "../Input/index.ts"
 import * as Report from "../Report/index.ts"
 import { Dismissal, Drift, Findings } from "../Review/index.ts"
@@ -73,7 +73,8 @@ export const layer = toolkit.toLayer(
           })
         }
       },
-      Effect.provideService(Findings.Findings, findings)
+      Effect.provideService(Findings.Findings, findings),
+      Effect.provide(GitFiles.layer)
     )
   }))
 )

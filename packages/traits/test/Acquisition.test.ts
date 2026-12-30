@@ -15,7 +15,6 @@ import * as String from "effect/String"
 import * as Acquisition from "../Acquisition/index.ts"
 import { evolve } from "../Evolution/index.ts"
 import { Journal } from "../experimental/Journal/index.ts"
-import { GitRoot } from "../Git/index.ts"
 import { Digest, Reason } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
@@ -29,7 +28,7 @@ const definition = (name: string, assertion = "Functions are named.") =>
 
 const configured = (root: string) =>
   Layer.mergeAll(TraitsConfig.layer, TraitsLock.layer, TestDatabase.layerLockFromDirectory(root)).pipe(
-    Layer.provideMerge(Layer.succeed(GitRoot, { root, main: undefined }))
+    Layer.provideMerge(TempRepo.layerRoot(root))
   )
 
 interface State {
@@ -453,7 +452,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
                 : [error._tag]
           }),
           Effect.map((actual) => assert.deepEqual(actual, expected)),
-          Effect.provideService(GitRoot, { root, main: undefined })
+          Effect.provide(TempRepo.layerRoot(root))
         )
       yield* git(vendor, ["init", "--quiet"])
       yield* git(vendor, ["add", "."])

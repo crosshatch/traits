@@ -10,6 +10,7 @@ import * as String from "effect/String"
 import * as Acquisition from "../Acquisition/index.ts"
 import { UnmatchedTraitSelectionError } from "../Check/index.ts"
 import { DatabaseError } from "../Database/index.ts"
+import { GitFiles } from "../Git/index.ts"
 import { InputResolutionError } from "../Input/index.ts"
 import * as Preflight from "../Preflight/index.ts"
 import { ProviderError } from "../Provider/index.ts"
@@ -116,8 +117,8 @@ export const layer = toolkit.toLayer({
     if (ruling !== undefined) {
       yield* Acquisition.record(ruling)
     }
-    const { analysis, ...counts } =
-      ruling?.enabled === true
+    const status = Effect.gen(function* () {
+      return ruling?.enabled === true
         ? yield* Effect.map(Acquisition.reconcile(directory), ({ pending, unreadable, removed }) => ({
             remaining: pending.length,
             unreadable,
@@ -125,6 +126,9 @@ export const layer = toolkit.toLayer({
             analysis: undefined
           }))
         : yield* Acquisition.next(directory)
+    })
+    const { analysis, ...counts } =
+      ruling === undefined ? yield* status : yield* Effect.provide(status, GitFiles.layer, { local: true })
     const reply = Effect.fnUntraced(function* ({
       remaining = counts.remaining,
       step,
@@ -195,7 +199,7 @@ export const layer = toolkit.toLayer({
       })
     }
     const enabled = chosen === enable
-    yield* Acquisition.record({ path, digest, enabled })
+    yield* Acquisition.record({ path, digest, enabled }).pipe(Effect.provide(GitFiles.layer, { local: true }))
     const remaining = counts.remaining - 1
     return yield* reply({
       remaining,

@@ -7,7 +7,7 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as Record from "effect/Record"
 import * as S from "effect/Schema"
 
-import { GitRoot } from "../Git/index.ts"
+import { GitFiles, GitRoot } from "../Git/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as TraitsLock from "../TraitsLock/index.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
@@ -43,13 +43,19 @@ export const make = Effect.fnUntraced(function* (files: Record<string, string>) 
 export const layerRulings = (rulings: typeof TraitsLock.TraitsLock.Encoded) =>
   Layer.effect(TraitsLock.CurrentTraitsLock, pipe(rulings, S.decodeEffect(TraitsLock.TraitsLock)))
 
-/** The Git root, a configuration with the selection settings given, and no rulings. */
-export const layer = (root: string, selection: Partial<typeof TraitsConfig.TraitsConfig.Encoded> = {}) =>
-  Layer.mergeAll(
-    Layer.succeed(GitRoot, { root, main: undefined }),
-    Layer.effect(
-      TraitsConfig.CurrentTraitsConfig,
-      pipe({ models: { decision: "openai/gpt" }, ...selection }, S.decodeEffect(TraitsConfig.TraitsConfig))
-    ),
-    layerRulings({})
+/** The Git root, and what Git lists under it when the layer is built. */
+export const layerRoot = (root: string) =>
+  GitFiles.layer.pipe(Layer.provideMerge(Layer.succeed(GitRoot, { root, main: undefined })))
+
+/** A configuration with the selection settings given, and no rulings. */
+export const layerSelection = (selection: Partial<typeof TraitsConfig.TraitsConfig.Encoded> = {}) =>
+  pipe(
+    { models: { decision: "openai/gpt" }, ...selection },
+    S.decodeEffect(TraitsConfig.TraitsConfig),
+    Layer.effect(TraitsConfig.CurrentTraitsConfig),
+    Layer.merge(layerRulings({}))
   )
+
+/** The Git root, what Git lists under it when the layer is built, a configuration with the selection settings given, and no rulings. */
+export const layer = (root: string, selection?: Partial<typeof TraitsConfig.TraitsConfig.Encoded>) =>
+  Layer.merge(layerRoot(root), layerSelection(selection))

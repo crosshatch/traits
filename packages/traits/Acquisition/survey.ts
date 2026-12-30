@@ -42,7 +42,7 @@ export const survey = Effect.fn("Acquisition.survey")(function* (directory?: Wor
   const { root } = yield* GitRoot
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const { files: tracked, submodules } = yield* GitFiles.listing
+  const { files, submodules } = yield* GitFiles.CurrentListing
   const source = (file: WorkspacePath) =>
     Array.findFirst(submodules, (submodule) => String.startsWith(file, `${submodule}/`)).pipe(
       Option.orElse(() => Option.fromNullishOr(/^(?:.*\/)?node_modules\/(?:@[^/]+\/)?[^/]+(?=\/)/u.exec(file)?.[0]))
@@ -52,7 +52,7 @@ export const survey = Effect.fn("Acquisition.survey")(function* (directory?: Wor
       Option.orElse(() => Option.fromNullishOr(/^[^/]+(?=\/)/u.exec(file)?.[0])),
       Option.getOrElse(() => ".")
     )
-  const listed = new Set(tracked)
+  const listed = new Set(files)
   const outside = isOutside({ listed, disabled: GlobPatterns.covering(disable) })
   const recorded = [...Record.keys(enabled), ...Record.keys(disabled)]
   const obsolete = Array.filter(
@@ -84,7 +84,7 @@ export const survey = Effect.fn("Acquisition.survey")(function* (directory?: Wor
       ),
     { concurrency: 4 }
   )
-  const files = pipe(
+  const surveyed = pipe(
     [...recorded, ...Array.flatten(found)],
     Array.dedupe,
     Array.filter(outside),
@@ -92,7 +92,7 @@ export const survey = Effect.fn("Acquisition.survey")(function* (directory?: Wor
   )
   const judged = new Set(recorded)
   const read = yield* Effect.forEach(
-    files,
+    surveyed,
     Effect.fnUntraced(function* (file) {
       const target = yield* fs
         .realPath(path.join(root, file))

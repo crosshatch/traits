@@ -10,7 +10,7 @@ import * as S from "effect/Schema"
 import { Database, DatabaseError } from "../Database/index.ts"
 import * as Evolution from "../Evolution/index.ts"
 import { JournalIntegrityError } from "../experimental/Journal/index.ts"
-import { GitRoot } from "../Git/index.ts"
+import { GitFiles, GitRoot } from "../Git/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
 import { FileAccessError, FilePin, WorkspacePath } from "../schema/index.ts"
 import * as Tension from "../Tension/index.ts"
@@ -78,6 +78,6 @@ export const layer = toolkit.toLayer({
       yield* Tension.dismiss(dismissals)
       return saved
     },
-    Effect.provide([TraitsConfig.layer, TraitsLock.layer])
+    Effect.provide([TraitsConfig.layer, TraitsLock.layer, GitFiles.layer])
   )
 })

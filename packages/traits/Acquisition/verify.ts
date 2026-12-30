@@ -49,7 +49,10 @@ export const verify = Effect.gen(function* () {
     return
   }
   const [committed, submodules] = yield* Effect.all(
-    [rulings("HEAD").pipe(Effect.orElseSucceed(() => undefined)), GitFiles.submodules],
+    [
+      rulings("HEAD").pipe(Effect.orElseSucceed(() => undefined)),
+      GitFiles.CurrentListing.useSync((listing) => listing.submodules)
+    ],
     { concurrency: "unbounded" }
   )
   const changed = Array.filter(Record.keys(staged), (file) => staged[file] !== committed?.[file])
