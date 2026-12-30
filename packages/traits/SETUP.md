@@ -167,11 +167,7 @@ database from 0.6 and earlier in its old location.
 
 When a release changes the tables, Traits upgrades the database itself the next
 time it opens it. SQLite's `user_version` holds the number of migrations the
-file has had. Before an upgrade, Traits saves a copy beside the database as
-`traits.sqlite-before-<migration>`, adding a number if that name is taken. An
-upgrade that fails leaves the database as it was. The copy is what an earlier
-release can still open, so keep it until the new release has run a check, then
-delete it.
+file has had. An upgrade that fails leaves the database as it was.
 
 If Traits refuses the database, repair it yourself with the steps below. Ask the
 user first only when the repair costs them something: a
@@ -192,10 +188,9 @@ the same transaction, and never just to clear an error. Traits can check that
 the tables match the version, but not that a migration's changes to the data
 were made.
 
-- **Newer version.** Update Traits and leave the database in place. To stay on
-  the earlier release instead, move the database aside and put the
-  `traits.sqlite-before-<migration>` copy from that upgrade in its place. It
-  lacks the decisions saved since.
+- **Newer version.** Update Traits and leave the database in place. An earlier
+  release cannot open it. If the user wants to stay on that release, ask them
+  whether to [reset](#reset-the-assessment-store).
 - **Failed migration.** The error names the migration and gives SQLite's reason.
   Apply every migration after the file's `user_version` by hand. Run
   `PRAGMA foreign_keys = OFF` and `PRAGMA legacy_alter_table = OFF` before
@@ -213,10 +208,7 @@ were made.
 - **No version.** A file with tables and a `user_version` of 0 comes from a
   preview build of 0.7. If its schema equals the first migration's `definitions`
   exactly, set `user_version` to 1. Otherwise bring it to those definitions as
-  for a failed migration. If the preview had an `allowances` table whose
-  `nanodollars` was zero, the user had turned Traits off: use the MCP
-  `disable` tool right after the restart and before any check, and tell the
-  user that Traits no longer caps spending.
+  for a failed migration.
 
 If a repair does not work, restore your backup and ask the user whether to
 [reset](#reset-the-assessment-store).

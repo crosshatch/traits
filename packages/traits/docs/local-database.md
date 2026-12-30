@@ -106,11 +106,8 @@ the settings and the locks without any work of its own.
 ## Upgrades
 
 When a release changes the tables, Traits upgrades the database the next time it
-opens it. It first saves a copy beside the database as
-`traits.sqlite-before-<migration>`, adding a number if that name is taken, then
-makes every change in one transaction. If anything fails, the database stays as
-it was. The copy is what the earlier release can still open. Delete it once you
-no longer need to go back.
+opens it, making every change in one transaction. If anything fails, the
+database stays as it was. An earlier release cannot open an upgraded database.
 
 Traits does not guess at a database it does not recognize: one from a later
 release, one whose tables differ from the version it records, or one with tables
@@ -125,9 +122,8 @@ of the repository uses it. To keep it somewhere else, set `TRAITS_DATABASE_DIR`
 to the directory that should hold `traits.sqlite`. The GitHub Action uses it to
 give each run a database of its own.
 
-Add `/traits.sqlite` and `/traits.sqlite-*` to `.gitignore`. The second covers
-the copies saved before upgrades and the temporary rollback journal that SQLite
-creates during writes and removes on commit.
+Add `/traits.sqlite` and `/traits.sqlite-*` to `.gitignore`. SQLite can create a
+temporary rollback journal during writes and removes it on commit.
 
 ## What identifies a decision
 

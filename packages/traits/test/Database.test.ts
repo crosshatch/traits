@@ -169,10 +169,9 @@ layer(NodeServices.layer)("Database", (it) => {
     })
   )
 
-  it.effect("applies later migrations to a store with data, keeping its rows and a copy from before", () =>
+  it.effect("applies later migrations to a store with data, keeping its rows and adding no file beside it", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
-      const path = yield* Path.Path
       const directory = yield* fs.makeTempDirectoryScoped()
       const row = {
         path: "a.ts",
@@ -206,14 +205,7 @@ layer(NodeServices.layer)("Database", (it) => {
       const reopened = yield* opened
       assert.deepEqual(reopened, [row])
       const files = yield* fs.readDirectory(directory)
-      assert.sameMembers(files, [Database.filename, `${Database.filename}-before-2_rebuild`])
-      const kept = yield* fs.makeTempDirectoryScoped()
-      yield* fs.copyFile(
-        path.join(directory, `${Database.filename}-before-2_rebuild`),
-        path.join(kept, Database.filename)
-      )
-      const before = yield* TestDatabase.assessments.pipe(Effect.provide(TestDatabase.layerFromDirectory(kept)))
-      assert.deepEqual(before, [row])
+      assert.deepEqual(files, [Database.filename])
       const older = yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(Effect.scoped, Effect.flip)
       assert.strictEqual(older.reason._tag, "SchemaDrift")
       assert.include(older.message, "update Traits")
@@ -283,14 +275,11 @@ layer(NodeServices.layer)("Database", (it) => {
     })
   )
 
-  it.effect("runs a data-only migration once, preserves an earlier backup and refuses a downgrade", () =>
+  it.effect("runs a data-only migration once and refuses a downgrade", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
-      const path = yield* Path.Path
       const directory = yield* fs.makeTempDirectoryScoped()
       yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(Effect.scoped)
-      const old = path.join(directory, `${Database.filename}-before-2_seed`)
-      yield* fs.writeFileString(old, "earlier backup")
       const migrations = yield* Database.Migrations
       const later = yield* Database.compileMigrations([
         ...migrations,
@@ -304,10 +293,6 @@ layer(NodeServices.layer)("Database", (it) => {
       const reopened = yield* open
       assert.deepEqual(migrated, [{ id: 1, journal: false, disabled: true }])
       assert.deepEqual(reopened, migrated)
-      const original = yield* fs.readFileString(old)
-      assert.strictEqual(original, "earlier backup")
-      const files = yield* fs.readDirectory(directory)
-      assert.sameMembers(files, [Database.filename, path.basename(old), `${path.basename(old)}-1`])
       const older = yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(Effect.scoped, Effect.flip)
       assert.include(older.message, "update Traits")
     })
