@@ -62,6 +62,7 @@
     "inline-single-use-lookup-tables": "y:415b951a38a3ded57409538195254ded4e792e3e34a1028227dc9ccb5df75c6f",
     "inline-small-single-use-helpers": "y:e341270fdb2ecec5533c6cdaa9e5d08b6258f610eb1068e1bb61af7c459df446",
     "inline-trivial-error-construction": "y:fa16918fca20d986646d1602e68c0845f9280cfea097a0fc4afa7568a085525f",
+    "interpolate-conditional-text-differences": "y:1f05b279351a32f05d2a74590617cad16ded0404f65c13a1c2d33c3036bd1e40",
     "keep-decoded-configuration-on-context": "y:d292d5e599720190990fb4c3e01d7453e68c90745fc1cfaa60828be5fdfe5113",
     "keep-internal-synchronization-out-of-agent-workflows": "y:1207fa5bd9059e5c6a4747e162ce748a67258800b42b7a28f6ad7cec09486149",
     "keep-schema-failures-typed": "y:0da6e83a0e74ad0031c0cd11d976b516f9d99b11945fcde5fa772dd3c7fd261d",
