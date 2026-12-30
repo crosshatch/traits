@@ -10,7 +10,6 @@ import * as S from "effect/Schema"
 
 import { Database, DatabaseError } from "../Database/index.ts"
 import * as Evolution from "../Evolution/index.ts"
-import { JournalIntegrityError } from "../experimental/Journal/index.ts"
 import { GitFiles, GitRoot, GitSubmodule } from "../Git/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
 import { FileAccessError, FilePin, WorkspacePath } from "../schema/index.ts"
@@ -61,7 +60,6 @@ export const Evolve = Tool.make("evolve", {
     FileAccessError,
     ProcessError,
     Evolution.EvolutionError,
-    JournalIntegrityError,
     Trait.TraitResolutionError,
     Frontmatter.InvalidYamlError,
     Frontmatter.MissingFrontmatterError,

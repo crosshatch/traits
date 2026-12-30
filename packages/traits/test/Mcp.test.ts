@@ -13,7 +13,6 @@ import * as CryptoDigest from "effect/crypto/Digest"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
-import * as HashMap from "effect/HashMap"
 import type * as HttpClient from "effect/http/HttpClient"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
@@ -29,7 +28,6 @@ import { IncompleteAssessmentReason } from "../Assessment/index.ts"
 import { CheckResult } from "../Check/index.ts"
 import { Database, DatabaseProvider } from "../Database/index.ts"
 import { EvolveInput, PlacedChange, TraitChanges } from "../Evolution/index.ts"
-import { Journal, Lineage } from "../experimental/Journal/index.ts"
 import { GitRoot } from "../Git/index.ts"
 import { LocalDatabase } from "../Local/index.ts"
 import * as Mcp from "../Mcp/index.ts"
@@ -92,8 +90,7 @@ const setup = Effect.fnUntraced(function* (
     protocols: [McpProtocol.v2025_11_25]
   }).pipe(Effect.provide(services))
 
-  yield* Journal.enable.pipe(Effect.provide(services))
-  return { fs, path, root, services, client, readJournal: Journal.read.pipe(Effect.provide(services)) }
+  return { fs, path, root, services, client }
 })
 
 const formClient = (elicit: McpSchema.McpReverseClient["elicit"]) => {
@@ -780,7 +777,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           values: { duplicate: 0, contradiction: 0.9, overlap: 0, distinct: 0.1 }
         })
       ]
-      const { client, root, services, readJournal } = yield* setup(
+      const { client, root, services } = yield* setup(
         Registry.layer(() => {
           requests++
           return Response.json({
@@ -887,9 +884,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.isEmpty(detection.tensions)
       assert.lengthOf(detection.dismissed, 1)
       assert.strictEqual(requests, 3)
-
-      const history = yield* readJournal
-      assert.strictEqual(history.evolutions.size, 1)
     })
   )
 
@@ -1101,10 +1095,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
 
   it.effect("splits and recombines named traits, preserving the retained path and Markdown body", () =>
     Effect.gen(function* () {
-      const { fs, path, root, client, readJournal } = yield* setup()
+      const { fs, path, root, client } = yield* setup()
       yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
       yield* commit(root)
-      const journal = path.join(root, Journal.filename)
       const split = yield* client.callTool({
         name: "evolve",
         arguments: {
@@ -1125,7 +1118,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const second = yield* fs.readFileString(path.join(root, "traits/second.md"))
       assert.notInclude(second, "parents:")
       assert.include(second, "## Examples\n\nExample.")
-      const initial = yield* fs.readFileString(journal)
       const combined = yield* client.callTool({
         name: "evolve",
         arguments: {
@@ -1144,37 +1136,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual(files, ["combined.md"])
       const text = yield* fs.readFileString(path.join(root, "traits/combined.md"))
       assert.notInclude(text, "parents:")
-      const history = yield* fs.readFileString(journal)
-      assert.isTrue(String.startsWith(history, initial))
-      assert.include(history, "traits/example.md")
-      assert.include(history, "traits/combined.md")
-      const { versions, evolutions } = yield* readJournal
-      const entries = Array.fromIterable(evolutions.values())
-      assert.deepEqual(
-        Array.map(entries, (entry) => entry.reason),
-        ["Separate the checks.", "Recombine the checks."]
-      )
-      assert.strictEqual(HashMap.size(versions), 4)
-      assert.strictEqual(HashMap.getUnsafe(versions, entries[0]!.after[1]!), second)
-      assert.deepEqual(entries[1]?.before, Array.reverse(entries[0]!.after))
-      yield* commit(root)
-      const decoded = yield* readJournal
-      assert.deepEqual(Lineage.parents(decoded, entries[1]!.after[0]!), entries[0]!.after)
-      assert.deepEqual(Lineage.children(decoded, entries[0]!.before[0]!), entries[0]!.after)
       const removed = yield* client.callTool({
         name: "evolve",
         arguments: { evolution: { before: ["traits/combined.md"], reason: "Remove obsolete check." } }
       })
       assert.deepEqual(removed.structuredContent, { before: ["traits/combined.md"], after: [] })
-      const updated = yield* readJournal
-      const deletion = Array.fromIterable(updated.evolutions.values())[2]!
-      assert.deepEqual(deletion.before, entries[1]!.after)
-      const head = yield* ChildProcess.make("git", ["-C", root, "rev-parse", "HEAD"]).pipe(
-        ProcessUtil.run,
-        ProcessUtil.checked
-      )
-      assert.strictEqual(deletion.gitHead, String.trim(head))
-      assert.notStrictEqual(deletion.gitHead, entries[1]?.gitHead)
     })
   )
 
@@ -1213,33 +1179,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         const files = yield* fs.readDirectory(path.dirname(file))
         assert.deepEqual(files, ["example.md"])
       }
-    })
-  )
-
-  it.effect("restores trait files when journal publication fails", () =>
-    Effect.gen(function* () {
-      const { fs, path, root, client } = yield* setup()
-      yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
-      yield* TempRepo.write({ root, file: "traits.journal", content: "broken" })
-      const file = path.join(root, "traits/example.md")
-      const original = yield* fs.readFileString(file)
-      const result = yield* client.callTool({
-        name: "evolve",
-        arguments: {
-          evolution: {
-            before: ["traits/example.md"],
-            after: [{ trait: { name: "new", purpose: "New." } }],
-            reason: "Rename."
-          }
-        }
-      })
-      assert.isTrue(result.isError)
-      const restored = yield* fs.readFileString(file)
-      const history = yield* fs.readFileString(path.join(root, "traits.journal"))
-      const files = yield* fs.readDirectory(path.dirname(file))
-      assert.strictEqual(restored, original)
-      assert.strictEqual(history, "broken")
-      assert.deepEqual(files, ["example.md"])
     })
   )
 
@@ -1461,9 +1400,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     })
   )
 
-  it.effect("honors explicit placement independently of path filters and journals moves", () =>
+  it.effect("honors explicit placement independently of path filters", () =>
     Effect.gen(function* () {
-      const { fs, path, root, client, readJournal } = yield* setup()
+      const { fs, path, root, client } = yield* setup()
       yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
       yield* TempRepo.write({
         root,
@@ -1516,16 +1455,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       })
       const exists = yield* fs.exists(path.join(root, "traits/global.md"))
       assert.isFalse(exists)
-      const { evolutions } = yield* readJournal
-      const entries = Array.fromIterable(evolutions.values())
-      assert.strictEqual(entries[1]?.before[0]?.path, "traits/global.md")
-      assert.strictEqual(entries[1]?.after[0]?.path, "pkg/local.traits/global.md")
     })
   )
 
   it.effect("requires an explicit destination even with one collection and accepts the root", () =>
     Effect.gen(function* () {
-      const { fs, path, root, client, readJournal } = yield* setup()
+      const { fs, path, root, client } = yield* setup()
       yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
       const missing = yield* client.callTool({
         name: "evolve",
@@ -1549,13 +1484,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.deepEqual(removed.structuredContent, { before: ["traits/new.md"], after: [] })
       const exists = yield* fs.exists(path.join(root, "traits/new.md"))
       assert.isFalse(exists)
-      const { versions, evolutions } = yield* readJournal
-      const entries = Array.fromIterable(evolutions.values())
-      assert.strictEqual(HashMap.size(versions), 1)
-      assert.deepEqual(entries[0]?.before, [])
-      assert.isUndefined(entries[0]?.gitHead)
-      assert.deepEqual(entries[1]?.before, entries[0]?.after)
-      assert.deepEqual(entries[1]?.after, [])
     })
   )
 
