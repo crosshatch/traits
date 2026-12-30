@@ -552,4 +552,48 @@ describe("reporting", () => {
       assert.include(prompt, '"purpose": "Explain why."')
     })
   )
+
+  it.effect("cuts a review to a budget, keeping the most certain suspicions and the guidance they need", () =>
+    Effect.gen(function* () {
+      const suspicion = (trait: string, conformance: number) => ({
+        metadata: { id: 1, dismissible: true },
+        trait,
+        conformance,
+        threshold: Threshold.standard
+      })
+      const review = yield* pipe(
+        {
+          files: [
+            { path: "a.ts", suspicions: [suspicion("traits/example.md", 0.3)] },
+            { path: "b.ts", suspicions: [suspicion("traits/other.md", 0.1)] },
+            { path: "c.ts", suspicions: [suspicion("traits/example.md", 0.2)] }
+          ],
+          guidance: {
+            "traits/example.md": { purpose: "Explain why." },
+            "traits/other.md": { purpose: "Other." },
+            "traits/contradicting.md": { purpose: "Kept for a contradiction." }
+          }
+        },
+        S.decodeEffect(Report.ReviewInput.ReviewInput)
+      )
+      const size = yield* pipe(review, JsonString.size(Report.ReviewInput.ReviewInput))
+      const whole = yield* Report.ReviewInput.fit(review, size + 5)
+      assert.deepEqual(whole, { review, spare: 5 })
+
+      const least = yield* Report.ReviewInput.fit(review, 1)
+      assert.strictEqual(least.spare, 0)
+      assert.deepEqual(
+        Array.map(least.review.files, (file) => file.path),
+        ["b.ts"]
+      )
+      assert.hasAllKeys(least.review.guidance, ["traits/other.md", "traits/contradicting.md"])
+
+      const most = yield* Report.ReviewInput.fit(review, size - 60)
+      assert.deepEqual(
+        Array.map(most.review.files, (file) => file.path),
+        ["b.ts", "c.ts"]
+      )
+      assert.hasAllKeys(most.review.guidance, ["traits/example.md", "traits/other.md", "traits/contradicting.md"])
+    })
+  )
 })

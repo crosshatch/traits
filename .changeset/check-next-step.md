@@ -15,3 +15,8 @@ several tools repeat, such as a trait definition, are now defined once and
 referenced, and the `evolve` and `proposeTraits` descriptions no longer restate
 their parameters. `traits.schema.json` shares its glob pattern definition the
 same way.
+
+A `check` reply puts `warning` and `next` before `report`, and keeps the report
+within 32,000 characters unless `verbose` is set, since agent clients withhold
+or cut the middle of a long reply. A longer report lists the files with the most
+certain suspicions and leaves out the uncertain matches, and `warning` says so.

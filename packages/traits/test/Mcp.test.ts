@@ -2007,6 +2007,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const reply = yield* pipe(narrowed.structuredContent, S.decodeUnknownEffect(Mcp.Check.CheckReply))
       assert.strictEqual(reply.warning, Mcp.Check.narrowedNotice)
       assert.deepEqual<unknown>(reply.next, [Mcp.Check.nextSteps.suspicions])
+      const [message] = narrowed.content
+      assert.match(message?.type === "text" ? message.text : "", /^\{"warning":.*"next":.*"report":/su)
       const inspected = yield* client.callTool({ name: "inspect", arguments: {} })
       const { snapshot } = yield* pipe(
         inspected.structuredContent,
