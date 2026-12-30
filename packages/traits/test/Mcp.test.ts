@@ -1992,6 +1992,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const narrowed = yield* client.callTool({ name: "check", arguments: { files: "a.ts" } })
       const reply = yield* pipe(narrowed.structuredContent, S.decodeUnknownEffect(Mcp.Check.CheckReply))
       assert.strictEqual(reply.warning, Mcp.Check.narrowedNotice)
+      assert.strictEqual(reply.next, Mcp.Check.nextStep)
       const inspected = yield* client.callTool({ name: "inspect", arguments: {} })
       const { snapshot } = yield* pipe(
         inspected.structuredContent,

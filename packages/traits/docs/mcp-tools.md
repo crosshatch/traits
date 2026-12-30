@@ -102,6 +102,9 @@ resolved, and the number of trait pairs that could not be compared.
 `verbose: true` adds every assessed segment with its scores and verdict. Results
 are cached per file, except for traits with [preludes](preludes.md).
 
+A reply with suspicions also carries `next`, which tells the agent to fix or
+dismiss each one and check again until none remain.
+
 `files` and `traits` narrow one check to some of the files and traits the
 project selects. Each takes one workspace-relative path or glob, or a list of
 them, and a directory stands for everything under it. A `traits` pattern that
