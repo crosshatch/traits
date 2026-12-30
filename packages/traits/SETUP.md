@@ -220,8 +220,8 @@ If a repair does not work, restore your backup and ask the user whether to
    back on if it was off. Reassessment can incur model costs.
 2. With the user's approval, move the affected `traits.sqlite` and its SQLite
    sidecars (if present) to a backup directory outside the repository. Check the
-   main checkout first, then each linked worktree. Keep `traits.journal`, the
-   trait files and `traits.json` in place.
+   main checkout first, then each linked worktree. Keep the trait files and
+   `traits.json` in place.
 3. If the GitHub Action restores decisions saved in the old format, change its
    `cache-key` input to a fresh value.
 4. Restart Traits in the main checkout first. It creates a fresh database.

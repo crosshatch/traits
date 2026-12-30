@@ -14,7 +14,6 @@ import * as String from "effect/String"
 
 import * as Acquisition from "../Acquisition/index.ts"
 import { evolve } from "../Evolution/index.ts"
-import { Journal } from "../experimental/Journal/index.ts"
 import { Digest, Reason } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
@@ -353,7 +352,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
         "160000,1111111111111111111111111111111111111111,vendor"
       ]).pipe(ProcessUtil.run, ProcessUtil.checked)
       const run = Effect.provide(configured(root))
-      yield* run(Journal.enable)
       const trait = {
         subject: "Functions.",
         assertion: "Functions are named.",

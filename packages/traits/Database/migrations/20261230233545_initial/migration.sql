@@ -51,7 +51,6 @@ CREATE TABLE `segments` (
 --> statement-breakpoint
 CREATE TABLE `settings` (
 	`id` integer PRIMARY KEY,
-	`journal` integer DEFAULT false NOT NULL,
 	`disabled` integer DEFAULT false NOT NULL
 );
 --> statement-breakpoint

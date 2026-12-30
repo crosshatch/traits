@@ -142,7 +142,7 @@ layer(NodeServices.layer)("Database", (it) => {
       for (const statements of [
         [
           "DROP TABLE settings",
-          "CREATE TABLE settings (id integer PRIMARY KEY, journal integer DEFAULT false NOT NULL, disabled integer DEFAULT false NOT NULL CHECK(disabled = 0))"
+          "CREATE TABLE settings (id integer PRIMARY KEY, disabled integer DEFAULT false NOT NULL CHECK(disabled = 0))"
         ],
         ["ALTER TABLE settings ADD COLUMN extra INTEGER AS (disabled + 1)"],
         ["CREATE TRIGGER custom AFTER INSERT ON settings BEGIN DELETE FROM settings; END"],
@@ -298,7 +298,7 @@ layer(NodeServices.layer)("Database", (it) => {
       )
       const migrated = yield* open
       const reopened = yield* open
-      assert.deepEqual(migrated, [{ id: 1, journal: false, disabled: true }])
+      assert.deepEqual(migrated, [{ id: 1, disabled: true }])
       assert.deepEqual(reopened, migrated)
       const older = yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(Effect.scoped, Effect.flip)
       assert.include(older.message, "update Traits")

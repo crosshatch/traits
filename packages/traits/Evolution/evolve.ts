@@ -5,20 +5,17 @@ import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Path from "effect/Path"
-import * as ChildProcess from "effect/process/ChildProcess"
 import * as Record from "effect/Record"
 import * as S from "effect/Schema"
 import * as String from "effect/String"
 
-import { Journal } from "../experimental/Journal/index.ts"
 import { GitFiles, GitRoot } from "../Git/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
-import { atLeastOne, Digest, FilePin, GitCommitHash, Reason, WorkspacePath } from "../schema/index.ts"
+import { atLeastOne, Digest, FilePin, Reason, WorkspacePath } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsLock from "../TraitsLock/index.ts"
 import * as AtomicFile from "../util/AtomicFile.ts"
 import * as Frontmatter from "../util/Frontmatter.ts"
-import * as ProcessUtil from "../util/ProcessUtil.ts"
 import { TraitReplacement } from "./Evolution.ts"
 import { EvolutionError, EvolutionErrorReason } from "./EvolutionError.ts"
 
@@ -46,11 +43,7 @@ export const evolve = Effect.fn("Evolution.evolve")(
     input: EvolveInput,
     { expected }: { readonly expected?: ReadonlyArray<FilePin.FilePin> | undefined } = {}
   ) {
-    const {
-      before = [],
-      after = [],
-      reason
-    } = yield* pipe(input, S.decodeEffect(EvolveInput, { onExcessProperty: "error" }))
+    const { before = [], after = [] } = yield* pipe(input, S.decodeEffect(EvolveInput, { onExcessProperty: "error" }))
     if (expected !== undefined && expected.length !== before.length) {
       return yield* EvolutionError.make({ reason: EvolutionErrorReason.cases.StaleApproval.make({}) })
     }
@@ -239,24 +232,8 @@ export const evolve = Effect.fn("Evolution.evolve")(
         return yield* EvolutionError.make({ reason: EvolutionErrorReason.cases.Unreachable.make({ path: file }) })
       }
     }
-    const head = yield* ChildProcess.make("git", ["-C", root, "rev-parse", "--revs-only", "HEAD"]).pipe(
-      ProcessUtil.run,
-      ProcessUtil.checked,
-      Effect.map(String.trim),
-      Effect.orElseSucceed(() => "")
-    )
-    const gitHead = head === "" ? undefined : yield* pipe(head, S.decodeEffect(GitCommitHash))
-    const change = {
-      ...(gitHead === undefined ? {} : { gitHead }),
-      before: Array.map(originals, (original) => original.source),
-      after: Array.map(replacements, ({ file, content }) => ({ path: file, content })),
-      reason
-    }
-    // oxlint-disable-next-line effecttsgo/return-effect-in-gen -- The journal append is flattened inside the uninterruptible region.
-    return Journal.append(change).pipe(
-      Effect.as({ before, after: Array.map(replacements, (replacement) => replacement.file) })
-    )
+    return { before, after: Array.map(replacements, (replacement) => replacement.file) }
   },
-  (prepare) => Effect.uninterruptibleMask((restore) => restore(prepare).pipe(Effect.flatten, Effect.scoped)),
+  Effect.scoped,
   ProjectLock.withLock("Evolution.evolve")
 )

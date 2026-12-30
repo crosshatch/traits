@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "f8e71bdd-4661-449b-960a-fc19194701f7",
+  "id": "b5cce7b5-177c-4fe5-8658-80a516671e1a",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -337,16 +337,6 @@
       "notNull": false,
       "autoincrement": false,
       "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "settings",
-      "name": "journal",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "false",
       "generated": null,
       "entityType": "columns"
     },
