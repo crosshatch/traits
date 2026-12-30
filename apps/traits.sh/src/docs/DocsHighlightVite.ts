@@ -1,8 +1,8 @@
 import { readdir, readFile } from "node:fs/promises"
 import path from "node:path"
 
-import { pipe } from "effect"
 import * as Array from "effect/Array"
+import { pipe } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as S from "effect/Schema"

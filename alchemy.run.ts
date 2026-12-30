@@ -1,10 +1,10 @@
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as Github from "@alchemy.run/github"
 import * as Alchemy from "alchemy"
-import { pipe } from "effect"
 import * as Array from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 
 const repository = { owner: "crosshatch", repository: "traits" }

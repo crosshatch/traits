@@ -1,5 +1,5 @@
-import { pipe } from "effect"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as JsonSchema from "effect/JsonSchema"
 import * as S from "effect/Schema"
 

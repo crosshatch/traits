@@ -1,6 +1,6 @@
-import { pipe } from "effect"
 import * as CryptoDigest from "effect/crypto/Digest"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 

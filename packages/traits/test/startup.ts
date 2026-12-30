@@ -2,7 +2,8 @@ import assert from "node:assert/strict"
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- The startup probe times the CLI as a separate process.
 import { spawnSync } from "node:child_process"
 
-import { NodeRuntime, NodeServices } from "@effect/platform-node"
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime"
+import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as Arr from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"

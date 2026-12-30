@@ -226,6 +226,8 @@ export default defineConfig({
       ),
       "effecttsgo/experimental-api-usage": "off",
       "effecttsgo/missing-pipeable-signature": "off",
+      // `custom/prefer-namespace-import` replaces it, with exceptions for modules that suit named imports.
+      "effecttsgo/prefer-namespace-import": "off",
       "effecttsgo/strict-effect-provide": "off",
       "effecttsgo/unstable-api-usage": "off",
       "typescript/consistent-type-imports": ["error", { fixStyle: "inline-type-imports", prefer: "type-imports" }],
@@ -243,6 +245,18 @@ export default defineConfig({
         }
       ],
       ...Record.mapEntries(custom.rules, (_, name) => [`custom/${name}`, "error"] as const),
+      "custom/prefer-namespace-import": [
+        "error",
+        {
+          packages: [
+            "effect",
+            // Nested Effect barrels are lowercase (`effect/http`, `effect/ui/html`); modules are PascalCase.
+            { pattern: "^effect(?:/[a-z][-a-z0-9]*)+$" },
+            { pattern: "^@effect/[^/]+$" }
+          ],
+          exceptions: ["effect/Function", "effect/Types", "effect/ui/kit", { pattern: "^@effect/(vitest|tsgo)(?:/|$)" }]
+        }
+      ],
       "vite-plus/prefer-vite-plus-imports": "error"
     }
   },

@@ -1,7 +1,7 @@
 import { assert, describe, it, layer } from "@effect/vitest"
-import { pipe } from "effect"
 import * as CryptoDigest from "effect/crypto/Digest"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as S from "effect/Schema"
 
 import { Digest, GlobPatterns, Reason, RegexPatterns } from "../schema/index.ts"

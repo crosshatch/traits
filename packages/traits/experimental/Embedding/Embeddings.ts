@@ -1,11 +1,11 @@
 import { and, eq, inArray, lt } from "drizzle-orm"
-import { pipe } from "effect"
 import * as EmbeddingModel from "effect/ai/EmbeddingModel"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Digest from "effect/crypto/Digest"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 
 import * as Database from "../../Database/index.ts"
 import { ProviderError, retryRateLimited } from "../../Provider/index.ts"

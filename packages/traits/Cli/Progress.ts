@@ -1,11 +1,11 @@
 import { stripVTControlCharacters } from "node:util"
 
-import { pipe } from "effect"
 import * as Array from "effect/Array"
 import * as CliOutput from "effect/cli/CliOutput"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import { pipe } from "effect/Function"
 import * as String from "effect/String"
 
 import { Agent, AgentLog } from "../Agent/index.ts"

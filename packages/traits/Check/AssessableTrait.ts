@@ -1,4 +1,4 @@
-import * as Function from "effect/Function"
+import { constTrue } from "effect/Function"
 import * as Option from "effect/Option"
 
 import { GlobPatterns, RegexPatterns, type ResolvedFile } from "../schema/index.ts"
@@ -11,7 +11,7 @@ export const make = (resolved: ResolvedFile.ResolvedFile<Trait.Trait>) => {
     ? Option.none()
     : Option.some({
         resolved,
-        matchesPath: path === undefined ? Function.constTrue : GlobPatterns.matcher(path),
-        matchesContent: content === undefined ? Function.constTrue : RegexPatterns.matcher(content)
+        matchesPath: path === undefined ? constTrue : GlobPatterns.matcher(path),
+        matchesContent: content === undefined ? constTrue : RegexPatterns.matcher(content)
       })
 }

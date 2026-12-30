@@ -1,5 +1,5 @@
-import { pipe } from "effect"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as S from "effect/Schema"
 
 import * as Check from "../Check/index.ts"

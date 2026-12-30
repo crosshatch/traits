@@ -1,7 +1,7 @@
-import { identity, pipe } from "effect"
 import * as Array from "effect/Array"
 import * as CliError from "effect/cli/CliError"
 import * as Effect from "effect/Effect"
+import { identity, pipe } from "effect/Function"
 import type * as PlatformError from "effect/PlatformError"
 import * as Predicate from "effect/Predicate"
 import type * as ChildProcess from "effect/process/ChildProcess"

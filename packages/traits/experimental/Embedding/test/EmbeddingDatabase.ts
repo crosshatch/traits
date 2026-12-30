@@ -1,4 +1,4 @@
-import { SqliteClient } from "@effect/sql-sqlite-node"
+import * as SqliteClient from "@effect/sql-sqlite-node/SqliteClient"
 import * as SqliteDrizzle from "drizzle-orm/effect-sqlite-node"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"

@@ -1,7 +1,7 @@
-import { pipe } from "effect"
 import * as Cause from "effect/Cause"
 import * as CliError from "effect/cli/CliError"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as S from "effect/Schema"
 import * as String from "effect/String"
 import * as Yaml from "yaml"

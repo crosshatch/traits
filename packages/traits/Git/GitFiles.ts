@@ -1,6 +1,6 @@
-import { flow, pipe } from "effect"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import { flow, pipe } from "effect/Function"
 import * as Option from "effect/Option"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as Result from "effect/Result"

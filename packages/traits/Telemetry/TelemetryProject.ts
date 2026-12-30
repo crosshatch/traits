@@ -1,5 +1,5 @@
-import { flow } from "effect"
 import * as Effect from "effect/Effect"
+import { flow } from "effect/Function"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as S from "effect/Schema"
 import * as String from "effect/String"

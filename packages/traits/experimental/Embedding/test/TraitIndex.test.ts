@@ -1,9 +1,9 @@
-import { NodeServices } from "@effect/platform-node"
+import * as NodeServices from "@effect/platform-node/NodeServices"
 import { assert, layer } from "@effect/vitest"
-import { pipe } from "effect"
 import * as Array from "effect/Array"
 import * as CryptoDigest from "effect/crypto/Digest"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 

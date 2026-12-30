@@ -1,5 +1,5 @@
-import { pipe } from "effect"
 import * as Array from "effect/Array"
+import { pipe } from "effect/Function"
 import * as Graph from "effect/Graph"
 import * as S from "effect/Schema"
 

@@ -1,6 +1,6 @@
-import { pipe } from "effect"
 import type * as AiError from "effect/ai/AiError"
 import * as Duration from "effect/Duration"
+import { pipe } from "effect/Function"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import * as S from "effect/Schema"

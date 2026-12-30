@@ -1,5 +1,5 @@
-import { flow, pipe } from "effect"
 import * as Array from "effect/Array"
+import { flow, pipe } from "effect/Function"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import { defineRule } from "vite-plus/lint/plugins"

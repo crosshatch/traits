@@ -1,5 +1,5 @@
-import { pipe } from "effect"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 
 import type { Input } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"

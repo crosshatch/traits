@@ -1,7 +1,7 @@
 import * as Array from "effect/Array"
 import * as CliError from "effect/cli/CliError"
 import * as Context from "effect/Context"
-import * as Function from "effect/Function"
+import { constTrue } from "effect/Function"
 import * as Runtime from "effect/Runtime"
 import * as S from "effect/Schema"
 
@@ -36,7 +36,7 @@ export class UnmatchedTraitSelectionError extends S.TaggedError<
 /** Whether a path is selected: by a pattern that matches it or a directory above it, or by naming it outright, as a path with glob characters in it has to be. */
 export const selects = (patterns: ReadonlyArray<GlobPatterns.GlobPattern> | undefined) => {
   if (patterns === undefined) {
-    return Function.constTrue
+    return constTrue
   }
   const literal = new Set<string>(patterns)
   const covers = GlobPatterns.covering(patterns)

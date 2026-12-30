@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import * as Function from "effect/Function"
+import { dual } from "effect/Function"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 
@@ -19,7 +19,7 @@ export const write: {
     path: string
   ): (content: string) => Effect.Effect<void, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path>
   (content: string, path: string): Effect.Effect<void, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path>
-} = Function.dual(
+} = dual(
   2,
   Effect.fn("AtomicFile.write")(function* (content: string, target: string) {
     const fs = yield* FileSystem.FileSystem

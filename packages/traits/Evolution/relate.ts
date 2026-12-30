@@ -1,7 +1,7 @@
-import { flow, pipe } from "effect"
 import * as Decision from "effect/ai/Decision"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import { flow, pipe } from "effect/Function"
 import * as Order from "effect/Order"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"

@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
-import { pipe } from "effect"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 

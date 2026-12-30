@@ -1,5 +1,5 @@
-import { pipe } from "effect"
 import * as Array from "effect/Array"
+import { pipe } from "effect/Function"
 import * as String from "effect/String"
 import type { ESTree, SourceCode } from "vite-plus/lint/plugins"
 

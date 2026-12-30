@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 
-import { NodeRuntime, NodeServices } from "@effect/platform-node"
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime"
+import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as Array from "effect/Array"
 import * as Console from "effect/Console"
 import * as Digest from "effect/crypto/Digest"

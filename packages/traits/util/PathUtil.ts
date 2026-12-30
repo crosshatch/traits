@@ -1,5 +1,5 @@
-import { flow, pipe } from "effect"
 import * as Array from "effect/Array"
+import { flow, pipe } from "effect/Function"
 import type * as Path from "effect/Path"
 import * as String from "effect/String"
 
