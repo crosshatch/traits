@@ -8,14 +8,15 @@ import { PreflightIssue } from "./PreflightIssue.ts"
 
 const files = [Database.filename, `${Database.filename}-journal`]
 
-const ignored = GitIgnore.ignored(files).pipe(
-  Effect.map((found) => found.length === files.length),
-  Effect.orElseSucceed(() => true)
-)
-
 /** Whether the database opens, and whether Git ignores its files. */
 export const database = Effect.all(
-  { opened: Database.DatabaseProvider.use(Layer.build).pipe(Effect.result), hidden: ignored },
+  {
+    opened: Database.DatabaseProvider.use(Layer.build).pipe(Effect.result),
+    hidden: GitIgnore.ignored(files).pipe(
+      Effect.map((found) => found.length === files.length),
+      Effect.orElseSucceed(() => true)
+    )
+  },
   { concurrency: "unbounded" }
 ).pipe(
   Effect.map(({ opened, hidden }) => ({
