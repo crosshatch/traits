@@ -46,6 +46,7 @@ import * as TraitsSession from "../TraitsSession.ts"
 import * as UpdateNotice from "../UpdateNotice.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
 import * as Registry from "./Registry.ts"
+import * as TempRemote from "./TempRemote.ts"
 import * as TempRepo from "./TempRepo.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 import * as TestScores from "./TestScores.ts"
@@ -1240,6 +1241,46 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.strictEqual(history, "broken")
       assert.deepEqual(files, ["example.md"])
     })
+  )
+
+  it.effect(
+    "refuses a proposal in an ignored directory before asking, and says what a submodule save leaves to do",
+    () =>
+      Effect.gen(function* () {
+        const { root, client } = yield* setup()
+        const remote = yield* TempRemote.make
+        yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
+        yield* TempRepo.write({ root, file: ".gitignore", content: "node_modules\n" })
+        yield* TempRepo.write({
+          root,
+          file: "node_modules/library/traits/used.md",
+          content: TempRemote.definition("used")
+        })
+        yield* remote.attach(root, "vendor")
+        const addition = (directory: string) => ({
+          after: [{ directory, trait: { name: "ours", purpose: "Explain why." } }],
+          reason: "Add."
+        })
+        const refused = yield* client.callTool({
+          name: "proposeTraits",
+          arguments: { changes: [addition("node_modules/library/traits")] }
+        })
+        assert.isTrue(refused.isError)
+        const [refusal] = refused.content
+        assert.include(refusal?.type === "text" ? refusal.text : "", "node_modules/library/traits/ours.md")
+
+        const own = yield* client.callTool({ name: "evolve", arguments: { evolution: addition("traits") } })
+        assert.deepEqual(own.structuredContent, { before: [], after: ["traits/ours.md"] })
+
+        const shared = yield* client.callTool({ name: "evolve", arguments: { evolution: addition("vendor/traits") } })
+        const saved = yield* pipe(
+          shared.structuredContent,
+          S.decodeUnknownEffect(S.Struct({ after: S.Array(S.String), next: S.Array(S.String) }))
+        )
+        assert.deepEqual(saved.after, ["vendor/traits/ours.md"])
+        assert.lengthOf(saved.next, 1)
+        assert.include(saved.next[0] ?? "", "git add vendor")
+      })
   )
 
   it.effect("rejects overlapping proposals and protects every approved input from intervening edits", () =>
