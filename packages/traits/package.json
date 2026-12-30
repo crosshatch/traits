@@ -56,5 +56,5 @@
   "engines": {
     "node": ">=26"
   },
-  "channel": "release"
+  "channel": "dev"
 }
