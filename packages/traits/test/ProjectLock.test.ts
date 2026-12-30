@@ -1,11 +1,13 @@
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { assert, layer } from "@effect/vitest"
 import * as Array from "effect/Array"
+import * as Context from "effect/Context"
 import * as CryptoDigest from "effect/crypto/Digest"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
 import * as Option from "effect/Option"
 import * as Path from "effect/Path"
 import * as TestClock from "effect/testing/TestClock"
@@ -80,6 +82,67 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("ProjectL
         yield* db.delete(T.locks)
         const taken = yield* Effect.void.pipe(ProjectLock.withLock("work"), Effect.timeoutOption("2 seconds"))
         assert.isTrue(Option.isSome(taken))
+      }).pipe(Effect.provide(TestDatabase.layerLockFromDirectory(directory)), TestClock.withLive)
+    })
+  )
+
+  it.effect("releases the lock once another connection stops writing", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const directory = yield* fs.makeTempDirectoryScoped()
+      yield* Effect.gen(function* () {
+        const db = yield* Database.Database
+        const writer = yield* TestDatabase.layerFromDirectory(directory).pipe(
+          Layer.build,
+          Effect.map(Context.get(Database.Database))
+        )
+        // SQLite waits by blocking the thread, which would keep the writer in this process from finishing.
+        yield* db.$client.unsafe("PRAGMA busy_timeout = 0")
+        yield* writer.$client
+          .unsafe("BEGIN IMMEDIATE")
+          .pipe(
+            Effect.andThen(writer.$client.unsafe("COMMIT").pipe(Effect.delay("50 millis"), Effect.forkScoped)),
+            ProjectLock.withLock("work")
+          )
+        const left = yield* db.select().from(T.locks)
+        assert.deepEqual(left, [])
+      }).pipe(Effect.provide(TestDatabase.layerLockFromDirectory(directory)), TestClock.withLive)
+    })
+  )
+
+  it.effect("keeps the result and warns when the database stays too busy to release the lock", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const directory = yield* fs.makeTempDirectoryScoped()
+      yield* Effect.gen(function* () {
+        const db = yield* Database.Database
+        const writer = yield* TestDatabase.layerFromDirectory(directory).pipe(
+          Layer.build,
+          Effect.map(Context.get(Database.Database))
+        )
+        yield* db.$client.unsafe("PRAGMA busy_timeout = 0")
+        const warnings: Array<unknown> = []
+        const result = yield* writer.$client.unsafe("BEGIN IMMEDIATE").pipe(
+          Effect.as("done"),
+          ProjectLock.withLock("work"),
+          Effect.provideService(
+            Logger.CurrentLoggers,
+            new Set([
+              Logger.make(({ logLevel, message }) => {
+                warnings.push({ logLevel, message })
+              })
+            ])
+          )
+        )
+        assert.strictEqual(result, "done")
+        assert.deepEqual(warnings, [
+          {
+            logLevel: "Warn",
+            message: [
+              "Could not release the lock on work. Commands that need it will wait until this process exits. Cannot access the Traits database: database is locked"
+            ]
+          }
+        ])
       }).pipe(Effect.provide(TestDatabase.layerLockFromDirectory(directory)), TestClock.withLive)
     })
   )
