@@ -127,19 +127,19 @@ submodule is not noticed until its traits have been reviewed once.
    [`TRAITS_DATABASE_DIR`](local-database.md#where-it-lives). That takes the
    newest artifact named `traits-decisions-<cache-key>` that has not expired and
    was uploaded by a run of the repository itself, a `traits.sqlite` holding
-   models, assessments and segments. Artifacts from runs of forks are never
-   used. A failed lookup or download only warns, and the run continues without
-   saved decisions.
+   models, comparisons, assessments and segments. Artifacts from runs of forks
+   are never used. A failed lookup or download only warns, and the run continues
+   without saved decisions.
 3. **Check.** It runs `traits check --frozen` against that database. Unchanged
    files and traits reuse their decisions, including suspicions and dismissals.
    Anything else goes to the decision model.
 4. **Review.** With `review: "true"`, [the reviewer](#the-reviewer) reads each
    suspicion and dismisses the ones it judges false.
-5. **Save.** With `--snapshot`, the CLI copies models, assessments and segments
-   into a fresh `traits.sqlite` when the run added or changed any, and the
-   action uploads it as the artifact. This happens even when the check reports
-   suspicions or finishes incomplete. Baselines require caching and publish a
-   snapshot only after the whole baseline succeeds.
+5. **Save.** With `--snapshot`, the CLI copies models, comparisons, assessments
+   and segments into a fresh `traits.sqlite` when the run added or changed any,
+   and the action uploads it as the artifact. This happens even when the check
+   reports suspicions or finishes incomplete. Baselines require caching and
+   publish a snapshot only after the whole baseline succeeds.
 6. **Exit.** The step fails when the check reports suspicions or cannot run. The
    action writes nothing in the checkout and never commits changes.
 

@@ -141,8 +141,9 @@ traits pull --cache-key nightly  # another cache-key
 ```
 
 `traits pull` downloads the newest `traits-decisions-<cache-key>` artifact that
-a run of the repository itself uploaded and adds its assessments, with their
-dismissals and baseline, to `traits.sqlite`. Assessments already saved locally
+a run of the repository itself uploaded. It adds assessments and trait
+comparisons, including dismissals and baseline decisions, to `traits.sqlite`.
+Existing local comparisons take precedence. Assessments already saved locally
 are kept as they are, apart from joining the baseline when they are in the
 action's. It needs the [GitHub CLI](https://cli.github.com), `gh`, signed in
 with access to the repository, and takes the repository from the checkout's

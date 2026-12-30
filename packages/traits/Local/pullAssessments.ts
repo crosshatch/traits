@@ -14,7 +14,7 @@ import { copyAssessments } from "./copyAssessments.ts"
 const uploads =
   '.artifacts[] | select(.expired | not) | select(.workflow_run.repository_id != null and .workflow_run.repository_id == .workflow_run.head_repository_id) | "\\(.created_at) \\(.workflow_run.id)"'
 
-/** Merge the newest decisions that the GitHub Action saved for the repository into the current database and give how many assessments were added, or nothing when no run has saved any. The GitHub CLI finds the repository and supplies the sign-in. Runs of forks are never trusted. */
+/** Merge the newest decisions that the GitHub Action saved for the repository into the current database and give how many decisions were added, or nothing when no run has saved any. The GitHub CLI finds the repository and supplies the sign-in. Runs of forks are never trusted. */
 export const pullAssessments = Effect.fn("Local.pullAssessments")(function* (cacheKey: string) {
   const fs = yield* FileSystem.FileSystem
   const { root } = yield* GitRoot

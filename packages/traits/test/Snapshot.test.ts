@@ -24,12 +24,12 @@ const files = {
   "a.ts": "bad\n"
 }
 
-const setup = Effect.gen(function* () {
+const setup = Effect.fnUntraced(function* (extra: Record<string, string> = {}) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const runner = yield* fs.makeTempDirectoryScoped().pipe(Effect.flatMap(fs.realPath))
   const snapshot = path.join(runner, "snapshot")
-  const { root: repo, run: cli } = yield* TestCli.make(files)
+  const { root: repo, run: cli } = yield* TestCli.make({ ...files, ...extra })
   /** Restore the last snapshot into a fresh database, as CI does. */
   const run = Effect.fnUntraced(function* (args: ReadonlyArray<string>, code: 0 | 1 = 0) {
     const before = yield* fs.readDirectory(repo)
@@ -62,7 +62,7 @@ layer(NodeServices.layer)("--snapshot", (it) => {
     "saves only the decisions, and only when the run added or changed any",
     () =>
       Effect.gen(function* () {
-        const { repo, runner, snapshot, run } = yield* setup
+        const { repo, runner, snapshot, run } = yield* setup()
         const first = yield* run(check, 1)
         assert.deepEqual(first, { requests: 1, saved: [Database.filename] })
         const counts = yield* Effect.gen(function* () {
@@ -119,7 +119,7 @@ layer(NodeServices.layer)("--snapshot", (it) => {
     "saves a baseline, which later checks reuse",
     () =>
       Effect.gen(function* () {
-        const { run } = yield* setup
+        const { run } = yield* setup()
         const baseline = yield* run(["baseline"])
         assert.deepEqual(baseline, { requests: 0, saved: [Database.filename] })
         const again = yield* run(["baseline"])
@@ -128,6 +128,19 @@ layer(NodeServices.layer)("--snapshot", (it) => {
         assert.deepEqual(checked, { requests: 0, saved: [] })
       }),
     120_000
+  )
+
+  it.effect("reuses comparisons saved by the first check after a baseline", () =>
+    Effect.gen(function* () {
+      const { run } = yield* setup({
+        "traits/other.md": "---\nname: other\npurpose: Safety\nassertion: Avoid casts.\n---\n"
+      })
+      yield* run(["baseline"])
+      const cold = yield* run(check)
+      assert.deepEqual(cold, { requests: 1, saved: [Database.filename] })
+      const warm = yield* run(check)
+      assert.deepEqual(warm, { requests: 0, saved: [] })
+    })
   )
 
   it.effect(

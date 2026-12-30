@@ -4,7 +4,9 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as String from "effect/String"
 
+import { Database } from "../Database/index.ts"
 import { copyAssessments } from "../Local/index.ts"
+import { T } from "../Tables/index.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 import * as TestScores from "./TestScores.ts"
 
@@ -26,6 +28,49 @@ const saved = ({
   }) satisfies TestDatabase.SavedAssessment
 
 layer(NodeServices.layer)("copyAssessments", (it) => {
+  it.effect("remaps comparison models and preserves both incoming and local dismissals", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const theirs = yield* fs.makeTempDirectoryScoped()
+      const comparison = {
+        first: String.repeat("0", 64),
+        second: String.repeat("1", 64),
+        relation: "overlap",
+        probability: 0.9
+      } as const
+      yield* Effect.gen(function* () {
+        const db = yield* Database
+        yield* db.insert(T.models).values({ id: 1, provider: "openai", model: "gpt" })
+        yield* db.insert(T.comparisons).values([
+          { ...comparison, model: 1, dismissed: "From CI" },
+          { ...comparison, model: 1, second: String.repeat("2", 64), dismissed: null }
+        ])
+      }).pipe(Effect.provide(TestDatabase.layerFromDirectory(theirs)))
+      yield* Effect.gen(function* () {
+        const db = yield* Database
+        yield* db.insert(T.models).values([
+          { id: 1, provider: "openai", model: "other" },
+          { id: 2, provider: "openai", model: "gpt" }
+        ])
+        yield* db
+          .insert(T.comparisons)
+          .values({ ...comparison, model: 2, second: String.repeat("2", 64), dismissed: "Local" })
+        const copies = yield* copyAssessments(theirs)
+        assert.strictEqual(copies, 1)
+        const repeated = yield* copyAssessments(theirs)
+        assert.strictEqual(repeated, 0)
+        const rows = yield* db
+          .select({ model: T.comparisons.model, dismissed: T.comparisons.dismissed })
+          .from(T.comparisons)
+          .orderBy(T.comparisons.second)
+        assert.deepEqual(rows, [
+          { model: 2, dismissed: "From CI" },
+          { model: 2, dismissed: "Local" }
+        ])
+      }).pipe(Effect.provide(TestDatabase.layerFromTemporaryDirectory))
+    })
+  )
+
   it.effect("adds what the current database lacks under its own IDs and keeps what it already holds", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
