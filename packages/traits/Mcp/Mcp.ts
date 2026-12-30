@@ -6,9 +6,9 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Semaphore from "effect/Semaphore"
 
-import * as Activation from "../Activation.ts"
 import { Database } from "../Database/index.ts"
 import { Findings } from "../Review/index.ts"
+import * as Settings from "../Settings.ts"
 import { TraitsSession } from "../TraitsSession.ts"
 import * as ContextUtil from "../util/ContextUtil.ts"
 import * as Acquire from "./Acquire.ts"
@@ -70,7 +70,8 @@ export const layer = toolkit.pipe(
           toolkit,
           state: nested
             ? Effect.succeed(false)
-            : Activation.disabled.pipe(
+            : Settings.read.pipe(
+                Effect.map((settings) => settings.disabled),
                 Effect.orElseSucceed(() => false),
                 Effect.provide(context)
               ),

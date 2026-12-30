@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm"
 import { pipe } from "effect"
 import * as Array from "effect/Array"
 import * as DateTime from "effect/DateTime"
@@ -7,12 +6,11 @@ import * as FileSystem from "effect/FileSystem"
 import * as HashMap from "effect/HashMap"
 import * as Path from "effect/Path"
 
-import * as Database from "../../Database/index.ts"
 import { type AppliedEvolution, RecordedEvolution } from "../../Evolution/Evolution.ts"
 import { GitRoot } from "../../Git/index.ts"
 import * as ProjectLock from "../../ProjectLock/index.ts"
 import { Digest, FilePin, type Input } from "../../schema/index.ts"
-import { T } from "../../Tables/index.ts"
+import * as Settings from "../../Settings.ts"
 import * as JsonString from "../../util/JsonString.ts"
 import { JournalEntry } from "./JournalEntry.ts"
 import * as Lineage from "./Lineage.ts"
@@ -52,25 +50,9 @@ const appendEvolution = Effect.fn("Journal.appendEvolution")(function* (current:
 const lock = "Journal"
 
 /** Whether evolutions are recorded. Off until enabled. The setting is in the provided database, which the worktrees of a repository share. */
-export const enabled = Database.Database.use((db) =>
-  db
-    .select({ journal: T.settings.journal })
-    .from(T.settings)
-    .where(eq(T.settings.id, 1))
-    .pipe(
-      Effect.map(([saved]) => saved?.journal ?? false),
-      Database.attempt
-    )
-)
+export const enabled = Settings.read.pipe(Effect.map((settings) => settings.journal))
 
-const save = (journal: boolean) =>
-  Database.Database.use((db) =>
-    db
-      .insert(T.settings)
-      .values({ id: 1, journal })
-      .onConflictDoUpdate({ target: T.settings.id, set: { journal } })
-      .pipe(Effect.asVoid, Database.attempt)
-  )
+const save = (journal: boolean) => Settings.update({ journal })
 
 const file = Effect.gen(function* () {
   const { root } = yield* GitRoot
