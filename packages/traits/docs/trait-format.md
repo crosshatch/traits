@@ -35,7 +35,6 @@ Optional body, such as an example diff.
 | `assertion` | string                  | Not blank, up to 4,000 characters. Without it, the trait only guides.                                                       |
 | `path`      | glob or non-empty list  | Each glob not blank, up to 500 characters.                                                                                  |
 | `content`   | regex or non-empty list | Each expression not blank, up to 500 characters, and valid.                                                                 |
-| `prelude`   | string                  | Not blank.                                                                                                                  |
 | body        | Markdown                | Up to 1,000,000 characters. Leave it empty for none.                                                                        |
 
 A name needs no `trait-` prefix. Traits in different files can share a name; the

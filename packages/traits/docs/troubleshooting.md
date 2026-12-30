@@ -31,9 +31,9 @@ database.
 | No agent configured   | Set `agent` in `traits.json`, for a feature that needs one; see [the agent](configuration.md#agent).                                         |
 | Agent not executable  | Install the agent's command, or correct `agent`. Without a feature that needs it, this is a warning.                                         |
 
-Preludes and `traits check --review` need an agent, which never edits files.
-Fixing code, sharpening traits and resolving tensions are done by your own agent
-through the MCP server.
+`traits check --review` needs an agent, which never edits files. Fixing code,
+sharpening traits and resolving tensions are done by your own agent through the
+MCP server.
 
 ## Common problems
 

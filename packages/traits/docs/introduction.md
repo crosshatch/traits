@@ -53,8 +53,8 @@ approval, and resolves tensions.
 
 The CLI checks and reports. It records rulings, such as dismissals from
 `traits check --review` and which acquired traits are enabled, but it never
-changes code or trait files. The agents Traits starts itself, for
-[preludes](preludes.md) and `--review`, only read.
+changes code or trait files. The agent Traits starts itself, for `--review`,
+only reads.
 
 ## One database behind every integration
 
@@ -80,9 +80,8 @@ rule is the better tool.
 Checks ask a decision model you choose, through OpenAI, OpenRouter or
 Cloudflare, and you pay that provider. Traits saves every decision in
 [the local database](local-database.md), keyed by the file's content and the
-trait's wording, so an unchanged file is not asked about again, apart from
-traits that gather fresh context each time. Traits does not cap the spending:
-set a limit with your model provider. See [Cost](cost.md).
+trait's wording, so an unchanged file is not asked about again. Traits does not
+cap the spending: set a limit with your model provider. See [Cost](cost.md).
 
 ## Where to go next
 

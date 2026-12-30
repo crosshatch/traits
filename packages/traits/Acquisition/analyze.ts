@@ -50,15 +50,14 @@ export const preview = Effect.fn("Acquisition.preview")(function* (candidate: Ca
 
 /**
  * How a candidate fits the project: its tensions with the traits already checked against, and the files it would flag.
- * It is not checked against when it duplicates a trait, since it is then likely to be disabled, or when it has a
- * prelude, since that would have an agent act on a definition nobody has approved.
+ * It is not checked against when it duplicates a trait, since it is then likely to be disabled.
  */
 export const analyze = Effect.fn("Acquisition.analyze")(function* (candidate: Candidate) {
   const tensions = yield* detectTensions(candidate)
-  const unchecked = candidate.trait.prelude !== undefined || pipe(tensions, Tension.hasRelation("duplicate"))
+  const duplicate = pipe(tensions, Tension.hasRelation("duplicate"))
   return {
     candidate,
     tensions,
-    ...(!unchecked && { preview: yield* preview(candidate) })
+    ...(!duplicate && { preview: yield* preview(candidate) })
   } satisfies CandidateAnalysis
 })

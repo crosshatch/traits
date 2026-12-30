@@ -26,15 +26,14 @@ purpose: Expose callback behavior without redundant wrappers.
 
 ## The fields
 
-| Field       | Required | Meaning                                                                                               |
-| ----------- | -------- | ----------------------------------------------------------------------------------------------------- |
-| `name`      | yes      | A descriptive kebab-case name starting with a letter, up to 200 characters.                           |
-| `purpose`   | yes      | What the trait aims to achieve or protect, and why that matters.                                      |
-| `subject`   | no       | The kind of artifact, action, relationship or situation to identify and assess.                       |
-| `assertion` | no       | What must hold of each subject. A trait without one only guides and produces no assessment.           |
-| `path`      | no       | One glob or a list of globs, relative to the repository root, for the files the trait applies to.     |
-| `content`   | no       | One regular expression or a list; the trait applies only to files whose text matches one of them.     |
-| `prelude`   | no       | Instructions for an agent to gather context before the trait is checked. See [preludes](preludes.md). |
+| Field       | Required | Meaning                                                                                           |
+| ----------- | -------- | ------------------------------------------------------------------------------------------------- |
+| `name`      | yes      | A descriptive kebab-case name starting with a letter, up to 200 characters.                       |
+| `purpose`   | yes      | What the trait aims to achieve or protect, and why that matters.                                  |
+| `subject`   | no       | The kind of artifact, action, relationship or situation to identify and assess.                   |
+| `assertion` | no       | What must hold of each subject. A trait without one only guides and produces no assessment.       |
+| `path`      | no       | One glob or a list of globs, relative to the repository root, for the files the trait applies to. |
+| `content`   | no       | One regular expression or a list; the trait applies only to files whose text matches one of them. |
 
 Fields other than these are rejected. [The trait format](trait-format.md) gives
 the exact rules for each.

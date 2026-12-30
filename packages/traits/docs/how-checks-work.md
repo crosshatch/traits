@@ -27,11 +27,9 @@ as possible and to say plainly when the answer is unclear.
    content, trait criteria and decision model, reuses that decision without a
    request.
 5. **Segments.** Each file with pairs still to decide is cut into segments.
-6. **Preludes.** A trait with a [prelude](preludes.md) has an agent gather its
-   context for the file first.
-7. **Requests.** Segments and the traits still to decide for them go to the
+6. **Requests.** Segments and the traits still to decide for them go to the
    decision model in batches, and each answer is saved as it returns.
-8. **Verdicts.** Each answer becomes a verdict, and the report lists the ones
+7. **Verdicts.** Each answer becomes a verdict, and the report lists the ones
    that need attention.
 
 Traits checks up to `concurrency` files at once, eight by default.
@@ -124,13 +122,11 @@ concurrency. A change behind the same model name at the provider goes
 undetected.
 
 Answers are saved as each request returns, so a check stopped by an error picks
-up where it left off. Traits with preludes are the exception: their decisions
-depend on context gathered fresh each time, so they are never saved, and every
-check runs them again.
+up where it left off.
 
 ## Incomplete checks
 
 A check that could not finish for a file and trait is reported as incomplete,
 with the reason: the model was unavailable, timed out or rate limited, its
-answer was invalid, the network failed, or a prelude failed. Incomplete checks
-are retried on the next run, and exit with code 2 when nothing else failed.
+answer was invalid, or the network failed. Incomplete checks are retried on the
+next run, and exit with code 2 when nothing else failed.

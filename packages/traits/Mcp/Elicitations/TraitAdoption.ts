@@ -94,7 +94,6 @@ const describe = Effect.fn("TraitAdoption.describe")(function* ({ placed, tensio
         after.length > 1 ? `“${trait.name}”` : undefined,
         trait.subject === undefined ? undefined : `Applies to: ${trait.subject}`,
         trait.assertion === undefined ? `Guidance only: ${trait.purpose}` : `Assertion: ${trait.assertion}`,
-        trait.prelude === undefined ? undefined : "Runs an agent before each check.",
         directory === undefined ? `Save as: ${pin.path}` : `Save in: ${directory}/${found ? "" : " (create)"}`
       ]
     }),

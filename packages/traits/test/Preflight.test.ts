@@ -79,12 +79,13 @@ layer(
       const root = yield* TempRepo.make({
         "traits.json": '{"models":{"decision":"openai/gpt"},"agent":{"command":"./agent"}}',
         "traits/a.md": "invalid",
-        "traits/b.md": "invalid",
-        "traits/context.md":
-          "---\nname: context\npurpose: Check context.\nprelude: Gather context.\nassertion: Check it.\n---\n"
+        "traits/b.md": "invalid"
       })
       const tags = (issues: ReadonlyArray<Preflight.PreflightIssue>) => Array.map(issues, (issue) => issue._tag)
-      const check = Preflight.check.pipe(Effect.provideService(GitRoot, { root, main: undefined }))
+      const check = Preflight.check.pipe(
+        Effect.provideService(GitRoot, { root, main: undefined }),
+        Effect.provideService(Preflight.Needs, ["Reviewing suspicions"])
+      )
       const failed = yield* check.pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({}))))
       assert.deepEqual(tags(failed.issues), [
         "CredentialsMissing",
@@ -94,7 +95,7 @@ layer(
       ])
       assert.deepEqual(tags(failed.warnings), ["DatabaseNotIgnored"])
       const message = Array.join(Array.map(failed.issues, Preflight.describe), " ")
-      for (const text of ["OPENAI_API_KEY", "traits/a.md", "traits/b.md", "Running preludes (traits/context.md)"]) {
+      for (const text of ["OPENAI_API_KEY", "traits/a.md", "traits/b.md", "Reviewing suspicions"]) {
         assert.include(message, text)
       }
       yield* fs.remove(path.join(root, "traits/a.md"))

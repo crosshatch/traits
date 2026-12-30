@@ -2,7 +2,6 @@ import { assert, describe, it, layer } from "@effect/vitest"
 import * as CryptoDigest from "effect/crypto/Digest"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
-import * as S from "effect/Schema"
 
 import { Digest, GlobPatterns, Reason, RegexPatterns } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
@@ -16,8 +15,7 @@ describe("trait variants", () => {
       name,
       ...criteria,
       path: [GlobPatterns.GlobPattern.make("*.ts")],
-      content: [RegexPatterns.RegexPattern.make("callback")],
-      prelude: "List callers."
+      content: [RegexPatterns.RegexPattern.make("callback")]
     }
     const body = "Examples."
     const trait = Trait.Trait.make({ ...frontmatter, body })
@@ -28,15 +26,6 @@ describe("trait variants", () => {
     assert.deepEqual(Trait.TraitGuidance.make(proposal), { ...criteria, body })
     assert.deepEqual(Trait.TraitCriteria.make(proposal), { ...criteria, body })
     assert.deepEqual(Trait.TraitRevision.make(proposal), { trait: proposal.trait, ...wording, reason })
-  })
-
-  it("accepts an optional nonblank prelude string and rejects lists", () => {
-    const valid = S.is(Trait.TraitFrontmatter)
-    const trait = { name: "example", purpose: "Example" }
-    assert.isTrue(valid(trait))
-    assert.isTrue(valid({ ...trait, prelude: "Find imports.\nList callers." }))
-    assert.isFalse(valid({ ...trait, prelude: "  " }))
-    assert.isFalse(valid({ ...trait, prelude: ["Find imports."] }))
   })
 })
 

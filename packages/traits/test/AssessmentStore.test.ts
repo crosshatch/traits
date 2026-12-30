@@ -36,7 +36,6 @@ const fixtures = Effect.gen(function* () {
   const changed = yield* pipe("changed", Digest.fromJson(S.String))
   const example = yield* resolve({})
   const revised = yield* resolve({ assertion: "Check that." })
-  const dynamic = yield* resolve({ name: "dynamic", prelude: "Find callers." })
   const fail = yield* pipe(
     { segments: [{ scores: TestScores.make(1, 0.9) }, { location: "1:2-2:3", scores: TestScores.make(1, 0.4) }] },
     S.decodeEffect(Assessment.Assessment)
@@ -52,7 +51,7 @@ const fixtures = Effect.gen(function* () {
       threshold: Threshold.standard,
       proposals: [{ findingId: FindingId.make(1), dismissal }]
     }).pipe(Effect.map((accepted) => accepted.length === 1))
-  return { dismiss, pinned, target: { model, file: { path, digest } }, other, changed, example, revised, dynamic, fail }
+  return { dismiss, pinned, target: { model, file: { path, digest } }, other, changed, example, revised, fail }
 })
 
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("AssessmentStore", (it) => {
@@ -60,7 +59,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const root = yield* fs.makeTempDirectoryScoped()
-      const { target, other, changed, example, revised, dynamic, fail } = yield* fixtures
+      const { target, other, changed, example, revised, fail } = yield* fixtures
       yield* Effect.gen(function* () {
         const empty = yield* Assessment.AssessmentStore.lookup({
           target,
@@ -68,10 +67,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
           traits: [example]
         })
         assert.isUndefined(empty(example))
-        yield* Assessment.AssessmentStore.record(target, [
-          { resolved: example, ...fail, complete: true },
-          { resolved: dynamic, ...fail, complete: true }
-        ])
+        yield* Assessment.AssessmentStore.record(target, [{ resolved: example, ...fail, complete: true }])
         const saved = yield* Assessment.AssessmentStore.lookup({
           target,
           threshold: Threshold.standard,
@@ -108,12 +104,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
           traits: [moved]
         })
         assert.deepEqual(movedTrait(moved), { assessment: fail, complete: true })
-        const dynamicTrait = yield* Assessment.AssessmentStore.lookup({
-          target,
-          threshold: Threshold.standard,
-          traits: [dynamic]
-        })
-        assert.isUndefined(dynamicTrait(dynamic))
         const otherPath = yield* Assessment.AssessmentStore.lookup({
           target: { ...target, file: { ...target.file, path: WorkspacePath.make("src/other.ts") } },
           threshold: Threshold.standard,

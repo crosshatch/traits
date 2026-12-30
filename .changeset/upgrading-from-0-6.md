@@ -18,8 +18,7 @@ points the agent to that guide.
   named as `provider/model`, with `openai`, `openrouter` or `cloudflare` as the
   provider.
 - In each trait, `requirement` becomes `assertion` and `applicability` is
-  removed. A trait is limited to some files with `path` and `content` filters,
-  and can have an agent gather context before it is checked with `prelude`.
+  removed. A trait is limited to some files with `path` and `content` filters.
 - Decisions are kept in `traits.sqlite` at the root of the main checkout instead
   of `.agents/traits/traits.sqlite`. Add `/traits.sqlite` and `/traits.sqlite-*`
   to the root `.gitignore`. The earlier database is not migrated.

@@ -25,9 +25,8 @@ those instructions. [Traits in your agent](mcp.md) walks through the loop.
 | `enable`        | Turns Traits back on.                                                   | Parent sessions, while off |
 
 A child session is one an agent started by Traits opens, such as during a
-prelude or a fix. Traits is on until `disable` turns it off. The server rechecks
-which tools to list after every call and notifies the client when the list
-changes.
+review. Traits is on until `disable` turns it off. The server rechecks which
+tools to list after every call and notifies the client when the list changes.
 
 ## reflect
 
@@ -73,9 +72,8 @@ directory, or when [acquired traits](sharing.md) await review. It takes the next
 trait without a ruling and returns it as `analysis`: its `candidate`, with the
 definition and digest, the traits already checked against that it duplicates,
 contradicts or overlaps in `tensions`, and the files it would flag in `preview`.
-A trait that duplicates another, or that has a prelude, has no `preview`: it is
-not checked against until it is enabled, so a prelude never has an agent act on
-a definition you have not approved.
+A trait that duplicates another has no `preview`, since it is likely to be
+disabled.
 
 Like `proposeTraits`, it returns the question as a `prompt` for the agent to
 relay, and the agent calls again with `ruling`: the candidate's `path` and
@@ -107,7 +105,7 @@ lists each file's suspicions and incomplete checks, uncertain matches grouped by
 trait, pairs of traits that contradict each other, which aren't checked until
 resolved, and the number of trait pairs that could not be compared.
 `verbose: true` adds every assessed segment with its scores and verdict. Results
-are cached per file, except for traits with [preludes](preludes.md).
+are cached per file.
 
 A reply carries `next` only when the report holds suspicions, contradictions or
 incomplete checks, with one short step for each. The step for suspicions tells

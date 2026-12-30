@@ -3,7 +3,6 @@ import { assert, describe, it, layer } from "@effect/vitest"
 import * as AiError from "effect/ai/AiError"
 import * as DecisionModel from "effect/ai/DecisionModel"
 import * as Array from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as CryptoDigest from "effect/crypto/Digest"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -16,7 +15,6 @@ import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 
-import { Agent, AgentError, AgentErrorReason } from "../Agent/index.ts"
 import * as Assessment from "../Assessment/index.ts"
 import * as Check from "../Check/index.ts"
 import { DecisionPolicy } from "../Decision/index.ts"
@@ -44,7 +42,6 @@ import * as TraitsLock from "../TraitsLock/index.ts"
 import * as JsonString from "../util/JsonString.ts"
 import * as TempRepo from "./TempRepo.ts"
 import * as TempStore from "./TempStore.ts"
-import * as TestAgent from "./TestAgent.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 import * as TestScores from "./TestScores.ts"
 import * as TestTrait from "./TestTrait.ts"
@@ -275,151 +272,6 @@ describe("trait filters", () => {
 })
 
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check lifecycle", (it) => {
-  it.effect("prepares each matched trait once across packs, isolates failures and refreshes evidence", () =>
-    Effect.gen(function* () {
-      const input = yield* pipe({ path: "a.ts", content: "target" }, S.decodeEffect(Input))
-      const config = yield* pipe(
-        { models: { decision: "openrouter/example" }, include: [input.path] },
-        S.decodeEffect(TraitsConfig.TraitsConfig)
-      )
-      const traits = yield* Effect.forEach(
-        [
-          { name: "dynamic", prelude: "Find callers." },
-          { name: "broken", prelude: "Fails." },
-          { name: "excluded", prelude: "Skip.", content: "absent" },
-          { name: "plain" }
-        ],
-        (fields) =>
-          pipe(
-            { ...fields, purpose: "Test", assertion: "Holds." },
-            S.decodeEffect(Trait.Trait),
-            Effect.flatMap(TestTrait.resolve)
-          ),
-        { concurrency: "unbounded" }
-      )
-      const root = yield* TempRepo.make({})
-      yield* TestTrait.write({ root, traits: Array.map(traits, (trait) => trait.content), inputs: [input] })
-      const state = yield* Layer.build(TempStore.layer)
-      const saved = TestDatabase.assessments.pipe(Effect.provide(state))
-      const prompts: Array<string> = []
-      let generation = 0
-      let requests = 0
-      const emptyReply = AgentError.make({ reason: AgentErrorReason.cases.EmptyReply.make({}) })
-      const runCheck = (failure: AgentError | Cause.TimeoutError = emptyReply) =>
-        Check.check.pipe(
-          Effect.provideService(
-            Agent,
-            TestAgent.make((prompt) => {
-              assert.include(prompt, "a.ts")
-              prompts.push(prompt)
-              if (String.includes(prompt, "Fails.")) {
-                return failure
-              }
-              assert.include(prompt, "Find callers.")
-              return Effect.succeed(`Evidence ${++generation}`)
-            })
-          ),
-          Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
-          Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
-          Effect.provide(
-            Layer.effect(
-              DecisionModel.DecisionModel,
-              DecisionModel.make({
-                decide: ({ decisions }) => {
-                  if (decisions.c0 !== undefined) {
-                    return distinct(decisions)
-                  }
-                  requests++
-                  assert.strictEqual(Record.size(decisions), (requests % 2 === 1 ? 4 : 1) * (generation === 1 ? 2 : 1))
-                  assert.deepInclude(decisions.s0_t0?.instructions, { enrichment: `Evidence ${generation}` })
-                  assert.nestedPropertyVal(decisions.s0_t0?.instructions, "trait.path", "traits/dynamic.md")
-                  // oxlint-disable-next-line effecttsgo/global-json -- A synchronous assertion over decoded test data.
-                  assert.notInclude(JSON.stringify(decisions), "Find callers.")
-                  if (decisions.s0_t1 !== undefined) {
-                    assert.notProperty(decisions.s0_t1.instructions, "enrichment")
-                  }
-                  return Effect.succeed({
-                    answers: Record.map(decisions, () => ({
-                      _tag: "Classify" as const,
-                      label: "conforming",
-                      probabilities: { conforming: 1, violating: 0, "not-applicable": 0 }
-                    })),
-                    metadata: { cost: 1 },
-                    usage: { inputTokens: 1, outputTokens: 0 }
-                  })
-                }
-              })
-            )
-          ),
-          Effect.provideService(Segmenter, { segment: () => Stream.fromIterable(Array.makeBy(5, () => ({ input }))) }),
-          Effect.provide(TempRepo.layerRoot(root)),
-          Effect.provide(state)
-        )
-      yield* TestDatabase.seedDistinctComparisons.pipe(
-        Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
-        Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
-        Effect.provide(TempRepo.layerRoot(root)),
-        Effect.provide(state)
-      )
-      for (const round of [1, 2]) {
-        const active = new Set<Check.Check>()
-        const packs: Array<number> = []
-        let total = 0
-        let done = 0
-        let skipped = 0
-        const { files } = yield* runCheck(round === 1 ? emptyReply : new Cause.TimeoutError("Timed out")).pipe(
-          Effect.provideService(Check.CheckProgress, {
-            planned: (count) => {
-              total = count
-            },
-            start: (checks) => {
-              assert.strictEqual(total, round === 1 ? 15 : 10)
-              packs.push(checks.length)
-              for (const check of checks) {
-                active.add(check)
-              }
-            },
-            finish: (checks) => {
-              for (const check of checks) {
-                assert.isTrue(active.delete(check))
-              }
-              done += checks.length
-            },
-            skip: (count) => {
-              skipped += count
-            }
-          })
-        )
-        assert.deepEqual(packs, round === 1 ? [8, 2] : [4, 1])
-        assert.strictEqual(skipped, 5)
-        assert.strictEqual(done + skipped, total)
-        assert.strictEqual(active.size, 0)
-        const outcomes = files[input.path]?.traits
-        assert.strictEqual(outcomes?.["traits/dynamic.md"]?._tag, "Assessed")
-        assert.strictEqual(outcomes?.["traits/plain.md"]?._tag, "Assessed")
-        assert.strictEqual(outcomes?.["traits/excluded.md"]?._tag, "Excluded")
-        assert.deepEqual<unknown>(
-          outcomes?.["traits/broken.md"],
-          Check.TraitResult.cases.Incomplete.make({
-            reason: Assessment.IncompleteAssessmentReason.IncompleteAssessmentReason.cases.PreludeFailed.make({
-              reason:
-                round === 1
-                  ? Assessment.PreludeFailureReason.PreludeFailureReason.cases.EmptyReply.make({})
-                  : Assessment.PreludeFailureReason.PreludeFailureReason.cases.Timeout.make({})
-            })
-          })
-        )
-        assert.lengthOf(prompts, round * 2)
-        assert.strictEqual(requests, round * 2)
-        const rows = yield* saved
-        assert.deepEqual(
-          Array.map(rows, (row) => [row.path, row.criteriaDigest]),
-          [[input.path, traits[3]?.pin.digest]]
-        )
-      }
-    })
-  )
-
   it.effect("records an outcome for every assessable pair and reuses current assessments", () =>
     Effect.gen(function* () {
       const decode = S.decodeEffect(Trait.Trait)
@@ -473,7 +325,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         readonly settings?: typeof config
       }) =>
         Check.check.pipe(
-          Effect.provideService(Agent, TestAgent.unexpected),
           Effect.provideService(TraitsConfig.CurrentTraitsConfig, settings),
           Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
           Effect.provide([
@@ -691,7 +542,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
           TestTrait.write({ root, traits: [version.content], inputs: [source] }).pipe(
             Effect.andThen(Effect.provide(effect, GitFiles.layer, { local: true })),
             Effect.provide([
-              Layer.succeed(Agent, TestAgent.unexpected),
               Layer.succeed(TraitsConfig.CurrentTraitsConfig, config),
               Layer.succeed(TraitsLock.CurrentTraitsLock, noRulings),
               Layer.succeed(Segmenter, { segment: () => Stream.fromIterable(segments) }),
@@ -825,8 +675,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       assert.isEmpty(superseded.accepted)
       assert.deepEqual(superseded.checkResult.files, cached.files)
       yield* TestDatabase.seed([]).pipe(Effect.provide(state))
-      const dynamic = yield* TestTrait.resolve({ ...trait, prelude: "Find callers." })
-      for (const snapshot of [partial, before, { ...before, context: { ...before.context, traits: [dynamic] } }]) {
+      for (const snapshot of [partial, before]) {
         const confirmed = yield* review(snapshot, snapshot).pipe(provide())
         assert.isEmpty(confirmed.accepted)
         assert.deepEqual(confirmed.checkResult, snapshot)
@@ -866,10 +715,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         assert.deepEqual(Record.keys(after.files), ["b.ts"])
         assert.deepEqual(Record.keys(after.files["b.ts"]!.traits), ["traits/first.md", "traits/second.md"])
       }).pipe(
-        Effect.provide(TempRepo.layer(root, { include: ["*.ts"] })),
-        Effect.provideService(Agent, TestAgent.unexpected),
-        Effect.provide(TestDatabase.layerFromTemporaryDirectory),
         Effect.provide([
+          TempRepo.layer(root, { include: ["*.ts"] }),
+          TestDatabase.layerFromTemporaryDirectory,
           TempStore.layer,
           DefaultSegmenter.layer,
           Layer.effect(
@@ -912,7 +760,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       yield* TestTrait.write({ root, traits: [open.content], inputs })
       const unavailable = AiError.make({ module: "Test", method: "decide", reason: AiError.UnknownError.make({}) })
       const { files } = yield* Check.check.pipe(
-        Effect.provideService(Agent, TestAgent.unexpected),
         Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
         Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
         Effect.provide([
@@ -967,7 +814,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
           files: [GlobPatterns.GlobPattern.make("large.lock"), GlobPatterns.GlobPattern.make("allowed/large.md")]
         }),
         Effect.provideService(InputPolicy, { maxBytes: 64 }),
-        Effect.provideService(Agent, TestAgent.unexpected),
         Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
         Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
         Effect.provide([
@@ -1029,7 +875,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
               { concurrency: "unbounded" }
             )
           ),
-          Effect.provideService(Agent, TestAgent.unexpected),
           Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
           Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
           Effect.provide([
@@ -1096,7 +941,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
             })
           : unavailable
         return Check.check.pipe(
-          Effect.provideService(Agent, TestAgent.unexpected),
           Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
           Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
           Effect.provide([
@@ -1148,12 +992,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
     Effect.gen(function* () {
       const decode = S.decodeEffect(Trait.Trait)
       const open = yield* decode({ name: "open", purpose: "Example", assertion: "Check this." })
-      const dynamic = yield* decode({
-        name: "dynamic",
+      const scoped = yield* decode({
+        name: "scoped",
         purpose: "Example",
         assertion: "Check that.",
-        path: "b.ts",
-        prelude: "Find callers."
+        path: "b.ts"
       })
       const filtered = yield* decode({
         name: "filtered",
@@ -1176,7 +1019,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         S.decodeEffect(TraitsConfig.TraitsConfig)
       )
       const root = yield* TempRepo.make({})
-      yield* TestTrait.write({ root, traits: [open, dynamic, filtered], inputs })
+      yield* TestTrait.write({ root, traits: [open, scoped, filtered], inputs })
       const unavailable = AiError.make({ module: "Test", method: "decide", reason: AiError.UnknownError.make({}) })
       const state = yield* Layer.build(TempStore.layer)
       const provide = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
@@ -1187,7 +1030,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
           Effect.provide(state)
         )
       const check = Check.check.pipe(
-        Effect.provideService(Agent, TestAgent.unexpected),
         Effect.provide([
           DefaultSegmenter.layer,
           Layer.effect(DecisionModel.DecisionModel, DecisionModel.make({ decide: () => unavailable }))
@@ -1202,12 +1044,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const passed = yield* check
       assert.deepEqual<unknown>(passed.files["a.ts"]?.traits, {
         "traits/open.md": byBaseline,
-        "traits/dynamic.md": Check.TraitResult.cases.Excluded.make({ by: "path" }),
+        "traits/scoped.md": Check.TraitResult.cases.Excluded.make({ by: "path" }),
         "traits/filtered.md": byBaseline
       })
       assert.deepEqual<unknown>(passed.files["b.ts"]?.traits, {
         "traits/open.md": byBaseline,
-        "traits/dynamic.md": byBaseline,
+        "traits/scoped.md": byBaseline,
         "traits/filtered.md": Check.TraitResult.cases.Excluded.make({ by: "content" })
       })
       const report = yield* Report.make(passed).pipe(Effect.provide(Report.FindingIdGenerator.layer))
@@ -1287,7 +1129,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const state = yield* Layer.build(TempStore.layer)
       let requests = 0
       const exit = yield* Check.check.pipe(
-        Effect.provideService(Agent, TestAgent.unexpected),
         Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
         Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
         Effect.provide([
@@ -1364,7 +1205,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       }, Effect.orDie)
       const runCheck = (answered: number) =>
         Check.check.pipe(
-          Effect.provideService(Agent, TestAgent.unexpected),
           Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
           Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
           Effect.provideService(DecisionPolicy, { ...policy, maxQuestions: 1 }),

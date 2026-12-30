@@ -72,7 +72,7 @@ export const make = Effect.fnUntraced(function* ({
       if (assessment === undefined) {
         continue
       }
-      const dismissible = Check.isDismissible(outcome, content)
+      const dismissible = Check.isDismissible(outcome)
       for (const segment of assessment.segments) {
         const { location, scores } = segment
         const result = verdict(context.threshold, segment)

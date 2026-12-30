@@ -102,14 +102,12 @@ const layerModel = (requests: Array<Request>, rejects: (questions: ReadonlyArray
 const criteria = { conforming: null, violating: null, "not-applicable": null }
 
 const trait = (path: string) => ({
-  resolved: {
-    pin: { path, digest: Digest.Digest.make(String.repeat("a", 64)) },
-    content: Trait.Trait.make({
-      name: Trait.TraitName.make("same"),
-      assertion: "Holds.",
-      purpose: Reason.make("Testing.")
-    })
-  }
+  pin: { path, digest: Digest.Digest.make(String.repeat("a", 64)) },
+  content: Trait.Trait.make({
+    name: Trait.TraitName.make("same"),
+    assertion: "Holds.",
+    purpose: Reason.make("Testing.")
+  })
 })
 
 describe("decision spend", () => {
@@ -435,11 +433,7 @@ describe("decision batching", () => {
         segments: Array.map(["one", "two has s1_t1", "three", "four"] as const, (content, index) => ({
           input: { path: `${index}.ts`, content }
         })),
-        traits: [
-          trait(`${prefix}alpha.md`),
-          { ...trait(`${prefix}beta.md`), enrichment: "Evidence." },
-          trait("gamma.md")
-        ]
+        traits: [trait(`${prefix}alpha.md`), trait(`${prefix}beta.md`), trait("gamma.md")]
       }).pipe(
         Stream.runCollect,
         Effect.map(Array.flatten),
@@ -459,7 +453,6 @@ describe("decision batching", () => {
         requests[0]!.questions,
         Array.flatMap([0, 1, 2, 3], (id) => [`s${id}_t0`, `s${id}_t1`, `s${id}_t2`])
       )
-      assert.deepInclude(requests[0]!.evidence, { enrichment: "Evidence." })
       assert.deepEqual(
         Array.flatMap(answered, ({ segment, trait, outcome }) =>
           Result.isSuccess(outcome) && outcome.success.label === "violating" ? [`${segment}:${trait}`] : []

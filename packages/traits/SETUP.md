@@ -51,7 +51,7 @@ When you are the one following this page:
    ```
 
    The schema that `$schema` names describes every other setting, all of them
-   optional. For [preludes](docs/preludes.md) or `traits check --review`, set `agent`
+   optional. For `traits check --review`, set `agent`
    in `traits.json` to an installed preset such as `"claude"` or `"codex"`, or
    configure a custom command. The agent only reads: it never edits files. Agent
    usage is billed separately from the decision model.
@@ -374,8 +374,8 @@ checks ask no model and cannot verify provider access or agent
 authentication. Restart after changing the server environment or repairing a
 broken database.
 
-CLI and MCP checks repeat these checks before asking the model. Preludes
-and `traits check --review` require a configured agent. An unavailable optional
+CLI and MCP checks repeat these checks before asking the model. `traits check --review`
+requires a configured agent. An unavailable optional
 agent or unignored database files produce warnings. CLI setup errors exit with
 code 3.
 

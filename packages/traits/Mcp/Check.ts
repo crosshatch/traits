@@ -181,7 +181,7 @@ export const layer = toolkit.toLayer(
             ...(verbose && Array.isReadonlyArrayNonEmpty(full.findings) && { findings: full.findings })
           }
         }
-      }, Effect.provide(Preflight.layerAgent))
+      }, Effect.provide(Preflight.layer))
     }
   })
 )

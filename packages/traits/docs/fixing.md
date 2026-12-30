@@ -93,8 +93,8 @@ edit files; a custom command must enforce that itself.
 
 The agent receives the report grouped by file. Every suspicion gets a
 `metadata.id`, numbered from 1 across the review. Only suspicions from completed
-assessments without preludes have `metadata.dismissible: true`. Review skips the
-agent when there is nothing eligible.
+assessments have `metadata.dismissible: true`. Review skips the agent when there
+is nothing eligible.
 
 While the agent runs, Traits shows a spinner and the elapsed time on stderr, and
 prints each line the agent writes to its stderr, marked with `│`:
@@ -149,5 +149,4 @@ Changing the trait's filters keeps it, and renaming or moving the trait file
 ends it. A changed threshold keeps it while the segment would still be a
 suspicion.
 
-Traits with preludes are never saved, so their findings cannot be dismissed. A
-dismissal stays listed on later runs while it applies, and counts as a pass.
+A dismissal stays listed on later runs while it applies, and counts as a pass.

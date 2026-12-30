@@ -40,11 +40,8 @@ Acquire the traits in node_modules/some-library.
 With the [`acquire`](mcp-tools.md#acquire) tool it goes through the traits one
 at a time. For each it shows you the definition, the traits you already check
 against that it duplicates, contradicts or overlaps, and the files it would
-flag, then asks whether to enable it, disable it or skip it. A trait with a
-[prelude](preludes.md) is shown with the prelude in full and is checked against
-only after you enable it, since a prelude has an agent act on the definition.
-After each trait you enable, the agent fixes or dismisses what it flags before
-the next.
+flag, then asks whether to enable it, disable it or skip it. After each trait
+you enable, the agent fixes or dismisses what it flags before the next.
 
 Name the directory the first time. Traits looks for acquired traits only in the
 places `traits-lock.json` already has rulings for, so a submodule or package you

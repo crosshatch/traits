@@ -3,7 +3,6 @@ import * as Match from "effect/Match"
 import * as S from "effect/Schema"
 
 import { Assessment, IncompleteAssessmentReason } from "../../Assessment/index.ts"
-import type { Trait } from "../../Trait/index.ts"
 import type { SegmentResult } from "./SegmentResult.ts"
 
 /** What ruled a file out of a trait's check: its path patterns, its content (which the content patterns rule out, or which is not text), this version's place in the baseline, or a size over the limit that the oversized setting does not allow. */
@@ -23,8 +22,7 @@ export const TraitResult = S.TaggedUnion({
   Incomplete: { reason: IncompleteAssessmentReason.IncompleteAssessmentReason, partial: Assessment.pipe(S.optionalKey) }
 })
 
-export const isDismissible = (outcome: TraitResult | undefined, trait: Trait) =>
-  outcome?._tag === "Assessed" && trait.prelude === undefined
+export const isDismissible = (outcome: TraitResult | undefined) => outcome?._tag === "Assessed"
 
 export const assessment = (outcome: TraitResult | undefined) =>
   Match.value(outcome).pipe(

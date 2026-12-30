@@ -35,8 +35,8 @@ list changes.
   listed in parent sessions only.
 
 A **child session** is one opened by an agent that Traits started itself, for a
-prelude or a review. Traits marks them with `TRAITS_SESSION_ID`, and they cannot
-reflect, propose or evolve.
+review. Traits marks them with `TRAITS_SESSION_ID`, and they cannot reflect,
+propose or evolve.
 
 The server rechecks the list after every call. Turning Traits off or on from
 another worktree is picked up on this session's next call.
@@ -46,7 +46,7 @@ another worktree is picked up on this session's next call.
 Traits is on until you turn it off. Ask your agent to turn Traits off and it
 calls `disable`: every tool but `enable` is hidden across the repository's
 worktrees and across restarts. A child session stays on, so
-`traits check --review` and preludes keep working, and so does the CLI.
+`traits check --review` keeps working, and so does the CLI.
 
 Ask your agent for trait checking to turn it back on. It calls `enable`, and the
 other tools return.

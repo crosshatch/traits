@@ -5,15 +5,15 @@ import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 
 import { Batches } from "../../Decision/index.ts"
-import { PositionRange, WorkspacePath } from "../../schema/index.ts"
+import { PositionRange, type ResolvedFile, WorkspacePath } from "../../schema/index.ts"
 import * as Segment from "../../Segmentation/Segment.ts"
+import type { Trait } from "../../Trait/index.ts"
 import { trackPack } from "../CheckProgress.ts"
-import type { PreparedTrait } from "../PreparedTrait.ts"
 import * as ConformanceDecision from "./ConformanceDecision.ts"
 
 export interface Question {
   readonly segments: Array.NonEmptyReadonlyArray<Segment.Segment>
-  readonly traits: Array.NonEmptyReadonlyArray<PreparedTrait>
+  readonly traits: Array.NonEmptyReadonlyArray<ResolvedFile.ResolvedFile<Trait>>
 }
 
 /** Share source text across questions and emit each request's answers as it returns, placed by segment and trait. */
@@ -31,8 +31,7 @@ export const decideConformance = (pack: Question) => {
     Array.flatMap(sources, ({ id }) =>
       Array.map(
         pack.traits,
-        (prepared, index) =>
-          [ConformanceDecision.key(id, index), { segment: id, trait: prepared.resolved.pin.path }] as const
+        (trait, index) => [ConformanceDecision.key(id, index), { segment: id, trait: trait.pin.path }] as const
       )
     )
   )
@@ -53,7 +52,7 @@ export const decideConformance = (pack: Question) => {
       Array.flatMap(sources, ({ id }) =>
         Array.map(
           pack.traits,
-          (prepared, index) => [ConformanceDecision.key(id, index), ConformanceDecision.make(prepared, id)] as const
+          (trait, index) => [ConformanceDecision.key(id, index), ConformanceDecision.make(trait, id)] as const
         )
       )
     )
