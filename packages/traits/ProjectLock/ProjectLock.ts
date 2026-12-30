@@ -53,10 +53,11 @@ export const layer = Effect.gen(function* () {
   return ProjectLock.of({
     withLock: (key) => (effect) => {
       const holder = SecureRandom.uuidV4Unsafe()
+      // Waiters never take a lock from a process that is alive, so one left behind would block them until this one exits.
       const release = db
         .delete(T.locks)
         .where(and(eq(T.locks.key, key), eq(T.locks.holder, holder)))
-        .pipe(Effect.ignore)
+        .pipe(Effect.retry({ times: 5, schedule: Schedule.exponential("25 millis") }), Database.attempt)
       return Effect.acquireUseRelease(
         claim(key, holder).pipe(
           Database.attempt,

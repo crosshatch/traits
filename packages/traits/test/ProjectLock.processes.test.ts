@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url"
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { assert, layer } from "@effect/vitest"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
@@ -34,12 +35,21 @@ layer(NodeServices.layer)("ProjectLock between processes", (it) => {
         const fs = yield* FileSystem.FileSystem
         const path = yield* Path.Path
         const directory = yield* fs.makeTempDirectoryScoped()
-        const codes = yield* Effect.replicateEffect(
-          spawn("increment", directory).pipe(Effect.flatMap((handle) => handle.exitCode)),
+        const workers = yield* Effect.replicateEffect(
+          spawn("increment", directory).pipe(
+            Effect.flatMap((handle) =>
+              Effect.all(
+                { exitCode: handle.exitCode, output: handle.all.pipe(Stream.decodeText, Stream.mkString) },
+                { concurrency: "unbounded" }
+              )
+            )
+          ),
           8,
           { concurrency: "unbounded" }
         )
-        assert.deepEqual<Array<number>>(codes, [0, 0, 0, 0, 0, 0, 0, 0])
+        // A worker that fails prints why, which the assertion then shows.
+        const failed = Array.filter(workers, ({ exitCode }) => exitCode !== 0)
+        assert.deepEqual(failed, [])
         const count = yield* fs.readFileString(path.join(directory, "count"))
         assert.strictEqual(count, "200")
       }).pipe(TestClock.withLive),
