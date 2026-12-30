@@ -98,9 +98,17 @@ needs to move between machines is hydrated into it, as CI decisions are. A new
 integration takes part by opening the file, and inherits the saved decisions,
 the settings and the locks without any work of its own.
 
-Traits does not guess at a database it does not recognize. One whose tables
-differ from what the installed release expects stops every command with the
-difference and how to resolve it. See [troubleshooting](troubleshooting.md).
+## Upgrades
+
+When a release changes the tables, Traits upgrades the database the next time it
+opens it, making every change in one transaction. If anything fails, the
+database stays as it was. An earlier release cannot open an upgraded database.
+
+Traits does not guess at a database it does not recognize: one from a later
+release, one whose tables differ from the version it records, or one with tables
+and no version. It leaves the file untouched and says what is wrong, and your
+agent can repair it with
+[Check the local databases](setup.md#check-the-local-databases).
 
 ## Where it lives
 

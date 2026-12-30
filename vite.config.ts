@@ -9,7 +9,7 @@ const ignorePatterns = ["**/.worktrees/**", "repos/**"]
 
 export default defineConfig({
   fmt: {
-    ignorePatterns: [...ignorePatterns, "**/*traits/*.md"],
+    ignorePatterns: [...ignorePatterns, "**/*traits/*.md", "packages/traits/Database/migrations/**"],
     overrides: [
       {
         files: ["**/*.md"],

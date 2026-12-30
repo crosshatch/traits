@@ -153,22 +153,56 @@ first four steps are done.
 
 ### Check the local databases
 
-A project coming from an earlier release has no database to migrate: the new one
-is created when the server restarts. This section is for a `traits.sqlite` that
-Traits refuses or cannot open.
+Traits 0.7 starts a new database at the root of the main checkout. It leaves the
+database from 0.6 and earlier in its old location.
 
-Stop Traits CLI and MCP processes in all worktrees. Check the main checkout
-first, then each linked worktree. Skip missing or empty `traits.sqlite` files.
+When a release changes the tables, Traits upgrades the database itself the next
+time it opens it. SQLite's `user_version` holds the number of migrations the
+file has had. An upgrade that fails leaves the database as it was.
 
-When Traits refuses a store whose schema differs from the current one, its error
-names the file and shows the current schema, the schema of the file and the
-statements that would reconcile them. Save a verified SQLite `.backup` outside
-the repository, then follow the error: run `PRAGMA foreign_keys = OFF` before
-opening a transaction, make the changes in one transaction, and before
-committing check `PRAGMA integrity_check` and `PRAGMA foreign_key_check`. Keep
-the rows of `models`, `assessments` and `segments`, which hold past checks. If
-the schema is unfamiliar, stop and ask the user, or
-[reset the assessment store](#reset-the-assessment-store).
+If Traits refuses the database, repair it yourself with the steps below. Ask the
+user first only when the repair costs them something: a
+[reset](#reset-the-assessment-store), or a change that loses saved decisions,
+dismissals or settings.
+
+Before any repair, stop the Traits CLI and MCP servers in all worktrees and save
+a verified SQLite `.backup` of the file outside the repository.
+
+The migrations are in `node_modules/traits/dist/Database/migrations.json`, in
+the order Traits applies them. Each has a `step`, with its `name` and the
+`statements` it runs, and its `definitions`: the `sql` of every table, index,
+view and trigger in `sqlite_schema` once it has run. A `user_version` of 2 means
+the first two have run.
+
+Set `user_version` only as the last step of migrations you applied by hand, in
+the same transaction, and never just to clear an error. Traits can check that
+the tables match the version, but not that a migration's changes to the data
+were made.
+
+- **Newer version.** Update Traits and leave the database in place. An earlier
+  release cannot open it. If the user wants to stay on that release, ask them
+  whether to [reset](#reset-the-assessment-store).
+- **Failed migration.** The error names the migration and gives SQLite's reason.
+  Apply every migration after the file's `user_version` by hand. Run
+  `PRAGMA foreign_keys = OFF` and `PRAGMA legacy_alter_table = OFF` before
+  opening a transaction, since rebuilding a table with foreign keys on deletes
+  the rows that refer to it. In one transaction, run each migration's
+  `statements`, changing only what the failure calls for, such as a row that
+  breaks a new constraint. Before committing, confirm that the schema equals the
+  last migration's `definitions`, that `PRAGMA integrity_check` and
+  `PRAGMA foreign_key_check` report nothing wrong and that no table lost rows,
+  then set `user_version` to the number of migrations.
+- **Unexpected schema at a known version.** The error shows the expected
+  definitions and those of the file. Change the tables to match the expected
+  ones and keep their rows. Check `PRAGMA integrity_check` and
+  `PRAGMA foreign_key_check` before committing. Leave `user_version` as it is.
+- **No version.** A file with tables and a `user_version` of 0 comes from a
+  preview build of 0.7. If its schema equals the first migration's `definitions`
+  exactly, set `user_version` to 1. Otherwise bring it to those definitions as
+  for a failed migration.
+
+If a repair does not work, restore your backup and ask the user whether to
+[reset](#reset-the-assessment-store).
 
 ### Reset the assessment store
 

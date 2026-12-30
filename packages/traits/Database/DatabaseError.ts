@@ -10,22 +10,21 @@ import * as SqlError from "effect/sql/SqlError"
 
 import * as CauseUtil from "../util/CauseUtil.ts"
 
-/** How drizzle-kit would bring a store to the current schema, or why it could not derive the statements. */
-export type DatabaseSchemaPlan = typeof DatabaseSchemaPlan.Type
-export const DatabaseSchemaPlan = S.TaggedUnion({
-  Statements: { statements: S.NonEmptyArray(S.String) },
-  Underivable: { cause: S.Unknown }
-})
-
 /** Why opening, initializing or querying the store failed. */
 export type DatabaseErrorReason = typeof DatabaseErrorReason.Type
 export const DatabaseErrorReason = S.TaggedUnion({
-  /** An existing store does not hold the current schema. */
-  SchemaDrift: { path: S.String, expected: S.Array(S.String), actual: S.Array(S.String), plan: DatabaseSchemaPlan },
+  /** A version is unknown or its schema differs from the one that shipped. */
+  SchemaDrift: {
+    path: S.String,
+    version: S.Int,
+    latest: S.Int,
+    expected: S.Array(S.String),
+    actual: S.Array(S.String)
+  },
   LiveSnapshot: {},
   NotRegularFile: { path: S.String },
   FileSystem: { cause: S.Union([S.instanceOf(PlatformError.PlatformError), S.instanceOf(PlatformError.BadArgument)]) },
-  SchemaInitialization: { cause: S.Unknown },
+  Migration: { name: S.String, cause: S.Unknown },
   InvalidData: { cause: S.instanceOf(S.SchemaError) },
   Query: { cause: S.Union([SqlError.SqlError, EffectDrizzleQueryError]) }
 })
@@ -38,21 +37,24 @@ export class DatabaseError extends S.TaggedError<DatabaseError, { readonly brand
   override get message() {
     const detail = Match.value(this.reason).pipe(
       Match.tags({
-        SchemaDrift: ({ path, expected, actual, plan }) =>
-          Array.join(
+        SchemaDrift: ({ path, version, latest, expected, actual }) => {
+          if (version > latest) {
+            return `${path} is at database version ${version}. This release supports up to ${latest}. Leave the file in place and update Traits.`
+          }
+          if (version <= 0) {
+            return `${path} has tables but no Traits database version, so Traits cannot tell which migrations it has had. Leave it in place and follow "Check the local databases" in SETUP.md to repair it. Do not set user_version only to clear this error.`
+          }
+          return Array.join(
             [
-              `${path} does not hold the current schema. Migrate it in place and keep every row of models, assessments and segments, which hold past checks. Never delete or recreate the file. Stop other Traits processes and save a backup outside the repository first, then run PRAGMA foreign_keys = OFF before opening a transaction, since it has no effect inside one and rebuilding a table with foreign keys on deletes the rows that refer to it. Make the changes in one transaction, and before committing check PRAGMA integrity_check and PRAGMA foreign_key_check and confirm that the row counts of models, assessments and segments are unchanged.`,
-              DatabaseSchemaPlan.match(plan, {
-                Statements: (plan) =>
-                  `These statements would bring it to the current schema. Review them before running any: a dropped column and an added one may be a rename, and a NOT NULL column without a default needs a value for the existing rows.\n\n${Array.join(plan.statements, "\n")}`,
-                Underivable: () =>
-                  "No statements could be derived, which happens when a column or table may have been renamed. Compare the two schemas to work out the changes."
-              }),
-              `Current schema:\n\n${Array.join(expected, "\n")}`,
+              `${path} differs from the schema for database version ${version}. Follow "Check the local databases" in SETUP.md to repair it: stop Traits, save a backup outside the repository, then change the tables to match the expected schema. Leave user_version as it is.`,
+              `Expected schema for version ${version}:\n\n${Array.join(expected, "\n")}`,
               `Schema of ${path}:\n\n${Array.join(actual, "\n")}`
             ],
             "\n\n"
-          ),
+          )
+        },
+        Migration: ({ name, cause }) =>
+          `Migration ${name} failed: ${CauseUtil.rootMessage(cause)}\n\nThe database was left as it was. Follow "Check the local databases" in SETUP.md to apply the migration by hand.`,
         LiveSnapshot: () => "Choose a snapshot directory different from the live database directory.",
         NotRegularFile: () => "Expected a regular traits.sqlite file."
       }),
