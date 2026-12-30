@@ -105,10 +105,9 @@ dismissals of segments that are no longer suspicions.
 ## Incomplete checks
 
 A check that could not finish is listed with its reason, such as a rate limit or
-a failed prelude, and retried on the next run. Never edit code on the basis of
-an incomplete check. Through MCP, a `RateLimitError` may carry
-`retryAfterSeconds`. See
-[incomplete checks](how-checks-work.md#incomplete-checks).
+a timeout, and retried on the next run. Never edit code on the basis of an
+incomplete check. Through MCP, a `RateLimitError` may carry `retryAfterSeconds`.
+See [incomplete checks](how-checks-work.md#incomplete-checks).
 
 ## Exit codes
 

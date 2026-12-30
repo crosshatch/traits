@@ -21,8 +21,7 @@ const example = {
     name: "example",
     purpose: "Explain why.",
     assertion: "Check this.",
-    body: "Details.",
-    prelude: "Read first."
+    body: "Details."
   }
 }
 const other = {
@@ -450,7 +449,7 @@ describe("reporting", () => {
       const summary = Report.ReviewInput.fromReport(report)
       assert.deepInclude(report.findings[0]?.verdict, {
         _tag: "Suspicion",
-        metadata: { id: Report.FindingId.make(1), dismissible: false }
+        metadata: { id: Report.FindingId.make(1), dismissible: true }
       })
       const json = yield* pipe(summary, JsonString.encode(Report.ReviewInput.ReviewInput))
       const serialized = yield* pipe(json, JsonString.decode(S.Unknown))
@@ -460,13 +459,13 @@ describe("reporting", () => {
             path: "example.ts",
             suspicions: [
               {
-                metadata: { id: 1, dismissible: false },
+                metadata: { id: 1, dismissible: true },
                 trait: "traits/example.md",
                 conformance: 0.2,
                 threshold: Threshold.standard
               },
               {
-                metadata: { id: 2, dismissible: false },
+                metadata: { id: 2, dismissible: true },
                 trait: "traits/example.md",
                 location,
                 conformance: 0.44,

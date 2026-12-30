@@ -67,13 +67,6 @@ const fields: ReadonlyArray<TraitField> = [
     description: "The reason behind it. What the preference aims to protect."
   },
   {
-    name: "prelude",
-    tint: "light-dark(#4f6a8a, #93b0d4)",
-    value: "For each error type this file declares, list the other files that use it.",
-    description:
-      "Setup for an agent to carry out before the trait is checked, to gather supporting data or trigger side effects."
-  },
-  {
     name: "body",
     tint: "var(--color-muted)",
     value: String.trim(body),

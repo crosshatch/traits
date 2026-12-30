@@ -10,7 +10,6 @@ import * as Record from "effect/Record"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 
-import { Agent } from "../Agent/index.ts"
 import { pruneAssessments } from "../Assessment/index.ts"
 import * as Check from "../Check/index.ts"
 import * as Database from "../Database/index.ts"
@@ -21,7 +20,6 @@ import { T } from "../Tables/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TempRepo from "./TempRepo.ts"
 import * as TempStore from "./TempStore.ts"
-import * as TestAgent from "./TestAgent.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 import * as TestScores from "./TestScores.ts"
 
@@ -168,8 +166,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
           Layer.mergeAll(TestDatabase.layerFromDirectory(root), TempStore.layer, DefaultSegmenter.layer).pipe(
             Layer.provideMerge(TempRepo.layer(root))
           )
-        ),
-        Effect.provideService(Agent, TestAgent.unexpected)
+        )
       )
     })
   )

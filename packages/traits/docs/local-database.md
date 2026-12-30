@@ -9,8 +9,8 @@ order: 3
 
 Every part of Traits works from one file: `traits.sqlite`, a SQLite database at
 the root of the main working tree. The CLI, the MCP server in each agent
-session, the agents Traits starts for preludes and reviews, and every linked
-worktree of the repository open that same file. It has three roles.
+session, the agents Traits starts for reviews, and every linked worktree of the
+repository open that same file. It has three roles.
 
 - **The decision store.** Every answer the decision model gives is saved here,
   along with dismissals, the baseline and the comparisons between traits. A
@@ -185,15 +185,14 @@ traits baseline
 ```
 
 `traits baseline` asks no model and costs nothing. It records each file that a
-check would assess as passing each trait that applies to it, including traits
-with preludes. [Oversized files](filters-and-placement.md#oversized-files) that
-a check would skip are left out. A baseline pass holds for the same file
-content, trait criteria and decision model, like a saved decision. Editing a
-file brings the usual check back for the whole file, and editing a trait's
-criteria, adding a trait or changing the model brings it back for every file.
-Widening a trait's `path` or `content` filter brings it back for the files the
-filter newly matches. Run `traits baseline` again to take the codebase as it
-then stands.
+check would assess as passing each trait that applies to it.
+[Oversized files](filters-and-placement.md#oversized-files) that a check would
+skip are left out. A baseline pass holds for the same file content, trait
+criteria and decision model, like a saved decision. Editing a file brings the
+usual check back for the whole file, and editing a trait's criteria, adding a
+trait or changing the model brings it back for every file. Widening a trait's
+`path` or `content` filter brings it back for the files the filter newly
+matches. Run `traits baseline` again to take the codebase as it then stands.
 
 The baseline is saved in `traits.sqlite`, which Git does not track, so it stays
 on your machine. For a baseline in CI, run [the GitHub Action](github-action.md)

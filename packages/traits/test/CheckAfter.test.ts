@@ -15,6 +15,7 @@ import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
+import * as Record from "effect/Record"
 import * as Runtime from "effect/Runtime"
 import * as S from "effect/Schema"
 import * as Sink from "effect/Sink"
@@ -231,23 +232,29 @@ describe("check --review", () => {
   it.effect("numbers all suspicions and skips confirmation when none qualify", () =>
     Effect.gen(function* () {
       const before = yield* snapshot
-      const dynamic = {
+      const unfinished = {
         ...before,
-        context: {
-          ...before.context,
-          traits: Array.map(before.context.traits, (resolved) => ({
-            ...resolved,
-            content: { ...resolved.content, prelude: "Find callers." }
-          }))
-        }
+        files: Record.map(before.files, (file) => ({
+          ...file,
+          traits: Record.map(file.traits, (outcome) =>
+            outcome._tag === "Assessed"
+              ? Check.TraitResult.cases.Incomplete.make({
+                  reason: IncompleteAssessmentReason.IncompleteAssessmentReason.cases.ModelUnavailable.make({}),
+                  partial: outcome.assessment
+                })
+              : outcome
+          )
+        }))
       }
-      const source = yield* Report.make(dynamic).pipe(Effect.provide(Report.FindingIdGenerator.layer))
+      const source = yield* Report.make(unfinished).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(source)
       assert.isTrue(
         Array.every(Report.Finding.suspicions(source), (finding) => !finding.suspicion.metadata.dismissible)
       )
       const root = yield* TempRepo.make({})
-      const skipped = yield* After.run({ before: dynamic, report: source }).pipe(Effect.provide(TempRepo.layer(root)))
+      const skipped = yield* After.run({ before: unfinished, report: source }).pipe(
+        Effect.provide(TempRepo.layer(root))
+      )
       assert.strictEqual(skipped.report, source)
       const mixed = yield* pipe(
         {

@@ -76,9 +76,6 @@ See [metatraits](metatraits.md).
 changed since its ruling. It is not checked against until reviewed. See
 [sharing traits](sharing.md#the-states-of-an-acquired-trait).
 
-**Prelude.** Instructions for an agent to gather context before a trait is
-checked. See [preludes](preludes.md).
-
 **Purpose.** Why a trait's practice matters. It informs the assertion and adds
 no obligations.
 

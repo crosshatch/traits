@@ -35,7 +35,7 @@ export const CandidateAnalysis = S.Struct({
   }),
   preview: CandidatePreview.annotateKey({
     description:
-      "What checking against the candidate finds. Absent when it was not checked against before a ruling: it duplicates a trait already checked against, or it has a prelude, which has an agent act on the definition and so waits until the trait is enabled."
+      "What checking against the candidate finds. Absent when the candidate duplicates a trait already checked against, since it is then not checked against before a ruling."
   }).pipe(S.optionalKey)
 }).annotate({
   description:
@@ -50,7 +50,7 @@ export const recommend = ({ tensions }: CandidateAnalysis) => {
   return pipe(tensions, hasRelation("contradiction")) ? undefined : ("enable" as const)
 }
 
-/** A candidate as a reviewer reads it before giving a ruling: where it comes from, what it requires, its prelude in full, its tensions and what it flags. */
+/** A candidate as a reviewer reads it before giving a ruling: where it comes from, what it requires, its tensions and what it flags. */
 export const describe = ({ candidate, tensions, preview }: CandidateAnalysis) => {
   const { path, trait, previous } = candidate
   const filters = [
@@ -59,11 +59,7 @@ export const describe = ({ candidate, tensions, preview }: CandidateAnalysis) =>
   ]
   const flags = () => {
     if (preview === undefined) {
-      return [
-        trait.prelude === undefined
-          ? "Flags: not checked, since it duplicates a trait already checked against"
-          : "Flags: not checked until enabled, since its prelude has an agent act on it"
-      ]
+      return ["Flags: not checked, since it duplicates a trait already checked against"]
     }
     const total = Array.reduce(preview.flagged, 0, (sum, flagged) => sum + flagged.suspicions)
     return [
@@ -78,9 +74,6 @@ export const describe = ({ candidate, tensions, preview }: CandidateAnalysis) =>
       ...(trait.subject === undefined ? [] : [`Subject: ${trait.subject}`]),
       ...(trait.assertion === undefined ? [] : [`Assertion: ${trait.assertion}`]),
       `Purpose: ${trait.purpose}`,
-      ...(trait.prelude === undefined
-        ? []
-        : [`Prelude, which a read-only agent follows before each check: ${trait.prelude}`]),
       ...Array.map(
         tensions,
         (tension) => `Tension: ${tension.relation} (${tension.probability.toFixed(2)}) with ${tension.first}`

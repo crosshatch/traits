@@ -263,54 +263,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     })
   )
 
-  it.effect("does not check against a trait with a prelude before it is enabled", () =>
+  it.effect("rechecks the workspace before spending", () =>
     Effect.gen(function* () {
-      const { client, services, root } = yield* setup()
-      const shared = "node_modules/dep/traits/shared.md"
+      const { client, root } = yield* setup()
       yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
-      yield* TempRepo.write({ root, file: ".gitignore", content: "node_modules/\n" })
-      yield* TempRepo.write({
-        root,
-        file: shared,
-        content:
-          '---\nname: shared\npath: "**/*.ts"\npurpose: Explain why.\nassertion: Check this.\nprelude: List the exports.\n---\n'
-      })
-      const digest = yield* Trait.read(shared).pipe(
-        Effect.flatMap((trait) => pipe(trait.content, Digest.fromJson(Trait.Trait))),
-        Effect.provide(services)
-      )
-      yield* TestDatabase.seedDistinctComparisons.pipe(
-        Effect.provide([
-          TempRepo.layer(root),
-          TempRepo.layerRulings({ "node_modules/dep/traits": { shared: `y:${digest}` } })
-        ]),
-        Effect.provide(services)
-      )
-      const offered = yield* client.callTool({ name: "acquire", arguments: { directory: "node_modules/dep" } })
-      assert.isFalse(offered.isError === true)
-      const { analysis, prompt } = yield* pipe(
-        offered.structuredContent,
-        S.decodeUnknownEffect(S.Struct({ analysis: Acquisition.CandidateAnalysis, prompt: Mcp.Elicitation.Prompt }), {
-          onExcessProperty: "ignore"
-        })
-      )
-      assert.isUndefined(analysis.preview)
-      assert.include(prompt.question, "List the exports.")
-      assert.include(prompt.question, "not checked until enabled")
-    })
-  )
-
-  it.effect("checks preludes at startup and rechecks the workspace before spending", () =>
-    Effect.gen(function* () {
-      const { client, services, root } = yield* setup()
-      yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
-      yield* TempRepo.write({
-        root,
-        file: "traits/example.md",
-        content: "---\nname: example\npurpose: Check context.\nprelude: Gather context.\nassertion: Check this.\n---\n"
-      })
-      const instructions = yield* Mcp.instructions.pipe(Effect.provide(services))
-      assert.include(instructions, "Running preludes (traits/example.md) needs an agent, and none is configured")
       yield* TempRepo.write({ root, file: "traits/example.md", content: "broken" })
       const result = yield* client.callTool({ name: "check", arguments: {} })
       assert.isTrue(result.isError)
@@ -454,13 +410,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           subject: "Public types",
           assertion: "Document exported types.",
           purpose: "Explain types on hover.",
-          prelude: "List exports.",
           body: "Exclude generated types."
         }
       }
       const other = { directory: "more.traits", trait: { name: "name-errors", purpose: "Recognize errors by name." } }
       const question =
-        "Adopt the trait “document-types”?\n\nApplies to: Public types\n\nAssertion: Document exported types.\n\nRuns an agent before each check.\n\nSave in: traits/ (create)"
+        "Adopt the trait “document-types”?\n\nApplies to: Public types\n\nAssertion: Document exported types.\n\nSave in: traits/ (create)"
       const second =
         "Adopt the trait “name-errors”?\n\nGuidance only: Recognize errors by name.\n\nSave in: more.traits/ (create)"
       const adding = (draft: typeof candidate | typeof other) => ({ after: [draft], reason: draft.trait.purpose })
@@ -1620,7 +1575,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
             traits: [
               {
                 pin: { path: "traits/example.md", digest },
-                content: { name: "example", purpose: "Example", assertion: "Check.", prelude: "Read first." }
+                content: { name: "example", purpose: "Example", assertion: "Check." }
               }
             ]
           },
@@ -1629,8 +1584,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
               read: { _tag: "Read", digest },
               traits: {
                 "traits/example.md": {
-                  _tag: "Assessed",
-                  assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] }
+                  _tag: "Incomplete",
+                  reason: { _tag: "ModelTimeout" },
+                  partial: { segments: [{ scores: TestScores.make(1, 0.1) }] }
                 }
               }
             }

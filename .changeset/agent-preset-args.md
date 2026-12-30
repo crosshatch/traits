@@ -2,7 +2,7 @@
 "traits": patch
 ---
 
-`agent` in `traits.json` names the agent Traits starts for preludes and
+`agent` in `traits.json` names the agent Traits starts for
 `traits check --review`. It only reads and never edits files. It is a preset
 name, `opencode`, `claude` or `codex`, or
 `{ "preset": "...", "args": [...], "timeout": "..." }`, which runs a preset with

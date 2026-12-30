@@ -25,7 +25,7 @@ validation and completion in your editor.
 | ----------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `$schema`         | none           | The JSON Schema editors validate the file against, such as `./node_modules/traits/traits.schema.json`.                                                                                          |
 | `models.decision` | required       | The model that matches subjects and assesses assertions, written as `provider/model`.                                                                                                           |
-| `agent`           | none           | The agent preset or custom command for preludes and `traits check --review`. It never edits files.                                                                                              |
+| `agent`           | none           | The agent preset or custom command for `traits check --review`. It never edits files.                                                                                                           |
 | `elicitation`     | `"agent"`      | How explicit answers are collected. `agent` asks through the agent; `form` uses MCP forms when supported, and the agent otherwise.                                                              |
 | `threshold`       | `[0.45, 0.55]` | The cutoffs for applicability and conformance. Scores from the lower cutoff up to but excluding the upper are uncertain. Equal cutoffs disable this.                                            |
 | `concurrency`     | `8`            | How many files are checked at once.                                                                                                                                                             |
@@ -78,10 +78,9 @@ provider's credentials in the environment or a `.env` file, as
 
 ## Agent
 
-Traits starts an agent for [preludes](preludes.md) and for
-[`traits check --review`](fixing.md#with-the-cli). Neither edits files: fixing
-code and revising traits is the work of your own agent, through the
-[MCP server](mcp.md). `agent` is one of three forms.
+Traits starts an agent for [`traits check --review`](fixing.md#with-the-cli). It
+never edits files: fixing code and revising traits is the work of your own
+agent, through the [MCP server](mcp.md). `agent` is one of three forms.
 
 A preset name: `opencode`, `claude` or `codex`. Each runs its harness without
 the means to edit files.

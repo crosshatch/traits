@@ -69,12 +69,6 @@ such as a banned import or a missing `await`, write a lint rule. Traits are for
 what only a model can judge: intent, meaning, naming, whether an exception
 applies.
 
-## Gather what the file does not show
-
-The decision model judges what the file shows. When a trait depends on other
-files, such as how a module's exports are used, give it a
-[prelude](preludes.md).
-
 ## Write conventions about traits as metatraits
 
 Practices like these can be traits themselves, checked against every trait file.

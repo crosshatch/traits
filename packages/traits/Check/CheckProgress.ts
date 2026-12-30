@@ -18,7 +18,7 @@ export interface Check {
   readonly trait: WorkspacePath
 }
 
-/** One observer per check pass. A check can settle without a request (e.g. a failed prelude). */
+/** One observer per check pass. A check can settle without a request (e.g. after the provider rejects an earlier one). */
 export class CheckProgress extends Context.Reference<
   | {
       readonly planned: (total: number) => void
@@ -46,8 +46,8 @@ export const trackPack =
         const isSuspicion = isSuspicious(threshold)
         const pending = new Map<string, Check>()
         Array.forEach(pack.segments, (segment, id) => {
-          Array.forEach(pack.traits, (prepared, index) => {
-            pending.set(ConformanceDecision.key(id, index), { segment, trait: prepared.resolved.pin.path })
+          Array.forEach(pack.traits, (trait, index) => {
+            pending.set(ConformanceDecision.key(id, index), { segment, trait: trait.pin.path })
           })
         })
         const finish = Effect.fnUntraced(function* ({ outcomes }: A) {

@@ -7,7 +7,7 @@ import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
 
-import { type Assessment, AssessmentStore, IncompleteAssessmentReason } from "../Assessment/index.ts"
+import { type Assessment, AssessmentStore } from "../Assessment/index.ts"
 import { DecisionPolicy } from "../Decision/index.ts"
 import * as Input from "../Input/index.ts"
 import type { ProviderError } from "../Provider/index.ts"
@@ -28,7 +28,6 @@ import { FileRead, FileResult } from "./CheckResult/FileResult.ts"
 import * as SegmentResult from "./CheckResult/SegmentResult.ts"
 import * as TraitResult from "./CheckResult/TraitResult.ts"
 import * as CheckSelection from "./CheckSelection.ts"
-import * as PreparedTrait from "./PreparedTrait.ts"
 
 /** A trait whose assessment of a file is not complete, with what is saved of it. */
 interface PendingTrait {
@@ -181,36 +180,9 @@ export const check = Effect.gen(function* () {
     const run = Effect.gen(function* () {
       if (Array.isArrayNonEmpty(segments)) {
         pendingAssessments += work.length
-        const ready: Array<{ readonly item: PendingResults; readonly prepared: PreparedTrait.PreparedTrait }> = []
-        for (const item of work) {
-          const {
-            trait: { resolved, partial },
-            count
-          } = item
-          if (resolved.content.prelude !== undefined && (yield* Deferred.isDone(rejection))) {
-            progress?.skip(count)
-            traitResults[resolved.pin.path] = TraitResult.TraitResult.cases.Incomplete.make({
-              reason: IncompleteAssessmentReason.IncompleteAssessmentReason.cases.ModelUnavailable.make({}),
-              ...(partial && { partial })
-            })
-            continue
-          }
-          const prepared = yield* PreparedTrait.make(resolved, input).pipe(
-            Effect.tapError(() => Effect.sync(() => progress?.skip(count)))
-          )
-          if (Result.isFailure(prepared)) {
-            progress?.skip(count)
-            traitResults[resolved.pin.path] = TraitResult.TraitResult.cases.Incomplete.make({
-              reason: prepared.failure,
-              ...(partial && { partial })
-            })
-          } else {
-            ready.push({ item, prepared: prepared.success })
-          }
-        }
         for (const pack of packs) {
           const start = pack[0].index
-          const asking = Array.filter(ready, (entry) => entry.item.results[start] === undefined)
+          const asking = Array.filter(work, (item) => item.results[start] === undefined)
           if (!Array.isArrayNonEmpty(asking)) {
             continue
           }
@@ -220,13 +192,13 @@ export const check = Effect.gen(function* () {
           }
           yield* checkPack({
             segments: Array.map(pack, (entry) => entry.segment),
-            traits: Array.map(asking, (entry) => entry.prepared)
+            traits: Array.map(asking, (item) => item.trait.resolved)
           }).pipe(
             // Each request is saved as it returns, so a stopped pack asks again only for what is still missing.
             Stream.runForEach((assessed) =>
               AssessmentStore.record(
                 target,
-                Array.map(asking, ({ item }) => {
+                Array.map(asking, (item) => {
                   const { resolved } = item.trait
                   return {
                     resolved,
@@ -246,11 +218,9 @@ export const check = Effect.gen(function* () {
           )
         }
         for (const {
-          item: {
-            trait: { resolved },
-            results
-          }
-        } of ready) {
+          trait: { resolved },
+          results
+        } of work) {
           const outcome = TraitResult.fromSegmentResults(
             Array.map(results, (result) => result ?? SegmentResult.unavailable)
           )

@@ -8,8 +8,8 @@ export const FindingId = S.Int.check(S.isGreaterThan(0)).pipe(S.brand("traits/Re
 
 export const SuspicionMetadata = S.Struct({
   id: FindingId,
-  /** Only completed assessments without preludes support dismissal. */
-  dismissible: S.Boolean.annotateKey({ description: "Only completed assessments without preludes support dismissal." })
+  /** Only completed assessments support dismissal. */
+  dismissible: S.Boolean.annotateKey({ description: "Only completed assessments support dismissal." })
 })
 
 /** One place where a trait's assertion does not hold. */

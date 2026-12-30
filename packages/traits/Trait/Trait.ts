@@ -66,12 +66,6 @@ const Definition = V.Struct({
   purpose: Reason.annotateKey({
     description: "What the trait aims to achieve or protect, and why that matters."
   }).pipe(V.FieldExcept(["revision"])),
-  /** Instructions for an agent to gather context without editing files before the trait is checked. */
-  prelude: S.String.check(Checks.isNonBlankPattern)
-    .annotateKey({
-      description: "Instructions for an agent to gather context without editing files before the trait is checked."
-    })
-    .pipe(S.optionalKey, V.FieldOnly(["trait", "frontmatter"])),
   body: S.String.check(Checks.isNonBlankPattern, S.isMaxLength(1_000_000))
     .annotate({
       description: "Arbitrary context to include in the trait check, such as good/bad example diffs."
@@ -88,10 +82,10 @@ export const Trait = V.extract(Definition, "trait").annotate({
   description: "A complete trait definition combining its frontmatter and optional Markdown body."
 })
 
-/** The trait's name and purpose, with optional file filters, subject, assertion and prelude. */
+/** The trait's name and purpose, with optional file filters, subject and assertion. */
 export type TraitFrontmatter = typeof TraitFrontmatter.Type
 export const TraitFrontmatter = V.extract(Definition, "frontmatter").annotate({
-  description: "The trait's name and purpose, with optional file filters, subject, assertion, and prelude."
+  description: "The trait's name and purpose, with optional file filters, subject, and assertion."
 })
 
 /** The trait's requirements, purpose and supporting context for reviewing findings. */

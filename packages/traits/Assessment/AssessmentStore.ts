@@ -49,7 +49,7 @@ const readSegments = (rows: ReadonlyArray<T.segments["$inferSelect"]>, threshold
   return Array.isArrayNonEmpty(segments) ? segments : undefined
 }
 
-/** Finds what is saved for a file at its current version: a baseline pass, or what the model assessed, read under the threshold. Only a baseline pass is ever saved for a trait with a prelude. */
+/** Finds what is saved for a file at its current version: a baseline pass, or what the model assessed, read under the threshold. */
 export const lookup = Effect.fn("AssessmentStore.lookup")(function* ({
   target,
   threshold,
@@ -85,9 +85,6 @@ export const lookup = Effect.fn("AssessmentStore.lookup")(function* ({
     if (row.baselined) {
       return "baselined"
     }
-    if (resolvedFile.content.prelude !== undefined) {
-      return undefined
-    }
     const segments = readSegments(row.segments, threshold)
     return segments && { complete: row.complete, assessment: { segments } }
   }
@@ -104,12 +101,7 @@ export const record = Effect.fn("AssessmentStore.record")(function* (
   yield* Effect.gen(function* () {
     const { id } = yield* Database.saveModel(model)
     const saved = { path: file.path, model: id, fileDigest: file.digest }
-    const tracked = Array.filter(
-      updates,
-      (update) =>
-        update.resolved.content.prelude === undefined &&
-        (update.complete || Array.isReadonlyArrayNonEmpty(update.segments))
-    )
+    const tracked = Array.filter(updates, (update) => update.complete || Array.isReadonlyArrayNonEmpty(update.segments))
     if (!Array.isReadonlyArrayNonEmpty(tracked)) {
       return
     }

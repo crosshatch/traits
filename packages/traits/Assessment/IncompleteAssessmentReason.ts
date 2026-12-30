@@ -6,7 +6,6 @@ import * as Option from "effect/Option"
 import * as S from "effect/Schema"
 
 import * as Format from "../util/Format.ts"
-import * as PreludeFailureReason from "./PreludeFailureReason.ts"
 
 /** Operational causes identified locally, without requesting an explanation from the model. */
 export type IncompleteAssessmentReason = typeof IncompleteAssessmentReason.Type
@@ -14,7 +13,6 @@ export const IncompleteAssessmentReason = S.TaggedUnion({
   ModelUnavailable: {},
   ModelTimeout: {},
   InvalidModelResponse: {},
-  PreludeFailed: { reason: PreludeFailureReason.PreludeFailureReason },
   RateLimitError: { retryAfterSeconds: S.Natural.pipe(S.optionalKey) },
   NetworkError: {},
   InternalProviderError: {},
@@ -61,8 +59,6 @@ export const render = (reason: IncompleteAssessmentReason): string =>
         "The decision model's provider rejected the request. Check the input and configured model before retrying.",
       ModelTimeout: () => "The decision model timed out.",
       StructuredOutputError: () => "The decision model's output did not match the requested schema.",
-      InvalidOutputError: () => "The decision model returned unusable output.",
-      PreludeFailed: (preludeFailed) =>
-        `The agent could not complete the trait prelude. ${PreludeFailureReason.render(preludeFailed.reason)}`
+      InvalidOutputError: () => "The decision model returned unusable output."
     })
   )

@@ -154,7 +154,7 @@ submodule is not noticed until its traits have been reviewed once.
 
 A decision is reused only for the same file content, the same trait criteria
 (subject, assertion, purpose and body) and the same decision model. Incomplete
-checks and traits with preludes run again every time.
+checks run again every time.
 
 Each snapshot is a whole copy, and a run always restores the newest one whatever
 branch or pull request uploaded it. Older snapshots stay until GitHub's
@@ -299,6 +299,6 @@ positives are therefore reported again in CI. To settle them:
   GitHub's own runners have. A self-hosted runner without it starts every run
   from nothing.
 - **Agents.** The runner has no agent unless your workflow installs one, so
-  review and traits with preludes cannot run without it.
+  review cannot run without it.
 - **Serialization is opt-in.** The action cannot set `concurrency` for you. A
   workflow without the block lets overlapping runs drop each other's decisions.

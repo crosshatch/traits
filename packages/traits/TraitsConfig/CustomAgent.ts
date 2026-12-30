@@ -22,5 +22,5 @@ export const CustomAgent = S.Struct({
   timeout
 }).annotate({
   description:
-    "A non-interactive agent that accepts a task prompt and writes replies to standard output. Traits uses stdout for prelude findings and for dismissal extraction during suspicion review, and neither needs the agent to edit files."
+    "A non-interactive agent that accepts a task prompt and writes replies to standard output. Traits uses stdout for dismissal extraction during suspicion review, which does not need the agent to edit files."
 })

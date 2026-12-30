@@ -1,4 +1,3 @@
-import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
@@ -10,7 +9,6 @@ import { agent } from "./agent.ts"
 import { layerConfiguration } from "./configuration.ts"
 import { database } from "./database.ts"
 import { model } from "./model.ts"
-import { Needs } from "./Needs.ts"
 import { traits } from "./traits.ts"
 
 /** Retain the resources we validate for this invocation only. */
@@ -23,16 +21,7 @@ export const prepare = Effect.gen(function* () {
       { credentials: model.pipe(Effect.flatMap(Layer.build), Effect.result), files: traits },
       { concurrency: "unbounded" }
     )
-    const { issues, warnings } = yield* agent.pipe(
-      Effect.updateService(
-        Needs,
-        Array.prependAll(
-          Array.isReadonlyArrayNonEmpty(files.preludes)
-            ? [`Running preludes (${Array.join(files.preludes, ", ")})`]
-            : []
-        )
-      )
-    )
+    const { issues, warnings } = yield* agent
     return {
       services: Result.isSuccess(credentials)
         ? Layer.mergeAll(

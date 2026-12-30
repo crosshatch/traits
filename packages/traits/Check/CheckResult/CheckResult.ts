@@ -70,17 +70,13 @@ export const oversizedNotice = (checkResult: CheckResult) => {
     : undefined
 }
 
-/** Only completed assessments with stable evidence can be dismissed. */
+/** Only completed assessments can be dismissed. */
 export const dismissible = (checkResult: CheckResult) => {
   const versions = new Map(Array.map(checkResult.context.traits, (resolved) => [resolved.pin.path, resolved] as const))
   return (path: WorkspacePath, traitPath: WorkspacePath) => {
     const source = checkResult.files[path]
     const resolved = versions.get(traitPath)
-    if (
-      source?.read._tag !== "Read" ||
-      resolved === undefined ||
-      !isDismissible(source.traits[resolved.pin.path], resolved.content)
-    ) {
+    if (source?.read._tag !== "Read" || resolved === undefined || !isDismissible(source.traits[resolved.pin.path])) {
       return undefined
     }
     return { file: { path, digest: source.read.digest }, trait: resolved.pin }
