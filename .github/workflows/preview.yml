@@ -22,16 +22,19 @@ jobs:
     outputs:
       has-permissions: ${{ steps.checkPermissions.outputs.require-result }}
     steps:
+      # Only a pull request can come from someone without write access. The merge queue, which pushes to main, is a bot that
+      # this check turns away.
       - name: Check permissions
         id: checkPermissions
+        if: github.event_name == 'pull_request'
         uses: actions-cool/check-user-permission@c21884f3dda18dafc2f8b402fe807ccc9ec1aa5e # v2.4.0
         with:
           require: write
-          username: ${{ github.event.pull_request.user.login || github.actor }}
+          username: ${{ github.event.pull_request.user.login }}
 
   publish:
     needs: check
-    if: needs.check.outputs.has-permissions == 'true'
+    if: github.event_name != 'pull_request' || needs.check.outputs.has-permissions == 'true'
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 10
     steps:
