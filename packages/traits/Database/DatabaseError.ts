@@ -1,5 +1,6 @@
 import { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import * as Array from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as CliError from "effect/cli/CliError"
 import * as Match from "effect/Match"
 import * as PlatformError from "effect/PlatformError"
@@ -22,6 +23,7 @@ export const DatabaseErrorReason = S.TaggedUnion({
     actual: S.Array(S.String)
   },
   LiveSnapshot: {},
+  MissingModelRow: { cause: S.instanceOf(Cause.NoSuchElementError) },
   NotRegularFile: { path: S.String },
   FileSystem: { cause: S.Union([S.instanceOf(PlatformError.PlatformError), S.instanceOf(PlatformError.BadArgument)]) },
   Migration: { name: S.String, cause: S.Unknown },
@@ -56,6 +58,7 @@ export class DatabaseError extends S.TaggedError<DatabaseError, { readonly brand
         Migration: ({ name, cause }) =>
           `Migration ${name} failed: ${CauseUtil.rootMessage(cause)}\n\nThe database was left as it was. Follow "Check the local databases" in SETUP.md to apply the migration by hand.`,
         LiveSnapshot: () => "Choose a snapshot directory different from the live database directory.",
+        MissingModelRow: () => "The model upsert returned no row.",
         NotRegularFile: () => "Expected a regular traits.sqlite file."
       }),
       Match.orElse((reason) => CauseUtil.rootMessage(reason.cause))
