@@ -11,7 +11,6 @@ import * as Semaphore from "effect/Semaphore"
 import * as Database from "../Database/index.ts"
 import { GitRoot } from "../Git/index.ts"
 import { relations } from "../Tables/index.ts"
-import { migrate } from "./migrate.ts"
 
 const client = Effect.fn("LocalDatabase.client")(
   function* (directory: string) {
@@ -56,7 +55,7 @@ const database = Effect.gen(function* () {
   const client = yield* SqliteClient.SqliteClient
   const db = yield* SqliteDrizzle.makeWithDefaults({ relations })
   // Check under the write lock so concurrent CLI and MCP launches migrate a store only once.
-  yield* migrate.pipe(client.withTransaction, withoutForeignKeys, opening.withPermits(1))
+  yield* Database.migrate.pipe(client.withTransaction, withoutForeignKeys, opening.withPermits(1))
   return db
 }).pipe(Database.attempt, Layer.effect(Database.Database))
 
