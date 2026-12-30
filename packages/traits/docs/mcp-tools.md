@@ -107,9 +107,7 @@ are cached per file, except for traits with [preludes](preludes.md).
 
 A reply carries `next` only when the report holds suspicions, contradictions or
 incomplete checks, with one short step for each. The step for suspicions tells
-the agent to fix or dismiss them and check again. After the first check of a
-session it names the files whose suspicions are new, so the agent is not sent
-after ones reported before. Uncertain matches get no step.
+the agent to fix or dismiss them and check again. Uncertain matches get no step.
 
 `files` and `traits` narrow one check to some of the files and traits the
 project selects. Each takes one workspace-relative path or glob, or a list of

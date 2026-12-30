@@ -7,7 +7,7 @@ import * as MutableRef from "effect/MutableRef"
 import type { PinnedAssessment } from "../Assessment/index.ts"
 import type * as Check from "../Check/index.ts"
 import * as Report from "../Report/index.ts"
-import type { Reason, WorkspacePath } from "../schema/index.ts"
+import type { Reason } from "../schema/index.ts"
 import * as Snapshot from "./Snapshot.ts"
 
 export class Findings extends Context.Service<
@@ -20,8 +20,6 @@ export class Findings extends Context.Service<
     ) => Effect.Effect<Report.Report | undefined>
     /** The latest published check result and its report, with the dismissals made since. Undefined before the first one. */
     readonly snapshot: () => Snapshot.Snapshot | undefined
-    /** The paths of the latest report's suspicions that no earlier report of the session held for the same file and trait, one for each. */
-    readonly fresh: () => ReadonlyArray<WorkspacePath>
     /** Looks up a suspicion of the latest report by ID. Undefined when the ID is unknown, expired or already dismissed. */
     readonly resolve: (id: Report.FindingId) => PinnedAssessment<Report.Suspicion> | "NotDismissible" | undefined
     /** Marks these suspicions as dismissed in the snapshot and retires their IDs. */
@@ -35,27 +33,11 @@ export const layer = Layer.effect(
     const nextId = yield* Report.FindingIdGenerator.FindingIdGenerator
     const current = MutableRef.make(new Map<Report.FindingId, PinnedAssessment<Report.Suspicion> | "NotDismissible">())
     const snapshot = MutableRef.make<Snapshot.Snapshot | undefined>(undefined)
-    const reported = new Set<string>()
-    const fresh = MutableRef.make<ReadonlyArray<WorkspacePath>>([])
     const publish = Effect.fnUntraced(
       function* (checkResult: Check.CheckResult, narrowed?: Snapshot.Selection) {
         const report = yield* Report.make(checkResult)
         MutableRef.set(snapshot, Snapshot.fromCheckResult({ checkResult, report, narrowed }))
         MutableRef.set(current, Report.indexFindings({ report, checkResult, ineligible: "NotDismissible" }))
-        const suspicions = Array.map(Report.Finding.suspicions(report), ({ path, suspicion }) => ({
-          path,
-          key: `${path}\0${suspicion.trait}`
-        }))
-        MutableRef.set(
-          fresh,
-          Array.map(
-            Array.filter(suspicions, (entry) => !reported.has(entry.key)),
-            (entry) => entry.path
-          )
-        )
-        for (const entry of suspicions) {
-          reported.add(entry.key)
-        }
         return report
       },
       Effect.provideService(Report.FindingIdGenerator.FindingIdGenerator, nextId)
@@ -63,7 +45,6 @@ export const layer = Layer.effect(
     return {
       publish,
       snapshot: () => MutableRef.get(snapshot),
-      fresh: () => MutableRef.get(fresh),
       resolve: (id) => MutableRef.get(current).get(id),
       dismiss: (reasons) => {
         const latest = MutableRef.get(snapshot)
