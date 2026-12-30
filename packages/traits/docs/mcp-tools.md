@@ -37,8 +37,8 @@ first other tool calls. It takes a summary of the message as `insight`, up to
 4,000 characters, without secrets, personal details or raw transcripts, and asks
 the decision model whether it holds a lasting preference. Its `outcome` is
 `None` for routine messages, `Skipped` when screening went unanswered, or
-`Draft` with the existing traits it may repeat, contradict or refine, the
-directories that hold traits, and instructions for drafting the change.
+`Draft` with the existing traits it may repeat, contradict or refine and the
+directories that hold traits, and `next`, the steps for drafting the change.
 Screening asks the decision model, which [costs](cost.md) a little on every
 message. It never changes traits.
 
@@ -48,7 +48,7 @@ Submits every drafted change for approval in one call, one to four changes. A
 new trait has only `after`, with a `directory`; a change to existing traits
 lists the files it replaces in `before` and their complete replacements in
 `after`. Each change is compared with the traits it keeps. A change in tension
-with them isn't asked yet: the result lists the tensions with instructions to
+with them isn't asked yet: the result lists the tensions, `next` says how to
 draft alternatives, and the agent calls again with
 `{ "change": …, "alternatives": [ … ] }`, one to three alternatives. You decide
 on each change separately. It never saves traits.
@@ -123,15 +123,16 @@ finding's ID once, with concrete evidence of up to 2,000 characters, and only
 for findings marked dismissible. A dismissal passes the finding's location, or
 the whole file, until the file or the trait's criteria change. It returns the
 accepted IDs and the rejected ones with a reason: `Stale`, `Duplicate`,
-`NotDismissible` or `Unreadable`. `next` says what to do about stale IDs. See
-[settling findings](fixing.md#through-mcp).
+`NotDismissible` or `Unreadable`. A reply carries `next` when an ID is stale.
+See [settling findings](fixing.md#through-mcp).
 
 ## inspect
 
 Reads the last successful check in the session: passes, suspicions, accepted
 dismissals, incomplete checks, filter exclusions and baseline passes. It reads
-no files and calls no model. Filter by input path, trait file path or an
-overlapping location, with one-based lines and an exclusive end.
+no files and calls no model. `path`, `trait` and `location` narrow it to one
+input file, one trait file or an overlapping range, with one-based lines and an
+exclusive end.
 
 ## enable and disable
 

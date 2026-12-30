@@ -18,7 +18,14 @@ import { save } from "./save.ts"
 /** Findings to dismiss as false positives, each with its reason. */
 export type SubmitInput = typeof SubmitInput.Type
 export const SubmitInput = S.Struct({
-  dismissals: S.NonEmptyArray(S.Struct({ id: Report.FindingId, reason: Reason }))
+  dismissals: S.NonEmptyArray(
+    S.Struct({
+      id: Report.FindingId.annotateKey({ description: "The metadata.id of a suspicion in the latest check report." }),
+      reason: Reason.annotateKey({
+        description: "Concrete evidence that nothing in the finding's location violates the trait."
+      })
+    }).annotate({ identifier: "FindingDismissal" })
+  ).annotateKey({ description: "The findings to dismiss, each ID given once." })
 })
 
 /** Why a submitted dismissal was not accepted. */

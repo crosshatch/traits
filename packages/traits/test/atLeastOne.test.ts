@@ -12,7 +12,7 @@ describe(atLeastOne, () => {
       | { readonly first?: string; readonly second: number }
 
     expectTypeOf<typeof schema.Type>().toEqualTypeOf<Expected>()
-    expectTypeOf<typeof schema.Encoded>().toEqualTypeOf<Expected>()
+    expectTypeOf<typeof schema.Encoded>().toEqualTypeOf<{ readonly first?: string; readonly second?: number }>()
     expectTypeOf<{ readonly first: string }>().toExtend<typeof schema.Type>()
     expectTypeOf<{ readonly second: number }>().toExtend<typeof schema.Type>()
     expectTypeOf<{ readonly first: string; readonly second: number }>().toExtend<typeof schema.Type>()
@@ -25,7 +25,7 @@ describe(atLeastOne, () => {
     assert.isFalse(valid({}))
   })
 
-  it("gives one member per field for three fields", () => {
+  it("types one member per field for three fields", () => {
     const schema = atLeastOne({ first: S.String, second: S.Finite, third: S.Boolean })
 
     expectTypeOf<typeof schema.Type>().toEqualTypeOf<
@@ -56,14 +56,33 @@ describe(atLeastOne, () => {
     assert.isFalse(valid({ id: "a" }))
   })
 
+  it("lists each field once in its JSON Schema", () => {
+    assert.deepEqual<unknown>(
+      S.toJsonSchemaDocument(atLeastOne({ first: S.String, second: S.Finite }, { id: S.String })).definitions,
+      {
+        AtLeastOne: {
+          type: "object",
+          properties: { id: { type: "string" }, first: { type: "string" }, second: { type: "number" } },
+          required: ["id"],
+          additionalProperties: true,
+          allOf: [
+            {
+              anyOf: [{ required: ["first"] }, { required: ["second"] }],
+              title: "At least one field",
+              description: "At least one of first, second is present."
+            }
+          ]
+        }
+      }
+    )
+  })
+
   it("keeps the encoded side of transforming fields", () => {
     const schema = atLeastOne({ count: S.FiniteFromString, label: S.String })
 
     expectTypeOf<typeof schema.Type>().toEqualTypeOf<
       { readonly count: number; readonly label?: string } | { readonly count?: number; readonly label: string }
     >()
-    expectTypeOf<typeof schema.Encoded>().toEqualTypeOf<
-      { readonly count: string; readonly label?: string } | { readonly count?: string; readonly label: string }
-    >()
+    expectTypeOf<typeof schema.Encoded>().toEqualTypeOf<{ readonly count?: string; readonly label?: string }>()
   })
 })

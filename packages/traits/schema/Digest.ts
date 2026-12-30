@@ -15,6 +15,7 @@ export const Digest = S.String.check(
 )
   .pipe(S.brand("traits/schema/Digest"))
   .annotate({
+    identifier: "Digest",
     description: "The SHA-256 digest of a value's canonical JSON, as 64 lowercase hexadecimal characters."
   })
 

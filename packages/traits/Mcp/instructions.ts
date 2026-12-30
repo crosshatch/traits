@@ -8,23 +8,19 @@ import * as Preflight from "../Preflight/index.ts"
 import * as UpdateNotice from "../UpdateNotice.ts"
 import * as Format from "../util/Format.ts"
 
-const firstLine = "Call reflect first for every user message or review comment when available."
-
-const details =
-  "Screen each message once, before answering. When the message needs other tools, call reflect together with the first of them instead of waiting for its result. Include questions, corrections, requests for explanations and routine requests. Handle messages separately as they arrive, even mid-turn. Do not wait for implementation approval or combine messages. Skip only replies that accept or decline a pending trait proposal and messages that just say to proceed, retry or stop. Approval of a practice you suggested is feedback, however short: reflect on the practice. For mixed replies, reflect only on new feedback. Do not mention the call to the user unless it returns a draft, a warning or an error."
-
-export const reflectionInstructions = `${firstLine}\n${details}`
+/** The rule for when to call reflect, which leads the server instructions and reflect's own description. */
+export const reflectRule = "Call reflect first for every user message or review comment when available."
 
 // oxlint-disable-next-line custom/no-single-use-module-bindings -- custom/strip-margin-multiline-text requires a variable.
 const usage = String.stripMargin(`
-| ${details}
-| Use only the Traits tools currently listed.
+|Screen each message once, before answering. When the message needs other tools, call reflect together with the first of them instead of waiting for its result. Include questions, corrections, requests for explanations and routine requests. Handle messages separately as they arrive, even mid-turn. Do not wait for implementation approval or combine messages. Skip only replies that accept or decline a pending trait proposal and messages that just say to proceed, retry or stop. Approval of a practice you suggested is feedback, however short: reflect on the practice. For mixed replies, reflect only on new feedback. Do not mention the call to the user unless it returns a draft, a warning or an error.
+|Use only the Traits tools currently listed, and do not retry one that disappears. When a result has next, follow it.
 |
-| Describe the practice, alternative, rationale and limits supported by the feedback, with the reviewed code as an example. When reflect returns instructions, draft the change they describe from the conversation and submit it with proposeTraits. When several messages leave changes pending, propose them together in one call before your final answer. Never treat a recommendation as approval.
+|Describe the practice, alternative, rationale and limits supported by the feedback, with the reviewed code as an example. When reflect asks for a draft, draft the change from the conversation and submit it with proposeTraits. When several messages leave changes pending, propose them together in one call before your final answer. Never treat a recommendation as approval.
 |
-| When available, call check after project changes and before reporting completion. Follow check’s guidance to settle new suspicions, including metatrait findings, and recheck until no actionable findings remain. Never weaken a trait to silence a finding. If blocked, report the unsettled findings and the specific blocker. When the user authorizes a trait change, call evolve with the reason, then check if available. If a tool disappears, do not retry it. When the user asks to turn Traits off, call disable. When enable is the only tool listed, Traits is off until the user asks for trait checking: then call enable.
+|When available, call check after project changes and before reporting completion. Settle new suspicions, including metatrait findings, and recheck until no actionable findings remain. Never weaken a trait to silence a finding. If blocked, report the unsettled findings and the specific blocker. When the user authorizes a trait change, call evolve with the reason, then check if available. When the user asks to turn Traits off, call disable. When enable is the only tool listed, Traits is off until the user asks for trait checking: then call enable.
 |
-| When the user asks to acquire, adopt or review traits from a submodule, a package or another directory, or traits from outside the project await review, call acquire and follow the steps it returns.
+|When the user asks to acquire, adopt or review traits from a submodule, a package or another directory, or traits from outside the project await review, call acquire.
 `)
 
 export const instructions = Effect.gen(function* () {
@@ -43,7 +39,7 @@ export const instructions = Effect.gen(function* () {
   )
   return Array.join(
     [
-      firstLine,
+      reflectRule,
       ...Array.getSomes([
         update,
         Array.isReadonlyArrayNonEmpty(issues)
@@ -54,7 +50,7 @@ export const instructions = Effect.gen(function* () {
         unreviewed
       ]),
       ...Array.map(warnings, (warning) => `Warning: ${Preflight.describe(warning)}`),
-      usage
+      String.trim(usage)
     ],
     "\n\n"
   )

@@ -10,7 +10,6 @@ import * as Path from "effect/Path"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Record from "effect/Record"
 import * as S from "effect/Schema"
-import * as String from "effect/String"
 
 import * as Acquisition from "../Acquisition/index.ts"
 import {
@@ -93,19 +92,8 @@ export const dependencies = [
 ]
 
 export const Check = Tool.make("check", {
-  description: String.stripMargin(`
-  | Call this tool whenever a project file or directory changes, or a command runs that may have changed one, including your own fixes.
-  | Checks files against traits, the project's conventions. Results are cached per file except for traits with preludes, which gather fresh evidence on each check. Set verbose to true for all assessed segments and trait guidance. Use inspect to query the latest successful check without rerunning it.
-  | Returns { warning, next, report }, with report omitted by default when there are no suspicions, incomplete checks, contradictions or uncertain matches. next gives the steps that suspicions, contradictions and incomplete checks call for. The report lists each file's suspicions and incomplete checks, plus guidance for each trait they violate. A suspicion says that something within its location may violate the trait, or something in the file when it has no location. One in a trait file is a metatrait finding. In verbose mode each entry in report.findings includes scores and a verdict whose _tag identifies the outcome. Dismissed findings already pass.
-  | Give files or traits to narrow one check to some of the files and some of the traits the project selects: workspace-relative paths or globs, where a directory stands for everything under it. Use them to iterate on one trait or one area. A narrowed check says nothing about the rest: finish with a check that gives neither. A traits pattern that matches no trait file fails.
-  | A file over 128 KiB is not checked unless oversized in traits.json covers it, even when files names it. warning lists each one skipped.
-  | report.incompleteComparisons counts unanswered trait pairs, which are incomplete checks too, even if files is empty.
-  | report.contradictions lists pairs of traits that contradict each other. Those traits are not checked until the contradiction is resolved, and guidance includes both traits of each pair.
-  | Trait references and keys in guidance and uncertain are workspace-relative trait file paths. report.uncertain groups uncertain scores by trait. Each group lists every uncertain segment in the order checked in its segments array, with reason "applicability" when the subject is in doubt or "conformance" when the assertion is. An uncertain match is not a suspicion and is no basis for a fix or a dismissal.
-  | Conformance is the probability that the assertion holds given that the subject applies. Suspicions fall below the lower cutoff. Incomplete checks are informational, and the next call retries them.
-  | Finding IDs expire when dismiss accepts them or the next check succeeds.
-  | A failure is not a clean check. Its message says how to fix the setup, or what only the user can fix, such as credentials or credits with the model's provider.
-  `),
+  description:
+    "Checks files against traits, the project's conventions. Call it whenever a project file or directory changes, or a command runs that may have changed one, including your own fixes. Returns { warning, next, report }, with report omitted when nothing needs attention. A suspicion says that something within its location may violate the trait, or something in the file when it has no location. One in a trait file is a metatrait finding. An uncertain match is not a suspicion and is no basis for a fix or a dismissal. Incomplete checks are informational, and the next call retries them. files and traits narrow one check, to iterate on one area or one trait. A narrowed check says nothing about the rest: finish with a check that gives neither. A failure is not a clean check. Its message says how to fix the setup, or what only the user can fix.",
   parameters: S.Struct({
     verbose: S.Boolean.annotateKey({
       description:
@@ -135,6 +123,7 @@ export const Check = Tool.make("check", {
   dependencies: [...dependencies, McpSchema.McpServerClient]
 })
   .annotate(Tool.Title, "Check Traits")
+  .annotate(Tool.Strict, true)
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, false)
 

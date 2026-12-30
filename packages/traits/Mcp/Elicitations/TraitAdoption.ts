@@ -20,7 +20,7 @@ const save =
 type ChangeInTension = typeof ChangeInTension.Type
 const ChangeInTension = S.Struct({ change: Evolution.EvolveInput, tensions: S.Array(Tension.Tension) })
 
-/** How far proposed trait changes got: approved, awaiting reconciliation or review, dismissed, or failed. */
+/** How far proposed trait changes got: approved, awaiting reconciliation or review, declined, or failed. */
 export type TraitAdoptionStatus = typeof TraitAdoptionStatus.Type
 export const TraitAdoptionStatus = S.TaggedUnion({
   Approved: { adoptions: S.Array(EvolveParameters) },
@@ -28,13 +28,16 @@ export const TraitAdoptionStatus = S.TaggedUnion({
   Review: {
     proposals: S.Array(S.Struct({ prompt: Elicitation.Prompt, adoptions: S.Record(S.String, EvolveParameters) }))
   },
-  Dismissed: {},
+  Declined: {},
   Failed: {}
 })
 
-/** The status of proposed trait changes with instructions for what to do next. */
+/** The status of proposed trait changes with the steps it calls for. */
 export type TraitAdoptionOutcome = typeof TraitAdoptionOutcome.Type
-export const TraitAdoptionOutcome = S.Struct({ status: TraitAdoptionStatus, instructions: S.String })
+export const TraitAdoptionOutcome = S.Struct({
+  status: TraitAdoptionStatus,
+  next: S.NonEmptyArray(S.String).annotateKey({ description: "The steps the status calls for." })
+})
 
 /** A placed change with the tensions it would leave. */
 export interface AssessedChange {
@@ -154,16 +157,13 @@ const reconcile = (changes: ReadonlyArray<ChangeInTension>) => {
   )
   return TraitAdoptionOutcome.make({
     status: TraitAdoptionStatus.cases.Reconcile.make({ changes }),
-    instructions: Array.join(
-      [
-        "These changes are in tension with existing traits. Do not ask the user yet.",
-        "For each change, read the traits it is in tension with and draft one to three alternative changes from the conversation that settle the tension in different ways. Each alternative is a complete change: list every trait file it replaces in before and give their complete replacements in after.",
-        ...Array.flatMap(Record.toEntries(settling), ([relation, text]) => (relations.has(relation) ? [text] : [])),
-        "Keep every requirement, exception and example the conversation does not overturn.",
-        "Then call proposeTraits again with every change, giving each of these changes as { change, alternatives } with change exactly as listed here. The user will choose an alternative, keep both traits as first proposed, or skip."
-      ],
-      " "
-    )
+    next: [
+      "These changes are in tension with existing traits. Do not ask the user yet.",
+      "For each change, read the traits it is in tension with and draft one to three alternative changes from the conversation that settle the tension in different ways. Each alternative is a complete change: list every trait file it replaces in before and give their complete replacements in after.",
+      ...Array.flatMap(Record.toEntries(settling), ([relation, text]) => (relations.has(relation) ? [text] : [])),
+      "Keep every requirement, exception and example the conversation does not overturn.",
+      "Then call proposeTraits again with every change, giving each of these changes as { change, alternatives } with change exactly as listed here. The user will choose an alternative, keep both traits as first proposed, or skip."
+    ]
   })
 }
 
@@ -271,7 +271,7 @@ export const propose = Effect.fn("TraitAdoption.propose")(function* (proposals: 
   if (result === undefined) {
     return TraitAdoptionOutcome.make({
       status: TraitAdoptionStatus.cases.Failed.make({}),
-      instructions: "Report that the approval form failed. Do not call evolve."
+      next: ["Report that the approval form failed. Do not call evolve."]
     })
   }
   if (result.action === "agent") {
@@ -291,7 +291,7 @@ export const propose = Effect.fn("TraitAdoption.propose")(function* (proposals: 
           adoptions: Record.fromIterableWith(choices, (choice) => [choice.label, choice.adoption])
         }))
       }),
-      instructions: result.instructions
+      next: [result.instructions]
     })
   }
   const adoptions =
@@ -304,12 +304,12 @@ export const propose = Effect.fn("TraitAdoption.propose")(function* (proposals: 
       : []
   if (!Array.isArrayNonEmpty(adoptions)) {
     return TraitAdoptionOutcome.make({
-      status: TraitAdoptionStatus.cases.Dismissed.make({}),
-      instructions: "Stop. Do not ask again or call evolve."
+      status: TraitAdoptionStatus.cases.Declined.make({}),
+      next: ["Stop. Do not ask again or call evolve."]
     })
   }
   return TraitAdoptionOutcome.make({
     status: TraitAdoptionStatus.cases.Approved.make({ adoptions }),
-    instructions: `The user approved only these changes. ${save} Do not ask again about any other proposed change.`
+    next: [`The user approved only these changes. ${save} Do not ask again about any other proposed change.`]
   })
 })
