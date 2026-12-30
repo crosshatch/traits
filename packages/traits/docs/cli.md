@@ -110,9 +110,8 @@ digest of that definition. They compare and check nothing first.
 
 `verify` is for a pre-commit hook. It exits with `3` when the rulings staged in
 `traits-lock.json` changed for a submodule whose current state a fresh clone
-would not get: uncommitted changes, a commit that is not staged, or one that is
-not on the default branch of the submodule's remote. It calls neither the model
-nor the network. See
+would not get: uncommitted changes, a commit that is not staged, or one that was
+not pushed. It calls neither the model nor the network. See
 [committing rulings on a submodule's traits](sharing.md#committing-rulings-on-a-submodules-traits).
 
 ## traits list
