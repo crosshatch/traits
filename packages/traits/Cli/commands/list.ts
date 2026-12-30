@@ -6,8 +6,8 @@ import * as Effect from "effect/Effect"
 import * as Input from "../../Input/index.ts"
 import * as Preflight from "../../Preflight/index.ts"
 import * as Trait from "../../Trait/index.ts"
+import * as FileTree from "../../util/FileTree.ts"
 import * as Display from "../Display.ts"
-import * as FileTree from "../FileTree.ts"
 
 export const list = Command.make("list", {
   kind: Argument.ChoiceWithValue("kind", [

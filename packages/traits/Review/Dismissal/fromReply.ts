@@ -12,7 +12,7 @@ import { Reason } from "../../schema/index.ts"
 import { TelemetryConstants } from "../../Telemetry/index.ts"
 import { DismissalExtractionError, ExtractionErrorReason } from "./DismissalExtractionError.ts"
 import type { DismissalProposal } from "./DismissalProposal.ts"
-import { makeEvidenceDecision } from "./makeEvidenceDecision.ts"
+import * as EvidenceDecision from "./EvidenceDecision.ts"
 
 export const fromReply = Effect.fn("Review.dismissalsFromReply")(
   function* (findings: ReadonlyMap<FindingId, PinnedAssessment<Suspicion>>, reply: string) {
@@ -33,7 +33,7 @@ export const fromReply = Effect.fn("Review.dismissalsFromReply")(
       value: lines,
       decisions: Record.fromIterableWith(findings, ([id, finding]) => [
         `finding${id}`,
-        makeEvidenceDecision(finding, candidates)
+        EvidenceDecision.make(finding, candidates)
       ])
     }
     yield* Batches.assertFits(batch).pipe(

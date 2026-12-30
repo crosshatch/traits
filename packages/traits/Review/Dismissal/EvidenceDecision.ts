@@ -5,10 +5,7 @@ import type { PinnedAssessment } from "../../Assessment/index.ts"
 import type { Suspicion } from "../../Report/index.ts"
 
 /** Select evidence from the reply. The model cannot invent an explanation or change the source location. */
-export const makeEvidenceDecision = (
-  assessment: PinnedAssessment<Suspicion>,
-  lines: Readonly<Record<string, string>>
-) =>
+export const make = (assessment: PinnedAssessment<Suspicion>, lines: Readonly<Record<string, string>>) =>
   Decision.classify({
     instructions: {
       finding: { path: assessment.file.path, suspicion: assessment.value },

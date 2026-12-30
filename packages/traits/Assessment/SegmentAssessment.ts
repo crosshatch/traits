@@ -77,12 +77,8 @@ export const verdict = (threshold: Threshold.Threshold, { scores, dismissed }: S
   return Verdict.cases.Conforming.make({})
 }
 
-export const isSuspicious =
-  (threshold: Threshold.Threshold) =>
-  (
-    assessment: SegmentAssessment
-  ): assessment is SegmentAssessment & { readonly scores: SegmentScores & { readonly conformance: Probability } } =>
-    verdict(threshold, assessment)._tag === "Suspicion"
+export const isSuspicious = (threshold: Threshold.Threshold) => (assessment: SegmentAssessment) =>
+  verdict(threshold, assessment)._tag === "Suspicion"
 
 export const isDismissalValid = (threshold: Threshold.Threshold, segment: SegmentAssessment) =>
   segment.dismissed === undefined || verdict(threshold, segment)._tag === "Dismissed"

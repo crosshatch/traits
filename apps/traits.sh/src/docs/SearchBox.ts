@@ -29,7 +29,7 @@ const SearchMessage = UiSchema.TaggedEnum({
   RequestedOpen: {},
   RequestedClose: { reason: DialogDismissReason },
   ChangedQuery: { query: S.String },
-  PressedKey: { key: S.String, from: S.Finite },
+  PressedKey: { key: S.String, from: S.Int.check(S.isGreaterThanOrEqualTo(-1)) },
   FollowedResult: {}
 })
 
@@ -167,8 +167,8 @@ const SearchBoxNoDeps = Html.component({
                   .attr("href", SiteRoute.Doc.href({ params: { slug: doc.slug } }))
                   .on("click", SearchMessage.FollowedResult())
                   .children(
-                    h.span.class("block text-compact leading-[1.4] text-ink").children(doc.title),
-                    h.span.class("mt-1 block text-ui leading-[1.55] text-muted").children(doc.description)
+                    h.span.class("block text-compact leading-[1.4] text-ink").children(doc.frontmatter.title),
+                    h.span.class("mt-1 block text-ui leading-[1.55] text-muted").children(doc.frontmatter.description)
                   )
               )
             )

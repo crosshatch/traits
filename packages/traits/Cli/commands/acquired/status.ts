@@ -4,9 +4,9 @@ import * as Effect from "effect/Effect"
 
 import * as Acquisition from "../../../Acquisition/index.ts"
 import * as Preflight from "../../../Preflight/index.ts"
+import * as FileTree from "../../../util/FileTree.ts"
 import * as Format from "../../../util/Format.ts"
 import * as Display from "../../Display.ts"
-import * as FileTree from "../../FileTree.ts"
 import * as WorkspaceRelative from "../../WorkspaceRelative.ts"
 import { directory } from "./directory.ts"
 

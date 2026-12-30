@@ -58,8 +58,10 @@ export const DocsIndex = Html.component({
                         .class(
                           "block text-lead font-medium tracking-[-0.025em] text-ink transition-colors group-hover:text-accent"
                         )
-                        .children(doc.title),
-                      h.span.class("mt-1 block text-note leading-[1.55] text-muted").children(doc.description)
+                        .children(doc.frontmatter.title),
+                      h.span
+                        .class("mt-1 block text-note leading-[1.55] text-muted")
+                        .children(doc.frontmatter.description)
                     )
                 )
               )

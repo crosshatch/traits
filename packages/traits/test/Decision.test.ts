@@ -171,19 +171,24 @@ describe("decision spend", () => {
         { inputTokens: -1, outputTokens: 2 },
         { inputTokens: 1, outputTokens: 0.5 }
       ]) {
-        const model = yield* DecisionModel.make({
-          decide: () =>
-            Effect.succeed({
-              answers: {},
-              metadata: { cost: 0.25 },
-              usage
-            })
-        })
         yield* Batches.stream({
           input: S.Struct({}),
           value: {},
           decisions: { a: Decision.classify({ instructions: "a", criteria }) }
-        }).pipe(Batches.collect, Effect.provideService(DecisionModel.DecisionModel, model))
+        }).pipe(
+          Batches.collect,
+          Effect.provideServiceEffect(
+            DecisionModel.DecisionModel,
+            DecisionModel.make({
+              decide: () =>
+                Effect.succeed({
+                  answers: {},
+                  metadata: { cost: 0.25 },
+                  usage
+                })
+            })
+          )
+        )
       }
       const spend = yield* tallied
       assert.strictEqual(spend.requests, 2)
@@ -225,18 +230,24 @@ describe("decision batching", () => {
         reason: AiError.InvalidRequestError.make({ http: { response: { status: 404, headers: {} } } })
       })
       let calls = 0
-      const model = yield* DecisionModel.make({
-        decide: () => {
-          calls++
-          return cause
-        }
-      })
       const question = Decision.classify({ instructions: "a", criteria })
       const failure = yield* Batches.stream({
         input: S.Struct({}),
         value: {},
         decisions: { a: question, b: question }
-      }).pipe(Batches.collect, Effect.provideService(DecisionModel.DecisionModel, model), Effect.flip)
+      }).pipe(
+        Batches.collect,
+        Effect.provideServiceEffect(
+          DecisionModel.DecisionModel,
+          DecisionModel.make({
+            decide: () => {
+              calls++
+              return cause
+            }
+          })
+        ),
+        Effect.flip
+      )
       assert.deepInclude(failure, {
         _tag: "ProviderError",
         problem: "Model",
@@ -332,22 +343,6 @@ describe("decision batching", () => {
   it.effect("streams a faster batch before an earlier request completes", () =>
     Effect.gen(function* () {
       const release = yield* Deferred.make<void>()
-      const model = yield* DecisionModel.make({
-        decide: Effect.fnUntraced(function* ({ decisions }) {
-          if (decisions.slow !== undefined) {
-            yield* Deferred.await(release)
-          }
-          return {
-            answers: Record.map(decisions, () => ({
-              _tag: "Classify" as const,
-              label: "conforming",
-              probabilities: { conforming: 1, violating: 0, "not-applicable": 0 }
-            })),
-            metadata: { cost: 1 },
-            usage: { inputTokens: 1, outputTokens: 1 }
-          }
-        })
-      })
       const question = Decision.classify({ instructions: "test", criteria })
       const batches = yield* Batches.stream({
         input: S.Struct({}),
@@ -357,7 +352,25 @@ describe("decision batching", () => {
         Stream.map(flow(Result.getOrThrow, Record.keys)),
         Stream.tap(() => Deferred.succeed(release, undefined)),
         Stream.runCollect,
-        Effect.provideService(DecisionModel.DecisionModel, model),
+        Effect.provideServiceEffect(
+          DecisionModel.DecisionModel,
+          DecisionModel.make({
+            decide: Effect.fnUntraced(function* ({ decisions }) {
+              if (decisions.slow !== undefined) {
+                yield* Deferred.await(release)
+              }
+              return {
+                answers: Record.map(decisions, () => ({
+                  _tag: "Classify" as const,
+                  label: "conforming",
+                  probabilities: { conforming: 1, violating: 0, "not-applicable": 0 }
+                })),
+                metadata: { cost: 1 },
+                usage: { inputTokens: 1, outputTokens: 1 }
+              }
+            })
+          })
+        ),
         Effect.provideService(DecisionPolicy, { ...policy, maxQuestions: 1 })
       )
       assert.deepEqual(batches, [["fast"], ["slow"]])

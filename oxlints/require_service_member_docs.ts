@@ -24,10 +24,7 @@ const declaredType = (program: ESTree.Program, name: string): ESTree.Node | null
   return null
 }
 
-const signatures = (program: ESTree.Program, serviceType: ESTree.Node | null): readonly Member[] => {
-  if (serviceType === null) {
-    return []
-  }
+const signatures = (program: ESTree.Program, serviceType: ESTree.Node): readonly Member[] => {
   if (serviceType.type === "TSTypeLiteral") {
     return Array.filter(serviceType.members, isMember)
   }
@@ -45,7 +42,8 @@ const signatures = (program: ESTree.Program, serviceType: ESTree.Node | null): r
     serviceType.typeName.type === "Identifier" &&
     serviceType.typeArguments === null
   ) {
-    return signatures(program, declaredType(program, serviceType.typeName.name))
+    const declared = declaredType(program, serviceType.typeName.name)
+    return declared === null ? [] : signatures(program, declared)
   }
   return []
 }
@@ -79,7 +77,10 @@ export const requireServiceMemberDocs = defineRule({
         if (member !== "Service" && member !== "Tag") {
           return
         }
-        const serviceType = node.typeArguments?.params[1] ?? null
+        const serviceType = node.typeArguments?.params[1]
+        if (serviceType === undefined) {
+          return
+        }
         for (const signature of signatures(context.sourceCode.ast, serviceType)) {
           if (reported.has(signature) || isDocumented(signature)) {
             continue

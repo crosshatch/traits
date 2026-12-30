@@ -32,8 +32,8 @@ const digest = Effect.fnUntraced(function* (text: string) {
  */
 export const embed = Effect.fn("Embeddings.embed")(function* (texts: ReadonlyArray<string>) {
   const { models } = yield* CurrentTraitsConfig
-  const configured = models.embedding
-  if (configured === undefined) {
+  const { embedding } = models
+  if (embedding === undefined) {
     return yield* EmbeddingUnconfiguredError.make({})
   }
   if (Array.isReadonlyArrayEmpty(texts)) {
@@ -42,7 +42,7 @@ export const embed = Effect.fn("Embeddings.embed")(function* (texts: ReadonlyArr
   const db = yield* Database.Database
   const digests = yield* Effect.forEach(texts, digest, { concurrency: "unbounded" })
   const textOf = new Map(Array.zip(digests, texts))
-  const saved = yield* Database.findModel(configured)
+  const saved = yield* Database.findModel(embedding)
   const now = yield* Clock.currentTimeMillis
   const vectors = new Map<string, Vector.Vector>()
   const stale: Array<number> = []
@@ -70,19 +70,19 @@ export const embed = Effect.fn("Embeddings.embed")(function* (texts: ReadonlyArr
   }
   const missing = Array.filter([...textOf.keys()], (key) => !vectors.has(key))
   if (Array.isArrayNonEmpty(missing)) {
-    const { id } = saved ?? (yield* Database.saveModel(configured))
+    const { id } = saved ?? (yield* Database.saveModel(embedding))
     const embedder = yield* EmbeddingModel.EmbeddingModel
     for (const chunk of Array.chunksOf(missing, requestSize)) {
       const { embeddings } = yield* embedder.embedMany(Array.map(chunk, (key) => textOf.get(key)!)).pipe(
         retryRateLimited,
         Effect.catchTags({
-          AiError: (error) => ProviderError.fromAiError(error, { role: "embedding", model: configured }) ?? error
+          AiError: (error) => ProviderError.fromAiError(error, { role: "embedding", model: embedding }) ?? error
         })
       )
-      const rows = Array.zipWith(chunk, embeddings, (key, embedding) => ({
+      const rows = Array.zipWith(chunk, embeddings, (key, embedded) => ({
         model: id,
         digest: key,
-        vector: pipe(embedding.vector, Vector.fromNumbers, Vector.normalize),
+        vector: pipe(embedded.vector, Vector.fromNumbers, Vector.normalize),
         used: now
       }))
       yield* db.insert(T.embeddings).values(rows).onConflictDoNothing()

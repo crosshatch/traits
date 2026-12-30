@@ -4,12 +4,6 @@ import { defineRule, type ESTree } from "vite-plus/lint/plugins"
 
 const INDEX_FILE = /(?:^|[/\\])index\.[cm]?[jt]sx?$/u
 
-const reexportSource = (statement: ESTree.Node) =>
-  statement.type === "ExportAllDeclaration" ||
-  (statement.type === "ExportNamedDeclaration" && statement.source !== null && statement.declaration === null)
-    ? statement.source
-    : undefined
-
 export const noDefinitionsInIndex = defineRule({
   meta: {
     type: "problem",
@@ -27,7 +21,13 @@ export const noDefinitionsInIndex = defineRule({
       ? {
           Program: (program: ESTree.Program) => {
             for (const statement of program.body) {
-              const source = reexportSource(statement)
+              const source =
+                statement.type === "ExportAllDeclaration" ||
+                (statement.type === "ExportNamedDeclaration" &&
+                  statement.source !== null &&
+                  statement.declaration === null)
+                  ? statement.source
+                  : undefined
               if (source === undefined || source === null) {
                 context.report({ node: statement, messageId: "reexport" })
               } else if (!pipe(source.value, String.startsWith("./"))) {

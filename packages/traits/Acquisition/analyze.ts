@@ -11,17 +11,6 @@ import { withEnabled } from "../TraitsLock/index.ts"
 import type { Candidate } from "./Candidate.ts"
 import type { CandidateAnalysis, CandidatePreview } from "./CandidateAnalysis.ts"
 
-/** Narrows the checks an effect runs to the candidate's trait alone. */
-const selecting = (candidate: Candidate) =>
-  Effect.provideServiceEffect(
-    Check.CheckSelection,
-    pipe(
-      candidate.path,
-      S.decodeEffect(GlobPatterns.GlobPattern),
-      Effect.map((pattern) => ({ traits: [pattern] }))
-    )
-  )
-
 /** The tensions between a candidate and the traits already checked against: those it duplicates, contradicts or overlaps. */
 export const detectTensions = Effect.fn("Acquisition.detectTensions")(function* (candidate: Candidate) {
   const active = yield* Trait.traits
@@ -36,7 +25,18 @@ export const detectTensions = Effect.fn("Acquisition.detectTensions")(function* 
  * Checks against the candidate as if it were enabled, without recording that it is. The assessments are saved, so the
  * check that follows a ruling that enables it asks the model nothing more.
  */
-export const check = (candidate: Candidate) => Check.check.pipe(selecting(candidate), withEnabled(candidate))
+export const check = (candidate: Candidate) =>
+  Check.check.pipe(
+    Effect.provideServiceEffect(
+      Check.CheckSelection,
+      pipe(
+        candidate.path,
+        S.decodeEffect(GlobPatterns.GlobPattern),
+        Effect.map((pattern) => ({ traits: [pattern] }))
+      )
+    ),
+    withEnabled(candidate)
+  )
 
 /** What checking against the candidate finds: the files it flags, and how many checks could not be finished. */
 export const preview = Effect.fn("Acquisition.preview")(function* (candidate: Candidate) {

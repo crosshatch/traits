@@ -116,10 +116,7 @@ interface ScheduleReader {
 }
 
 /** Whether a `Schedule.upTo` options argument names a limit. Options the rule cannot read count as one. */
-function limitsSchedule(reader: ScheduleReader, options: ESTree.Expression | undefined): boolean {
-  if (options === undefined) {
-    return false
-  }
+function limitsSchedule(reader: ScheduleReader, options: ESTree.Expression): boolean {
   const value = resolveConst(reader.sourceCode, options)
   if (value.type !== "ObjectExpression") {
     return true
@@ -140,7 +137,8 @@ function applyCombinator({
   readonly args: readonly ESTree.Expression[]
 }): Bound {
   if (limits.has(member)) {
-    return limitsSchedule(reader, args[0]) ? "bounded" : current
+    const [options] = args
+    return options !== undefined && limitsSchedule(reader, options) ? "bounded" : current
   }
   const others = Array.map(args, (argument) => scheduleBound(reader, argument))
   if (intersections.has(member)) {

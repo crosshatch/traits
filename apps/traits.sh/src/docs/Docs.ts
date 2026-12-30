@@ -9,7 +9,8 @@ import * as Markdown from "effect/ui/html/Markdown"
 
 import * as Vocabulary from "./Vocabulary.ts"
 
-export interface Doc extends Vocabulary.DocFrontmatter {
+export interface Doc {
+  readonly frontmatter: Vocabulary.DocFrontmatter
   readonly slug: string
   readonly document: Markdown.Document
 }
@@ -21,8 +22,8 @@ const withoutTitle = (document: Markdown.Document): Markdown.Document => {
 }
 
 const bySectionThenOrder = Order.combine(
-  Order.mapInput(Order.Number, (doc: Doc) => Vocabulary.sections.indexOf(doc.section)),
-  Order.mapInput(Order.Number, (doc: Doc) => doc.order)
+  Order.mapInput(Order.Number, (doc: Doc) => Vocabulary.sections.indexOf(doc.frontmatter.section)),
+  Order.mapInput(Order.Number, (doc: Doc) => doc.frontmatter.order)
 )
 
 /** Every page, in reading order. */
@@ -40,7 +41,7 @@ export const docs: ReadonlyArray<Doc> = Array.sort(
           module.frontmatter,
           S.decodeUnknownOption(Vocabulary.DocFrontmatter),
           Option.map((frontmatter) => ({
-            ...frontmatter,
+            frontmatter,
             slug: pipe(path, String.split("/"), Array.lastNonEmpty, String.slice(0, -".md".length)),
             document: pipe(module.default, Markdown.decodeDocument, withoutTitle)
           }))
@@ -55,7 +56,7 @@ export const find = (slug: string): Option.Option<Doc> => Array.findFirst(docs, 
 /** The pages of each section, in order, leaving out empty sections. */
 export const bySection: ReadonlyArray<readonly [Vocabulary.Section, ReadonlyArray<Doc>]> = pipe(
   Vocabulary.sections,
-  Array.map((section) => [section, Array.filter(docs, (doc) => doc.section === section)] as const),
+  Array.map((section) => [section, Array.filter(docs, (doc) => doc.frontmatter.section === section)] as const),
   Array.filter(([, pages]) => Array.isReadonlyArrayNonEmpty(pages))
 )
 

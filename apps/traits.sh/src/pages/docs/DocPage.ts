@@ -41,7 +41,7 @@ const Neighbour = <M>(
             .children(align === "left" ? `← ${label}` : `${label} →`),
           h.span
             .class("mt-1 block text-lead font-medium tracking-[-0.025em] transition-colors group-hover:text-accent")
-            .children(doc.title)
+            .children(doc.frontmatter.title)
         )
   })
 
@@ -92,8 +92,8 @@ export const DocPage = Html.component({
       onNone: () => [Head.title("Page not found")],
       onSome: (doc) =>
         pageHead({
-          title: doc.title,
-          description: doc.description,
+          title: doc.frontmatter.title,
+          description: doc.frontmatter.description,
           href: SiteRoute.Doc.href({ params: { slug: doc.slug } })
         })
     }),
@@ -111,10 +111,10 @@ export const DocPage = Html.component({
               .class(
                 "mt-0 mb-4 text-[clamp(2.6rem,6vw,3.75rem)] leading-[1.02] font-medium tracking-[-0.055em] max-sm:text-[2.2rem]"
               )
-              .children(doc.title),
+              .children(doc.frontmatter.title),
             h.p
               .class("mt-0 mb-10 border-b border-rule pb-8 text-[1.25rem] leading-[1.45] tracking-[-0.02em] text-muted")
-              .children(doc.description),
+              .children(doc.frontmatter.description),
             Prose(h, doc.document),
             h.div
               .class(
