@@ -26,6 +26,8 @@ type Step = Omit<Migration, "definitions">
 
 export const applyMigration = Effect.fn("Database.applyMigration")(function* (migration: Step) {
   const client = yield* SqliteClient.SqliteClient
+  // Renames must rewrite references even while foreign key enforcement is off for table rebuilds.
+  yield* client.unsafe("PRAGMA legacy_alter_table = OFF")
   yield* Effect.forEach(migration.statements, (statement) => client.unsafe(statement), {
     concurrency: 1,
     discard: true

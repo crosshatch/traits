@@ -220,6 +220,36 @@ layer(NodeServices.layer)("Database", (it) => {
     })
   )
 
+  it.effect("updates foreign keys and views on rename even when the connection starts in legacy mode", () =>
+    Effect.gen(function* () {
+      const migrations = yield* Database.compileMigrations([
+        {
+          name: "1_create",
+          statements: [
+            "CREATE TABLE parent (id INTEGER PRIMARY KEY)",
+            "CREATE TABLE child (parent_id INTEGER REFERENCES parent(id))",
+            "CREATE VIEW parent_ids AS SELECT id FROM parent",
+            // Simulate a connection with legacy renames enabled before the next migration.
+            "PRAGMA legacy_alter_table = ON"
+          ]
+        },
+        { name: "2_rename", statements: ["ALTER TABLE parent RENAME TO renamed"] }
+      ])
+      yield* Database.Database.use((db) =>
+        Effect.gen(function* () {
+          // foreign_key_check alone misses stale references when the child table is empty.
+          const parents = yield* db.$client`SELECT "table" AS target FROM pragma_foreign_key_list('child')`
+          assert.deepEqual(parents, [{ target: "renamed" }])
+          const ids = yield* db.$client`SELECT id FROM parent_ids`
+          assert.isEmpty(ids)
+        })
+      ).pipe(
+        Effect.provide(TestDatabase.layerFromTemporaryDirectory),
+        Effect.provideService(Database.Migrations, migrations)
+      )
+    })
+  )
+
   it.effect("leaves a store as it was when a migration fails", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
