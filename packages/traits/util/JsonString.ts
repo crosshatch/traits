@@ -1,8 +1,6 @@
-import { pipe } from "effect"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import type * as SchemaGetter from "effect/SchemaGetter"
-import * as String from "effect/String"
 
 import { sortKeys } from "./sortKeys.ts"
 
@@ -27,11 +25,3 @@ export const decode = <T extends S.Constraint & { readonly DecodingServices: nev
       S.decodeEffect(S.fromJsonString(S.toCodecJson(schema)), { onExcessProperty: "error" })
     )
   )
-
-/** How many characters a value takes as compact JSON. */
-export const size = <T extends S.Constraint & { readonly EncodingServices: never }>(
-  schema: T
-): ((value: T["Type"]) => Effect.Effect<number, S.SchemaError>) => {
-  const compact = pipe(schema, S.toCodecJson, S.fromJsonString, S.encodeEffect)
-  return (value) => Effect.map(compact(value), String.length)
-}

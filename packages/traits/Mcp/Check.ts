@@ -1,4 +1,3 @@
-import { pipe } from "effect"
 import * as McpSchema from "effect/ai/McpSchema"
 import * as Tool from "effect/ai/Tool"
 import * as Toolkit from "effect/ai/Toolkit"
@@ -35,10 +34,7 @@ import { Segmenter } from "../Segmentation/Segmenter.ts"
 import { Tension } from "../Tension/Tension.ts"
 import { TraitGuidance, TraitResolutionError } from "../Trait/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
-import * as JsonString from "../util/JsonString.ts"
 import { ProcessError } from "../util/ProcessUtil.ts"
-
-const UncertainByTrait = S.Record(WorkspacePath, Report.Uncertain.Uncertain)
 
 /** The check tool's result: the report when there is something to act on, with any warning. */
 export type CheckReply = typeof CheckReply.Type
@@ -54,7 +50,7 @@ export const CheckReply = S.Struct({
     guidance: Report.Report.fields.guidance,
     incompleteComparisons: IncompleteComparisons.pipe(S.optionalKey),
     contradictions: S.NonEmptyArray(Tension).pipe(S.optionalKey),
-    uncertain: UncertainByTrait.check(S.isMinProperties(1)).pipe(S.optionalKey),
+    uncertain: S.Record(WorkspacePath, Report.Uncertain.Uncertain).check(S.isMinProperties(1)).pipe(S.optionalKey),
     findings: S.NonEmptyArray(Report.Finding.Finding).pipe(S.optionalKey)
   })
     .annotateKey({
@@ -76,15 +72,6 @@ export const nextSteps = {
 /** What a narrowed check's reply says, so that a pass is not read as a pass of the whole project. */
 export const narrowedNotice =
   "This check was narrowed and says nothing about the other files and traits. Finish with a check that gives neither files nor traits."
-
-/** How many characters of files, guidance and uncertain matches a reply carries unless verbose. Clients withhold a longer reply or cut its middle. */
-export const reportBudget = 32_000
-
-/** What a reply says when its report is cut to the budget, so that a short report is not read as the whole one. */
-export const cutNotice = (listed: number, total: number) =>
-  listed === total
-    ? "The report leaves out its uncertain matches to stay short. Use inspect for them."
-    : `The report is too long to return whole: it lists ${listed} of ${total} files, the most certain suspicions first, and no uncertain matches. Use inspect for the rest.`
 
 /** What follows the files left unchecked for their size, so that the user decides what becomes of each. */
 export const oversizedInstruction =
@@ -109,7 +96,7 @@ export const Check = Tool.make("check", {
   description: String.stripMargin(`
   | Call this tool whenever a project file or directory changes, or a command runs that may have changed one, including your own fixes.
   | Checks files against traits, the project's conventions. Results are cached per file except for traits with preludes, which gather fresh evidence on each check. Set verbose to true for all assessed segments and trait guidance. Use inspect to query the latest successful check without rerunning it.
-  | Returns { warning, next, report }, with report omitted by default when there are no suspicions, incomplete checks, contradictions or uncertain matches. next gives the steps that suspicions, contradictions and incomplete checks call for. The report lists each file's suspicions and incomplete checks, plus guidance for each trait they violate. A suspicion says that something within its location may violate the trait, or something in the file when it has no location. One in a trait file is a metatrait finding. In verbose mode each entry in report.findings includes scores and a verdict whose _tag identifies the outcome. Dismissed findings already pass. A report too long to return whole lists the most certain suspicions, and warning says what it leaves out.
+  | Returns { warning, next, report }, with report omitted by default when there are no suspicions, incomplete checks, contradictions or uncertain matches. next gives the steps that suspicions, contradictions and incomplete checks call for. The report lists each file's suspicions and incomplete checks, plus guidance for each trait they violate. A suspicion says that something within its location may violate the trait, or something in the file when it has no location. One in a trait file is a metatrait finding. In verbose mode each entry in report.findings includes scores and a verdict whose _tag identifies the outcome. Dismissed findings already pass.
   | Give files or traits to narrow one check to some of the files and some of the traits the project selects: workspace-relative paths or globs, where a directory stands for everything under it. Use them to iterate on one trait or one area. A narrowed check says nothing about the rest: finish with a check that gives neither. A traits pattern that matches no trait file fails.
   | A file over 128 KiB is not checked unless oversized in traits.json covers it, even when files names it. warning lists each one skipped.
   | report.incompleteComparisons counts unanswered trait pairs, which are incomplete checks too, even if files is empty.
@@ -177,27 +164,19 @@ export const layer = toolkit.toLayer(
           ...obsolete,
           ...(narrowed === undefined ? [] : [narrowedNotice])
         ]
-        const warn = (notices: ReadonlyArray<string>) =>
-          Array.isReadonlyArrayNonEmpty(notices) ? { warning: Array.join(notices, " ") } : {}
+        const warnings = Array.isArrayNonEmpty(notices) ? { warning: Array.join(notices, " ") } : {}
         if (full === undefined || (!verbose && !Report.needsAttention(full))) {
-          return warn(notices)
+          return warnings
         }
-        const whole = Report.ReviewInput.fromReport(full)
-        const { review, spare } = verbose
-          ? { review: whole, spare: 0 }
-          : yield* Report.ReviewInput.fit(whole, reportBudget)
-        const doubts = Report.Uncertain.fromReport(full)
-        const fits =
-          verbose || (doubts !== undefined && (yield* pipe(doubts, JsonString.size(UncertainByTrait))) <= spare)
-        const uncertain = fits ? doubts : undefined
-        const cut = uncertain !== doubts || review.files.length !== whole.files.length
+        const uncertain = Report.Uncertain.fromReport(full)
         const next = [
           ...(full.contradictions === undefined ? [] : [nextSteps.contradictions]),
           ...(Report.hasSuspicions(full) ? [nextSteps.suspicions] : []),
           ...(Report.hasIncomplete(full) ? [nextSteps.incomplete] : [])
         ]
+        const review = Report.ReviewInput.fromReport(full)
         return {
-          ...warn(cut ? [...notices, cutNotice(review.files.length, whole.files.length)] : notices),
+          ...warnings,
           ...(Array.isArrayNonEmpty(next) && { next }),
           report: {
             files: review.files,
