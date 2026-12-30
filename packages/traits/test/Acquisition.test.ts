@@ -20,6 +20,7 @@ import * as Trait from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as TraitsLock from "../TraitsLock/index.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
+import * as TempRemote from "./TempRemote.ts"
 import * as TempRepo from "./TempRepo.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 
@@ -415,6 +416,50 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
       assert.deepEqual(removed.enabled, [])
       assert.deepEqual(removed.unreadable, [])
       assert.deepEqual(removed.traitFiles, ["traits/local.md"])
+    })
+  )
+
+  it.effect("counts what a submodule with rulings is behind the branch it follows by, without checking it out", () =>
+    Effect.gen(function* () {
+      const { upstream, attach, layer: github } = yield* TempRemote.make
+      const root = yield* TempRepo.make({ "traits.json": `{ "models": { "decision": "openai/gpt" } }` })
+      const vendor = yield* attach(root, "vendor")
+      const run = Effect.provide(Layer.provideMerge(configured(root), github))
+      const pinned = yield* TempRemote.git(vendor, ["rev-parse", "HEAD"])
+      const unruled = yield* run(Acquisition.outdated)
+      assert.deepEqual(unruled, [])
+      yield* TempRepo.write({
+        root,
+        file: "traits-lock.json",
+        content: `{ "vendor/traits": { "shared": "y:${pipe("a", String.repeat(64))}" } }`
+      })
+      const current = yield* run(Acquisition.outdated)
+      assert.deepEqual(current, [])
+      yield* upstream("later")
+      const behind = yield* run(Acquisition.outdated)
+      assert.deepEqual(behind, [{ submodule: "vendor", branch: "origin/main", commits: 1, traits: 1 }])
+
+      yield* TempRemote.git(vendor, ["checkout", "--quiet", "-b", "next"])
+      yield* TempRepo.write({ root: vendor, file: "traits/first.md", content: definition("first") })
+      yield* TempRepo.write({ root: vendor, file: "notes.md", content: "" })
+      yield* TempRemote.git(vendor, ["add", "."])
+      yield* TempRemote.git(vendor, ["commit", "--quiet", "-m", "first"])
+      yield* TempRepo.write({ root: vendor, file: "traits/second.md", content: definition("second") })
+      yield* TempRemote.git(vendor, ["add", "."])
+      yield* TempRemote.git(vendor, ["commit", "--quiet", "-m", "second"])
+      yield* TempRemote.git(vendor, ["push", "--quiet", "origin", "next"])
+      yield* TempRemote.git(vendor, ["checkout", "--quiet", "--detach", pinned])
+      yield* TempRemote.git(vendor, ["branch", "--quiet", "-D", "next"])
+      yield* TempRepo.write({
+        root,
+        file: ".gitmodules",
+        content: `[submodule "shared"]\n\tpath = vendor\n\turl = ../shared\n\tbranch = next\n`
+      })
+      const following = yield* run(Acquisition.outdated)
+      assert.deepEqual(following, [{ submodule: "vendor", branch: "origin/next", commits: 2, traits: 2 }])
+
+      const checkedOut = yield* TempRemote.git(vendor, ["rev-parse", "HEAD"])
+      assert.strictEqual(checkedOut, pinned)
     })
   )
 

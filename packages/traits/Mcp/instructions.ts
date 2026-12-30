@@ -26,8 +26,15 @@ const usage = String.stripMargin(`
 export const instructions = Effect.gen(function* () {
   const notice = yield* UpdateNotice.UpdateNotice
   const update = Option.map(notice, (message) => `Warning: ${message}`)
-  const [{ issues, warnings }, status] = yield* Effect.all(
-    [Preflight.check, Acquisition.survey().pipe(Effect.provide(Preflight.layerConfiguration), Effect.option)],
+  const [{ issues, warnings }, status, behind] = yield* Effect.all(
+    [
+      Preflight.check,
+      Acquisition.survey().pipe(Effect.provide(Preflight.layerConfiguration), Effect.option),
+      Acquisition.outdated.pipe(
+        Effect.provide(Preflight.layerConfiguration),
+        Effect.orElseSucceed(() => Array.empty<Acquisition.OutdatedSubmodule>())
+      )
+    ],
     { concurrency: "unbounded" }
   )
   const unreviewed = Option.flatMap(status, ({ pending }) =>
@@ -49,6 +56,11 @@ export const instructions = Effect.gen(function* () {
           : Option.none(),
         unreviewed
       ]),
+      ...Array.map(
+        behind,
+        ({ submodule, branch, commits, traits }) =>
+          `${submodule} is ${Format.pluralize(commits, "commit")} behind ${branch} of its repository, with ${Format.pluralize(traits, "trait file")} added, changed or removed. Tell the user. When they ask to update it, run git submodule update --remote ${submodule}, then review what changed with acquire.`
+      ),
       ...Array.map(warnings, (warning) => `Warning: ${Preflight.describe(warning)}`),
       String.trim(usage)
     ],

@@ -2,6 +2,7 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
+import * as Option from "effect/Option"
 import * as Path from "effect/Path"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as S from "effect/Schema"
@@ -40,6 +41,31 @@ export const checkedOut = Effect.fnUntraced(function* (submodule: string) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   return yield* fs.exists(path.join(root, submodule, ".git"))
+})
+
+/**
+ * The branch of its remote that a submodule follows, as branch says for it in .gitmodules. Gives undefined when
+ * nothing is said, which leaves it following the remote's default branch.
+ */
+export const branch = Effect.fnUntraced(function* (submodule: string) {
+  const { root } = yield* GitRoot
+  const config = (args: ReadonlyArray<string>) =>
+    ChildProcess.make("git", ["-C", root, "config", "--file", ".gitmodules", ...args]).pipe(
+      ProcessUtil.run,
+      Effect.map((result) => (result.exit.exitCode === 0 ? String.trim(result.stdout) : ""))
+    )
+  const paths = yield* config(["--get-regexp", "^submodule\\..*\\.path$"])
+  const suffix = `.path ${submodule}`
+  const key = pipe(
+    String.split(paths, "\n"),
+    Array.findFirst(String.endsWith(suffix)),
+    Option.map(String.slice(0, -suffix.length))
+  )
+  if (Option.isNone(key)) {
+    return undefined
+  }
+  const followed = yield* config(["--get", `${key.value}.branch`])
+  return String.isEmpty(followed) || followed === "." ? undefined : followed
 })
 
 /** Runs Git in a submodule's checkout, which has to exist: in an empty directory Git would act on the project instead. */

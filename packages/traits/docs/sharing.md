@@ -117,6 +117,15 @@ that traits await review, and asking your agent to review acquired traits goes
 through them. No directory is needed then: the submodule or package of every
 reviewed trait is always looked in, so a trait added anywhere in it is found.
 
+A check never updates a submodule, so what is checked against stays what the
+project records. When your agent's session starts, Traits fetches each submodule
+that holds reviewed traits, without checking anything out, and the agent tells
+you when one is behind its repository and how many trait files changed. Ask it
+to update the submodule and it reviews the changes with you.
+
+A submodule is compared with the branch `.gitmodules` names for it, and with the
+default branch of its repository when it names none.
+
 To change one ruling later, run `traits acquired disable <trait>` or
 `traits acquired enable <trait>`, or ask your agent to.
 
