@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 
 import { AssessmentStore } from "../Assessment/index.ts"
+import * as Database from "../Database/index.ts"
 import * as Input from "../Input/index.ts"
 import { FilePin, GlobPatterns } from "../schema/index.ts"
 import * as Trait from "../Trait/index.ts"
@@ -18,23 +19,28 @@ export const baseline = Effect.gen(function* () {
   const traits = yield* Trait.traits
   const assessable = Array.getSomes(Array.map(traits, AssessableTrait.make))
   const paths = Array.isReadonlyArrayEmpty(assessable) ? [] : yield* Input.select
-  return yield* Effect.forEach(
+  const planned = yield* Effect.forEach(
     paths,
     Effect.fnUntraced(function* (path) {
       const matched = Array.filter(assessable, (trait) => trait.matchesPath(path))
       if (!Array.isArrayNonEmpty(matched)) {
-        return 0
+        return undefined
       }
       if (!allowed(path) && (yield* Input.size(path)) > maxBytes) {
-        return 0
+        return undefined
       }
       const input = yield* Input.read(path)
       const file = yield* FilePin.fromInput(input)
-      return yield* AssessmentStore.baseline(
-        { model, file },
-        Array.flatMap(matched, (trait) => (trait.matchesContent(input.content) ? [trait.resolved] : []))
-      )
+      return {
+        file,
+        traits: Array.flatMap(matched, (trait) => (trait.matchesContent(input.content) ? [trait.resolved] : []))
+      }
     }),
     { concurrency }
-  ).pipe(Effect.map(Number.sumAll))
+  )
+  return yield* Effect.forEach(
+    Array.flatMap(planned, Array.fromNullishOr),
+    (entry) => AssessmentStore.baseline({ model, file: entry.file }, entry.traits),
+    { concurrency: 1 }
+  ).pipe(Effect.map(Number.sumAll), Database.transaction)
 }).pipe(Effect.withSpan("Check.baseline"))

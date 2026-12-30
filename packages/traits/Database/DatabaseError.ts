@@ -22,6 +22,7 @@ export type DatabaseErrorReason = typeof DatabaseErrorReason.Type
 export const DatabaseErrorReason = S.TaggedUnion({
   /** An existing store does not hold the current schema. */
   SchemaDrift: { path: S.String, expected: S.Array(S.String), actual: S.Array(S.String), plan: DatabaseSchemaPlan },
+  LiveSnapshot: {},
   NotRegularFile: { path: S.String },
   FileSystem: { cause: S.Union([S.instanceOf(PlatformError.PlatformError), S.instanceOf(PlatformError.BadArgument)]) },
   SchemaInitialization: { cause: S.Unknown },
@@ -52,6 +53,7 @@ export class DatabaseError extends S.TaggedError<DatabaseError, { readonly brand
             ],
             "\n\n"
           ),
+        LiveSnapshot: () => "Choose a snapshot directory different from the live database directory.",
         NotRegularFile: () => "Expected a regular traits.sqlite file."
       }),
       Match.orElse((reason) => CauseUtil.rootMessage(reason.cause))

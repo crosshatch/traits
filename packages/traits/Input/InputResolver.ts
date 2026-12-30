@@ -1,14 +1,15 @@
-import * as Cause from "effect/Cause"
 import * as CliError from "effect/cli/CliError"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { constTrue, pipe } from "effect/Function"
 import * as Path from "effect/Path"
+import * as Runtime from "effect/Runtime"
 import * as S from "effect/Schema"
 
 import { GitRoot } from "../Git/index.ts"
 import { GlobPatterns, Input, WorkspacePath } from "../schema/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
+import * as CauseUtil from "../util/CauseUtil.ts"
 import * as WorkspaceFiles from "../WorkspaceFiles.ts"
 
 export class InputResolutionError extends S.TaggedError<InputResolutionError, { readonly brand: unique symbol }>()(
@@ -18,12 +19,13 @@ export class InputResolutionError extends S.TaggedError<InputResolutionError, { 
     cause: S.Defect()
   }
 ) {
+  override readonly [Runtime.errorExitCode] = 2
   override get message() {
     return `The file ${this.path} could not be resolved.`
   }
 
   override get [CliError.userMessage]() {
-    return `${this.message} ${Cause.pretty(Cause.die(this.cause))}`
+    return `${this.message} ${CauseUtil.rootMessage(this.cause)}`
   }
 }
 
