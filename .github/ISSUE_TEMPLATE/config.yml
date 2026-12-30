@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Question or idea
+    url: https://github.com/crosshatch/traits/discussions
+    about: Ask questions and propose ideas in discussions.
+  - name: Security vulnerability
+    url: https://github.com/crosshatch/traits/security/advisories/new
+    about: Report vulnerabilities privately.
