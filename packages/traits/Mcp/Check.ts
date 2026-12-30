@@ -53,14 +53,24 @@ export const CheckReply = S.Struct({
         "The suspicions, with the guidance of each trait they violate, unfinished checks, contradicting traits and uncertain subject or assertion scores. Verbose reports also include every assessed segment in findings. Findings and uncertain segments carry probabilities in scores.applicability and scores.conformance."
     })
     .pipe(S.optionalKey),
-  next: S.String.annotateKey({
-    description: "What to do before reporting completion, given when the report holds suspicions."
-  }).pipe(S.optionalKey)
+  next: S.NonEmptyArray(S.String)
+    .annotateKey({
+      description: "What to do about each kind of result the report holds, before reporting completion."
+    })
+    .pipe(S.optionalKey)
 })
 
-/** What a reply with suspicions ends on, so that the agent settles them and checks again without recalling the tool description. */
-export const nextStep =
-  "Settle every suspicion: fix each confirmed violation and call dismiss once for all verified false positives with dismissible set to true. Then call check again, and repeat until it reports no suspicions."
+/** What a reply says to do about each kind of result its report holds, so that the agent need not recall the tool description. */
+export const nextSteps = {
+  contradictions:
+    "Contradictions: do not edit source for them. Resolve each first: propose revising, merging or narrowing the traits with proposeTraits, or keep both if the user says they do not conflict. Then call check again.",
+  suspicions:
+    "Suspicions: verify each against all of the source in its location, or in the file when it has none, and against its trait. Fix confirmed violations with minimal behavior-preserving edits. For a metatrait finding in a trait file, use evolve once the user authorizes the change, and preserve the trait's scope and exceptions. Call dismiss once for all verified false positives with dismissible set to true. Then call check again, and repeat until it reports no suspicions.",
+  uncertain:
+    'Uncertain matches: check the source against the subject for reason "applicability" or the assertion for "conformance". If the wording is ambiguous, propose a trait revision with concrete examples. Never fix source or dismiss based on these matches alone.',
+  incomplete:
+    "Incomplete checks: never edit on their basis. For RateLimitError, wait retryAfterSeconds when provided, then call check again. If the provider rejected the input or schema, address the cause before retrying. If any remain when you report your work, tell the user which and why, counting unanswered trait pairs in report.incompleteComparisons even if files is empty."
+}
 
 /** What a narrowed check's reply says, so that a pass is not read as a pass of the whole project. */
 export const narrowedNotice =
@@ -87,18 +97,17 @@ export const dependencies = [
 
 export const Check = Tool.make("check", {
   description: String.stripMargin(`
-  | Call this tool whenever a project file or directory changes, or a command runs that may have changed one, including your own fixes. If unsure whether anything changed, call it. Investigate every newly reported suspicion, including metatrait findings in existing traits. A suspicion says that something within its location may violate the trait, or something in the file when it has no location. Verify each against all of that source and its trait. Fix confirmed violations with minimal behavior-preserving edits. Use evolve for authorized trait changes and preserve scope and exceptions. Never weaken a trait to silence a finding.
+  | Call this tool whenever a project file or directory changes, or a command runs that may have changed one, including your own fixes. If unsure whether anything changed, call it. Never weaken a trait to silence a finding.
   | Checks files against traits, the project's conventions. Results are cached per file except for traits with preludes, which gather fresh evidence on each check. Set verbose to true for all assessed segments and trait guidance. Use inspect to query the latest successful check without rerunning it.
   | Give files or traits to narrow one check to some of the files and some of the traits the project selects: workspace-relative paths or globs, where a directory stands for everything under it. Use them to iterate on one trait or one area. Unchanged files cost nothing to recheck, so narrowing saves little otherwise, and a narrowed check says nothing about the rest: finish with a check that gives neither. A traits pattern that matches no trait file fails.
-  | Returns { report, next }, with report omitted by default when there are no suspicions, incomplete checks, contradictions or uncertain matches, and next given only with suspicions: follow it. In verbose mode each entry in report.findings includes scores and a verdict whose _tag identifies the outcome. Dismissed findings already pass. It lists each file's suspicions and incomplete checks, plus guidance for each trait they violate.
+  | Returns { report, next }, with report omitted by default when there are no suspicions, incomplete checks, contradictions or uncertain matches. next says what to do about each kind of result the report holds: follow it. The report lists each file's suspicions and incomplete checks, plus guidance for each trait they violate. A suspicion says that something within its location may violate the trait, or something in the file when it has no location. One in a trait file is a metatrait finding. In verbose mode each entry in report.findings includes scores and a verdict whose _tag identifies the outcome. Dismissed findings already pass.
   | A file over 128 KiB is not checked unless oversized in traits.json covers it, even when files names it. warning lists each one skipped.
-  | report.incompleteComparisons counts unanswered trait pairs. Report this as an incomplete check even if files is empty.
-  | report.contradictions lists pairs of traits that contradict each other, so no file can satisfy both. Those traits are not checked until the contradiction is resolved, and guidance includes both traits of each pair. Do not edit source for them. Resolve each contradiction first: propose revising, merging or narrowing the traits with proposeTraits, or keep both if the user says they do not conflict. Then check again.
-  | Trait references and keys in guidance and uncertain are workspace-relative trait file paths. report.uncertain groups uncertain scores by trait. Each group lists every uncertain segment in the order checked in its segments array. Check the source against the subject for reason "applicability" or the assertion for "conformance". If the wording is ambiguous, propose a trait revision with concrete examples. Never fix source or dismiss based on these matches alone.
-  | Conformance is the probability that the assertion holds given that the subject applies. Suspicions fall below the lower cutoff. Incomplete checks are informational: never edit on their basis. The next call retries incomplete checks. For RateLimitError, wait retryAfterSeconds when provided. If the provider rejected the input or schema, address the cause before retrying. If any remain when you report your work, tell the user which and why.
+  | report.incompleteComparisons counts unanswered trait pairs.
+  | report.contradictions lists pairs of traits that contradict each other, so no file can satisfy both. Those traits are not checked until the contradiction is resolved, and guidance includes both traits of each pair.
+  | Trait references and keys in guidance and uncertain are workspace-relative trait file paths. report.uncertain groups uncertain scores by trait. Each group lists every uncertain segment in the order checked in its segments array, with reason "applicability" when the subject is in doubt or "conformance" when the assertion is.
+  | Conformance is the probability that the assertion holds given that the subject applies. Suspicions fall below the lower cutoff. Incomplete checks are informational, and the next call retries them.
   | Finding IDs expire when dismiss accepts them or the next check succeeds.
-  | If blocked, report the unsettled findings and the specific blocker. Do not retry unchanged inputs without a reason.
-  | A failure is not a clean check. Its message says how to fix the setup, or what only the user can fix, such as credentials or credits with the model's provider. Fix what you can, tell the user what you cannot, then call again.
+  | A failure is not a clean check. Its message says how to fix the setup, or what only the user can fix, such as credentials or credits with the model's provider.
   `),
   parameters: S.Struct({
     verbose: S.Boolean.annotateKey({
@@ -163,6 +172,12 @@ export const layer = toolkit.toLayer(
           return warnings
         }
         const uncertain = Report.Uncertain.fromReport(full)
+        const next = [
+          ...(full.contradictions === undefined ? [] : [nextSteps.contradictions]),
+          ...(Report.hasSuspicions(full) ? [nextSteps.suspicions] : []),
+          ...(uncertain === undefined ? [] : [nextSteps.uncertain]),
+          ...(Report.hasIncomplete(full) ? [nextSteps.incomplete] : [])
+        ]
         const review = Report.ReviewInput.fromReport(full)
         return {
           ...warnings,
@@ -179,7 +194,7 @@ export const layer = toolkit.toLayer(
             ...(uncertain && { uncertain }),
             ...(verbose && Array.isReadonlyArrayNonEmpty(full.findings) && { findings: full.findings })
           },
-          ...(Report.hasSuspicions(full) && { next: nextStep })
+          ...(Array.isArrayNonEmpty(next) && { next })
         }
       }, Effect.provide(Preflight.layerAgent))
     }

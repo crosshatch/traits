@@ -102,8 +102,10 @@ resolved, and the number of trait pairs that could not be compared.
 `verbose: true` adds every assessed segment with its scores and verdict. Results
 are cached per file, except for traits with [preludes](preludes.md).
 
-A reply with suspicions also carries `next`, which tells the agent to fix or
-dismiss each one and check again until none remain.
+A reply with a report also carries `next`, a list with one step for each kind of
+result the report holds: suspicions, contradictions, uncertain matches and
+incomplete checks. The step for suspicions tells the agent to fix or dismiss
+each one and check again until none remain.
 
 `files` and `traits` narrow one check to some of the files and traits the
 project selects. Each takes one workspace-relative path or glob, or a list of
@@ -119,8 +121,8 @@ finding's ID once, with concrete evidence of up to 2,000 characters, and only
 for findings marked dismissible. A dismissal passes the finding's location, or
 the whole file, until the file or the trait's criteria change. It returns the
 accepted IDs and the rejected ones with a reason: `Stale`, `Duplicate`,
-`NotDismissible` or `Unreadable`. See
-[settling findings](fixing.md#through-mcp).
+`NotDismissible` or `Unreadable`. `next` says what to do about each reason
+given. See [settling findings](fixing.md#through-mcp).
 
 ## inspect
 
