@@ -1,4 +1,4 @@
-import { pipe } from "effect"
+import { pipe } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"

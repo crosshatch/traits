@@ -1,4 +1,4 @@
-import type { OpenAiClient } from "@effect/ai-openai-compat"
+import type * as OpenAiClient from "@effect/ai-openai-compat/OpenAiClient"
 import * as Effect from "effect/Effect"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"

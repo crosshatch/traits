@@ -1,7 +1,7 @@
-import { pipe } from "effect"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import { pipe } from "effect/Function"
 import * as Path from "effect/Path"
 import * as String from "effect/String"
 

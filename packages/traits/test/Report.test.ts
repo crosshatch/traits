@@ -1,8 +1,8 @@
 import { assert, describe, it } from "@effect/vitest"
-import { pipe } from "effect"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import { pipe } from "effect/Function"
 import * as S from "effect/Schema"
 import * as String from "effect/String"
 

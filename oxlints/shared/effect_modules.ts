@@ -1,5 +1,5 @@
-import { pipe } from "effect"
 import * as Array from "effect/Array"
+import { pipe } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"

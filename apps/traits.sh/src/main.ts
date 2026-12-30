@@ -1,5 +1,5 @@
-import { pipe } from "effect"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 import * as BrowserRouter from "effect/ui/html/BrowserRouter"

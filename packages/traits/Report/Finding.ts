@@ -1,6 +1,6 @@
-import { pipe } from "effect"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as S from "effect/Schema"
 
 import { SegmentScores, UncertaintyReason } from "../Assessment/index.ts"

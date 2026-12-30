@@ -1,9 +1,8 @@
-import { pipe } from "effect"
 import * as Cause from "effect/Cause"
 import * as CliError from "effect/cli/CliError"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import * as Function from "effect/Function"
+import { constTrue, pipe } from "effect/Function"
 import * as Path from "effect/Path"
 import * as S from "effect/Schema"
 
@@ -31,7 +30,7 @@ export class InputResolutionError extends S.TaggedError<InputResolutionError, { 
 /** The sorted paths of the files to check: those Git lists, narrowed by include and exclude. */
 export const select = Effect.gen(function* () {
   const { include, exclude } = yield* CurrentTraitsConfig
-  const included = include === undefined ? Function.constTrue : GlobPatterns.covering(include)
+  const included = include === undefined ? constTrue : GlobPatterns.covering(include)
   const excluded = GlobPatterns.covering(exclude)
   return yield* WorkspaceFiles.select((file) => included(file) && !excluded(file))
 }).pipe(Effect.withSpan("Input.select"))

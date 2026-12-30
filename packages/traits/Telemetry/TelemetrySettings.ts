@@ -1,8 +1,7 @@
-import { pipe } from "effect"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import * as Function from "effect/Function"
+import { identity, pipe } from "effect/Function"
 import * as Path from "effect/Path"
 import * as S from "effect/Schema"
 
@@ -51,6 +50,6 @@ export const read = Effect.gen(function* () {
 
 /** The saved settings. A machine that has none gets new ones saved, with telemetry on. */
 export const load = read.pipe(
-  Effect.catchReason("PlatformError", "NotFound", () => update(Function.identity)),
+  Effect.catchReason("PlatformError", "NotFound", () => update(identity)),
   Effect.withSpan("TelemetrySettings.load")
 )

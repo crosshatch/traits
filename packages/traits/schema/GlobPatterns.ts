@@ -1,6 +1,5 @@
-import { pipe } from "effect"
 import * as Array from "effect/Array"
-import * as Function from "effect/Function"
+import { constFalse, pipe } from "effect/Function"
 import * as Glob from "effect/Glob"
 import * as S from "effect/Schema"
 import * as String from "effect/String"
@@ -39,7 +38,7 @@ export const matcher = (patterns: GlobPatterns) => {
 /** Whether a path, or a directory above it, matches any one of the patterns. No patterns cover nothing. */
 export const covering = (patterns: ReadonlyArray<GlobPattern>) => {
   if (!Array.isReadonlyArrayNonEmpty(patterns)) {
-    return Function.constFalse
+    return constFalse
   }
   const matches = matcher(patterns)
   return (path: string) => {

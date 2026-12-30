@@ -1,7 +1,7 @@
-import { pipe } from "effect"
 import * as Array from "effect/Array"
 import * as CliError from "effect/cli/CliError"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Runtime from "effect/Runtime"
 import * as S from "effect/Schema"

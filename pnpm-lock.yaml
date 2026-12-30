@@ -303,6 +303,9 @@ importers:
       effect:
         specifier: ^4.2.2
         version: 4.2.2
+      oxc-parser:
+        specifier: 'catalog:'
+        version: 0.165.1
       pkg-pr-new:
         specifier: 'catalog:'
         version: 0.0.96

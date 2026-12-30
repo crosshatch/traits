@@ -1,4 +1,4 @@
-import { pipe } from "effect"
+import { pipe } from "effect/Function"
 import * as String from "effect/String"
 import type { ESTree, Rule } from "vite-plus/lint/plugins"
 

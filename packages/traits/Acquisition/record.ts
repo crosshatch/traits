@@ -1,5 +1,5 @@
-import { pipe } from "effect"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as Record from "effect/Record"
 
 import { GitFiles } from "../Git/index.ts"

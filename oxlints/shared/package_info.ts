@@ -2,7 +2,7 @@ import Fs from "node:fs"
 import Path from "node:path"
 import { fileURLToPath } from "node:url"
 
-import { pipe } from "effect"
+import { pipe } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as Option from "effect/Option"
 import * as S from "effect/Schema"

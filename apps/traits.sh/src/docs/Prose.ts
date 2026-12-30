@@ -1,6 +1,6 @@
-import { pipe } from "effect"
 /* oxlint-disable max-params -- Markdown.view and Markdown.islandsFor call each renderer with the node and its rendered content as separate arguments. */
 import * as Array from "effect/Array"
+import { pipe } from "effect/Function"
 import * as Option from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Html from "effect/ui/html/Html"

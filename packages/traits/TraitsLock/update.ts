@@ -1,6 +1,6 @@
-import { pipe } from "effect"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import { pipe } from "effect/Function"
 import * as S from "effect/Schema"
 
 import * as ProjectLock from "../ProjectLock/index.ts"

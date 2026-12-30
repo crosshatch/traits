@@ -1,8 +1,8 @@
 import { assert, describe, it } from "@effect/vitest"
-import { pipe } from "effect"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import { pipe } from "effect/Function"
 import * as S from "effect/Schema"
 
 import * as TraitsConfig from "../TraitsConfig/index.ts"

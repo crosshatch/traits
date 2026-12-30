@@ -25,6 +25,7 @@
     "@types/node": "catalog:",
     "alchemy": "catalog:",
     "effect": "catalog:",
+    "oxc-parser": "catalog:",
     "pkg-pr-new": "catalog:",
     "traits": "workspace:*",
     "tsrs": "catalog:",

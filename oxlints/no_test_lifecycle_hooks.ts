@@ -1,4 +1,4 @@
-import { pipe } from "effect"
+import { pipe } from "effect/Function"
 import { defineRule, type ESTree } from "vite-plus/lint/plugins"
 
 import { unwrapExpression } from "./shared/effect_modules.ts"
