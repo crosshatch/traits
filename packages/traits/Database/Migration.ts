@@ -9,9 +9,13 @@ import * as String from "effect/String"
 import * as DatabaseError from "./DatabaseError.ts"
 import released from "./migrations.json" with { type: "json" }
 
-/** SQL in release order, with the exact definitions SQLite stores after this step. */
+/** The SQL of one change to the store. */
+export type MigrationStep = typeof MigrationStep.Type
+export const MigrationStep = S.Struct({ name: S.String, statements: S.Array(S.String) })
+
+/** A step in release order, with the exact definitions SQLite stores after it. */
 export type Migration = typeof Migration.Type
-export const Migration = S.Struct({ name: S.String, statements: S.Array(S.String), definitions: S.Array(S.String) })
+export const Migration = S.Struct({ step: MigrationStep, definitions: S.Array(S.String) })
 
 /** The migrations of this release. SQLite user_version counts the ones applied, so append only, including for data-only changes.
  * Run `pnpm exec drizzle-kit generate --name <name>` in packages/traits and then `pnpm tasks codegen`. */
@@ -28,19 +32,17 @@ export const definitions = SqlSchema.findAll({
     )
 })().pipe(Effect.map(Array.map((row) => row.sql)), Effect.catchTags({ SchemaError: DatabaseError.invalidData }))
 
-type Step = Omit<Migration, "definitions">
-
-const apply = Effect.fn("Database.applyMigration")(function* (migration: Step) {
+const apply = Effect.fn("Database.applyMigration")(function* (step: MigrationStep) {
   const client = yield* SqliteClient.SqliteClient
   // Renames must rewrite references even while foreign key enforcement is off for table rebuilds.
   yield* client.unsafe("PRAGMA legacy_alter_table = OFF")
-  yield* Effect.forEach(migration.statements, (statement) => client.unsafe(statement), {
+  yield* Effect.forEach(step.statements, (statement) => client.unsafe(statement), {
     concurrency: 1,
     discard: true
   }).pipe(
     Effect.mapError((cause) =>
       DatabaseError.DatabaseError.make({
-        reason: DatabaseError.DatabaseErrorReason.cases.Migration.make({ name: migration.name, cause })
+        reason: DatabaseError.DatabaseErrorReason.cases.Migration.make({ name: step.name, cause })
       })
     )
   )
@@ -48,14 +50,14 @@ const apply = Effect.fn("Database.applyMigration")(function* (migration: Step) {
 
 /** Replay only during code generation and tests. Opening a store just reads the recorded definitions. */
 export const compileMigrations = Effect.fn("Database.compileMigrations")(
-  function* (steps: ReadonlyArray<Step>) {
+  function* (steps: ReadonlyArray<MigrationStep>) {
     const client = yield* SqliteClient.make({ filename: ":memory:", disableWAL: true })
     yield* client.unsafe("PRAGMA foreign_keys = OFF")
     return yield* Effect.forEach(
       steps,
       Effect.fnUntraced(function* (step) {
         yield* apply(step)
-        return Migration.make({ ...step, definitions: yield* definitions })
+        return Migration.make({ step, definitions: yield* definitions })
       }),
       { concurrency: 1 }
     ).pipe(Effect.provideService(SqliteClient.SqliteClient, client), client.withTransaction)
@@ -97,7 +99,7 @@ export const migrate = Effect.fn("Database.migrate")(function* (migrations: Read
     if (Array.isReadonlyArrayEmpty(pending)) {
       return
     }
-    yield* Effect.forEach(pending, apply, { concurrency: 1, discard: true })
+    yield* Effect.forEach(pending, (migration) => apply(migration.step), { concurrency: 1, discard: true })
     yield* verify(migrations.length, migrations)
     // Re-enabling enforcement after commit would not detect rows orphaned by a table rebuild.
     const violations = yield* client`SELECT 1 FROM pragma_foreign_key_check LIMIT 1`
@@ -105,7 +107,7 @@ export const migrate = Effect.fn("Database.migrate")(function* (migrations: Read
       return yield* DatabaseError.DatabaseError.make({
         reason: DatabaseError.DatabaseErrorReason.cases.Migration.make({
           name: Array.join(
-            Array.map(pending, (migration) => migration.name),
+            Array.map(pending, (migration) => migration.step.name),
             ", "
           ),
           cause: "Foreign key check failed after migration"

@@ -14,6 +14,7 @@ import * as String from "effect/String"
 import { compileMigrations, Migration } from "traits/Database/index.ts"
 import { TraitsConfig } from "traits/TraitsConfig/index.ts"
 import * as JsonSchema from "traits/util/JsonSchema.ts"
+import * as JsonString from "traits/util/JsonString.ts"
 import * as ProcessUtil from "traits/util/ProcessUtil.ts"
 import { format } from "vite-plus/fmt"
 
@@ -50,11 +51,11 @@ export const codegen = Command.make("codegen").pipe(
                         statements: Array.map(String.split(sql, "--> statement-breakpoint"), String.trim)
                       }))
                     ),
-                  { concurrency: 1 }
+                  { concurrency: "unbounded" }
                 )
               ),
               Effect.flatMap(compileMigrations),
-              Effect.flatMap(S.encodeEffect(S.fromJsonString(S.Array(Migration))))
+              Effect.flatMap(JsonString.encode(S.Array(Migration)))
             )
           }
         ],
@@ -70,7 +71,7 @@ export const codegen = Command.make("codegen").pipe(
             Effect.map((written) => ({ dest, code, current: written === code }))
           )
         }),
-        { concurrency: 1 }
+        { concurrency: "unbounded" }
       )
       const outdated = Array.filter(files, (file) => !file.current)
       if (!Array.isReadonlyArrayNonEmpty(outdated)) {

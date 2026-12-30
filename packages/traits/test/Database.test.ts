@@ -182,7 +182,7 @@ layer(NodeServices.layer)("Database", (it) => {
       }
       yield* TestDatabase.seed([row]).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
       const later = yield* Database.compileMigrations([
-        ...Database.migrations,
+        ...Array.map(Database.migrations, (migration) => migration.step),
         // Rebuilds a table that others refer to, as SQLite needs for most changes to a column.
         {
           name: "2_rebuild",
@@ -252,7 +252,7 @@ layer(NodeServices.layer)("Database", (it) => {
       ).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
       const before = yield* fs.readFile(file)
       const later = yield* Database.compileMigrations([
-        ...Database.migrations,
+        ...Array.map(Database.migrations, (migration) => migration.step),
         {
           name: "2_unique",
           statements: ["ALTER TABLE models ADD COLUMN note text", "CREATE UNIQUE INDEX one ON models (provider)"]
@@ -274,7 +274,7 @@ layer(NodeServices.layer)("Database", (it) => {
       const directory = yield* fs.makeTempDirectoryScoped()
       yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(Effect.scoped)
       const later = yield* Database.compileMigrations([
-        ...Database.migrations,
+        ...Array.map(Database.migrations, (migration) => migration.step),
         { name: "2_seed", statements: ["INSERT INTO settings (id, disabled) VALUES (1, 1)"] }
       ])
       const open = Database.Database.use((db) => db.select().from(T.settings)).pipe(
@@ -306,7 +306,7 @@ layer(NodeServices.layer)("Database", (it) => {
       const file = path.join(directory, Database.filename)
       const before = yield* fs.readFile(file)
       const later = yield* Database.compileMigrations([
-        ...Database.migrations,
+        ...Array.map(Database.migrations, (migration) => migration.step),
         { name: "2_alter", statements: ["ALTER TABLE models ADD COLUMN note text"] },
         { name: "3_orphan", statements: ["DELETE FROM models"] }
       ])
@@ -329,7 +329,7 @@ layer(NodeServices.layer)("Database", (it) => {
       const directory = yield* path.fromFileUrl(new URL("../Database/migrations", import.meta.url))
       const names = yield* fs.readDirectory(directory).pipe(Effect.map(Array.sort(Order.String)))
       assert.deepEqual(
-        Array.map(Database.migrations, (migration) => migration.name),
+        Array.map(Database.migrations, (migration) => migration.step.name),
         names,
         "Run `pnpm tasks codegen`"
       )

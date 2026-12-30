@@ -169,10 +169,10 @@ Before any repair, stop the Traits CLI and MCP servers in all worktrees and save
 a verified SQLite `.backup` of the file outside the repository.
 
 The migrations are in `node_modules/traits/dist/Database/migrations.json`, in
-the order Traits applies them. Each has the `statements` it runs and its
-`definitions`: the `sql` of every table, index, view and trigger in
-`sqlite_schema` once it has run. A `user_version` of 2 means the first two have
-run.
+the order Traits applies them. Each has a `step`, with its `name` and the
+`statements` it runs, and its `definitions`: the `sql` of every table, index,
+view and trigger in `sqlite_schema` once it has run. A `user_version` of 2 means
+the first two have run.
 
 Set `user_version` only as the last step of migrations you applied by hand, in
 the same transaction, and never just to clear an error. Traits can check that
