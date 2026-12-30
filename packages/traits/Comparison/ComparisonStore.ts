@@ -57,14 +57,11 @@ export const record = Effect.fn("ComparisonStore.record")(function* (
   }
   const db = yield* Database.Database
   yield* Effect.gen(function* () {
-    const row = yield* Database.saveModel(model)
-    if (row === undefined) {
-      return
-    }
+    const { id } = yield* Database.saveModel(model)
     for (const chunk of Array.chunksOf(comparisons, 400)) {
       yield* db
         .insert(T.comparisons)
-        .values(Array.map(chunk, ({ pair, answer }) => ({ model: row.id, first: pair[0], second: pair[1], ...answer })))
+        .values(Array.map(chunk, ({ pair, answer }) => ({ model: id, first: pair[0], second: pair[1], ...answer })))
         .onConflictDoUpdate({
           target: [T.comparisons.model, T.comparisons.first, T.comparisons.second],
           set: {

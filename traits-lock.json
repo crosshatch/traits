@@ -108,6 +108,7 @@
     "recoverable-outcomes-as-results": "y:afc623c9fe29faf8061a73e9f41266a26875dafee5a3535467d520dc50b4f54e",
     "redact-secrets-at-source": "y:9e0be16c601b04fd7c8a62d4c3370c2d91f312b652b92e2c60f944f56e03ee54",
     "remove-obsolete-release-age-exceptions": "y:96b2fd542781e169b220eba333c4ac66d0f6b98cd551f618294ea5c33a73ecf9",
+    "require-returned-row-for-unconditional-upserts": "y:4a11158632c4be509c5697875db1813e9c07a24df53cb14de9446fdcebf28111",
     "reserve-scope-for-effect-scopes": "y:76c72fe4f14821d047c4749e85be1ee72022119a08e53324a7fd019ff2c53eaa",
     "resource-aware-bulk-concurrency": "y:acdb181e8b6e1607f5c29da287f307264b265343fdeb03c9419891d55156b3f1",
     "reuse-branded-domain-types": "y:23ae6724673c9c9a37290c3ef176e4c7ab5a87f4b3f06acca7df1af22c0b2fa7",

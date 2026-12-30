@@ -54,6 +54,22 @@ layer(NodeServices.layer)("Database", (it) => {
     })
   )
 
+  it.effect("rolls back the transaction when a model upsert returns no row", () =>
+    Effect.gen(function* () {
+      const db = yield* Database.Database
+      yield* db.$client.unsafe(
+        "CREATE TEMP TRIGGER skip_model BEFORE INSERT ON models WHEN NEW.model = 'skip' BEGIN SELECT RAISE(IGNORE); END"
+      )
+      const error = yield* Effect.gen(function* () {
+        yield* Database.saveModel({ provider: "openai", model: "first" })
+        yield* Database.saveModel({ provider: "openai", model: "skip" })
+      }).pipe(Database.transaction, Effect.flip)
+      assert.strictEqual(error.reason._tag, "MissingModelRow")
+      const count = yield* db.$count(T.models)
+      assert.strictEqual(count, 0)
+    }).pipe(Effect.provide(TestDatabase.layerFromTemporaryDirectory))
+  )
+
   it.effect("says why SQLite refused a query, and keeps the failure it wraps", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
