@@ -2,11 +2,10 @@
 "traits": patch
 ---
 
-The MCP `check` tool's reply carries `next`, a list with one step for each kind
-of result its report holds: suspicions, contradictions, uncertain matches and
-incomplete checks. The step for suspicions tells the agent to fix or dismiss
-each one and check again until none remain. The `dismiss` tool's reply carries
-`next` for the reasons it rejected entries for. The `acquire` tool's reply names
-its steps `next` too, in place of `instructions`, and returns the candidate
-trait as `analysis`. The descriptions of `check`, `dismiss` and `acquire` no
-longer repeat these steps.
+The MCP `check` tool's reply carries `next`, with one short step for each of
+suspicions, contradictions and incomplete checks that its report holds. The step
+for suspicions tells the agent to fix or dismiss the newly reported ones and
+check again. The `dismiss` tool's reply carries `next` for stale, duplicate and
+unreadable rejections. The `acquire` tool's reply names its steps `next` too, in
+place of `instructions`, and returns the candidate trait as `analysis`. The
+descriptions of `check`, `dismiss` and `acquire` no longer repeat these steps.
