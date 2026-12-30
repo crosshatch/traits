@@ -186,11 +186,12 @@ submodules too; see [the GitHub Action](github-action.md#acquired-traits).
 ### Committing rulings on a submodule's traits
 
 A ruling in `traits-lock.json` is on the definition a trait file holds in your
-working tree. When you edit a trait inside the submodule and rule on it, a fresh
-clone gets your ruling only if it also gets that edit. If the edit is not
-committed in the submodule, the project does not record that commit, or the
-commit was never pushed, CI sees an older definition and reports the trait as
-awaiting review.
+working tree. The project records two things about a submodule: the commit it
+has checked out, and your rulings on that commit's traits. A fresh clone gets
+your rulings only if it can also fetch that commit. If an edit is not committed
+in the submodule, the project does not record the commit, or the commit is not
+one the submodule's repository keeps, CI sees an older definition or none at
+all, and reports the trait as awaiting review or unreadable.
 
 `traits acquired verify` catches this before the commit. It compares the rulings
 staged in `traits-lock.json` with those of the last commit, and for each
@@ -198,10 +199,44 @@ submodule whose rulings changed it fails when:
 
 - the submodule has uncommitted changes;
 - the commit checked out in the submodule is not the one staged for it; or
-- that commit is on none of the submodule's remote branches.
+- that commit is not on the default branch of the submodule's remote.
 
-It names the submodule and the command to run. It reads only local Git state, so
-a commit counts as pushed as of your last fetch or push.
+It names the submodule and the command to run. Submodules whose rulings did not
+change are not looked at, and neither are those that are not checked out.
+
+The check is only on what you commit. Whatever branch a submodule is on, you can
+still review its traits and check against them.
+
+#### Why the default branch
+
+A commit on any pushed branch can be fetched today, but only the default branch
+is sure to keep it. The usual way to lose one is a pull request: you push a
+branch of the shared repository, rule on its traits and commit your project,
+then the pull request is merged by squashing and its branch deleted. The commit
+your project recorded is on no branch any more, so a fresh clone cannot fetch
+it.
+
+The commit has to be reachable from the default branch, not be its latest. A
+submodule pinned to an older commit of the default branch passes, and so does a
+detached checkout of one.
+
+When the check fails for this reason:
+
+1. merge the change into the default branch of the shared repository;
+2. check out the merged commit in the submodule, for example with
+   `git -C <submodule> fetch` and `git -C <submodule> checkout origin/main`;
+3. run `git add <submodule>`, then commit.
+
+Your rulings stay valid across the merge. They are on the wording of each trait,
+which a squash does not change.
+
+The check reads only local Git state, so a commit counts as merged as of your
+last fetch. Which branch is the default is also read locally, as
+`refs/remotes/origin/HEAD`, which a clone sets. Where it is missing, a commit on
+any of the remote's branches passes. To set it, run
+`git -C <submodule> remote set-head origin --auto`.
+
+#### Running it before each commit
 
 Run it from a pre-commit hook. In `.git/hooks/pre-commit`, made executable:
 

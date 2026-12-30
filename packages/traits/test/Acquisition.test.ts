@@ -477,6 +477,16 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
       yield* git(vendor, ["update-ref", "refs/remotes/origin/main", "HEAD"])
       yield* expectProblems([])
 
+      yield* git(vendor, ["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"])
+      yield* TempRepo.write({ root: vendor, file: "traits/shared.md", content: definition("shared", "Proposed.") })
+      yield* git(vendor, ["commit", "--quiet", "-am", "proposal"])
+      yield* git(vendor, ["update-ref", "refs/remotes/origin/proposal", "HEAD"])
+      yield* git(root, ["add", "vendor"])
+      yield* expectProblems(["vendor: Unpushed"])
+
+      yield* git(vendor, ["update-ref", "refs/remotes/origin/main", "HEAD"])
+      yield* expectProblems([])
+
       yield* git(root, ["commit", "--quiet", "-m", "ruling"])
       yield* TempRepo.write({ root: vendor, file: "traits/shared.md", content: definition("shared", "Again.") })
       yield* expectProblems([])

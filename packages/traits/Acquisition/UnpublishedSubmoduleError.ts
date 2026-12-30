@@ -14,8 +14,8 @@ export const SubmoduleProblem = S.TaggedUnion({
   Uncommitted: {},
   /** The commit the submodule has checked out is not the one staged for it in the project. */
   Unstaged: {},
-  /** The commit the submodule has checked out is on none of its remote-tracking branches. */
-  Unpushed: { commit: GitCommitHash }
+  /** The commit the submodule has checked out is not on its remote's default branch, or on none of its remote-tracking branches when that branch is not known. */
+  Unpushed: { commit: GitCommitHash, branch: S.String.pipe(S.optionalKey) }
 })
 
 /** One submodule whose traits have rulings being committed, and what keeps a fresh clone from getting them. */
@@ -42,7 +42,9 @@ export class UnpublishedSubmoduleError extends S.TaggedError<
           Unstaged: () =>
             `The commit checked out in ${submodule} is not the one staged for it. Run git add ${submodule}.`,
           Unpushed: (unpushed) =>
-            `The commit checked out in ${submodule} (${pipe(unpushed.commit, String.slice(0, 7))}) is on none of its remote branches. Push it, for example with git -C ${submodule} push origin HEAD:<branch>.`
+            unpushed.branch === undefined
+              ? `The commit checked out in ${submodule} (${pipe(unpushed.commit, String.slice(0, 7))}) is on none of its remote branches. Push it, for example with git -C ${submodule} push origin HEAD:<branch>.`
+              : `The commit checked out in ${submodule} (${pipe(unpushed.commit, String.slice(0, 7))}) is not on ${unpushed.branch}, the default branch of its remote. Merge it there, then check out the merged commit in ${submodule} and run git add ${submodule}.`
         })
       ),
       Array.prepend(
