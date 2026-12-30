@@ -5,6 +5,7 @@ import * as Toolkit from "effect/ai/Toolkit"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as String from "effect/String"
 
 import * as Acquisition from "../Acquisition/index.ts"
 import { UnmatchedTraitSelectionError } from "../Check/index.ts"
@@ -36,10 +37,10 @@ export const AcquireParameters = S.Struct({
 
 export const Acquire = Tool.make("acquire", {
   description:
-    "Call this when the user asks to acquire, adopt, import or review traits from a submodule, a package or another directory, or when traits from outside the project await review. Traits in places Git does not list for the project, such as submodules and ignored directories like node_modules, are checked against only once enabled here. Each call takes the next trait without a ruling, compares it with the traits already checked against and, unless it duplicates one or has a prelude, checks the project against it. It returns the question of whether to enable it in prompt, or asks the user in a form when traits.json asks for forms and the client has them. To enable or disable one trait from outside the project, give ruling with its path and no digest, which changes a ruling already given. Rulings are saved in traits-lock.json with the digest of the definition they were made about, so a trait whose definition later changes is asked about again, and rulings that no longer apply are dropped from it. Never enable a trait the user has not approved. instructions says what to do next.",
+    "Call this when the user asks to acquire, adopt, import or review traits from a submodule, a package or another directory, or when traits from outside the project await review. Traits in places Git does not list for the project, such as submodules and ignored directories like node_modules, are checked against only once enabled here. Each call takes the next trait without a ruling, compares it with the traits already checked against and, unless it duplicates one or has a prelude, checks the project against it. It returns the question of whether to enable it in prompt, or asks the user in a form when traits.json asks for forms and the client has them. To enable or disable one trait from outside the project, give ruling with its path and no digest, which changes a ruling already given. Rulings are saved in traits-lock.json with the digest of the definition they were made about, so a trait whose definition later changes is asked about again, and rulings that no longer apply are dropped from it. Never enable a trait the user has not approved. next says what to do: follow it.",
   parameters: AcquireParameters,
   success: S.Struct({
-    remaining: S.Int.annotateKey({ description: "How many traits have no ruling, the candidate included." }),
+    remaining: S.Natural.annotateKey({ description: "How many traits have no ruling, the candidate included." }),
     unreadable: S.Array(WorkspacePath).annotateKey({
       description:
         "The trait files with a ruling that do not parse as traits or are missing along with the place they came from."
@@ -48,14 +49,16 @@ export const Acquire = Tool.make("acquire", {
       description:
         "The trait files whose rulings no longer applied, being gone from places still there or now the project's own, which this call dropped."
     }),
-    next: Acquisition.CandidateAnalysis.annotateKey({
+    analysis: Acquisition.CandidateAnalysis.annotateKey({
       description: "The trait the question is about. Absent when every trait has a ruling."
     }).pipe(S.optionalKey),
     prompt: Elicitation.Prompt.annotateKey({
-      description: "The question about next to relay to the user, when the server did not ask it in a form."
+      description: "The question about analysis to relay to the user, when the server did not ask it in a form."
     }).pipe(S.optionalKey),
     recorded: Acquisition.Ruling.annotateKey({ description: "The ruling this call recorded." }).pipe(S.optionalKey),
-    instructions: S.String.annotateKey({ description: "What to do next, including how to answer prompt." })
+    next: S.NonEmptyArray(S.String)
+      .annotateKey({ description: "What to do next, including how to answer prompt." })
+      .pipe(S.optionalKey)
   }),
   failure: S.Union([
     DatabaseError,
@@ -125,53 +128,46 @@ export const layer = toolkit.toLayer({
         : yield* Acquisition.next(directory)
     const reply = Effect.fnUntraced(function* ({
       remaining = counts.remaining,
-      instructions,
+      step,
       ...rest
     }: {
       readonly remaining?: number
-      readonly instructions: string
-      readonly next?: Acquisition.CandidateAnalysis
+      readonly step: string
+      readonly analysis?: Acquisition.CandidateAnalysis
       readonly prompt?: Elicitation.Prompt
       readonly recorded?: Acquisition.Ruling
     }) {
-      return {
-        ...counts,
-        remaining,
-        ...rest,
-        instructions: Array.join(
-          [
-            instructions,
-            ...(remaining === 0
-              ? [
-                  "Every trait from outside the project has a ruling. Tell the user to commit traits-lock.json, which holds the rulings."
-                ]
-              : []),
-            ...(Array.isReadonlyArrayNonEmpty(counts.unreadable)
-              ? [
-                  "The traits in unreadable are missing or invalid, so they are not checked against. Tell the user: fetching the submodule or installing the package they come from restores them, and removing their entries from traits-lock.json drops them."
-                ]
-              : []),
-            ...(Array.isReadonlyArrayNonEmpty(counts.removed)
-              ? [
-                  "The rulings on the traits in removed no longer applied, so they were dropped from traits-lock.json. Tell the user."
-                ]
-              : [])
-          ],
-          "\n"
-        )
-      }
+      const next = [
+        ...(String.isNonEmpty(step) ? [step] : []),
+        ...(remaining === 0
+          ? [
+              "Every trait from outside the project has a ruling. Tell the user to commit traits-lock.json, which holds the rulings."
+            ]
+          : []),
+        ...(Array.isReadonlyArrayNonEmpty(counts.unreadable)
+          ? [
+              "The traits in unreadable are missing or invalid, so they are not checked against. Tell the user: fetching the submodule or installing the package they come from restores them, and removing their entries from traits-lock.json drops them."
+            ]
+          : []),
+        ...(Array.isReadonlyArrayNonEmpty(counts.removed)
+          ? [
+              "The rulings on the traits in removed no longer applied, so they were dropped from traits-lock.json. Tell the user."
+            ]
+          : [])
+      ]
+      return { ...counts, remaining, ...rest, ...(Array.isArrayNonEmpty(next) && { next }) }
     })
     if (ruling?.enabled === true) {
       return yield* reply({
         recorded: ruling,
-        instructions: afterEnabling(ruling.path)
+        step: afterEnabling(ruling.path)
       })
     }
     const noted = ruling === undefined ? [] : [`${ruling.path} is disabled, so it is not checked against.`]
     if (analysis === undefined) {
       return yield* reply({
         ...(ruling && { recorded: ruling }),
-        instructions: Array.join(noted, " ")
+        step: Array.join(noted, " ")
       })
     }
     const { path, digest } = analysis.candidate
@@ -199,22 +195,22 @@ export const layer = toolkit.toLayer({
     }).pipe(Effect.catchTags({ ElicitationDeclined: () => Effect.undefined }))
     if (result === undefined) {
       return yield* reply({
-        next: analysis,
-        instructions: "Report that the approval form failed. Do not record a ruling."
+        analysis,
+        step: "Report that the approval form failed. Do not record a ruling."
       })
     }
     if (result.action === "agent") {
       return yield* reply({
-        next: analysis,
+        analysis,
         prompt: result.prompt,
-        instructions: Array.join([...noted, result.instructions], " ")
+        step: Array.join([...noted, result.instructions], " ")
       })
     }
     const chosen = result.action === "accept" ? result.content.ruling : skip
     if (chosen === skip) {
       return yield* reply({
-        next: analysis,
-        instructions: `The user left ${path} without a ruling, so it is not checked against. Stop the review. Do not ask about it again or record a ruling.`
+        analysis,
+        step: `The user left ${path} without a ruling, so it is not checked against. Stop the review. Do not ask about it again or record a ruling.`
       })
     }
     const enabled = chosen === enable
@@ -222,9 +218,9 @@ export const layer = toolkit.toLayer({
     const remaining = counts.remaining - 1
     return yield* reply({
       remaining,
-      next: analysis,
+      analysis,
       recorded: { path, digest, enabled },
-      instructions: enabled
+      step: enabled
         ? `The user approved this trait and no other. ${afterEnabling(path)}`
         : `The user disabled ${path}, so it is not checked against.${remaining > 0 ? " Call acquire again for the next trait." : ""}`
     })

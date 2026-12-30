@@ -66,7 +66,7 @@ versions `proposeTraits` returned, so the save fails if a file changed since.
 
 Call it when the user asks to take traits from a submodule, a package or another
 directory, or when [acquired traits](sharing.md) await review. It takes the next
-trait without a ruling and returns it as `next`: its `candidate`, with the
+trait without a ruling and returns it as `analysis`: its `candidate`, with the
 definition and digest, the traits already checked against that it duplicates,
 contradicts or overlaps in `tensions`, and the files it would flag in `preview`.
 A trait that duplicates another, or that has a prelude, has no `preview`: it is
@@ -81,6 +81,9 @@ an acquired trait or the definition has changed since it was shown. With
 instead and records your answer itself, returned as `recorded`. After a trait is
 enabled, the agent checks against it and settles what it flags before calling
 again for the next.
+
+Each reply carries `next`, the steps for the agent to take, such as how to
+answer the `prompt` or what to tell you about rulings that were dropped.
 
 It also changes a ruling already given. Ask your agent to enable or disable one
 acquired trait and it calls `acquire` with a `ruling` that has the `path` and no

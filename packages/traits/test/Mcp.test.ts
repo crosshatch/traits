@@ -178,12 +178,15 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const offered = yield* client.callTool({ name: "acquire", arguments: { directory: "node_modules/dep" } })
       assert.isFalse(offered.isError === true)
       assert.deepInclude<unknown>(offered.structuredContent, { remaining: 1, unreadable: [] })
-      const { next } = yield* pipe(
+      const { analysis, next } = yield* pipe(
         offered.structuredContent,
-        S.decodeUnknownEffect(S.Struct({ next: Acquisition.CandidateAnalysis }), { onExcessProperty: "ignore" })
+        S.decodeUnknownEffect(S.Struct({ analysis: Acquisition.CandidateAnalysis, next: S.NonEmptyArray(S.String) }), {
+          onExcessProperty: "ignore"
+        })
       )
-      assert.deepInclude<unknown>(next, { tensions: [], preview: { flagged: [], incomplete: 0 } })
-      assert.deepInclude<unknown>(next.candidate, { path: shared, digest })
+      assert.include(next[0], "Offer exactly the listed options by label.")
+      assert.deepInclude<unknown>(analysis, { tensions: [], preview: { flagged: [], incomplete: 0 } })
+      assert.deepInclude<unknown>(analysis.candidate, { path: shared, digest })
       const { prompt } = yield* pipe(
         offered.structuredContent,
         S.decodeUnknownEffect(S.Struct({ prompt: Mcp.Elicitation.Prompt }), { onExcessProperty: "ignore" })
@@ -287,13 +290,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       )
       const offered = yield* client.callTool({ name: "acquire", arguments: { directory: "node_modules/dep" } })
       assert.isFalse(offered.isError === true)
-      const { next, prompt } = yield* pipe(
+      const { analysis, prompt } = yield* pipe(
         offered.structuredContent,
-        S.decodeUnknownEffect(S.Struct({ next: Acquisition.CandidateAnalysis, prompt: Mcp.Elicitation.Prompt }), {
+        S.decodeUnknownEffect(S.Struct({ analysis: Acquisition.CandidateAnalysis, prompt: Mcp.Elicitation.Prompt }), {
           onExcessProperty: "ignore"
         })
       )
-      assert.isUndefined(next.preview)
+      assert.isUndefined(analysis.preview)
       assert.include(prompt.question, "List the exports.")
       assert.include(prompt.question, "not checked until enabled")
     })
