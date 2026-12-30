@@ -4,7 +4,6 @@ import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Head from "effect/ui/Head"
 import * as Html from "effect/ui/html/Html"
-import * as HtmlHead from "effect/ui/html/HtmlHead"
 import * as Subscription from "effect/ui/Subscription"
 import * as UiSchema from "effect/ui/UiSchema"
 
@@ -14,6 +13,7 @@ import { docSource } from "../../components/Start.ts"
 import * as Docs from "../../docs/Docs.ts"
 import { outline } from "../../docs/Headings.ts"
 import { Prose } from "../../docs/Prose.ts"
+import { pageHead } from "../../head.ts"
 import { SiteRoute } from "../../routes.ts"
 import { NotFoundView } from "../NotFound.ts"
 import { DocsLayout } from "./DocsLayout.ts"
@@ -90,7 +90,12 @@ export const DocPage = Html.component({
   head: ($) =>
     Option.match(Docs.find($.props.slug), {
       onNone: () => [Head.title("Page not found")],
-      onSome: (doc) => [Head.title(doc.title), HtmlHead.meta({ name: "description", content: doc.description })]
+      onSome: (doc) =>
+        pageHead({
+          title: doc.title,
+          description: doc.description,
+          href: SiteRoute.Doc.href({ params: { slug: doc.slug } })
+        })
     }),
   view: (h, model) =>
     Option.match(Docs.find(h.props.slug), {

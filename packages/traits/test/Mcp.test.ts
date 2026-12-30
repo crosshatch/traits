@@ -488,10 +488,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       if (review.status._tag !== "Review") {
         return assert.fail("Expected a review")
       }
-      assert.include(review.instructions, "native interactive question")
-      assert.include(review.instructions, "verbatim")
-      assert.include(review.instructions, "one dialog")
-      assert.notInclude(review.instructions, candidate.trait.assertion)
+      assert.include(Array.join(review.next, " "), "native interactive question")
+      assert.include(Array.join(review.next, " "), "verbatim")
+      assert.include(Array.join(review.next, " "), "one dialog")
+      assert.notInclude(Array.join(review.next, " "), candidate.trait.assertion)
       assert.deepEqual(
         Array.map(review.status.proposals, (proposal) => proposal.prompt.question),
         [question, second]
@@ -530,7 +530,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       if (partial.status._tag !== "Approved") {
         return assert.fail("Expected approval")
       }
-      assert.include(partial.instructions, "Call evolve separately")
+      assert.include(Array.join(partial.next, " "), "Call evolve separately")
       assert.deepEqual<unknown>(partial.status.adoptions, [
         { evolution: { after: [other], reason: other.trait.purpose } }
       ])
@@ -551,7 +551,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         })
       ]) {
         const result = yield* propose(() => Effect.succeed(reply))
-        assert.strictEqual(result.status._tag, "Dismissed")
+        assert.strictEqual(result.status._tag, "Declined")
       }
       const failed = yield* propose(
         () =>
@@ -602,10 +602,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           return assert.fail("Expected a reconciliation")
         }
         assert.deepEqual<unknown>(inTension.status.changes, [{ change: changes[0], tensions: [tension] }])
-        assert.include(inTension.instructions, "Do not ask the user yet.")
-        assert.include(inTension.instructions, "For an overlap, extract the shared practice")
-        assert.notInclude(inTension.instructions, "For a contradiction")
-        assert.include(inTension.instructions, "{ change, alternatives }")
+        assert.include(Array.join(inTension.next, " "), "Do not ask the user yet.")
+        assert.include(Array.join(inTension.next, " "), "For an overlap, extract the shared practice")
+        assert.notInclude(Array.join(inTension.next, " "), "For a contradiction")
+        assert.include(Array.join(inTension.next, " "), "{ change, alternatives }")
         const narrowed = yield* pipe(
           {
             before: ["traits/a.md", "traits/b.md"],
@@ -805,14 +805,15 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       if (outcome._tag !== "Draft") {
         return assert.fail("Expected a draft")
       }
+      const drafting = Array.join(outcome.next, " ")
       assert.deepEqual<unknown>(outcome.related, [
         { trait: "traits/example.md", relation: "refines", probability: 0.7 }
       ])
       assert.deepEqual<unknown>(outcome.directories, ["traits"])
-      assert.include(outcome.instructions, "minimal, self-contained")
-      assert.include(outcome.instructions, "lists that trait in before")
-      assert.include(outcome.instructions, "one fenced diff per comparison")
-      assert.include(outcome.instructions, "proposeTraits")
+      assert.include(drafting, "minimal, self-contained")
+      assert.include(drafting, "lists that trait in before")
+      assert.include(drafting, "one fenced diff per comparison")
+      assert.include(drafting, "proposeTraits")
       assert.strictEqual(requests, 2)
 
       const change = {
@@ -843,7 +844,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
         })),
         [{ change, tensions: ["traits/example.md contradiction"] }]
       )
-      assert.include(inTension.instructions, "For a contradiction")
+      assert.include(Array.join(inTension.next, " "), "For a contradiction")
       assert.strictEqual(requests, 3)
       const replacing = {
         before: ["traits/example.md"],
@@ -1532,18 +1533,17 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       const { tools } = yield* client.listTools()
       const { description } = Option.getOrThrow(Array.findFirst(tools, (tool) => tool.name === "reflect"))
       assert.isDefined(description)
-      for (const guidance of [working, description]) {
-        assert.include(
-          guidance,
-          "Screen each message once, before answering. When the message needs other tools, call reflect together"
-        )
-        assert.include(guidance, "Do not wait for implementation approval or combine messages")
-        assert.include(
-          guidance,
-          "Skip only replies that accept or decline a pending trait proposal and messages that just say to proceed"
-        )
-        assert.include(guidance, "Do not mention the call to the user unless it returns a draft, a warning or an error")
-      }
+      assert.include(
+        working,
+        "Screen each message once, before answering. When the message needs other tools, call reflect together"
+      )
+      assert.include(working, "Do not wait for implementation approval or combine messages")
+      assert.include(
+        working,
+        "Skip only replies that accept or decline a pending trait proposal and messages that just say to proceed"
+      )
+      assert.include(working, "Do not mention the call to the user unless it returns a draft, a warning or an error")
+      assert.notInclude(description, "Screen each message once")
       let lookups = 0
       const registry = Registry.layer(() => {
         lookups++
@@ -1555,9 +1555,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
       assert.strictEqual(lookups, 1)
       assert.include(outdated, Option.getOrThrow(notice))
       assert.notInclude(outdated, "Traits cannot check files")
-      for (const guidance of [broken, working, outdated, description]) {
+      for (const guidance of [broken, working, outdated]) {
         assert.match(guidance, /^Call reflect first for every user message or review comment when available\.\n/u)
       }
+      assert.match(description, /^Call reflect first for every user message or review comment when available\. /u)
       assert.match(outdated, /^Warning: Traits update available \(.* → 999\.0\.0\)\./mu)
     })
   )

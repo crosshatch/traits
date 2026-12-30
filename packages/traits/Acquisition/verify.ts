@@ -1,6 +1,5 @@
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as Path from "effect/Path"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -8,7 +7,7 @@ import * as Record from "effect/Record"
 import * as S from "effect/Schema"
 import * as String from "effect/String"
 
-import { GitFiles, GitRoot } from "../Git/index.ts"
+import { GitFiles, GitRoot, GitSubmodule } from "../Git/index.ts"
 import { GitCommitHash } from "../schema/index.ts"
 import { filename, TraitsLock } from "../TraitsLock/index.ts"
 import * as JsonString from "../util/JsonString.ts"
@@ -24,7 +23,6 @@ import * as UnpublishedSubmoduleError from "./UnpublishedSubmoduleError.ts"
  */
 export const verify = Effect.gen(function* () {
   const { root } = yield* GitRoot
-  const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const git = (directory: string, args: ReadonlyArray<string>) =>
     ChildProcess.make("git", ["-C", directory, ...args]).pipe(ProcessUtil.run)
@@ -60,7 +58,7 @@ export const verify = Effect.gen(function* () {
     Array.filter(submodules, (submodule) => Array.some(changed, String.startsWith(`${submodule}/`))),
     Effect.fnUntraced(function* (submodule) {
       const directory = path.join(root, submodule)
-      if (!(yield* fs.exists(path.join(directory, ".git")))) {
+      if (!(yield* GitSubmodule.checkedOut(submodule))) {
         return Array.empty<UnpublishedSubmoduleError.UnpublishedSubmodule>()
       }
       const status = yield* output(directory, ["status", "--porcelain"])

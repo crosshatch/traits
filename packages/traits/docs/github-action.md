@@ -138,7 +138,8 @@ submodule is not noticed until its traits have been reviewed once.
 5. **Save.** With `--snapshot`, the CLI copies models, assessments and segments
    into a fresh `traits.sqlite` when the run added or changed any, and the
    action uploads it as the artifact. This happens even when the check reports
-   suspicions or finishes incomplete.
+   suspicions or finishes incomplete. Baselines require caching and publish a
+   snapshot only after the whole baseline succeeds.
 6. **Exit.** The step fails when the check reports suspicions or cannot run. The
    action writes nothing in the checkout and never commits changes.
 

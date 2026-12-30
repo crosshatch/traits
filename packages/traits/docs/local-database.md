@@ -78,11 +78,6 @@ step.
 - **Saves agree with each other.** Two processes that save a decision for the
   same file, trait and model write the same row. A partial save never takes away
   what another process has completed.
-- **Spending is counted once.** Every request's cost goes into the shared usage,
-  and every process reads the latest total before it starts paid work. A change
-  to the limit applies only if the limit is still the one that process read, so
-  two sessions cannot overwrite each other's answer. A limit of `0` set in one
-  session turns the MCP tools off in all of them.
 - **Changes to traits are ordered.** A change to a trait file takes a lock, a
   row naming the process that holds it. Other processes wait, and take the lock
   over if its holder has died.

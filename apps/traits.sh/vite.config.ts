@@ -6,8 +6,8 @@ import { defineConfig } from "vite-plus"
 import { docsHighlight } from "./src/docs/DocsHighlightVite.ts"
 import { docsText } from "./src/docs/DocsTextVite.ts"
 import { DocFrontmatter, DocIslands } from "./src/docs/Vocabulary.ts"
+import { origin } from "./src/head.ts"
 
-const origin = "https://traits.sh"
 const content = "../../packages/traits/docs"
 
 export default defineConfig({

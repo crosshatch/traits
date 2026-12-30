@@ -28,7 +28,7 @@ export const dependencies = [
 
 export const Dismiss = Tool.make("dismiss", {
   description:
-    "Mark verified false positives from the latest check report as passing. Only submit findings with metadata.dismissible set to true. A dismissal passes everything in the finding's location, or the whole file when the finding has no location, until the file or the trait's criteria change. Dismiss only after confirming that nothing there violates the trait. Give each ID once with concrete evidence. Returns accepted IDs and rejected entries with an ID and reason, and next says what to do about stale IDs. Never dismiss a fix or an uncertain finding.",
+    "Marks verified false positives from the latest check report as passing. Only suspicions with metadata.dismissible set to true can be dismissed. A dismissal passes everything in the finding's location, or the whole file when the finding has no location, until the file or the trait's criteria change. Dismiss only after confirming that nothing there violates the trait. Returns the accepted IDs, and the rejected ones each with a reason. Never dismiss a finding you fixed or an uncertain match.",
   parameters: Dismissal.SubmitInput,
   success: S.Struct({
     warning: S.String.pipe(S.optionalKey),
@@ -51,6 +51,7 @@ export const Dismiss = Tool.make("dismiss", {
   dependencies
 })
   .annotate(Tool.Title, "Dismiss Findings")
+  .annotate(Tool.Strict, true)
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, false)
 

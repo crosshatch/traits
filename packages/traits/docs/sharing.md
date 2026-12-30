@@ -186,11 +186,12 @@ submodules too; see [the GitHub Action](github-action.md#acquired-traits).
 ### Committing rulings on a submodule's traits
 
 A ruling in `traits-lock.json` is on the definition a trait file holds in your
-working tree. When you edit a trait inside the submodule and rule on it, a fresh
-clone gets your ruling only if it also gets that edit. If the edit is not
-committed in the submodule, the project does not record that commit, or the
-commit was never pushed, CI sees an older definition and reports the trait as
-awaiting review.
+working tree. The project records two things about a submodule: the commit it
+has checked out, and your rulings on that commit's traits. A fresh clone gets
+your rulings only if it can also fetch that commit. If an edit is not committed
+in the submodule, the project does not record the commit, or the commit was
+never pushed, CI sees an older definition or none at all, and reports the trait
+as awaiting review or unreadable.
 
 `traits acquired verify` catches this before the commit. It compares the rulings
 staged in `traits-lock.json` with those of the last commit, and for each
@@ -200,8 +201,23 @@ submodule whose rulings changed it fails when:
 - the commit checked out in the submodule is not the one staged for it; or
 - that commit is on none of the submodule's remote branches.
 
-It names the submodule and the command to run. It reads only local Git state, so
-a commit counts as pushed as of your last fetch or push.
+It names the submodule and the command to run. Submodules whose rulings did not
+change are not looked at, and neither are those that are not checked out.
+
+The check is only on what you commit. Whatever state a submodule is in, you can
+still review its traits and check against them.
+
+Any pushed branch will do, so a project can follow a branch of a shared
+repository other than its default one. A commit stays fetchable only while a
+branch holds it, though. If the branch is deleted or rewritten, as the branch of
+a pull request often is once it is merged, check out a commit that is still on
+the remote, such as the merged one, and run `git add <submodule>`. Your rulings
+carry over where the wording of a trait did not change.
+
+The check reads only local Git state, so a commit counts as pushed as of your
+last fetch or push.
+
+#### Running it before each commit
 
 Run it from a pre-commit hook. In `.git/hooks/pre-commit`, made executable:
 

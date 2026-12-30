@@ -1,7 +1,5 @@
 import * as S from "effect/Schema"
-import * as Head from "effect/ui/Head"
 import * as Html from "effect/ui/html/Html"
-import * as HtmlHead from "effect/ui/html/HtmlHead"
 
 import { Anywhere } from "../components/Anywhere.ts"
 import { Chapter } from "../components/Chapter.ts"
@@ -14,6 +12,7 @@ import { Socials } from "../components/Socials.ts"
 import { DocsLink, Start } from "../components/Start.ts"
 import { ThemeToggle } from "../components/ThemeToggle.ts"
 import { TraitAnatomy } from "../components/TraitAnatomy.ts"
+import { pageHead } from "../head.ts"
 import { SiteRoute } from "../routes.ts"
 
 export const Landing = Html.component({
@@ -23,14 +22,13 @@ export const Landing = Html.component({
 }).make({
   init: () => ({}),
   update: ($) => $.model,
-  head: () => [
-    Head.title("Traits"),
-    HtmlHead.meta({
-      name: "description",
-      content:
-        "Fix the pattern, not the instance. Traits turns your feedback into traits your agent keeps, checks every change against, and sharpens as it goes."
-    })
-  ],
+  head: () =>
+    pageHead({
+      title: "Traits",
+      description:
+        "Fix the pattern, not the instance. Traits turns your feedback into traits your agent keeps, checks every change against, and sharpens as it goes.",
+      href: SiteRoute.Landing.href()
+    }),
   view: (h) =>
     h.div.class("landing").children(
       h.a

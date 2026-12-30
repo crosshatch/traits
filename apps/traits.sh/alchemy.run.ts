@@ -19,12 +19,14 @@ export default Alchemy.Stack(
   Effect.gen(function* () {
     const stage = yield* Alchemy.Stage
     const env = yield* GitHub.GitHubEnv
-    const options = Match.value({ stage, pr: env?.pr }).pipe(
-      Match.when({ stage: "prod" }, () => ({ domain: "traits.sh" })),
-      Match.when({ pr: Predicate.isNotUndefined }, (target) => ({ domain: `pr-${target.pr}.traits.sh` })),
-      Match.orElse(() => ({}))
-    )
-    const site = yield* Cloudflare.Website.Vite("Website", options)
+    const site = yield* Cloudflare.Website.Vite("Website", {
+      ...Match.value({ stage, pr: env?.pr }).pipe(
+        Match.when({ stage: "prod" }, () => ({ domain: "traits.sh" })),
+        Match.when({ pr: Predicate.isNotUndefined }, (target) => ({ domain: `pr-${target.pr}.traits.sh` })),
+        Match.orElse(() => ({}))
+      ),
+      assets: { notFoundHandling: "404-page" }
+    })
     if (env !== undefined && env.pr !== undefined) {
       yield* GitHub.Comment("PreviewComment", {
         owner: env.owner,

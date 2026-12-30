@@ -49,12 +49,13 @@ will come up again. Only the second warrants a trait.
 
 `reflect` answers in one of three ways:
 
-- **Nothing to keep.** A routine or uncertain message returns `{}`, and the
-  agent carries on.
+- **Nothing to keep.** A routine or uncertain message returns the outcome
+  `None`, and the agent carries on.
 - **Skipped.** When the model leaves the question unanswered, `reflect` returns
-  `{ "skipped": "unanswered" }`, and the agent carries on without retrying.
+  the outcome `Skipped`, and the agent carries on without retrying.
 - **Draft.** When the model is at least 65% confident the feedback holds a
-  practice, `reflect` returns instructions for drafting it.
+  practice, `reflect` returns the outcome `Draft`, with the steps for drafting
+  it in its `next`.
 
 ## Related traits
 
@@ -65,15 +66,18 @@ hold traits:
 
 ```json
 {
-  "related": [
-    {
-      "trait": "style.traits/document-types.md",
-      "relation": "refines",
-      "probability": 0.82
-    }
-  ],
-  "directories": ["style.traits"],
-  "instructions": "Draft one minimal, self-contained trait…"
+  "outcome": {
+    "_tag": "Draft",
+    "related": [
+      {
+        "trait": "style.traits/document-types.md",
+        "relation": "refines",
+        "probability": 0.82
+      }
+    ],
+    "directories": ["style.traits"],
+    "next": ["Draft one minimal, self-contained trait…"]
+  }
 }
 ```
 
@@ -90,8 +94,8 @@ reached, `reflect` returns no related traits.
 ## Drafting
 
 Traits does not draft. The agent drafts from the conversation, following the
-returned instructions: one minimal, self-contained trait for each distinct
-practice, at the broadest scope the feedback supports.
+steps in `next`: one minimal, self-contained trait for each distinct practice,
+at the broadest scope the feedback supports.
 
 - Most feedback yields one trait. The reviewed location is usually an example,
   not the limit: a request to match on a union in a server module can guide

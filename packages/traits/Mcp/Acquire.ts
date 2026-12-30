@@ -32,13 +32,13 @@ export const AcquireParameters = S.Struct({
   }).pipe(S.optionalKey),
   ruling: Acquisition.Ruling.annotateKey({
     description:
-      "A ruling the user gave explicitly. One that answers a prompt holds the path and digest of the candidate the previous call returned. One without a digest changes a ruling already given, such as disabling a trait that is enabled or enabling one that was disabled, and is on the definition the file holds now."
+      "A ruling the user gave explicitly: the one next gives for the answer they chose, or one without a digest that changes a ruling already given."
   }).pipe(S.optionalKey)
 })
 
 export const Acquire = Tool.make("acquire", {
   description:
-    "Call this when the user asks to acquire, adopt, import or review traits from a submodule, a package or another directory, or when traits from outside the project await review. Traits in places Git does not list for the project, such as submodules and ignored directories like node_modules, are checked against only once enabled here. Each call takes the next trait without a ruling, compares it with the traits already checked against and, unless it duplicates one or has a prelude, checks the project against it. It returns the question of whether to enable it in prompt, or asks the user in a form when traits.json asks for forms and the client has them. To enable or disable one trait from outside the project, give ruling with its path and no digest, which changes a ruling already given. A trait whose definition changes after its ruling is asked about again. Never enable a trait the user has not approved. next says what to do.",
+    "Reviews traits from outside the project: those in places Git does not list for it, such as submodules and ignored directories like node_modules, which are checked against only once enabled here. Call it when the user asks to acquire, adopt, import or review such traits, or when some await review. Each call takes the next trait without a ruling and returns the question of whether to enable it in prompt, unless the server asked the user in a form. A trait whose definition changes after its ruling is asked about again. Never enable a trait the user has not approved.",
   parameters: AcquireParameters,
   success: S.Struct({
     remaining: S.Natural.annotateKey({ description: "How many traits have no ruling, the candidate included." }),
@@ -77,6 +77,7 @@ export const Acquire = Tool.make("acquire", {
   dependencies: [...Check.dependencies, McpSchema.McpServerClient]
 })
   .annotate(Tool.Title, "Acquire Traits")
+  .annotate(Tool.Strict, true)
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, false)
 

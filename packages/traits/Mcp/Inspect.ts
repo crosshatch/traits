@@ -11,11 +11,12 @@ export const InspectResult = S.Struct({
 
 export const Inspect = Tool.make("inspect", {
   description:
-    "Read the last successful check in this session, including passes, suspicions, accepted dismissals, incomplete checks, filter exclusions and baseline passes. No file reads or model calls. Returns {} before the first successful check. This snapshot may predate workspace edits. Filter by workspace-relative input path, trait file path or overlapping location (one-based, end exclusive). Whole-file results include every location. Files excluded by all path filters have no digest. Match report.findings to files by path and to checkContext.traits by file.path. scores.probabilities contains the original model probabilities. No textual model rationale is recorded.",
+    "Reads the last successful check in this session without rerunning it: passes, suspicions, accepted dismissals, incomplete checks, filter exclusions and baseline passes. Returns {} before the first successful check. The snapshot may predate workspace edits. path, trait and location narrow what is returned. Match report.findings to files by path and to checkContext.traits by pin.path.",
   parameters: Snapshot.SnapshotFilter,
   success: InspectResult
 })
   .annotate(Tool.Title, "Inspect Assessments")
+  .annotate(Tool.Strict, true)
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
 

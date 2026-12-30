@@ -26,11 +26,10 @@ export const RegexPattern = S.String.annotate({
   )
   .pipe(S.brand("traits/schema/RegexPattern"))
 
-/** Regular expressions that text matches when it matches any one of them. */
+/** One regular expression or several, of which text matches any one. */
 export type RegexPatterns = typeof RegexPatterns.Type
 export const RegexPatterns = S.Union([RegexPattern, S.NonEmptyArray(RegexPattern)]).annotate({
-  description:
-    "Regular expressions that text matches when it matches any one of them. One pattern can be written on its own in place of a list of one."
+  description: "One regular expression or several, of which text matches any one."
 })
 
 /** Whether some text matches any one of the patterns. */
