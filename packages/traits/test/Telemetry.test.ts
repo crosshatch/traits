@@ -50,6 +50,7 @@ layer(services)("Telemetry", (it) => {
         Command.runWith(status, { version: "test" }),
         Effect.provideService(TraitsEnv.TraitsEnv, {
           ci: false,
+          sandbox: undefined,
           doNotTrack: false,
           telemetryDebug: false,
           homeDirectory: home,
@@ -61,6 +62,38 @@ layer(services)("Telemetry", (it) => {
       assert.deepEqual(messages, [
         `Telemetry is off. Could not load ${telemetrySettingsPath}. The settings file is invalid.`
       ])
+    })
+  )
+
+  it.effect("recognizes a cloud sandbox by the variables it sets", () =>
+    Effect.gen(function* () {
+      const detect = (variables: Record<string, string>) =>
+        Effect.map(TraitsEnv.TraitsEnv, (env) => env.sandbox).pipe(
+          Effect.provide(
+            TraitsEnv.layer.pipe(Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(variables))))
+          )
+        )
+      const detected = yield* Effect.all(
+        {
+          none: detect({}),
+          falsy: detect({ IS_SANDBOX: "0", E2B_SANDBOX: "false" }),
+          claudeCode: detect({ CLAUDE_CODE_REMOTE: "true" }),
+          e2b: detect({ E2B_SANDBOX: "true" }),
+          modal: detect({ MODAL_SANDBOX_ID: "sb-1" }),
+          unnamed: detect({ IS_SANDBOX: "1" }),
+          named: detect({ IS_SANDBOX: "1", MODAL_SANDBOX_ID: "sb-1" })
+        },
+        { concurrency: 1 }
+      )
+      assert.deepEqual(detected, {
+        none: undefined,
+        falsy: undefined,
+        claudeCode: "claude-code",
+        e2b: "e2b",
+        modal: "modal",
+        unnamed: "other",
+        named: "modal"
+      })
     })
   )
 
@@ -131,6 +164,7 @@ layer(services)("Telemetry", (it) => {
       assert.notInclude(bodies[0], `"name":"sqlite"`)
       assert.include(bodies[0], "host.cpus")
       assert.include(bodies[0], "host.memory_mb")
+      assert.notInclude(bodies[0], "traits.sandbox")
       assert.include(bodies[0], "exception.type")
       assert.include(bodies[0], "RejectedError")
       assert.include(bodies[0], "DismissalExtractionError")
@@ -167,9 +201,15 @@ layer(services)("Telemetry", (it) => {
       yield* use({})
       assert.lengthOf(bodies, 2)
 
+      yield* Telemetry.TelemetrySettings.update((settings) => ({ ...settings, enabled: true })).pipe(environment)
+      yield* use({ MODAL_SANDBOX_ID: "private" })
+      assert.lengthOf(bodies, 3)
+      assert.include(bodies[2], `{"key":"traits.sandbox","value":{"stringValue":"modal"}}`)
+      assert.notInclude(bodies[2], "private")
+
       yield* fs.writeFileString(file, `{"id":"${settings.id}","enabled":false,"later":1}`)
       yield* use({})
-      assert.lengthOf(bodies, 2)
+      assert.lengthOf(bodies, 3)
       yield* Telemetry.TelemetrySettings.update((settings) => ({ ...settings, enabled: false })).pipe(environment)
       const kept = yield* fs.readFileString(file)
       assert.include(kept, `"later": 1`)

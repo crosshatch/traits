@@ -8,6 +8,7 @@ export const DecisionsCost = "decisions.cost"
 export const TraitsInstallId = "traits.install.id"
 export const TraitsChannel = "traits.channel"
 export const TraitsCi = "traits.ci"
+export const TraitsSandbox = "traits.sandbox"
 export const TraitsHome = "traits.home"
 export const TraitsProjectId = "traits.project.id"
 
