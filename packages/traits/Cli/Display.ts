@@ -10,7 +10,7 @@ import * as String from "effect/String"
 
 import * as Preflight from "../Preflight/index.ts"
 import * as UpdateNotice from "../UpdateNotice.ts"
-import * as TruthyConfig from "../util/TruthyConfig.ts"
+import * as CiConfig from "../util/CiConfig.ts"
 
 export interface Display {
   readonly columns: number | undefined
@@ -24,7 +24,7 @@ export const stdout = Effect.gen(function* () {
   if (!canAnimate || process.stdout.columns === undefined) {
     return plain
   }
-  const ci = yield* TruthyConfig.make("CI")
+  const ci = yield* CiConfig.ci
   if (ci) {
     return plain
   }
@@ -69,7 +69,7 @@ export const stderr = Effect.gen(function* () {
   if (!process.stderr.isTTY) {
     return plain
   }
-  const ci = yield* TruthyConfig.make("CI")
+  const ci = yield* CiConfig.ci
   return yield* Config.String("TERM").pipe(
     Config.withDefault(""),
     Config.map((term) => (ci || term === "dumb" ? plain : { columns: process.stderr.columns, color: false }))

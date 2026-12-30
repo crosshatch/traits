@@ -13,12 +13,13 @@ import * as Path from "effect/Path"
 import * as UserDirectories from "effect/persistence/UserDirectories"
 import * as Struct from "effect/Struct"
 
+import * as CiConfig from "./util/CiConfig.ts"
 import * as TruthyConfig from "./util/TruthyConfig.ts"
 
 export class TraitsEnv extends Context.Service<
   TraitsEnv,
   {
-    /** Whether Traits is running in continuous integration, where it never prompts. Set by CI. */
+    /** Whether Traits is running in continuous integration, where it never prompts. Set by CI, else by the variables of services that do not set it. */
     readonly ci: boolean
     /** The cloud sandbox Traits is running in, `other` for one that only says it is a sandbox, or undefined when none is recognized. Set by the variables those sandboxes set. */
     readonly sandbox: "claude-code" | "e2b" | "modal" | "other" | undefined
@@ -72,7 +73,7 @@ export const layer = Layer.effect(
       Effect.orElseSucceed(() => path.join(homeDirectory, "traits"))
     )
     return yield* Config.all({
-      ci: TruthyConfig.make("CI"),
+      ci: CiConfig.ci,
       sandbox,
       doNotTrack: TruthyConfig.make("DO_NOT_TRACK"),
       telemetryDebug: TruthyConfig.make("TRAITS_TELEMETRY_DEBUG")
