@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm"
 import * as Array from "effect/Array"
+import * as Cache from "effect/Cache"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -9,7 +10,6 @@ import * as Path from "effect/Path"
 import * as Stream from "effect/Stream"
 
 import * as Database from "../Database/index.ts"
-import type { ModelReference } from "../Provider/index.ts"
 import { T } from "../Tables/index.ts"
 import * as LocalDatabase from "./LocalDatabase.ts"
 
@@ -27,16 +27,8 @@ export const copyAssessments = Effect.fn("Local.copyAssessments")(function* (dir
   const source = yield* Layer.build(LocalDatabase.layerFromDirectory(directory)).pipe(
     Effect.map(Context.get(Database.Database))
   )
-  const models = new Map<number, number>()
-  const resolveModel = Effect.fnUntraced(function* (id: number, by: ModelReference) {
-    if (!models.has(id)) {
-      const model = yield* Database.saveModel(by)
-      if (model !== undefined) {
-        models.set(id, model.id)
-      }
-    }
-    return models.get(id)
-  })
+  // oxlint-disable-next-line custom/no-per-call-cache-construction -- Both streams reuse model IDs that belong to this copy's destination transaction.
+  const models = yield* Cache.make({ capacity: Infinity, lookup: Database.saveModel })
   let added = 0
   const assessments = Stream.paginate(0, (after) =>
     source.query.assessments
@@ -51,13 +43,10 @@ export const copyAssessments = Effect.fn("Local.copyAssessments")(function* (dir
     Stream.runForEach(
       Effect.fnUntraced(function* (rows) {
         for (const { id: _, by, segments, ...row } of rows) {
-          const model = yield* resolveModel(row.model, by)
-          if (model === undefined) {
-            continue
-          }
+          const { id } = yield* Cache.get(models, by)
           const [saved] = yield* db
             .insert(T.assessments)
-            .values({ ...row, model })
+            .values({ ...row, model: id })
             .onConflictDoNothing()
             .returning({ id: T.assessments.id })
           if (saved === undefined) {
@@ -68,7 +57,7 @@ export const copyAssessments = Effect.fn("Local.copyAssessments")(function* (dir
                 .where(
                   and(
                     eq(T.assessments.path, row.path),
-                    eq(T.assessments.model, model),
+                    eq(T.assessments.model, id),
                     eq(T.assessments.fileDigest, row.fileDigest),
                     eq(T.assessments.criteriaDigest, row.criteriaDigest)
                   )
@@ -96,16 +85,15 @@ export const copyAssessments = Effect.fn("Local.copyAssessments")(function* (dir
   ).pipe(
     Stream.runForEach(
       Effect.fnUntraced(function* (rows) {
-        const remapped = yield* Effect.forEach(
+        const entries = yield* Effect.forEach(
           rows,
           Effect.fnUntraced(function* (comparison) {
             const { id: _, by, ...row } = comparison
-            const model = yield* resolveModel(row.model, by)
-            return model === undefined ? undefined : { ...row, model }
+            const { id } = yield* Cache.get(models, by)
+            return { ...row, model: id }
           }),
           { concurrency: 1 }
         )
-        const entries = Array.flatMap(remapped, Array.fromNullishOr)
         if (Array.isArrayNonEmpty(entries)) {
           const { length } = yield* db
             .insert(T.comparisons)

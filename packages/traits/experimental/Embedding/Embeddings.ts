@@ -70,10 +70,7 @@ export const embed = Effect.fn("Embeddings.embed")(function* (texts: ReadonlyArr
   }
   const missing = Array.filter([...textOf.keys()], (key) => !vectors.has(key))
   if (Array.isArrayNonEmpty(missing)) {
-    const model = saved ?? (yield* Database.saveModel(configured))
-    if (model === undefined) {
-      return yield* Effect.die("The embedding model was not saved")
-    }
+    const { id } = saved ?? (yield* Database.saveModel(configured))
     const embedder = yield* EmbeddingModel.EmbeddingModel
     for (const chunk of Array.chunksOf(missing, requestSize)) {
       const { embeddings } = yield* embedder.embedMany(Array.map(chunk, (key) => textOf.get(key)!)).pipe(
@@ -83,7 +80,7 @@ export const embed = Effect.fn("Embeddings.embed")(function* (texts: ReadonlyArr
         })
       )
       const rows = Array.zipWith(chunk, embeddings, (key, embedding) => ({
-        model: model.id,
+        model: id,
         digest: key,
         vector: pipe(embedding.vector, Vector.fromNumbers, Vector.normalize),
         used: now

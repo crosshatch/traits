@@ -28,6 +28,36 @@ const saved = ({
   }) satisfies TestDatabase.SavedAssessment
 
 layer(NodeServices.layer)("copyAssessments", (it) => {
+  it.effect("saves a shared model once across assessments and comparisons", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const source = yield* fs.makeTempDirectoryScoped()
+      yield* Effect.gen(function* () {
+        const db = yield* Database
+        yield* db.insert(T.models).values({ id: 1, provider: "openai", model: "gpt" })
+        const first = String.repeat("0", 64)
+        const second = String.repeat("1", 64)
+        yield* db.insert(T.assessments).values({
+          model: 1,
+          path: "a.ts",
+          fileDigest: first,
+          criteriaDigest: second,
+          complete: false,
+          baselined: true
+        })
+        yield* db.insert(T.comparisons).values({ model: 1, first, second, relation: "distinct", probability: 1 })
+      }).pipe(Effect.provide(TestDatabase.layerFromDirectory(source)))
+      yield* Effect.gen(function* () {
+        const db = yield* Database
+        yield* db.$client.unsafe(
+          "CREATE TEMP TRIGGER reject_repeat BEFORE UPDATE ON models BEGIN SELECT RAISE(ABORT, 'repeated model upsert'); END"
+        )
+        const added = yield* copyAssessments(source)
+        assert.strictEqual(added, 2)
+      }).pipe(Effect.provide(TestDatabase.layerFromTemporaryDirectory))
+    })
+  )
+
   it.effect("remaps comparison models and preserves both incoming and local dismissals", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem

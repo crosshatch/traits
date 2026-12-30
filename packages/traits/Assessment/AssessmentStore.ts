@@ -102,11 +102,8 @@ export const record = Effect.fn("AssessmentStore.record")(function* (
 ) {
   const db = yield* Database.Database
   yield* Effect.gen(function* () {
-    const modelRow = yield* Database.saveModel(model)
-    if (modelRow === undefined) {
-      return
-    }
-    const saved = { path: file.path, model: modelRow.id, fileDigest: file.digest }
+    const { id } = yield* Database.saveModel(model)
+    const saved = { path: file.path, model: id, fileDigest: file.digest }
     const tracked = Array.filter(
       updates,
       (update) =>
@@ -191,16 +188,13 @@ export const baseline = Effect.fn("AssessmentStore.baseline")(function* (
   }
   const db = yield* Database.Database
   return yield* Effect.gen(function* () {
-    const modelRow = yield* Database.saveModel(model)
-    if (modelRow === undefined) {
-      return 0
-    }
+    const { id } = yield* Database.saveModel(model)
     return yield* db
       .insert(T.assessments)
       .values(
         Array.map(traits, (trait) => ({
           path: file.path,
-          model: modelRow.id,
+          model: id,
           fileDigest: file.digest,
           criteriaDigest: trait.pin.digest,
           complete: false,
