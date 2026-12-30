@@ -9,19 +9,20 @@ order: 5
 
 ## Variables
 
-| Variable                   | Effect                                                                                  |
-| -------------------------- | --------------------------------------------------------------------------------------- |
-| `OPENAI_API_KEY`           | Credentials for the `openai` provider.                                                  |
-| `OPENROUTER_API_KEY`       | Credentials for the `openrouter` provider.                                              |
-| `CLOUDFLARE_ACCOUNT_ID`    | The account for the `cloudflare` provider, with `CLOUDFLARE_API_TOKEN`.                 |
-| `CLOUDFLARE_API_TOKEN`     | Credentials for the `cloudflare` provider.                                              |
-| `CLOUDFLARE_AI_GATEWAY_ID` | Optionally, the AI Gateway to send `cloudflare` requests through.                       |
-| `TRAITS_DATABASE_DIR`      | The directory that holds `traits.sqlite`, instead of the main working tree's root.      |
-| `CI`                       | Disables prompts and interactive progress output.                                       |
-| `TERM`                     | `dumb` turns off interactive progress output.                                           |
-| `DO_NOT_TRACK`             | Turns telemetry off, whatever is saved.                                                 |
-| `TRAITS_TELEMETRY_DEBUG`   | Prints telemetry instead of sending it.                                                 |
-| `TRAITS_SESSION_ID`        | Set by Traits for the agents it starts, which marks their MCP sessions as child agents. |
+| Variable                                                              | Effect                                                                                  |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `OPENAI_API_KEY`                                                      | Credentials for the `openai` provider.                                                  |
+| `OPENROUTER_API_KEY`                                                  | Credentials for the `openrouter` provider.                                              |
+| `CLOUDFLARE_ACCOUNT_ID`                                               | The account for the `cloudflare` provider, with `CLOUDFLARE_API_TOKEN`.                 |
+| `CLOUDFLARE_API_TOKEN`                                                | Credentials for the `cloudflare` provider.                                              |
+| `CLOUDFLARE_AI_GATEWAY_ID`                                            | Optionally, the AI Gateway to send `cloudflare` requests through.                       |
+| `TRAITS_DATABASE_DIR`                                                 | The directory that holds `traits.sqlite`, instead of the main working tree's root.      |
+| `CI`                                                                  | Disables prompts and interactive progress output.                                       |
+| `TERM`                                                                | `dumb` turns off interactive progress output.                                           |
+| `DO_NOT_TRACK`                                                        | Turns telemetry off, whatever is saved.                                                 |
+| `TRAITS_TELEMETRY_DEBUG`                                              | Prints telemetry instead of sending it.                                                 |
+| `CLAUDE_CODE_REMOTE`, `E2B_SANDBOX`, `MODAL_SANDBOX_ID`, `IS_SANDBOX` | Set by cloud sandboxes, and only used to name the sandbox in [telemetry](telemetry.md). |
+| `TRAITS_SESSION_ID`                                                   | Set by Traits for the agents it starts, which marks their MCP sessions as child agents. |
 
 ## `.env`
 

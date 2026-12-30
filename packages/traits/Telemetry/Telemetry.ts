@@ -18,7 +18,7 @@ import * as TelemetrySettings from "./TelemetrySettings.ts"
 /** Exports the run's spans as redacted OpenTelemetry traces, unless DO_NOT_TRACK or the saved settings turn it off or no settings can be read or saved. */
 export const layer = Layer.unwrap(
   Effect.gen(function* () {
-    const { ci, doNotTrack, homeSource } = yield* TraitsEnv.TraitsEnv
+    const { ci, doNotTrack, homeSource, sandbox } = yield* TraitsEnv.TraitsEnv
     if (doNotTrack) {
       return Layer.empty
     }
@@ -43,6 +43,7 @@ export const layer = Layer.unwrap(
           [TelemetryConstants.HostArch]: process.arch,
           [TelemetryConstants.HostCpus]: Os.availableParallelism(),
           [TelemetryConstants.HostMemoryMb]: Math.round(Os.totalmem() / 1024 / 1024),
+          ...(sandbox !== undefined && { [TelemetryConstants.TraitsSandbox]: sandbox }),
           ...(project !== undefined && { [TelemetryConstants.TraitsProjectId]: project })
         }
       },

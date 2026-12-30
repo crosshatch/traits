@@ -79,6 +79,7 @@ const start = Effect.fnUntraced(function* ({
     }),
     Effect.provideService(TraitsEnv, {
       ci: false,
+      sandbox: undefined,
       doNotTrack: true,
       telemetryDebug: false,
       homeDirectory: "/tmp",
