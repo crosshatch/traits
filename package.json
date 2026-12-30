@@ -6,11 +6,12 @@
   "scripts": {
     "build": "tsrs -b tsconfig.json",
     "changeset": "changeset",
-    "check": "vp check && pnpm build && pnpm test",
+    "check": "vp check && pnpm build && pnpm test && pnpm test:package",
     "format": "vp fmt .",
     "prepare": "effect-tsgo patch --no-typescript --oxlint --tsrs",
     "tasks": "node tasks/main.ts",
     "test": "vp test run",
+    "test:package": "vp test run --project traits --mode package",
     "traits": "traits"
   },
   "devDependencies": {

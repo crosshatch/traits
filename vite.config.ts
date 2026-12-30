@@ -264,15 +264,15 @@ export default defineConfig({
     projects: [
       "oxlints/vite.config.ts",
       "packages/@traits/opencode/vite.config.ts",
-      {
+      (env) => ({
         test: {
           alias: { vitest: import.meta.resolve("vite-plus/test") },
-          include: ["packages/traits/**/*.test.ts"],
+          include: [env.mode === "package" ? "packages/traits/**/*.package.ts" : "packages/traits/**/*.test.ts"],
           name: "traits",
           testTimeout: 30_000,
           server: { deps: { inline: ["@effect/vitest"] } }
         }
-      }
+      })
     ]
   }
 })
