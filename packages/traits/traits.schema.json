@@ -176,10 +176,7 @@
         }
       ],
       "items": {
-        "type": "string",
-        "pattern": "\\S",
-        "maxLength": 500,
-        "description": "A glob pattern for /-separated paths relative to some directory, such as **/*.{ts,tsx}: * matches within one name, ? one character, [abc] one of a set, ** any number of whole directories, and {a,b} either alternative. A pattern ending in / matches everything under that directory. Names starting with . are matched like any other, and malformed syntax matches literally."
+        "$ref": "#/definitions/GlobPattern"
       }
     },
     "exclude": {
@@ -190,10 +187,7 @@
         }
       ],
       "items": {
-        "type": "string",
-        "pattern": "\\S",
-        "maxLength": 500,
-        "description": "A glob pattern for /-separated paths relative to some directory, such as **/*.{ts,tsx}: * matches within one name, ? one character, [abc] one of a set, ** any number of whole directories, and {a,b} either alternative. A pattern ending in / matches everything under that directory. Names starting with . are matched like any other, and malformed syntax matches literally."
+        "$ref": "#/definitions/GlobPattern"
       }
     },
     "oversized": {
@@ -204,10 +198,7 @@
         }
       ],
       "items": {
-        "type": "string",
-        "pattern": "\\S",
-        "maxLength": 500,
-        "description": "A glob pattern for /-separated paths relative to some directory, such as **/*.{ts,tsx}: * matches within one name, ? one character, [abc] one of a set, ** any number of whole directories, and {a,b} either alternative. A pattern ending in / matches everything under that directory. Names starting with . are matched like any other, and malformed syntax matches literally."
+        "$ref": "#/definitions/GlobPattern"
       }
     },
     "disable": {
@@ -218,10 +209,7 @@
         }
       ],
       "items": {
-        "type": "string",
-        "pattern": "\\S",
-        "maxLength": 500,
-        "description": "A glob pattern for /-separated paths relative to some directory, such as **/*.{ts,tsx}: * matches within one name, ? one character, [abc] one of a set, ** any number of whole directories, and {a,b} either alternative. A pattern ending in / matches everything under that directory. Names starting with . are matched like any other, and malformed syntax matches literally."
+        "$ref": "#/definitions/GlobPattern"
       }
     }
   },
@@ -251,6 +239,12 @@
           "description": "A probability, from 0 to 1."
         }
       ]
+    },
+    "GlobPattern": {
+      "type": "string",
+      "pattern": "\\S",
+      "maxLength": 500,
+      "description": "A glob pattern for /-separated paths relative to some directory, such as **/*.{ts,tsx}: * matches within one name, ? one character, [abc] one of a set, ** any number of whole directories, and {a,b} either alternative. A pattern ending in / matches everything under that directory. Names starting with . are matched like any other, and malformed syntax matches literally."
     }
   }
 }

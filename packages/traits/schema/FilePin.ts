@@ -12,6 +12,7 @@ export const FilePin = S.Struct({
   path: WorkspacePath,
   digest: Digest.Digest
 }).annotate({
+  identifier: "FilePin",
   description: "A specific version of a workspace file, identified by its path and content digest."
 })
 

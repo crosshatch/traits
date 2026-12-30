@@ -84,6 +84,7 @@ const Definition = V.Struct({
 /** A complete trait definition combining its frontmatter and optional Markdown body. */
 export type Trait = typeof Trait.Type
 export const Trait = V.extract(Definition, "trait").annotate({
+  identifier: "Trait",
   description: "A complete trait definition combining its frontmatter and optional Markdown body."
 })
 

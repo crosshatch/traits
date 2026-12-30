@@ -66,7 +66,7 @@ versions `proposeTraits` returned, so the save fails if a file changed since.
 
 Call it when the user asks to take traits from a submodule, a package or another
 directory, or when [acquired traits](sharing.md) await review. It takes the next
-trait without a ruling and returns it as `next`: its `candidate`, with the
+trait without a ruling and returns it as `analysis`: its `candidate`, with the
 definition and digest, the traits already checked against that it duplicates,
 contradicts or overlaps in `tensions`, and the files it would flag in `preview`.
 A trait that duplicates another, or that has a prelude, has no `preview`: it is
@@ -81,6 +81,9 @@ an acquired trait or the definition has changed since it was shown. With
 instead and records your answer itself, returned as `recorded`. After a trait is
 enabled, the agent checks against it and settles what it flags before calling
 again for the next.
+
+A reply carries `next` when there is a step for the agent to take, such as how
+to answer the `prompt`.
 
 It also changes a ruling already given. Ask your agent to enable or disable one
 acquired trait and it calls `acquire` with a `ruling` that has the `path` and no
@@ -102,6 +105,10 @@ resolved, and the number of trait pairs that could not be compared.
 `verbose: true` adds every assessed segment with its scores and verdict. Results
 are cached per file, except for traits with [preludes](preludes.md).
 
+A reply carries `next` only when the report holds suspicions, contradictions or
+incomplete checks, with one short step for each. The step for suspicions tells
+the agent to fix or dismiss them and check again. Uncertain matches get no step.
+
 `files` and `traits` narrow one check to some of the files and traits the
 project selects. Each takes one workspace-relative path or glob, or a list of
 them, and a directory stands for everything under it. A `traits` pattern that
@@ -116,7 +123,7 @@ finding's ID once, with concrete evidence of up to 2,000 characters, and only
 for findings marked dismissible. A dismissal passes the finding's location, or
 the whole file, until the file or the trait's criteria change. It returns the
 accepted IDs and the rejected ones with a reason: `Stale`, `Duplicate`,
-`NotDismissible` or `Unreadable`. See
+`NotDismissible` or `Unreadable`. `next` says what to do about stale IDs. See
 [settling findings](fixing.md#through-mcp).
 
 ## inspect
