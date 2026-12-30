@@ -12,4 +12,4 @@ export const FileFindings = atLeastOne(
     /** The file's path, relative to the workspace root. */
     path: WorkspacePath
   }
-).annotate({ description: "Everything to act on or know about one file." })
+).annotate({ identifier: "FileFindings", description: "Everything to act on or know about one file." })

@@ -14,7 +14,10 @@ export const TensionDismissal = S.Struct({
   first: WorkspacePath.annotateKey({ description: "The path of one trait file." }),
   second: WorkspacePath.annotateKey({ description: "The path of the other." }),
   reason: Reason.annotateKey({ description: "Why both can stay as they are." })
-}).annotate({ description: "A tension between two trait files that is no longer to be reported." })
+}).annotate({
+  identifier: "TensionDismissal",
+  description: "A tension between two trait files that is no longer to be reported."
+})
 
 /**
  * Records that each pair of traits, as the two files now stand, can stay as it is, so a search for tensions stops

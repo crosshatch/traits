@@ -11,7 +11,9 @@ export const TraitDraft = S.Struct({ directory, trait: Trait })
 
 /** A trait definition that replaces existing traits, saved beside them unless a directory is given. */
 export type TraitReplacement = typeof TraitReplacement.Type
-export const TraitReplacement = S.Struct({ directory: directory.pipe(S.optionalKey), trait: Trait })
+export const TraitReplacement = S.Struct({ directory: directory.pipe(S.optionalKey), trait: Trait }).annotate({
+  identifier: "TraitReplacement"
+})
 
 const V = VariantSchema.make({
   variants: ["applied", "recorded"],

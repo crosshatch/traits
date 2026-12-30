@@ -27,4 +27,4 @@ export const Suspicion = S.Struct({
       "The model's probability that the assertion holds. The closer to the threshold, the less certain the finding."
   }),
   threshold: Threshold.Threshold
-})
+}).annotate({ identifier: "Suspicion" })

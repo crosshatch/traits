@@ -1832,6 +1832,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
           segments: [{ path: "a.ts", reason: "conformance", scores: TestScores.make(0.8, 0.49) }]
         }
       })
+      assert.isUndefined(decoded.next)
       yield* fs.writeFileString(
         path.join(root, "traits.json"),
         `{"models":{"decision":"openai/gpt"},"threshold":[0.5,0.5]}`

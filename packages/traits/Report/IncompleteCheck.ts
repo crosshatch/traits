@@ -8,4 +8,4 @@ export type IncompleteCheck = typeof IncompleteCheck.Type
 export const IncompleteCheck = S.Struct({
   trait: WorkspacePath,
   reason: IncompleteAssessmentReason.IncompleteAssessmentReason
-})
+}).annotate({ identifier: "IncompleteCheck" })

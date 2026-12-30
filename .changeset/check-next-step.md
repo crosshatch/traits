@@ -9,3 +9,9 @@ check again. The `dismiss` tool's reply carries `next` for stale, duplicate and
 unreadable rejections. The `acquire` tool's reply names its steps `next` too, in
 place of `instructions`, and returns the candidate trait as `analysis`. The
 descriptions of `check`, `dismiss` and `acquire` no longer repeat these steps.
+
+The tool definitions the MCP server sends are about 60% smaller: schemas that
+several tools repeat, such as a trait definition, are now defined once and
+referenced, and the `evolve` and `proposeTraits` descriptions no longer restate
+their parameters. `traits.schema.json` shares its glob pattern definition the
+same way.

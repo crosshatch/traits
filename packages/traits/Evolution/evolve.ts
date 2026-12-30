@@ -38,7 +38,7 @@ export const EvolveInput = atLeastOne(
       description: "Why these traits are changing, including the intent of any split, merge or removal."
     })
   }
-)
+).annotate({ identifier: "TraitChange" })
 
 /** Replace a set of trait files together. Stage beside each target so links never cross devices. A trait saved in a submodule is enabled in the configuration with its new digest, and one removed from a submodule loses its entry. */
 export const evolve = Effect.fn("Evolution.evolve")(
