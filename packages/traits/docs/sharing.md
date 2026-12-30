@@ -275,6 +275,14 @@ acquired trait and write your own.
 
 When an agent proposes a trait in a submodule, or a change to one you have
 enabled there, approving the proposal is the review: the trait is saved and
-enabled in `traits.json` with its new digest, and one that is removed loses its
-entry. Proposals in other ignored directories, such as `node_modules`, are
-refused.
+enabled in `traits-lock.json` with its new digest, and one that is removed loses
+its entry. It is checked against straight away.
+
+The change is then yours to share. Traits saves the file and leaves Git alone,
+and the agent tells you so: commit and push the change in the submodule, run
+`git add <submodule>` in your project and commit that. Until then only you have
+it, which [`traits acquired verify`](#committing-rulings-on-a-submodules-traits)
+catches before a commit.
+
+Proposals in other ignored directories, such as `node_modules`, are refused
+before you are asked.

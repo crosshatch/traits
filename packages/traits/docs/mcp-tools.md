@@ -51,7 +51,9 @@ lists the files it replaces in `before` and their complete replacements in
 with them isn't asked yet: the result lists the tensions, `next` says how to
 draft alternatives, and the agent calls again with
 `{ "change": …, "alternatives": [ … ] }`, one to three alternatives. You decide
-on each change separately. It never saves traits.
+on each change separately. A change that would save a trait in a directory Git
+ignores, such as `node_modules`, fails before you are asked. It never saves
+traits.
 
 ## evolve
 
@@ -60,7 +62,9 @@ paths in `before`, complete definitions in `after`, and a `reason`. Omit
 `before` to create traits and `after` to delete them. `expected` passes the file
 versions `proposeTraits` returned, so the save fails if a file changed since.
 `dismissals` records tensions you chose to keep both traits of, exactly as
-`proposeTraits` returned them. It returns the paths read and written.
+`proposeTraits` returned them. It returns the paths read and written. When the
+change was saved in a submodule, `next` has the agent tell you that it still has
+to be committed and pushed there.
 
 ## acquire
 
