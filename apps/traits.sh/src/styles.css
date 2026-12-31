@@ -150,18 +150,12 @@
   :root[data-theme="dark"] {
     color-scheme: dark;
   }
-  html {
-    scroll-behavior: smooth;
-    scroll-padding-top: 2rem;
-  }
   /*
-   * Closing search puts the page back where it was by setting `scrollTop`, which
-   * smooth scrolling would animate from the top or, in Chrome, leave there.
-   * Remove this once Effect restores the position without animating:
-   * https://github.com/Effect-TS/effect/issues/12671
+   * No smooth scrolling: closing a dialog puts the page back where it was by
+   * setting `scrollTop`, and `scroll-behavior: smooth` leaves it at the top.
    */
-  html:has(.docs-search-popup) {
-    scroll-behavior: auto;
+  html {
+    scroll-padding-top: 2rem;
   }
   body {
     min-width: 320px;
@@ -231,9 +225,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    html {
-      scroll-behavior: auto;
-    }
     *,
     *::before,
     *::after {
@@ -609,7 +600,8 @@
       .draw-fade,
       .draw-slide,
       .draw-stroke {
-        animation: linear both;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
         animation-timeline: --loop-drawing;
         animation-range: cover var(--from) cover var(--to);
       }
