@@ -105,6 +105,7 @@
     "provide-effectful-service-values-with-provide-service-effect": "y:f31ed02b7da4598a1e88dd833e39a6da89c9aea7ed09fad3211812ebb923904e",
     "provide-layers-inline-not-through-wrappers": "y:12d098f6a4183e8315ba2a28a5418e80de662aef34945a0ef4ec5df368d7f3bf",
     "provide-selected-services-at-call-site": "y:34d9bfadc72a44aa87f70708263f91f1856bfb8fd52b7adfb368d40d34d8e80b",
+    "purposeful-workflow-steps": "y:672ebf3f77075530ebb4fd9a061000123b5446f2acae96469fa9e90b31de4205",
     "recoverable-outcomes-as-results": "y:afc623c9fe29faf8061a73e9f41266a26875dafee5a3535467d520dc50b4f54e",
     "redact-secrets-at-source": "y:9e0be16c601b04fd7c8a62d4c3370c2d91f312b652b92e2c60f944f56e03ee54",
     "remove-obsolete-release-age-exceptions": "y:96b2fd542781e169b220eba333c4ac66d0f6b98cd551f618294ea5c33a73ecf9",
