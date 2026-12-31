@@ -21,23 +21,15 @@ there is a trait to propose or something needs your attention.
 ## What the agent sends
 
 Traits never sees the conversation. The agent sends a short summary of the new
-feedback in `insight`, up to 4,000 characters, describing the practice, the
-alternative, the rationale and any limits the message supports, with the
-reviewed code as an example. Secrets, personal details and raw transcripts are
-left out.
+feedback, up to 4,000 characters: the practice, the alternative, the rationale
+and any limits the message supports, with the reviewed code as an example.
+Secrets, personal details and raw transcripts are left out.
 
-```json
-{
-  "insight": "The reviewer asked for JSDoc above the type alias so editor hover shows the domain explanation."
-}
-```
-
-The agent screens each message separately as it arrives, even mid-turn,
-including questions, corrections and routine requests. It skips messages that
-only say to proceed, retry or stop, and replies that only accept or decline a
-pending proposal. Approving a practice the agent suggested is feedback, even
-when all you say is "yes". For a mixed reply it summarizes only the new
-feedback.
+The agent screens each message separately as it arrives, including questions,
+corrections and routine requests. It skips messages that only say to proceed,
+retry or stop, and replies that only accept or decline a pending proposal.
+Approving a practice the agent suggested is feedback, even when all you say is
+"yes".
 
 ## Screening
 
@@ -47,39 +39,15 @@ a destination when adding a trait describes how one feature behaves. Deciding
 whether a trait belongs in a shared or a project collection is a judgment that
 will come up again. Only the second warrants a trait.
 
-`reflect` answers in one of three ways:
-
-- **Nothing to keep.** A routine or uncertain message returns the outcome
-  `None`, and the agent carries on.
-- **Skipped.** When the model leaves the question unanswered, `reflect` returns
-  the outcome `Skipped`, and the agent carries on without retrying.
-- **Draft.** When the model is at least 65% confident the feedback holds a
-  practice, `reflect` returns the outcome `Draft`, with the steps for drafting
-  it in its `next`.
+A routine or uncertain message ends there, and the agent carries on. When the
+model is at least 65% confident the feedback holds a practice, `reflect` asks
+the agent for a draft.
 
 ## Related traits
 
-Before returning a draft, Traits compares the summary with every existing trait,
-one question per trait, and returns up to ten that the feedback may repeat,
-contradict or refine, most probable first, with the directories that already
-hold traits:
-
-```json
-{
-  "outcome": {
-    "_tag": "Draft",
-    "related": [
-      {
-        "trait": "style.traits/document-types.md",
-        "relation": "refines",
-        "probability": 0.82
-      }
-    ],
-    "directories": ["style.traits"],
-    "next": ["Draft one minimal, self-contained trait…"]
-  }
-}
-```
+With the request for a draft, Traits returns up to ten existing traits that the
+feedback may repeat, contradict or refine, most probable first, and the
+directories that already hold traits.
 
 | Relation      | Meaning                                                             |
 | ------------- | ------------------------------------------------------------------- |
@@ -88,14 +56,13 @@ hold traits:
 | `refines`     | The feedback would narrow or extend the trait, or add an exception. |
 
 The relations are estimates from the summary alone, so the agent reads each
-related trait before drafting. Without funding, or when the model cannot be
-reached, `reflect` returns no related traits.
+related trait before drafting.
 
 ## Drafting
 
-Traits does not draft. The agent drafts from the conversation, following the
-steps in `next`: one minimal, self-contained trait for each distinct practice,
-at the broadest scope the feedback supports.
+Traits does not draft. The agent drafts from the conversation: one minimal,
+self-contained trait for each distinct practice, at the broadest scope the
+feedback supports.
 
 - Most feedback yields one trait. The reviewed location is usually an example,
   not the limit: a request to match on a union in a server module can guide
@@ -107,8 +74,8 @@ at the broadest scope the feedback supports.
   Where the practice contradicts or refines one, it proposes a change to that
   trait instead of a second trait for the same practice.
 
-The draft goes to you for approval with `proposeTraits`; see
-[approving traits](adopting.md). Nothing is written until you approve it.
+The draft goes to you for approval; see [approving traits](adopting.md). Nothing
+is written until you approve it.
 
 ## Cost
 

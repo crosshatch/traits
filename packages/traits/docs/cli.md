@@ -8,10 +8,8 @@ order: 1
 # CLI
 
 Run the CLI from anywhere in the repository with your package manager's runner,
-such as `npx traits check`. `traits <command> --help` describes any command.
-Decisions that commands save live in the main working tree's `traits.sqlite`, so
-every worktree of the repository shares them. `traits --version` prints the
-installed version.
+such as `npx traits check`. `traits <command> --help` describes any command, and
+`traits --version` prints the installed version.
 
 No command edits code or trait files. The CLI checks, reports and records
 rulings. Fixing findings, sharpening traits and resolving tensions is the work
@@ -47,17 +45,10 @@ read and fill the same saved decisions as full ones.
 | `--verbose`            | Show all assessed segments and scores.                                                                                                         |
 
 `--snapshot` is how the [GitHub Action](github-action.md) carries decisions from
-one run to the next: it uploads the file a run leaves there. Decisions are saved
-even when the check reports suspicions or finishes incomplete. Choose a
-directory separate from the live database.
+one run to the next: it uploads the file a run leaves there. Choose a directory
+separate from the live database.
 
-`--dotenv` looks for the file from the current directory, then the workspace
-root, then the root of the repository's main worktree. Without it, Traits reads
-`.env` when there is one.
-
-The command never edits code or traits. To have findings fixed, ask an agent
-connected to the [Traits MCP server](mcp.md); see
-[settling findings](fixing.md).
+Without `--dotenv`, Traits reads `.env` when there is one.
 
 | Exit code | Meaning                                                                                                                                                                                                                     |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -133,7 +124,7 @@ baseline pass holds for one version of a file, one version of a trait's criteria
 and the configured decision model.
 [Oversized files](filters-and-placement.md#oversized-files) are left out, as in
 a check. See
-[saved decisions](local-database.md#taking-the-existing-codebase-as-the-baseline).
+[the baseline](local-database.md#taking-the-existing-codebase-as-the-baseline).
 `--snapshot directory` saves the decisions as it does for
 [`traits check`](#traits-check).
 
@@ -154,7 +145,7 @@ Deletes every saved assessment and trait comparison that the current checkout
 would not reuse: those of files no longer checked, of other decision models, of
 earlier versions of files and of criteria no trait holds now. `--dry-run` prints
 what would be deleted without deleting anything. See
-[saved decisions](local-database.md#pruning-saved-assessments).
+[pruning](local-database.md#pruning-saved-assessments).
 
 ## traits telemetry
 

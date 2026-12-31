@@ -18,35 +18,18 @@ the server tells the agent how to use its tools:
 
 Clients decide when to call tools, so how fully this happens depends on the
 agent following those instructions. [The MCP tools](mcp-tools.md) lists every
-tool and its input.
+tool.
 
 The server is the only way Traits has code or traits changed. Your agent makes
 each change, and each change to a trait needs your approval. The CLI reports and
 records rulings; see [who does what](introduction.md#who-does-what).
 
-## Which tools are listed
-
-The server lists every tool while Traits is on, and tells the client when the
-list changes.
-
-- While Traits is off, only `enable` is listed, so the other tools take no room
-  in the agent's context.
-- `reflect`, `proposeTraits`, `evolve`, `acquire`, `enable` and `disable` are
-  listed in parent sessions only.
-
-A **child session** is one opened by an agent that Traits started itself, for a
-review. Traits marks them with `TRAITS_SESSION_ID`, and they cannot reflect,
-propose or evolve.
-
-The server rechecks the list after every call. Turning Traits off or on from
-another worktree is picked up on this session's next call.
-
 ## Turning Traits on and off
 
 Traits is on until you turn it off. Ask your agent to turn Traits off and it
-calls `disable`: every tool but `enable` is hidden across the repository's
-worktrees and across restarts. A child session stays on, so
-`traits check --review` keeps working, and so does the CLI.
+calls `disable`: every tool but `enable` is hidden, so the others take no room
+in the agent's context, across the repository's worktrees and across restarts.
+The CLI keeps working, and so does `traits check --review`.
 
 Ask your agent for trait checking to turn it back on. It calls `enable`, and the
 other tools return.
@@ -69,11 +52,8 @@ forms appear.
 ## Several sessions at once
 
 Every session in every worktree of a repository shares one
-[local database](local-database.md), with its saved decisions. A decision one
-session pays for is reused by all of them. Writes to trait files are coordinated
-by a lock on the project. The sessions never talk to each other: the database is
-the only thing they share. See
-[how processes stay in step](local-database.md#how-processes-stay-in-step).
+[local database](local-database.md), so a decision one session pays for is
+reused by all of them, and two sessions never write the same trait file at once.
 
 ## Updates
 

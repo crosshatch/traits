@@ -26,9 +26,6 @@ applies to it, taken without asking the model. See
 **Check target.** A file a check may assess: tracked or trackable by Git,
 narrowed by `include` and `exclude`. See [filters](filters-and-placement.md).
 
-**Child session.** An MCP session opened by an agent Traits started itself,
-which cannot reflect, propose or evolve. See [Traits in your agent](mcp.md).
-
 **Collection.** A directory whose name ends in `traits`, whose Markdown files
 are traits. See
 [filters and placement](filters-and-placement.md#where-trait-files-live).
@@ -39,42 +36,15 @@ subject is present.
 **Decision model.** The model, set as `models.decision` in `traits.json`, that
 answers every question a check asks.
 
-**Disabled trait.** An acquired trait the project reviewed and turned down,
-recorded in `traits-lock.json` with `n` so it is not asked about again. See
-[sharing traits](sharing.md#the-states-of-an-acquired-trait).
-
 **Dismissal.** A record, with evidence, that a suspicion is a false positive. It
 lasts while the file, the trait's criteria and the model are unchanged. See
 [settling findings](fixing.md).
 
-**Enabled trait.** An acquired trait the project reviewed and accepted, recorded
-in `traits-lock.json` with `y` and checked against while its definition is
-unchanged. See [sharing traits](sharing.md#the-states-of-an-acquired-trait).
-
-**Evolution.** One change to traits: the files it replaces, their replacements
-and a reason. See [approving traits](adopting.md).
-
-**Hydration.** Adding decisions made elsewhere to the local database, with
-`traits pull`, `traits baseline` or the GitHub Action's snapshot. See
-[the local database](local-database.md).
-
 **Incomplete check.** A file and trait the check could not finish, retried on
 the next run.
 
-**Local database.** `traits.sqlite`, the one file where every Traits process in
-a repository saves decisions, loads decisions made elsewhere and coordinates
-with the others. See [the local database](local-database.md).
-
 **Metatrait.** A trait whose `path` matches trait files, so it checks traits.
 See [metatraits](metatraits.md).
-
-**Off.** The state Traits is in after `disable`, which hides every MCP tool but
-`enable` across the repository's worktrees. See
-[turning Traits on and off](mcp.md#turning-traits-on-and-off).
-
-**Pending trait.** An acquired trait with no ruling, or whose definition has
-changed since its ruling. It is not checked against until reviewed. See
-[sharing traits](sharing.md#the-states-of-an-acquired-trait).
 
 **Purpose.** Why a trait's practice matters. It informs the assertion and adds
 no obligations.
@@ -99,11 +69,6 @@ settled: fixed or dismissed as a false positive.
 
 **Trait.** One practice your project keeps, as a Markdown file. See
 [What is a trait?](traits.md).
-
-**Unreadable trait.** An acquired trait with a ruling whose file no longer
-parses, or is missing along with the place it came from, as when a submodule has
-not been fetched. See
-[sharing traits](sharing.md#the-states-of-an-acquired-trait).
 
 **Uncertain finding.** A score between the cutoffs, a reason to refine a trait's
 wording. See [sharpening traits](refining.md).

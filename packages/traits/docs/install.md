@@ -57,13 +57,9 @@ The rest of this page walks through setting it up by hand.
 
    Put them in a `.env` file at the root of the repository, and keep that file
    out of version control. A harness rarely starts the server with your shell's
-   environment, so the file is the dependable place. Traits looks for `.env` in
-   the directory it is started from, then the root of the repository, then the
-   root of the main worktree. A variable already set in the environment takes
-   precedence. To read another file, add `--dotenv <file>` to the command.
-   Custom filenames follow normal discovery rules. Add the file to `.gitignore`.
-   If Git already tracks it, add its workspace-relative path to `exclude` in
-   `traits.json`. Exclude any hard links separately.
+   environment, so the file is the dependable place. A variable already set in
+   the environment takes precedence. To read another file, add `--dotenv <file>`
+   to the command.
 
 4. Add `.env`, `/traits.sqlite` and `/traits.sqlite-*` to the root `.gitignore`.
    `traits.sqlite` holds the [local database](local-database.md).
@@ -150,14 +146,8 @@ Create `.cursor/mcp.json` at the root of the project, or add the server to
 }
 ```
 
-Grok Build kept these paths from Cursor. The desktop app and the `grok` terminal
-interface both read them, so one file serves both. Check that the server is
-listed with `grok inspect`, with `cursor-agent mcp list` in the older Cursor
-CLI, or on the desktop app's Customize page.
-
-If you only use the terminal interface, you can run
-`grok mcp add --scope project traits -- npx traits mcp` instead. This writes
-`.grok/config.toml`, which takes precedence over `.cursor/mcp.json` there.
+Grok Build kept these paths from Cursor, and the desktop app and the `grok`
+terminal interface both read them.
 
 :::
 
@@ -249,7 +239,7 @@ with your model provider. See [cost](cost.md).
 
 To start from a codebase you trust without paying to check all of it, run
 `npx traits baseline` first; see
-[saved decisions](local-database.md#taking-the-existing-codebase-as-the-baseline).
+[the baseline](local-database.md#taking-the-existing-codebase-as-the-baseline).
 
 If something does not work, see [troubleshooting](troubleshooting.md). Next,
 walk through [your first trait](first-trait.md).

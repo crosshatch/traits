@@ -10,7 +10,7 @@ order: 7
 A trait is a Markdown file, so traits are shared the way files are: in a Git
 repository or inside a package. Traits has no registry of its own. A project
 acquires traits with the tools it already uses, then decides which of them to
-check against with `traits acquired`.
+check against.
 
 There are two common shapes:
 
@@ -37,23 +37,22 @@ naming the directory:
 Acquire the traits in node_modules/some-library.
 ```
 
-With the [`acquire`](mcp-tools.md#acquire) tool it goes through the traits one
-at a time. For each it shows you the definition, the traits you already check
-against that it duplicates, contradicts or overlaps, and the files it would
-flag, then asks whether to enable it, disable it or skip it. After each trait
-you enable, the agent fixes or dismisses what it flags before the next.
+It goes through the traits one at a time. For each it shows you the definition,
+the traits you already check against that it duplicates, contradicts or
+overlaps, and the files it would flag, then asks whether to enable it, disable
+it or skip it. After each trait you enable, the agent fixes or dismisses what it
+flags before the next.
 
 Name the directory the first time. Traits looks for acquired traits only in the
-places `traits-lock.json` already has rulings for, so a submodule or package you
-have just added is not noticed by `traits check`, `traits acquired status` or a
-frozen check until its first ruling.
+places that already have rulings, so a submodule or package you have just added
+is not noticed until its first ruling.
 
 The CLI does not review. `traits acquired status <directory>` lists the traits
 of a place and where each stands, and `traits acquired enable <trait>` or
 `disable <trait>` rules on one you name, without comparing or checking it first.
 
-Each ruling, to enable or to disable, is saved in `traits-lock.json`, beside
-`traits.json`, with a digest of the definition it was given on:
+Each ruling is saved in `traits-lock.json`, beside `traits.json`, with a digest
+of the definition it was given on, `y` for enabled and `n` for disabled:
 
 ```json
 {
@@ -64,17 +63,8 @@ Each ruling, to enable or to disable, is saved in `traits-lock.json`, beside
 }
 ```
 
-Rulings are grouped by the directory the trait files lie in, with `.` for the
-root of the project, and each file is named without its `.md`. Each value is `y`
-for an enabled trait or `n` for a disabled one, then the digest. Traits creates
-the file with the first ruling and sorts it each time it saves one. Changing a
-`y` to an `n` by hand, or back, is the same as running `traits acquired disable`
-or `enable`.
-
 Commit it, so everyone who works on the project and CI check against the same
-traits. Within those places the usual rules decide what a trait is: Markdown
-directly inside a directory whose name ends in `traits`. See
-[where trait files live](filters-and-placement.md#where-trait-files-live).
+traits.
 
 Enabling adds traits and nothing else. The files beside them are never checked,
 so a package's source is not judged against your traits, and acquired trait
@@ -83,27 +73,17 @@ files are not judged by your [metatraits](metatraits.md). `disable` in
 
 ### The states of an acquired trait
 
-An acquired trait is one in a place Git does not list for the project. The
-project records its ruling on each in `traits-lock.json`. At any time an
-acquired trait is in one of four states:
-
-| State      | Meaning                                                                                                                                   | Checked against |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| Enabled    | Reviewed and accepted. It is in `traits-lock.json` with `y` and its digest.                                                               | Yes             |
-| Disabled   | Reviewed and turned down. It is in `traits-lock.json` with `n` and its digest, so it is not asked about again.                            | No              |
-| Pending    | It has no ruling, or its definition has changed since the ruling. Nothing is saved for this state: it is worked out by comparing digests. | No              |
-| Unreadable | It has a ruling, but the file no longer parses as a trait, or is missing along with the place it came from.                               | No              |
-
-A ruling settles a pending trait, and `traits check --frozen` passes only when
-none is pending or unreadable.
+| State      | Meaning                                                                                                     | Checked against |
+| ---------- | ----------------------------------------------------------------------------------------------------------- | --------------- |
+| Enabled    | Reviewed and accepted.                                                                                      | Yes             |
+| Disabled   | Reviewed and turned down, so it is not asked about again.                                                   | No              |
+| Pending    | It has no ruling, or its definition has changed since the ruling.                                           | No              |
+| Unreadable | It has a ruling, but the file no longer parses as a trait, or is missing along with the place it came from. | No              |
 
 A ruling on a trait that is gone no longer applies, and neither does one on a
 file that has become one of the project's own. A check warns about them, and the
 next review in your agent drops them from `traits-lock.json`; you can also
-delete their entries by hand. A missing trait counts as gone only when the place
-it came from is still there: its submodule has content, or its package is
-installed. Until then, as in a clone that has not fetched its submodules, the
-trait is unreadable and its ruling is kept.
+delete their entries by hand.
 
 ## When acquired traits change
 
@@ -111,31 +91,24 @@ When an upgrade adds a trait or changes one, its digest no longer matches a
 ruling. A new trait is not checked against, a changed one stops being checked
 against, and a changed one you disabled comes up again. `traits check` warns
 that traits await review, and asking your agent to review acquired traits goes
-through them. No directory is needed then: the submodule or package of every
-reviewed trait is always looked in, so a trait added anywhere in it is found.
+through them.
 
 To change one ruling later, run `traits acquired disable <trait>` or
 `traits acquired enable <trait>`, or ask your agent to.
 
-In CI, run `traits check --frozen`, which fails when an acquired trait awaits
-review or cannot be read, or when `traits-lock.json` still holds a ruling that
-no longer applies. No check changes `traits-lock.json`. An upgrade then has to
-carry its rulings, the way a lockfile carries an install. Without `--frozen`
-those traits are left out with a warning and the check goes on with the rest, so
-a run can pass while checking against fewer traits than `traits-lock.json`
+In CI, run `traits check --frozen`, which fails when an acquired trait is
+pending or unreadable, or when `traits-lock.json` still holds a ruling that no
+longer applies. An upgrade then has to carry its rulings, the way a lockfile
+carries an install. Without `--frozen` those traits are left out with a warning,
+so a run can pass while checking against fewer traits than `traits-lock.json`
 enables. The [GitHub Action](github-action.md#acquired-traits) runs frozen
 unless you turn that off.
-
-`traits acquired status` lists the enabled, disabled and pending traits, and
-`traits list traits` shows every trait file Traits checks against, acquired ones
-included.
 
 ## Traits published with a library
 
 A library's authors know how it should be used. Publishing that knowledge as
 traits lets every project that depends on the library have its code checked
-against it, and the traits are versioned with the code they describe. When an
-API changes, the trait about it changes in the same release.
+against it, and the traits are versioned with the code they describe.
 
 To publish traits with a package:
 
@@ -144,9 +117,6 @@ To publish traits with a package:
    include it, such as `"traits/**/*.md"`.
 3. Tell users to ask their agent to acquire them, naming the package's directory
    in `node_modules`.
-
-To use them, install the package and ask your agent to acquire the traits in
-`node_modules/some-library`.
 
 Rulings are keyed by the path through `node_modules`, which stays the same
 across versions, so an upgrade asks only about the traits it added or changed.
@@ -175,71 +145,35 @@ git submodule add https://github.com/acme/team-practices shared
 
 The project records the exact commit of the shared repository, so its traits
 change only when someone updates the submodule and commits that. Until a clone
-has fetched the submodule, with `git clone --recurse-submodules` or
-`git submodule update --init`, its enabled traits cannot be read: `traits check`
+has fetched the submodule, its enabled traits cannot be read: `traits check`
 warns about them, and fails with `--frozen`. In CI, have the checkout step fetch
 submodules too; see [the GitHub Action](github-action.md#acquired-traits).
 
 ### Committing rulings on a submodule's traits
 
-A ruling in `traits-lock.json` is on the definition a trait file holds in your
-working tree. The project records two things about a submodule: the commit it
-has checked out, and your rulings on that commit's traits. A fresh clone gets
-your rulings only if it can also fetch that commit. If an edit is not committed
-in the submodule, the project does not record the commit, or the commit was
-never pushed, CI sees an older definition or none at all, and reports the trait
-as awaiting review or unreadable.
+A fresh clone gets your rulings only if it can also fetch the submodule commit
+they were given on. If an edit is not committed in the submodule, the project
+does not record the commit, or the commit was never pushed, CI sees an older
+definition or none at all, and reports the trait as pending or unreadable.
 
-`traits acquired verify` catches this before the commit. It compares the rulings
-staged in `traits-lock.json` with those of the last commit, and for each
-submodule whose rulings changed it fails when:
+`traits acquired verify` catches this before the commit. For each submodule
+whose staged rulings changed, it fails when:
 
 - the submodule has uncommitted changes;
 - the commit checked out in the submodule is not the one staged for it; or
 - that commit is on none of the submodule's remote branches.
 
-It names the submodule and the command to run. Submodules whose rulings did not
-change are not looked at, and neither are those that are not checked out.
-
-The check is only on what you commit. Whatever state a submodule is in, you can
-still review its traits and check against them.
-
-Any pushed branch will do, so a project can follow a branch of a shared
-repository other than its default one. A commit stays fetchable only while a
-branch holds it, though. If the branch is deleted or rewritten, as the branch of
-a pull request often is once it is merged, check out a commit that is still on
-the remote, such as the merged one, and run `git add <submodule>`. Your rulings
-carry over where the wording of a trait did not change.
-
-The check reads only local Git state, so a commit counts as pushed as of your
-last fetch or push.
-
-#### Running it before each commit
-
-Run it from a pre-commit hook. In `.git/hooks/pre-commit`, made executable:
+It reads only local Git state, so a commit counts as pushed as of your last
+fetch or push. Run it from a pre-commit hook, such as `.git/hooks/pre-commit` or
+the equivalent in [Husky](https://typicode.github.io/husky/) or
+[Lefthook](https://lefthook.dev):
 
 ```sh
 #!/bin/sh
 npx traits acquired verify
 ```
 
-With [Husky](https://typicode.github.io/husky/), put the same command in
-`.husky/pre-commit`. With [Lefthook](https://lefthook.dev), add it to
-`lefthook.yml`:
-
-```yaml
-pre-commit:
-  commands:
-    traits-acquired:
-      run: npx traits acquired verify
-```
-
 ### Moving your own traits into a shared repository
-
-Traits you already check against can move to a shared repository without
-starting over. Saved decisions and dismissals are keyed by a trait's subject,
-assertion, purpose and body, not by its path, so a trait that arrives through a
-submodule with the same wording reuses everything saved for it.
 
 1. Put the trait files in a collection of the shared repository and push it.
 2. Remove them from the project and add the repository as a submodule.
@@ -272,14 +206,7 @@ acquired trait and write your own.
 
 When an agent proposes a trait in a submodule, or a change to one you have
 enabled there, approving the proposal is the review: the trait is saved and
-enabled in `traits-lock.json` with its new digest, and one that is removed loses
-its entry. It is checked against straight away.
-
-The change is then yours to share. Traits saves the file and leaves Git alone,
-and the agent tells you so: commit and push the change in the submodule, run
-`git add <submodule>` in your project and commit that. Until then only you have
-it, which [`traits acquired verify`](#committing-rulings-on-a-submodules-traits)
-catches before a commit.
-
-Proposals in other ignored directories, such as `node_modules`, are refused
-before you are asked.
+enabled in `traits-lock.json` with its new digest. Traits saves the file and
+leaves Git alone, so commit and push the change in the submodule, run
+`git add <submodule>` in your project and commit that. Proposals in other
+ignored directories, such as `node_modules`, are refused before you are asked.
