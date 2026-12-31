@@ -524,7 +524,7 @@
     inset-inline: calc(50% - 50vw - 3rem);
     background:
       radial-gradient(
-        ellipse 38rem 24rem at 76% 13rem,
+        ellipse 38rem 24rem at calc(76% + var(--field-x)) calc(13rem + var(--field-y)),
         light-dark(
           color-mix(in srgb, var(--chapter-tint) 11%, transparent),
           color-mix(in srgb, var(--chapter-tint) 8%, transparent)
@@ -532,7 +532,7 @@
         transparent 70%
       ),
       radial-gradient(
-        ellipse 30rem 22rem at 16% 36rem,
+        ellipse 30rem 22rem at calc(16% + var(--field-x)) calc(36rem + var(--field-y)),
         light-dark(rgb(224 182 58 / 0.1), rgb(217 178 94 / 0.06)),
         transparent 70%
       );
@@ -768,12 +768,26 @@
   }
 }
 
+@property --field-x {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --field-y {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 @keyframes field-drift {
   from {
-    translate: -2rem 0.75rem;
+    --field-x: -2rem;
+    --field-y: 0.75rem;
   }
   to {
-    translate: 2.5rem -1rem;
+    --field-x: 2.5rem;
+    --field-y: -1rem;
   }
 }
 

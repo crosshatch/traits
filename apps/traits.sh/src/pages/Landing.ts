@@ -93,15 +93,15 @@ export const Landing = Html.component({
                     ),
                   h.p
                     .class(
-                      "mx-auto my-0 max-w-[48rem] text-balance text-[1.3rem] leading-[clamp(2rem,4.4svh,2.4rem)] tracking-[-0.015em] max-sm:w-full max-sm:text-[1.1rem] max-sm:leading-[1.85] max-sm:text-pretty"
+                      "mx-auto my-0 max-w-[48rem] text-balance text-[1.3rem] leading-[clamp(2rem,4.4svh,2.4rem)] tracking-[-0.015em] max-sm:w-full max-sm:text-[1.1rem] max-sm:pt-[clamp(0.4rem,1.05svh,0.75rem)] max-sm:leading-[1.85]"
                     )
                     .children(
                       "Your feedback becomes ",
-                      h.a.class(stamp).attr("href", "#anatomy").children("traits"),
+                      h.span.class(stamp).children("traits"),
                       ", preferences your agent keeps in plain files. It proposes each one and you approve it. Then ",
-                      h.a.class(stamp).attr("href", "#lifecycle").children("every change"),
+                      h.span.class(stamp).children("every change"),
                       " is checked against them, and each trait sharpens as it goes, in ",
-                      h.a.class(stamp).attr("href", "#anywhere").children("any coding agent"),
+                      h.span.class(stamp).children("any coding agent"),
                       " that speaks MCP."
                     ),
                   h.div.class("mt-[clamp(1rem,calc(10svh-2.6rem),3rem)] max-sm:mt-6"),
