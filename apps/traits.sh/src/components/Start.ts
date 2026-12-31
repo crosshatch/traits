@@ -65,10 +65,9 @@ export const Start = Html.component({
     ChangedStatus: ($, { status }) => $.evolve({ status })
   },
   view: (h, { lit, status, x, y }) =>
-    // As wide as the copy box's one line (62ch) and its padding, in its own ch.
     h.div
       .class(
-        "copy-spot group mx-auto w-[calc(62ch+2.5rem)] max-w-full text-left font-mono text-[0.95rem] max-sm:w-full max-sm:text-note"
+        "copy-spot group mx-auto w-fit max-w-full text-left font-mono text-[0.95rem] max-sm:w-full max-sm:text-note"
       )
       .style({
         "--copy-tint": status === "Copied" ? "var(--color-pass)" : "var(--color-accent)",
@@ -97,7 +96,7 @@ export const Start = Html.component({
           // The prompt itself, which copies on a press too.
           h.button
             .class(
-              "block w-full px-5 py-4 text-left leading-[1.75] text-ink outline-offset-[-2px] max-sm:px-4",
+              "block w-full px-5 py-4 text-left leading-[1.75] text-ink outline-offset-[-2px] sm:whitespace-nowrap max-sm:px-4",
               "[overflow-wrap:anywhere]"
             )
             .attrs({ type: "button", "aria-label": "Copy the setup prompt for your coding agent" })
