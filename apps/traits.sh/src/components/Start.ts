@@ -20,8 +20,7 @@ export const links = {
 export const docSource = (slug: string) =>
   `https://github.com/crosshatch/traits/edit/main/packages/traits/docs/${slug}.md`
 
-const prompt =
-  "Set up or upgrade Traits here with https://traits.sh/SETUP.md. Keep my package manager. Ask before choosing or replacing anything."
+const prompt = "Set up or upgrade Traits here with https://traits.sh/SETUP.md."
 
 const StartMessage = UiSchema.TaggedEnum({
   MovedPointer: { x: S.Finite, y: S.Finite },
@@ -66,10 +65,10 @@ export const Start = Html.component({
     ChangedStatus: ($, { status }) => $.evolve({ status })
   },
   view: (h, { lit, status, x, y }) =>
-    // As wide as the copy box's longest line (67ch) and its padding, in its own ch.
+    // As wide as the copy box's one line (62ch) and its padding, in its own ch.
     h.div
       .class(
-        "copy-spot group mx-auto w-[calc(67ch+2.5rem)] max-w-full text-left font-mono text-[0.95rem] max-sm:w-full max-sm:text-note"
+        "copy-spot group mx-auto w-[calc(62ch+2.5rem)] max-w-full text-left font-mono text-[0.95rem] max-sm:w-full max-sm:text-note"
       )
       .style({
         "--copy-tint": status === "Copied" ? "var(--color-pass)" : "var(--color-accent)",
