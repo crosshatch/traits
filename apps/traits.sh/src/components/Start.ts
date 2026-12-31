@@ -20,7 +20,7 @@ export const links = {
 export const docSource = (slug: string) =>
   `https://github.com/crosshatch/traits/edit/main/packages/traits/docs/${slug}.md`
 
-const prompt = "Set up or upgrade Traits here with https://traits.sh/SETUP.md."
+const lines = ["Set up or upgrade Traits here", "with https://traits.sh/SETUP.md."]
 
 const StartMessage = UiSchema.TaggedEnum({
   MovedPointer: { x: S.Finite, y: S.Finite },
@@ -29,18 +29,7 @@ const StartMessage = UiSchema.TaggedEnum({
   ChangedStatus: { status: CopyStatus }
 })
 
-// An address may only wrap before a slash of its path, never inside
-// "https://", and is printed in the accent.
-const Address = <M>(h: Html.H<M>, url: string) => {
-  const [scheme, rest] = String.split(url, "://")
-  return h.span
-    .class("text-accent")
-    .children(
-      ...Array.flatMap(String.split(rest ?? "", "/"), (part, index) =>
-        index === 0 ? [`${scheme}://${part}`] : [h.wbr, `/${part}`]
-      )
-    )
-}
+const Address = <M>(h: Html.H<M>, url: string) => h.span.class("text-accent").children(url)
 
 const hint = (status: CopyStatus) =>
   Match.value(status).pipe(
@@ -61,14 +50,16 @@ export const Start = Html.component({
     MovedPointer: ($, { x, y }) => $.evolve({ lit: true, x, y }),
     LeftPointer: ($) => $.evolve({ lit: false }),
     ClickedCopy: ($) =>
-      $.run(CopyText.make({ text: prompt }).pipe(Command.map((status) => StartMessage.ChangedStatus({ status })))),
+      $.run(
+        CopyText.make({ text: Array.join(lines, " ") }).pipe(
+          Command.map((status) => StartMessage.ChangedStatus({ status }))
+        )
+      ),
     ChangedStatus: ($, { status }) => $.evolve({ status })
   },
   view: (h, { lit, status, x, y }) =>
     h.div
-      .class(
-        "copy-spot group mx-auto w-fit max-w-full text-left font-mono text-[0.95rem] max-sm:w-full max-sm:text-note"
-      )
+      .class("copy-spot group @container mx-auto w-full max-w-[calc(63ch+2.5rem)] text-left font-mono text-[0.95rem]")
       .style({
         "--copy-tint": status === "Copied" ? "var(--color-pass)" : "var(--color-accent)",
         "--copy-x": `${x}px`,
@@ -82,7 +73,7 @@ export const Start = Html.component({
       .children(
         h.div.class("overflow-hidden bg-fill").children(
           // The header: who the prompt is for, and the copy button.
-          h.div.class("flex items-center justify-between gap-4 bg-fill-strong px-5 max-sm:px-4").children(
+          h.div.class("flex items-center justify-between gap-4 bg-fill-strong px-5 @max-[34rem]:px-4").children(
             h.span.class("py-[0.65rem] text-small tracking-[0.1em] text-ink uppercase").children("agent"),
             h.button
               .class(
@@ -96,15 +87,19 @@ export const Start = Html.component({
           // The prompt itself, which copies on a press too.
           h.button
             .class(
-              "block w-full px-5 py-4 text-left leading-[1.75] text-ink outline-offset-[-2px] sm:whitespace-nowrap max-sm:px-4",
-              "[overflow-wrap:anywhere]"
+              "block w-full px-5 py-4 text-left leading-[1.75] text-ink outline-offset-[-2px] whitespace-nowrap",
+              "text-[length:min(0.95rem,calc((100cqw-2.5rem)/37.8))]",
+              "@max-[34rem]:px-4 @max-[34rem]:text-center @max-[34rem]:text-[length:min(var(--text-note),calc((100cqw-2rem)/19.5))]"
             )
             .attrs({ type: "button", "aria-label": "Copy the setup prompt for your coding agent" })
             .on("click", StartMessage.ClickedCopy())
             .children(
-              ...Array.map(String.split(prompt, /(?<address>https:\S+?)(?=\.?(?:\s|$))/u), (part, index) =>
-                index % 2 === 1 ? Address(h, part) : part
-              )
+              ...Array.flatMap(lines, (line, lineIndex) => [
+                ...(lineIndex === 0 ? [] : [" ", h.br.class("@min-[34rem]:hidden")]),
+                ...Array.map(String.split(line, /(?<address>https:\S+?)(?=\.?(?:\s|$))/u), (part, index) =>
+                  index % 2 === 1 ? Address(h, part) : part
+                )
+              ])
             ),
           h.span
             .class("sr-only")
