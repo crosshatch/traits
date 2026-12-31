@@ -24,6 +24,7 @@ export default defineConfig({
     sortTailwindcss: { functions: ["cn"] },
     trailingComma: "none"
   },
+  staged: { "*": () => "vp check" },
   lint: {
     categories: {
       correctness: "error",
@@ -39,7 +40,7 @@ export default defineConfig({
       { name: "custom", specifier: "./oxlints/oxlints.ts" },
       { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }
     ],
-    options: { typeAware: true, typeCheck: true },
+    options: { reportUnusedDisableDirectives: "error", typeAware: true, typeCheck: true },
     overrides: [
       {
         files: ["apps/traits.sh/src/docs/*Vite.ts"],
