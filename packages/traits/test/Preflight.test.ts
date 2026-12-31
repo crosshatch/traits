@@ -45,6 +45,7 @@ layer(
       const missing = yield* failure
       assert.strictEqual(missing.issues[0]._tag, "ConfigMissing")
       assert.include(missing.message, "traits/SETUP.md")
+      assert.include(missing.message, "traits/traits.schema.json")
 
       yield* fs.writeFileString(config, `{"models":{"decision":"unknown/model"}}`)
       const invalid = yield* failure
@@ -109,6 +110,34 @@ layer(
       assert.deepEqual(repaired, { issues: [], warnings: [] })
       const invoked = yield* fs.exists(path.join(root, "invoked"))
       assert.isFalse(invoked)
+    })
+  )
+
+  it.effect("reports traits in the format of an earlier release together, apart from invalid ones", () =>
+    Effect.gen(function* () {
+      const trait = (fields: string) => `---\nname: a\nsubject: Code.\npurpose: Clarity.\n${fields}\n---\n`
+      const root = yield* TempRepo.make({
+        "traits.json": '{"models":{"decision":"openai/gpt"}}',
+        ".gitignore": "/traits.sqlite\n/traits.sqlite-*\n",
+        "traits/a.md": trait("requirement: Be clear.\napplicability: All code."),
+        "traits/b.md": trait("assertion: Be clear.\napplicability: All code."),
+        "traits/c.md": trait("assertion: Be clear.\nunknown: field"),
+        "traits/d.md": trait("assertion: Be clear.")
+      })
+      const { issues } = yield* Preflight.check.pipe(
+        Effect.provideService(GitRoot, { root, main: undefined }),
+        Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ OPENAI_API_KEY: "key" })))
+      )
+      assert.deepEqual(
+        Array.map(issues, (issue) => issue._tag),
+        ["TraitsOutdated", "TraitInvalid"]
+      )
+      assert.deepEqual(
+        issues[0],
+        Preflight.PreflightIssue.cases.TraitsOutdated.make({ paths: ["traits/a.md", "traits/b.md"] })
+      )
+      assert.include(Preflight.describe(issues[0]!), "traits/SETUP.md")
+      assert.include(Preflight.describe(issues[1]!), "traits/c.md")
     })
   )
 

@@ -22,9 +22,9 @@ export const TraitsConfig = S.Struct({
   }).pipe(S.optionalKey),
   /** The models Traits asks, one for each role a model plays. */
   models: ModelConfig.annotateKey({ description: "The models Traits asks, one for each role a model plays." }),
-  /** The agent preset or custom command for confirmation, trait drafting and fixes. */
+  /** The agent preset or custom command for traits check --review. It never edits files. */
   agent: AgentConfig.annotateKey({
-    description: "The agent preset or custom command for confirmation, trait drafting and fixes."
+    description: "The agent preset or custom command for traits check --review. It never edits files."
   }).pipe(S.optionalKey),
   /** The formatter for the files Traits writes. Traits writes two-space JSON when omitted. */
   format: FormatConfig.pipe(S.optionalKey),

@@ -4,7 +4,6 @@ import * as Layer from "effect/Layer"
 import { GitFiles } from "../Git/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as TraitsLock from "../TraitsLock/index.ts"
-import * as JsonSchema from "../util/JsonSchema.ts"
 import { PreflightError } from "./PreflightError.ts"
 import { PreflightIssue } from "./PreflightIssue.ts"
 
@@ -14,20 +13,11 @@ const layerConfig = Layer.effect(
     const path = yield* TraitsConfig.path
     return yield* TraitsConfig.load.pipe(
       Effect.catchTags({
-        SchemaError: Effect.fnUntraced(function* (cause) {
-          const schema = yield* JsonSchema.make(TraitsConfig.TraitsConfig, "Traits configuration")
-          return yield* PreflightError.make({
-            issues: [PreflightIssue.cases.ConfigInvalid.make({ path, cause, schema })]
-          })
-        })
+        SchemaError: (cause) =>
+          PreflightError.make({ issues: [PreflightIssue.cases.ConfigInvalid.make({ path, cause })] })
       }),
-      Effect.catchReason(
-        "PlatformError",
-        "NotFound",
-        Effect.fnUntraced(function* () {
-          const schema = yield* JsonSchema.make(TraitsConfig.TraitsConfig, "Traits configuration")
-          return yield* PreflightError.make({ issues: [PreflightIssue.cases.ConfigMissing.make({ path, schema })] })
-        })
+      Effect.catchReason("PlatformError", "NotFound", () =>
+        PreflightError.make({ issues: [PreflightIssue.cases.ConfigMissing.make({ path })] })
       )
     )
   })

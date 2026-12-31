@@ -28,6 +28,7 @@ database.
 | Database unusable     | Check the permissions of `traits.sqlite`, then follow "Check the local databases" in `SETUP.md`.                                             |
 | Database not ignored  | Add `/traits.sqlite` and `/traits.sqlite-*` to the root `.gitignore`, and untrack the files. This is a warning.                              |
 | Invalid trait         | Fix the trait file the message names; see [the trait format](trait-format.md).                                                               |
+| Outdated traits       | Follow "Coming from an earlier release" in `SETUP.md` to rewrite the frontmatter of the traits the message names.                            |
 | No agent configured   | Set `agent` in `traits.json`, for a feature that needs one; see [the agent](configuration.md#agent).                                         |
 | Agent not executable  | Install the agent's command, or correct `agent`. Without a feature that needs it, this is a warning.                                         |
 
