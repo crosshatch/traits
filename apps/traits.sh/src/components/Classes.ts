@@ -19,10 +19,10 @@ export const smallNote = "text-[1rem] leading-[1.65] text-muted"
 
 /**
  * A stamp: a claim set over running text in the mono face's bold capitals,
- * on a soft accent pill. As a link it fills with the accent under the pointer.
+ * on a soft accent pill.
  */
 export const stamp =
-  "bg-accent-soft px-[0.55ch] py-[0.1em] font-mono text-[0.78em] font-bold tracking-[0.04em] whitespace-nowrap text-accent uppercase no-underline transition-colors hover:bg-accent hover:text-paper focus-visible:bg-accent focus-visible:text-paper"
+  "bg-accent-soft px-[0.55ch] py-[0.1em] font-mono text-[0.78em] font-bold tracking-[0.04em] whitespace-nowrap text-accent uppercase"
 
 /** A key on the keyboard: a small cap with a raised bottom edge. Add a `text-*` size. */
 export const keycap =

@@ -150,18 +150,12 @@
   :root[data-theme="dark"] {
     color-scheme: dark;
   }
-  html {
-    scroll-behavior: smooth;
-    scroll-padding-top: 2rem;
-  }
   /*
-   * Closing search puts the page back where it was by setting `scrollTop`, which
-   * smooth scrolling would animate from the top or, in Chrome, leave there.
-   * Remove this once Effect restores the position without animating:
-   * https://github.com/Effect-TS/effect/issues/12671
+   * No smooth scrolling: closing a dialog puts the page back where it was by
+   * setting `scrollTop`, and `scroll-behavior: smooth` leaves it at the top.
    */
-  html:has(.docs-search-popup) {
-    scroll-behavior: auto;
+  html {
+    scroll-padding-top: 2rem;
   }
   body {
     min-width: 320px;
@@ -231,9 +225,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    html {
-      scroll-behavior: auto;
-    }
     *,
     *::before,
     *::after {
@@ -533,7 +524,7 @@
     inset-inline: calc(50% - 50vw - 3rem);
     background:
       radial-gradient(
-        ellipse 38rem 24rem at 76% 13rem,
+        ellipse 38rem 24rem at calc(76% + var(--field-x)) calc(13rem + var(--field-y)),
         light-dark(
           color-mix(in srgb, var(--chapter-tint) 11%, transparent),
           color-mix(in srgb, var(--chapter-tint) 8%, transparent)
@@ -541,7 +532,7 @@
         transparent 70%
       ),
       radial-gradient(
-        ellipse 30rem 22rem at 16% 36rem,
+        ellipse 30rem 22rem at calc(16% + var(--field-x)) calc(36rem + var(--field-y)),
         light-dark(rgb(224 182 58 / 0.1), rgb(217 178 94 / 0.06)),
         transparent 70%
       );
@@ -609,7 +600,8 @@
       .draw-fade,
       .draw-slide,
       .draw-stroke {
-        animation: linear both;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
         animation-timeline: --loop-drawing;
         animation-range: cover var(--from) cover var(--to);
       }
@@ -776,12 +768,26 @@
   }
 }
 
+@property --field-x {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --field-y {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 @keyframes field-drift {
   from {
-    translate: -2rem 0.75rem;
+    --field-x: -2rem;
+    --field-y: 0.75rem;
   }
   to {
-    translate: 2.5rem -1rem;
+    --field-x: 2.5rem;
+    --field-y: -1rem;
   }
 }
 
