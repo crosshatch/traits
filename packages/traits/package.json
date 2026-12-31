@@ -12,47 +12,39 @@
   },
   "files": [
     "CHANGELOG.md",
+    "Database/migrations.json",
     "SETUP.md",
-    "dist/**/*.d.ts",
-    "dist/**/*.d.ts.map",
-    "dist/**/*.js",
-    "dist/**/*.js.map",
-    "dist/Database/migrations.json",
-    "dist/package.json",
+    "dist/bin",
     "docs/**/*.md",
-    "traits.schema.json",
-    "!/test/**",
-    "!dist/**/test/**",
-    "!dist/test/**"
+    "traits.schema.json"
   ],
   "type": "module",
   "publishConfig": {
     "bin": {
-      "traits": "./dist/Cli/main.js"
+      "traits": "./dist/bin/traits.js"
     },
     "access": "public"
   },
   "scripts": {
-    "benchmark": "node test/startup.ts"
+    "benchmark": "node test/startup.ts",
+    "build": "vp pack"
   },
   "dependencies": {
+    "oxc-parser": "catalog:"
+  },
+  "devDependencies": {
     "@effect/ai-cloudflare": "catalog:",
     "@effect/ai-openai": "catalog:",
     "@effect/ai-openai-compat": "catalog:",
     "@effect/ai-openrouter": "catalog:",
     "@effect/platform-node": "catalog:",
     "@effect/sql-sqlite-node": "catalog:",
-    "drizzle-orm": "catalog:",
-    "gpt-tokenizer": "catalog:",
-    "oxc-parser": "catalog:",
-    "yaml": "catalog:"
-  },
-  "devDependencies": {
     "@effect/vitest": "catalog:",
-    "drizzle-kit": "catalog:"
-  },
-  "peerDependencies": {
-    "effect": "catalog:"
+    "drizzle-kit": "catalog:",
+    "drizzle-orm": "catalog:",
+    "effect": "catalog:",
+    "gpt-tokenizer": "catalog:",
+    "yaml": "catalog:"
   },
   "engines": {
     "node": ">=26"

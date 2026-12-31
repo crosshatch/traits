@@ -18,8 +18,8 @@ const collect = Effect.fnUntraced(function* (input: Input) {
 })
 
 const characterCounter: typeof TokenCounter.Service = {
-  fits: (value, limit) => value.length <= limit,
-  count: (value) => value.length
+  fits: (value, limit) => Effect.succeed(value.length <= limit),
+  count: (value) => Effect.succeed(value.length)
 }
 
 const assertRanges = ({

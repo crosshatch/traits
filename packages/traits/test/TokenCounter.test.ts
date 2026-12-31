@@ -8,8 +8,12 @@ describe("default token counter", () => {
     Effect.gen(function* () {
       const counter = yield* TokenCounter
       const source = "<|endoftext|>"
-      assert.isTrue(counter.fits(source, 7))
-      assert.isFalse(counter.fits(source, 6))
+      const count = yield* counter.count(source)
+      assert.strictEqual(count, 7)
+      const within = yield* counter.fits(source, 7)
+      assert.isTrue(within)
+      const over = yield* counter.fits(source, 6)
+      assert.isFalse(over)
     })
   )
 })

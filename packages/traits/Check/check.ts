@@ -164,7 +164,11 @@ export const check = Effect.gen(function* () {
       return { trait, results, count: Array.filter(results, Predicate.isUndefined).length }
     })
     // Only batch adjacent segments that need the same traits.
-    const indexed = Array.map(segments, (segment, index) => ({ segment, index }))
+    const indexed = yield* Effect.forEach(
+      segments,
+      (segment, index) => Effect.map(counter.count(Segment.content(segment)), (tokens) => ({ segment, index, tokens })),
+      { concurrency: 1 }
+    )
     const groups = Array.isArrayNonEmpty(indexed)
       ? Array.groupWith(indexed, (a, b) =>
           Array.every(work, ({ results }) => (results[a.index] === undefined) === (results[b.index] === undefined))
@@ -174,7 +178,7 @@ export const check = Effect.gen(function* () {
       chunksByWeight(group, {
         maxItems: maxPackSegments,
         maxWeight: maxPackTokens,
-        weight: (entry) => pipe(entry.segment, Segment.content, counter.count)
+        weight: (entry) => entry.tokens
       })
     )
     const run = Effect.gen(function* () {

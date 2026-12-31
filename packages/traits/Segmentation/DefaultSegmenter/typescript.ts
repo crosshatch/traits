@@ -16,33 +16,38 @@ export const typescript: SegmentStreamFactory = Effect.fnUntraced(function* (inp
     try: () => parse(String.toLowerCase(input.path), content, { sourceType: "unambiguous" }),
     catch: (cause) => SegmentationError.make({ path: input.path, cause })
   })
-  return SegmentStream.fromBoundaries(input, function* (fits) {
-    for (const error of result.errors) {
-      const severity: string = error.severity
-      if (severity === "Error") {
-        return
+  return SegmentStream.fromBoundaries(
+    input,
+    Effect.fnUntraced(function* (fits) {
+      const boundaries: Array<number> = []
+      for (const error of result.errors) {
+        const severity: string = error.severity
+        if (severity === "Error") {
+          return boundaries
+        }
       }
-    }
-    function* visit(nodes: ReadonlyArray<Node>): Generator<number> {
-      let previousEnd = 0
-      for (const node of nodes) {
-        if (node.type === "JSXText" && String.trim(node.value) === "") {
-          continue
+      const visit: (nodes: ReadonlyArray<Node>) => Effect.Effect<void> = Effect.fnUntraced(function* (nodes) {
+        let previousEnd = 0
+        for (const node of nodes) {
+          if (node.type === "JSXText" && String.trim(node.value) === "") {
+            continue
+          }
+          if (previousEnd > 0) {
+            // Leave trailing comments on the previous line and leading documentation on the next unit.
+            const gap = String.slice(content, previousEnd, node.start)
+            const newline = /\r\n?|\n/u.exec(gap)
+            boundaries.push(newline === null ? node.start : previousEnd + newline.index + newline[0].length)
+          }
+          if (!(yield* fits(String.slice(content, node.start, node.end)))) {
+            yield* visit(children(node))
+          }
+          previousEnd = node.end
         }
-        if (previousEnd > 0) {
-          // Leave trailing comments on the previous line and leading documentation on the next unit.
-          const gap = String.slice(content, previousEnd, node.start)
-          const newline = /\r\n?|\n/u.exec(gap)
-          yield newline === null ? node.start : previousEnd + newline.index + newline[0].length
-        }
-        if (!fits(String.slice(content, node.start, node.end))) {
-          yield* visit(children(node))
-        }
-        previousEnd = node.end
-      }
-    }
-    yield* visit(result.program.body)
-  })
+      })
+      yield* visit(result.program.body)
+      return boundaries
+    })
+  )
 }, Stream.unwrap)
 
 // Descend through declaration wrappers only when a unit exceeds the budget.

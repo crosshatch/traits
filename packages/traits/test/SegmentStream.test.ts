@@ -15,13 +15,17 @@ describe("segment stream windowing", () => {
       const stream = SegmentStream.fromInput({ path: "text", content: "abcdefghijklmnopqrstuvwxyz" })
       let measuredTail = false
       const policy = { maxTokens: 6, overlapTokens: 2 }
-      const count = (value: string) => {
-        if (String.includes(value, "z")) {
-          measuredTail = true
-        }
-        return value.length
+      const count = (value: string) =>
+        Effect.sync(() => {
+          if (String.includes(value, "z")) {
+            measuredTail = true
+          }
+          return value.length
+        })
+      const counter: typeof TokenCounter.Service = {
+        fits: (value, limit) => Effect.map(count(value), (length) => length <= limit),
+        count
       }
-      const counter = { fits: (value: string, limit: number) => count(value) <= limit, count }
       const first = yield* stream.pipe(
         Stream.take(1),
         Stream.runCollect,
@@ -46,8 +50,8 @@ describe("segment stream windowing", () => {
       ).pipe(
         Effect.provideService(SegmentationPolicy, { maxTokens: 4, overlapTokens: 0 }),
         Effect.provideService(TokenCounter, {
-          fits: (value, limit) => value.length <= limit,
-          count: (value) => value.length
+          fits: (value, limit) => Effect.succeed(value.length <= limit),
+          count: (value) => Effect.succeed(value.length)
         })
       )
       assert.deepEqual(Array.map(parts, Segment.content), ["abc", "\r\nde", "f\r\ng", "hi"])
@@ -73,8 +77,8 @@ describe("segment stream windowing", () => {
         Effect.flip,
         Effect.provideService(SegmentationPolicy, { maxTokens: 1, overlapTokens: 0 }),
         Effect.provideService(TokenCounter, {
-          fits: (value, limit) => value.length * 2 <= limit,
-          count: (value) => value.length * 2
+          fits: (value, limit) => Effect.succeed(value.length * 2 <= limit),
+          count: (value) => Effect.succeed(value.length * 2)
         })
       )
       assert.strictEqual(error._tag, "SegmentationError")
@@ -84,7 +88,10 @@ describe("segment stream windowing", () => {
 })
 
 describe("segment stream packing", () => {
-  const counter = { fits: (value: string, limit: number) => value.length <= limit, count: String.length }
+  const counter: typeof TokenCounter.Service = {
+    fits: (value, limit) => Effect.succeed(value.length <= limit),
+    count: (value) => Effect.succeed(value.length)
+  }
   const packed = (stream: SegmentStream.SegmentStream, maxTokens: number) =>
     stream.pipe(
       SegmentStream.pack,

@@ -1,22 +1,20 @@
-import { createRequire } from "node:module"
-
 import * as Context from "effect/Context"
-import type * as Encoding from "gpt-tokenizer/encoding/o200k_base"
+import * as Effect from "effect/Effect"
 
 export class TokenCounter extends Context.Reference<{
-  readonly fits: (text: string, limit: number) => boolean
-  readonly count: (text: string) => number
+  readonly fits: (text: string, limit: number) => Effect.Effect<boolean>
+  readonly count: (text: string) => Effect.Effect<number>
 }>("traits/Segmentation/TokenCounter", {
   defaultValue: () => {
-    const load = createRequire(import.meta.url)
-    let encoding: typeof Encoding | undefined
-    const tokenizer = (): typeof Encoding => (encoding ??= load("gpt-tokenizer/encoding/o200k_base") as typeof Encoding)
+    // The vocabulary is large, so load it only once there is text to count.
+    const tokenizer = Effect.promise(() => import("gpt-tokenizer/encoding/o200k_base"))
     // Treat special-token spellings in source code as ordinary text.
     const options = { disallowedSpecial: new Set<string>() }
 
     return {
-      fits: (text, limit) => tokenizer().isWithinTokenLimit(text, limit, options) !== false,
-      count: (text) => tokenizer().countTokens(text, options)
+      fits: (text, limit) =>
+        Effect.map(tokenizer, ({ isWithinTokenLimit }) => isWithinTokenLimit(text, limit, options) !== false),
+      count: (text) => Effect.map(tokenizer, ({ countTokens }) => countTokens(text, options))
     }
   }
 }) {}
