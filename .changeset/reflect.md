@@ -4,10 +4,10 @@
 
 Traits are adopted through three MCP tools. `reflect` screens a summary of each
 message for a lasting preference, compares it with every existing trait and
-returns the ones it may repeat, contradict or refine, with instructions for the
-calling agent to draft the change from the conversation. The agent calls it
-alongside the first step of its work and mentions it only when there is a trait
-to propose or something needs your attention.
+returns up to ten that it may repeat, contradict or refine, with the steps for
+the calling agent to draft the change from the conversation in `next`. The agent
+calls it alongside the first step of its work and mentions it only when there is
+a trait to propose or something needs your attention.
 
 `proposeTraits` takes one to four drafted changes. A new trait has only `after`,
 with a `directory`. A change to existing traits lists the trait files it
@@ -19,7 +19,8 @@ passes the change back as `{ change, alternatives }` with one to three
 alternatives that settle them. You then decide on each change separately,
 picking an alternative, keeping both traits or skipping. The agent asks with its
 question UI, and `"elicitation": "form"` in `traits.json` asks in one MCP form
-where the client supports them.
+where the client supports them. A proposal that would save a trait in a
+directory Git ignores, such as `node_modules`, is refused before you are asked.
 
 `evolve` saves an approved change, given unchanged with its `reason`, the
 `expected` file versions and the `dismissals` for pairs you chose to keep. It

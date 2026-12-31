@@ -11,7 +11,7 @@ score.
 `threshold` in `traits.json` is one pair of cutoffs for both scores,
 `[0.45, 0.55]` by default. A conformance below the lower cutoff is a suspicion.
 A score between the cutoffs is uncertain: the CLI and `report.uncertain` in MCP
-reports group such segments by trait, each saying whether to review the subject
-or the assertion. Uncertain findings do not fail the check or trigger reviews,
-and equal cutoffs such as `[0.6, 0.6]` turn them off. Changing the threshold
-reuses saved scores.
+reports group such segments by trait, each saying whether the applicability or
+the conformance was uncertain. Uncertain findings do not fail the check or
+trigger reviews, and equal cutoffs such as `[0.6, 0.6]` turn them off. Changing
+the threshold reuses saved scores.

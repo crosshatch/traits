@@ -1,0 +1,9 @@
+---
+"traits": patch
+---
+
+Traits ships its database migrations and no longer installs `drizzle-kit`. It
+records the database version in `traits.sqlite` and upgrades the file itself
+when a release changes its tables. An upgrade that fails leaves the database as
+it was. When Traits refuses a database, an agent can repair it with "Check the
+local databases" in `SETUP.md`.
