@@ -57,11 +57,9 @@ instead:
 ```
 
 The command runs from the repository root, receives the file's text on standard
-input and prints the formatted file to standard output. A formatter reading
-standard input cannot see which file it is formatting, so most need the name to
-pick a parser: a standalone `{path}` argument becomes the path of the file being
-written, relative to the repository root. If it exits with an error or prints
-something that is not a JSON object, the ruling is not saved and the file is
+input and prints the formatted file to standard output. A standalone `{path}`
+argument becomes the path of the file being written, which most formatters need
+to pick a parser. If the command fails, the ruling is not saved and the file is
 left as it was.
 
 ## Models

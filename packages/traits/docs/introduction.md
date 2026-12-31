@@ -56,16 +56,6 @@ The CLI checks and reports. It records rulings, such as dismissals from
 changes code or trait files. The agent Traits starts itself, for `--review`,
 only reads.
 
-## One database behind every integration
-
-Traits reaches you in several ways: the MCP server in each agent session, the
-CLI, the agents Traits starts itself and the GitHub Action. On one machine they
-all work from the same file, `traits.sqlite`, at the root of the repository. It
-is where every decision is saved, where decisions made elsewhere, such as in CI,
-are loaded, and how separate processes keep out of each other's way. Nothing
-runs in the background, and a decision paid for in one place is reused in all of
-them. See [the local database](local-database.md).
-
 ## What Traits is not
 
 Traits is not a linter. A linter's rule is code and its answer is certain. A

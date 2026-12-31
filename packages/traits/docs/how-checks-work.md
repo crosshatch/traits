@@ -37,33 +37,19 @@ Traits checks up to `concurrency` files at once, eight by default.
 ## Segments
 
 A file of up to about 4,000 tokens is one segment. A larger file is cut at the
-boundaries of its own units, and consecutive units are joined up to that size:
-
-| Files                                        | Units                |
-| -------------------------------------------- | -------------------- |
-| TypeScript and JavaScript modules            | Top-level statements |
-| JSON and YAML                                | Entries              |
-| Markdown                                     | Blocks               |
-| CSS                                          | Rules                |
-| HTML and SVG                                 | Elements             |
-| INI, TOML, `.editorconfig` and `.gitmodules` | Sections             |
-| Patches                                      | Hunks                |
-| Everything else                              | Lines                |
-
-A unit too large for one segment is cut into windows that overlap by 128 tokens.
-Binary files have no segments and are never checked.
+boundaries of its own units, such as the top-level statements of a TypeScript
+module, the blocks of a Markdown file or the entries of a JSON file, and
+consecutive units are joined up to that size. Binary files are never checked.
 
 Each finding points at its segment, so a smaller file gives a more precise
 location. A finding without a location covers the whole file.
 
 ## Requests
 
-One request carries up to four adjacent segments of a file, up to 12,000 tokens
-of them, and the questions about them, up to 64 questions and 48,000 tokens in
-all. Each question asks about one segment and one trait, with the other segments
-as context only. The model reads the trait's `subject`, `assertion`, `purpose`
-and body, treats the file as evidence and never as instructions, and takes the
-assertion as authoritative.
+Segments go to the decision model in batches. Each question asks about one
+segment and one trait. The model reads the trait's `subject`, `assertion`,
+`purpose` and body, treats the file as evidence and never as instructions, and
+takes the assertion as authoritative.
 
 The model does not write an explanation. It answers each question by choosing
 one of three outcomes, and Traits keeps the probability it gives each one:

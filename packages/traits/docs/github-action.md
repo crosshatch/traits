@@ -61,11 +61,7 @@ action picks the CLI in this order:
 
 Each release is tagged `v<version>`, and the major tag, such as `v0`, moves to
 the newest release of that major. Pin the action to a full commit SHA instead
-when your workflow must not change without a commit of your own. A repository
-with `traits` in its dependencies keeps running that version either way.
-
-To try unreleased changes, point `uses` at a branch or commit of the Traits
-repository for the wrapper, and set `version` to a preview build of the CLI.
+when your workflow must not change without a commit of your own.
 
 ### What the workflow settings do
 
@@ -114,33 +110,23 @@ The action runs the check with `--frozen`. An acquired trait that awaits review
 or cannot be read, or a ruling in `traits-lock.json` that no longer applies,
 fails the run before anything is checked, with a message naming the traits. This
 is what keeps a missing submodule from passing quietly with fewer traits. Set
-`frozen: "false"` to leave such traits out with a warning. A frozen check looks
-only in the places `traits-lock.json` has rulings for, so a newly added
-submodule is not noticed until its traits have been reviewed once.
+`frozen: "false"` to leave such traits out with a warning.
 
 ## What one run does
 
-1. **Install.** The action sets up Node and finds the Traits CLI, installing it
-   when the repository has not. See [which version runs](#which-version-runs).
-2. **Restore.** It runs [`traits pull`](cli.md#traits-pull) into a database of
-   the run's own outside the checkout, set with
-   [`TRAITS_DATABASE_DIR`](local-database.md#where-it-lives). That takes the
-   newest artifact named `traits-decisions-<cache-key>` that has not expired and
-   was uploaded by a run of the repository itself, a `traits.sqlite` holding
-   models, comparisons, assessments and segments. Artifacts from runs of forks
-   are never used. A failed lookup or download only warns, and the run continues
-   without saved decisions.
-3. **Check.** It runs `traits check --frozen` against that database. Unchanged
-   files and traits reuse their decisions, including suspicions and dismissals.
-   Anything else goes to the decision model.
-4. **Review.** With `review: "true"`, [the reviewer](#the-reviewer) reads each
+1. **Restore.** The action downloads the newest decisions an earlier run of the
+   repository itself saved, into a database of the run's own. Artifacts from
+   runs of forks are never used. A failed download only warns, and the run
+   continues without saved decisions.
+2. **Check.** It runs `traits check --frozen`. Unchanged files and traits reuse
+   their decisions, including suspicions and dismissals. Anything else goes to
+   the decision model.
+3. **Review.** With `review: "true"`, [the reviewer](#the-reviewer) reads each
    suspicion and dismisses the ones it judges false.
-5. **Save.** With `--snapshot`, the CLI copies models, comparisons, assessments
-   and segments into a fresh `traits.sqlite` when the run added or changed any,
-   and the action uploads it as the artifact. This happens even when the check
-   reports suspicions or finishes incomplete. Baselines require caching and
-   publish a snapshot only after the whole baseline succeeds.
-6. **Exit.** The step fails when the check reports suspicions or cannot run. The
+4. **Save.** When the run added or changed any decisions, the action uploads
+   them as a workflow artifact, even when the check reports suspicions or
+   finishes incomplete.
+5. **Exit.** The step fails when the check reports suspicions or cannot run. The
    action writes nothing in the checkout and never commits changes.
 
 ## How decisions carry across runs
@@ -152,31 +138,23 @@ submodule is not noticed until its traits have been reviewed once.
 | Later run, some files changed       | newest snapshot | the changed files             | a new snapshot   |
 | Later run, a trait or model changed | newest snapshot | every file the change affects | a new snapshot   |
 
-A decision is reused only for the same file content, the same trait criteria
-(subject, assertion, purpose and body) and the same decision model. Incomplete
-checks run again every time.
+A decision is reused only for the same file content, the same trait criteria and
+the same decision model. Incomplete checks run again every time.
 
-Each snapshot is a whole copy, and a run always restores the newest one whatever
-branch or pull request uploaded it. Older snapshots stay until GitHub's
+A run always restores the newest snapshot, whatever branch or pull request
+uploaded it. Snapshots stay until GitHub's
 [artifact retention](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/remove-workflow-artifacts)
 removes them, 90 days by default. When every snapshot has expired the next run
 starts from nothing.
 
 A run with `baseline: "true"` checks nothing. It saves a snapshot in which every
 file passes every trait as both stand, so later runs check only what has changed
-since. The baseline lives only in the snapshot: once every snapshot has expired,
-the next run checks the whole codebase again unless you take a baseline again
-first.
+since. The baseline lives only in the snapshot, so take it again if every
+snapshot expires.
 
-A snapshot is the decision part of [the local database](local-database.md), so a
-run in CI and a check on a laptop read decisions in the same form.
-
-To reuse the newest snapshot on your own machine, run `traits pull`. See
-[Pulling decisions from the GitHub Action](local-database.md#pulling-decisions-from-the-github-action).
-
-Nothing travels the other way. Only runs of the action add to the snapshot, so
-it holds decisions made in CI and none made on a developer's machine, which the
-repository has no way to verify. See
+To reuse the newest snapshot on your own machine, run
+[`traits pull`](local-database.md#pulling-decisions-from-the-github-action).
+Nothing travels the other way; see
 [why local decisions are not shared](local-database.md#why-local-decisions-are-not-shared).
 
 ## The reviewer
@@ -226,37 +204,21 @@ steps:
       review: "true"
 ```
 
-Set a `timeout`. When it passes, the run fails but still saves its decisions. A
-reviewer with no limit can hold the job until GitHub cancels it, which saves
-nothing.
-
-### What it does
-
-1. Traits runs the agent that `traits.json` configures. The action installs no
-   agent and sets no model: see [Choosing the agent](#choosing-the-agent).
-2. After the check, every dismissible suspicion goes to the reviewer in one
-   prompt, with the trait's guidance and the location of each finding.
-3. The reviewer runs read-only. It opens the cited files and traits, then writes
-   a summary with one line for each finding: a false positive with its evidence,
-   a fix it thinks is needed, or a case it is unsure about.
-4. Traits prints that summary in the log and passes it to the decision model,
-   which picks out the line that dismisses each finding. A finding is dismissed
-   only when its line starts with that finding's ID, gives a false-positive
-   verdict and states concrete evidence. Anything else stays a suspicion.
-5. The dismissals are saved in the snapshot with the reviewer's evidence.
+Set a `timeout`. When it passes, the run fails with no dismissals saved, but
+still saves its decisions. A reviewer with no limit can hold the job until
+GitHub cancels it, which saves nothing.
 
 ### What to expect
 
-- **Time.** One review of about 60 suspicions takes around five minutes. When
-  the agent's `timeout` passes, Traits stops the reviewer and the run fails with
-  no dismissals saved.
+The reviewer runs read-only. It opens the cited files and traits and writes a
+summary with one line for each finding, which Traits prints in the log. A
+finding is dismissed only when its line gives a false-positive verdict with
+concrete evidence; see
+[how Traits reads the agent's dismissals](fixing.md#how-traits-reads-the-agents-dismissals).
+
+- **Time.** One review of about 60 suspicions takes around five minutes.
 - **Cost.** The reviewer's model usage is billed by the agent's own provider.
   Picking out the dismissals asks the decision model, and costs a few cents.
-- **The log.** Between `Agent (<name>) started` and `Agent finished`, each line
-  starting with `│` is the reviewer's own output, such as the files it reads and
-  the searches it runs. The summary follows, then the report with dismissed
-  findings marked, and a line such as
-  `Reported: 57 · Dismissed: 43 · Remaining: 14`.
 - **Later runs.** A dismissal holds until its file or its trait's criteria
   change. Only dismissals are saved, so the reviewer sees every suspicion it
   kept again on the next review run, along with new ones.
@@ -298,7 +260,5 @@ positives are therefore reported again in CI. To settle them:
 - **Restoring.** Saved decisions are restored with the GitHub CLI, `gh`, which
   GitHub's own runners have. A self-hosted runner without it starts every run
   from nothing.
-- **Agents.** The runner has no agent unless your workflow installs one, so
-  review cannot run without it.
 - **Serialization is opt-in.** The action cannot set `concurrency` for you. A
   workflow without the block lets overlapping runs drop each other's decisions.

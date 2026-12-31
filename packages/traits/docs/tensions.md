@@ -25,25 +25,18 @@ each pair relates:
 | `overlap`       | One trait partly repeats, narrows or extends the other on the same point. |
 
 Tensions that share a trait are reported as one group. A proposed tension with
-probability at or below 50% is shown as uncertain. These pairs do not cause a
-failing exit code. The command exits with 1 when open tensions remain and 2 when
-a comparison could not finish.
+probability at or below 50% is shown as uncertain and does not cause a failing
+exit code. The command exits with 1 when open tensions remain and 2 when a
+comparison could not finish.
 
-Answers are saved in `traits.sqlite`, each kept by the decision model, the
-comparison criteria and the digests of the two traits' `path`, `content`,
-`subject`, `assertion` and `purpose`. The first run asks about every pair, which
-grows with the square of the number of traits. A later run asks only about the
-pairs holding a trait whose wording changed.
+Answers are saved. The first run asks about every pair, which grows with the
+square of the number of traits. A later run asks only about the pairs holding a
+trait whose wording changed.
 
 `traits check` makes the same comparison before it reads any file, and reuses
 the saved answers. It does not check a trait that contradicts another, since no
 file can satisfy both: it reports the pair and exits with 1 until the
-contradiction is resolved or the pair is dismissed. If the provider rejects a
-request during comparison, the check stops. Once that is fixed, rerun the
-command. Traits reuses completed comparisons saved in SQLite and asks only about
-remaining pairs. If the model leaves pairs unanswered, the check retains known
-contradictions, checks other files and exits with 2. MCP reports the number of
-unanswered pairs in `report.incompleteComparisons`, even when no files match.
+contradiction is resolved or the pair is dismissed.
 
 ## Resolving tensions
 
@@ -55,8 +48,4 @@ changes are written through [`evolve`](adopting.md), which also records the
 pairs you decide can stay as they are, each with its reason.
 
 Use `traits tensions --verbose` to inspect dismissed pairs. Changing either
-claim, the decision model or the comparison criteria makes the pair eligible
-again.
-
-[`proposeTraits`](adopting.md#proposing) makes the same comparison for each
-trait a proposed change would write.
+trait's wording or the decision model makes the pair eligible again.
