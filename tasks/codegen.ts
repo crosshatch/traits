@@ -10,6 +10,7 @@ import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import { compileMigrations, Migration } from "traits/Database/index.ts"
 import { TraitsConfig } from "traits/TraitsConfig/index.ts"
@@ -84,24 +85,39 @@ export const codegen = Command.make("codegen").pipe(
           cause: `Out of date: ${listed}. Run \`pnpm tasks codegen\` and commit the result.`
         })
       }
-      yield* Effect.forEach(outdated, (file) => fs.writeFileString(file.dest, file.code), {
-        concurrency: 1,
-        discard: true
-      })
-      if (ci) {
-        yield* Effect.forEach(
-          [
-            ["add", ...paths],
-            ["commit", "-m", "Update generated files"],
-            ["push", "origin", `HEAD:refs/heads/${pushTo}`]
-          ],
-          (args) => ChildProcess.make("git", args).pipe(ProcessUtil.run, ProcessUtil.checked),
-          { concurrency: 1, discard: true }
-        )
+      if (ci && pushTo !== undefined) {
+        const head = yield* ChildProcess.make("git", ["rev-parse", "HEAD"]).pipe(ProcessUtil.run, ProcessUtil.checked)
+        const body = yield* JsonString.encode(S.Json)({
+          query:
+            "mutation ($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
+          variables: {
+            input: {
+              branch: {
+                branchName: pushTo,
+                repositoryNameWithOwner: yield* Config.NonEmptyString("GITHUB_REPOSITORY")
+              },
+              expectedHeadOid: String.trim(head),
+              fileChanges: {
+                additions: Array.map(outdated, (file) => ({
+                  path: path.relative(path.resolve(), file.dest),
+                  contents: new TextEncoder().encode(file.code).toBase64()
+                }))
+              },
+              message: { headline: "Update generated files" }
+            }
+          }
+        })
+        yield* ChildProcess.make("gh", ["api", "graphql", "--input", "-"], {
+          stdin: Stream.make(new TextEncoder().encode(body))
+        }).pipe(ProcessUtil.run, ProcessUtil.checked)
         return yield* CliError.UserError.make({
           cause: `Out of date: ${listed}. Pushed the generated files to ${pushTo}.`
         })
       }
+      yield* Effect.forEach(outdated, (file) => fs.writeFileString(file.dest, file.code), {
+        concurrency: 1,
+        discard: true
+      })
       yield* Console.log(`Wrote ${listed}`)
     })
   )
