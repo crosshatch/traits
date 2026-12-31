@@ -47,7 +47,7 @@ jobs:
           pr-draft: create
           pr-title: version packages
           publish-script: pnpm changeset publish
-          push-with-git-cli: true
+          push-with-git-cli: ${{ hashFiles('.changeset/*.md', '!.changeset/README.md') == '' }}
           version-script: bash -c "pnpm changeset version && pnpm format"
       - name: Tag the action
         if: steps.changesets.outputs.published == 'true'
