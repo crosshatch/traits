@@ -1,12 +1,15 @@
 import assert from "node:assert/strict"
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- The startup probe times the CLI as a separate process.
 import { spawnSync } from "node:child_process"
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- The files that process loaded are read between runs.
+import { readFileSync } from "node:fs"
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as Arr from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as Num from "effect/Number"
 import * as Path from "effect/Path"
 import * as Record from "effect/Record"
@@ -15,10 +18,26 @@ import * as Str from "effect/String"
 import * as TempRepo from "./TempRepo.ts"
 import { marker } from "./workers/OfflineProvider.ts"
 
+const heavy = /\/node_modules\/(?<name>gpt-tokenizer|oxc-parser|@effect\/ai-(?:openai|cloudflare|openrouter))\//gu
+
+/** The heavy dependencies in a loaded file: the one it belongs to, or those bundled into it, whose modules each follow a comment with their path. */
+const dependencies = (loaded: string) => {
+  if (loaded === "registry") {
+    return [loaded]
+  }
+  return pipe(
+    Str.split(readFileSync(new URL(loaded), "utf8"), "\n"),
+    Arr.filter(Str.startsWith("// ")),
+    Arr.prepend(loaded),
+    Arr.join("\n"),
+    (paths) => Arr.map([...Str.matchAll(paths, heavy)], (match) => match.groups!.name!)
+  )
+}
+
 // Run after building. Exercise the published entry point in fresh processes with no network or real credentials.
 Effect.gen(function* () {
   const path = yield* Path.Path
-  const cli = yield* path.fromFileUrl(new URL("../dist/Cli/main.js", import.meta.url))
+  const cli = yield* path.fromFileUrl(new URL("../dist/bin/traits.js", import.meta.url))
   const probe = new URL("../dist/test/workers/StartupProbe.js", import.meta.url).href
   const cwd = yield* TempRepo.make({
     "traits/example.md": "---\nname: example\npurpose: Example\nassertion: Avoid bad.\n---\n",
@@ -47,15 +66,22 @@ Effect.gen(function* () {
     assert.equal(Str.split(result.stderr, marker).length - 1, requests)
     const stats = /peak=(?<peak>\d+) loaded=(?<loaded>.*)/u.exec(result.stderr)
     assert.ok(stats?.groups)
-    assert.doesNotMatch(stats.groups.loaded!, /cloudflare|openrouter/u)
+    const loaded = pipe(
+      Str.split(stats.groups.loaded!, ","),
+      Arr.filter(Str.isNonEmpty),
+      Arr.flatMap(dependencies),
+      Arr.dedupe,
+      Arr.join(",")
+    )
+    assert.doesNotMatch(loaded, /cloudflare|openrouter/u)
     if (requests === 0) {
-      assert.doesNotMatch(stats.groups.loaded!, /gpt-tokenizer|oxc-parser|openai/u)
+      assert.doesNotMatch(loaded, /gpt-tokenizer|oxc-parser|openai/u)
     } else {
-      assert.match(stats.groups.loaded!, /gpt-tokenizer/u)
-      assert.match(stats.groups.loaded!, /oxc-parser/u)
+      assert.match(loaded, /gpt-tokenizer/u)
+      assert.match(loaded, /oxc-parser/u)
     }
     if (args !== check) {
-      assert.equal(stats.groups.loaded, "")
+      assert.equal(loaded, "")
     }
     return { elapsed, peakMiB: Math.round(Number(stats.groups.peak) / 1024) }
   }

@@ -14,7 +14,7 @@ const packages = new Set([
   "effect",
   "@effect/platform-node-shared",
   ...Record.keys(PackageJson.dependencies),
-  ...Record.keys(PackageJson.peerDependencies)
+  ...Record.keys(PackageJson.devDependencies)
 ])
 
 /** Node.js lists every system error code but the ones for a failed DNS lookup. */

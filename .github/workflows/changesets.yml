@@ -27,16 +27,17 @@ jobs:
           registry-url: https://registry.npmjs.org
       - run: npm install --global npm@11
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      # Only in the build output, since the next step commits changes to the package.json in the repository.
-      - name: Mark the build as a release
-        working-directory: packages/traits/dist
-        run: pnpm pkg set channel=release
+      # The bundle contains the package.json it was built with. It is restored because a later step commits changes to it.
+      - name: Build as a release
+        run: |
+          pnpm --dir packages/traits pkg set channel=release
+          pnpm build
+          git restore packages/traits/package.json
       - name: Check that the built CLI reports as a release
         env:
           TRAITS_TELEMETRY_DEBUG: "1"
         run: |
-          node packages/traits/dist/Cli/main.js telemetry status 2>&1 |
+          node packages/traits/dist/bin/traits.js telemetry status 2>&1 |
             grep -F '"key":"traits.channel","value":{"stringValue":"release"}' > /dev/null
       - uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         id: changesets

@@ -49,7 +49,7 @@ export const check = Effect.gen(function* () {
   const allowed = GlobPatterns.covering(oversized)
   const segmenter = yield* Segmenter
   const { maxPackSegments, maxPackTokens } = yield* DecisionPolicy
-  const counter = yield* TokenCounter
+  const tokenCounter = yield* TokenCounter
   const model = models.decision
   const { files, traits } = yield* CheckSelection.CheckSelection
   const defined = yield* Trait.traits
@@ -170,13 +170,18 @@ export const check = Effect.gen(function* () {
           Array.every(work, ({ results }) => (results[a.index] === undefined) === (results[b.index] === undefined))
         )
       : []
-    const packs = Array.flatMap(groups, (group) =>
-      chunksByWeight(group, {
-        maxItems: maxPackSegments,
-        maxWeight: maxPackTokens,
-        weight: (entry) => pipe(entry.segment, Segment.content, counter.count)
-      })
-    )
+    const packs = yield* Effect.forEach(
+      groups,
+      (group) =>
+        Effect.map(tokenCounter, (counter) =>
+          chunksByWeight(group, {
+            maxItems: maxPackSegments,
+            maxWeight: maxPackTokens,
+            weight: (entry) => pipe(entry.segment, Segment.content, counter.count)
+          })
+        ),
+      { concurrency: 1 }
+    ).pipe(Effect.map(Array.flatten))
     const run = Effect.gen(function* () {
       if (Array.isArrayNonEmpty(segments)) {
         pendingAssessments += work.length

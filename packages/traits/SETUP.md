@@ -177,8 +177,8 @@ dismissals or settings.
 Before any repair, stop the Traits CLI and MCP servers in all worktrees and save
 a verified SQLite `.backup` of the file outside the repository.
 
-The migrations are in `node_modules/traits/dist/Database/migrations.json`, in
-the order Traits applies them. Each has a `step`, with its `name` and the
+The migrations are in `node_modules/traits/Database/migrations.json`, in the
+order Traits applies them. Each has a `step`, with its `name` and the
 `statements` it runs, and its `definitions`: the `sql` of every table, index,
 view and trigger in `sqlite_schema` once it has run. A `user_version` of 2 means
 the first two have run.

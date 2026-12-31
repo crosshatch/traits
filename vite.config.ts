@@ -55,7 +55,10 @@ export default defineConfig({
         }
       },
       { files: ["packages/traits/test/workers/StartupProbe.ts"], rules: { "max-params": "off" } },
-      { files: ["packages/traits/Local/LocalDatabase.ts"], rules: { "custom/no-effect-run": "off" } }
+      {
+        files: ["packages/traits/Local/LocalDatabase.ts", "packages/traits/vite.config.ts"],
+        rules: { "custom/no-effect-run": "off" }
+      }
     ],
     plugins: ["effecttsgo", "eslint", "import", "oxc", "promise", "typescript", "unicorn", "vitest"],
     rules: {

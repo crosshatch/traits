@@ -24,6 +24,6 @@ points the agent to that guide.
   to the root `.gitignore`. The earlier database is not migrated.
 - The `traits run` and `traits reflection` commands are removed, and the package
   no longer exports a library API.
-- `@effect/platform-node` is a regular dependency instead of a peer, so the
-  `traits` command starts when run through `npx`, `pnpm dlx` or a global
-  install.
+- The package has no peer dependencies, so the `traits` command starts when run
+  through `npx`, `pnpm dlx` or a global install. Remove `effect` and
+  `@effect/platform-node` if the project had them only for Traits.

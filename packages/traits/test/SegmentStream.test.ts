@@ -26,14 +26,14 @@ describe("segment stream windowing", () => {
         Stream.take(1),
         Stream.runCollect,
         Effect.provideService(SegmentationPolicy, policy),
-        Effect.provideService(TokenCounter, counter)
+        Effect.provideService(TokenCounter, Effect.succeed(counter))
       )
       assert.deepEqual(Array.map(first, Segment.content), ["abcdef"])
       assert.isFalse(measuredTail)
       const all = yield* stream.pipe(
         Stream.runCollect,
         Effect.provideService(SegmentationPolicy, policy),
-        Effect.provideService(TokenCounter, counter)
+        Effect.provideService(TokenCounter, Effect.succeed(counter))
       )
       assert.deepEqual(Array.map(all, Segment.content), ["abcdef", "efghij", "ijklmn", "mnopqr", "qrstuv", "uvwxyz"])
     })
@@ -45,10 +45,13 @@ describe("segment stream windowing", () => {
         SegmentStream.fromInput({ path: "text", content: "abc\r\ndef\r\nghi" })
       ).pipe(
         Effect.provideService(SegmentationPolicy, { maxTokens: 4, overlapTokens: 0 }),
-        Effect.provideService(TokenCounter, {
-          fits: (value, limit) => value.length <= limit,
-          count: (value) => value.length
-        })
+        Effect.provideService(
+          TokenCounter,
+          Effect.succeed({
+            fits: (value, limit) => value.length <= limit,
+            count: (value) => value.length
+          })
+        )
       )
       assert.deepEqual(Array.map(parts, Segment.content), ["abc", "\r\nde", "f\r\ng", "hi"])
       assert.deepEqual(
@@ -72,10 +75,13 @@ describe("segment stream windowing", () => {
       const error = yield* Stream.runCollect(SegmentStream.fromInput({ path: "wide.txt", content: "ab" })).pipe(
         Effect.flip,
         Effect.provideService(SegmentationPolicy, { maxTokens: 1, overlapTokens: 0 }),
-        Effect.provideService(TokenCounter, {
-          fits: (value, limit) => value.length * 2 <= limit,
-          count: (value) => value.length * 2
-        })
+        Effect.provideService(
+          TokenCounter,
+          Effect.succeed({
+            fits: (value, limit) => value.length * 2 <= limit,
+            count: (value) => value.length * 2
+          })
+        )
       )
       assert.strictEqual(error._tag, "SegmentationError")
       assert.strictEqual(error.path, "wide.txt")
@@ -90,7 +96,7 @@ describe("segment stream packing", () => {
       SegmentStream.pack,
       Stream.runCollect,
       Effect.provideService(SegmentationPolicy, { maxTokens, overlapTokens: 2 }),
-      Effect.provideService(TokenCounter, counter)
+      Effect.provideService(TokenCounter, Effect.succeed(counter))
     )
 
   it.effect("joins consecutive segments while they fit and makes one segment of a file that fits", () =>

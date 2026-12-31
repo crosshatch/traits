@@ -18,7 +18,7 @@ type Boundaries = (fits: (text: string) => boolean) => Iterable<number>
 /** Each offset starts a new unit. The first unit always starts at zero. */
 export const fromBoundaries = Effect.fnUntraced(function* (input: Input, boundaries: Boundaries) {
   const policy = yield* SegmentationPolicy
-  const counter = yield* TokenCounter
+  const counter = yield* yield* TokenCounter
   return Stream.fromIteratorSucceed(
     segments({
       input,
@@ -48,7 +48,7 @@ export const fromPattern = (input: Input, pattern: RegExp) => fromLines(input, (
 /** Joins consecutive segments that do not overlap for as long as they fit the token budget together. */
 export const pack = Effect.fnUntraced(function* (segments: SegmentStream) {
   const { maxTokens } = yield* SegmentationPolicy
-  const counter = yield* TokenCounter
+  const counter = yield* yield* TokenCounter
   return segments.pipe(
     Stream.mapAccum(
       Option.none<Segment.Segment>,

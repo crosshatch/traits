@@ -19,7 +19,7 @@ import * as SynchronizedRef from "effect/SynchronizedRef"
 import { type Check, CheckProgress, decideConformance, trackPack } from "../Check/index.ts"
 import { Batches, DecisionPolicy, Spend, SpendTally } from "../Decision/index.ts"
 import { Digest, Reason, TokenCount, Money } from "../schema/index.ts"
-import { TokenCounter } from "../Segmentation/TokenCounter.ts"
+import { type Counter, TokenCounter } from "../Segmentation/TokenCounter.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import { chunksByWeight } from "../util/chunksByWeight.ts"
@@ -40,7 +40,7 @@ const policy: typeof DecisionPolicy.Service = {
   maxPackTokens: 1_000_000
 }
 
-const characterCounter: typeof TokenCounter.Service = {
+const characterCounter: Counter = {
   fits: (value, limit) => value.length <= limit,
   count: (value) => value.length
 }
@@ -331,7 +331,7 @@ describe("decision batching", () => {
       const unchanged = yield* tallied
       assert.deepEqual(unchanged, spend)
     }).pipe(
-      Effect.provideService(TokenCounter, characterCounter),
+      Effect.provideService(TokenCounter, Effect.succeed(characterCounter)),
       Effect.provideService(DecisionPolicy, { ...policy, maxQuestions: 4 }),
       Effect.provide([tally, config]),
       Effect.provide(NodeServices.layer)
@@ -460,7 +460,7 @@ describe("decision batching", () => {
         [`1:${prefix}beta.md`]
       )
     }).pipe(
-      Effect.provideService(TokenCounter, characterCounter),
+      Effect.provideService(TokenCounter, Effect.succeed(characterCounter)),
       Effect.provide([tally, config]),
       Effect.provide(NodeServices.layer)
     )

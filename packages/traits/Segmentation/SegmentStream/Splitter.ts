@@ -4,7 +4,7 @@ import * as String from "effect/String"
 import { largestFitting } from "../../util/largestFitting.ts"
 import { splitsPair } from "../../util/splitsPair.ts"
 import type { SegmentationPolicy } from "../SegmentationPolicy.ts"
-import type { TokenCounter } from "../TokenCounter.ts"
+import type { Counter } from "../TokenCounter.ts"
 
 type Range = readonly [start: number, end: number]
 
@@ -18,7 +18,7 @@ export const make = ({
 }: {
   readonly content: string
   readonly policy: typeof SegmentationPolicy.Service
-  readonly counter: typeof TokenCounter.Service
+  readonly counter: Counter
 }): Splitter => {
   const windowSize = (start: number, end: number) =>
     largestFitting({
