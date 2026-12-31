@@ -329,6 +329,53 @@
     }
   }
 
+  /* The landing's trait card: crop marks at its corners, which close in as its rows file in. */
+  .specimen-frame {
+    position: relative;
+  }
+  .specimen-frame::before {
+    --mark: color-mix(in srgb, var(--color-accent) 70%, transparent);
+    --arm: 0.9rem;
+    content: "";
+    position: absolute;
+    inset: -0.75rem;
+    pointer-events: none;
+    background:
+      linear-gradient(var(--mark), var(--mark)) top left / var(--arm) 1px,
+      linear-gradient(var(--mark), var(--mark)) top left / 1px var(--arm),
+      linear-gradient(var(--mark), var(--mark)) top right / var(--arm) 1px,
+      linear-gradient(var(--mark), var(--mark)) top right / 1px var(--arm),
+      linear-gradient(var(--mark), var(--mark)) bottom left / var(--arm) 1px,
+      linear-gradient(var(--mark), var(--mark)) bottom left / 1px var(--arm),
+      linear-gradient(var(--mark), var(--mark)) bottom right / var(--arm) 1px,
+      linear-gradient(var(--mark), var(--mark)) bottom right / 1px var(--arm);
+    background-repeat: no-repeat;
+  }
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .specimen-frame {
+        view-timeline-name: --specimen;
+      }
+      .specimen-frame::before {
+        animation: specimen-focus linear both;
+        animation-timeline: --specimen;
+        animation-range: cover 5% cover 30%;
+      }
+      .specimen-frame .trait-field {
+        --shift: -0.75rem 0;
+        animation: draw-slide linear both;
+        animation-timeline: --specimen;
+        animation-range: cover calc(10% + var(--rise, 0) * 5%) cover calc(24% + var(--rise, 0) * 5%);
+      }
+      .specimen-frame .trait-field + .trait-field {
+        --rise: 1;
+      }
+      .specimen-frame .trait-field + .trait-field + .trait-field {
+        --rise: 2;
+      }
+    }
+  }
+
   /* The hero's glow and its frame, which fades out in the middle. */
   .hero::before {
     content: "";
@@ -748,6 +795,13 @@
 @keyframes draw-stroke {
   from {
     stroke-dashoffset: 1;
+  }
+}
+
+@keyframes specimen-focus {
+  from {
+    opacity: 0;
+    inset: -1.25rem;
   }
 }
 
