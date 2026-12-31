@@ -10,9 +10,9 @@ import * as CauseUtil from "../util/CauseUtil.ts"
 export type PreflightIssue = typeof PreflightIssue.Type
 export const PreflightIssue = S.TaggedUnion({
   /** There is no configuration file at the path. */
-  ConfigMissing: { path: S.String, schema: S.String },
+  ConfigMissing: { path: S.String },
   /** The configuration file is not JSON or does not decode as a Traits configuration. */
-  ConfigInvalid: { path: S.String, cause: S.instanceOf(S.SchemaError), schema: S.String },
+  ConfigInvalid: { path: S.String, cause: S.instanceOf(S.SchemaError) },
   /** The lock file is not JSON or does not decode as rulings. */
   LockInvalid: { path: S.String, cause: S.instanceOf(S.SchemaError) },
   /** The environment lacks variables that the credentials of a configured model's provider are read from. */
@@ -28,6 +28,8 @@ export const PreflightIssue = S.TaggedUnion({
   DatabaseNotIgnored: {},
   /** A trait file does not parse as a trait. */
   TraitInvalid: { cause: TraitResolutionError },
+  /** Trait files have frontmatter fields that only earlier releases read. */
+  TraitsOutdated: { paths: S.NonEmptyArray(S.String) },
   /** Patterns of disable in the configuration cover no trait file. */
   DisableUnmatched: { patterns: S.NonEmptyArray(S.String) },
   /** No agent is configured, and the use needs one. */
@@ -39,9 +41,9 @@ export const PreflightIssue = S.TaggedUnion({
 /** What is wrong and how to fix it, for an agent to act on or pass on to the user. */
 export const describe: (issue: PreflightIssue) => string = PreflightIssue.match({
   ConfigMissing: (configMissing) =>
-    `There is no Traits configuration at ${configMissing.path}. If migrating an existing project, follow "Coming from an earlier release" in node_modules/traits/SETUP.md. Otherwise, create it as JSON that conforms to this JSON Schema, asking the user for any value you cannot determine:\n\n${configMissing.schema}`,
+    `There is no Traits configuration at ${configMissing.path}. If migrating an existing project, follow "Coming from an earlier release" in node_modules/traits/SETUP.md. Otherwise, create it as JSON that conforms to the JSON Schema in node_modules/traits/traits.schema.json, asking the user for any value you cannot determine.`,
   ConfigInvalid: (configInvalid) =>
-    `The Traits configuration at ${configInvalid.path} is invalid.\n\n${configInvalid.cause.message}\n\nCorrect it to conform to this JSON Schema, changing nothing else:\n\n${configInvalid.schema}`,
+    `The Traits configuration at ${configInvalid.path} is invalid.\n\n${configInvalid.cause.message}\n\nCorrect it to conform to the JSON Schema in node_modules/traits/traits.schema.json, changing nothing else.`,
   LockInvalid: (lockInvalid) =>
     `The rulings on traits from outside the project at ${lockInvalid.path} are invalid.\n\n${lockInvalid.cause.message}\n\nRestore the file from Git, or delete it and ask the user to review acquired traits again.`,
   CredentialsMissing: (credentialsMissing) =>
@@ -51,6 +53,8 @@ export const describe: (issue: PreflightIssue) => string = PreflightIssue.match(
   DatabaseNotIgnored: () =>
     "Add /traits.sqlite and /traits.sqlite-* to the root .gitignore and ensure the database files are untracked.",
   TraitInvalid: ({ cause }) => `The trait at ${cause.path} is invalid: ${CauseUtil.rootMessage(cause.cause)}`,
+  TraitsOutdated: (traitsOutdated) =>
+    `These traits are in the format of an earlier release: ${Array.join(traitsOutdated.paths, ", ")}. Follow "Coming from an earlier release" in node_modules/traits/SETUP.md to rewrite their frontmatter.`,
   DisableUnmatched: (disableUnmatched) =>
     `No trait file matches ${Array.join(disableUnmatched.patterns, ", ")} in disable of traits.json, so a trait meant to be off may be on. Correct the patterns or remove them. Run traits list traits to see the trait files.`,
   AgentUnconfigured: (agentUnconfigured) =>

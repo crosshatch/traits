@@ -1,3 +1,4 @@
+import * as Number from "effect/Number"
 import * as S from "effect/Schema"
 
 import { Threshold, PositionRange, Probability, Reason } from "../schema/index.ts"
@@ -23,8 +24,9 @@ export const SegmentScores = S.Struct({
   })
 )
 
+/** Names both scores, rounded to four decimals for reading. Verdicts use the exact ones. */
 export const renderScores = ({ applicability, conformance }: SegmentScores) =>
-  `applicability ${applicability}${conformance === undefined ? "" : `, conformance ${conformance}`}`
+  `applicability ${Number.round(applicability, 4)}${conformance === undefined ? "" : `, conformance ${Number.round(conformance, 4)}`}`
 
 /** Derive both scores from the same three probabilities for live and cached decisions. */
 export const scoresFromProbabilities = (probabilities: ConformanceProbabilities) => {

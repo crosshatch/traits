@@ -244,9 +244,8 @@ Neither needs credentials or a database.
 ## Run a check
 
 Ask your agent to check the project against its traits. It calls the server's
-`check` tool. The first check that needs the decision model asks how much it may
-spend in any seven days, in USD, and saves the answer for later sessions. See
-[cost](cost.md).
+`check` tool. Traits does not cap what the decision model spends, so set a limit
+with your model provider. See [cost](cost.md).
 
 To start from a codebase you trust without paying to check all of it, run
 `npx traits baseline` first; see

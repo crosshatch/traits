@@ -16,15 +16,17 @@
       "properties": {
         "decision": {
           "type": "string",
-          "pattern": "^(?:openai|openrouter|cloudflare)\\/[\\s\\S]*?$"
+          "pattern": "^(?:openai|openrouter|cloudflare)\\/[\\s\\S]*?$",
+          "description": "The model that matches subjects and assesses assertions, written as provider/model."
         },
         "embedding": {
           "type": "string",
-          "pattern": "^(?:openai|openrouter|cloudflare)\\/[\\s\\S]*?$"
+          "pattern": "^(?:openai|openrouter|cloudflare)\\/[\\s\\S]*?$",
+          "description": "The model that embeds text, written as provider/model. Nothing embeds with it yet."
         }
       },
       "required": ["decision"],
-      "additionalProperties": true,
+      "additionalProperties": false,
       "allOf": [
         {
           "description": "The models Traits asks, one for each role a model plays."
@@ -65,7 +67,7 @@
             }
           },
           "required": ["preset"],
-          "additionalProperties": true,
+          "additionalProperties": false,
           "description": "A preset with extra arguments or a timeout."
         },
         {
@@ -96,13 +98,13 @@
             }
           },
           "required": ["command"],
-          "additionalProperties": true,
+          "additionalProperties": false,
           "description": "A non-interactive agent that accepts a task prompt and writes replies to standard output. Traits uses stdout for dismissal extraction during suspicion review, which does not need the agent to edit files."
         }
       ],
       "allOf": [
         {
-          "description": "The agent preset or custom command for confirmation, trait drafting and fixes."
+          "description": "The agent preset or custom command for traits check --review. It never edits files."
         }
       ]
     },
@@ -131,7 +133,7 @@
         }
       },
       "required": ["command"],
-      "additionalProperties": true,
+      "additionalProperties": false,
       "description": "A formatter command for the files Traits writes. It receives a file's text on standard input and its standard output is written in its place. Traits writes two-space JSON when omitted."
     },
     "elicitation": {
@@ -209,7 +211,7 @@
     }
   },
   "required": ["models"],
-  "additionalProperties": true,
+  "additionalProperties": false,
   "description": "Project configuration for Traits, stored in traits.json.",
   "definitions": {
     "PositiveDurationEncoded": {

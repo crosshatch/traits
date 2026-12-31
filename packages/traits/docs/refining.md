@@ -32,6 +32,12 @@ A refinement keeps the trait's purpose, scope and requirements. A clearer trait
 can turn an uncertain finding into a suspicion, which is the right outcome when
 the code does violate it. Never weaken a trait, or tailor it to pass one file.
 
+Sharper wording does not help when the answer lies in another file, such as
+whether anything imports an export. The decision model sees one file at a time.
+Check such a finding yourself, and replace the trait with a
+[lint rule](writing-traits.md#prefer-a-lint-rule-when-one-would-do) or another
+tool that reads the whole project.
+
 ## How to change it
 
 `check` reports uncertain findings grouped by trait in `report.uncertain`, with
