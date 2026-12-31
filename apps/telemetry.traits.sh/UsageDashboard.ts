@@ -11,6 +11,11 @@ const ci = `tostring(['resource.custom']['traits.ci']) == "true"`
 const errorType = `tostring(events[0]['attributes']['exception.type'])`
 const findings = `type endswith "FoundError" or type in ("CasesFailedError", "CasesRegressedError")`
 const period = `bin(_time, totimespan(bin_size))`
+const internal = [
+  "a5871621-6be2-4140-857b-f46a649df1e6",
+  "d8031f95-87b5-4613-884a-f6859bd7db22",
+  "68f88e06-7629-4499-b3b2-9eb3e5f6405d"
+]
 
 /** Charts who uses Traits, what they run, how runs end and what the runs cost, from the traces that Traits reports. */
 export const UsageDashboard = Axiom.Dashboard(
@@ -18,8 +23,15 @@ export const UsageDashboard = Axiom.Dashboard(
   Effect.gen(function* () {
     const { name } = yield* Traces
     const query = (...stages: ReadonlyArray<string>) => ({
-      apl: Output.interpolate`declare query_parameters (bin_size:string = "1d", channel:string = "release"); ['${name}'] | ${Array.join(
-        [`where isempty(channel) or tostring(['resource.custom']['traits.channel']) == channel`, ...stages],
+      apl: Output.interpolate`declare query_parameters (bin_size:string = "1d", channel:string = "release", audience:string = "external"); ['${name}'] | ${Array.join(
+        [
+          `where isempty(channel) or (tostring(['resource.custom']['traits.channel']) == channel and (channel != "release" or tostring(['service.version']) !startswith "0.6."))`,
+          `where isempty(audience) or ${install} !in (${Array.join(
+            Array.map(internal, (id) => `"${id}"`),
+            ", "
+          )})`,
+          ...stages
+        ],
         " | "
       )}`
     })
@@ -49,6 +61,17 @@ export const UsageDashboard = Axiom.Dashboard(
             options: [
               { key: "releases", value: "release", default: true },
               { key: "all builds", value: "" }
+            ]
+          },
+          {
+            id: "audience",
+            type: "select",
+            name: "installations",
+            active: true,
+            selectType: "list",
+            options: [
+              { key: "outside the team", value: "external", default: true },
+              { key: "everyone", value: "" }
             ]
           }
         ]
@@ -99,6 +122,17 @@ export const UsageDashboard = Axiom.Dashboard(
         query: query(
           `where name startswith "tools/call "`,
           `summarize calls=count() by tool=substring(name, 11), ${period}`
+        )
+      },
+      {
+        id: "clients",
+        name: "Installations calling tools from each agent",
+        type: "TimeSeries",
+        query: query(
+          `where name startswith "tools/call "`,
+          `extend agent=tostring(['attributes.custom']['traits.mcp.client'])`,
+          `where isnotempty(agent)`,
+          `summarize installations=dcount(${install}) by agent, ${period}`
         )
       },
       {
@@ -178,7 +212,7 @@ export const UsageDashboard = Axiom.Dashboard(
         name: "Traits usage",
         owner: "",
         description:
-          "Who uses Traits, what they run, how runs end and what the runs cost. Each CI run counts as a new installation.",
+          "Who uses Traits, what they run, how runs end and what the runs cost. Each CI run counts as a new installation. Releases before 0.7.0 are left out, since source builds reported as releases until then.",
         refreshTime: 300 as const,
         schemaVersion: 2 as const,
         timeWindowStart: "qr-now-30d",
@@ -197,7 +231,8 @@ export const UsageDashboard = Axiom.Dashboard(
           { i: "cached", x: 6, y: 23, w: 6, h: 7 },
           { i: "cost", x: 0, y: 30, w: 4, h: 7 },
           { i: "reflect", x: 4, y: 30, w: 4, h: 7 },
-          { i: "agents", x: 8, y: 30, w: 4, h: 7 }
+          { i: "agents", x: 8, y: 30, w: 4, h: 7 },
+          { i: "clients", x: 0, y: 37, w: 12, h: 7 }
         ]
       }
     }

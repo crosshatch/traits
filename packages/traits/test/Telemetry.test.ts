@@ -1,5 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { assert, layer } from "@effect/vitest"
+import * as Array from "effect/Array"
 import * as Command from "effect/cli/Command"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Console from "effect/Console"
@@ -19,6 +20,7 @@ import * as S from "effect/Schema"
 import { AgentError, AgentErrorReason } from "../Agent/index.ts"
 import { status } from "../Cli/commands/telemetry/status.ts"
 import { InputResolutionError } from "../Input/index.ts"
+import * as Mcp from "../Mcp/index.ts"
 import { Dismissal } from "../Review/index.ts"
 import { WorkspacePath } from "../schema/index.ts"
 import * as Telemetry from "../Telemetry/index.ts"
@@ -64,6 +66,36 @@ layer(services)("Telemetry", (it) => {
       ])
     })
   )
+
+  it.effect("says once that usage is reported, when settings are first saved", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const home = yield* fs.makeTempDirectoryScoped()
+      const messages: Array<string> = []
+      const load = Telemetry.TelemetrySettings.load.pipe(
+        Effect.provide(
+          TraitsEnv.layer.pipe(
+            Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ XDG_CONFIG_HOME: home })))
+          )
+        ),
+        Effect.provideService(Console.Console, { ...console, error: (message: string) => messages.push(message) })
+      )
+      const first = yield* load
+      const second = yield* load
+      assert.strictEqual(second.id, first.id)
+      assert.deepEqual(messages, [Telemetry.TelemetrySettings.notice])
+    })
+  )
+
+  it("reports the agent behind a client's name, and never the name", () => {
+    assert.deepEqual(Array.map(["claude-code", "claude-ai", "Visual Studio Code", "opencode", "private"], Mcp.client), [
+      "claude-code",
+      "claude",
+      "vscode",
+      "opencode",
+      "other"
+    ])
+  })
 
   it.effect("recognizes a cloud sandbox by the variables it sets", () =>
     Effect.gen(function* () {

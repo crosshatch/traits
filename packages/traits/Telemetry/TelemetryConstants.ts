@@ -12,6 +12,8 @@ export const TraitsSandbox = "traits.sandbox"
 export const TraitsHome = "traits.home"
 export const TraitsProjectId = "traits.project.id"
 
+export const TraitsMcpClient = "traits.mcp.client"
+
 export const TraitsReflectLabel = "traits.reflect.label"
 export const TraitsReflectProbability = "traits.reflect.derive_probability"
 export const TraitsReflectDecision = "traits.reflect.decision"
