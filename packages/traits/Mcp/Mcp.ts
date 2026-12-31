@@ -1,14 +1,19 @@
-import type * as McpSchema from "effect/ai/McpSchema"
+import * as McpSchema from "effect/ai/McpSchema"
 import * as McpServer from "effect/ai/McpServer"
 import type * as Tool from "effect/ai/Tool"
 import * as Toolkit from "effect/ai/Toolkit"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import { flow } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
 import * as Semaphore from "effect/Semaphore"
+import * as String from "effect/String"
 
 import { Database } from "../Database/index.ts"
 import { Findings } from "../Review/index.ts"
 import * as Settings from "../Settings.ts"
+import { TelemetryConstants } from "../Telemetry/index.ts"
 import { TraitsSession } from "../TraitsSession.ts"
 import * as ContextUtil from "../util/ContextUtil.ts"
 import * as Acquire from "./Acquire.ts"
@@ -39,6 +44,28 @@ type Services = Exclude<
   McpSchema.McpServerClient
 >
 
+const clients = [
+  ["claude-code", /claude-code/u],
+  ["claude", /claude/u],
+  ["cursor", /cursor/u],
+  ["codex", /codex/u],
+  ["opencode", /opencode/u],
+  ["vscode", /visual studio code|vscode/u],
+  ["windsurf", /windsurf/u],
+  ["zed", /zed/u],
+  ["gemini-cli", /gemini/u],
+  ["copilot", /copilot/u],
+  ["cline", /cline/u],
+  ["goose", /goose/u]
+] as const
+
+/** The agent a client's name belongs to, or `other`. */
+export const client = flow(
+  String.toLowerCase,
+  (name) => Array.findFirst(clients, ([, pattern]) => pattern.test(name)),
+  Option.match({ onNone: () => "other" as const, onSome: ([agent]) => agent })
+)
+
 const requests = McpServer.middleware<{ readonly provides: Services }>()(
   Effect.gen(function* () {
     // Finding IDs refer to the latest check, so a dismissal never runs beside one.
@@ -50,7 +77,16 @@ const requests = McpServer.middleware<{ readonly provides: Services }>()(
       ...Reflect.dependencies
     )
     return (effect, request) => {
-      const run = Effect.provide(effect, context)
+      const run = Effect.serviceOption(McpSchema.McpServerClient).pipe(
+        Effect.flatMap(
+          Option.match({
+            onNone: () => Effect.void,
+            onSome: (serverClient) =>
+              Effect.annotateCurrentSpan(TelemetryConstants.TraitsMcpClient, client(serverClient.clientInfo.name))
+          })
+        ),
+        Effect.andThen(Effect.provide(effect, context))
+      )
       return request.method === "tools/call" ? lock.withPermit(run) : run
     }
   })

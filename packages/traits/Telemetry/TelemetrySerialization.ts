@@ -15,6 +15,7 @@ const attributes = new Set([
   TelemetryConstants.DecisionsOutputTokens,
   TelemetryConstants.DecisionsUnpricedRequests,
   TelemetryConstants.DecisionsCost,
+  TelemetryConstants.TraitsMcpClient,
   TelemetryConstants.TraitsReflectLabel,
   TelemetryConstants.TraitsReflectProbability,
   TelemetryConstants.TraitsReflectDecision,

@@ -1,3 +1,4 @@
+import * as Console from "effect/Console"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -48,8 +49,12 @@ export const read = Effect.gen(function* () {
   return yield* fs.readFileString(telemetrySettingsPath).pipe(Effect.flatMap(JsonString.decode(TelemetrySettings)))
 })
 
-/** The saved settings. A machine that has none gets new ones saved, with telemetry on. */
+/** What a machine is told once, on standard error, when its settings are first saved. */
+export const notice =
+  "Traits reports anonymous usage, and nothing of your project. Turn it off with `traits telemetry disable` or DO_NOT_TRACK=1. See https://traits.sh/docs/telemetry."
+
+/** The saved settings. A machine that has none gets new ones saved, with telemetry on, and is told so. */
 export const load = read.pipe(
-  Effect.catchReason("PlatformError", "NotFound", () => update(identity)),
+  Effect.catchReason("PlatformError", "NotFound", () => Effect.tap(update(identity), Console.error(notice))),
   Effect.withSpan("TelemetrySettings.load")
 )
