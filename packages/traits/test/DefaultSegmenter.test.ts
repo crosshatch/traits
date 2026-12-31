@@ -10,16 +10,16 @@ import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as Segment from "../Segmentation/Segment.ts"
 import { SegmentationPolicy } from "../Segmentation/SegmentationPolicy.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
-import { type Counter, TokenCounter } from "../Segmentation/TokenCounter.ts"
+import { TokenCounter } from "../Segmentation/TokenCounter.ts"
 
 const collect = Effect.fnUntraced(function* (input: Input) {
   const service = yield* Segmenter
   return yield* Stream.runCollect(service.segment(input))
 })
 
-const characterCounter: Counter = {
-  fits: (value, limit) => value.length <= limit,
-  count: (value) => value.length
+const characterCounter: typeof TokenCounter.Service = {
+  fits: (value, limit) => Effect.succeed(value.length <= limit),
+  count: (value) => Effect.succeed(value.length)
 }
 
 const assertRanges = ({
@@ -63,7 +63,7 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
         const first = yield* stream.pipe(Stream.take(1), Stream.runCollect)
         const direct = yield* Stream.runCollect(stream)
         const dispatched = yield* collect(input).pipe(
-          Effect.provideService(TokenCounter, Effect.succeed(characterCounter)),
+          Effect.provideService(TokenCounter, characterCounter),
           Effect.provideService(SegmentationPolicy, { maxTokens: line.length + 1, overlapTokens: 0 })
         )
         assertRanges({
@@ -88,7 +88,7 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
         const input = { path, content }
         const parts = (maxTokens: number) =>
           collect(input).pipe(
-            Effect.provideService(TokenCounter, Effect.succeed(characterCounter)),
+            Effect.provideService(TokenCounter, characterCounter),
             Effect.provideService(SegmentationPolicy, { maxTokens, overlapTokens: 0 })
           )
         const whole = yield* parts(content.length)
@@ -228,7 +228,7 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
         const first = "first:\n\n"
         const input = { path, content: `${first}${marker}` }
         const parts = yield* collect(input).pipe(
-          Effect.provideService(TokenCounter, Effect.succeed(characterCounter)),
+          Effect.provideService(TokenCounter, characterCounter),
           Effect.provideService(SegmentationPolicy, {
             maxTokens: Math.max(first.length, marker.length),
             overlapTokens: 0
@@ -260,7 +260,7 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
       ] as const) {
         const parts = yield* Stream.runCollect(factory(input)).pipe(
           Effect.provideService(SegmentationPolicy, { maxTokens: 28, overlapTokens: 4 }),
-          Effect.provideService(TokenCounter, Effect.succeed(characterCounter))
+          Effect.provideService(TokenCounter, characterCounter)
         )
         assert.strictEqual(parts.length, 3)
         assert.strictEqual(Array.join(Array.map(parts, Segment.content), ""), input.content)

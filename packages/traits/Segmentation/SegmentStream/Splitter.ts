@@ -1,15 +1,17 @@
-import * as Result from "effect/Result"
+import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 
 import { largestFitting } from "../../util/largestFitting.ts"
 import { splitsPair } from "../../util/splitsPair.ts"
 import type { SegmentationPolicy } from "../SegmentationPolicy.ts"
-import type { Counter } from "../TokenCounter.ts"
+import type { TokenCounter } from "../TokenCounter.ts"
 
-type Range = readonly [start: number, end: number]
+export type Range = readonly [start: number, end: number]
 
-/** Splits a range of `content` into ranges that fit the token budget: the whole range when it fits, otherwise overlapping windows. Fails with the offset of the first character too large to fit alone, then stops. */
-export type Splitter = (start: number, end: number) => Generator<Result.Result<Range, number>>
+/** Splits a range of `content` into ranges that fit the token budget: the whole range when it fits, otherwise overlapping windows. Fails with the offset of the first character too large to fit alone. */
+export type Splitter = (range: Range) => Stream.Stream<Range, number>
 
 export const make = ({
   content,
@@ -18,7 +20,7 @@ export const make = ({
 }: {
   readonly content: string
   readonly policy: typeof SegmentationPolicy.Service
-  readonly counter: Counter
+  readonly counter: typeof TokenCounter.Service
 }): Splitter => {
   const windowSize = (start: number, end: number) =>
     largestFitting({
@@ -30,71 +32,54 @@ export const make = ({
       }
     })
 
-  return function* (start: number, end: number): Generator<Result.Result<Range, number>> {
-    // Probe incrementally so even a single enormous unit can be consumed lazily.
-    const size = windowSize(start, end)
-    if (size === end - start) {
-      yield Result.succeed([start, end])
-    } else {
-      yield* windows({ start, end, firstSize: size })
-    }
-  }
-
-  function* windows({
-    start,
-    end,
-    firstSize
-  }: {
-    readonly start: number
-    readonly end: number
-    readonly firstSize: number
-  }): Generator<Result.Result<Range, number>> {
-    let cursor = start
-    let previousEnd = start
-    while (cursor < end) {
-      const from = cursor
-      const size = from === start ? firstSize : windowSize(from, end)
-      let stop = from + size
-      if (splitsPair(content, stop)) {
-        stop--
-      }
-      if (stop <= previousEnd) {
-        if (from === previousEnd) {
-          yield Result.fail(from)
-          return
+  // Each window is measured only when it is pulled, so even a single enormous unit can be consumed lazily.
+  return ([start, end]) =>
+    Stream.paginate(
+      { from: start, previousEnd: start },
+      Effect.fnUntraced(function* ({ from, previousEnd }) {
+        const size = yield* windowSize(from, end)
+        if (from === start && size === end - start) {
+          return [[[start, end]], Option.none()]
         }
-        cursor = previousEnd
-        continue
-      }
-      if (stop < end) {
-        // Prefer a nearby line break without sacrificing more than an eighth of the window.
-        const tail = String.slice(content, stop - Math.floor(size / 8), stop)
-        const afterBreak = /\n(?<rest>[^\n]*)$/u.exec(tail)?.groups?.rest
-        if (
-          afterBreak !== undefined &&
-          stop - afterBreak.length > previousEnd &&
-          counter.fits(String.slice(content, from, stop - afterBreak.length), policy.maxTokens)
-        ) {
-          stop -= afterBreak.length
+        let stop = from + size
+        if (splitsPair(content, stop)) {
+          stop--
         }
-      }
-      yield Result.succeed([from, stop])
-      if (stop === end) {
-        return
-      }
-      previousEnd = stop
-      const overlap = largestFitting({
-        length: stop - from - 1,
-        limit: policy.overlapTokens,
-        fits: (n) => {
-          const at = stop - n
-          return counter.fits(String.slice(content, splitsPair(content, at) ? at + 1 : at, stop), policy.overlapTokens)
+        if (stop <= previousEnd) {
+          return from === previousEnd ? yield* Effect.fail(from) : [[], Option.some({ from: previousEnd, previousEnd })]
         }
+        if (stop < end) {
+          // Prefer a nearby line break without sacrificing more than an eighth of the window.
+          const tail = String.slice(content, stop - Math.floor(size / 8), stop)
+          const afterBreak = /\n(?<rest>[^\n]*)$/u.exec(tail)?.groups?.rest
+          if (
+            afterBreak !== undefined &&
+            stop - afterBreak.length > previousEnd &&
+            (yield* counter.fits(String.slice(content, from, stop - afterBreak.length), policy.maxTokens))
+          ) {
+            stop -= afterBreak.length
+          }
+        }
+        if (stop === end) {
+          return [[[from, stop]], Option.none()]
+        }
+        const windowEnd = stop
+        const overlap = yield* largestFitting({
+          length: windowEnd - from - 1,
+          limit: policy.overlapTokens,
+          fits: (n) => {
+            const at = windowEnd - n
+            return counter.fits(
+              String.slice(content, splitsPair(content, at) ? at + 1 : at, windowEnd),
+              policy.overlapTokens
+            )
+          }
+        })
+        const next = windowEnd - overlap
+        return [
+          [[from, windowEnd]],
+          Option.some({ from: splitsPair(content, next) ? next + 1 : next, previousEnd: windowEnd })
+        ]
       })
-      cursor = stop - overlap
-      if (splitsPair(content, cursor)) {
-        cursor++
-      }
-    }
-  }
+    )
 }

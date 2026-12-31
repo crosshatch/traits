@@ -41,11 +41,11 @@ const weigh = Effect.fnUntraced(function* <Input extends S.Constraint, D extends
   options: Options<Input, D>
 ) {
   const { maxRequestTokens } = yield* DecisionPolicy
-  const counter = yield* yield* TokenCounter
+  const counter = yield* TokenCounter
   const inputTokens = yield* pipe(
     options.value,
     S.encodeEffect(S.fromJsonString(S.toCodecJson(options.input))),
-    Effect.map(counter.count)
+    Effect.flatMap(counter.count)
   )
   return yield* Effect.forEach(
     Record.keys(options.decisions),
@@ -54,7 +54,8 @@ const weigh = Effect.fnUntraced(function* <Input extends S.Constraint, D extends
       return pipe(
         Record.fromEntries([entry]),
         S.encodeEffect(S.fromJsonString(S.Unknown)),
-        Effect.map((json) => ({ entry, weight: counter.count(json) }))
+        Effect.flatMap(counter.count),
+        Effect.map((weight) => ({ entry, weight }))
       )
     },
     { concurrency: "unbounded" }

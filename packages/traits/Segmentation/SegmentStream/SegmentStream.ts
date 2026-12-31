@@ -1,6 +1,5 @@
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
-import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 
@@ -13,95 +12,76 @@ import * as Splitter from "./Splitter.ts"
 
 export type SegmentStream = Stream.Stream<Segment.Segment, SegmentationError>
 
-type Boundaries = (fits: (text: string) => boolean) => Iterable<number>
+type Boundaries = (fits: (text: string) => Effect.Effect<boolean>) => Effect.Effect<Iterable<number>>
 
 /** Each offset starts a new unit. The first unit always starts at zero. */
 export const fromBoundaries = Effect.fnUntraced(function* (input: Input, boundaries: Boundaries) {
   const policy = yield* SegmentationPolicy
-  const counter = yield* yield* TokenCounter
-  return Stream.fromIteratorSucceed(
-    segments({
-      input,
-      boundaries: boundaries((text) => counter.fits(text, policy.maxTokens)),
-      split: Splitter.make({ content: input.content, policy, counter })
-    }),
-    1
-  ).pipe(Stream.mapEffect(Effect.fromResult))
+  const counter = yield* TokenCounter
+  const offsets = yield* boundaries((text) => counter.fits(text, policy.maxTokens))
+  return Stream.fromIterable(units(offsets, input.content.length)).pipe(
+    Stream.flatMap(Splitter.make({ content: input.content, policy, counter })),
+    Stream.mapBoth({
+      onError: (offset) =>
+        SegmentationError.make({
+          path: input.path,
+          cause: `The token budget cannot fit the character at offset ${offset}.`
+        }),
+      onElement: ([start, end]) => Segment.fromInput(input, { start: Offset.make(start), end: Offset.make(end) })
+    })
+  )
 }, Stream.unwrap)
 
-export const fromInput = (input: Input) => fromBoundaries(input, () => [])
+export const fromInput = (input: Input) => fromBoundaries(input, () => Effect.succeed([]))
 
 export const fromLines = (input: Input, matches: (line: string, index: number) => boolean) =>
-  fromBoundaries(input, function* () {
-    let offset = 0
-    let index = 0
-    for (const line of String.linesWithSeparators(input.content)) {
-      if (matches(String.replace(line, /(?:\r\n?|\n)$/u, ""), index++)) {
-        yield offset
+  fromBoundaries(input, () =>
+    Effect.sync(function* () {
+      let offset = 0
+      let index = 0
+      for (const line of String.linesWithSeparators(input.content)) {
+        if (matches(String.replace(line, /(?:\r\n?|\n)$/u, ""), index++)) {
+          yield offset
+        }
+        offset += line.length
       }
-      offset += line.length
-    }
-  })
+    })
+  )
 
 export const fromPattern = (input: Input, pattern: RegExp) => fromLines(input, (line) => pattern.test(line))
 
 /** Joins consecutive segments that do not overlap for as long as they fit the token budget together. */
 export const pack = Effect.fnUntraced(function* (segments: SegmentStream) {
   const { maxTokens } = yield* SegmentationPolicy
-  const counter = yield* yield* TokenCounter
+  const counter = yield* TokenCounter
   return segments.pipe(
-    Stream.mapAccum(
+    Stream.mapAccumEffect(
       Option.none<Segment.Segment>,
-      (packed, next) => {
+      Effect.fnUntraced(function* (packed, next) {
         if (Option.isNone(packed)) {
           return [Option.some(next), []]
         }
         const { input } = next
         const { start, end } = Segment.range(packed.value)
         const following = Segment.range(next)
-        return end === following.start && counter.fits(String.slice(input.content, start, following.end), maxTokens)
+        return end === following.start &&
+          (yield* counter.fits(String.slice(input.content, start, following.end), maxTokens))
           ? [Option.some(Segment.fromInput(input, { start, end: following.end })), []]
           : [Option.some(next), [packed.value]]
-      },
+      }),
       { onHalt: Option.toArray }
     )
   )
 }, Stream.unwrap)
 
-function* segments({
-  input,
-  boundaries,
-  split
-}: {
-  readonly input: Input
-  readonly boundaries: Iterable<number>
-  readonly split: Splitter.Splitter
-}): Generator<Result.Result<Segment.Segment, SegmentationError>> {
-  const { length } = input.content
-
-  function* emit(from: number, to: number): Generator<Result.Result<Segment.Segment, SegmentationError>> {
-    for (const piece of split(from, to)) {
-      if (Result.isFailure(piece)) {
-        yield Result.fail(
-          SegmentationError.make({
-            path: input.path,
-            cause: `The token budget cannot fit the character at offset ${piece.failure}.`
-          })
-        )
-        return
-      }
-      const [start, end] = piece.success
-      yield Result.succeed(Segment.fromInput(input, { start: Offset.make(start), end: Offset.make(end) }))
-    }
-  }
-
+/** The ranges between the boundaries, leaving out those that do not advance. */
+function* units(boundaries: Iterable<number>, length: number): Generator<Splitter.Range> {
   let start = 0
   for (const next of boundaries) {
-    if (next <= start || next >= length) {
-      continue
+    if (next > start && next < length) {
+      yield [start, next]
+      start = next
     }
-    yield* emit(start, next)
-    start = next
   }
-  yield* emit(start, length)
+  yield [start, length]
 }

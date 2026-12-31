@@ -49,7 +49,7 @@ export const check = Effect.gen(function* () {
   const allowed = GlobPatterns.covering(oversized)
   const segmenter = yield* Segmenter
   const { maxPackSegments, maxPackTokens } = yield* DecisionPolicy
-  const tokenCounter = yield* TokenCounter
+  const counter = yield* TokenCounter
   const model = models.decision
   const { files, traits } = yield* CheckSelection.CheckSelection
   const defined = yield* Trait.traits
@@ -164,24 +164,23 @@ export const check = Effect.gen(function* () {
       return { trait, results, count: Array.filter(results, Predicate.isUndefined).length }
     })
     // Only batch adjacent segments that need the same traits.
-    const indexed = Array.map(segments, (segment, index) => ({ segment, index }))
+    const indexed = yield* Effect.forEach(
+      segments,
+      (segment, index) => Effect.map(counter.count(Segment.content(segment)), (tokens) => ({ segment, index, tokens })),
+      { concurrency: 1 }
+    )
     const groups = Array.isArrayNonEmpty(indexed)
       ? Array.groupWith(indexed, (a, b) =>
           Array.every(work, ({ results }) => (results[a.index] === undefined) === (results[b.index] === undefined))
         )
       : []
-    const packs = yield* Effect.forEach(
-      groups,
-      (group) =>
-        Effect.map(tokenCounter, (counter) =>
-          chunksByWeight(group, {
-            maxItems: maxPackSegments,
-            maxWeight: maxPackTokens,
-            weight: (entry) => pipe(entry.segment, Segment.content, counter.count)
-          })
-        ),
-      { concurrency: 1 }
-    ).pipe(Effect.map(Array.flatten))
+    const packs = Array.flatMap(groups, (group) =>
+      chunksByWeight(group, {
+        maxItems: maxPackSegments,
+        maxWeight: maxPackTokens,
+        weight: (entry) => entry.tokens
+      })
+    )
     const run = Effect.gen(function* () {
       if (Array.isArrayNonEmpty(segments)) {
         pendingAssessments += work.length

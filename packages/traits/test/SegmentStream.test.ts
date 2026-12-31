@@ -15,25 +15,29 @@ describe("segment stream windowing", () => {
       const stream = SegmentStream.fromInput({ path: "text", content: "abcdefghijklmnopqrstuvwxyz" })
       let measuredTail = false
       const policy = { maxTokens: 6, overlapTokens: 2 }
-      const count = (value: string) => {
-        if (String.includes(value, "z")) {
-          measuredTail = true
-        }
-        return value.length
+      const count = (value: string) =>
+        Effect.sync(() => {
+          if (String.includes(value, "z")) {
+            measuredTail = true
+          }
+          return value.length
+        })
+      const counter: typeof TokenCounter.Service = {
+        fits: (value, limit) => Effect.map(count(value), (length) => length <= limit),
+        count
       }
-      const counter = { fits: (value: string, limit: number) => count(value) <= limit, count }
       const first = yield* stream.pipe(
         Stream.take(1),
         Stream.runCollect,
         Effect.provideService(SegmentationPolicy, policy),
-        Effect.provideService(TokenCounter, Effect.succeed(counter))
+        Effect.provideService(TokenCounter, counter)
       )
       assert.deepEqual(Array.map(first, Segment.content), ["abcdef"])
       assert.isFalse(measuredTail)
       const all = yield* stream.pipe(
         Stream.runCollect,
         Effect.provideService(SegmentationPolicy, policy),
-        Effect.provideService(TokenCounter, Effect.succeed(counter))
+        Effect.provideService(TokenCounter, counter)
       )
       assert.deepEqual(Array.map(all, Segment.content), ["abcdef", "efghij", "ijklmn", "mnopqr", "qrstuv", "uvwxyz"])
     })
@@ -45,13 +49,10 @@ describe("segment stream windowing", () => {
         SegmentStream.fromInput({ path: "text", content: "abc\r\ndef\r\nghi" })
       ).pipe(
         Effect.provideService(SegmentationPolicy, { maxTokens: 4, overlapTokens: 0 }),
-        Effect.provideService(
-          TokenCounter,
-          Effect.succeed({
-            fits: (value, limit) => value.length <= limit,
-            count: (value) => value.length
-          })
-        )
+        Effect.provideService(TokenCounter, {
+          fits: (value, limit) => Effect.succeed(value.length <= limit),
+          count: (value) => Effect.succeed(value.length)
+        })
       )
       assert.deepEqual(Array.map(parts, Segment.content), ["abc", "\r\nde", "f\r\ng", "hi"])
       assert.deepEqual(
@@ -75,13 +76,10 @@ describe("segment stream windowing", () => {
       const error = yield* Stream.runCollect(SegmentStream.fromInput({ path: "wide.txt", content: "ab" })).pipe(
         Effect.flip,
         Effect.provideService(SegmentationPolicy, { maxTokens: 1, overlapTokens: 0 }),
-        Effect.provideService(
-          TokenCounter,
-          Effect.succeed({
-            fits: (value, limit) => value.length * 2 <= limit,
-            count: (value) => value.length * 2
-          })
-        )
+        Effect.provideService(TokenCounter, {
+          fits: (value, limit) => Effect.succeed(value.length * 2 <= limit),
+          count: (value) => Effect.succeed(value.length * 2)
+        })
       )
       assert.strictEqual(error._tag, "SegmentationError")
       assert.strictEqual(error.path, "wide.txt")
@@ -90,13 +88,16 @@ describe("segment stream windowing", () => {
 })
 
 describe("segment stream packing", () => {
-  const counter = { fits: (value: string, limit: number) => value.length <= limit, count: String.length }
+  const counter: typeof TokenCounter.Service = {
+    fits: (value, limit) => Effect.succeed(value.length <= limit),
+    count: (value) => Effect.succeed(value.length)
+  }
   const packed = (stream: SegmentStream.SegmentStream, maxTokens: number) =>
     stream.pipe(
       SegmentStream.pack,
       Stream.runCollect,
       Effect.provideService(SegmentationPolicy, { maxTokens, overlapTokens: 2 }),
-      Effect.provideService(TokenCounter, Effect.succeed(counter))
+      Effect.provideService(TokenCounter, counter)
     )
 
   it.effect("joins consecutive segments while they fit and makes one segment of a file that fits", () =>
