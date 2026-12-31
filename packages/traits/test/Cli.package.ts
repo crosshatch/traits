@@ -1,6 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { assert, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
 import * as ChildProcess from "effect/process/ChildProcess"
 
@@ -8,35 +9,76 @@ import * as ProcessUtil from "../util/ProcessUtil.ts"
 import * as TestCli from "./TestCli.ts"
 import * as OfflineProvider from "./workers/OfflineProvider.ts"
 
+const source = Effect.gen(function* () {
+  const path = yield* Path.Path
+  return yield* path.fromFileUrl(new URL("../", import.meta.url))
+})
+
+/** Runs pnpm on a directory. It is launched in the workspace so Corepack uses the version pinned there. */
+const pnpm = Effect.fnUntraced(function* (directory: string, args: ReadonlyArray<string>) {
+  const cwd = yield* source
+  return yield* ChildProcess.make("pnpm", ["--dir", directory, ...args], { cwd, extendEnv: true }).pipe(
+    ProcessUtil.run,
+    ProcessUtil.checked
+  )
+})
+
+/** Packs the built package into the project as traits.tgz. */
+const pack = Effect.fnUntraced(function* (cwd: string) {
+  const path = yield* Path.Path
+  const directory = yield* source
+  yield* pnpm(directory, ["pack", "--out", path.join(cwd, "traits.tgz"), "--silent"])
+})
+
+/** Runs the installed traits command. A missing bin must fail even if the workspace has a traits command on PATH. */
+const check = ({ root: cwd, env }: { readonly root: string; readonly env: Record<string, string> }) =>
+  ProcessUtil.run(
+    process.platform === "win32"
+      ? ChildProcess.make("cmd.exe", ["/d", "/c", "node_modules\\.bin\\traits.cmd", "check"], { cwd, env })
+      : ChildProcess.make("./node_modules/.bin/traits", ["check"], { cwd, env })
+  )
+
+const local = '{"private":true,"dependencies":{"traits":"file:./traits.tgz"}}'
+
 layer(NodeServices.layer)("published package", (it) => {
   it.effect(
     "installs with strict peers and checks a file through the installed traits command",
     () =>
       Effect.gen(function* () {
+        const project = yield* TestCli.make({ "package.json": local, ...TestCli.example, "a.ts": "bad\n" })
+        yield* pack(project.root)
+        yield* pnpm(project.root, ["install", "--strict-peer-dependencies"])
+
+        const { exit } = yield* check(project)
+        assert.strictEqual(exit.exitCode, 1, exit.stderr)
+        assert.include(exit.stderr, OfflineProvider.marker)
+      }),
+    120_000
+  )
+
+  it.effect(
+    "checks a project that the latest release has already checked",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
         const path = yield* Path.Path
-        const source = yield* path.fromFileUrl(new URL("../", import.meta.url))
-        const { root: cwd, env } = yield* TestCli.make({
-          "package.json": '{"private":true,"dependencies":{"traits":"file:./traits.tgz"}}',
+        const project = yield* TestCli.make({
+          "package.json": '{"private":true,"dependencies":{"traits":"latest"}}',
+          "pnpm-workspace.yaml": "minimumReleaseAge: 0\n",
           ...TestCli.example,
           "a.ts": "bad\n"
         })
-        // Launch pnpm in the workspace so Corepack uses its pinned version for both commands.
-        const pnpm = (directory: string, args: ReadonlyArray<string>) =>
-          ChildProcess.make("pnpm", ["--dir", directory, ...args], { cwd: source, extendEnv: true }).pipe(
-            ProcessUtil.run,
-            ProcessUtil.checked
-          )
-        yield* pnpm(source, ["pack", "--out", path.join(cwd, "traits.tgz"), "--silent"])
-        yield* pnpm(cwd, ["install", "--strict-peer-dependencies"])
+        yield* pnpm(project.root, ["install", "--no-frozen-lockfile"])
+        const released = yield* check(project)
+        assert.strictEqual(released.exit.exitCode, 1, released.exit.stderr)
+        assert.include(released.exit.stderr, OfflineProvider.marker)
 
-        // A missing bin must fail even if the workspace has a traits command on PATH.
-        const { exit } = yield* ProcessUtil.run(
-          path.sep === "\\"
-            ? ChildProcess.make("cmd.exe", ["/d", "/c", "node_modules\\.bin\\traits.cmd", "check"], { cwd, env })
-            : ChildProcess.make("./node_modules/.bin/traits", ["check"], { cwd, env })
-        )
-        assert.strictEqual(exit.exitCode, 1, exit.stderr)
-        assert.include(exit.stderr, OfflineProvider.marker)
+        yield* pack(project.root)
+        yield* fs.writeFileString(path.join(project.root, "package.json"), local)
+        yield* pnpm(project.root, ["install", "--no-frozen-lockfile"])
+        const upgraded = yield* check(project)
+        assert.strictEqual(upgraded.exit.exitCode, 1, upgraded.exit.stderr)
+        assert.include(upgraded.stdout, "traits/example.md", upgraded.exit.stderr)
       }),
     120_000
   )

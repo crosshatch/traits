@@ -20,14 +20,17 @@ pnpm install
 2. Run `pnpm check`. It lints, type-checks, builds and tests, as CI does.
 3. Run `pnpm tasks codegen` and commit what it changes. CI cannot push the
    result to a fork.
-4. Format the files you touched with `pnpm exec vp fmt <paths>`.
+4. Commit. A pre-commit hook, installed by `pnpm install`, runs `vp check` on
+   what you staged and refuses the commit if it fails.
+   `pnpm exec vp check --fix` fixes formatting and what lint can fix by itself.
 5. If the change affects the published `traits` package, run `pnpm changeset`
    and commit the file it writes.
 
 `pnpm test` runs `*.test.ts` files from source without a build. After
 `pnpm build`, use `pnpm test:package` to run `*.package.ts` files. The CLI test
-installs the tarball in a temporary project with strict peer dependencies and
-may need registry access. `pnpm check` runs both suites.
+installs the tarball in a temporary project with strict peer dependencies, and
+upgrades a project from the latest release on npm, so it needs registry access.
+`pnpm check` runs both suites.
 
 ## Pull requests
 

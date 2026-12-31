@@ -34,7 +34,7 @@ export const renderDefinitions = (shown: ReadonlyArray<FindingStatus>, display: 
     return ""
   }
   const unique = new Set(shown)
-  // oxlint-disable-next-line custom/no-single-use-local-bindings -- The table infers its row type from bound rows, not from an inline filter.
+  // The table infers its row type from bound rows, not from an inline filter.
   const entries = Array.filter(Record.toEntries(statuses), ([status]) => unique.has(status))
   const body = Table.render({
     rows: entries,

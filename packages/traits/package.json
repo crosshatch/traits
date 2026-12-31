@@ -1,7 +1,19 @@
 {
   "name": "traits",
   "version": "0.7.0",
+  "description": "Turns your feedback into traits your agent keeps, checks every change against, and sharpens as it goes.",
+  "keywords": [
+    "agent",
+    "ai",
+    "code-review",
+    "conventions",
+    "lint",
+    "mcp"
+  ],
+  "homepage": "https://traits.sh",
+  "bugs": "https://github.com/crosshatch/traits/issues",
   "license": "Apache-2.0",
+  "author": "Crosshatch Labs Inc.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/crosshatch/traits.git",
