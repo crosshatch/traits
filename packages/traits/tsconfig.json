@@ -3,7 +3,7 @@
     "noEmit": false,
     "outDir": "dist"
   },
-  "exclude": ["dist", "node_modules"],
+  "exclude": ["dist", "node_modules", "reylo"],
   "extends": "../../tsconfig.base.json",
-  "include": ["**/*.ts", "Database/migrations.json", "package.json"]
+  "include": ["**/*.ts", "**/*.sql", "Database/migrations.json", "package.json"]
 }

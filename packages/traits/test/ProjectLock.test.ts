@@ -10,11 +10,12 @@ import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as Option from "effect/Option"
 import * as Path from "effect/Path"
+import * as SqlClient from "effect/sql/SqlClient"
 import * as TestClock from "effect/testing/TestClock"
 
 import * as Database from "../Database/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
-import { T } from "../Tables/index.ts"
+import listLocks from "./listLocks.sql"
 import * as TestDatabase from "./TestDatabase.ts"
 
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("ProjectLock", (it) => {
@@ -51,18 +52,19 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("ProjectL
       const fs = yield* FileSystem.FileSystem
       const directory = yield* fs.makeTempDirectoryScoped()
       yield* Effect.gen(function* () {
-        const db = yield* Database.Database
+        const db = yield* SqlClient.SqlClient
         // No process has this ID.
-        yield* db.insert(T.locks).values({ key: "work", holder: "dead", pid: 2 ** 31 - 2 })
-        const held = yield* db
-          .insert(T.models)
-          .values({ provider: "openai", model: "example" })
-          .pipe(Database.transaction, Effect.andThen(db.select().from(T.locks)), ProjectLock.withLock("work"))
+        yield* db`INSERT INTO locks ${db.insert({ key: "work", holder: "dead", pid: 2 ** 31 - 2 })}`
+        const held = yield* db`INSERT INTO models ${db.insert({ provider: "openai", model: "example" })}`.pipe(
+          Database.transaction,
+          Effect.andThen(Database.run(listLocks)),
+          ProjectLock.withLock("work")
+        )
         assert.deepEqual(
           Array.map(held, ({ key, pid }) => ({ key, pid })),
           [{ key: "work", pid: process.pid }]
         )
-        const left = yield* db.select().from(T.locks)
+        const left = yield* Database.run(listLocks)
         assert.deepEqual(left, [])
       }).pipe(Effect.provide(TestDatabase.layerLockFromDirectory(directory)), TestClock.withLive)
     })
@@ -73,13 +75,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("ProjectL
       const fs = yield* FileSystem.FileSystem
       const directory = yield* fs.makeTempDirectoryScoped()
       yield* Effect.gen(function* () {
-        const db = yield* Database.Database
-        yield* db.insert(T.locks).values({ key: "work", holder: "other", pid: process.pid })
+        const db = yield* SqlClient.SqlClient
+        yield* db`INSERT INTO locks ${db.insert({ key: "work", holder: "other", pid: process.pid })}`
         const waiting = yield* Effect.void.pipe(ProjectLock.withLock("work"), Effect.timeoutOption("200 millis"))
         assert.isTrue(Option.isNone(waiting))
-        const held = yield* db.select().from(T.locks)
+        const held = yield* Database.run(listLocks)
         assert.deepEqual(held, [{ key: "work", holder: "other", pid: process.pid }])
-        yield* db.delete(T.locks)
+        yield* db`DELETE FROM locks`
         const taken = yield* Effect.void.pipe(ProjectLock.withLock("work"), Effect.timeoutOption("2 seconds"))
         assert.isTrue(Option.isSome(taken))
       }).pipe(Effect.provide(TestDatabase.layerLockFromDirectory(directory)), TestClock.withLive)
@@ -91,20 +93,20 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("ProjectL
       const fs = yield* FileSystem.FileSystem
       const directory = yield* fs.makeTempDirectoryScoped()
       yield* Effect.gen(function* () {
-        const db = yield* Database.Database
+        const db = yield* SqlClient.SqlClient
         const writer = yield* TestDatabase.layerFromDirectory(directory).pipe(
           Layer.build,
-          Effect.map(Context.get(Database.Database))
+          Effect.map(Context.get(SqlClient.SqlClient))
         )
         // SQLite waits by blocking the thread, which would keep the writer in this process from finishing.
-        yield* db.$client.unsafe("PRAGMA busy_timeout = 0")
-        yield* writer.$client
+        yield* db.unsafe("PRAGMA busy_timeout = 0")
+        yield* writer
           .unsafe("BEGIN IMMEDIATE")
           .pipe(
-            Effect.andThen(writer.$client.unsafe("COMMIT").pipe(Effect.delay("50 millis"), Effect.forkScoped)),
+            Effect.andThen(writer.unsafe("COMMIT").pipe(Effect.delay("50 millis"), Effect.forkScoped)),
             ProjectLock.withLock("work")
           )
-        const left = yield* db.select().from(T.locks)
+        const left = yield* Database.run(listLocks)
         assert.deepEqual(left, [])
       }).pipe(Effect.provide(TestDatabase.layerLockFromDirectory(directory)), TestClock.withLive)
     })
@@ -115,14 +117,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("ProjectL
       const fs = yield* FileSystem.FileSystem
       const directory = yield* fs.makeTempDirectoryScoped()
       yield* Effect.gen(function* () {
-        const db = yield* Database.Database
+        const db = yield* SqlClient.SqlClient
         const writer = yield* TestDatabase.layerFromDirectory(directory).pipe(
           Layer.build,
-          Effect.map(Context.get(Database.Database))
+          Effect.map(Context.get(SqlClient.SqlClient))
         )
-        yield* db.$client.unsafe("PRAGMA busy_timeout = 0")
+        yield* db.unsafe("PRAGMA busy_timeout = 0")
         const warnings: Array<unknown> = []
-        const result = yield* writer.$client.unsafe("BEGIN IMMEDIATE").pipe(
+        const result = yield* writer.unsafe("BEGIN IMMEDIATE").pipe(
           Effect.as("done"),
           ProjectLock.withLock("work"),
           Effect.provideService(

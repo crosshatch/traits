@@ -4,15 +4,15 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
-    "build": "tsrs -b tsconfig.json && pnpm --filter traits build",
+    "build": "tsrs -b tsconfig.json --runExternalCode && pnpm --filter traits build",
     "changeset": "changeset",
-    "check": "vp check && pnpm build && pnpm test && pnpm test:package",
+    "check": "TSRS_LINT_RUN_EXTERNAL_CODE=1 vp check && pnpm build && pnpm test && pnpm test:package",
     "format": "vp fmt .",
-    "prepare": "vp config --no-agent && effect-tsgo patch --no-typescript --oxlint --tsrs",
-    "tasks": "node tasks/main.ts",
+    "prepare": "vp config --no-agent && effect-tsgo patch --no-typescript --oxlint --tsrs && pnpm --filter traits exec reylo migrate deploy",
+    "tasks": "node --import reylo/register tasks/main.ts",
     "test": "vp test run",
     "test:package": "vp test run --project traits --mode package",
-    "traits": "traits"
+    "traits": "node --import reylo/register packages/traits/Cli/main.ts"
   },
   "devDependencies": {
     "@alchemy.run/cloudflare": "catalog:",
@@ -28,6 +28,7 @@
     "effect": "catalog:",
     "oxc-parser": "catalog:",
     "pkg-pr-new": "catalog:",
+    "reylo": "catalog:",
     "traits": "workspace:*",
     "tsrs": "catalog:",
     "vite-plus": "catalog:"

@@ -44,6 +44,11 @@ Add `/traits.sqlite` and `/traits.sqlite-*` to `.gitignore`.
 When a release changes the tables, Traits upgrades the database the next time it
 opens it. An earlier release cannot open an upgraded database.
 
+Before an upgrade, Traits saves a copy of a database that holds decisions in its
+data directory, outside the repository, and keeps only the copy from the last
+upgrade. An upgrade that fails leaves the database as it was and says where the
+copy is.
+
 Traits leaves a database it does not recognize untouched and says what is wrong.
 Your agent can repair it with
 [Check the local databases](../SETUP.md#check-the-local-databases).

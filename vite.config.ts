@@ -1,15 +1,16 @@
 import { presets, recommended } from "@effect/tsgo/oxlint-presets"
 import * as Array from "effect/Array"
 import * as Record from "effect/Record"
+import reylo from "reylo/vite"
 import { defineConfig } from "vite-plus"
 
 import custom from "./oxlints/oxlints.ts"
 
-const ignorePatterns = ["**/.worktrees/**", "repos/**"]
+const ignorePatterns = ["**/.worktrees/**", "repos/**", ".agents/**"]
 
 export default defineConfig({
   fmt: {
-    ignorePatterns: [...ignorePatterns, "**/*traits/*.md", "packages/traits/Database/migrations/**"],
+    ignorePatterns: [...ignorePatterns, "**/*traits/*.md"],
     overrides: [
       {
         files: ["**/*.md"],
@@ -269,6 +270,7 @@ export default defineConfig({
       "oxlints/vite.config.ts",
       "packages/@traits/opencode/vite.config.ts",
       (env) => ({
+        plugins: [reylo()],
         test: {
           alias: { vitest: import.meta.resolve("vite-plus/test") },
           include: [env.mode === "package" ? "packages/traits/**/*.package.ts" : "packages/traits/**/*.test.ts"],

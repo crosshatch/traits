@@ -49,6 +49,7 @@ import * as TestAgent from "./TestAgent.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 import * as TestScores from "./TestScores.ts"
 import * as TestTracer from "./TestTracer.ts"
+import * as TestUserDirectories from "./TestUserDirectories.ts"
 
 const digest = String.repeat("a", 64)
 const assessed = {
@@ -387,7 +388,8 @@ describe("check --review", () => {
                     usage: { input_tokens: 12, output_tokens: 3 }
                   })
                 ),
-                Stdio.layerTest({ stdout: () => Sink.forEach(() => Effect.die("Unexpected raw agent output")) })
+                Stdio.layerTest({ stdout: () => Sink.forEach(() => Effect.die("Unexpected raw agent output")) }),
+                TestUserDirectories.layer
               ]),
               Effect.provideService(TerminalCapabilities.TerminalCapabilities, {
                 canColor: false,

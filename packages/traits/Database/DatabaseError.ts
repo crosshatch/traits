@@ -1,4 +1,3 @@
-import { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import * as Array from "effect/Array"
 import * as CliError from "effect/cli/CliError"
 import * as Match from "effect/Match"
@@ -21,13 +20,15 @@ export const DatabaseErrorReason = S.TaggedUnion({
     expected: S.Array(S.String),
     actual: S.Array(S.String)
   },
+  /** Other processes kept writing to the store while it was copied before an upgrade. */
+  Busy: { path: S.String },
   LiveSnapshot: {},
-  MissingModelRow: {},
   NotRegularFile: { path: S.String },
   FileSystem: { cause: S.Union([S.instanceOf(PlatformError.PlatformError), S.instanceOf(PlatformError.BadArgument)]) },
-  Migration: { name: S.String, cause: S.Unknown },
+  /** The store is as it was. `backup` is the copy taken before the upgrade, when the store had rows to lose. */
+  Migration: { name: S.String, cause: S.Unknown, backup: S.String.pipe(S.optionalKey) },
   InvalidData: { cause: S.instanceOf(S.SchemaError) },
-  Query: { cause: S.Union([SqlError.SqlError, EffectDrizzleQueryError]) }
+  Query: { cause: SqlError.SqlError }
 })
 
 export class DatabaseError extends S.TaggedError<DatabaseError, { readonly brand: unique symbol }>()("DatabaseError", {
@@ -54,10 +55,17 @@ export class DatabaseError extends S.TaggedError<DatabaseError, { readonly brand
             "\n\n"
           )
         },
-        Migration: ({ name, cause }) =>
-          `Migration ${name} failed: ${CauseUtil.rootMessage(cause)}\n\nThe database was left as it was. Follow "Check the local databases" in SETUP.md to apply the migration by hand.`,
+        Migration: ({ name, cause, backup }) =>
+          Array.join(
+            [
+              `Migration ${name} failed: ${CauseUtil.rootMessage(cause)}`,
+              `The database was left as it was.${backup === undefined ? "" : ` A copy from before the upgrade is at ${backup}.`} Follow "Check the local databases" in SETUP.md to apply the migration by hand.`
+            ],
+            "\n\n"
+          ),
+        Busy: ({ path }) =>
+          `${path} kept changing while Traits copied it before an upgrade. The database was left as it was. Stop the other Traits commands and MCP servers that use it, then try again.`,
         LiveSnapshot: () => "Choose a snapshot directory different from the live database directory.",
-        MissingModelRow: () => "The model upsert returned no row.",
         NotRegularFile: () => "Expected a regular traits.sqlite file."
       }),
       Match.orElse((reason) => CauseUtil.rootMessage(reason.cause))

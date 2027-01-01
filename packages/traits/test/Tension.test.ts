@@ -11,19 +11,18 @@ import * as Match from "effect/Match"
 import * as Number from "effect/Number"
 import * as Record from "effect/Record"
 import * as S from "effect/Schema"
+import * as SqlClient from "effect/sql/SqlClient"
 import * as String from "effect/String"
 
 import { Agent } from "../Agent/index.ts"
 import * as Check from "../Check/index.ts"
 import * as Comparison from "../Comparison/index.ts"
-import * as Database from "../Database/index.ts"
 import * as Evolution from "../Evolution/index.ts"
 import { GitFiles } from "../Git/index.ts"
 import * as Report from "../Report/index.ts"
 import { Snapshot } from "../Review/index.ts"
 import { Reason, WorkspacePath } from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
-import { T } from "../Tables/index.ts"
 import * as Tension from "../Tension/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
@@ -258,7 +257,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
     Effect.gen(function* () {
       const { services, detect } = yield* setup
       yield* detect
-      yield* Database.Database.use((db) => db.update(T.comparisons).set({ probability: 0.5 })).pipe(
+      yield* SqlClient.SqlClient.use((db) => db`UPDATE comparisons SET probability = 0.5`).pipe(
         Effect.provide(services)
       )
       const result = yield* detect
@@ -330,7 +329,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
       assert.deepEqual(preview, { unreachable: 3, kept: 3 })
       const pruned = yield* prune(false)
       assert.deepEqual(pruned, preview)
-      const saved = yield* Database.Database.use((db) => db.$count(T.comparisons)).pipe(Effect.provide(services))
+      const saved = yield* TestDatabase.count("comparisons").pipe(Effect.provide(services))
       assert.strictEqual(saved, 3)
     })
   )

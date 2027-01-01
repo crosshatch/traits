@@ -227,12 +227,6 @@ catalogs:
     alchemy:
       specifier: ^2.0.0-beta.88
       version: 2.0.0-beta.88
-    drizzle-kit:
-      specifier: 1.0.0-rc.6
-      version: 1.0.0-rc.6
-    drizzle-orm:
-      specifier: 1.0.0-rc.6
-      version: 1.0.0-rc.6
     gpt-tokenizer:
       specifier: ^4.1.2
       version: 4.1.2
@@ -242,6 +236,9 @@ catalogs:
     pkg-pr-new:
       specifier: ^0.0.96
       version: 0.0.96
+    reylo:
+      specifier: 0.13.0
+      version: 0.13.0
     shiki:
       specifier: ^4.8.3
       version: 4.8.3
@@ -309,6 +306,9 @@ importers:
       pkg-pr-new:
         specifier: 'catalog:'
         version: 0.0.96
+      reylo:
+        specifier: 'catalog:'
+        version: 0.13.0(effect@4.2.2)
       traits:
         specifier: workspace:*
         version: link:packages/traits
@@ -426,18 +426,15 @@ importers:
       '@effect/vitest':
         specifier: 'catalog:'
         version: 4.2.2(effect@4.2.2)(vitest@5.1.2)
-      drizzle-kit:
-        specifier: 'catalog:'
-        version: 1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261225.1)(@effect/sql-d1@4.2.2(effect@4.2.2))(@effect/sql-sqlite-bun@4.1.0(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(effect@4.2.2)(zod@4.6.7))(oxc-parser@0.157.0)
-      drizzle-orm:
-        specifier: 'catalog:'
-        version: 1.0.0-rc.6(@cloudflare/workers-types@5.20261225.1)(@effect/sql-d1@4.2.2(effect@4.2.2))(@effect/sql-sqlite-bun@4.1.0(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(effect@4.2.2)(zod@4.6.7)
       effect:
         specifier: ^4.2.2
         version: 4.2.2
       gpt-tokenizer:
         specifier: 'catalog:'
         version: 4.1.2
+      reylo:
+        specifier: 'catalog:'
+        version: 0.13.0(effect@4.2.2)
       yaml:
         specifier: 'catalog:'
         version: 2.9.1
@@ -2090,6 +2087,50 @@ packages:
     peerDependencies:
       '@redis/client': ^6.4.0
 
+  '@reylosql/engine-darwin-arm64@0.13.0':
+    resolution: {integrity: sha512-npL7DM9EMv5gvU8nLbNqinFSKrTveHuv4nxNNNHRcTVF/VDFhdVIUPdl3Xw/1ET4+7hwZU708e3ylBRdVMPiuA==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@reylosql/engine-darwin-x64@0.13.0':
+    resolution: {integrity: sha512-MRAYkAY6YTdzYfw0WvRL99ZpfiwBVCFMngPm6mfebi2OcTrdvCktTPfrLyc6I0idr1H2Q7RFop0kbfHtlBKrRQ==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@reylosql/engine-linux-arm64-musl@0.13.0':
+    resolution: {integrity: sha512-Wi09nDezM2TCHc4x1dB5/782REZL14MAC+XgHti7FgPMlPH43N+TePCafvqIqdogukt/Cspu0LodULuOjdl4vw==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@reylosql/engine-linux-arm64@0.13.0':
+    resolution: {integrity: sha512-kFB9bUXZzA3QcpSQ24vrEqfWUqw+JzsfpFfn/y/uqax5OuSYpVP8R5rKO73bb/BBAanrp9yjwjSyIoQjYRz2Tw==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@reylosql/engine-linux-x64-musl@0.13.0':
+    resolution: {integrity: sha512-Y0saHN8OeWeVXHpUuHvDunCCAs9zKRKYIPqMeyJSrzWaxatFwo47WLj4RytyH3iVTx1wLqslECos1IT161oLQw==}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@reylosql/engine-linux-x64@0.13.0':
+    resolution: {integrity: sha512-xpX2KWdBv3KEbKTxaq0G7V47fmpZZq5OCldMAi6qZTvXjK6kzE4W9xzA+rHjmTMD9MDROlrubb/MqiAYGE0vdg==}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@reylosql/engine-win32-arm64@0.13.0':
+    resolution: {integrity: sha512-67OIkL/jHDFBI14v2Q2tsU+czBjj+xy2Ig4aUhuX/vvLJhnADFOuR08fn4TPEaLsc2rcgL3vsEIUkUl/1n3qAQ==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@reylosql/engine-win32-x64@0.13.0':
+    resolution: {integrity: sha512-bYASueMmDaoYSawFGp8VsRhaK8p5jiHkVCOimT/vaUWSo9/7C685CCOTR/sSEnXXNbeI2ou7AZNgb+lz39y+fw==}
+    cpu: [x64]
+    os: [win32]
+
   '@rolldown/binding-android-arm-eabi@1.2.16':
     resolution: {integrity: sha512-ia3DwAs0OsMGS7+IConptSiyk9pEXkOx/AbJ2n/lAGxH3QkWQus1t8d7gnAT38FCU2sQu8lUbeR6AiZFv4JxaA==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -2990,19 +3031,6 @@ packages:
   dom-accessibility-api@0.5.16:
     resolution: {integrity: sha512-X7BJ2yElsnOJ30pZF4uIIDfBEVgF4XEBxL9Bxhy6dnrm5hkzqmsWHGTiHqRiITNhMyFLyAiWndIJP7Z1NTteDg==}
 
-  drizzle-kit@1.0.0-rc.6:
-    resolution: {integrity: sha512-UNwJcuwG8Iw/5M/aKmmzaX61OQgX+gj87MIEZE4J/2pSDCnQJHjhFhmPq8YNHAHnY81bbGsqiWxlyiybDD1E/g==}
-    engines: {node: ^20.19.0 || >=22.12.0}
-    hasBin: true
-    peerDependencies:
-      drizzle-orm: '>=1.0.0-rc.5'
-      oxc-parser: ^0.157.0
-    peerDependenciesMeta:
-      drizzle-orm:
-        optional: true
-      oxc-parser:
-        optional: true
-
   drizzle-orm@1.0.0-rc.5-169397b:
     resolution: {integrity: sha512-xf5TudQhFplMMzjwgmMY5f64Sqbv4iwXxdTHBHqvLMt+SHyY8rAYhzNLQchEkDxiqMclTS/txPEOg5pdQy0Tcw==}
     peerDependencies:
@@ -3118,156 +3146,6 @@ packages:
       '@types/sql.js':
         optional: true
       '@upstash/redis':
-        optional: true
-      '@vercel/postgres':
-        optional: true
-      '@xata.io/client':
-        optional: true
-      arktype:
-        optional: true
-      better-sqlite3:
-        optional: true
-      bun-types:
-        optional: true
-      effect:
-        optional: true
-      expo-sqlite:
-        optional: true
-      mssql:
-        optional: true
-      mysql2:
-        optional: true
-      pg:
-        optional: true
-      postgres:
-        optional: true
-      sql.js:
-        optional: true
-      sqlite3:
-        optional: true
-      typebox:
-        optional: true
-      valibot:
-        optional: true
-      zod:
-        optional: true
-
-  drizzle-orm@1.0.0-rc.6:
-    resolution: {integrity: sha512-z/2UDIuD/IbA862MbficiLc0BZodaWoXqSrv3Opdi1k0lx5oK4iX+rayJ1RwHbwFvvDGJpVP2mTYwxefar1xEg==}
-    engines: {node: ^20.19.0 || >=22.12.0}
-    peerDependencies:
-      '@aws-sdk/client-rds-data': '>=3'
-      '@aws/aurora-dsql-node-postgres-connector': '>=0.1.9'
-      '@aws/aurora-dsql-postgresjs-connector': '>=0.3.0'
-      '@cloudflare/workers-types': '>=4'
-      '@effect/sql-d1': ^4.2.2
-      '@effect/sql-libsql': '>=4.0.0'
-      '@effect/sql-mysql2': '>=4.0.0'
-      '@effect/sql-pg': '>=4.0.0'
-      '@effect/sql-pglite': '>=4.0.0'
-      '@effect/sql-sqlite-bun': '>=4.0.0'
-      '@effect/sql-sqlite-do': '>=4.0.0'
-      '@effect/sql-sqlite-node': '>=4.0.0'
-      '@effect/sql-sqlite-wasm': '>=4.0.0'
-      '@electric-sql/pglite': '>=0.2.0'
-      '@libsql/client': '>=0.10.0'
-      '@libsql/client-wasm': '>=0.10.0'
-      '@neondatabase/serverless': '>=0.10.0'
-      '@op-engineering/op-sqlite': '>=17'
-      '@opentelemetry/api': ^1.4.1
-      '@planetscale/database': '>=1.13'
-      '@sinclair/typebox': '>=0.34.8'
-      '@sqlitecloud/drivers': '>=1.0.653'
-      '@tidbcloud/serverless': '*'
-      '@tursodatabase/database': '>=0.7.1'
-      '@tursodatabase/database-common': '>=0.7.1'
-      '@tursodatabase/database-wasm': '>=0.7.1'
-      '@tursodatabase/serverless': '>=1.4.0'
-      '@tursodatabase/sync': '>=0.7.1'
-      '@types/better-sqlite3': '*'
-      '@types/mssql': '>=9.1.11'
-      '@types/pg': '*'
-      '@types/sql.js': '*'
-      '@vercel/postgres': '>=0.8.0'
-      '@xata.io/client': '*'
-      arktype: '>=2.0.0'
-      better-sqlite3: '>=9.3.0'
-      bun-types: '*'
-      effect: ^4.2.2
-      expo-sqlite: '>=14.0.0'
-      mssql: '>=11.0.1'
-      mysql2: '>=2'
-      pg: '>=8'
-      postgres: '>=3'
-      sql.js: '>=1'
-      sqlite3: '>=5'
-      typebox: '>=1.2.0'
-      valibot: '>=1.0.0-beta.7'
-      zod: ^3.25.0 || ^4.0.0
-    peerDependenciesMeta:
-      '@aws-sdk/client-rds-data':
-        optional: true
-      '@aws/aurora-dsql-node-postgres-connector':
-        optional: true
-      '@aws/aurora-dsql-postgresjs-connector':
-        optional: true
-      '@cloudflare/workers-types':
-        optional: true
-      '@effect/sql-d1':
-        optional: true
-      '@effect/sql-libsql':
-        optional: true
-      '@effect/sql-mysql2':
-        optional: true
-      '@effect/sql-pg':
-        optional: true
-      '@effect/sql-pglite':
-        optional: true
-      '@effect/sql-sqlite-bun':
-        optional: true
-      '@effect/sql-sqlite-do':
-        optional: true
-      '@effect/sql-sqlite-node':
-        optional: true
-      '@effect/sql-sqlite-wasm':
-        optional: true
-      '@electric-sql/pglite':
-        optional: true
-      '@libsql/client':
-        optional: true
-      '@libsql/client-wasm':
-        optional: true
-      '@neondatabase/serverless':
-        optional: true
-      '@op-engineering/op-sqlite':
-        optional: true
-      '@opentelemetry/api':
-        optional: true
-      '@planetscale/database':
-        optional: true
-      '@sinclair/typebox':
-        optional: true
-      '@sqlitecloud/drivers':
-        optional: true
-      '@tidbcloud/serverless':
-        optional: true
-      '@tursodatabase/database':
-        optional: true
-      '@tursodatabase/database-common':
-        optional: true
-      '@tursodatabase/database-wasm':
-        optional: true
-      '@tursodatabase/serverless':
-        optional: true
-      '@tursodatabase/sync':
-        optional: true
-      '@types/better-sqlite3':
-        optional: true
-      '@types/mssql':
-        optional: true
-      '@types/pg':
-        optional: true
-      '@types/sql.js':
         optional: true
       '@vercel/postgres':
         optional: true
@@ -4081,6 +3959,19 @@ packages:
   retry@0.12.0:
     resolution: {integrity: sha512-9LkiTwjUh6rT555DtE9rTX+BKByPfrMzEAtnlEtdEwr3Nkffwiihqe2bWADg+OQRjt9gl6ICdmB/ZFDCGAtSow==}
     engines: {node: '>= 4'}
+
+  reylo@0.13.0:
+    resolution: {integrity: sha512-87owh4G6TKzD26wIWJN59BqBP3wmlJLMqemr47x5imdPuEVi0CzmeuHQ9d8f1ug48JKroH6+4h+/Fjqxr9ae2A==}
+    engines: {node: '>=24'}
+    hasBin: true
+    peerDependencies:
+      effect: ^4.2.2
+      slonik: '>=49.12.0'
+    peerDependenciesMeta:
+      effect:
+        optional: true
+      slonik:
+        optional: true
 
   rolldown@1.2.16:
     resolution: {integrity: sha512-bWvlMpFKiTfDKfnK7FC2MPgPeWCf/Kpwsq49ApdW+FQaBZb6O6dZ4MAPbPUjp7hYQrw/RobqCzn64BRrQecGHw==}
@@ -6488,6 +6379,30 @@ snapshots:
     dependencies:
       '@redis/client': 6.4.0
 
+  '@reylosql/engine-darwin-arm64@0.13.0':
+    optional: true
+
+  '@reylosql/engine-darwin-x64@0.13.0':
+    optional: true
+
+  '@reylosql/engine-linux-arm64-musl@0.13.0':
+    optional: true
+
+  '@reylosql/engine-linux-arm64@0.13.0':
+    optional: true
+
+  '@reylosql/engine-linux-x64-musl@0.13.0':
+    optional: true
+
+  '@reylosql/engine-linux-x64@0.13.0':
+    optional: true
+
+  '@reylosql/engine-win32-arm64@0.13.0':
+    optional: true
+
+  '@reylosql/engine-win32-x64@0.13.0':
+    optional: true
+
   '@rolldown/binding-android-arm-eabi@1.2.16':
     optional: true
 
@@ -7260,26 +7175,12 @@ snapshots:
 
   dom-accessibility-api@0.5.16: {}
 
-  drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261225.1)(@effect/sql-d1@4.2.2(effect@4.2.2))(@effect/sql-sqlite-bun@4.1.0(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(effect@4.2.2)(zod@4.6.7))(oxc-parser@0.157.0):
-    optionalDependencies:
-      drizzle-orm: 1.0.0-rc.6(@cloudflare/workers-types@5.20261225.1)(@effect/sql-d1@4.2.2(effect@4.2.2))(@effect/sql-sqlite-bun@4.1.0(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(effect@4.2.2)(zod@4.6.7)
-      oxc-parser: 0.157.0
-
   drizzle-orm@1.0.0-rc.5-169397b(@cloudflare/workers-types@5.20261225.1)(@effect/sql-d1@4.2.2(effect@4.2.2))(@effect/sql-sqlite-bun@4.1.0(effect@4.2.2))(@effect/sql-sqlite-node@4.1.0(effect@4.2.2))(effect@4.2.2)(zod@4.6.7):
     optionalDependencies:
       '@cloudflare/workers-types': 5.20261225.1
       '@effect/sql-d1': 4.2.2(effect@4.2.2)
       '@effect/sql-sqlite-bun': 4.1.0(effect@4.2.2)
       '@effect/sql-sqlite-node': 4.1.0(effect@4.2.2)
-      effect: 4.2.2
-      zod: 4.6.7
-
-  drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261225.1)(@effect/sql-d1@4.2.2(effect@4.2.2))(@effect/sql-sqlite-bun@4.1.0(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(effect@4.2.2)(zod@4.6.7):
-    optionalDependencies:
-      '@cloudflare/workers-types': 5.20261225.1
-      '@effect/sql-d1': 4.2.2(effect@4.2.2)
-      '@effect/sql-sqlite-bun': 4.1.0(effect@4.2.2)
-      '@effect/sql-sqlite-node': 4.2.2(effect@4.2.2)
       effect: 4.2.2
       zod: 4.6.7
 
@@ -8138,6 +8039,18 @@ snapshots:
       regex-utilities: 2.3.0
 
   retry@0.12.0: {}
+
+  reylo@0.13.0(effect@4.2.2):
+    optionalDependencies:
+      '@reylosql/engine-darwin-arm64': 0.13.0
+      '@reylosql/engine-darwin-x64': 0.13.0
+      '@reylosql/engine-linux-arm64': 0.13.0
+      '@reylosql/engine-linux-arm64-musl': 0.13.0
+      '@reylosql/engine-linux-x64': 0.13.0
+      '@reylosql/engine-linux-x64-musl': 0.13.0
+      '@reylosql/engine-win32-arm64': 0.13.0
+      '@reylosql/engine-win32-x64': 0.13.0
+      effect: 4.2.2
 
   rolldown@1.2.16:
     dependencies:

@@ -8,9 +8,9 @@ import { flow } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Semaphore from "effect/Semaphore"
+import * as SqlClient from "effect/sql/SqlClient"
 import * as String from "effect/String"
 
-import { Database } from "../Database/index.ts"
 import { Findings } from "../Review/index.ts"
 import * as Settings from "../Settings.ts"
 import { TelemetryConstants } from "../Telemetry/index.ts"
@@ -97,7 +97,7 @@ export const layer = toolkit.pipe(
   Layer.provide(
     Layer.unwrap(
       Effect.gen(function* () {
-        const context = yield* ContextUtil.pick(Database)
+        const context = yield* ContextUtil.pick(SqlClient.SqlClient)
         const { nested } = yield* TraitsSession
         // Turning Traits off leaves only the tool that turns it back on. A server that a Traits run started stays on.
         const on = (off: boolean) => !off

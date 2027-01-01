@@ -1,21 +1,19 @@
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { assert, layer } from "@effect/vitest"
-import { eq } from "drizzle-orm"
 import * as CryptoDigest from "effect/crypto/Digest"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
+import * as SqlClient from "effect/sql/SqlClient"
 import * as String from "effect/String"
 
 import * as Assessment from "../Assessment/index.ts"
-import { Database } from "../Database/index.ts"
 import { ModelReferenceFromString } from "../Provider/index.ts"
 import { FindingId } from "../Report/index.ts"
 import { Dismissal } from "../Review/index.ts"
 import { Threshold, Digest, type PositionRange, Reason, WorkspacePath } from "../schema/index.ts"
-import { T } from "../Tables/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 import * as TestScores from "./TestScores.ts"
@@ -232,18 +230,17 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
       const { dismiss, pinned, target, example, fail } = yield* fixtures
       const other = yield* resolve({ name: "other", assertion: "Check the other." })
       yield* Effect.gen(function* () {
-        const db = yield* Database
+        const db = yield* SqlClient.SqlClient
         const update = { ...fail, complete: true }
         yield* Assessment.AssessmentStore.record(target, [{ resolved: example, ...update }])
-        const located = eq(T.segments.startLine, 1)
-        yield* db.update(T.segments).set({ startColumn: null }).where(located)
+        yield* db`UPDATE segments SET startColumn = 0 WHERE startLine = 1`
         const unreadable = yield* Assessment.AssessmentStore.lookup({
           target,
           threshold: Threshold.standard,
           traits: [example]
         })
         assert.isUndefined(unreadable(example))
-        yield* db.update(T.segments).set({ startColumn: 2, conformingProbability: 2 }).where(located)
+        yield* db`UPDATE segments SET startColumn = 2, conformingProbability = 0, violatingProbability = 0, notApplicableProbability = 0 WHERE startLine = 1`
         yield* Assessment.AssessmentStore.record(target, [{ resolved: other, ...update }])
 
         const lookup = yield* Assessment.AssessmentStore.lookup({
@@ -339,7 +336,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
       const state = yield* Layer.build(TestDatabase.layerFromTemporaryDirectory)
       const { pinned, target, example, fail } = yield* fixtures
       yield* Effect.gen(function* () {
-        const db = yield* Database
+        const db = yield* SqlClient.SqlClient
         const assessment: Assessment.Assessment = {
           segments: [{ scores: fail.segments[1]!.scores }, fail.segments[1]!]
         }
@@ -349,7 +346,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         |WHEN NEW.dismissed = 'Second'
         |BEGIN SELECT RAISE(ABORT, 'second dismissal failed'); END
         `)
-        yield* db.$client.unsafe(trigger)
+        yield* db.unsafe(trigger)
         yield* Dismissal.save({
           model: target.model,
           threshold: Threshold.standard,

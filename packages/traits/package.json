@@ -20,7 +20,7 @@
     "directory": "packages/traits"
   },
   "bin": {
-    "traits": "./Cli/main.ts"
+    "traits": "./Cli/dev.ts"
   },
   "files": [
     "CHANGELOG.md",
@@ -38,7 +38,7 @@
     "access": "public"
   },
   "scripts": {
-    "benchmark": "node test/startup.ts",
+    "benchmark": "node --import reylo/register test/startup.ts",
     "build": "vp pack"
   },
   "dependencies": {
@@ -52,10 +52,9 @@
     "@effect/platform-node": "catalog:",
     "@effect/sql-sqlite-node": "catalog:",
     "@effect/vitest": "catalog:",
-    "drizzle-kit": "catalog:",
-    "drizzle-orm": "catalog:",
     "effect": "catalog:",
     "gpt-tokenizer": "catalog:",
+    "reylo": "catalog:",
     "yaml": "catalog:"
   },
   "engines": {

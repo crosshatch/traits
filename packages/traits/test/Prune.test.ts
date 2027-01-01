@@ -7,16 +7,17 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Record from "effect/Record"
+import * as SqlClient from "effect/sql/SqlClient"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 
 import { pruneAssessments } from "../Assessment/index.ts"
 import * as Check from "../Check/index.ts"
 import * as Database from "../Database/index.ts"
+import saveModel from "../Database/saveModel.sql"
 import { GitFiles } from "../Git/index.ts"
 import { FilePin } from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
-import { T } from "../Tables/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TempRepo from "./TempRepo.ts"
 import * as TempStore from "./TempStore.ts"
@@ -31,7 +32,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
     Effect.gen(function* () {
       const root = yield* TempRepo.make({ "a.ts": "a", "traits/example.md": trait })
       yield* Effect.gen(function* () {
-        const db = yield* Database.Database
+        const db = yield* SqlClient.SqlClient
         const file = yield* FilePin.fromInput({ path: "a.ts", content: "a" })
         const { pin } = yield* Trait.read("traits/example.md")
         const current = {
@@ -62,16 +63,16 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         assert.deepEqual(preview, unreachable)
         const untouched = yield* saved
         assert.deepEqual(untouched, all)
-        const models = yield* db.$count(T.models)
+        const models = yield* TestDatabase.count("models")
         assert.strictEqual(models, 2)
 
         const pruned = yield* prune(false)
         assert.deepEqual(pruned, unreachable)
         const left = yield* saved
         assert.deepEqual(left, [key(current)])
-        const remaining = yield* db.select({ model: T.models.model }).from(T.models)
+        const remaining = yield* db`SELECT model FROM models`
         assert.deepEqual(remaining, [{ model: "gpt" }])
-        const segments = yield* db.$count(T.segments)
+        const segments = yield* TestDatabase.count("segments")
         assert.strictEqual(segments, 1)
 
         const again = yield* prune(false)
@@ -86,23 +87,22 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
     Effect.gen(function* () {
       const root = yield* TempRepo.make({ "a.ts": "a", "traits/example.md": trait })
       yield* Effect.gen(function* () {
-        const db = yield* Database.Database
+        const db = yield* SqlClient.SqlClient
         const file = yield* FilePin.fromInput({ path: "a.ts", content: "a" })
         const { pin } = yield* Trait.read("traits/example.md")
-        const [model] = yield* db.insert(T.models).values({ provider: "openai", model: "gpt" }).returning()
-        assert.isDefined(model)
-        yield* db.insert(T.assessments).values(
+        const model = yield* Database.run(saveModel, { provider: "openai", model: "gpt" })
+        yield* db`INSERT INTO assessments ${db.insert(
           Array.makeBy(1200, (index: number) => ({
             path: index % 3 === 0 ? "gone.ts" : "a.ts",
             model: model.id,
             fileDigest: index === 700 ? file.digest : `${index}`,
             criteriaDigest: pin.digest,
-            complete: true
+            complete: 1
           }))
-        )
+        )}`
         const pruned = yield* pruneAssessments({ dryRun: false })
         assert.deepEqual(pruned, { file: 400, model: 0, superseded: 799, kept: 1 })
-        const left = yield* db.select({ fileDigest: T.assessments.fileDigest }).from(T.assessments)
+        const left = yield* db`SELECT fileDigest FROM assessments`
         assert.deepEqual(left, [{ fileDigest: file.digest }])
       }).pipe(Effect.provide([TempRepo.layer(root), TestDatabase.layerFromDirectory(root)]))
     })
@@ -142,7 +142,6 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         )
       )
       yield* Effect.gen(function* () {
-        const db = yield* Database.Database
         const first = yield* runCheck
         const asked = questions
         assert.isAbove(asked, 0)
@@ -151,10 +150,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         const second = yield* runCheck
         const reasked = questions
         assert.isAbove(reasked, asked)
-        const before = yield* db.$count(T.assessments)
+        const before = yield* TestDatabase.count("assessments")
         const pruned = yield* Effect.provide(pruneAssessments({ dryRun: false }), GitFiles.layer, { local: true })
         assert.isAbove(pruned.superseded, 0)
-        const after = yield* db.$count(T.assessments)
+        const after = yield* TestDatabase.count("assessments")
         assert.strictEqual(after, pruned.kept)
         assert.isBelow(after, before)
         const third = yield* runCheck

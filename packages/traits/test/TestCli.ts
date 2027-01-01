@@ -10,7 +10,7 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
 import * as TempRepo from "./TempRepo.ts"
 
-export const entry = fileURLToPath(new URL("../Cli/main.ts", import.meta.url))
+export const entry = fileURLToPath(new URL("../Cli/dev.ts", import.meta.url))
 
 export const example = {
   "traits/example.md": "---\nname: example\npurpose: Example\nassertion: Avoid bad.\n---\n"

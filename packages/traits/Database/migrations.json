@@ -10,15 +10,74 @@
       "CREATE TABLE `settings` (\n\t`id` integer PRIMARY KEY,\n\t`disabled` integer DEFAULT false NOT NULL\n)"
     ],
     "step": {
-      "name": "20261230233545_initial",
+      "name": "init.sql",
       "statements": [
-        "CREATE TABLE `assessments` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`path` text NOT NULL,\n\t`model` integer NOT NULL,\n\t`fileDigest` text NOT NULL,\n\t`criteriaDigest` text NOT NULL,\n\t`complete` integer NOT NULL,\n\t`baselined` integer DEFAULT false NOT NULL,\n\tCONSTRAINT `fk_assessments_model_models_id_fk` FOREIGN KEY (`model`) REFERENCES `models`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `assessments_path_model_fileDigest_criteriaDigest_unique` UNIQUE(`path`,`model`,`fileDigest`,`criteriaDigest`)\n);",
-        "CREATE TABLE `comparisons` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`model` integer NOT NULL,\n\t`first` text NOT NULL,\n\t`second` text NOT NULL,\n\t`relation` text NOT NULL,\n\t`probability` real NOT NULL,\n\t`dismissed` text,\n\tCONSTRAINT `fk_comparisons_model_models_id_fk` FOREIGN KEY (`model`) REFERENCES `models`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `comparisons_model_first_second_unique` UNIQUE(`model`,`first`,`second`)\n);",
-        "CREATE TABLE `locks` (\n\t`key` text PRIMARY KEY,\n\t`holder` text NOT NULL,\n\t`pid` integer NOT NULL\n);",
-        "CREATE TABLE `models` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`provider` text NOT NULL,\n\t`model` text NOT NULL,\n\tCONSTRAINT `models_provider_model_unique` UNIQUE(`provider`,`model`)\n);",
-        "CREATE TABLE `segments` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`assessment` integer NOT NULL,\n\t`startLine` integer,\n\t`startColumn` integer,\n\t`endLine` integer,\n\t`endColumn` integer,\n\t`conformingProbability` real NOT NULL,\n\t`violatingProbability` real NOT NULL,\n\t`notApplicableProbability` real NOT NULL,\n\t`dismissed` text,\n\tCONSTRAINT `fk_segments_assessment_assessments_id_fk` FOREIGN KEY (`assessment`) REFERENCES `assessments`(`id`) ON DELETE CASCADE\n);",
-        "CREATE TABLE `settings` (\n\t`id` integer PRIMARY KEY,\n\t`disabled` integer DEFAULT false NOT NULL\n);",
-        "CREATE INDEX `segments_by_location` ON `segments` (`assessment`,`startLine`,`startColumn`,`endLine`,`endColumn`);"
+        "CREATE TABLE `locks` (\n\t`key` text PRIMARY KEY,\n\t`holder` text NOT NULL,\n\t`pid` integer NOT NULL\n)",
+        "CREATE TABLE `models` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`provider` text NOT NULL,\n\t`model` text NOT NULL,\n\tCONSTRAINT `models_provider_model_unique` UNIQUE(`provider`,`model`)\n)",
+        "CREATE TABLE `assessments` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`path` text NOT NULL,\n\t`model` integer NOT NULL,\n\t`fileDigest` text NOT NULL,\n\t`criteriaDigest` text NOT NULL,\n\t`complete` integer NOT NULL,\n\t`baselined` integer DEFAULT false NOT NULL,\n\tCONSTRAINT `fk_assessments_model_models_id_fk` FOREIGN KEY (`model`) REFERENCES `models`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `assessments_path_model_fileDigest_criteriaDigest_unique` UNIQUE(`path`,`model`,`fileDigest`,`criteriaDigest`)\n)",
+        "CREATE TABLE `comparisons` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`model` integer NOT NULL,\n\t`first` text NOT NULL,\n\t`second` text NOT NULL,\n\t`relation` text NOT NULL,\n\t`probability` real NOT NULL,\n\t`dismissed` text,\n\tCONSTRAINT `fk_comparisons_model_models_id_fk` FOREIGN KEY (`model`) REFERENCES `models`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `comparisons_model_first_second_unique` UNIQUE(`model`,`first`,`second`)\n)",
+        "CREATE TABLE `segments` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`assessment` integer NOT NULL,\n\t`startLine` integer,\n\t`startColumn` integer,\n\t`endLine` integer,\n\t`endColumn` integer,\n\t`conformingProbability` real NOT NULL,\n\t`violatingProbability` real NOT NULL,\n\t`notApplicableProbability` real NOT NULL,\n\t`dismissed` text,\n\tCONSTRAINT `fk_segments_assessment_assessments_id_fk` FOREIGN KEY (`assessment`) REFERENCES `assessments`(`id`) ON DELETE CASCADE\n)",
+        "CREATE TABLE `settings` (\n\t`id` integer PRIMARY KEY,\n\t`disabled` integer DEFAULT false NOT NULL\n)",
+        "CREATE INDEX `segments_by_location` ON `segments` (`assessment`,`startLine`,`startColumn`,`endLine`,`endColumn`)"
+      ]
+    }
+  },
+  {
+    "definitions": [
+      "CREATE TABLE `assessments` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`path` text NOT NULL,\n\t`model` integer NOT NULL,\n\t`fileDigest` text NOT NULL,\n\t`criteriaDigest` text NOT NULL,\n\t`complete` integer NOT NULL,\n\t`baselined` integer DEFAULT false NOT NULL,\n\tCONSTRAINT `fk_assessments_model_models_id_fk` FOREIGN KEY (`model`) REFERENCES `models`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `assessments_path_model_fileDigest_criteriaDigest_unique` UNIQUE(`path`,`model`,`fileDigest`,`criteriaDigest`)\n)",
+      "CREATE INDEX `assessments_by_model` ON `assessments` (`model`)",
+      "CREATE TABLE `comparisons` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`model` integer NOT NULL,\n\t`first` text NOT NULL,\n\t`second` text NOT NULL,\n\t`relation` text NOT NULL,\n\t`probability` real NOT NULL,\n\t`dismissed` text,\n\tCONSTRAINT `fk_comparisons_model_models_id_fk` FOREIGN KEY (`model`) REFERENCES `models`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `comparisons_model_first_second_unique` UNIQUE(`model`,`first`,`second`)\n)",
+      "CREATE TABLE `locks` (\n\t`key` text PRIMARY KEY,\n\t`holder` text NOT NULL,\n\t`pid` integer NOT NULL\n)",
+      "CREATE TABLE `models` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`provider` text NOT NULL,\n\t`model` text NOT NULL,\n\tCONSTRAINT `models_provider_model_unique` UNIQUE(`provider`,`model`)\n)",
+      "CREATE TABLE `segments` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`assessment` integer NOT NULL,\n\t`startLine` integer,\n\t`startColumn` integer,\n\t`endLine` integer,\n\t`endColumn` integer,\n\t`conformingProbability` real NOT NULL,\n\t`violatingProbability` real NOT NULL,\n\t`notApplicableProbability` real NOT NULL,\n\t`dismissed` text,\n\tCONSTRAINT `fk_segments_assessment_assessments_id_fk` FOREIGN KEY (`assessment`) REFERENCES `assessments`(`id`) ON DELETE CASCADE\n)",
+      "CREATE INDEX `segments_by_location` ON `segments` (`assessment`,`startLine`,`startColumn`,`endLine`,`endColumn`)",
+      "CREATE TABLE `settings` (\n\t`id` integer PRIMARY KEY,\n\t`disabled` integer DEFAULT false NOT NULL\n)"
+    ],
+    "step": {
+      "name": "20270101184807_index_assessments_by_model.sql",
+      "statements": ["CREATE INDEX `assessments_by_model` ON `assessments` (`model`)"]
+    }
+  },
+  {
+    "definitions": [
+      "CREATE TABLE \"assessments\" (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`path` text NOT NULL,\n\t`model` integer NOT NULL,\n\t`fileDigest` text NOT NULL,\n\t`criteriaDigest` text NOT NULL,\n\t`complete` integer NOT NULL CHECK (`complete` IN (0, 1)),\n\t`baselined` integer DEFAULT false NOT NULL CHECK (`baselined` IN (0, 1)),\n\tCONSTRAINT `fk_assessments_model_models_id_fk` FOREIGN KEY (`model`) REFERENCES `models`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `assessments_path_model_fileDigest_criteriaDigest_unique` UNIQUE(`path`,`model`,`fileDigest`,`criteriaDigest`)\n)",
+      "CREATE INDEX `assessments_by_model` ON `assessments` (`model`)",
+      "CREATE TABLE \"comparisons\" (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`model` integer NOT NULL,\n\t`first` text NOT NULL,\n\t`second` text NOT NULL,\n\t`relation` text NOT NULL CHECK (`relation` IN ('duplicate', 'contradiction', 'overlap', 'distinct')),\n\t`probability` real NOT NULL CHECK (`probability` BETWEEN 0 AND 1),\n\t`dismissed` text,\n\tCONSTRAINT `fk_comparisons_model_models_id_fk` FOREIGN KEY (`model`) REFERENCES `models`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `comparisons_model_first_second_unique` UNIQUE(`model`,`first`,`second`)\n)",
+      "CREATE TABLE `locks` (\n\t`key` text PRIMARY KEY,\n\t`holder` text NOT NULL,\n\t`pid` integer NOT NULL\n)",
+      "CREATE TABLE `models` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`provider` text NOT NULL,\n\t`model` text NOT NULL,\n\tCONSTRAINT `models_provider_model_unique` UNIQUE(`provider`,`model`)\n)",
+      "CREATE TABLE \"segments\" (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`assessment` integer NOT NULL,\n\t`startLine` integer,\n\t`startColumn` integer,\n\t`endLine` integer,\n\t`endColumn` integer,\n\t`conformingProbability` real NOT NULL CHECK (`conformingProbability` BETWEEN 0 AND 1),\n\t`violatingProbability` real NOT NULL CHECK (`violatingProbability` BETWEEN 0 AND 1),\n\t`notApplicableProbability` real NOT NULL CHECK (`notApplicableProbability` BETWEEN 0 AND 1),\n\t`dismissed` text,\n\tCONSTRAINT `fk_segments_assessment_assessments_id_fk` FOREIGN KEY (`assessment`) REFERENCES \"assessments\"(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `segments_whole_file_or_located` CHECK (\n\t\t(`startLine` IS NULL) = (`startColumn` IS NULL)\n\t\tAND (`startLine` IS NULL) = (`endLine` IS NULL)\n\t\tAND (`startLine` IS NULL) = (`endColumn` IS NULL)\n\t)\n)",
+      "CREATE UNIQUE INDEX `segments_by_location` ON `segments` (`assessment`,`startLine`,`startColumn`,`endLine`,`endColumn`)",
+      "CREATE UNIQUE INDEX `segments_whole_file` ON `segments` (`assessment`) WHERE `startLine` IS NULL",
+      "CREATE TABLE \"settings\" (\n\t`id` integer PRIMARY KEY CHECK (`id` = 1),\n\t`disabled` integer DEFAULT false NOT NULL CHECK (`disabled` IN (0, 1))\n)"
+    ],
+    "step": {
+      "name": "20270101221037_constrain_saved_values.sql",
+      "statements": [
+        "CREATE TABLE new_assessments (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`path` text NOT NULL,\n\t`model` integer NOT NULL,\n\t`fileDigest` text NOT NULL,\n\t`criteriaDigest` text NOT NULL,\n\t`complete` integer NOT NULL CHECK (`complete` IN (0, 1)),\n\t`baselined` integer DEFAULT false NOT NULL CHECK (`baselined` IN (0, 1)),\n\tCONSTRAINT `fk_assessments_model_models_id_fk` FOREIGN KEY (`model`) REFERENCES `models`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `assessments_path_model_fileDigest_criteriaDigest_unique` UNIQUE(`path`,`model`,`fileDigest`,`criteriaDigest`)\n)",
+        "CREATE TABLE new_segments (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`assessment` integer NOT NULL,\n\t`startLine` integer,\n\t`startColumn` integer,\n\t`endLine` integer,\n\t`endColumn` integer,\n\t`conformingProbability` real NOT NULL CHECK (`conformingProbability` BETWEEN 0 AND 1),\n\t`violatingProbability` real NOT NULL CHECK (`violatingProbability` BETWEEN 0 AND 1),\n\t`notApplicableProbability` real NOT NULL CHECK (`notApplicableProbability` BETWEEN 0 AND 1),\n\t`dismissed` text,\n\tCONSTRAINT `fk_segments_assessment_assessments_id_fk` FOREIGN KEY (`assessment`) REFERENCES new_assessments(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `segments_whole_file_or_located` CHECK (\n\t\t(`startLine` IS NULL) = (`startColumn` IS NULL)\n\t\tAND (`startLine` IS NULL) = (`endLine` IS NULL)\n\t\tAND (`startLine` IS NULL) = (`endColumn` IS NULL)\n\t)\n)",
+        "insert into new_assessments (`id`, `path`, `model`, `fileDigest`, `criteriaDigest`, `complete`, `baselined`) select `id`, `path`, `model`, `fileDigest`, `criteriaDigest`, `complete` <> 0, `baselined` <> 0 from assessments\nwhere `id` not in (\n\tselect `assessment` from segments\n\twhere `conformingProbability` not between 0 and 1\n\t\tor `violatingProbability` not between 0 and 1\n\t\tor `notApplicableProbability` not between 0 and 1\n\t\tor (`startLine` is null) <> (`startColumn` is null)\n\t\tor (`startLine` is null) <> (`endLine` is null)\n\t\tor (`startLine` is null) <> (`endColumn` is null)\n)",
+        "delete from sqlite_sequence where name = 'new_assessments'",
+        "insert into sqlite_sequence (name, seq) select 'new_assessments', seq from sqlite_sequence where name = 'assessments'",
+        "insert into new_segments (`id`, `assessment`, `startLine`, `startColumn`, `endLine`, `endColumn`, `conformingProbability`, `violatingProbability`, `notApplicableProbability`, `dismissed`) select `id`, `assessment`, `startLine`, `startColumn`, `endLine`, `endColumn`, `conformingProbability`, `violatingProbability`, `notApplicableProbability`, `dismissed` from segments\nwhere `assessment` in (select `id` from new_assessments)\n\tand `id` in (select max(`id`) from segments group by `assessment`, `startLine`, `startColumn`, `endLine`, `endColumn`)",
+        "delete from sqlite_sequence where name = 'new_segments'",
+        "insert into sqlite_sequence (name, seq) select 'new_segments', seq from sqlite_sequence where name = 'segments'",
+        "drop table segments",
+        "drop table assessments",
+        "alter table new_assessments rename to assessments",
+        "alter table new_segments rename to segments",
+        "CREATE INDEX `assessments_by_model` ON `assessments` (`model`)",
+        "CREATE TABLE new_comparisons (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`model` integer NOT NULL,\n\t`first` text NOT NULL,\n\t`second` text NOT NULL,\n\t`relation` text NOT NULL CHECK (`relation` IN ('duplicate', 'contradiction', 'overlap', 'distinct')),\n\t`probability` real NOT NULL CHECK (`probability` BETWEEN 0 AND 1),\n\t`dismissed` text,\n\tCONSTRAINT `fk_comparisons_model_models_id_fk` FOREIGN KEY (`model`) REFERENCES `models`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `comparisons_model_first_second_unique` UNIQUE(`model`,`first`,`second`)\n)",
+        "insert into new_comparisons (`id`, `model`, `first`, `second`, `relation`, `probability`, `dismissed`) select `id`, `model`, `first`, `second`, `relation`, `probability`, `dismissed` from comparisons\nwhere `relation` in ('duplicate', 'contradiction', 'overlap', 'distinct') and `probability` between 0 and 1",
+        "delete from sqlite_sequence where name = 'new_comparisons'",
+        "insert into sqlite_sequence (name, seq) select 'new_comparisons', seq from sqlite_sequence where name = 'comparisons'",
+        "drop table comparisons",
+        "alter table new_comparisons rename to comparisons",
+        "CREATE TABLE new_settings (\n\t`id` integer PRIMARY KEY CHECK (`id` = 1),\n\t`disabled` integer DEFAULT false NOT NULL CHECK (`disabled` IN (0, 1))\n)",
+        "insert into new_settings (`id`, `disabled`) select `id`, `disabled` <> 0 from settings where `id` = 1",
+        "drop table settings",
+        "alter table new_settings rename to settings",
+        "CREATE UNIQUE INDEX `segments_by_location` ON `segments` (`assessment`,`startLine`,`startColumn`,`endLine`,`endColumn`)",
+        "CREATE UNIQUE INDEX `segments_whole_file` ON `segments` (`assessment`) WHERE `startLine` IS NULL"
       ]
     }
   }

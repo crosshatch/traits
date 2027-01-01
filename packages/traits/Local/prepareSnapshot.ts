@@ -1,3 +1,4 @@
+import * as SqliteClient from "@effect/sql-sqlite-node/SqliteClient"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Option from "effect/Option"
@@ -13,10 +14,10 @@ import * as LocalDatabase from "./LocalDatabase.ts"
 export const prepareSnapshot = Effect.fnUntraced(function* (directory: string) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const db = yield* Database.Database
+  const db = yield* SqliteClient.SqliteClient
   const target = path.join(directory, Database.filename)
   yield* fs.makeDirectory(directory, { recursive: true })
-  const source = path.dirname(db.$client.config.filename)
+  const source = path.dirname(db.config.filename)
   const [destination, live] = yield* Effect.all([fs.stat(directory), fs.stat(source)], { concurrency: "unbounded" })
   const inode = Option.getOrUndefined(live.ino)
   const sameDirectory =
@@ -26,8 +27,8 @@ export const prepareSnapshot = Effect.fnUntraced(function* (directory: string) {
   }
   const stage = AtomicFile.staging(target).pipe(
     Effect.flatMap((staged) =>
-      copyAssessments(source).pipe(
-        Effect.provide(LocalDatabase.layerFromDirectory(staged)),
+      copyAssessments(db).pipe(
+        Effect.provide(LocalDatabase.layerFromDirectory(staged, { backup: false })),
         Effect.map((count) => ({ file: path.join(staged, Database.filename), count }))
       )
     )

@@ -4,9 +4,9 @@ import * as Command from "effect/cli/Command"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import * as Yaml from "effect/encoding/Yaml"
 import * as FileSystem from "effect/FileSystem"
 import * as Option from "effect/Option"
-import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as S from "effect/Schema"
@@ -17,6 +17,7 @@ import { TraitsConfig } from "traits/TraitsConfig/index.ts"
 import * as JsonSchema from "traits/util/JsonSchema.ts"
 import * as JsonString from "traits/util/JsonString.ts"
 import * as ProcessUtil from "traits/util/ProcessUtil.ts"
+import { sqlStatements } from "traits/util/sqlStatements.ts"
 import { format } from "vite-plus/fmt"
 
 import config from "../vite.config.ts"
@@ -31,7 +32,7 @@ export const codegen = Command.make("codegen").pipe(
       const pushTo = yield* Config.NonEmptyString("PUSH_TO").pipe(Config.option, Config.map(Option.getOrUndefined))
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      const migrations = path.resolve("packages/traits/Database/migrations")
+      const reylo = path.resolve("packages/traits/reylo")
       const files = yield* Effect.forEach(
         [
           {
@@ -39,19 +40,18 @@ export const codegen = Command.make("codegen").pipe(
             content: JsonSchema.make(TraitsConfig, "Traits configuration")
           },
           {
-            // The compiler copies imported JSON to the published package, but not the SQL files that drizzle-kit writes.
+            // The command applies migrations through its own client, which runs one statement at a time.
             dest: path.resolve("packages/traits/Database/migrations.json"),
-            content: fs.readDirectory(migrations).pipe(
-              Effect.map(Array.sort(Order.String)),
-              Effect.flatMap(
+            content: fs.readFileString(path.join(reylo, "reylo.lock")).pipe(
+              Effect.flatMap((lock) => Effect.fromResult(Yaml.parse(lock))),
+              Effect.flatMap(S.decodeUnknownEffect(S.Struct({ migrations: S.Array(S.Struct({ name: S.String })) }))),
+              Effect.flatMap(({ migrations }) =>
                 Effect.forEach(
-                  (name) =>
-                    fs.readFileString(path.join(migrations, name, "migration.sql")).pipe(
-                      Effect.map((sql) => ({
-                        name,
-                        statements: Array.map(String.split(sql, "--> statement-breakpoint"), String.trim)
-                      }))
-                    ),
+                  migrations,
+                  ({ name }) =>
+                    fs
+                      .readFileString(path.join(reylo, "migrations", name))
+                      .pipe(Effect.map((sql) => ({ name, statements: sqlStatements(sql) }))),
                   { concurrency: "unbounded" }
                 )
               ),

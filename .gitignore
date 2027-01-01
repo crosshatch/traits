@@ -13,3 +13,5 @@ playwright-report/
 .worktrees/
 /traits.sqlite
 /traits.sqlite-*
+/packages/traits/reylo/dev.sqlite
+/packages/traits/reylo/dev.sqlite-*

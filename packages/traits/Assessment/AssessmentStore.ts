@@ -1,15 +1,19 @@
-import { and, eq, or, sql } from "drizzle-orm"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 
 import * as Database from "../Database/index.ts"
+import saveModel from "../Database/saveModel.sql"
 import type { ModelReference } from "../Provider/index.ts"
 import type { FilePin, ResolvedFile, Threshold } from "../schema/index.ts"
-import { SegmentRow, T } from "../Tables/index.ts"
 import type { Trait } from "../Trait/index.ts"
-import * as SqlUtil from "../util/SqlUtil.ts"
 import type { Assessment } from "./Assessment.ts"
+import baselineAssessments from "./baselineAssessments.sql"
+import deleteSegments from "./deleteSegments.sql"
+import insertSegments from "./insertSegments.sql"
+import lookupAssessments from "./lookupAssessments.sql"
 import { isDismissalValid, type SegmentAssessment } from "./SegmentAssessment.ts"
+import * as SegmentRow from "./SegmentRow.ts"
+import upsertAssessments from "./upsertAssessments.sql"
 
 interface AssessmentTarget {
   readonly model: ModelReference
@@ -32,7 +36,7 @@ export interface TraitUpdate {
 }
 
 // One unreadable segment invalidates the whole assessment, including its completion flag.
-const readSegments = (rows: ReadonlyArray<T.segments["$inferSelect"]>, threshold: Threshold.Threshold) => {
+const readSegments = (rows: ReadonlyArray<SegmentRow.SegmentRow>, threshold: Threshold.Threshold) => {
   const segments: Array<SegmentAssessment> = []
   for (const row of rows) {
     const segment = SegmentRow.toAssessment(row)
@@ -63,20 +67,29 @@ export const lookup = Effect.fn("AssessmentStore.lookup")(function* ({
   if (Array.isReadonlyArrayEmpty(digests)) {
     return (): SavedAssessment | "baselined" | undefined => undefined
   }
-  const db = yield* Database.Database
-  const rows = yield* db.query.assessments
-    .findMany({
-      where: {
-        path: target.file.path,
-        fileDigest: target.file.digest,
-        by: target.model,
-        criteriaDigest: { in: digests }
-      },
-      columns: { criteriaDigest: true, complete: true, baselined: true },
-      with: { segments: { orderBy: { startLine: "asc", startColumn: "asc" } } }
-    })
-    .pipe(Database.attempt)
-  const byCriteria = new Map(Array.map(rows, (row) => [row.criteriaDigest, row] as const))
+  const rows = yield* Database.run(lookupAssessments, {
+    path: target.file.path,
+    fileDigest: target.file.digest,
+    ...target.model,
+    digests: Array.map(digests, (digest) => ({ digest }))
+  })
+  const byCriteria = new Map<
+    string,
+    { readonly complete: boolean; readonly baselined: boolean; readonly segments: Array<SegmentRow.SegmentRow> }
+  >()
+  for (const { criteriaDigest, complete, baselined, segment, ...columns } of rows) {
+    const saved = byCriteria.get(criteriaDigest) ?? { complete, baselined, segments: [] }
+    byCriteria.set(criteriaDigest, saved)
+    const { conformingProbability, violatingProbability, notApplicableProbability } = columns
+    if (
+      segment !== null &&
+      conformingProbability !== null &&
+      violatingProbability !== null &&
+      notApplicableProbability !== null
+    ) {
+      saved.segments.push({ ...columns, conformingProbability, violatingProbability, notApplicableProbability })
+    }
+  }
   return (resolvedFile: ResolvedFile.ResolvedFile<Trait>): SavedAssessment | "baselined" | undefined => {
     const row = byCriteria.get(resolvedFile.pin.digest)
     if (row === undefined) {
@@ -90,32 +103,23 @@ export const lookup = Effect.fn("AssessmentStore.lookup")(function* ({
   }
 })
 
-const assessmentKey = [T.assessments.path, T.assessments.model, T.assessments.fileDigest, T.assessments.criteriaDigest]
-
 /** Saves newly assessed segments of a file, replacing whatever was saved at the same locations. */
 export const record = Effect.fn("AssessmentStore.record")(function* (
   { model, file }: AssessmentTarget,
   updates: ReadonlyArray<TraitUpdate>
 ) {
-  const db = yield* Database.Database
   yield* Effect.gen(function* () {
-    const { id } = yield* Database.saveModel(model)
-    const saved = { path: file.path, model: id, fileDigest: file.digest }
+    const { id } = yield* Database.run(saveModel, model)
     const tracked = Array.filter(updates, (update) => update.complete || Array.isReadonlyArrayNonEmpty(update.segments))
     if (!Array.isReadonlyArrayNonEmpty(tracked)) {
       return
     }
-    const rows = yield* db
-      .insert(T.assessments)
-      .values(
-        Array.map(tracked, ({ resolved, complete }) => ({ ...saved, criteriaDigest: resolved.pin.digest, complete }))
-      )
-      .onConflictDoUpdate({
-        target: assessmentKey,
-        // A partial save never takes away what another process has already completed.
-        set: { complete: sql`${T.assessments.complete} OR ${SqlUtil.excluded(T.assessments.complete)}` }
-      })
-      .returning({ id: T.assessments.id, criteriaDigest: T.assessments.criteriaDigest })
+    const rows = yield* Database.run(upsertAssessments, {
+      path: file.path,
+      model: id,
+      fileDigest: file.digest,
+      rows: Array.map(tracked, ({ resolved, complete }) => ({ criteriaDigest: resolved.pin.digest, complete }))
+    })
     const ids = new Map(Array.map(rows, (row) => [row.criteriaDigest, row.id] as const))
     const replacements = new Map(
       Array.flatMap(tracked, (update) => {
@@ -128,45 +132,40 @@ export const record = Effect.fn("AssessmentStore.record")(function* (
             })
       })
     )
-    for (const chunk of Array.chunksOf([...replacements.values()], 400)) {
-      const deleted = yield* db
-        .delete(T.segments)
-        .where(
-          or(
-            ...Array.map(chunk, ({ row }) =>
-              and(
-                eq(T.segments.assessment, row.assessment),
-                sql`${T.segments.startLine} IS ${row.startLine}`,
-                sql`${T.segments.startColumn} IS ${row.startColumn}`,
-                sql`${T.segments.endLine} IS ${row.endLine}`,
-                sql`${T.segments.endColumn} IS ${row.endColumn}`
-              )
-            )
-          )
-        )
-        .returning()
-      const previous = new Map<string, SegmentAssessment | undefined>()
-      for (const row of deleted) {
-        const key = SegmentRow.locationKey(row)
-        if (!previous.has(key)) {
-          previous.set(key, SegmentRow.toAssessment(row))
-        }
-      }
-      yield* db.insert(T.segments).values(
-        Array.map(chunk, ({ row, segment }) => {
-          const saved = previous.get(SegmentRow.locationKey(row))
-          return {
-            ...row,
-            dismissed:
-              saved?.dismissed !== undefined &&
-              saved.scores.applicability === segment.scores.applicability &&
-              saved.scores.conformance === segment.scores.conformance
-                ? saved.dismissed
-                : row.dismissed
-          }
-        })
-      )
+    const replaced = [...replacements.values()]
+    if (!Array.isArrayNonEmpty(replaced)) {
+      return
     }
+    const deleted = yield* Database.run(deleteSegments, {
+      locations: Array.map(replaced, ({ row: { assessment, startLine, startColumn, endLine, endColumn } }) => ({
+        assessment,
+        startLine,
+        startColumn,
+        endLine,
+        endColumn
+      }))
+    })
+    const previous = new Map<string, SegmentAssessment | undefined>()
+    for (const row of deleted) {
+      const key = SegmentRow.locationKey(row)
+      if (!previous.has(key)) {
+        previous.set(key, SegmentRow.toAssessment(row))
+      }
+    }
+    yield* Database.run(insertSegments, {
+      segments: Array.map(replaced, ({ row, segment }) => {
+        const saved = previous.get(SegmentRow.locationKey(row))
+        return {
+          ...row,
+          dismissed:
+            saved?.dismissed !== undefined &&
+            saved.scores.applicability === segment.scores.applicability &&
+            saved.scores.conformance === segment.scores.conformance
+              ? saved.dismissed
+              : row.dismissed
+        }
+      })
+    })
   }).pipe(Database.transaction)
 })
 
@@ -178,27 +177,14 @@ export const baseline = Effect.fn("AssessmentStore.baseline")(function* (
   if (!Array.isReadonlyArrayNonEmpty(traits)) {
     return 0
   }
-  const db = yield* Database.Database
   return yield* Effect.gen(function* () {
-    const { id } = yield* Database.saveModel(model)
-    return yield* db
-      .insert(T.assessments)
-      .values(
-        Array.map(traits, (trait) => ({
-          path: file.path,
-          model: id,
-          fileDigest: file.digest,
-          criteriaDigest: trait.pin.digest,
-          complete: false,
-          baselined: true
-        }))
-      )
-      .onConflictDoUpdate({
-        target: assessmentKey,
-        set: { baselined: true },
-        setWhere: eq(T.assessments.baselined, false)
-      })
-      .returning({ id: T.assessments.id })
-      .pipe(Effect.map((rows) => rows.length))
+    const { id } = yield* Database.run(saveModel, model)
+    const rows = yield* Database.run(baselineAssessments, {
+      path: file.path,
+      model: id,
+      fileDigest: file.digest,
+      rows: Array.map(traits, (trait) => ({ criteriaDigest: trait.pin.digest }))
+    })
+    return rows.length
   }).pipe(Database.transaction)
 })

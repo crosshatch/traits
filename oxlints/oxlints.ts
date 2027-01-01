@@ -69,7 +69,6 @@ import { noUnknownTypeAliases } from "./no_unknown_type_aliases.ts"
 import { noUnqualifiedSchemaName } from "./no_unqualified_schema_name.ts"
 import { noUnsafeDictionaryType } from "./no_unsafe_dictionary_type.ts"
 import { noWidenThenAssert } from "./no_widen_then_assert.ts"
-import { oneTablePerFile } from "./one_table_per_file.ts"
 import { pipeSchemaFieldModifiers } from "./pipe_schema_field_modifiers.ts"
 import { preferBetweenLength } from "./prefer_between_length.ts"
 import { preferDedicatedSchemas } from "./prefer_dedicated_schemas.ts"
@@ -92,7 +91,6 @@ import { requireFilterMetadata } from "./require_filter_metadata.ts"
 import { requireNamedEffectFn } from "./require_named_effect_fn.ts"
 import { requireOperationSpan } from "./require_operation_span.ts"
 import { requireReadonlyTypeMembers } from "./require_readonly_type_members.ts"
-import { requireSameNamedTableType } from "./require_same_named_table_type.ts"
 import { requireSchemaTypeDocs } from "./require_schema_type_docs.ts"
 import { requireServiceMemberDocs } from "./require_service_member_docs.ts"
 import { requireTaggedEnumFactory } from "./require_tagged_enum_factory.ts"
@@ -172,7 +170,6 @@ export default definePlugin({
     "no-unqualified-schema-name": noUnqualifiedSchemaName,
     "no-unsafe-dictionary-type": noUnsafeDictionaryType,
     "no-widen-then-assert": noWidenThenAssert,
-    "one-table-per-file": oneTablePerFile,
     "pipe-schema-field-modifiers": pipeSchemaFieldModifiers,
     "prefer-between-length": preferBetweenLength,
     "prefer-dedicated-schemas": preferDedicatedSchemas,
@@ -190,7 +187,6 @@ export default definePlugin({
     "prefer-tagged-error-handling": preferTaggedErrorHandling,
     "require-cause-when-narrowing": requireCauseWhenNarrowing,
     "require-effect-all-explicit-concurrency": requireEffectAllExplicitConcurrency,
-    "require-same-named-table-type": requireSameNamedTableType,
     "require-error-class-suffix": requireErrorClassSuffix,
     "require-filter-metadata": requireFilterMetadata,
     "require-named-effect-fn": requireNamedEffectFn,

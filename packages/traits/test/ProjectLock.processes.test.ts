@@ -17,7 +17,12 @@ const spawn = (mode: "increment" | "hang" | "take", directory: string) =>
     spawner.spawn(
       ChildProcess.make(
         process.execPath,
-        [fileURLToPath(new URL("workers/ProjectLockWorker.ts", import.meta.url)), mode],
+        [
+          "--import",
+          import.meta.resolve("reylo/register"),
+          fileURLToPath(new URL("workers/ProjectLockWorker.ts", import.meta.url)),
+          mode
+        ],
         {
           cwd: directory,
           env: { DO_NOT_TRACK: "1" },

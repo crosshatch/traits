@@ -26,11 +26,15 @@ jobs:
           cache: pnpm
           node-version-file: .node-version
       - run: pnpm install --frozen-lockfile
+      - run: pnpm exec traits --help
+      - run: pnpm --filter traits exec reylo lint .
       - name: Validate changesets
         run: |
           git switch -C main
           pnpm changeset status
       - run: pnpm exec vp check
+        env:
+          TSRS_LINT_RUN_EXTERNAL_CODE: 1
       - if: ${{ !cancelled() }}
         run: pnpm build
       - run: pnpm --filter traits benchmark

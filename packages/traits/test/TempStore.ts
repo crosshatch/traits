@@ -5,6 +5,7 @@ import * as Layer from "effect/Layer"
 import { GitRoot } from "../Git/index.ts"
 import { LocalDatabase } from "../Local/index.ts"
 import * as TraitsSession from "../TraitsSession.ts"
+import * as TestUserDirectories from "./TestUserDirectories.ts"
 
 const root = Layer.effect(
   GitRoot,
@@ -15,7 +16,10 @@ const root = Layer.effect(
 )
 
 /** A database of its own in a temporary directory. */
-export const layer = Layer.mergeAll(LocalDatabase.layerFromGitRoot.pipe(Layer.provide(root)), TraitsSession.layer).pipe(
+export const layer = Layer.mergeAll(
+  LocalDatabase.layerFromGitRoot.pipe(Layer.provide([root, TestUserDirectories.layer])),
+  TraitsSession.layer
+).pipe(
   // Each use gets a database of its own.
   Layer.fresh
 )

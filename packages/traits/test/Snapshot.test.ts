@@ -6,11 +6,11 @@ import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as Path from "effect/Path"
 import * as S from "effect/Schema"
+import * as SqlClient from "effect/sql/SqlClient"
 import * as String from "effect/String"
 
 import * as Database from "../Database/index.ts"
 import * as Settings from "../Settings.ts"
-import { T } from "../Tables/index.ts"
 import { TraitsConfig } from "../TraitsConfig/index.ts"
 import * as JsonString from "../util/JsonString.ts"
 import * as TempRemote from "./TempRemote.ts"
@@ -65,27 +65,26 @@ layer(NodeServices.layer)("--snapshot", (it) => {
         const { repo, runner, snapshot, run } = yield* setup()
         const first = yield* run(check, 1)
         assert.deepEqual(first, { requests: 1, saved: [Database.filename] })
-        const counts = yield* Effect.gen(function* () {
-          const db = yield* Database.Database
-          return yield* Effect.all(
-            [db.$count(T.assessments), db.$count(T.segments), db.$count(T.locks), db.$count(T.settings)],
-            { concurrency: 1 }
-          )
-        }).pipe(Effect.provide(TestDatabase.layerFromDirectory(snapshot)))
+        const counts = yield* Effect.forEach(
+          ["assessments", "segments", "locks", "settings"] as const,
+          TestDatabase.count,
+          {
+            concurrency: 1
+          }
+        ).pipe(Effect.provide(TestDatabase.layerFromDirectory(snapshot)))
         assert.deepEqual(counts, [1, 1, 0, 0])
 
         const unchanged = yield* run(check, 1)
         assert.deepEqual(unchanged, { requests: 0, saved: [] })
 
-        yield* Database.Database.use((db) =>
-          db.insert(T.locks).values({ key: "other", holder: "test", pid: process.pid })
+        yield* SqlClient.SqlClient.use(
+          (db) => db`INSERT INTO locks ${db.insert({ key: "other", holder: "test", pid: process.pid })}`
         ).pipe(Effect.provide(TestDatabase.layerFromDirectory(runner)))
         yield* TempRepo.write({ root: repo, file: "a.ts", content: "changed\n" })
         const changed = yield* run(check, 1)
         assert.deepEqual(changed, { requests: 1, saved: [Database.filename] })
-        const state = yield* Effect.gen(function* () {
-          const db = yield* Database.Database
-          return yield* Effect.all([db.$count(T.assessments), db.$count(T.locks)], { concurrency: 1 })
+        const state = yield* Effect.forEach(["assessments", "locks"] as const, TestDatabase.count, {
+          concurrency: 1
         }).pipe(Effect.provide(TestDatabase.layerFromDirectory(snapshot)))
         assert.deepEqual(state, [2, 0])
       }),
