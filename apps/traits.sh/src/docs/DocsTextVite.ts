@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 import * as String from "effect/String"
 import type { PluginOption } from "vite-plus"
 
+import { description } from "../head.ts"
 import { SiteRoute } from "../routes.ts"
 import { sections } from "./Vocabulary.ts"
 
@@ -88,7 +89,7 @@ const llms = (origin: string, pages: ReadonlyArray<Page>) =>
     [
       "# Traits",
       "",
-      "> Fix the pattern, not the instance. Traits turns your feedback into traits your agent keeps, checks every change against, and sharpens as it goes.",
+      `> ${description}`,
       "",
       "## Setup",
       "",

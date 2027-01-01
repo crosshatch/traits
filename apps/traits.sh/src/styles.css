@@ -392,6 +392,18 @@
     );
   }
 
+  .rule-shine {
+    height: 1px;
+    background:
+      linear-gradient(
+        90deg,
+        transparent 8%,
+        color-mix(in srgb, var(--rule-tint, var(--color-accent)) 30%, transparent),
+        transparent 92%
+      ),
+      var(--color-rule);
+  }
+
   .hero-hatch {
     position: absolute;
     inset: 0;
@@ -418,6 +430,15 @@
     .hero-hatch::before {
       animation: hatch-drift 10s linear infinite;
     }
+  }
+  .og-card .hero-hatch {
+    mask-image:
+      radial-gradient(ellipse 60% 62% at 50% 47%, transparent 32%, #000 86%),
+      radial-gradient(ellipse 22% 13% at 50% 90.5%, transparent 45%, #000 100%);
+  }
+  .og-card .hero-hatch::before {
+    background-image: repeating-linear-gradient(135deg, rgb(28 27 25 / 0.4) 0 1.4px, transparent 1.4px var(--period));
+    animation: none;
   }
 
   .copy-spot {
@@ -613,7 +634,7 @@
     inset-inline: calc(50% - 50vw);
     pointer-events: none;
     background:
-      linear-gradient(90deg, transparent 8%, color-mix(in srgb, var(--chapter-tint) 55%, transparent), transparent 92%)
+      linear-gradient(90deg, transparent 8%, color-mix(in srgb, var(--chapter-tint) 30%, transparent), transparent 92%)
         top / 100% 1px no-repeat,
       radial-gradient(
         ellipse 50% 22rem at 50% 0,
