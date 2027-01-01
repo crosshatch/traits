@@ -177,7 +177,7 @@ dismissals or settings.
 Before it upgrades a database that holds decisions, Traits saves a copy of it
 outside the repository, and keeps only the copy from the last upgrade. A failed
 migration's error gives the copy's path. It is in the `before-upgrade` directory of
-Traits' data directory, named after the directory that holds the database:
+Traits' data directory, with a short directory label and a hash of the full database path:
 `~/.local/share/traits/before-upgrade` on Linux, or under `$XDG_DATA_HOME` when that is
 set, `~/Library/Application Support/traits/before-upgrade` on macOS and
 `%APPDATA%\traits\before-upgrade` on Windows.

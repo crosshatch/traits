@@ -1,5 +1,7 @@
 import * as SqliteClient from "@effect/sql-sqlite-node/SqliteClient"
 import * as Array from "effect/Array"
+import * as Context from "effect/Context"
+import * as Digest from "effect/crypto/Digest"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
@@ -24,7 +26,12 @@ export const Migration = S.Struct({ step: MigrationStep, definitions: S.Array(S.
 
 /** The migrations of this release. SQLite user_version counts the ones applied, so append only, including for data-only changes.
  * Edit `reylo/schema.sql`, run `pnpm exec reylo migrate new <name>` and `pnpm exec reylo migrate dev` in packages/traits, and then `pnpm tasks codegen`. */
-export const migrations: ReadonlyArray<Migration> = released
+export const releasedMigrations: ReadonlyArray<Migration> = released
+
+/** Migration history for this store. Tests can provide a different release history. */
+export class Migrations extends Context.Reference<ReadonlyArray<Migration>>("traits/Database/Migrations", {
+  defaultValue: () => releasedMigrations
+}) {}
 
 /** Include views, triggers and the full text of constraints. SQLite reserves names starting with sqlite_. */
 export const definitions = SqlSchema.findAll({
@@ -94,13 +101,25 @@ export const backupPath = Effect.fnUntraced(function* (file: string) {
   const path = yield* Path.Path
   const directories = yield* UserDirectories.UserDirectories
   const data = yield* directories.data("traits")
-  return path.join(data, "before-upgrade", `${slug(path.dirname(file))}.sqlite`)
+  const fs = yield* FileSystem.FileSystem
+  const canonical = yield* fs.realPath(file)
+  const label = String.slice(slug(path.basename(path.dirname(canonical))), 0, 48)
+  const digest = yield* Digest.Digest.use((crypto) =>
+    crypto.digestHex(Digest.sha256, new TextEncoder().encode(canonical))
+  ).pipe(Effect.provide(Digest.layerWebCrypto))
+  return path.join(data, "before-upgrade", `${String.isEmpty(label) ? "store" : label}-${digest}.sqlite`)
 })
+
+export interface MigrationOptions {
+  /** Save a recovery copy before upgrading. Only disposable stores opt out. */
+  readonly backup: boolean
+}
 
 /** Bring the store to the last of the migrations in one transaction, which holds the write lock so that processes opening it together migrate it once. The version commits with the changes, including migrations that only change data.
  * Foreign keys are off around the transaction, which cannot turn them off itself: with them on, a migration that rebuilds a table deletes the rows that refer to it.
- * A store with rows to lose is copied to `backupPath` first, replacing the copy from its upgrade before. A failure rolls back, but a migration that runs and is wrong does not, and neither does a repair made by hand. */
-export const migrate = Effect.fn("Database.migrate")(function* (migrations: ReadonlyArray<Migration>) {
+ * When backup is enabled, a store with rows to lose is copied to `backupPath` first, replacing the copy from its upgrade before. A failure rolls back, but a migration that runs and is wrong does not, and neither does a repair made by hand. */
+export const migrate = Effect.fn("Database.migrate")(function* ({ backup: shouldBackup }: MigrationOptions) {
+  const migrations = yield* Migrations
   const client = yield* SqliteClient.SqliteClient
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
@@ -109,21 +128,28 @@ export const migrate = Effect.fn("Database.migrate")(function* (migrations: Read
     Effect.map(([{ user_version }]) => user_version),
     Effect.catchTags({ SchemaError: DatabaseError.invalidData })
   )
+  // data_version changes on this connection when another connection commits, even without a schema upgrade.
+  const dataVersion = client`PRAGMA data_version`.pipe(
+    Effect.flatMap(S.decodeUnknownEffect(S.Tuple([S.Struct({ data_version: S.Int })]))),
+    Effect.map(([row]) => row.data_version),
+    Effect.catchTags({ SchemaError: DatabaseError.invalidData })
+  )
   const stage = Effect.gen(function* () {
     const backup = yield* backupPath(client.config.filename)
     yield* fs.makeDirectory(path.dirname(backup), { recursive: true })
     const directory = yield* AtomicFile.staging(backup)
     const copy = path.join(directory, path.basename(backup))
+    const revision = yield* dataVersion
     yield* client.backup(copy)
-    return { copy, backup }
+    return { copy, backup, revision }
   })
   const attempt = Effect.gen(function* () {
     const before = yield* version
     // The client cannot copy the store inside the transaction, so the copy is staged before it and kept only if the store has not changed by then.
-    const staged = before > 0 && before < migrations.length ? yield* stage : undefined
+    const staged = shouldBackup && before > 0 && before < migrations.length ? yield* stage : undefined
     const upgrade = Effect.gen(function* () {
       const current = yield* version
-      if (current !== before) {
+      if (current !== before || (staged !== undefined && (yield* dataVersion) !== staged.revision)) {
         return false
       }
       yield* verify(current, migrations)

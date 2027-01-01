@@ -37,6 +37,18 @@ describe(sqlStatements, () => {
     ])
   })
 
+  it("keeps statements after unquoted BEGIN and END columns and a temporary trigger", () => {
+    const create = "CREATE TABLE events (begin INTEGER, end INTEGER)"
+    const insert = "INSERT INTO events VALUES (1, 42)"
+    const trigger =
+      "CREATE TEMP /* comment */ TRIGGER t AFTER INSERT ON events BEGIN UPDATE events SET end = 0; /* done */ END"
+    assert.deepEqual(sqlStatements(`${create}; ${trigger}; ${insert};`), [create, trigger, insert])
+    assert.deepEqual(sqlStatements("CREATE TABLE events (end INTEGER); INSERT INTO events VALUES (42);"), [
+      "CREATE TABLE events (end INTEGER)",
+      "INSERT INTO events VALUES (42)"
+    ])
+  })
+
   it("leaves out statements that are empty or hold only comments", () => {
     assert.deepEqual(sqlStatements(";;\n-- nothing\n;\nDROP TABLE a;\n/* done */\n"), ["DROP TABLE a"])
     assert.deepEqual(sqlStatements(""), [])

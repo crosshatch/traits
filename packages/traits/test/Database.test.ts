@@ -15,7 +15,9 @@ import * as Reactivity from "effect/reactivity/Reactivity"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as String from "effect/String"
 
+import deleteSegments from "../Assessment/deleteSegments.sql"
 import pageAssessments from "../Assessment/pageAssessments.sql"
+import lookupComparisons from "../Comparison/lookupComparisons.sql"
 import * as Database from "../Database/index.ts"
 import saveModel from "../Database/saveModel.sql"
 import { GitRoot } from "../Git/index.ts"
@@ -203,7 +205,7 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
       }
       yield* TestDatabase.seed([row]).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
       const later = yield* Database.compileMigrations([
-        ...Array.map(Database.migrations, (migration) => migration.step),
+        ...Array.map(Database.releasedMigrations, (migration) => migration.step),
         // Rebuilds a table that others refer to, as SQLite needs for most changes to a column.
         {
           name: "2_rebuild",
@@ -216,7 +218,7 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
         },
         { name: "3_index", statements: ["CREATE INDEX models_by_note ON models (note)"] }
       ])
-      const opened = TestDatabase.assessments.pipe(Effect.provide(TestDatabase.layerFromDirectory(directory, later)))
+      const opened = TestDatabase.assessments.pipe(Effect.provide(TestDatabase.layerWithMigrations(directory, later)))
       const migrated = yield* opened
       assert.deepEqual(migrated, [row])
       const reopened = yield* opened
@@ -229,6 +231,80 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
     })
   )
 
+  it.effect("uses the full comparison and segment indexes for batch queries", () =>
+    Effect.gen(function* () {
+      const db = yield* SqlClient.SqlClient
+      const plan = (sql: string) =>
+        db.unsafe<{ readonly detail: string }>(`EXPLAIN QUERY PLAN ${sql}`).pipe(
+          Effect.map((rows) =>
+            Array.join(
+              Array.map(rows, (row) => row.detail),
+              "\n"
+            )
+          )
+        )
+      const comparisons = yield* plan(lookupComparisons.sql)
+      const segments = yield* plan(deleteSegments.sql)
+      assert.include(comparisons, "model=? AND first=? AND second=?")
+      assert.include(
+        segments,
+        "segments_by_location (assessment=? AND startLine=? AND startColumn=? AND endLine=? AND endColumn=?)"
+      )
+    }).pipe(Effect.provide(TestDatabase.layerFromTemporaryDirectory))
+  )
+
+  it.effect("distinguishes stores with the same slug and bounds backup filenames", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const root = yield* fs.makeTempDirectoryScoped()
+      const paths = yield* Effect.forEach(
+        ["a-b", "a/b", "東京", "大阪", path.join(String.repeat("x", 150), String.repeat("a", 150))],
+        Effect.fnUntraced(function* (name) {
+          const directory = path.join(root, name)
+          yield* fs.makeDirectory(directory, { recursive: true })
+          const file = path.join(directory, Database.filename)
+          yield* fs.writeFileString(file, "")
+          const backup = yield* Database.backupPath(file)
+          assert.isBelow(path.basename(backup).length, 256)
+          return backup
+        }),
+        { concurrency: 1 }
+      )
+      assert.lengthOf(Array.dedupe(paths), paths.length)
+    })
+  )
+
+  it.effect("retries a backup if another connection writes before the upgrade lock", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const directory = yield* fs.makeTempDirectoryScoped()
+      const file = path.join(directory, Database.filename)
+      const db = yield* SqliteClient.make({ filename: file, disableWAL: true })
+      const writer = yield* SqliteClient.make({ filename: file, disableWAL: true })
+      yield* Database.migrate({ backup: true }).pipe(
+        Effect.provideService(Database.Migrations, Array.take(Database.releasedMigrations, 1)),
+        Effect.provideService(SqliteClient.SqliteClient, db)
+      )
+      let copies = 0
+      const original = db.backup
+      const backup = (destination: string) =>
+        original(destination).pipe(
+          Effect.tap(() =>
+            ++copies === 1 ? writer.unsafe("INSERT INTO settings (id, disabled) VALUES (1, 1)") : Effect.void
+          )
+        )
+      yield* Database.migrate({ backup: true }).pipe(
+        Effect.provideService(SqliteClient.SqliteClient, Object.assign(db, { backup }))
+      )
+      assert.strictEqual(copies, 2)
+      const saved = yield* SqliteClient.make({ filename: yield* Database.backupPath(file), readonly: true })
+      const rows = yield* saved.unsafe("SELECT disabled FROM settings")
+      assert.deepEqual(rows, [{ disabled: 1 }])
+    }).pipe(Effect.provideServiceEffect(Reactivity.Reactivity, Reactivity.make))
+  )
+
   it.effect("copies a store with rows out of the repository before each upgrade, keeping only the last copy", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
@@ -239,7 +315,8 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
       const backups = path.join(home, "data", "traits", "before-upgrade")
       const open = (migrations: ReadonlyArray<Database.Migration>) =>
         TestDatabase.assessments.pipe(
-          Effect.provide(LocalDatabase.layerFromDirectory(directory, migrations)),
+          Effect.provide(LocalDatabase.layerFromDirectory(directory, { backup: true })),
+          Effect.provideService(Database.Migrations, migrations),
           Effect.provideService(UserDirectories.UserDirectories, directories)
         )
       const row = {
@@ -249,11 +326,11 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
         criteriaDigest: "t",
         assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] }
       }
-      yield* open(Database.migrations)
+      yield* open(Database.releasedMigrations)
       const unused = yield* fs.exists(backups)
       assert.isFalse(unused)
       yield* TestDatabase.seed([row]).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
-      const steps = Array.map(Database.migrations, (migration) => migration.step)
+      const steps = Array.map(Database.releasedMigrations, (migration) => migration.step)
       const first = { name: "2_index", statements: ["CREATE INDEX models_by_model ON models (model)"] }
       const copied = Effect.gen(function* () {
         const files = yield* fs.readDirectory(backups)
@@ -310,7 +387,7 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
           const ids = yield* db`SELECT id FROM parent_ids`
           assert.isEmpty(ids)
         })
-      ).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory, migrations)))
+      ).pipe(Effect.provide(TestDatabase.layerWithMigrations(directory, migrations)))
     })
   )
 
@@ -330,13 +407,13 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
       ).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
       const before = yield* fs.readFile(file)
       const later = yield* Database.compileMigrations([
-        ...Array.map(Database.migrations, (migration) => migration.step),
+        ...Array.map(Database.releasedMigrations, (migration) => migration.step),
         {
           name: "2_unique",
           statements: ["ALTER TABLE models ADD COLUMN note text", "CREATE UNIQUE INDEX one ON models (provider)"]
         }
       ])
-      const error = yield* Layer.build(TestDatabase.layerFromDirectory(directory, later)).pipe(
+      const error = yield* Layer.build(TestDatabase.layerWithMigrations(directory, later)).pipe(
         Effect.scoped,
         Effect.flip
       )
@@ -357,11 +434,11 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
       const directory = yield* fs.makeTempDirectoryScoped()
       yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(Effect.scoped)
       const later = yield* Database.compileMigrations([
-        ...Array.map(Database.migrations, (migration) => migration.step),
+        ...Array.map(Database.releasedMigrations, (migration) => migration.step),
         { name: "2_seed", statements: ["INSERT INTO settings (id, disabled) VALUES (1, 1)"] }
       ])
       const open = SqlClient.SqlClient.use((db) => db`SELECT * FROM settings`).pipe(
-        Effect.provide(TestDatabase.layerFromDirectory(directory, later))
+        Effect.provide(TestDatabase.layerWithMigrations(directory, later))
       )
       const migrated = yield* open
       const reopened = yield* open
@@ -389,11 +466,11 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
       const file = path.join(directory, Database.filename)
       const before = yield* fs.readFile(file)
       const later = yield* Database.compileMigrations([
-        ...Array.map(Database.migrations, (migration) => migration.step),
+        ...Array.map(Database.releasedMigrations, (migration) => migration.step),
         { name: "2_alter", statements: ["ALTER TABLE models ADD COLUMN note text"] },
         { name: "3_orphan", statements: ["DELETE FROM models"] }
       ])
-      const error = yield* Layer.build(TestDatabase.layerFromDirectory(directory, later)).pipe(
+      const error = yield* Layer.build(TestDatabase.layerWithMigrations(directory, later)).pipe(
         Effect.scoped,
         Effect.flip
       )

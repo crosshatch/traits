@@ -10,7 +10,7 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
 import * as TempRepo from "./TempRepo.ts"
 
-export const entry = fileURLToPath(new URL("../Cli/main.ts", import.meta.url))
+export const entry = fileURLToPath(new URL("../Cli/dev.ts", import.meta.url))
 
 export const example = {
   "traits/example.md": "---\nname: example\npurpose: Example\nassertion: Avoid bad.\n---\n"
@@ -51,14 +51,10 @@ export const make = Effect.fnUntraced(function* (files: Record<string, string>) 
       readonly code?: number
     } = {}
   ) {
-    const { exit } = yield* ChildProcess.make(
-      process.execPath,
-      ["--import", import.meta.resolve("reylo/register"), entry, ...args],
-      {
-        cwd,
-        env: { ...env, ...variables }
-      }
-    ).pipe(ProcessUtil.run)
+    const { exit } = yield* ChildProcess.make(process.execPath, [entry, ...args], {
+      cwd,
+      env: { ...env, ...variables }
+    }).pipe(ProcessUtil.run)
     assert.strictEqual(exit.exitCode, code, exit.stderr)
     return exit.stderr
   })

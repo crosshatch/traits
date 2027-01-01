@@ -1,6 +1,6 @@
 delete from segments
-where exists (
-  select 1
+where id in (
+  select s.id
   from :locations::rows(
     assessment integer not null,
     startLine integer,
@@ -8,11 +8,11 @@ where exists (
     endLine integer,
     endColumn integer
   ) as l
-  where segments.assessment = l.assessment
-    and segments.startLine is l.startLine
-    and segments.startColumn is l.startColumn
-    and segments.endLine is l.endLine
-    and segments.endColumn is l.endColumn
+  cross join segments s on s.assessment = l.assessment
+    and s.startLine is l.startLine
+    and s.startColumn is l.startColumn
+    and s.endLine is l.endLine
+    and s.endColumn is l.endColumn
 )
 returning
   assessment,

@@ -20,7 +20,7 @@
     "directory": "packages/traits"
   },
   "bin": {
-    "traits": "./Cli/main.ts"
+    "traits": "./Cli/dev.ts"
   },
   "files": [
     "CHANGELOG.md",

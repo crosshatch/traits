@@ -39,12 +39,12 @@ const client = Effect.fn("LocalDatabase.client")(
 // oxlint-disable-next-line custom/no-single-use-module-bindings -- One semaphore must serialize every opening.
 const opening = Semaphore.makeUnsafe(1)
 
-/** The database in a directory, with its own connection even beside another database in the same layer graph. Tests pass migrations of their own. */
-export const layerFromDirectory = (directory: string, migrations = Database.migrations) =>
+/** The database in a directory, with its own connection even beside another database in the same layer graph. */
+export const layerFromDirectory = (directory: string, options: Database.MigrationOptions) =>
   Effect.gen(function* () {
     const db = yield* client(directory)
     // Migrating takes the write lock, so concurrent CLI and MCP launches migrate a store only once.
-    yield* Database.migrate(migrations).pipe(
+    yield* Database.migrate(options).pipe(
       opening.withPermits(1),
       Effect.provideService(SqliteClient.SqliteClient, db),
       fileSystem,
@@ -54,6 +54,6 @@ export const layerFromDirectory = (directory: string, migrations = Database.migr
   }).pipe(Layer.effectContext, Layer.fresh)
 
 /** The repository's database, in its main checkout, which every worktree shares. */
-export const layerFromGitRoot = GitRoot.use((git) => Effect.succeed(layerFromDirectory(git.main ?? git.root))).pipe(
-  Layer.unwrap
-)
+export const layerFromGitRoot = GitRoot.use((git) =>
+  Effect.succeed(layerFromDirectory(git.main ?? git.root, { backup: true }))
+).pipe(Layer.unwrap)

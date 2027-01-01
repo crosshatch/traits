@@ -1,8 +1,7 @@
 import * as Array from "effect/Array"
 import * as String from "effect/String"
 
-const tokens =
-  /'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|--[^\n]*|\/\*[\s\S]*?\*\/|;|\b(?:begin|case|end)\b/giu
+const tokens = /'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|--[^\n]*|\/\*[\s\S]*?\*\/|;/gu
 
 const comments = /--[^\n]*|\/\*[\s\S]*?\*\//gu
 
@@ -10,18 +9,22 @@ const comments = /--[^\n]*|\/\*[\s\S]*?\*\//gu
 export const sqlStatements = (script: string): ReadonlyArray<string> => {
   const statements: Array<string> = []
   let start = 0
-  let depth = 0
+  let previous = 0
   for (const match of String.matchAll(script, tokens)) {
-    const token = String.toLowerCase(match[0])
-    if (token === "begin" || token === "case") {
-      depth++
-    } else if (token === "end") {
-      depth--
-    } else if (token === ";" && depth === 0) {
-      const end = match.index ?? start
-      statements.push(String.slice(script, start, end))
-      start = end + 1
+    if (match[0] !== ";") {
+      continue
     }
+    const end = match.index ?? start
+    const part = String.trim(String.replaceAll(String.slice(script, previous, end), comments, " "))
+    const insideTrigger = previous !== start
+    previous = end + 1
+    // SQLite terminates a trigger with a standalone END following the last body statement's semicolon.
+    // BEGIN and END elsewhere can be identifiers, including unquoted column names.
+    if (insideTrigger ? String.toLowerCase(part) !== "end" : /^create\s+(?:temp(?:orary)?\s+)?trigger\b/iu.test(part)) {
+      continue
+    }
+    statements.push(String.slice(script, start, end))
+    start = previous
   }
   statements.push(String.slice(script, start))
   return Array.filter(Array.map(statements, String.trim), (statement) =>

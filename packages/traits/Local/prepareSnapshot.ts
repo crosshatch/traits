@@ -27,8 +27,8 @@ export const prepareSnapshot = Effect.fnUntraced(function* (directory: string) {
   }
   const stage = AtomicFile.staging(target).pipe(
     Effect.flatMap((staged) =>
-      copyAssessments(source).pipe(
-        Effect.provide(LocalDatabase.layerFromDirectory(staged)),
+      copyAssessments(db).pipe(
+        Effect.provide(LocalDatabase.layerFromDirectory(staged, { backup: false })),
         Effect.map((count) => ({ file: path.join(staged, Database.filename), count }))
       )
     )

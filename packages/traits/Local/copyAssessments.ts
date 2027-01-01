@@ -1,10 +1,8 @@
 import * as Array from "effect/Array"
 import * as Cache from "effect/Cache"
 import * as Effect from "effect/Effect"
-import * as FileSystem from "effect/FileSystem"
-import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
-import * as Path from "effect/Path"
+import * as SqlClient from "effect/sql/SqlClient"
 import * as Stream from "effect/Stream"
 
 import insertSegments from "../Assessment/insertSegments.sql"
@@ -13,21 +11,11 @@ import saveModel from "../Database/saveModel.sql"
 import baselineAssessment from "./baselineAssessment.sql"
 import insertAssessment from "./insertAssessment.sql"
 import insertComparisons from "./insertComparisons.sql"
-import * as LocalDatabase from "./LocalDatabase.ts"
 import pageAssessmentsWithSegments from "./pageAssessmentsWithSegments.sql"
 import pageComparisonsWithModels from "./pageComparisonsWithModels.sql"
 
-/** Copy missing assessments and comparisons using local model IDs. Keep local decisions and dismissals, but also apply incoming baseline passes. Return the number of new decisions. */
-export const copyAssessments = Effect.fn("Local.copyAssessments")(function* (directory: string) {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const stat = yield* fs
-    .lstat(path.join(directory, Database.filename))
-    .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined))
-  if (stat?.type !== "File") {
-    return 0
-  }
-  const source = yield* Layer.build(LocalDatabase.layerFromDirectory(directory))
+/** Copy missing assessments and comparisons from source into the current database using local model IDs. Keep local decisions and dismissals, but also apply incoming baseline passes. Return the number of new decisions. */
+export const copyAssessments = Effect.fn("Local.copyAssessments")(function* (source: SqlClient.SqlClient) {
   // oxlint-disable-next-line custom/no-per-call-cache-construction -- Both streams reuse model IDs that belong to this copy's destination transaction.
   const models = yield* Cache.make({
     capacity: Infinity,
@@ -36,7 +24,7 @@ export const copyAssessments = Effect.fn("Local.copyAssessments")(function* (dir
   let added = 0
   const assessments = Stream.paginate(0, (after) =>
     Database.run(pageAssessmentsWithSegments, { after }).pipe(
-      Effect.provide(source),
+      Effect.provideService(SqlClient.SqlClient, source),
       Effect.map((rows) => [[rows], Option.map(Array.last(rows), (row) => row.id)] as const)
     )
   ).pipe(
@@ -89,7 +77,7 @@ export const copyAssessments = Effect.fn("Local.copyAssessments")(function* (dir
   )
   const comparisons = Stream.paginate(0, (after) =>
     Database.run(pageComparisonsWithModels, { after }).pipe(
-      Effect.provide(source),
+      Effect.provideService(SqlClient.SqlClient, source),
       Effect.map((rows) => [[rows], Option.map(Array.last(rows), (row) => row.id)] as const)
     )
   ).pipe(
@@ -112,4 +100,4 @@ export const copyAssessments = Effect.fn("Local.copyAssessments")(function* (dir
   )
   yield* assessments.pipe(Effect.andThen(comparisons), Database.transaction)
   return added
-}, Effect.scoped)
+})

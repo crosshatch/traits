@@ -39,8 +39,11 @@ export const seedDistinctComparisons = Effect.gen(function* () {
   )
 })
 
-export const layerFromDirectory = (directory: string, migrations?: ReadonlyArray<Database.Migration>) =>
-  LocalDatabase.layerFromDirectory(directory, migrations).pipe(Layer.provide(TestUserDirectories.layer))
+export const layerFromDirectory = (directory: string) =>
+  LocalDatabase.layerFromDirectory(directory, { backup: true }).pipe(Layer.provide(TestUserDirectories.layer))
+
+export const layerWithMigrations = (directory: string, migrations: ReadonlyArray<Database.Migration>) =>
+  layerFromDirectory(directory).pipe(Layer.provide(Layer.succeed(Database.Migrations, migrations)))
 
 export const layerLockFromDirectory = (directory: string) =>
   ProjectLock.layer.pipe(Layer.provideMerge(layerFromDirectory(directory)))
