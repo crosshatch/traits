@@ -5,9 +5,11 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as Reactivity from "effect/reactivity/Reactivity"
+import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import * as Semaphore from "effect/Semaphore"
 import * as SqlClient from "effect/sql/SqlClient"
+import * as SqlError from "effect/sql/SqlError"
 
 import * as Database from "../Database/index.ts"
 import { GitRoot } from "../Git/index.ts"
@@ -45,6 +47,11 @@ export const layerFromDirectory = (directory: string, options: Database.Migratio
     const db = yield* client(directory)
     // Migrating takes the write lock, so concurrent CLI and MCP launches migrate a store only once.
     yield* Database.migrate(options).pipe(
+      Effect.retry({
+        while: (error) => SqlError.isSqlError(error) && error.reason._tag === "LockTimeoutError",
+        times: 11,
+        schedule: Schedule.spaced("50 millis")
+      }),
       opening.withPermits(1),
       Effect.provideService(SqliteClient.SqliteClient, db),
       fileSystem,

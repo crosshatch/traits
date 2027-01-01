@@ -14,6 +14,7 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as Reactivity from "effect/reactivity/Reactivity"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as String from "effect/String"
+import * as TestClock from "effect/testing/TestClock"
 
 import deleteSegments from "../Assessment/deleteSegments.sql"
 import lookupAssessments from "../Assessment/lookupAssessments.sql"
@@ -23,9 +24,10 @@ import lookupComparisons from "../Comparison/lookupComparisons.sql"
 import * as Database from "../Database/index.ts"
 import saveModel from "../Database/saveModel.sql"
 import { GitRoot } from "../Git/index.ts"
+import baselineAssessments from "../Local/baselineAssessments.sql"
 import { LocalDatabase } from "../Local/index.ts"
-import insertAssessment from "../Local/insertAssessment.sql"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
+import insertAssessment from "./insertAssessment.sql"
 import * as TestDatabase from "./TestDatabase.ts"
 import * as TestScores from "./TestScores.ts"
 import * as TestUserDirectories from "./TestUserDirectories.ts"
@@ -118,11 +120,11 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
       }
       assert.strictEqual(error.reason.path, file)
       assert.include(
-        Option.getOrThrow(Array.findFirst(error.reason.expected, String.startsWith("CREATE TABLE `segments`"))),
+        Option.getOrThrow(Array.findFirst(error.reason.expected, String.startsWith('CREATE TABLE "segments"'))),
         "`dismissed` text"
       )
       assert.notInclude(
-        Option.getOrThrow(Array.findFirst(error.reason.actual, String.startsWith("CREATE TABLE `segments`"))),
+        Option.getOrThrow(Array.findFirst(error.reason.actual, String.startsWith('CREATE TABLE "segments"'))),
         "dismissed"
       )
       assert.include(error.message, file)
@@ -249,14 +251,85 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
       const segments = yield* plan(deleteSegments.sql)
       const assessments = yield* plan(lookupAssessments.sql)
       const dismissals = yield* plan(dismissComparisons.sql)
+      const baselines = yield* plan(baselineAssessments.sql)
       assert.include(comparisons, "model=? AND first=? AND second=?")
       assert.include(dismissals, "model=? AND first=? AND second=?")
       assert.include(assessments, "path=? AND model=? AND fileDigest=? AND criteriaDigest=?")
+      assert.include(baselines, "path=? AND model=? AND fileDigest=? AND criteriaDigest=?")
       assert.include(
         segments,
         "segments_by_location (assessment=? AND startLine=? AND startColumn=? AND endLine=? AND endColumn=?)"
       )
     }).pipe(Effect.provide(TestDatabase.layerFromTemporaryDirectory))
+  )
+
+  it.effect("drops rows no reader accepts when it adds constraints, and refuses them afterwards", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const directory = yield* fs.makeTempDirectoryScoped()
+      const db = yield* SqliteClient.make({ filename: path.join(directory, Database.filename), disableWAL: true })
+      const migrate = Database.migrate({ backup: false }).pipe(Effect.provideService(SqliteClient.SqliteClient, db))
+      yield* migrate.pipe(Effect.provideService(Database.Migrations, Array.take(Database.releasedMigrations, 1)))
+      yield* Effect.forEach(
+        [
+          "INSERT INTO models (id, provider, model) VALUES (1, 'openai', 'm')",
+          "INSERT INTO assessments (id, path, model, fileDigest, criteriaDigest, complete, baselined) VALUES (1, 'kept.ts', 1, 'f', 't', 5, 0), (2, 'range.ts', 1, 'f', 't', 1, 0), (3, 'partial.ts', 1, 'f', 't', 1, 0)",
+          "INSERT INTO segments (id, assessment, startLine, startColumn, endLine, endColumn, conformingProbability, violatingProbability, notApplicableProbability, dismissed) VALUES (1, 1, NULL, NULL, NULL, NULL, 1, 0, 0, NULL), (2, 1, NULL, NULL, NULL, NULL, 0, 1, 0, 'later'), (3, 1, 1, 1, 2, 1, 1, 0, 0, NULL), (4, 1, 1, 1, 2, 1, 0.5, 0.5, 0, NULL), (5, 2, 1, 1, 2, 1, 2, 0, 0, NULL), (6, 2, 3, 1, 4, 1, 1, 0, 0, NULL), (7, 3, 1, NULL, 2, 1, 1, 0, 0, NULL)",
+          "INSERT INTO comparisons (id, model, first, second, relation, probability) VALUES (1, 1, 'a', 'b', 'distinct', 0.5), (2, 1, 'a', 'c', 'unrelated', 0.5), (3, 1, 'a', 'd', 'overlap', 1.5)",
+          "INSERT INTO settings (id, disabled) VALUES (1, 7), (2, 1)"
+        ],
+        (statement) => db.unsafe(statement),
+        { concurrency: 1, discard: true }
+      )
+      yield* migrate
+      const assessments = yield* db.unsafe("SELECT id, complete FROM assessments ORDER BY id")
+      const segments = yield* db.unsafe("SELECT id, dismissed FROM segments ORDER BY id")
+      const comparisons = yield* db.unsafe("SELECT id FROM comparisons ORDER BY id")
+      const settings = yield* db.unsafe("SELECT id, disabled FROM settings ORDER BY id")
+      assert.deepEqual(assessments, [{ id: 1, complete: 1 }])
+      assert.deepEqual(segments, [
+        { id: 2, dismissed: "later" },
+        { id: 4, dismissed: null }
+      ])
+      assert.deepEqual(comparisons, [{ id: 1 }])
+      assert.deepEqual(settings, [{ id: 1, disabled: 1 }])
+      const refused = yield* Effect.forEach(
+        [
+          "INSERT INTO assessments (path, model, fileDigest, criteriaDigest, complete) VALUES ('b.ts', 1, 'f', 't', 2)",
+          "INSERT INTO segments (assessment, conformingProbability, violatingProbability, notApplicableProbability) VALUES (1, 1, 0, 0)",
+          "INSERT INTO segments (assessment, startLine, startColumn, endLine, endColumn, conformingProbability, violatingProbability, notApplicableProbability) VALUES (1, 1, 1, 2, 1, 1, 0, 0)",
+          "INSERT INTO segments (assessment, startLine, conformingProbability, violatingProbability, notApplicableProbability) VALUES (1, 9, 1, 0, 0)",
+          "INSERT INTO segments (assessment, startLine, startColumn, endLine, endColumn, conformingProbability, violatingProbability, notApplicableProbability) VALUES (1, 5, 1, 6, 1, 1.5, 0, 0)",
+          "INSERT INTO comparisons (model, first, second, relation, probability) VALUES (1, 'x', 'y', 'unrelated', 0.5)",
+          "INSERT INTO settings (id, disabled) VALUES (2, 0)"
+        ],
+        (statement) => db.unsafe(statement).pipe(Effect.flip),
+        { concurrency: 1 }
+      )
+      assert.lengthOf(refused, 7)
+      const accepted = yield* db.unsafe(
+        "INSERT INTO segments (assessment, startLine, startColumn, endLine, endColumn, conformingProbability, violatingProbability, notApplicableProbability) VALUES (1, 5, 1, 6, 1, 1, 0, 0) RETURNING id"
+      )
+      assert.lengthOf(accepted, 1)
+    }).pipe(Effect.provideServiceEffect(Reactivity.Reactivity, Reactivity.make))
+  )
+
+  it.effect(
+    "waits out a write lock held for longer than one busy wait when it opens a store",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const directory = yield* fs.makeTempDirectoryScoped()
+        const writer = yield* SqliteClient.make({ filename: path.join(directory, Database.filename), disableWAL: true })
+        yield* writer.unsafe("BEGIN IMMEDIATE")
+        yield* writer.unsafe("COMMIT").pipe(Effect.delay("1 second"), Effect.forkScoped)
+        yield* Layer.build(LocalDatabase.layerFromDirectory(directory, { backup: false }))
+        const version = yield* writer.unsafe("PRAGMA user_version")
+        assert.deepEqual(version, [{ user_version: Database.releasedMigrations.length }])
+      }).pipe(Effect.provideServiceEffect(Reactivity.Reactivity, Reactivity.make), Effect.scoped, TestClock.withLive),
+    30_000
   )
 
   it.effect("distinguishes stores with the same slug and bounds backup filenames", () =>

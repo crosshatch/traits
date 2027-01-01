@@ -233,14 +233,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         const db = yield* SqlClient.SqlClient
         const update = { ...fail, complete: true }
         yield* Assessment.AssessmentStore.record(target, [{ resolved: example, ...update }])
-        yield* db`UPDATE segments SET startColumn = NULL WHERE startLine = 1`
+        yield* db`UPDATE segments SET startColumn = 0 WHERE startLine = 1`
         const unreadable = yield* Assessment.AssessmentStore.lookup({
           target,
           threshold: Threshold.standard,
           traits: [example]
         })
         assert.isUndefined(unreadable(example))
-        yield* db`UPDATE segments SET startColumn = 2, conformingProbability = 2 WHERE startLine = 1`
+        yield* db`UPDATE segments SET startColumn = 2, conformingProbability = 0, violatingProbability = 0, notApplicableProbability = 0 WHERE startLine = 1`
         yield* Assessment.AssessmentStore.record(target, [{ resolved: other, ...update }])
 
         const lookup = yield* Assessment.AssessmentStore.lookup({

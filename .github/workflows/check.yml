@@ -27,6 +27,7 @@ jobs:
           node-version-file: .node-version
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec traits --help
+      - run: pnpm --filter traits exec reylo lint .
       - name: Validate changesets
         run: |
           git switch -C main

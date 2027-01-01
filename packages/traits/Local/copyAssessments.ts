@@ -8,11 +8,18 @@ import * as Stream from "effect/Stream"
 import insertSegments from "../Assessment/insertSegments.sql"
 import * as Database from "../Database/index.ts"
 import saveModel from "../Database/saveModel.sql"
-import baselineAssessment from "./baselineAssessment.sql"
-import insertAssessment from "./insertAssessment.sql"
+import baselineAssessments from "./baselineAssessments.sql"
+import insertAssessments from "./insertAssessments.sql"
 import insertComparisons from "./insertComparisons.sql"
 import pageAssessmentsWithSegments from "./pageAssessmentsWithSegments.sql"
 import pageComparisonsWithModels from "./pageComparisonsWithModels.sql"
+
+const assessmentKey = (row: {
+  readonly path: string
+  readonly model: number
+  readonly fileDigest: string
+  readonly criteriaDigest: string
+}) => `${row.model}\0${row.fileDigest}\0${row.criteriaDigest}\0${row.path}`
 
 /** Copy missing assessments and comparisons from source into the current database using local model IDs. Keep local decisions and dismissals, but also apply incoming baseline passes. Return the number of new decisions. */
 export const copyAssessments = Effect.fn("Local.copyAssessments")(function* (source: SqlClient.SqlClient) {
@@ -30,47 +37,62 @@ export const copyAssessments = Effect.fn("Local.copyAssessments")(function* (sou
   ).pipe(
     Stream.runForEach(
       Effect.fnUntraced(function* (rows) {
-        for (const group of Array.isArrayNonEmpty(rows) ? Array.groupWith(rows, (a, b) => a.id === b.id) : []) {
-          const [{ path, fileDigest, criteriaDigest, complete, baselined, provider, model }] = group
-          const { id } = yield* Cache.get(models, { provider, model })
-          const key = { path, model: id, fileDigest, criteriaDigest }
-          const saved = yield* Database.run(insertAssessment, {
-            ...key,
-            complete: Number(complete),
-            baselined: Number(baselined)
+        const groups = Array.isArrayNonEmpty(rows) ? Array.groupWith(rows, (a, b) => a.id === b.id) : []
+        const incoming = yield* Effect.forEach(
+          groups,
+          Effect.fnUntraced(function* (group) {
+            const [{ path, fileDigest, criteriaDigest, complete, baselined, provider, model }] = group
+            const { id } = yield* Cache.get(models, { provider, model })
+            return { group, row: { path, model: id, fileDigest, criteriaDigest, complete, baselined } }
+          }),
+          { concurrency: 1 }
+        )
+        if (!Array.isArrayNonEmpty(incoming)) {
+          return
+        }
+        const inserted = yield* Database.run(insertAssessments, { rows: Array.map(incoming, ({ row }) => row) })
+        const saved = new Map(Array.map(inserted, (row) => [assessmentKey(row), row.id] as const))
+        added += inserted.length
+        const baselined = Array.filter(incoming, ({ row }) => row.baselined && !saved.has(assessmentKey(row)))
+        if (Array.isArrayNonEmpty(baselined)) {
+          yield* Database.run(baselineAssessments, {
+            rows: Array.map(baselined, ({ row: { path, model, fileDigest, criteriaDigest } }) => ({
+              path,
+              model,
+              fileDigest,
+              criteriaDigest
+            }))
           })
-          if (saved === null) {
-            if (baselined) {
-              yield* Database.run(baselineAssessment, key)
-            }
-            continue
-          }
-          added++
-          const segments = Array.flatMap(
-            group,
-            ({ segment, conformingProbability, violatingProbability, notApplicableProbability, ...row }) =>
-              segment === null ||
-              conformingProbability === null ||
-              violatingProbability === null ||
-              notApplicableProbability === null
-                ? []
-                : [
-                    {
-                      assessment: saved.id,
-                      startLine: row.startLine,
-                      startColumn: row.startColumn,
-                      endLine: row.endLine,
-                      endColumn: row.endColumn,
-                      conformingProbability,
-                      violatingProbability,
-                      notApplicableProbability,
-                      dismissed: row.dismissed
-                    }
-                  ]
-          )
-          if (Array.isArrayNonEmpty(segments)) {
-            yield* Database.run(insertSegments, { segments })
-          }
+        }
+        const segments = Array.flatMap(incoming, ({ group, row }) => {
+          const assessment = saved.get(assessmentKey(row))
+          return assessment === undefined
+            ? []
+            : Array.flatMap(
+                group,
+                ({ segment, conformingProbability, violatingProbability, notApplicableProbability, ...columns }) =>
+                  segment === null ||
+                  conformingProbability === null ||
+                  violatingProbability === null ||
+                  notApplicableProbability === null
+                    ? []
+                    : [
+                        {
+                          assessment,
+                          startLine: columns.startLine,
+                          startColumn: columns.startColumn,
+                          endLine: columns.endLine,
+                          endColumn: columns.endColumn,
+                          conformingProbability,
+                          violatingProbability,
+                          notApplicableProbability,
+                          dismissed: columns.dismissed
+                        }
+                      ]
+              )
+        })
+        if (Array.isArrayNonEmpty(segments)) {
+          yield* Database.run(insertSegments, { segments })
         }
       })
     )
