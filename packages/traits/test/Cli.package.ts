@@ -1,9 +1,11 @@
 import * as NodeServices from "@effect/platform-node/NodeServices"
+import * as SqliteClient from "@effect/sql-sqlite-node/SqliteClient"
 import { assert, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
 import * as ChildProcess from "effect/process/ChildProcess"
+import * as Reactivity from "effect/reactivity/Reactivity"
 
 import * as ProcessUtil from "../util/ProcessUtil.ts"
 import * as TestCli from "./TestCli.ts"
@@ -37,6 +39,22 @@ const check = ({ root: cwd, env }: { readonly root: string; readonly env: Record
       ? ChildProcess.make("cmd.exe", ["/d", "/c", "node_modules\\.bin\\traits.cmd", "check"], { cwd, env })
       : ChildProcess.make("./node_modules/.bin/traits", ["check"], { cwd, env })
   )
+
+/** Every saved decision in the project's database, read without opening it through Traits, which would upgrade it. */
+const rows = (directory: string) =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path
+    const client = yield* SqliteClient.make({ filename: path.join(directory, "traits.sqlite"), readonly: true })
+    return yield* Effect.all(
+      {
+        models: client.unsafe("SELECT * FROM models ORDER BY id"),
+        assessments: client.unsafe("SELECT * FROM assessments ORDER BY id"),
+        segments: client.unsafe("SELECT * FROM segments ORDER BY id"),
+        comparisons: client.unsafe("SELECT * FROM comparisons ORDER BY id")
+      },
+      { concurrency: 1 }
+    )
+  }).pipe(Effect.provideServiceEffect(Reactivity.Reactivity, Reactivity.make), Effect.scoped)
 
 const local = '{"private":true,"dependencies":{"traits":"file:./traits.tgz"}}'
 
@@ -73,12 +91,19 @@ layer(NodeServices.layer)("published package", (it) => {
         assert.strictEqual(released.exit.exitCode, 1, released.exit.stderr)
         assert.include(released.exit.stderr, OfflineProvider.marker)
 
+        const saved = yield* rows(project.root)
+        assert.isNotEmpty(saved.assessments)
+        assert.isNotEmpty(saved.segments)
+
         yield* pack(project.root)
         yield* fs.writeFileString(path.join(project.root, "package.json"), local)
         yield* pnpm(project.root, ["install", "--no-frozen-lockfile"])
         const upgraded = yield* check(project)
         assert.strictEqual(upgraded.exit.exitCode, 1, upgraded.exit.stderr)
         assert.include(upgraded.stdout, "traits/example.md", upgraded.exit.stderr)
+        assert.notInclude(upgraded.exit.stderr, OfflineProvider.marker)
+        const kept = yield* rows(project.root)
+        assert.deepEqual(kept, saved)
       }),
     120_000
   )

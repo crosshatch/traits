@@ -174,8 +174,25 @@ user first only when the repair costs them something: a
 [reset](#reset-the-assessment-store), or a change that loses saved decisions,
 dismissals or settings.
 
+Before it upgrades a database that holds decisions, Traits saves a copy of it
+outside the repository, and keeps only the copy from the last upgrade. A failed
+migration's error gives the copy's path. It is in the `before-upgrade` directory of
+Traits' data directory, named after the directory that holds the database:
+`~/.local/share/traits/before-upgrade` on Linux, or under `$XDG_DATA_HOME` when that is
+set, `~/Library/Application Support/traits/before-upgrade` on macOS and
+`%APPDATA%\traits\before-upgrade` on Windows.
+
 Before any repair, stop the Traits CLI and MCP servers in all worktrees and save
-a verified SQLite `.backup` of the file outside the repository.
+a verified SQLite `.backup` of the file outside the repository, beside that
+copy and not in place of it. Make the repair on a copy of the database. Once the
+copy passes the checks below and holds as many models, assessments, segments
+and comparisons as the file it came from, with every dismissal, put it in the
+database's place.
+
+If decisions or dismissals are missing after an upgrade that reported no error,
+the copy from before it still holds them. Tell the user, and bring the missing
+rows over from the copy instead of replacing the database with it, so that
+decisions made since the upgrade are kept.
 
 The migrations are in `node_modules/traits/Database/migrations.json`, in the
 order Traits applies them. Each has a `step`, with its `name` and the
@@ -210,8 +227,8 @@ were made.
   exactly, set `user_version` to 1. Otherwise bring it to those definitions as
   for a failed migration.
 
-If a repair does not work, restore your backup and ask the user whether to
-[reset](#reset-the-assessment-store).
+If a repair does not work, restore your backup, or the copy Traits saved, and
+ask the user whether to [reset](#reset-the-assessment-store).
 
 ### Reset the assessment store
 

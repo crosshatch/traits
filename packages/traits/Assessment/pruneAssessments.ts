@@ -1,16 +1,18 @@
-import { and, eq, gt, inArray, notExists } from "drizzle-orm"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 
-import { attempt, Database, findModel } from "../Database/index.ts"
+import deleteUnusedModels from "../Database/deleteUnusedModels.sql"
+import findModel from "../Database/findModel.sql"
+import * as Database from "../Database/index.ts"
 import * as Input from "../Input/index.ts"
 import { FilePin } from "../schema/index.ts"
-import { T } from "../Tables/index.ts"
 import * as Trait from "../Trait/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
+import deleteAssessments from "./deleteAssessments.sql"
+import pageAssessments from "./pageAssessments.sql"
 
 /** Why no check can find a saved assessment. Superseded ones are of another version of a file, or of criteria no trait holds now. */
 export type UnreachableAssessmentReason = "file" | "model" | "superseded"
@@ -24,7 +26,6 @@ export const pruneAssessments = Effect.fn("Assessment.pruneAssessments")(functio
 }: {
   readonly dryRun: boolean
 }) {
-  const db = yield* Database
   const { models } = yield* CurrentTraitsConfig
   const [pins, resolved, configured] = yield* Effect.all(
     [
@@ -34,7 +35,7 @@ export const pruneAssessments = Effect.fn("Assessment.pruneAssessments")(functio
         )
       ),
       Trait.traits,
-      findModel(models.decision)
+      Database.run(findModel, models.decision)
     ],
     { concurrency: "unbounded" }
   )
@@ -42,17 +43,13 @@ export const pruneAssessments = Effect.fn("Assessment.pruneAssessments")(functio
   const criteria = new Set<string>(Array.map(resolved, (trait) => trait.pin.digest))
   const counts: PrunedAssessmentCounts = { file: 0, model: 0, superseded: 0, kept: 0 }
   yield* Stream.paginate(0, (after) =>
-    db
-      .select()
-      .from(T.assessments)
-      .where(gt(T.assessments.id, after))
-      .orderBy(T.assessments.id)
-      .limit(500)
-      .pipe(Effect.map((rows) => [[rows], Option.map(Array.last(rows), (row) => row.id)] as const))
+    Database.run(pageAssessments, { after }).pipe(
+      Effect.map((rows) => [[rows], Option.map(Array.last(rows), (row) => row.id)] as const)
+    )
   ).pipe(
     Stream.runForEach(
       Effect.fnUntraced(function* (rows) {
-        const unreachable: Array<number> = []
+        const unreachable: Array<{ readonly id: number }> = []
         for (const row of rows) {
           const outcome = Match.value({
             fileDigest: files.get(row.path),
@@ -68,26 +65,17 @@ export const pruneAssessments = Effect.fn("Assessment.pruneAssessments")(functio
           )
           counts[outcome]++
           if (outcome !== "kept") {
-            unreachable.push(row.id)
+            unreachable.push({ id: row.id })
           }
         }
         if (!dryRun && Array.isArrayNonEmpty(unreachable)) {
-          yield* db.delete(T.assessments).where(inArray(T.assessments.id, unreachable))
+          yield* Database.run(deleteAssessments, { ids: unreachable })
         }
       })
     )
   )
   if (!dryRun) {
-    yield* db
-      .delete(T.models)
-      .where(
-        and(
-          notExists(
-            db.select({ id: T.assessments.id }).from(T.assessments).where(eq(T.assessments.model, T.models.id))
-          ),
-          notExists(db.select({ id: T.comparisons.id }).from(T.comparisons).where(eq(T.comparisons.model, T.models.id)))
-        )
-      )
+    yield* Database.run(deleteUnusedModels)
   }
   return counts
-}, attempt)
+})

@@ -51,10 +51,14 @@ export const make = Effect.fnUntraced(function* (files: Record<string, string>) 
       readonly code?: number
     } = {}
   ) {
-    const { exit } = yield* ChildProcess.make(process.execPath, [entry, ...args], {
-      cwd,
-      env: { ...env, ...variables }
-    }).pipe(ProcessUtil.run)
+    const { exit } = yield* ChildProcess.make(
+      process.execPath,
+      ["--import", import.meta.resolve("reylo/register"), entry, ...args],
+      {
+        cwd,
+        env: { ...env, ...variables }
+      }
+    ).pipe(ProcessUtil.run)
     assert.strictEqual(exit.exitCode, code, exit.stderr)
     return exit.stderr
   })

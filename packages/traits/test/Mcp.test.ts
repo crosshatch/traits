@@ -21,12 +21,13 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as Queue from "effect/Queue"
 import * as Record from "effect/Record"
 import * as S from "effect/Schema"
+import * as SqlClient from "effect/sql/SqlClient"
 import * as String from "effect/String"
 
 import * as Acquisition from "../Acquisition/index.ts"
 import { IncompleteAssessmentReason } from "../Assessment/index.ts"
 import { CheckResult } from "../Check/index.ts"
-import { Database, DatabaseProvider } from "../Database/index.ts"
+import { DatabaseProvider } from "../Database/index.ts"
 import { EvolveInput, PlacedChange, TraitChanges } from "../Evolution/index.ts"
 import { GitRoot } from "../Git/index.ts"
 import { LocalDatabase } from "../Local/index.ts"
@@ -1612,7 +1613,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (i
     const markdown = yield* fs.readFileString(path.join(root, "traits/example.md"))
     const trait = yield* Trait.resolve({ path: "traits/example.md", content: markdown })
     const digest = yield* pipe("export {}", Digest.fromJson(S.String))
-    const database = Effect.provide(pipe(services, Context.pick(Database)))
+    const database = Effect.provide(pipe(services, Context.pick(SqlClient.SqlClient)))
     const saved = TestDatabase.assessments.pipe(Effect.map(Array.flatMap((row) => row.assessment.segments)), database)
     const runCheck = client.callTool({ name: "check", arguments: {} })
     const cache = ({

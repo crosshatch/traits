@@ -2,11 +2,10 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { assert, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as SqlClient from "effect/sql/SqlClient"
 import * as String from "effect/String"
 
-import { Database } from "../Database/index.ts"
 import { copyAssessments } from "../Local/index.ts"
-import { T } from "../Tables/index.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 import * as TestScores from "./TestScores.ts"
 
@@ -33,23 +32,23 @@ layer(NodeServices.layer)("copyAssessments", (it) => {
       const fs = yield* FileSystem.FileSystem
       const source = yield* fs.makeTempDirectoryScoped()
       yield* Effect.gen(function* () {
-        const db = yield* Database
-        yield* db.insert(T.models).values({ id: 1, provider: "openai", model: "gpt" })
+        const db = yield* SqlClient.SqlClient
+        yield* db`INSERT INTO models ${db.insert({ id: 1, provider: "openai", model: "gpt" })}`
         const first = String.repeat("0", 64)
         const second = String.repeat("1", 64)
-        yield* db.insert(T.assessments).values({
+        yield* db`INSERT INTO assessments ${db.insert({
           model: 1,
           path: "a.ts",
           fileDigest: first,
           criteriaDigest: second,
-          complete: false,
-          baselined: true
-        })
-        yield* db.insert(T.comparisons).values({ model: 1, first, second, relation: "distinct", probability: 1 })
+          complete: 0,
+          baselined: 1
+        })}`
+        yield* db`INSERT INTO comparisons ${db.insert({ model: 1, first, second, relation: "distinct", probability: 1 })}`
       }).pipe(Effect.provide(TestDatabase.layerFromDirectory(source)))
       yield* Effect.gen(function* () {
-        const db = yield* Database
-        yield* db.$client.unsafe(
+        const db = yield* SqlClient.SqlClient
+        yield* db.unsafe(
           "CREATE TEMP TRIGGER reject_repeat BEFORE UPDATE ON models BEGIN SELECT RAISE(ABORT, 'repeated model upsert'); END"
         )
         const added = yield* copyAssessments(source)
@@ -69,30 +68,30 @@ layer(NodeServices.layer)("copyAssessments", (it) => {
         probability: 0.9
       } as const
       yield* Effect.gen(function* () {
-        const db = yield* Database
-        yield* db.insert(T.models).values({ id: 1, provider: "openai", model: "gpt" })
-        yield* db.insert(T.comparisons).values([
+        const db = yield* SqlClient.SqlClient
+        yield* db`INSERT INTO models ${db.insert({ id: 1, provider: "openai", model: "gpt" })}`
+        yield* db`INSERT INTO comparisons ${db.insert([
           { ...comparison, model: 1, dismissed: "From CI" },
           { ...comparison, model: 1, second: String.repeat("2", 64), dismissed: null }
-        ])
+        ])}`
       }).pipe(Effect.provide(TestDatabase.layerFromDirectory(theirs)))
       yield* Effect.gen(function* () {
-        const db = yield* Database
-        yield* db.insert(T.models).values([
+        const db = yield* SqlClient.SqlClient
+        yield* db`INSERT INTO models ${db.insert([
           { id: 1, provider: "openai", model: "other" },
           { id: 2, provider: "openai", model: "gpt" }
-        ])
-        yield* db
-          .insert(T.comparisons)
-          .values({ ...comparison, model: 2, second: String.repeat("2", 64), dismissed: "Local" })
+        ])}`
+        yield* db`INSERT INTO comparisons ${db.insert({
+          ...comparison,
+          model: 2,
+          second: String.repeat("2", 64),
+          dismissed: "Local"
+        })}`
         const copies = yield* copyAssessments(theirs)
         assert.strictEqual(copies, 1)
         const repeated = yield* copyAssessments(theirs)
         assert.strictEqual(repeated, 0)
-        const rows = yield* db
-          .select({ model: T.comparisons.model, dismissed: T.comparisons.dismissed })
-          .from(T.comparisons)
-          .orderBy(T.comparisons.second)
+        const rows = yield* db`SELECT model, dismissed FROM comparisons ORDER BY second`
         assert.deepEqual(rows, [
           { model: 2, dismissed: "From CI" },
           { model: 2, dismissed: "Local" }

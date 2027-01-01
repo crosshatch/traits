@@ -31,6 +31,8 @@ jobs:
           git switch -C main
           pnpm changeset status
       - run: pnpm exec vp check
+        env:
+          TSRS_LINT_RUN_EXTERNAL_CODE: 1
       - if: ${{ !cancelled() }}
         run: pnpm build
       - run: pnpm --filter traits benchmark

@@ -3,8 +3,9 @@ import * as Toolkit from "effect/ai/Toolkit"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as SqlClient from "effect/sql/SqlClient"
 
-import { Database, DatabaseError } from "../Database/index.ts"
+import { DatabaseError } from "../Database/index.ts"
 import * as Settings from "../Settings.ts"
 
 export const Disable = Tool.make("disable", {
@@ -12,7 +13,7 @@ export const Disable = Tool.make("disable", {
     "Turn Traits off for this repository and its worktrees. Its tools are then hidden, this one included, leaving only enable. Call it only when the user asks to turn Traits or trait checking off.",
   success: S.Struct({ next: S.NonEmptyArray(S.String) }),
   failure: DatabaseError,
-  dependencies: [Database]
+  dependencies: [SqlClient.SqlClient]
 })
   .annotate(Tool.Title, "Disable Traits")
   .annotate(Tool.Readonly, false)

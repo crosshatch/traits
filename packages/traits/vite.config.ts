@@ -7,6 +7,7 @@ import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as Record from "effect/Record"
 import * as S from "effect/Schema"
+import reylo from "reylo/rolldown"
 import { defineConfig } from "vite-plus"
 import type { Rolldown } from "vite-plus/pack"
 
@@ -58,7 +59,7 @@ export default defineConfig({
     dts: false,
     sourcemap: false,
     outputOptions: { comments: { jsdoc: false } },
-    plugins: [licenses()],
+    plugins: [reylo(), licenses()],
     deps: {
       onlyBundle: false,
       // Packages with native code stay in `dependencies`. The rest are `devDependencies`, which are bundled.

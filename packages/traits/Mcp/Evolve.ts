@@ -7,8 +7,9 @@ import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as S from "effect/Schema"
+import * as SqlClient from "effect/sql/SqlClient"
 
-import { Database, DatabaseError } from "../Database/index.ts"
+import { DatabaseError } from "../Database/index.ts"
 import * as Evolution from "../Evolution/index.ts"
 import { GitFiles, GitRoot, GitSubmodule } from "../Git/index.ts"
 import * as ProjectLock from "../ProjectLock/index.ts"
@@ -21,7 +22,7 @@ import * as Frontmatter from "../util/Frontmatter.ts"
 import { ProcessError } from "../util/ProcessUtil.ts"
 
 export const dependencies = [
-  Database,
+  SqlClient.SqlClient,
   ProjectLock.ProjectLock,
   GitRoot,
   Digest.Digest,

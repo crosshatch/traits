@@ -9,8 +9,9 @@ import * as HttpClient from "effect/http/HttpClient"
 import * as Path from "effect/Path"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as S from "effect/Schema"
+import * as SqlClient from "effect/sql/SqlClient"
 
-import { Database, DatabaseError, DatabaseProvider } from "../Database/index.ts"
+import { DatabaseError, DatabaseProvider } from "../Database/index.ts"
 import { DecisionSpendError } from "../Decision/index.ts"
 import * as Evolution from "../Evolution/index.ts"
 import { GitRoot } from "../Git/index.ts"
@@ -24,7 +25,7 @@ import { ProcessError } from "../util/ProcessUtil.ts"
 import { reflectRule } from "./instructions.ts"
 
 export const dependencies = [
-  Database,
+  SqlClient.SqlClient,
   DatabaseProvider,
   GitRoot,
   FileSystem.FileSystem,

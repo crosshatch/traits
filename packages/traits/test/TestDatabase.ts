@@ -4,17 +4,23 @@ import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
+import * as SqlClient from "effect/sql/SqlClient"
 
-import { SegmentAssessment } from "../Assessment/index.ts"
+import { SegmentAssessment, SegmentRow } from "../Assessment/index.ts"
+import insertSegments from "../Assessment/insertSegments.sql"
 import { Claim, ComparisonStore } from "../Comparison/index.ts"
-import { Database, type Migration, saveModel } from "../Database/index.ts"
+import * as Database from "../Database/index.ts"
+import saveModel from "../Database/saveModel.sql"
 import { LocalDatabase } from "../Local/index.ts"
+import insertAssessment from "../Local/insertAssessment.sql"
 import * as ProjectLock from "../ProjectLock/index.ts"
 import { ModelReferenceFromString } from "../Provider/index.ts"
-import { SegmentRow, T } from "../Tables/index.ts"
 import * as Trait from "../Trait/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import * as DigestPair from "../util/DigestPair.ts"
+import countRows from "./countRows.sql"
+import listAssessments from "./listAssessments.sql"
+import listSegments from "./listSegments.sql"
 
 /** Let file checks run without asking the model to compare traits. */
 export const seedDistinctComparisons = Effect.gen(function* () {
@@ -32,8 +38,16 @@ export const seedDistinctComparisons = Effect.gen(function* () {
   )
 })
 
-export const layerFromDirectory = (directory: string, migrations?: ReadonlyArray<Migration>) =>
-  LocalDatabase.layerFromDirectory(directory, migrations)
+/** The copies of stores from before their upgrades go to a directory of the layer's own, not the user's. */
+export const layerFromDirectory = (directory: string, migrations?: ReadonlyArray<Database.Migration>) =>
+  LocalDatabase.layerFromDirectory(directory, migrations).pipe(
+    Layer.provideMerge(
+      Layer.effect(
+        Database.BackupDirectory,
+        FileSystem.FileSystem.use((fs) => Effect.map(fs.makeTempDirectoryScoped(), Effect.succeed))
+      )
+    )
+  )
 
 export const layerLockFromDirectory = (directory: string) =>
   ProjectLock.layer.pipe(Layer.provideMerge(layerFromDirectory(directory)))
@@ -45,7 +59,10 @@ export const layerFromTemporaryDirectory = FileSystem.FileSystem.use((fs) => fs.
 )
 
 /** A saved assessment with its segments, written the way the assessment schema encodes them. */
-export type SavedAssessment = Omit<T.assessments["$inferInsert"], "id" | "complete" | "baselined" | "model"> & {
+export interface SavedAssessment {
+  readonly path: string
+  readonly fileDigest: string
+  readonly criteriaDigest: string
   /** Written as provider/model. */
   readonly model: string
   /** Present, and false, only when some segments of the file are still to be saved. */
@@ -56,54 +73,58 @@ export type SavedAssessment = Omit<T.assessments["$inferInsert"], "id" | "comple
   readonly assessment: { readonly segments: ReadonlyArray<typeof SegmentAssessment.Encoded> }
 }
 
-export const assessments = Database.use((db) =>
-  db.query.assessments
-    .findMany({
-      columns: { id: false, model: false },
-      orderBy: { path: "asc", id: "asc" },
-      with: { by: true, segments: { orderBy: { startLine: "asc", startColumn: "asc" } } }
-    })
-    .pipe(
-      Effect.flatMap(
-        Effect.forEach(
-          Effect.fnUntraced(function* ({ segments, complete, baselined, by, ...row }) {
-            const model: string = yield* pipe(by, S.encodeEffect(ModelReferenceFromString))
-            return yield* pipe(
+/** How many rows each table holds. */
+export const counts = Database.run(countRows)
+
+/** How many rows a table holds. */
+export const count = (table: keyof Effect.Success<typeof counts>) => Effect.map(counts, (rows) => rows[table])
+
+export const assessments = Database.run(listAssessments).pipe(
+  Effect.flatMap(
+    Effect.forEach(
+      Effect.fnUntraced(function* ({ id, complete, baselined, provider, model, ...row }) {
+        const segments = yield* Database.run(listSegments, { assessment: id })
+        const reference: string = yield* pipe({ provider, model }, S.encodeUnknownEffect(ModelReferenceFromString))
+        return {
+          ...row,
+          model: reference,
+          ...(!complete && { complete }),
+          ...(baselined && { baselined }),
+          assessment: {
+            segments: yield* pipe(
               Array.map(segments, SegmentRow.toAssessment),
-              S.encodeUnknownEffect(S.Array(SegmentAssessment)),
-              Effect.map(
-                (encoded) =>
-                  ({
-                    ...row,
-                    model,
-                    ...(!complete && { complete }),
-                    ...(baselined && { baselined }),
-                    assessment: { segments: encoded }
-                  }) satisfies SavedAssessment
-              )
+              S.encodeUnknownEffect(S.Array(SegmentAssessment))
             )
-          }),
-          { concurrency: 1 }
-        )
-      )
+          }
+        } satisfies SavedAssessment
+      }),
+      { concurrency: 1 }
     )
+  )
 )
 
 /** Replaces every saved assessment. */
 export const seed = Effect.fn("TestDatabase.seed")(function* (rows: ReadonlyArray<SavedAssessment>) {
-  const db = yield* Database
-  yield* db.delete(T.models)
-  for (const { assessment, model, ...row } of rows) {
+  const db = yield* SqlClient.SqlClient
+  yield* db`DELETE FROM models`
+  for (const { assessment, model, complete, baselined, ...row } of rows) {
     const segments = yield* pipe(assessment.segments, S.decodeEffect(S.Array(SegmentAssessment)))
-    const { id } = yield* pipe(model, S.decodeUnknownEffect(ModelReferenceFromString), Effect.flatMap(saveModel))
-    const [saved] = yield* db
-      .insert(T.assessments)
-      .values({ complete: true, ...row, model: id })
-      .returning()
-    if (saved === undefined || Array.isReadonlyArrayEmpty(segments)) {
+    const { id } = yield* pipe(
+      model,
+      S.decodeUnknownEffect(ModelReferenceFromString),
+      Effect.flatMap((reference) => Database.run(saveModel, reference))
+    )
+    const saved = yield* Database.run(insertAssessment, {
+      ...row,
+      model: id,
+      complete: Number(complete ?? true),
+      baselined: Number(baselined ?? false)
+    })
+    if (saved === null || !Array.isReadonlyArrayNonEmpty(segments)) {
       continue
     }
-    const rows = Array.map(segments, SegmentRow.fromAssessment)
-    yield* db.insert(T.segments).values(Array.map(rows, (row) => ({ assessment: saved.id, ...row })))
+    yield* Database.run(insertSegments, {
+      segments: Array.map(segments, (segment) => ({ assessment: saved.id, ...SegmentRow.fromAssessment(segment) }))
+    })
   }
 })

@@ -10,6 +10,7 @@ import * as Path from "effect/Path"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Record from "effect/Record"
 import * as S from "effect/Schema"
+import * as SqlClient from "effect/sql/SqlClient"
 
 import * as Acquisition from "../Acquisition/index.ts"
 import {
@@ -19,7 +20,7 @@ import {
   oversizedNotice,
   UnmatchedTraitSelectionError
 } from "../Check/index.ts"
-import { Database, DatabaseError, DatabaseProvider } from "../Database/index.ts"
+import { DatabaseError, DatabaseProvider } from "../Database/index.ts"
 import { GitRoot } from "../Git/index.ts"
 import { InputResolutionError } from "../Input/index.ts"
 import * as Preflight from "../Preflight/index.ts"
@@ -78,7 +79,7 @@ export const oversizedInstruction =
 
 /** The services the tool needs from the server, besides the client that calls it. */
 export const dependencies = [
-  Database,
+  SqlClient.SqlClient,
   DatabaseProvider,
   GitRoot,
   FileSystem.FileSystem,

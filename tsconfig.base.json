@@ -42,5 +42,6 @@
     "useDefineForClassFields": true,
     "verbatimModuleSyntax": true
   },
+  "contentMappers": [{ "package": "reylo" }],
   "exclude": ["node_modules"]
 }

@@ -1,19 +1,10 @@
-import type * as SqliteClient from "@effect/sql-sqlite-node/SqliteClient"
-import type * as SqliteDrizzle from "drizzle-orm/effect-sqlite-node"
-import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as SqlClient from "effect/sql/SqlClient"
+import type { Cardinality, Dialect, ParamsArg, Query } from "reylo"
+import { effect } from "reylo/effect"
 
-import type { relations } from "../Tables/index.ts"
 import { DatabaseError, DatabaseErrorReason } from "./DatabaseError.ts"
-
-export class Database extends Context.Service<
-  Database,
-  SqliteDrizzle.EffectSQLiteNodeDatabase<typeof relations> & {
-    /** The SQLite client behind the Drizzle API, for transactions and raw statements. */
-    readonly $client: SqliteClient.SqliteClient
-  }
->()("traits/Database/Database") {}
 
 export const filename = "traits.sqlite"
 
@@ -25,6 +16,12 @@ export const attempt = <A, E, R>(operation: Effect.Effect<A, E, R>) =>
     DatabaseError.make({ reason: DatabaseErrorReason.cases.Query.make({ cause }) })
   )
 
+/** Runs an imported query on the database, inside the open transaction when there is one. */
+export const run = <Params, Row, C extends Cardinality, D extends Dialect>(
+  query: Query<Params, Row, C, D>,
+  ...params: ParamsArg<Params>
+) => effect(query, ...params).pipe(attempt)
+
 /** SQLite takes the write lock immediately. Keep model requests outside the transaction. */
 export const transaction = <A, E, R>(operation: Effect.Effect<A, E, R>) =>
-  Database.use((db) => operation.pipe(db.$client.withTransaction, attempt))
+  SqlClient.SqlClient.use((db) => operation.pipe(db.withTransaction, attempt))

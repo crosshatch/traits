@@ -35,7 +35,6 @@ import {
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import { Segment } from "../Segmentation/Segment.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
-import { SegmentRow } from "../Tables/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as TraitsLock from "../TraitsLock/index.ts"
@@ -1284,7 +1283,7 @@ describe("segment results", () => {
         const { scores } = result.success
         assert.strictEqual(scores.applicability, applicability)
         assert.strictEqual<number | undefined>(scores.conformance, conformance)
-        const cached = SegmentRow.toAssessment({ id: 1, assessment: 1, ...SegmentRow.fromAssessment(result.success) })
+        const cached = Assessment.SegmentRow.toAssessment(Assessment.SegmentRow.fromAssessment(result.success))
         assert.deepEqual(cached, result.success)
       }
     })
