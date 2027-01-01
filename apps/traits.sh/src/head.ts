@@ -6,7 +6,7 @@ import * as HtmlHead from "effect/ui/html/HtmlHead"
 export const origin = "https://traits.sh"
 
 /** The tagline in the two lines it breaks into on a narrow screen, without its full stop. */
-export const taglineLines = ["Resolve the pattern,", "not the instance"] as const
+export const taglineLines = ["Define the pattern,", "not the instance"] as const
 
 export const tagline = Array.join(taglineLines, " ")
 
