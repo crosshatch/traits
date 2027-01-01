@@ -28,6 +28,7 @@ import { TraitsEnv } from "../TraitsEnv.ts"
 import * as UpdateNotice from "../UpdateNotice.ts"
 import * as Registry from "./Registry.ts"
 import * as TempRepo from "./TempRepo.ts"
+import * as TestUserDirectories from "./TestUserDirectories.ts"
 
 const terminal = (input: Queue.Queue<Terminal.UserInput, Cause.Done>, record: (text: string) => void) =>
   Terminal.make({
@@ -94,7 +95,8 @@ const start = Effect.fnUntraced(function* ({
       }),
       DefaultSegmenter.layer,
       Digest.layerWebCrypto,
-      SecureRandom.layerWebCrypto
+      SecureRandom.layerWebCrypto,
+      TestUserDirectories.layer
     ]),
     // Work in an empty repository, so that the checkout running the tests is left alone.
     Effect.provideService(Path.Path, { ...path, resolve: (...parts) => path.resolve(root, ...parts) }),

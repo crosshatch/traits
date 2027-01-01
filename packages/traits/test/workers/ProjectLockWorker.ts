@@ -13,6 +13,7 @@ import type { DatabaseError } from "../../Database/index.ts"
 import { GitRoot } from "../../Git/index.ts"
 import { LocalDatabase } from "../../Local/index.ts"
 import * as ProjectLock from "../../ProjectLock/index.ts"
+import * as TestUserDirectories from "../TestUserDirectories.ts"
 
 const directory = process.cwd()
 const hold = ProjectLock.withLock("work")
@@ -44,7 +45,7 @@ pipe(
   Effect.provide(
     ProjectLock.layer.pipe(
       Layer.provideMerge(LocalDatabase.layerFromGitRoot),
-      Layer.provide(Layer.succeed(GitRoot, { root: directory, main: undefined })),
+      Layer.provide([Layer.succeed(GitRoot, { root: directory, main: undefined }), TestUserDirectories.layer]),
       Layer.provideMerge(NodeServices.layer)
     )
   ),

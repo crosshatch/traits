@@ -21,6 +21,7 @@ import * as DigestPair from "../util/DigestPair.ts"
 import countRows from "./countRows.sql"
 import listAssessments from "./listAssessments.sql"
 import listSegments from "./listSegments.sql"
+import * as TestUserDirectories from "./TestUserDirectories.ts"
 
 /** Let file checks run without asking the model to compare traits. */
 export const seedDistinctComparisons = Effect.gen(function* () {
@@ -38,16 +39,8 @@ export const seedDistinctComparisons = Effect.gen(function* () {
   )
 })
 
-/** The copies of stores from before their upgrades go to a directory of the layer's own, not the user's. */
 export const layerFromDirectory = (directory: string, migrations?: ReadonlyArray<Database.Migration>) =>
-  LocalDatabase.layerFromDirectory(directory, migrations).pipe(
-    Layer.provideMerge(
-      Layer.effect(
-        Database.BackupDirectory,
-        FileSystem.FileSystem.use((fs) => Effect.map(fs.makeTempDirectoryScoped(), Effect.succeed))
-      )
-    )
-  )
+  LocalDatabase.layerFromDirectory(directory, migrations).pipe(Layer.provide(TestUserDirectories.layer))
 
 export const layerLockFromDirectory = (directory: string) =>
   ProjectLock.layer.pipe(Layer.provideMerge(layerFromDirectory(directory)))

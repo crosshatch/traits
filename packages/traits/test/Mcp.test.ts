@@ -49,6 +49,7 @@ import * as TempRemote from "./TempRemote.ts"
 import * as TempRepo from "./TempRepo.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 import * as TestScores from "./TestScores.ts"
+import * as TestUserDirectories from "./TestUserDirectories.ts"
 
 const commit = Effect.fnUntraced(function* (root: string) {
   yield* ChildProcess.make("git", ["-C", root, "add", "--", "."]).pipe(ProcessUtil.run, ProcessUtil.checked)
@@ -131,7 +132,7 @@ const proposals = <Changes extends ReadonlyArray<EvolveInput>>(
     { concurrency: 1 }
   )
 
-layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Mcp", (it) => {
+layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDirectories.layer))("Mcp", (it) => {
   it("limits each tool to its declared failure types", () => {
     for (const tool of Record.values(Mcp.toolkit.tools)) {
       assert.isFalse(pipe(new Error("unexpected"), S.is(tool.failureSchema)), tool.name)

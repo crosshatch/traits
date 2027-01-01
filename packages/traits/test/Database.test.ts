@@ -8,6 +8,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Path from "effect/Path"
+import * as UserDirectories from "effect/persistence/UserDirectories"
 import * as PlatformError from "effect/PlatformError"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as Reactivity from "effect/reactivity/Reactivity"
@@ -23,8 +24,9 @@ import insertAssessment from "../Local/insertAssessment.sql"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 import * as TestScores from "./TestScores.ts"
+import * as TestUserDirectories from "./TestUserDirectories.ts"
 
-layer(NodeServices.layer)("Database", (it) => {
+layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database", (it) => {
   it.effect("refuses a traits.sqlite that is a symbolic link, leaving its target alone", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
@@ -232,12 +234,13 @@ layer(NodeServices.layer)("Database", (it) => {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const directory = yield* fs.makeTempDirectoryScoped()
-      const data = yield* fs.makeTempDirectoryScoped()
-      const backups = path.join(data, "backups")
+      const home = yield* fs.makeTempDirectoryScoped()
+      const directories = yield* TestUserDirectories.make(home)
+      const backups = path.join(home, "data", "traits", "before-upgrade")
       const open = (migrations: ReadonlyArray<Database.Migration>) =>
         TestDatabase.assessments.pipe(
           Effect.provide(LocalDatabase.layerFromDirectory(directory, migrations)),
-          Effect.provideService(Database.BackupDirectory, Effect.succeed(backups))
+          Effect.provideService(UserDirectories.UserDirectories, directories)
         )
       const row = {
         path: "a.ts",

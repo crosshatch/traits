@@ -2,12 +2,14 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { assert, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as String from "effect/String"
 
 import { copyAssessments } from "../Local/index.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 import * as TestScores from "./TestScores.ts"
+import * as TestUserDirectories from "./TestUserDirectories.ts"
 
 const saved = ({
   path,
@@ -26,7 +28,7 @@ const saved = ({
     assessment: { segments: [{ scores: TestScores.make(1, probability) }] }
   }) satisfies TestDatabase.SavedAssessment
 
-layer(NodeServices.layer)("copyAssessments", (it) => {
+layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("copyAssessments", (it) => {
   it.effect("saves a shared model once across assessments and comparisons", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem

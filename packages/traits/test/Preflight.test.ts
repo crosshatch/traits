@@ -16,10 +16,12 @@ import { LocalDatabase } from "../Local/index.ts"
 import * as Preflight from "../Preflight/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
 import * as TempRepo from "./TempRepo.ts"
+import * as TestUserDirectories from "./TestUserDirectories.ts"
 
 layer(
   Layer.mergeAll(
     NodeServices.layer,
+    TestUserDirectories.layer,
     NodeHttpClient.layerUndici,
     Digest.layerWebCrypto,
     SecureRandom.layerWebCrypto,

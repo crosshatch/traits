@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as HttpClient from "effect/http/HttpClient"
 import * as Path from "effect/Path"
+import * as UserDirectories from "effect/persistence/UserDirectories"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
@@ -27,6 +28,7 @@ import { reflectRule } from "./instructions.ts"
 export const dependencies = [
   SqlClient.SqlClient,
   DatabaseProvider,
+  UserDirectories.UserDirectories,
   GitRoot,
   FileSystem.FileSystem,
   Path.Path,

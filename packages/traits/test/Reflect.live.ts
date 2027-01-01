@@ -8,6 +8,7 @@ import * as Digest from "effect/crypto/Digest"
 import * as Effect from "effect/Effect"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Layer from "effect/Layer"
+import * as UserDirectories from "effect/persistence/UserDirectories"
 
 import { DatabaseProvider } from "../Database/index.ts"
 import { screen } from "../Evolution/index.ts"
@@ -80,7 +81,9 @@ Effect.gen(function* () {
         )
       ),
       Layer.provide(EnvFile.layer().pipe(Layer.provideMerge(Git.layer))),
-      Layer.provideMerge(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer, Digest.layerWebCrypto))
+      Layer.provideMerge(
+        Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer, Digest.layerWebCrypto, UserDirectories.layer)
+      )
     )
   ),
   NodeRuntime.runMain

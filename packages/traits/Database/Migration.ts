@@ -1,11 +1,9 @@
 import * as SqliteClient from "@effect/sql-sqlite-node/SqliteClient"
 import * as Array from "effect/Array"
-import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
 import * as UserDirectories from "effect/persistence/UserDirectories"
-import type * as PlatformError from "effect/PlatformError"
 import * as Reactivity from "effect/reactivity/Reactivity"
 import * as S from "effect/Schema"
 import * as SqlSchema from "effect/sql/SqlSchema"
@@ -91,17 +89,12 @@ const verify = Effect.fn("Database.verify")(function* (version: number, migratio
   }
 })
 
-/** The directory that holds the copies of stores from before their upgrades: the user's own, outside any repository. */
-export class BackupDirectory extends Context.Reference<Effect.Effect<string, PlatformError.PlatformError>>(
-  "traits/Database/BackupDirectory",
-  { defaultValue: () => Effect.map(UserDirectories.make().data("traits"), (data) => `${data}/before-upgrade`) }
-) {}
-
-/** Where the copy of a store from before its last upgrade is kept, one for each store. */
+/** Where the copy of a store from before its last upgrade is kept: in the user's data directory, outside any repository, one for each store. */
 export const backupPath = Effect.fnUntraced(function* (file: string) {
   const path = yield* Path.Path
-  const directory = yield* yield* BackupDirectory
-  return path.join(directory, `${slug(path.dirname(file))}.sqlite`)
+  const directories = yield* UserDirectories.UserDirectories
+  const data = yield* directories.data("traits")
+  return path.join(data, "before-upgrade", `${slug(path.dirname(file))}.sqlite`)
 })
 
 /** Bring the store to the last of the migrations in one transaction, which holds the write lock so that processes opening it together migrate it once. The version commits with the changes, including migrations that only change data.

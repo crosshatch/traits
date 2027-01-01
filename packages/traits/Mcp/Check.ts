@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as HttpClient from "effect/http/HttpClient"
 import * as Path from "effect/Path"
+import * as UserDirectories from "effect/persistence/UserDirectories"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Record from "effect/Record"
 import * as S from "effect/Schema"
@@ -81,6 +82,7 @@ export const oversizedInstruction =
 export const dependencies = [
   SqlClient.SqlClient,
   DatabaseProvider,
+  UserDirectories.UserDirectories,
   GitRoot,
   FileSystem.FileSystem,
   Path.Path,
