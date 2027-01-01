@@ -6,7 +6,7 @@ import { defineConfig } from "vite-plus"
 
 import custom from "./oxlints/oxlints.ts"
 
-const ignorePatterns = ["**/.worktrees/**", "repos/**"]
+const ignorePatterns = ["**/.worktrees/**", "repos/**", ".agents/**"]
 
 export default defineConfig({
   fmt: {
