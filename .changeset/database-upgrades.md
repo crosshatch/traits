@@ -10,4 +10,7 @@ databases:
   the last upgrade. A failed upgrade still leaves the database as it was, and
   its error now says where the copy is.
 - `SETUP.md` tells an agent how to repair a database from that copy.
-- Unused decision models are found through an index.
+- Unused decision models are found through an index. Adding it upgrades the
+  database, which earlier releases can then no longer open.
+- An upgrade stops with an error, leaving the database as it was, when other
+  Traits processes keep writing to it while the copy is taken.

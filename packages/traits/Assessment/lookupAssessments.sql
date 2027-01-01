@@ -19,4 +19,4 @@ where a.path = :path
   and m.provider = :provider
   and m.model = :model
   and a.criteriaDigest in (select digest from :digests::rows(digest text not null))
-order by a.id, s.startLine, s.startColumn
+order by a.criteriaDigest, s.startLine, s.startColumn

@@ -20,6 +20,8 @@ export const DatabaseErrorReason = S.TaggedUnion({
     expected: S.Array(S.String),
     actual: S.Array(S.String)
   },
+  /** Other processes kept writing to the store while it was copied before an upgrade. */
+  Busy: { path: S.String },
   LiveSnapshot: {},
   NotRegularFile: { path: S.String },
   FileSystem: { cause: S.Union([S.instanceOf(PlatformError.PlatformError), S.instanceOf(PlatformError.BadArgument)]) },
@@ -61,6 +63,8 @@ export class DatabaseError extends S.TaggedError<DatabaseError, { readonly brand
             ],
             "\n\n"
           ),
+        Busy: ({ path }) =>
+          `${path} kept changing while Traits copied it before an upgrade. The database was left as it was. Stop the other Traits commands and MCP servers that use it, then try again.`,
         LiveSnapshot: () => "Choose a snapshot directory different from the live database directory.",
         NotRegularFile: () => "Expected a regular traits.sqlite file."
       }),

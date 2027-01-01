@@ -16,7 +16,9 @@ import * as SqlClient from "effect/sql/SqlClient"
 import * as String from "effect/String"
 
 import deleteSegments from "../Assessment/deleteSegments.sql"
+import lookupAssessments from "../Assessment/lookupAssessments.sql"
 import pageAssessments from "../Assessment/pageAssessments.sql"
+import dismissComparisons from "../Comparison/dismissComparisons.sql"
 import lookupComparisons from "../Comparison/lookupComparisons.sql"
 import * as Database from "../Database/index.ts"
 import saveModel from "../Database/saveModel.sql"
@@ -231,7 +233,7 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
     })
   )
 
-  it.effect("uses the full comparison and segment indexes for batch queries", () =>
+  it.effect("uses the full assessment, comparison and segment indexes for batch queries", () =>
     Effect.gen(function* () {
       const db = yield* SqlClient.SqlClient
       const plan = (sql: string) =>
@@ -245,7 +247,11 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
         )
       const comparisons = yield* plan(lookupComparisons.sql)
       const segments = yield* plan(deleteSegments.sql)
+      const assessments = yield* plan(lookupAssessments.sql)
+      const dismissals = yield* plan(dismissComparisons.sql)
       assert.include(comparisons, "model=? AND first=? AND second=?")
+      assert.include(dismissals, "model=? AND first=? AND second=?")
+      assert.include(assessments, "path=? AND model=? AND fileDigest=? AND criteriaDigest=?")
       assert.include(
         segments,
         "segments_by_location (assessment=? AND startLine=? AND startColumn=? AND endLine=? AND endColumn=?)"
@@ -302,6 +308,41 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
       const saved = yield* SqliteClient.make({ filename: yield* Database.backupPath(file), readonly: true })
       const rows = yield* saved.unsafe("SELECT disabled FROM settings")
       assert.deepEqual(rows, [{ disabled: 1 }])
+    }).pipe(Effect.provideServiceEffect(Reactivity.Reactivity, Reactivity.make))
+  )
+
+  it.effect("gives up on an upgrade when every backup is outrun by another connection's writes", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const directory = yield* fs.makeTempDirectoryScoped()
+      const file = path.join(directory, Database.filename)
+      const db = yield* SqliteClient.make({ filename: file, disableWAL: true })
+      const writer = yield* SqliteClient.make({ filename: file, disableWAL: true })
+      yield* Database.migrate({ backup: true }).pipe(
+        Effect.provideService(Database.Migrations, Array.take(Database.releasedMigrations, 1)),
+        Effect.provideService(SqliteClient.SqliteClient, db)
+      )
+      let copies = 0
+      const original = db.backup
+      const backup = (destination: string) =>
+        original(destination).pipe(
+          Effect.tap(() =>
+            writer.unsafe(`INSERT INTO models (provider, model) VALUES ('provider', 'model-${++copies}')`)
+          )
+        )
+      const error = yield* Database.migrate({ backup: true }).pipe(
+        Effect.provideService(SqliteClient.SqliteClient, Object.assign(db, { backup })),
+        Effect.flip
+      )
+      assert.strictEqual(error.reason._tag, "Busy")
+      assert.include(error.message, "Stop the other Traits commands")
+      assert.strictEqual(copies, 5)
+      const version = yield* writer.unsafe("PRAGMA user_version")
+      assert.deepEqual(version, [{ user_version: 1 }])
+      const copy = yield* Database.backupPath(file)
+      const kept = yield* fs.exists(copy)
+      assert.isFalse(kept)
     }).pipe(Effect.provideServiceEffect(Reactivity.Reactivity, Reactivity.make))
   )
 

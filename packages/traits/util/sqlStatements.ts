@@ -5,7 +5,7 @@ const tokens = /'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|--[^\n]*
 
 const comments = /--[^\n]*|\/\*[\s\S]*?\*\//gu
 
-/** The statements of a SQL script, each without its closing semicolon. A trigger's body stays in its statement. */
+/** The statements of a SQL script, each without its closing semicolon. A trigger's body stays in its statement, which ends at the END that stands alone after the body's last semicolon. BEGIN and END elsewhere can be identifiers. */
 export const sqlStatements = (script: string): ReadonlyArray<string> => {
   const statements: Array<string> = []
   let start = 0
@@ -18,8 +18,6 @@ export const sqlStatements = (script: string): ReadonlyArray<string> => {
     const part = String.trim(String.replaceAll(String.slice(script, previous, end), comments, " "))
     const insideTrigger = previous !== start
     previous = end + 1
-    // SQLite terminates a trigger with a standalone END following the last body statement's semicolon.
-    // BEGIN and END elsewhere can be identifiers, including unquoted column names.
     if (insideTrigger ? String.toLowerCase(part) !== "end" : /^create\s+(?:temp(?:orary)?\s+)?trigger\b/iu.test(part)) {
       continue
     }

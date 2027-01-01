@@ -117,7 +117,7 @@ export interface MigrationOptions {
 
 /** Bring the store to the last of the migrations in one transaction, which holds the write lock so that processes opening it together migrate it once. The version commits with the changes, including migrations that only change data.
  * Foreign keys are off around the transaction, which cannot turn them off itself: with them on, a migration that rebuilds a table deletes the rows that refer to it.
- * When backup is enabled, a store with rows to lose is copied to `backupPath` first, replacing the copy from its upgrade before. A failure rolls back, but a migration that runs and is wrong does not, and neither does a repair made by hand. */
+ * When backup is enabled, a store with rows to lose is copied to `backupPath` first, replacing the copy from its upgrade before. The copy is kept only if no other process wrote to the store before the upgrade took the write lock. After five copies that writes outran, the upgrade fails and the store is left as it was. A failure rolls back, but a migration that runs and is wrong does not, and neither does a repair made by hand. */
 export const migrate = Effect.fn("Database.migrate")(function* ({ backup: shouldBackup }: MigrationOptions) {
   const migrations = yield* Migrations
   const client = yield* SqliteClient.SqliteClient
@@ -128,7 +128,6 @@ export const migrate = Effect.fn("Database.migrate")(function* ({ backup: should
     Effect.map(([{ user_version }]) => user_version),
     Effect.catchTags({ SchemaError: DatabaseError.invalidData })
   )
-  // data_version changes on this connection when another connection commits, even without a schema upgrade.
   const dataVersion = client`PRAGMA data_version`.pipe(
     Effect.flatMap(S.decodeUnknownEffect(S.Tuple([S.Struct({ data_version: S.Int })]))),
     Effect.map(([row]) => row.data_version),
@@ -145,7 +144,6 @@ export const migrate = Effect.fn("Database.migrate")(function* ({ backup: should
   })
   const attempt = Effect.gen(function* () {
     const before = yield* version
-    // The client cannot copy the store inside the transaction, so the copy is staged before it and kept only if the store has not changed by then.
     const staged = shouldBackup && before > 0 && before < migrations.length ? yield* stage : undefined
     const upgrade = Effect.gen(function* () {
       const current = yield* version
@@ -194,5 +192,10 @@ export const migrate = Effect.fn("Database.migrate")(function* ({ backup: should
       () => client.unsafe("PRAGMA foreign_keys = ON")
     )
   }).pipe(Effect.scoped)
-  yield* Effect.repeat(attempt, { until: (done) => done })
+  const upgraded = yield* Effect.repeat(attempt, { until: (done) => done, times: 4 })
+  if (!upgraded) {
+    return yield* DatabaseError.DatabaseError.make({
+      reason: DatabaseError.DatabaseErrorReason.cases.Busy.make({ path: client.config.filename })
+    })
+  }
 })
