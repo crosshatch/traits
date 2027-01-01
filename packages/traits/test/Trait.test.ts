@@ -30,7 +30,7 @@ describe("trait variants", () => {
 })
 
 layer(CryptoDigest.layerWebCrypto)("Trait.pin", (it) => {
-  it.effect("pins a trait by its path and criteria, and by nothing else", () =>
+  it.effect("pins a trait by its criteria, wherever its file is, and by nothing else", () =>
     Effect.gen(function* () {
       const content = Trait.Trait.make({
         name: Trait.TraitName.make("example"),
@@ -48,9 +48,11 @@ layer(CryptoDigest.layerWebCrypto)("Trait.pin", (it) => {
         ],
         { concurrency: "unbounded" }
       )
+      const revised = yield* digest("traits/example.md", { ...content, assertion: "Handle every error." })
       assert.strictEqual(filtered, placed)
-      assert.notStrictEqual(moved, placed)
-      assert.notStrictEqual(renamed, placed)
+      assert.strictEqual(moved, placed)
+      assert.strictEqual(renamed, placed)
+      assert.notStrictEqual(revised, placed)
     })
   )
 })

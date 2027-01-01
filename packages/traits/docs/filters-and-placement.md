@@ -115,6 +115,6 @@ Put a trait where the people who own the practice will find it.
 When your agent proposes a new trait it names a directory, chosen from the
 collections that already exist and the repository's ownership conventions, and
 you approve the placement with the trait. Only an approved change creates a
-directory. Moving a trait later asks the model again about every file it applies
-to and ends its dismissals, because the decision model reads the trait file's
-path and a saved decision is keyed by it. See [approving traits](adopting.md).
+directory. Moving a trait later keeps its saved decisions and dismissals,
+because the decision model is not given the trait file's path. See
+[approving traits](adopting.md).

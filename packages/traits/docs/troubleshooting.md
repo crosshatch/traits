@@ -103,10 +103,6 @@ unreadable one cannot be found, and neither is checked against until settled.
 places `traits-lock.json` has rulings for. Name the directory once: ask your
 agent to acquire the traits in it, or run `traits acquired status <directory>`.
 
-**You moved or renamed a trait.** The model is asked again about every file the
-trait applies to, and its dismissals end, because saved decisions are keyed by
-the trait file's path along with its subject, assertion, purpose and body.
-
 **The agent's Traits tools fail after an upgrade or a change to `traits.json`.**
 The MCP server keeps running the version it started with, which may not read a
 newer `traits.json` or database. Restart the server, or the agent session that
