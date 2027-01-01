@@ -7,5 +7,6 @@ export const SiteRoute = Route.union({
   Landing: Route.make("/"),
   DocsIndex: Route.make("/docs"),
   Doc: Route.make("/docs/:slug", { params: { slug: S.String } }),
+  OgCard: Route.make("/og"),
   NotFound: Route.make("/*")
 })

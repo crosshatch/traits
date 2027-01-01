@@ -7,13 +7,15 @@ import { stamp } from "../components/Classes.ts"
 import { Finch } from "../components/Finch.ts"
 import { Header } from "../components/Header.ts"
 import { LoopSteps, LoopTrack } from "../components/LoopSteps.ts"
-import { Mark, MarkLetter } from "../components/Mark.ts"
+import { Mark, Wordmark } from "../components/Mark.ts"
 import { Socials } from "../components/Socials.ts"
 import { DocsLink, Start } from "../components/Start.ts"
 import { ThemeToggle } from "../components/ThemeToggle.ts"
 import { TraitAnatomy } from "../components/TraitAnatomy.ts"
-import { pageHead } from "../head.ts"
+import { description, pageHead, taglineLines } from "../head.ts"
 import { SiteRoute } from "../routes.ts"
+
+const loopTint = "light-dark(#3f6f6a, #8cc2bb)"
 
 export const Landing = Html.component({
   name: "Landing",
@@ -25,8 +27,7 @@ export const Landing = Html.component({
   head: () =>
     pageHead({
       title: "Traits",
-      description:
-        "Fix the pattern, not the instance. Traits turns your feedback into traits your agent keeps, checks every change against, and sharpens as it goes.",
+      description,
       href: SiteRoute.Landing.href()
     }),
   view: (h) =>
@@ -41,7 +42,7 @@ export const Landing = Html.component({
         .children(
           h.section
             .class(
-              "hero relative isolate grid min-h-svh border-b border-rule grid-cols-[minmax(0,1fr)] items-center px-6 py-[clamp(5.5rem,calc(20svh-4.5rem),10rem)] text-center",
+              "hero relative isolate grid min-h-svh grid-cols-[minmax(0,1fr)] items-center px-6 py-[clamp(5.5rem,calc(20svh-4.5rem),10rem)] text-center",
               "max-sm:px-4 max-sm:py-14"
             )
             .attr("aria-labelledby", "hero-title")
@@ -76,10 +77,7 @@ export const Landing = Html.component({
                       "max-sm:text-[clamp(3.2rem,15vw,5rem)]"
                     )
                     .attrs({ id: "hero-title", "aria-label": "Traits" })
-                    .children(
-                      MarkLetter(h, { tracking: "mr-(--tracking)", engraved: true }),
-                      h.span.class("hatched").children("raits")
-                    ),
+                    .children(...Wordmark(h)),
                   h.p
                     .class(
                       "mx-auto mt-0 mb-[clamp(0.75rem,calc(6svh-1.4rem),2rem)] max-w-[850px] text-[clamp(1.4rem,2.6vw,2rem)] leading-[1.4] max-sm:text-[clamp(1.3rem,4.8vw,1.7rem)]"
@@ -87,9 +85,13 @@ export const Landing = Html.component({
                     .children(
                       h.em
                         .class(
-                          "mt-[0.4rem] block font-serif text-balance text-[clamp(2rem,min(5vw,calc(10svh-1.9rem)),3.75rem)] leading-[1.05] tracking-[-0.025em] text-ink max-sm:mt-0 max-sm:text-[min(2.6rem,calc((100vw-2rem)/11.2))] max-sm:whitespace-nowrap"
+                          "mt-[0.4rem] block font-serif text-[clamp(2rem,min(max(5vw,2.4rem),calc(10svh-1.9rem)),3.75rem)] leading-[1.05] tracking-[-0.025em] text-ink max-sm:mt-0 max-sm:text-[clamp(1.9rem,9vw,2.4rem)]"
                         )
-                        .children("Fix the pattern, not the instance.")
+                        .children(
+                          h.span.class("inline-block whitespace-nowrap").children(taglineLines[0]),
+                          " ",
+                          h.span.class("inline-block whitespace-nowrap").children(`${taglineLines[1]}.`)
+                        )
                     ),
                   h.p
                     .class(
@@ -113,20 +115,22 @@ export const Landing = Html.component({
                     .class("hidden items-center justify-center gap-6 max-sm:flex")
                     .children(Socials(h), ThemeToggle(h, { key: "hero-theme-phone" }))
                 )
-            )
+            ),
+          h.div.class("rule-shine").attr("aria-hidden", "true")
         ),
       h.main
         .class("overflow-x-clip")
         .id("guide")
         .children(
           TraitAnatomy(h),
+          h.div.class("rule-shine").style({ "--rule-tint": loopTint }).attr("aria-hidden", "true"),
           h.div.class("overflow-x-clip bg-fill [&_.chapter]:pb-0").children(
             h.div.class("[--color-fill:var(--color-paper)]").children(
               Chapter(h, {
                 id: "lifecycle",
                 number: 2,
                 title: "The loop",
-                tint: "light-dark(#3f6f6a, #8cc2bb)",
+                tint: loopTint,
                 lead: "Five steps. Your agent runs them all, and asks you only when a trait is kept or changed."
               })
                 .class("chapter-field")

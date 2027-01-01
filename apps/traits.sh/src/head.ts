@@ -1,12 +1,20 @@
+import * as Array from "effect/Array"
 import * as Head from "effect/ui/Head"
 import * as HtmlHead from "effect/ui/html/HtmlHead"
 
 /** Where the site is served. Previews also name it as their canonical origin. */
 export const origin = "https://traits.sh"
 
+/** The tagline in the two lines it breaks into on a narrow screen, without its full stop. */
+export const taglineLines = ["Resolve the pattern,", "not the instance"] as const
+
+export const tagline = Array.join(taglineLines, " ")
+
+/** What Traits is, in a sentence after its tagline. */
+export const description = `${tagline}. Traits turns your feedback into traits your agent keeps, checks every change against, and sharpens as it goes.`
+
 /** The document title of the page with this title. */
-export const documentTitle = (title: string) =>
-  title === "Traits" ? "Traits — Fix the pattern, not the instance" : `${title} · Traits`
+export const documentTitle = (title: string) => (title === "Traits" ? `Traits — ${tagline}` : `${title} · Traits`)
 
 /**
  * The head of an indexed page: its title, description, canonical URL and

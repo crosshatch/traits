@@ -88,3 +88,12 @@ export const MarkLetter = <M>(h: Html.H<M>, props: { readonly tracking: string; 
     .class("inline h-[0.704em] w-auto overflow-visible align-baseline", props.tracking)
     .attrs({ viewBox: "0 -1442 1223 1442", fill: "none", "aria-hidden": "true" })
     .children(...art(h, props.engraved))
+
+/**
+ * The letters of the Traits wordmark, for an element set in the wordmark face
+ * whose `--tracking` is its letter-spacing.
+ */
+export const Wordmark = <M>(h: Html.H<M>) => [
+  MarkLetter(h, { tracking: "mr-(--tracking)", engraved: true }),
+  h.span.class("hatched").children("raits")
+]
