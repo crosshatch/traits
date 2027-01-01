@@ -407,9 +407,10 @@ layer(NodeServices.layer)("Database", (it) => {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const directory = yield* fs.makeTempDirectoryScoped()
+      const cli = yield* path.fromFileUrl(new URL("cli.js", import.meta.resolve("reylo")))
       const { exit } = yield* ChildProcess.make(
-        "pnpm",
-        ["exec", "reylo", "migrate", "deploy", "--dry-run", "--url", `sqlite:${path.join(directory, "shadow.sqlite")}`],
+        process.execPath,
+        [cli, "migrate", "deploy", "--dry-run", "--url", `sqlite:${path.join(directory, "shadow.sqlite")}`],
         { cwd: yield* path.fromFileUrl(new URL("..", import.meta.url)) }
       ).pipe(ProcessUtil.run)
       assert.strictEqual(
