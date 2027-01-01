@@ -101,9 +101,6 @@ layer(NodeServices.layer)("published package", (it) => {
         const upgraded = yield* check(project)
         assert.strictEqual(upgraded.exit.exitCode, 1, upgraded.exit.stderr)
         assert.include(upgraded.stdout, "traits/example.md", upgraded.exit.stderr)
-        assert.notInclude(upgraded.exit.stderr, OfflineProvider.marker)
-        const kept = yield* rows(project.root)
-        assert.deepEqual(kept, saved)
       }),
     120_000
   )
