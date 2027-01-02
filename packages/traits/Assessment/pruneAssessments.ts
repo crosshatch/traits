@@ -8,8 +8,8 @@ import deleteUnusedModels from "../Database/deleteUnusedModels.sql"
 import findModel from "../Database/findModel.sql"
 import * as Database from "../Database/index.ts"
 import * as Input from "../Input/index.ts"
-import * as Segment from "../Segmentation/Segment.ts"
-import { Segmenter } from "../Segmentation/Segmenter.ts"
+import { FilePin } from "../schema/index.ts"
+import { pinnedSegments } from "../Segmentation/pinnedSegments.ts"
 import * as Trait from "../Trait/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import deleteDecisions from "./deleteDecisions.sql"
@@ -32,7 +32,6 @@ export const pruneAssessments = Effect.fn("Assessment.pruneAssessments")(functio
 }: {
   readonly dryRun: boolean
 }) {
-  const segmenter = yield* Segmenter
   const { models } = yield* CurrentTraitsConfig
   const { paths, resolved, configured } = yield* Effect.all(
     { paths: Input.select, resolved: Trait.traits, configured: Database.run(findModel, models.decision) },
@@ -42,15 +41,13 @@ export const pruneAssessments = Effect.fn("Assessment.pruneAssessments")(functio
   const segments = new Set<string>()
   yield* Effect.forEach(
     paths,
-    (path) =>
-      Input.read(path).pipe(
-        Effect.flatMap((input) =>
-          segmenter.segment(input).pipe(
-            Stream.mapEffect(Segment.pin),
-            Stream.runForEach((pin) => Effect.sync(() => segments.add(`${pin.digest}:${pin.path}`)))
-          )
-        )
-      ),
+    Effect.fnUntraced(function* (path) {
+      const input = yield* Input.read(path)
+      const file = yield* FilePin.fromInput(input)
+      yield* pinnedSegments(input, { file, readOnly: true }).pipe(
+        Stream.runForEach(({ pin }) => Effect.sync(() => segments.add(`${pin.digest}:${pin.path}`)))
+      )
+    }),
     { concurrency: 16, discard: true }
   )
   const criteria = new Set<string>(Array.map(resolved, (trait) => trait.pin.digest))

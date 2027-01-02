@@ -11,7 +11,7 @@ import { AssessmentStore } from "../Assessment/index.ts"
 import * as Input from "../Input/index.ts"
 import type { ProviderError } from "../Provider/index.ts"
 import { FilePin, GlobPatterns, type Reason, type ResolvedFile, type WorkspacePath } from "../schema/index.ts"
-import { cachedSegments } from "../Segmentation/cachedSegments.ts"
+import { pinnedSegments } from "../Segmentation/pinnedSegments.ts"
 import * as Segment from "../Segmentation/Segment.ts"
 import { TelemetryConstants } from "../Telemetry/index.ts"
 import { detect } from "../Tension/detect.ts"
@@ -114,7 +114,7 @@ export const check = Effect.gen(function* () {
       }
     }
     const input = yield* Input.read(path)
-    const { digest } = yield* FilePin.fromInput(input)
+    const file = yield* FilePin.fromInput(input)
     const applicable = Array.flatMap(matched, ({ resolved, matchesContent }) => {
       if (!matchesContent(input.content)) {
         traitResults[resolved.pin.path] = excludedByContent
@@ -126,15 +126,14 @@ export const check = Effect.gen(function* () {
       }
       return [resolved]
     })
-    const segments = Array.isArrayNonEmpty(applicable) ? yield* cachedSegments(input, digest) : []
-    const pinned = yield* Effect.forEach(
-      segments,
-      (segment, index) =>
-        (segment.offsets === undefined ? Effect.succeed({ path, digest }) : Segment.pin(segment)).pipe(
-          Effect.map((pin) => ({ segment, pin, index, dismissals: new Map<WorkspacePath, Reason>() }))
-        ),
-      { concurrency: 1 }
-    )
+    const segments = Array.isArrayNonEmpty(applicable)
+      ? yield* pinnedSegments(input, { file, readOnly: false }).pipe(Stream.runCollect)
+      : []
+    const pinned = Array.map(segments, (entry, index) => ({
+      ...entry,
+      index,
+      dismissals: new Map<WorkspacePath, Reason>()
+    }))
     // Identical text in this file needs one decision, reported at each occurrence.
     const groups = Record.values(Array.groupBy(pinned, (entry) => entry.pin.digest))
     const saved = yield* AssessmentStore.lookup({
@@ -240,7 +239,10 @@ export const check = Effect.gen(function* () {
           completedFromPending++
         }
       }
-      return [path, FileResult.make({ read: FileRead.cases.Read.make({ digest }), traits: traitResults })] as const
+      return [
+        path,
+        FileResult.make({ read: FileRead.cases.Read.make({ digest: file.digest }), traits: traitResults })
+      ] as const
     })
     return { count: Array.reduce(work, 0, (total, item) => total + item.count), run }
   })

@@ -14,6 +14,7 @@ import { pruneAssessments } from "../Assessment/index.ts"
 import * as Check from "../Check/index.ts"
 import { GitFiles } from "../Git/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
+import { Segmenter } from "../Segmentation/Segmenter.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TempRepo from "./TempRepo.ts"
 import * as TempStore from "./TempStore.ts"
@@ -53,8 +54,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
           overrides: [pass, { of: { ...held, segment: earlier }, reason: "Verified" }, { of: gone }]
         })
         yield* db`INSERT INTO segmentBoundaries (path, digest, maxTokens, overlapTokens, ranges)
-          SELECT DISTINCT path, digest, 4000, 128, '[{"start":0,"end":1}]' FROM segments WHERE digest != ${earlier}`
-        const boundaries = db`SELECT path FROM segmentBoundaries ORDER BY path`
+          SELECT DISTINCT path, digest, 3999, 128, '[{"start":0,"end":1}]' FROM segments WHERE digest != ${earlier}`
+        const boundaries = db`SELECT path, maxTokens FROM segmentBoundaries ORDER BY path`
         const prune = (dryRun: boolean) => pruneAssessments({ dryRun })
         const saved = Effect.all([TestDatabase.decisions, TestDatabase.overrides], { concurrency: 1 })
         const all = yield* saved
@@ -65,7 +66,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         const preview = yield* prune(true)
         assert.deepEqual(preview, unreachable)
         const before = yield* boundaries
-        assert.deepEqual(before, [{ path: "a.ts" }, { path: "gone.ts" }])
+        assert.deepEqual(before, [
+          { path: "a.ts", maxTokens: 3999 },
+          { path: "gone.ts", maxTokens: 3999 }
+        ])
         const untouched = yield* saved
         assert.deepEqual(untouched, all)
         const models = yield* TestDatabase.count("models")
@@ -74,7 +78,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         const pruned = yield* prune(false)
         assert.deepEqual(pruned, unreachable)
         const after = yield* boundaries
-        assert.deepEqual(after, [{ path: "a.ts" }])
+        assert.deepEqual(after, [{ path: "a.ts", maxTokens: 3999 }])
         const left = yield* saved
         assert.deepEqual(left, [[current], [pass]])
         const remaining = yield* db`SELECT model FROM models`
@@ -173,7 +177,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         const reasked = questions
         assert.isAbove(reasked, asked)
         const before = yield* TestDatabase.count("decisions")
-        const pruned = yield* Effect.provide(pruneAssessments({ dryRun: false }), GitFiles.layer, { local: true })
+        const pruned = yield* pruneAssessments({ dryRun: false }).pipe(
+          Effect.provideService(Segmenter, { segment: () => assert.fail("Expected cached boundaries") }),
+          Effect.provide(GitFiles.layer, { local: true })
+        )
         assert.isAbove(pruned.superseded, 0)
         const after = yield* TestDatabase.count("decisions")
         assert.strictEqual(after, pruned.kept)
@@ -185,7 +192,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
       }).pipe(
         Effect.provide(
           Layer.mergeAll(TestDatabase.layerFromDirectory(root), TempStore.layer, DefaultSegmenter.layer).pipe(
-            Layer.provideMerge(TempRepo.layer(root))
+            Layer.provideMerge(TempRepo.layer(root, { include: ["*.ts"] }))
           )
         )
       )
