@@ -6,7 +6,7 @@ import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
 
 import { DatabaseError } from "../Database/index.ts"
-import * as Settings from "../Settings.ts"
+import * as Settings from "../Settings/index.ts"
 
 export const Disable = Tool.make("disable", {
   description:

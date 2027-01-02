@@ -14,14 +14,14 @@ import * as String from "effect/String"
 import * as Database from "../Database/index.ts"
 import { GitRoot } from "../Git/index.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
-import { copyAssessments } from "./copyAssessments.ts"
+import { copySavedResults } from "./copySavedResults/copySavedResults.ts"
 import * as LocalDatabase from "./LocalDatabase.ts"
 
 const uploads =
   '.artifacts[] | select(.expired | not) | select(.workflow_run.repository_id != null and .workflow_run.repository_id == .workflow_run.head_repository_id) | "\\(.created_at) \\(.workflow_run.id)"'
 
-/** Merge the newest decisions that the GitHub Action saved for the repository into the current database and give how many decisions were added, or nothing when no run has saved any. The GitHub CLI finds the repository and supplies the sign-in. Runs of forks are never trusted. */
-export const pullAssessments = Effect.fn("Local.pullAssessments")(function* (cacheKey: string) {
+/** Merge the newest results that the GitHub Action saved for the repository into the current database and give how many results were added, or nothing when no run has saved any. The GitHub CLI finds the repository and supplies the sign-in. Runs of forks are never trusted. */
+export const pullSavedResults = Effect.fn("Local.pullSavedResults")(function* (cacheKey: string) {
   const fs = yield* FileSystem.FileSystem
   const { root } = yield* GitRoot
   const name = `traits-decisions-${cacheKey}`
@@ -51,5 +51,5 @@ export const pullAssessments = Effect.fn("Local.pullAssessments")(function* (cac
   const source = yield* Layer.build(LocalDatabase.layerFromDirectory(directory, { backup: false })).pipe(
     Effect.map(Context.get(SqlClient.SqlClient))
   )
-  return yield* Effect.asSome(copyAssessments(source))
+  return yield* Effect.asSome(copySavedResults(source))
 }, Effect.scoped)

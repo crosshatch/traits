@@ -17,17 +17,17 @@ import type * as SqlError from "effect/sql/SqlError"
 import * as String from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
-import insertPasses from "../Assessment/insertPasses.sql"
-import lookupDecisions from "../Assessment/lookupDecisions.sql"
-import pageDecisions from "../Assessment/pageDecisions.sql"
-import upsertDecisions from "../Assessment/upsertDecisions.sql"
-import dismissComparisons from "../Comparison/dismissComparisons.sql"
-import lookupComparisons from "../Comparison/lookupComparisons.sql"
+import insertPasses from "../Assessment/sql/insertPasses.sql"
+import lookupDecisions from "../Assessment/sql/lookupDecisions.sql"
+import pageDecisionsForPruning from "../Assessment/sql/pageDecisionsForPruning.sql"
+import upsertDecisions from "../Assessment/sql/upsertDecisions.sql"
+import dismissComparisons from "../Comparison/sql/dismissComparisons.sql"
+import lookupComparisons from "../Comparison/sql/lookupComparisons.sql"
 import * as Database from "../Database/index.ts"
-import saveModel from "../Database/saveModel.sql"
 import { GitRoot } from "../Git/index.ts"
 import { LocalDatabase } from "../Local/index.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
+import countRows from "./countRows.sql"
 import * as TestDatabase from "./TestDatabase.ts"
 import * as TestScores from "./TestScores.ts"
 import * as TestUserDirectories from "./TestUserDirectories.ts"
@@ -79,8 +79,8 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
         "CREATE TEMP TRIGGER skip_model BEFORE INSERT ON models WHEN NEW.model = 'skip' BEGIN SELECT RAISE(IGNORE); END"
       )
       const exit = yield* Effect.gen(function* () {
-        yield* Database.run(saveModel, { provider: "openai", model: "first" })
-        yield* Database.run(saveModel, { provider: "openai", model: "skip" })
+        yield* Database.run(Database.ensureModel, { provider: "openai", model: "first" })
+        yield* Database.run(Database.ensureModel, { provider: "openai", model: "skip" })
       }).pipe(Database.transaction, Effect.exit)
       assert.isTrue(Exit.hasDies(exit))
       const count = yield* TestDatabase.count("models")
@@ -95,7 +95,7 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
       yield* Effect.gen(function* () {
         const db = yield* SqlClient.SqlClient
         yield* db.unsafe("DROP TABLE decisions")
-        const error = yield* Database.run(pageDecisions, { after: 0 }).pipe(Database.transaction, Effect.flip)
+        const error = yield* Database.run(pageDecisionsForPruning, { after: 0 }).pipe(Database.transaction, Effect.flip)
         assert.strictEqual(error._tag, "DatabaseError")
         assert.strictEqual(error.message, "Cannot access the Traits database: no such table: decisions")
         if (error.reason._tag !== "Query") {
@@ -619,7 +619,7 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
         { concurrency: 1, discard: true }
       )
       yield* migrate
-      const counts = yield* TestDatabase.counts.pipe(Effect.provideService(SqlClient.SqlClient, db))
+      const counts = yield* Database.run(countRows).pipe(Effect.provideService(SqlClient.SqlClient, db))
       assert.deepEqual(counts, {
         models: 1,
         segments: 0,
@@ -674,7 +674,7 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
           db`INSERT INTO overrides ${db.insert({ segment: 1, criteria: 1 })}`.pipe(db.withTransaction)
         )
         assert.include(unpinned, "FOREIGN KEY constraint failed")
-        yield* Database.run(saveModel, { provider: "openai", model: "m" })
+        yield* Database.run(Database.ensureModel, { provider: "openai", model: "m" })
         yield* db`INSERT INTO segments ${db.insert({ digest: "s", path: "a.ts" })}`
         yield* db`INSERT INTO criteria ${db.insert({ digest: "c" })}`
         yield* db`INSERT INTO decisions ${db.insert(decision)}`

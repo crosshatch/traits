@@ -7,10 +7,10 @@ import * as Path from "effect/Path"
 import * as Database from "../Database/index.ts"
 import * as AtomicFile from "../util/AtomicFile.ts"
 import { identicalFiles } from "../util/identicalFiles.ts"
-import { copyAssessments } from "./copyAssessments.ts"
+import { copySavedResults } from "./copySavedResults/copySavedResults.ts"
 import * as LocalDatabase from "./LocalDatabase.ts"
 
-/** Capture the current decisions and return a function that saves any changes within this scope. */
+/** Capture the current results and return a function that saves any changes within this scope. */
 export const prepareSnapshot = Effect.fnUntraced(function* (directory: string) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
@@ -27,7 +27,7 @@ export const prepareSnapshot = Effect.fnUntraced(function* (directory: string) {
   }
   const stage = AtomicFile.staging(target).pipe(
     Effect.flatMap((staged) =>
-      copyAssessments(db).pipe(
+      copySavedResults(db).pipe(
         Effect.provide(LocalDatabase.layerFromDirectory(staged, { backup: false })),
         Effect.map((count) => ({ file: path.join(staged, Database.filename), count }))
       )

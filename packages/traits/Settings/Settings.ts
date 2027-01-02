@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect"
 
-import * as Database from "./Database/index.ts"
+import * as Database from "../Database/index.ts"
 import readSettings from "./readSettings.sql"
 import updateSettings from "./updateSettings.sql"
 

@@ -7,15 +7,12 @@ import * as Option from "effect/Option"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
 
-import { scoresFromProbabilities, type SegmentScores } from "../Assessment/index.ts"
-import saveCriteria from "../Assessment/saveCriteria.sql"
-import saveSegments from "../Assessment/saveSegments.sql"
+import { AssessmentStore, scoresFromProbabilities, type SegmentScores } from "../Assessment/index.ts"
 import { Claim, ComparisonStore } from "../Comparison/index.ts"
 import * as Database from "../Database/index.ts"
-import saveModel from "../Database/saveModel.sql"
+import insertDecisions from "../Local/copySavedResults/insertDecisions.sql"
+import insertOverrides from "../Local/copySavedResults/insertOverrides.sql"
 import { LocalDatabase } from "../Local/index.ts"
-import insertDecisions from "../Local/insertDecisions.sql"
-import insertOverrides from "../Local/insertOverrides.sql"
 import * as ProjectLock from "../ProjectLock/index.ts"
 import { ModelReferenceFromString } from "../Provider/index.ts"
 import { Input } from "../schema/index.ts"
@@ -80,7 +77,7 @@ export interface SavedOverride {
 }
 
 /** How many rows each table holds. */
-export const counts = Database.run(countRows)
+const counts = Database.run(countRows)
 
 /** How many rows a table holds. */
 export const count = (table: keyof Effect.Success<typeof counts>) => Effect.map(counts, (rows) => rows[table])
@@ -131,8 +128,7 @@ export const seed = Effect.fn("TestDatabase.seed")(function* (rows: {
   if (!Array.isArrayNonEmpty(saved)) {
     return
   }
-  yield* Database.run(saveSegments, { rows: Array.map(saved, ({ path, segment }) => ({ path, digest: segment })) })
-  yield* Database.run(saveCriteria, { rows: Array.map(saved, ({ criteria }) => ({ digest: criteria })) })
+  yield* AssessmentStore.savePins(saved)
   const models = new Map<string, number>()
   const decided = yield* Effect.forEach(
     rows.decisions ?? [],
@@ -140,7 +136,7 @@ export const seed = Effect.fn("TestDatabase.seed")(function* (rows: {
       let id = models.get(model)
       if (id === undefined) {
         const reference = yield* pipe(model, S.decodeUnknownEffect(ModelReferenceFromString))
-        id = (yield* Database.run(saveModel, reference)).id
+        id = (yield* Database.run(Database.ensureModel, reference)).id
         models.set(model, id)
       }
       return {

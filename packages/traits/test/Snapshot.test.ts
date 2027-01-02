@@ -10,7 +10,7 @@ import * as SqlClient from "effect/sql/SqlClient"
 import * as String from "effect/String"
 
 import * as Database from "../Database/index.ts"
-import * as Settings from "../Settings.ts"
+import * as Settings from "../Settings/index.ts"
 import { TraitsConfig } from "../TraitsConfig/index.ts"
 import * as JsonString from "../util/JsonString.ts"
 import * as TempRemote from "./TempRemote.ts"

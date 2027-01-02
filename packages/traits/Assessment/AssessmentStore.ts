@@ -4,18 +4,17 @@ import { pipe } from "effect/Function"
 import * as S from "effect/Schema"
 
 import * as Database from "../Database/index.ts"
-import saveModel from "../Database/saveModel.sql"
 import type { ModelReference } from "../Provider/index.ts"
 import { type Digest, type FilePin, Reason, type Threshold } from "../schema/index.ts"
 import type { ConformanceProbabilities } from "./ConformanceProbabilities.ts"
-import findDecision from "./findDecision.sql"
-import insertDismissal from "./insertDismissal.sql"
-import insertPasses from "./insertPasses.sql"
-import lookupDecisions from "./lookupDecisions.sql"
-import saveCriteria from "./saveCriteria.sql"
-import saveSegments from "./saveSegments.sql"
 import * as SegmentAssessment from "./SegmentAssessment.ts"
-import upsertDecisions from "./upsertDecisions.sql"
+import findDecision from "./sql/findDecision.sql"
+import insertDismissal from "./sql/insertDismissal.sql"
+import insertPasses from "./sql/insertPasses.sql"
+import lookupDecisions from "./sql/lookupDecisions.sql"
+import saveCriteria from "./sql/saveCriteria.sql"
+import saveSegments from "./sql/saveSegments.sql"
+import upsertDecisions from "./sql/upsertDecisions.sql"
 
 /** What a model decided of a segment, with the dismissal that passes it when it is suspicious. */
 export interface SavedDecision {
@@ -98,6 +97,20 @@ export const lookup = Effect.fn("AssessmentStore.lookup")(function* ({
   return (segment: FilePin.FilePin, criteria: Digest.Digest) => saved.get(key(segment, criteria))
 })
 
+const saveIdentities = (
+  segments: Array.NonEmptyReadonlyArray<{ readonly path: string; readonly digest: string }>,
+  criteria: Array.NonEmptyReadonlyArray<{ readonly digest: string }>
+) => Effect.andThen(Database.run(saveSegments, { rows: segments }), Database.run(saveCriteria, { rows: criteria }))
+
+/** Save the pins referenced by decisions and overrides in the caller's transaction. */
+export const savePins = (
+  rows: Array.NonEmptyReadonlyArray<{ readonly path: string; readonly segment: string; readonly criteria: string }>
+) =>
+  saveIdentities(
+    Array.map(rows, ({ path, segment }) => ({ path, digest: segment })),
+    Array.map(rows, (row) => ({ digest: row.criteria }))
+  )
+
 /** Saves what the model decided of each segment, replacing what it decided of the same segment before. Passes and dismissals of those segments are kept. */
 export const record = Effect.fn("AssessmentStore.record")(function* (
   model: ModelReference,
@@ -107,18 +120,15 @@ export const record = Effect.fn("AssessmentStore.record")(function* (
     return
   }
   yield* Effect.gen(function* () {
-    const { id } = yield* Database.run(saveModel, model)
-    yield* Database.run(saveSegments, { rows: Array.map(updates, (update) => update.segment) })
-    yield* Database.run(saveCriteria, { rows: Array.map(updates, (update) => ({ digest: update.criteria })) })
-    yield* Database.run(upsertDecisions, {
-      model: id,
-      rows: Array.map(updates, (update) => ({
-        path: update.segment.path,
-        segment: update.segment.digest,
-        criteria: update.criteria,
-        ...probabilityColumns(update.scores.probabilities)
-      }))
-    })
+    const { id } = yield* Database.run(Database.ensureModel, model)
+    const rows = Array.map(updates, (update) => ({
+      path: update.segment.path,
+      segment: update.segment.digest,
+      criteria: update.criteria,
+      ...probabilityColumns(update.scores.probabilities)
+    }))
+    yield* savePins(rows)
+    yield* Database.run(upsertDecisions, { model: id, rows })
   }).pipe(Database.transaction)
 })
 
@@ -132,8 +142,7 @@ export const baseline = Effect.fn("AssessmentStore.baseline")(function* (
   }
   return yield* Effect.gen(function* () {
     const held = Array.map(criteria, (digest) => ({ digest }))
-    yield* Database.run(saveSegments, { rows: segments })
-    yield* Database.run(saveCriteria, { rows: held })
+    yield* saveIdentities(segments, held)
     const added = yield* Database.run(insertPasses, {
       segments: Array.map(segments, ({ path, digest }) => ({ path, digest })),
       criteria: held

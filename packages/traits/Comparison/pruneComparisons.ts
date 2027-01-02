@@ -1,15 +1,13 @@
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 
-import findModel from "../Database/findModel.sql"
 import * as Database from "../Database/index.ts"
 import * as Trait from "../Trait/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import * as Claim from "./Claim.ts"
-import deleteComparisons from "./deleteComparisons.sql"
-import pageComparisons from "./pageComparisons.sql"
+import deleteComparisons from "./sql/deleteComparisons.sql"
+import pageComparisonsForPruning from "./sql/pageComparisonsForPruning.sql"
 
 /** How many saved comparisons no comparison of the traits in this checkout would read, and how many were kept. */
 export interface PrunedComparisonCounts {
@@ -25,17 +23,13 @@ export const pruneComparisons = Effect.fn("Comparison.pruneComparisons")(functio
   const [claims, configured] = yield* Effect.all(
     [
       Trait.traits.pipe(Effect.flatMap(Effect.forEach((trait) => Claim.fromTrait(trait.content), { concurrency: 16 }))),
-      Database.run(findModel, models.decision)
+      Database.run(Database.findModel, models.decision)
     ],
     { concurrency: "unbounded" }
   )
   const current = new Set<string>(Array.map(claims, (claim) => claim.digest))
   const counts = { unreachable: 0, kept: 0 }
-  yield* Stream.paginate(0, (after) =>
-    Database.run(pageComparisons, { after }).pipe(
-      Effect.map((rows) => [[rows], Option.map(Array.last(rows), (row) => row.id)] as const)
-    )
-  ).pipe(
+  yield* Database.pages((after) => Database.run(pageComparisonsForPruning, { after })).pipe(
     Stream.runForEach(
       Effect.fnUntraced(function* (rows) {
         const unreachable = Array.flatMap(rows, (row) =>

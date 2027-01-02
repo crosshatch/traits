@@ -12,7 +12,7 @@ import * as SqlClient from "effect/sql/SqlClient"
 import * as String from "effect/String"
 
 import { Findings } from "../Review/index.ts"
-import * as Settings from "../Settings.ts"
+import * as Settings from "../Settings/index.ts"
 import { TelemetryConstants } from "../Telemetry/index.ts"
 import { TraitsSession } from "../TraitsSession.ts"
 import * as ContextUtil from "../util/ContextUtil.ts"
