@@ -78,7 +78,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         const pruned = yield* prune(false)
         assert.deepEqual(pruned, unreachable)
         const after = yield* boundaries
-        assert.deepEqual(after, [{ path: "a.ts", maxTokens: 3999 }])
+        assert.deepEqual(after, [{ path: "a.ts", maxTokens: 4000 }])
         const left = yield* saved
         assert.deepEqual(left, [[current], [pass]])
         const remaining = yield* db`SELECT model FROM models`

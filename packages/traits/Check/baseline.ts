@@ -38,7 +38,7 @@ export const baseline = Effect.gen(function* () {
         return undefined
       }
       const file = yield* FilePin.fromInput(input)
-      const segments = yield* pinnedSegments(input, { file, readOnly: false }).pipe(
+      const segments = yield* pinnedSegments(input, { file }).pipe(
         Stream.map((entry) => entry.pin),
         Stream.runCollect
       )

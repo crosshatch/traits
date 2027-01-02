@@ -44,7 +44,7 @@ export const pruneAssessments = Effect.fn("Assessment.pruneAssessments")(functio
     Effect.fnUntraced(function* (path) {
       const input = yield* Input.read(path)
       const file = yield* FilePin.fromInput(input)
-      yield* pinnedSegments(input, { file, readOnly: true }).pipe(
+      yield* pinnedSegments(input, { file, readOnly: dryRun }).pipe(
         Stream.runForEach(({ pin }) => Effect.sync(() => segments.add(`${pin.digest}:${pin.path}`)))
       )
     }),

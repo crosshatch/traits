@@ -19,7 +19,7 @@ const input = { path: "a.txt", content: "abcde" }
 const policy = { maxTokens: 3, overlapTokens: 1 }
 const read = Effect.fnUntraced(function* (source: Input, settings = policy) {
   const file = yield* FilePin.fromInput(source)
-  return yield* pinnedSegments(source, { file, readOnly: false }).pipe(
+  return yield* pinnedSegments(source, { file }).pipe(
     Stream.map((entry) => Segment.content(entry.segment)),
     Stream.runCollect,
     Effect.provideService(SegmentationPolicy, settings)

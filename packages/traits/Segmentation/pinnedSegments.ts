@@ -16,9 +16,9 @@ import { Segmenter } from "./Segmenter.ts"
 
 const Ranges = S.fromJsonString(SegmentBoundaries.SegmentBoundaries)
 
-type Options = { readonly file: FilePin.FilePin; readonly readOnly: boolean }
+type Options = { readonly file: FilePin.FilePin; readonly readOnly?: boolean }
 
-/** Read-only callers can stream a miss without collecting or storing its boundaries. */
+/** Cache boundaries on a miss unless a dry run needs to stream segments without writing. */
 export const pinnedSegments = Effect.fn("Segmentation.pinnedSegments")(function* (input: Input, options: Options) {
   const pin = Stream.mapEffect((segment: Segment.Segment) =>
     segment.offsets === undefined
@@ -37,7 +37,7 @@ export const pinnedSegments = Effect.fn("Segmentation.pinnedSegments")(function*
     }
   }
   const source = (yield* Segmenter).segment(input)
-  if (options.readOnly) {
+  if (options.readOnly === true) {
     return source.pipe(pin)
   }
   const segments = yield* Stream.runCollect(source)
