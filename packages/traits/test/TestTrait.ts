@@ -11,7 +11,7 @@ const file = ({ body, ...frontmatter }: Trait.Trait) =>
   pipe(
     { frontmatter, body },
     Frontmatter.serialize(Trait.TraitFrontmatter),
-    Effect.map((content) => ({ path: `traits/${frontmatter.name}.md`, content }))
+    Effect.map((content) => ({ path: `traits/${frontmatter.name}.trait`, content }))
   )
 
 export const resolve = (trait: Trait.Trait) => file(trait).pipe(Effect.flatMap(Trait.resolve))

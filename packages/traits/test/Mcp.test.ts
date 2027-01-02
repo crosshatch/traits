@@ -77,7 +77,7 @@ const setup = Effect.fnUntraced(function* (
   const path = yield* Path.Path
   const root = yield* TempRepo.make({
     "a.ts": "export {}",
-    "traits/example.md": '---\nname: example\npath: "**/*.ts"\npurpose: Explain why.\nassertion: Check this.\n---\n'
+    "traits/example.trait": '---\nname: example\npath: "**/*.ts"\npurpose: Explain why.\nassertion: Check this.\n---\n'
   })
   const services = yield* Layer.build(
     Layer.mergeAll(
@@ -157,7 +157,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
   it.effect("returns traits from outside the project one at a time and records each ruling", () =>
     Effect.gen(function* () {
       const { client, services, root, fs, path } = yield* setup()
-      const shared = "node_modules/dep/traits/shared.md"
+      const shared = "node_modules/dep/traits/shared.trait"
       yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
       yield* TempRepo.write({ root, file: ".gitignore", content: "node_modules/\n" })
       yield* TempRepo.write({
@@ -211,7 +211,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
       assert.isTrue(stale.isError)
       const local = yield* client.callTool({
         name: "acquire",
-        arguments: { ruling: { path: "traits/example.md", digest, enabled: true } }
+        arguments: { ruling: { path: "traits/example.trait", digest, enabled: true } }
       })
       assert.isTrue(local.isError)
       const recorded = yield* client.callTool({
@@ -273,11 +273,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
     Effect.gen(function* () {
       const { client, root } = yield* setup()
       yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
-      yield* TempRepo.write({ root, file: "traits/example.md", content: "broken" })
+      yield* TempRepo.write({ root, file: "traits/example.trait", content: "broken" })
       const result = yield* client.callTool({ name: "check", arguments: {} })
       assert.isTrue(result.isError)
       const [message] = result.content
-      assert.include(message?.type === "text" ? message.text : "", "traits/example.md")
+      assert.include(message?.type === "text" ? message.text : "", "traits/example.trait")
     })
   )
 
@@ -529,28 +529,28 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
       Effect.gen(function* () {
         const file = (name: string) => `---\nname: ${name}\npurpose: Test.\n---\n`
         const root = yield* TempRepo.make({
-          "traits/a.md": file("a"),
-          "traits/b.md": file("b"),
-          "more.traits/c.md": file("c")
+          "traits/a.trait": file("a"),
+          "traits/b.trait": file("b"),
+          "more.traits/c.trait": file("c")
         })
         const changes = yield* pipe(
           [
             {
-              before: ["traits/a.md", "traits/b.md"],
+              before: ["traits/a.trait", "traits/b.trait"],
               after: [{ trait: { name: "b", purpose: "Test.", assertion: "Do both." } }],
               reason: "They say the same thing."
             },
             {
-              before: ["more.traits/c.md"],
+              before: ["more.traits/c.trait"],
               after: [{ trait: { name: "d", purpose: "One." } }, { trait: { name: "e", purpose: "Two." } }],
               reason: "Two practices."
             },
-            { before: ["traits/a.md"], reason: "Obsolete." }
+            { before: ["traits/a.trait"], reason: "Obsolete." }
           ],
           S.decodeEffect(S.NonEmptyArray(EvolveInput))
         )
         const tension = yield* pipe(
-          { first: "traits/b.md", second: "more.traits/c.md", relation: "overlap", probability: 0.8 },
+          { first: "traits/b.trait", second: "more.traits/c.trait", relation: "overlap", probability: 0.8 },
           S.decodeEffect(Tension.Tension)
         )
         const inTension = yield* proposals(changes, [tension]).pipe(
@@ -567,7 +567,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
         assert.include(Array.join(inTension.next, " "), "{ change, alternatives }")
         const narrowed = yield* pipe(
           {
-            before: ["traits/a.md", "traits/b.md"],
+            before: ["traits/a.trait", "traits/b.trait"],
             after: [{ trait: { name: "b", purpose: "Test.", subject: "Errors", assertion: "Do both." } }],
             reason: "Leave the rest to c."
           },
@@ -589,9 +589,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
         assert.deepEqual(
           Array.map(review.status.proposals, (proposal) => proposal.prompt.question),
           [
-            "How should this change settle its tension with existing traits?\n\nProposed: Merge traits/a.md and traits/b.md into “b”\n\nAssertion: Do both.\n\nSave as: traits/b.md\n\nReason: They say the same thing.\n\nIn tension with more.traits/c.md: overlap (0.80).\n\nOption 1: Merge traits/a.md and traits/b.md into “b”\n\nApplies to: Errors\n\nAssertion: Do both.\n\nSave as: traits/b.md\n\nReason: Leave the rest to c.\n\nKeep both adopts the change as first proposed and records that its traits can stand together, so the tension is no longer reported.",
-            "Split more.traits/c.md into “d” and “e”?\n\n“d”\n\nGuidance only: One.\n\nSave as: more.traits/d.md\n\n“e”\n\nGuidance only: Two.\n\nSave as: more.traits/e.md\n\nReason: Two practices.",
-            "Remove traits/a.md?\n\nReason: Obsolete."
+            "How should this change settle its tension with existing traits?\n\nProposed: Merge traits/a.trait and traits/b.trait into “b”\n\nAssertion: Do both.\n\nSave as: traits/b.trait\n\nReason: They say the same thing.\n\nIn tension with more.traits/c.trait: overlap (0.80).\n\nOption 1: Merge traits/a.trait and traits/b.trait into “b”\n\nApplies to: Errors\n\nAssertion: Do both.\n\nSave as: traits/b.trait\n\nReason: Leave the rest to c.\n\nKeep both adopts the change as first proposed and records that its traits can stand together, so the tension is no longer reported.",
+            "Split more.traits/c.trait into “d” and “e”?\n\n“d”\n\nGuidance only: One.\n\nSave as: more.traits/d.trait\n\n“e”\n\nGuidance only: Two.\n\nSave as: more.traits/e.trait\n\nReason: Two practices.",
+            "Remove traits/a.trait?\n\nReason: Obsolete."
           ]
         )
         assert.deepEqual(
@@ -606,14 +606,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
         )
         const dismissals = [
           {
-            first: "traits/b.md",
-            second: "more.traits/c.md",
+            first: "traits/b.trait",
+            second: "more.traits/c.trait",
             reason: "The user chose to keep both when adopting the change."
           }
         ]
         const version = (name: string, path: string) => FilePin.fromInput({ path, content: file(name) })
-        const expected = [yield* version("a", "traits/a.md"), yield* version("b", "traits/b.md")]
-        const split = { evolution: changes[1], expected: [yield* version("c", "more.traits/c.md")] }
+        const expected = [yield* version("a", "traits/a.trait"), yield* version("b", "traits/b.trait")]
+        const split = { evolution: changes[1], expected: [yield* version("c", "more.traits/c.trait")] }
         assert.deepEqual<unknown>(review.status.proposals[0]?.adoptions, {
           "Option 1": { evolution: narrowed, expected },
           "Keep both": { evolution: changes[0], expected, dismissals }
@@ -638,7 +638,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
         }
         assert.deepEqual<unknown>(settled.status.adoptions, [{ evolution: narrowed, expected }, split])
         const unreadable = yield* pipe(
-          { before: ["traits/missing.md"], reason: "Remove." },
+          { before: ["traits/missing.trait"], reason: "Remove." },
           S.decodeEffect(EvolveInput),
           Effect.flatMap(PlacedChange.fromEvolveInput),
           Effect.provide(TempRepo.layer(root)),
@@ -648,7 +648,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
           return assert.fail(unreadable.message)
         }
         assert.strictEqual(unreadable.reason._tag, "UnreadableTrait")
-        assert.match(unreadable.message, /^Could not read trait traits\/missing\.md: /u)
+        assert.match(unreadable.message, /^Could not read trait traits\/missing\.trait: /u)
         const homeless = yield* pipe(
           { after: [{ trait: { name: "homeless", purpose: "Test" } }], reason: "Add." },
           S.decodeEffect(EvolveInput),
@@ -689,10 +689,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
       pipe(
         [
           adding("a", "traits"),
-          { before: ["traits/b.md", "traits/c.md"], after: adding("b").after, reason: "Merge." },
+          { before: ["traits/b.trait", "traits/c.trait"], after: adding("b").after, reason: "Merge." },
           {
             change: adding("c", "traits"),
-            alternatives: [{ before: ["traits/c.md"], after: adding("c").after, reason: "Revise." }]
+            alternatives: [{ before: ["traits/c.trait"], after: adding("c").after, reason: "Revise." }]
           }
         ],
         S.is(TraitChanges)
@@ -766,7 +766,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
       }
       const drafting = Array.join(outcome.next, " ")
       assert.deepEqual<unknown>(outcome.related, [
-        { trait: "traits/example.md", relation: "refines", probability: 0.7 }
+        { trait: "traits/example.trait", relation: "refines", probability: 0.7 }
       ])
       assert.deepEqual<unknown>(outcome.directories, ["traits"])
       assert.include(drafting, "minimal, self-contained")
@@ -801,12 +801,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
           change,
           tensions: Array.map(tensions, (tension) => `${tension.second} ${tension.relation}`)
         })),
-        [{ change, tensions: ["traits/example.md contradiction"] }]
+        [{ change, tensions: ["traits/example.trait contradiction"] }]
       )
       assert.include(Array.join(inTension.next, " "), "For a contradiction")
       assert.strictEqual(requests, 3)
       const replacing = {
-        before: ["traits/example.md"],
+        before: ["traits/example.trait"],
         after: change.after,
         reason: "Documentation on hover replaces the old trait."
       }
@@ -822,8 +822,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
       const { prompt, adoptions } = proposed
       assert.include(prompt.question, "Proposed: Adopt the trait “document-types”")
       assert.include(prompt.question, "Save in: traits/")
-      assert.include(prompt.question, "In tension with traits/example.md: contradiction (0.90).")
-      assert.include(prompt.question, "Option 1: Replace traits/example.md with “document-types”")
+      assert.include(prompt.question, "In tension with traits/example.trait: contradiction (0.90).")
+      assert.include(prompt.question, "Option 1: Replace traits/example.trait with “document-types”")
       assert.deepEqual(
         Array.map(prompt.options, (option) => option.label),
         ["Option 1", "Keep both", "Skip"]
@@ -836,7 +836,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
         return assert.fail("Expected a keep-both adoption")
       }
       const saved = yield* client.callTool({ name: "evolve", arguments: keptBoth })
-      assert.deepEqual(saved.structuredContent, { before: [], after: ["traits/document-types.md"] })
+      assert.deepEqual(saved.structuredContent, { before: [], after: ["traits/document-types.trait"] })
       const detection = yield* Trait.traits.pipe(
         Effect.flatMap((traits) => Tension.detect({ traits })),
         Effect.provide(TempRepo.layer(root)),
@@ -941,12 +941,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
       yield* TempRepo.write({
         root,
         file: "traits.json",
-        content: '{"models":{"decision":"openai/gpt"},"include":["**/*.md"]}'
+        content: '{"models":{"decision":"openai/gpt"},"include":["**/*.{md,trait}"]}'
       })
       yield* TempRepo.write({ root, file: "notes.md", content: "Check this." })
       yield* TempRepo.write({
         root,
-        file: "more.traits/guide.md",
+        file: "more.traits/guide.trait",
         content: "---\nname: guide\npurpose: Check this.\n---\n"
       })
       const created = yield* client.callTool({
@@ -958,7 +958,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
                 directory: "traits",
                 trait: {
                   name: "specific",
-                  path: ["**/*traits/*.md"],
+                  path: ["**/*.trait"],
                   content: "Check this[.]",
                   assertion: "Give a specific example.",
                   purpose: "Make guidance actionable."
@@ -969,21 +969,21 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
           }
         }
       })
-      assert.deepEqual(created.structuredContent, { before: [], after: ["traits/specific.md"] })
+      assert.deepEqual(created.structuredContent, { before: [], after: ["traits/specific.trait"] })
       yield* TestDatabase.seedDistinctComparisons.pipe(Effect.provide(TempRepo.layer(root)), Effect.provide(services))
       const checked = yield* client.callTool({ name: "check", arguments: {} })
       assert.isFalse(checked.isError === true)
-      const inspected = yield* client.callTool({ name: "inspect", arguments: { trait: "traits/specific.md" } })
+      const inspected = yield* client.callTool({ name: "inspect", arguments: { trait: "traits/specific.trait" } })
       const { snapshot } = yield* pipe(inspected.structuredContent, S.decodeUnknownEffect(Mcp.Inspect.InspectResult))
       assert.isDefined(snapshot)
-      assert.deepEqual<unknown>(snapshot.checkContext.traits[0]?.content.path, ["**/*traits/*.md"])
+      assert.deepEqual<unknown>(snapshot.checkContext.traits[0]?.content.path, ["**/*.trait"])
       assert.deepEqual<unknown>(snapshot.excluded, [
-        { path: "notes.md", trait: "traits/specific.md", by: "path" },
-        { path: "traits/specific.md", trait: "traits/specific.md", by: "content" }
+        { path: "notes.md", trait: "traits/specific.trait", by: "path" },
+        { path: "traits/specific.trait", trait: "traits/specific.trait", by: "content" }
       ])
       assert.deepEqual(
         Array.map(snapshot.report.incomplete, (entry) => entry.path),
-        ["more.traits/guide.md", "traits/example.md"]
+        ["more.traits/guide.trait", "traits/example.trait"]
       )
     })
   )
@@ -992,13 +992,17 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
     Effect.gen(function* () {
       const { fs, path, root, client } = yield* setup()
       yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
-      yield* TempRepo.write({ root, file: "src/traits/check.md", content: "---\nname: check\npurpose: Check.\n---\n" })
+      yield* TempRepo.write({
+        root,
+        file: "src/traits/check.trait",
+        content: "---\nname: check\npurpose: Check.\n---\n"
+      })
       const result = yield* client.callTool({
         name: "evolve",
         arguments: {
           evolution: {
             reason: "Combine shared requirements.",
-            before: ["src/traits/check.md", "traits/example.md"],
+            before: ["src/traits/check.trait", "traits/example.trait"],
             after: [
               { trait: { name: "example", purpose: "Combined." } },
               { trait: { name: "detail", purpose: "Specific." } }
@@ -1007,13 +1011,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
         }
       })
       assert.deepEqual(result.structuredContent, {
-        before: ["src/traits/check.md", "traits/example.md"],
-        after: ["traits/example.md", "src/traits/detail.md"]
+        before: ["src/traits/check.trait", "traits/example.trait"],
+        after: ["traits/example.trait", "src/traits/detail.trait"]
       })
-      const retained = yield* fs.readFileString(path.join(root, "traits/example.md"))
+      const retained = yield* fs.readFileString(path.join(root, "traits/example.trait"))
       assert.notInclude(retained, "revision:")
       assert.notInclude(retained, "assertion:")
-      const detail = yield* fs.readFileString(path.join(root, "src/traits/detail.md"))
+      const detail = yield* fs.readFileString(path.join(root, "src/traits/detail.trait"))
       assert.notInclude(detail, "parents:")
       assert.notInclude(detail, "example")
     })
@@ -1023,7 +1027,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
     Effect.gen(function* () {
       const { fs, path, root, client } = yield* setup()
       yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
-      const original = path.join(root, "traits/example.md")
+      const original = path.join(root, "traits/example.trait")
       const text = yield* fs.readFileString(original)
       const created = yield* client.callTool({
         name: "evolve",
@@ -1034,12 +1038,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
           }
         }
       })
-      const local = "local.traits/example.md"
+      const local = "local.traits/example.trait"
       assert.deepEqual(created.structuredContent, { before: [], after: [local] })
       const replacement = { trait: { name: "example", purpose: "Revised." } }
       const ambiguous = yield* client.callTool({
         name: "evolve",
-        arguments: { evolution: { before: ["traits/example.md", local], after: [replacement], reason: "Merge." } }
+        arguments: { evolution: { before: ["traits/example.trait", local], after: [replacement], reason: "Merge." } }
       })
       assert.isTrue(ambiguous.isError)
       const edited = yield* client.callTool({
@@ -1064,7 +1068,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
         arguments: {
           evolution: {
             reason: "Separate the checks.",
-            before: ["traits/example.md"],
+            before: ["traits/example.trait"],
             after: [
               { trait: { name: "example", purpose: "First." } },
               { trait: { name: "second", purpose: "Second.", body: "## Examples\n\nExample." } }
@@ -1073,10 +1077,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
         }
       })
       assert.deepEqual(split.structuredContent, {
-        before: ["traits/example.md"],
-        after: ["traits/example.md", "traits/second.md"]
+        before: ["traits/example.trait"],
+        after: ["traits/example.trait", "traits/second.trait"]
       })
-      const second = yield* fs.readFileString(path.join(root, "traits/second.md"))
+      const second = yield* fs.readFileString(path.join(root, "traits/second.trait"))
       assert.notInclude(second, "parents:")
       assert.include(second, "## Examples\n\nExample.")
       const combined = yield* client.callTool({
@@ -1084,24 +1088,24 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
         arguments: {
           evolution: {
             reason: "Recombine the checks.",
-            before: ["traits/second.md", "traits/example.md"],
+            before: ["traits/second.trait", "traits/example.trait"],
             after: [{ trait: { name: "combined", purpose: "Both.", assertion: "Check both." } }]
           }
         }
       })
       assert.deepEqual(combined.structuredContent, {
-        before: ["traits/second.md", "traits/example.md"],
-        after: ["traits/combined.md"]
+        before: ["traits/second.trait", "traits/example.trait"],
+        after: ["traits/combined.trait"]
       })
       const files = yield* fs.readDirectory(path.join(root, "traits"))
-      assert.deepEqual(files, ["combined.md"])
-      const text = yield* fs.readFileString(path.join(root, "traits/combined.md"))
+      assert.deepEqual(files, ["combined.trait"])
+      const text = yield* fs.readFileString(path.join(root, "traits/combined.trait"))
       assert.notInclude(text, "parents:")
       const removed = yield* client.callTool({
         name: "evolve",
-        arguments: { evolution: { before: ["traits/combined.md"], reason: "Remove obsolete check." } }
+        arguments: { evolution: { before: ["traits/combined.trait"], reason: "Remove obsolete check." } }
       })
-      assert.deepEqual(removed.structuredContent, { before: ["traits/combined.md"], after: [] })
+      assert.deepEqual(removed.structuredContent, { before: ["traits/combined.trait"], after: [] })
     })
   )
 
@@ -1111,16 +1115,16 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
       yield* TempRepo.write({
         root,
         file: "traits.json",
-        content: '{"models":{"decision":"openai/gpt"},"disable":["traits/hidden.md"]}'
+        content: '{"models":{"decision":"openai/gpt"},"disable":["traits/hidden.trait"]}'
       })
-      const file = path.join(root, "traits/example.md")
+      const file = path.join(root, "traits/example.trait")
       const original = yield* fs.readFileString(file)
       for (const [before, names] of [
         [["missing"], ["new"]],
-        [["traits/example.md", "traits/example.md"], []],
+        [["traits/example.trait", "traits/example.trait"], []],
         [[], ["example"]],
-        [["traits/example.md"], ["new", "new"]],
-        [["traits/example.md"], ["new", "hidden"]]
+        [["traits/example.trait"], ["new", "new"]],
+        [["traits/example.trait"], ["new", "hidden"]]
       ] as const) {
         const result = yield* client.callTool({
           name: "evolve",
@@ -1138,7 +1142,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
         const restored = yield* fs.readFileString(file)
         assert.strictEqual(restored, original)
         const files = yield* fs.readDirectory(path.dirname(file))
-        assert.deepEqual(files, ["example.md"])
+        assert.deepEqual(files, ["example.trait"])
       }
     })
   )
@@ -1153,7 +1157,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
         yield* TempRepo.write({ root, file: ".gitignore", content: "node_modules\n" })
         yield* TempRepo.write({
           root,
-          file: "node_modules/library/traits/used.md",
+          file: "node_modules/library/traits/used.trait",
           content: TempRemote.definition("used")
         })
         yield* remote.attach(root, "vendor")
@@ -1167,17 +1171,17 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
         })
         assert.isTrue(refused.isError)
         const [refusal] = refused.content
-        assert.include(refusal?.type === "text" ? refusal.text : "", "node_modules/library/traits/ours.md")
+        assert.include(refusal?.type === "text" ? refusal.text : "", "node_modules/library/traits/ours.trait")
 
         const own = yield* client.callTool({ name: "evolve", arguments: { evolution: addition("traits") } })
-        assert.deepEqual(own.structuredContent, { before: [], after: ["traits/ours.md"] })
+        assert.deepEqual(own.structuredContent, { before: [], after: ["traits/ours.trait"] })
 
         const shared = yield* client.callTool({ name: "evolve", arguments: { evolution: addition("vendor/traits") } })
         const saved = yield* pipe(
           shared.structuredContent,
           S.decodeUnknownEffect(S.Struct({ after: S.Array(S.String), next: S.Array(S.String) }))
         )
-        assert.deepEqual(saved.after, ["vendor/traits/ours.md"])
+        assert.deepEqual(saved.after, ["vendor/traits/ours.trait"])
         assert.lengthOf(saved.next, 1)
         assert.include(saved.next[0] ?? "", "git add vendor")
       })
@@ -1191,10 +1195,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
         file: "traits.json",
         content: '{"models":{"decision":"openai/gpt"}}'
       })
-      const second = "traits/second.md"
+      const second = "traits/second.trait"
       const text = "---\nname: second\npurpose: Example.\n---\n"
       yield* TempRepo.write({ root, file: second, content: text })
-      const before = ["traits/example.md", second]
+      const before = ["traits/example.trait", second]
       const merge = { before, after: [{ trait: { name: "example", purpose: "Merged." } }], reason: "Merge." }
       const propose = (changes: ReadonlyArray<unknown>) =>
         client.callTool({ name: "proposeTraits", arguments: { changes } })
@@ -1226,7 +1230,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
       assert.strictEqual(current, edited)
       yield* TempRepo.write({ root, file: second, content: text })
       const saved = yield* client.callTool({ name: "evolve", arguments: adoption })
-      assert.deepEqual(saved.structuredContent, { before, after: ["traits/example.md"] })
+      assert.deepEqual(saved.structuredContent, { before, after: ["traits/example.trait"] })
     })
   )
 
@@ -1236,7 +1240,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
       yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
       yield* TempRepo.write({
         root,
-        file: "style.traits/layout.md",
+        file: "style.traits/layout.trait",
         content: "---\nname: layout\npurpose: Clarity.\n---\n"
       })
       const candidate = {
@@ -1267,8 +1271,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
         return assert.fail("Expected approval")
       }
       const saved = yield* client.callTool({ name: "evolve", arguments: { evolution } })
-      assert.deepEqual(saved.structuredContent, { before: [], after: ["style.traits/spacing.md"] })
-      const text = yield* fs.readFileString(path.join(root, "style.traits/spacing.md"))
+      assert.deepEqual(saved.structuredContent, { before: [], after: ["style.traits/spacing.trait"] })
+      const text = yield* fs.readFileString(path.join(root, "style.traits/spacing.trait"))
       assert.include(text, "**/*.ts")
       assert.notInclude(text, "directory:")
     })
@@ -1278,7 +1282,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
     Effect.gen(function* () {
       const { fs, path, root, client } = yield* setup()
       yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
-      yield* TempRepo.write({ root, file: "std.traits/style.md", content: "---\nname: style\npurpose: Style.\n---\n" })
+      yield* TempRepo.write({
+        root,
+        file: "std.traits/style.trait",
+        content: "---\nname: style\npurpose: Style.\n---\n"
+      })
       const folder = path.join(root, "project.traits")
       const candidate = { directory: "project.traits", trait: { name: "accounting", purpose: "Preserve charges." } }
       const changes = yield* pipe(
@@ -1307,7 +1315,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
         return assert.fail("Expected approval")
       }
       const saved = yield* client.callTool({ name: "evolve", arguments: { evolution } })
-      assert.deepEqual(saved.structuredContent, { before: [], after: ["project.traits/accounting.md"] })
+      assert.deepEqual(saved.structuredContent, { before: [], after: ["project.traits/accounting.trait"] })
       const next = yield* client.callTool({
         name: "evolve",
         arguments: {
@@ -1322,7 +1330,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
       })
       assert.deepEqual(next.structuredContent, {
         before: [],
-        after: ["project.traits/billing.md", "std.traits/general.md"]
+        after: ["project.traits/billing.trait", "std.traits/general.trait"]
       })
     })
   )
@@ -1367,12 +1375,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
       yield* TempRepo.write({ root, file: "traits.json", content: '{"models":{"decision":"openai/gpt"}}' })
       yield* TempRepo.write({
         root,
-        file: "pkg/local.traits/style.md",
+        file: "pkg/local.traits/style.trait",
         content: "---\nname: style\npurpose: Style.\n---\n"
       })
       yield* TempRepo.write({
         root,
-        file: "pkg/sub/team.traits/example.md",
+        file: "pkg/sub/team.traits/example.trait",
         content: "---\nname: deep\npurpose: Team.\n---\n"
       })
       const saved = yield* client.callTool({
@@ -1384,7 +1392,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
               { directory: "traits", trait: { name: "global", purpose: "Shared." } },
               { directory: "pkg/local.traits", trait: { name: "local", path: "pkg/sub/**/*.ts", purpose: "Local." } },
               {
-                directory: "pkg/sub/team.traits",
+                directory: "pkg/new/nested",
                 trait: { name: "nested", path: "pkg/sub/**/*.ts", purpose: "Nested." }
               },
               { directory: "traits", trait: { name: "short", purpose: "Brief." } }
@@ -1394,27 +1402,32 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
       })
       assert.deepEqual(saved.structuredContent, {
         before: [],
-        after: ["traits/global.md", "pkg/local.traits/local.md", "pkg/sub/team.traits/nested.md", "traits/short.md"]
+        after: [
+          "traits/global.trait",
+          "pkg/local.traits/local.trait",
+          "pkg/new/nested/nested.trait",
+          "traits/short.trait"
+        ]
       })
       const move = (directory: string) =>
         client.callTool({
           name: "evolve",
           arguments: {
             evolution: {
-              before: ["traits/global.md"],
+              before: ["traits/global.trait"],
               reason: "Move.",
               after: [{ directory, trait: { name: "global", purpose: "Shared." } }]
             }
           }
         })
-      const rejected = yield* move("pkg")
+      const rejected = yield* move("../pkg")
       assert.isTrue(rejected.isError)
-      const moved = yield* move("pkg/local.traits")
+      const moved = yield* move("pkg")
       assert.deepEqual(moved.structuredContent, {
-        before: ["traits/global.md"],
-        after: ["pkg/local.traits/global.md"]
+        before: ["traits/global.trait"],
+        after: ["pkg/global.trait"]
       })
-      const exists = yield* fs.exists(path.join(root, "traits/global.md"))
+      const exists = yield* fs.exists(path.join(root, "traits/global.trait"))
       assert.isFalse(exists)
     })
   )
@@ -1433,17 +1446,17 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
         arguments: {
           evolution: {
             reason: "Create.",
-            after: [{ directory: "traits", trait: { name: "new", purpose: "Guidance." } }]
+            after: [{ directory: ".", trait: { name: "new", purpose: "Guidance." } }]
           }
         }
       })
-      assert.deepEqual(created.structuredContent, { before: [], after: ["traits/new.md"] })
+      assert.deepEqual(created.structuredContent, { before: [], after: ["new.trait"] })
       const removed = yield* client.callTool({
         name: "evolve",
-        arguments: { evolution: { reason: "Remove.", before: ["traits/new.md"] } }
+        arguments: { evolution: { reason: "Remove.", before: ["new.trait"] } }
       })
-      assert.deepEqual(removed.structuredContent, { before: ["traits/new.md"], after: [] })
-      const exists = yield* fs.exists(path.join(root, "traits/new.md"))
+      assert.deepEqual(removed.structuredContent, { before: ["new.trait"], after: [] })
+      const exists = yield* fs.exists(path.join(root, "new.trait"))
       assert.isFalse(exists)
     })
   )
@@ -1520,7 +1533,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
           files: [
             {
               path: "a.ts",
-              incomplete: [{ trait: "traits/example.md", reason: { _tag: "InvalidResponseError" } }]
+              incomplete: [{ trait: "traits/example.trait", reason: { _tag: "InvalidResponseError" } }]
             }
           ],
           guidance: {}
@@ -1554,7 +1567,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
           files: [
             {
               path: "a.ts",
-              incomplete: [{ trait: "traits/example.md", reason: { _tag: "RateLimitError", retryAfterSeconds: 90 } }]
+              incomplete: [{ trait: "traits/example.trait", reason: { _tag: "RateLimitError", retryAfterSeconds: 90 } }]
             }
           ],
           guidance: {}
@@ -1580,7 +1593,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
             threshold: [0.45, 0.55],
             traits: [
               {
-                pin: { path: "traits/example.md", digest },
+                pin: { path: "traits/example.trait", digest },
                 content: { name: "example", purpose: "Example", assertion: "Check." }
               }
             ]
@@ -1589,7 +1602,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
             "a.ts": {
               read: { _tag: "Read", digest },
               traits: {
-                "traits/example.md": {
+                "traits/example.trait": {
                   _tag: "Incomplete",
                   reason: { _tag: "ModelTimeout" },
                   partial: { segments: [{ scores: TestScores.make(1, 0.1) }] }
@@ -1615,8 +1628,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
   const setupDismissals = Effect.fnUntraced(function* (segmenter?: Layer.Layer<Segmenter>) {
     const { fs, path, root, client, services } = yield* setup(undefined, segmenter)
     yield* fs.writeFileString(path.join(root, "traits.json"), `{"models":{"decision":"openai/gpt"}}`)
-    const markdown = yield* fs.readFileString(path.join(root, "traits/example.md"))
-    const trait = yield* Trait.resolve({ path: "traits/example.md", content: markdown })
+    const markdown = yield* fs.readFileString(path.join(root, "traits/example.trait"))
+    const trait = yield* Trait.resolve({ path: "traits/example.trait", content: markdown })
     const digest = yield* pipe("export {}", Digest.fromJson(S.String))
     const database = Effect.provide(pipe(services, Context.pick(SqlClient.SqlClient)))
     const saved = TestDatabase.assessed.pipe(database)
@@ -1673,7 +1686,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
       yield* TempRepo.write({ root, file: "excluded.md", content: "skip" })
       yield* TempRepo.write({
         root,
-        file: "traits/filtered.md",
+        file: "traits/filtered.trait",
         content: "---\nname: example\npath: '**/*.ts'\ncontent: 'no-match'\nassertion: Check.\npurpose: Explain.\n---\n"
       })
       const probabilities = { conforming: 0.9, violating: 0.1, "not-applicable": 0 }
@@ -1695,15 +1708,15 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
       const verbose = yield* client.callTool({ name: "check", arguments: { verbose: true } })
       const detail = yield* pipe(verbose.structuredContent, S.decodeUnknownEffect(Mcp.Check.CheckReply))
       assert.deepEqual<unknown>(detail.report?.guidance, {
-        "traits/example.md": { assertion: "Check this.", purpose: "Explain why." },
-        "traits/filtered.md": { assertion: "Check.", purpose: "Explain." }
+        "traits/example.trait": { assertion: "Check this.", purpose: "Explain why." },
+        "traits/filtered.trait": { assertion: "Check.", purpose: "Explain." }
       })
       yield* fs.writeFileString(path.join(root, "traits.json"), "invalid")
       yield* fs.writeFileString(path.join(root, "a.ts"), "different")
       const snapshot = yield* inspect({ path: "a.ts" })
       assert.isDefined(snapshot)
       assert.deepEqual<unknown>(snapshot.files, [{ path: "a.ts", digest }])
-      assert.deepEqual<unknown>(snapshot.excluded, [{ path: "a.ts", trait: "traits/filtered.md", by: "content" }])
+      assert.deepEqual<unknown>(snapshot.excluded, [{ path: "a.ts", trait: "traits/filtered.trait", by: "content" }])
       assert.deepEqual(
         Array.map(snapshot.report.findings, (finding) => finding.verdict._tag),
         ["Conforming", "NotApplicable"]
@@ -1716,7 +1729,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
       })
       const selected = yield* inspect({
         path: "a.ts",
-        trait: "traits/example.md",
+        trait: "traits/example.trait",
         location: { start: { line: 1, column: 4 }, end: { line: 1, column: 6 } }
       })
       assert.deepEqual(selected?.report.findings, [snapshot.report.findings[1]!])
@@ -1724,8 +1737,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
       assert.deepEqual(selected?.files, snapshot.files)
       assert.lengthOf(selected!.checkContext.traits, 1)
       assert.deepEqual(selected?.checkContext.traits[0], trait)
-      const skipped = yield* inspect({ path: "excluded.md", trait: "traits/example.md" })
-      assert.deepEqual<unknown>(skipped?.excluded, [{ path: "excluded.md", trait: "traits/example.md", by: "path" }])
+      const skipped = yield* inspect({ path: "excluded.md", trait: "traits/example.trait" })
+      assert.deepEqual<unknown>(skipped?.excluded, [{ path: "excluded.md", trait: "traits/example.trait", by: "path" }])
       assert.isEmpty(skipped!.files)
       assert.isEmpty(skipped!.report.findings)
       assert.isEmpty(skipped!.report.incomplete)
@@ -1743,7 +1756,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
         const first = yield* runCheck
         const decoded = yield* pipe(first.structuredContent, S.decodeUnknownEffect(Mcp.Check.CheckReply))
         assert.deepEqual<unknown>(decoded.report?.uncertain, {
-          "traits/example.md": {
+          "traits/example.trait": {
             assertion: "Check this.",
             range: [0.45, 0.55],
             segments: [{ path: "a.ts", reason: "applicability", scores: TestScores.make(0.5, 0.1) }]
@@ -1776,7 +1789,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
       const decoded = yield* pipe(first.structuredContent, S.decodeUnknownEffect(Mcp.Check.CheckReply))
       assert.deepEqual<unknown>(decoded.report?.files, [])
       assert.deepEqual<unknown>(decoded.report?.uncertain, {
-        "traits/example.md": {
+        "traits/example.trait": {
           assertion: "Check this.",
           range: [0.45, 0.55],
           segments: [{ path: "a.ts", reason: "conformance", scores: TestScores.make(0.8, 0.49) }]
@@ -1802,16 +1815,16 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
         name: "dismiss",
         arguments: { dismissals: [{ id: 1, reason: "Encoded fixture" }] }
       })
-      const file = path.join(root, "traits/example.md")
-      const moved = path.join(root, "traits/moved.md")
+      const file = path.join(root, "traits/example.trait")
+      const moved = path.join(root, "traits/moved.trait")
       const content = yield* fs.readFileString(file)
       const stale = { accepted: [], rejected: [{ id: 1, reason: "Stale" }], next: [Mcp.Dismiss.staleStep] }
-      const edited = { ...stale, warning: unchecked("traits/example.md") }
+      const edited = { ...stale, warning: unchecked("traits/example.trait") }
       yield* fs.rename(file, moved)
       const renamed = yield* dismiss
       assert.deepEqual(renamed.structuredContent, {
         ...stale,
-        warning: unchecked("traits/example.md", "traits/moved.md")
+        warning: unchecked("traits/example.trait", "traits/moved.trait")
       })
       yield* fs.rename(moved, file)
       yield* fs.writeFileString(file, String.replace(content, "Check this.", "Check that."))
@@ -1905,7 +1918,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
       assert.deepEqual<unknown>(detail.report?.findings, [
         {
           path: "a.ts",
-          trait: "traits/example.md",
+          trait: "traits/example.trait",
           threshold: [0.45, 0.55],
           scores: TestScores.make(1, 0.1),
           verdict: Report.Finding.FindingVerdict.cases.Dismissed.make({ reason: fixture })

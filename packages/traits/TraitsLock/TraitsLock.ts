@@ -17,7 +17,7 @@ import * as JsonString from "../util/JsonString.ts"
 
 const Rulings = S.Record(WorkspacePath, S.toType(Digest.Digest))
 
-/** The project's lock file: the rulings given on traits from places Git does not list for the project, each kept with the digest of the definition it was given on. They are stored grouped under each directory by file name without the .md every trait file ends in, each as y or n, for enabled or disabled, then the digest. */
+/** The project's lock file: the rulings given on traits from places Git does not list for the project, each kept with the digest of the definition it was given on. They are stored grouped under each directory by file name without the .trait every trait file ends in, each as y or n, for enabled or disabled, then the digest. */
 export type TraitsLock = typeof TraitsLock.Type
 export const TraitsLock = S.Record(
   S.String.check(
@@ -35,7 +35,7 @@ export const TraitsLock = S.Record(
 )
   .annotate({
     description:
-      "The traits enabled or disabled from places Git does not list for the project, such as submodules and ignored directories, grouped by workspace-relative directory and named without .md, stored in traits-lock.json. Managed with traits acquired."
+      "The traits enabled or disabled from places Git does not list for the project, such as submodules and ignored directories, grouped by workspace-relative directory and named without .trait, stored in traits-lock.json. Managed with traits acquired."
   })
   .pipe(
     S.decodeTo(
@@ -57,7 +57,7 @@ export const TraitsLock = S.Record(
             Array.map(
               Record.toEntries(files),
               ([name, [ruling, , digest]]) =>
-                [ruling, [`${directory === "." ? "" : `${directory}/`}${name}.md`, digest]] as const
+                [ruling, [`${directory === "." ? "" : `${directory}/`}${name}.trait`, digest]] as const
             )
           )
           const under = (given: "y" | "n") =>
@@ -76,7 +76,7 @@ export const TraitsLock = S.Record(
               Array.map(
                 entries,
                 ([file, ruling]) =>
-                  [pipe(file, String.replace(/^.*\//u, ""), String.replace(/\.md$/u, "")), ruling] as const
+                  [pipe(file, String.replace(/^.*\//u, ""), String.replace(/\.trait$/u, "")), ruling] as const
               )
             )
           ),

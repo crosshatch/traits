@@ -16,7 +16,7 @@ import * as TestScores from "./TestScores.ts"
 
 const digest = String.repeat("a", 64)
 const example = {
-  pin: { path: "traits/example.md", digest },
+  pin: { path: "traits/example.trait", digest },
   content: {
     name: "example",
     purpose: "Explain why.",
@@ -25,7 +25,7 @@ const example = {
   }
 }
 const other = {
-  pin: { path: "traits/other.md", digest },
+  pin: { path: "traits/other.trait", digest },
   content: { name: "other", purpose: "Other.", assertion: "Check that." }
 }
 const excluded = { _tag: "Excluded", by: "content" } as const
@@ -98,7 +98,7 @@ describe("reporting", () => {
           files: {
             "file.ts": {
               read: { _tag: "Read", digest },
-              traits: { "traits/example.md": assessed, "traits/other.md": assessed }
+              traits: { "traits/example.trait": assessed, "traits/other.trait": assessed }
             }
           }
         },
@@ -107,12 +107,12 @@ describe("reporting", () => {
       const report = yield* Report.make(run).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(report)
       const review = Report.ReviewInput.fromReport(report)
-      assert.strictEqual(review.guidance["traits/other.md"]?.purpose, "Other.")
-      assert.strictEqual(review.guidance["traits/example.md"]?.purpose, "Another trait.")
+      assert.strictEqual(review.guidance["traits/other.trait"]?.purpose, "Other.")
+      assert.strictEqual(review.guidance["traits/example.trait"]?.purpose, "Another trait.")
       const indexed = Report.indexFindings({ report, checkResult: run })
       assert.deepEqual(
         Array.map(Array.fromIterable(indexed.values()), (entry) => entry.trait.path),
-        ["traits/other.md", "traits/example.md"]
+        ["traits/other.trait", "traits/example.trait"]
       )
     })
   )
@@ -130,11 +130,11 @@ describe("reporting", () => {
             "file.ts": {
               read: { _tag: "Read", digest },
               traits: {
-                "traits/example.md": {
+                "traits/example.trait": {
                   _tag: "Assessed",
                   assessment: { segments: [{ scores: TestScores.make(1, 0.5) }] }
                 },
-                "traits/other.md": {
+                "traits/other.trait": {
                   _tag: "Assessed",
                   assessment: {
                     segments: [
@@ -159,14 +159,16 @@ describe("reporting", () => {
       )
       assert.deepEqual(Report.counts(report), { suspicions: 1, files: 1, incomplete: 0 })
       assert.deepEqual<unknown>(Report.Uncertain.fromReport(report), {
-        "traits/example.md": {
+        "traits/example.trait": {
           range: Threshold.standard,
           assertion: "Check this.",
           segments: [{ path: "file.ts", scores: TestScores.make(1, 0.5), reason: "conformance" }]
         }
       })
       const review = Report.ReviewInput.fromReport(report)
-      assert.deepEqual<unknown>(review.guidance, { "traits/other.md": { purpose: "Other.", assertion: "Check that." } })
+      assert.deepEqual<unknown>(review.guidance, {
+        "traits/other.trait": { purpose: "Other.", assertion: "Check that." }
+      })
       assert.lengthOf(review.files, 1)
       assert.deepEqual(
         Array.map(review.files[0]?.suspicions ?? [], (suspicion) => suspicion.metadata.id),
@@ -182,8 +184,8 @@ describe("reporting", () => {
     Effect.gen(function* () {
       const contradicting = { _tag: "Contradicting" } as const
       const contradiction = {
-        first: "traits/example.md",
-        second: "traits/other.md",
+        first: "traits/example.trait",
+        second: "traits/other.trait",
         relation: "contradiction",
         probability: 0.9
       } as const
@@ -193,15 +195,15 @@ describe("reporting", () => {
             context: {
               model: "openai/example",
               threshold: Threshold.standard,
-              traits: [example, other, { pin: { path: "traits/third.md", digest }, content: other.content }]
+              traits: [example, other, { pin: { path: "traits/third.trait", digest }, content: other.content }]
             },
             files: {
               "file.ts": {
                 read: { _tag: "Read", digest },
                 traits: {
-                  "traits/example.md": contradicting,
-                  "traits/other.md": contradicting,
-                  "traits/third.md": third
+                  "traits/example.trait": contradicting,
+                  "traits/other.trait": contradicting,
+                  "traits/third.trait": third
                 }
               }
             },
@@ -212,8 +214,8 @@ describe("reporting", () => {
           Effect.provide(Report.FindingIdGenerator.layer)
         )
       const guidance = {
-        "traits/example.md": { purpose: "Explain why.", assertion: "Check this.", body: "Details." },
-        "traits/other.md": { purpose: "Other.", assertion: "Check that." }
+        "traits/example.trait": { purpose: "Explain why.", assertion: "Check this.", body: "Details." },
+        "traits/other.trait": { purpose: "Other.", assertion: "Check that." }
       }
       const passing = yield* decode({
         _tag: "Assessed",
@@ -232,9 +234,9 @@ describe("reporting", () => {
       const review = Report.ReviewInput.fromReport(suspicious)
       assert.deepEqual(
         Array.map(review.files[0]?.suspicions ?? [], (suspicion) => suspicion.trait),
-        ["traits/third.md"]
+        ["traits/third.trait"]
       )
-      assert.hasAllKeys(review.guidance, ["traits/example.md", "traits/other.md", "traits/third.md"])
+      assert.hasAllKeys(review.guidance, ["traits/example.trait", "traits/other.trait", "traits/third.trait"])
     })
   )
 
@@ -300,7 +302,7 @@ describe("reporting", () => {
             "first.ts": {
               read: { _tag: "Read", digest },
               traits: {
-                "traits/example.md": {
+                "traits/example.trait": {
                   _tag: "Assessed",
                   assessment: {
                     segments: [
@@ -315,7 +317,7 @@ describe("reporting", () => {
             "second.ts": {
               read: { _tag: "Read", digest },
               traits: {
-                "traits/example.md": {
+                "traits/example.trait": {
                   _tag: "Assessed",
                   assessment: { segments: [{ scores: TestScores.make(0.95, 0.45) }] }
                 }
@@ -330,7 +332,7 @@ describe("reporting", () => {
       assert.include(report.findings[3]?.verdict, { _tag: "Uncertain", reason: "conformance" })
       assert.deepEqual(Report.ReviewInput.fromReport(report), { files: [], guidance: {} })
       assert.deepEqual<unknown>(Report.Uncertain.fromReport(report), {
-        "traits/example.md": {
+        "traits/example.trait": {
           subject: "Callbacks",
           assertion: "Check this.",
           range: [0.45, 0.55],
@@ -378,13 +380,13 @@ describe("reporting", () => {
             "clean.ts": {
               read: { _tag: "Read", digest },
               traits: {
-                "traits/example.md": {
+                "traits/example.trait": {
                   _tag: "Assessed",
                   assessment: {
                     segments: [{ scores: TestScores.make(1, 0.9) }, { scores: TestScores.make(0.1, 0.1) }]
                   }
                 },
-                "traits/other.md": excluded
+                "traits/other.trait": excluded
               }
             }
           }
@@ -413,12 +415,12 @@ describe("reporting", () => {
           files: {
             "clean.ts": {
               read: { _tag: "Read", digest },
-              traits: { "traits/example.md": excluded, "traits/other.md": excluded }
+              traits: { "traits/example.trait": excluded, "traits/other.trait": excluded }
             },
             "example.ts": {
               read: { _tag: "Read", digest },
               traits: {
-                "traits/example.md": {
+                "traits/example.trait": {
                   _tag: "Assessed",
                   assessment: {
                     segments: [
@@ -428,7 +430,7 @@ describe("reporting", () => {
                     ]
                   }
                 },
-                "traits/other.md": {
+                "traits/other.trait": {
                   _tag: "Assessed",
                   assessment: { segments: [{ scores: TestScores.make(1, 0.7) }] }
                 }
@@ -460,13 +462,13 @@ describe("reporting", () => {
             suspicions: [
               {
                 metadata: { id: 1, dismissible: true },
-                trait: "traits/example.md",
+                trait: "traits/example.trait",
                 conformance: 0.2,
                 threshold: Threshold.standard
               },
               {
                 metadata: { id: 2, dismissible: true },
-                trait: "traits/example.md",
+                trait: "traits/example.trait",
                 location,
                 conformance: 0.44,
                 threshold: Threshold.standard
@@ -475,7 +477,7 @@ describe("reporting", () => {
           }
         ],
         guidance: {
-          "traits/example.md": {
+          "traits/example.trait": {
             subject: "Callbacks",
             purpose: "Explain why.",
             assertion: "Check this.",
@@ -486,7 +488,7 @@ describe("reporting", () => {
       const text = yield* Report.render(report)
       assert.strictEqual(
         text,
-        "example.ts  suspicion  traits/example.md\nexample.ts:2:5-3:1  suspicion  traits/example.md"
+        "example.ts  suspicion  traits/example.trait\nexample.ts:2:5-3:1  suspicion  traits/example.trait"
       )
     })
   )
@@ -504,12 +506,12 @@ describe("reporting", () => {
           files: {
             "a.ts": {
               read: { _tag: "Read", digest },
-              traits: { "traits/example.md": { _tag: "Incomplete", reason }, "traits/other.md": excluded }
+              traits: { "traits/example.trait": { _tag: "Incomplete", reason }, "traits/other.trait": excluded }
             },
             "b.ts": {
               read: { _tag: "Read", digest },
               traits: {
-                "traits/example.md": {
+                "traits/example.trait": {
                   _tag: "Incomplete",
                   reason,
                   partial: { segments: [{ location: "2:5-3:1", scores: TestScores.make(1, 0.1) }] }
@@ -524,25 +526,25 @@ describe("reporting", () => {
       assert.isDefined(report)
       assert.isTrue(Report.hasIncomplete(report))
       assert.deepEqual<unknown>(Report.ReviewInput.fromReport(report).files, [
-        { path: "a.ts", incomplete: [{ trait: "traits/example.md", reason }] },
+        { path: "a.ts", incomplete: [{ trait: "traits/example.trait", reason }] },
         {
           path: "b.ts",
           suspicions: [
             {
               metadata: { id: 1, dismissible: false },
-              trait: "traits/example.md",
+              trait: "traits/example.trait",
               location,
               conformance: 0.1,
               threshold: Threshold.standard
             }
           ],
-          incomplete: [{ trait: "traits/example.md", reason }]
+          incomplete: [{ trait: "traits/example.trait", reason }]
         }
       ])
-      assert.hasAllKeys(report.guidance, ["traits/example.md"])
+      assert.hasAllKeys(report.guidance, ["traits/example.trait"])
       const text = yield* Report.render(report)
-      assert.include(text, "a.ts  incomplete  traits/example.md — The decision model timed out.")
-      assert.include(text, "b.ts:2:5-3:1  suspicion  traits/example.md")
+      assert.include(text, "a.ts  incomplete  traits/example.trait — The decision model timed out.")
+      assert.include(text, "b.ts:2:5-3:1  suspicion  traits/example.trait")
       const prompt = yield* Review.toPrompt(report)
       assert.include(prompt, '"id": 1')
       assert.include(prompt, '"dismissible": false')

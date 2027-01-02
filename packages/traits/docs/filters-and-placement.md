@@ -68,9 +68,10 @@ does. The warning does not fail the check.
 
 ## Where trait files live
 
-Traits finds trait files as Markdown directly inside a directory whose name ends
-in `traits`, such as `traits/`, `std.traits/` or `packages/core/api.traits/`. A
-directory like this is a **collection**.
+Traits finds `*.trait` files anywhere in the repository. You can put a file at
+the root, beside the code it governs, or in a **collection** such as
+`project.traits/`. Collections can contain subdirectories and ordinary Markdown
+files such as `README.md`. Only the `.trait` files define traits.
 
 Discovery looks among the files Git tracks or would track, so ignored files and
 submodules are left out. A trait file in one of those places, such as a
@@ -88,15 +89,18 @@ directories of them, that are not applied.
 
 ```json
 {
-  "disable": ["project.traits/experimental-*.md", "std.traits/some-trait.md"]
+  "disable": [
+    "project.traits/experimental-*.trait",
+    "std.traits/some-trait.trait"
+  ]
 }
 ```
 
 It works the same on the project's own traits and on acquired ones, where it
-wins over the rulings in `traits-lock.json`. Use it too for a Markdown file in a
-collection that is not a trait. A disabled file is still a check target unless
-`exclude` covers it, so [metatraits](metatraits.md) keep judging a trait that is
-switched off. A pattern that matches no trait file is reported as a warning.
+wins over the rulings in `traits-lock.json`. A disabled file is still a check
+target unless `exclude` covers it, so [metatraits](metatraits.md) keep judging a
+trait that is switched off. A pattern that matches no trait file is reported as
+a warning.
 
 ## Choosing a collection
 

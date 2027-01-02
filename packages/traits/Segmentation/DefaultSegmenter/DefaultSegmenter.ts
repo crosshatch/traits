@@ -27,7 +27,7 @@ export const layer = Layer.succeed(Segmenter, {
       if (/\.(?:json|ya?ml)$/u.test(path)) {
         return yaml(input)
       }
-      if (String.endsWith(path, ".md")) {
+      if (/\.(?:md|trait)$/u.test(path)) {
         return markdown(input)
       }
       if (String.endsWith(path, ".css")) {

@@ -202,7 +202,7 @@
       "type": "array",
       "allOf": [
         {
-          "description": "Project-relative globs for trait files and directories of them that are not applied, such as project.traits/experimental or std.traits/some-trait.md. These win over the rulings in traits-lock.json. A disabled trait file is still checked as a file unless exclude covers it."
+          "description": "Project-relative globs for trait files and directories of them that are not applied, such as project.traits/experimental or std.traits/some-trait.trait. These win over the rulings in traits-lock.json. A disabled trait file is still checked as a file unless exclude covers it."
         }
       ],
       "items": {

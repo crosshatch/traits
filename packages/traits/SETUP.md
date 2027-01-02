@@ -24,9 +24,70 @@ When you are the one following this page:
   Traits always skips files named `.env`, `traits.sqlite` or `traits.sqlite-*`
   during discovery, whether or not Git ignores them. Ignore any custom
   `--dotenv` file in the repository too.
+- On both installation and upgrade, follow
+  [Editing trait files](#editing-trait-files) to configure Git and the editors
+  the project uses.
+- Check which files the project's formatters, linters, pre-commit hooks and CI
+  jobs process. If a tool would unintentionally reformat or lint trait files,
+  exclude `**/*.trait` in that tool's configuration. For example, append
+  `"**/*.trait"` to `fmt.ignorePatterns` in a Vite+ project's `vite.config.ts`.
+  Preserve existing patterns and any checks specifically for traits. Keep trait
+  files visible to Git and Traits. Do not add this pattern to `.gitignore` or to
+  `exclude` or `disable` in `traits.json`.
 - Finish by telling the user to restart the MCP server, since it reads its
   command and its credentials only when it starts. Report any setup errors or
   warnings from the server’s startup instructions.
+
+## Editing trait files
+
+Add the following rule to the repository root's `.gitattributes`, creating the
+file if needed. Merge it with existing rules, preserving line endings and other
+attributes. Skip it if equivalent settings already apply. Each shared trait
+repository needs its own rule.
+
+```gitattributes
+*.trait text diff=markdown linguist-language=Markdown
+```
+
+Run `git check-attr text diff linguist-language -- example.trait` at the root.
+Expect `set`, `markdown` and `Markdown`, respectively. Commit the rule with the
+project so GitHub can use it.
+
+A [trait file](https://traits.sh/docs/trait-format) is Markdown with YAML
+frontmatter. Check the project's existing editor settings and merge the matching
+association below, keeping other mappings. If the project has no shared
+settings, offer the relevant snippet to the user. Leave personal settings alone
+unless asked to change them.
+
+**VS Code and compatible editors** (`.vscode/settings.json`)
+
+```json
+{
+  "files.associations": { "*.trait": "markdown" }
+}
+```
+
+**Zed** (`.zed/settings.json`)
+
+```json
+{
+  "file_types": { "Markdown": ["trait"] }
+}
+```
+
+**Neovim** (`init.lua`)
+
+```lua
+vim.filetype.add({ extension = { trait = "markdown" } })
+```
+
+**JetBrains IDEs** — Open Settings → Editor → File Types, select Markdown and
+add `*.trait` to its file name patterns.
+
+These associations can also activate Markdown formatters and linters. Check
+format-on-save and automatic fixes. If they rewrite trait files, exclude
+`*.trait` files in the relevant extension's settings while keeping those
+features enabled for ordinary Markdown.
 
 ## A new project
 
@@ -39,13 +100,13 @@ When you are the one following this page:
 
    Check the installed version with the project's package manager, for example
    `pnpm exec traits --version`. These instructions require Traits 0.7 or later.
-   If the installed version is older, stop and tell the user before changing
-   the project's configuration.
+   If the installed version is older, stop and tell the user before changing the
+   project's configuration.
 
-   By default, pnpm 12 skips releases less than 24 hours old. If pnpm
-   skipped the release, tell the user to retry after that window with
-   `pnpm add -D traits@latest` and check the version again. A regular update
-   can leave the project on 0.6.
+   By default, pnpm 12 skips releases less than 24 hours old. If pnpm skipped
+   the release, tell the user to retry after that window with
+   `pnpm add -D traits@latest` and check the version again. A regular update can
+   leave the project on 0.6.
 
 2. Create `traits.json` at the root of the repository, naming the model that
    checks the files as `provider/model`. The provider is `openai`, `openrouter`
@@ -61,10 +122,10 @@ When you are the one following this page:
    ```
 
    The schema that `$schema` names describes every other setting, all of them
-   optional. For `traits check --review`, set `agent`
-   in `traits.json` to an installed preset such as `"claude"` or `"codex"`, or
-   configure a custom command. The agent only reads: it never edits files. Agent
-   usage is billed separately from the decision model.
+   optional. For `traits check --review`, set `agent` in `traits.json` to an
+   installed preset such as `"claude"` or `"codex"`, or configure a custom
+   command. The agent only reads: it never edits files. Agent usage is billed
+   separately from the decision model.
 
 3. Give Traits the credentials of that provider.
 
@@ -81,9 +142,8 @@ When you are the one following this page:
    root of the main worktree. A variable already set in the environment takes
    precedence. To read another file, add `--dotenv <file>` to the command.
    Custom filenames follow normal discovery rules. Add the file to `.gitignore`.
-   If Git already tracks it, add its
-   workspace-relative path to `exclude` in `traits.json`.
-   Exclude any hard links separately.
+   If Git already tracks it, add its workspace-relative path to `exclude` in
+   `traits.json`. Exclude any hard links separately.
 
 4. Add the server to the harness, as shown for each one below, and restart it.
 
@@ -115,7 +175,7 @@ first four steps are done.
    | -------------------------------------------- | -------------------------------------------------------------------------------- |
    | `layerDecisionModel`                         | `models.decision`, as `provider/model`                                           |
    | `excludes`                                   | `exclude`, with any absolute path made relative to the root of the repository    |
-   | `excludeGitignored`                          | Nothing. Files that `.gitignore` ignores are always left out.                   |
+   | `excludeGitignored`                          | Nothing. Files that `.gitignore` ignores are always left out.                    |
    | `decisionConcurrency`, `fileReadConcurrency` | Nothing. `concurrency` counts files checked at once, so leave it at its default. |
    | `layerLanguageModel`                         | Nothing. Ask the user whether to set `agent`, which the schema describes.        |
 
@@ -128,8 +188,14 @@ first four steps are done.
    such as an `@effect/ai-*` provider package. The package no longer exports
    anything to import, so type checking fails for as long as the file is there.
 
-4. Rewrite the frontmatter of every trait. The files can stay where they are, in
-   `.agents/traits`.
+4. Rename each trait from `.md` to `.trait`, keeping ordinary Markdown files
+   such as READMEs unchanged. Traits finds `.trait` files at any depth. Update
+   references in configuration, scripts and metatraits, replacing the old
+   discovery glob `**/*traits/*.md` with `**/*.trait`. Update shared collections
+   to a revision that uses `.trait` and review changed definitions with
+   `traits acquired status`. Run `traits list traits` to verify discovery.
+
+   For traits that still use the earlier frontmatter fields:
 
    - Rename `requirement` to `assertion`.
    - Remove `applicability`. Where it names file types or locations, express it
@@ -187,17 +253,18 @@ dismissals or settings.
 
 Before it upgrades a database that holds decisions, Traits saves a copy of it
 outside the repository, and keeps only the copy from the last upgrade. A failed
-migration's error gives the copy's path. It is in the `before-upgrade` directory of
-Traits' data directory, with a short directory label and a hash of the full database path:
-`~/.local/share/traits/before-upgrade` on Linux, or under `$XDG_DATA_HOME` when that is
-set, `~/Library/Application Support/traits/before-upgrade` on macOS and
+migration's error gives the copy's path. It is in the `before-upgrade` directory
+of Traits' data directory, with a short directory label and a hash of the full
+database path: `~/.local/share/traits/before-upgrade` on Linux, or under
+`$XDG_DATA_HOME` when that is set,
+`~/Library/Application Support/traits/before-upgrade` on macOS and
 `%APPDATA%\traits\before-upgrade` on Windows.
 
 Before any repair, stop the Traits CLI and MCP servers in all worktrees and save
-a verified SQLite `.backup` of the file outside the repository, beside that
-copy and not in place of it. Make the repair on a copy of the database. Once the
-copy passes the checks below and holds as many models, assessments, segments
-and comparisons as the file it came from, with every dismissal, put it in the
+a verified SQLite `.backup` of the file outside the repository, beside that copy
+and not in place of it. Make the repair on a copy of the database. Once the copy
+passes the checks below and holds as many models, assessments, segments and
+comparisons as the file it came from, with every dismissal, put it in the
 database's place.
 
 If decisions or dismissals are missing after an upgrade that reported no error,
@@ -252,8 +319,8 @@ ask the user whether to [reset](#reset-the-assessment-store).
    `traits.json` in place.
 3. If the GitHub Action restores decisions saved in the old format, change its
    `cache-key` input to a fresh value.
-4. Restart Traits in the main checkout first. It creates a fresh database.
-   Then restart linked worktrees.
+4. Restart Traits in the main checkout first. It creates a fresh database. Then
+   restart linked worktrees.
 
 ## The command
 
@@ -327,8 +394,8 @@ Create `.cursor/mcp.json` at the root of the project, or add the server to
 
 Grok Build kept these paths from Cursor. The desktop app and the `grok` terminal
 interface both read them, so one file serves both. Check that the server is
-listed with `grok inspect`, with `cursor-agent mcp list` in the older Cursor CLI,
-or on the desktop app's Customize page.
+listed with `grok inspect`, with `cursor-agent mcp list` in the older Cursor
+CLI, or on the desktop app's Customize page.
 
 If you only use the terminal interface, you can run
 `grok mcp add --scope project traits -- npx traits mcp` instead. This writes
@@ -393,24 +460,24 @@ one does not show the server.
 
 A harness that T3 Code starts also reads its own configuration, so a server you
 added to the project for that harness works there too.
+
 ## Check that it works
 
 Restart the MCP server and check its startup instructions for errors or
 warnings. Traits checks configuration, credential presence, database access and
 required columns, Git ignore rules, trait files and agent capabilities. Setup
-checks ask no model and cannot verify provider access or agent
-authentication. Restart after changing the server environment or repairing a
-broken database.
+checks ask no model and cannot verify provider access or agent authentication.
+Restart after changing the server environment or repairing a broken database.
 
-CLI and MCP checks repeat these checks before asking the model. `traits check --review`
-requires a configured agent. An unavailable optional
+CLI and MCP checks repeat these checks before asking the model.
+`traits check --review` requires a configured agent. An unavailable optional
 agent or unignored database files produce warnings. CLI setup errors exit with
 code 3.
 
 To check file selection without checking, run `npx traits list files` or
 `npx traits list traits`. Both use project configuration and Git discovery.
-Neither requires a database or provider credentials. Every command except `--help` and `--version` runs inside a Git
-checkout.
+Neither requires a database or provider credentials. Every command except
+`--help` and `--version` runs inside a Git checkout.
 
 ## Run a check
 
@@ -425,9 +492,8 @@ choice in the main checkout's `traits.sqlite`.
 Ask your agent for trait checking to turn it back on. It calls `enable`.
 
 - **The agent has no `check` tool.** If `enable` is listed, ask for trait
-  checking. Refresh the tool list or reconnect if your
-  client still shows the old list. If no Traits tools appear, check the
-  harness's server logs.
+  checking. Refresh the tool list or reconnect if your client still shows the
+  old list. If no Traits tools appear, check the harness's server logs.
 - **The agent reports that Traits cannot check files.** Check the reported
   configuration or credential error. Restart the server after changing `.env`.
 - **Forms fail or disappear.** Remove `"elicitation": "form"` from `traits.json`

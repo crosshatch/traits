@@ -19,7 +19,7 @@ const ruling = ({
   Command.make(name, {
     trait: Argument.String("trait").pipe(
       Argument.withDescription(
-        "The trait file to rule on, relative to the current directory, such as std.traits/direct-callbacks.md. It must be one Git does not list for the project."
+        "The trait file to rule on, relative to the current directory, such as std.traits/direct-callbacks.trait. It must be one Git does not list for the project."
       )
     )
   }).pipe(

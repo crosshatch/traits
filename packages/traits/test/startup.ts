@@ -40,7 +40,7 @@ Effect.gen(function* () {
   const cli = yield* path.fromFileUrl(new URL("../dist/bin/traits.js", import.meta.url))
   const probe = new URL("../dist/test/workers/StartupProbe.js", import.meta.url).href
   const cwd = yield* TempRepo.make({
-    "traits/example.md": "---\nname: example\npurpose: Example\nassertion: Avoid bad.\n---\n",
+    "traits/example.trait": "---\nname: example\npurpose: Example\nassertion: Avoid bad.\n---\n",
     "traits.json": '{"models":{"decision":"openai/example"},"include":["*.ts"]}',
     ...Record.fromEntries(Arr.makeBy(100, (i) => [`a${i}.ts`, `export const bad = ${i}\n`]))
   })

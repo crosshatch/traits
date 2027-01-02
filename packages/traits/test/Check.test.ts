@@ -90,19 +90,19 @@ describe("check results", () => {
               threshold: Threshold.standard,
               traits: [
                 {
-                  pin: { path: "traits/example.md", digest },
+                  pin: { path: "traits/example.trait", digest },
                   content: { name: "example", purpose: "Example" }
                 }
               ]
             },
-            files: { [path]: { read: { _tag: "Read", digest }, traits: { "traits/example.md": excluded } } }
+            files: { [path]: { read: { _tag: "Read", digest }, traits: { "traits/example.trait": excluded } } }
           },
           accepts(Check.CheckResult)
         )
       )
     }
     assert.isTrue(
-      pipe({ read: { _tag: "Read", digest }, traits: { "traits/example.md": excluded } }, accepts(Check.FileResult))
+      pipe({ read: { _tag: "Read", digest }, traits: { "traits/example.trait": excluded } }, accepts(Check.FileResult))
     )
     assert.isFalse(
       pipe({ read: { _tag: "Read", digest }, traits: { "../example.md": excluded } }, accepts(Check.FileResult))
@@ -120,12 +120,12 @@ describe("check results", () => {
       context: { model: "openrouter/example", threshold: Threshold.standard, traits: Array.map(paths, source) },
       files: {}
     })
-    assert.isTrue(valid(run("traits/a.md")))
-    assert.isTrue(valid(run("traits/a.md", "traits/b.md")))
+    assert.isTrue(valid(run("traits/a.trait")))
+    assert.isTrue(valid(run("traits/a.trait", "traits/b.trait")))
   })
 
   it("rejects unknown and duplicate trait paths even when the names are distinct", () => {
-    const file = { path: "traits/shared.md", digest }
+    const file = { path: "traits/shared.trait", digest }
     const source = (name: string) => ({ pin: file, content: { name, purpose: "Example" } })
     const valid = accepts(Check.CheckResult)
     const context = { model: "openrouter/example", threshold: Threshold.standard, traits: [source("example")] }
@@ -167,10 +167,10 @@ describe("check results", () => {
         context: {
           model: "openrouter/example",
           threshold,
-          traits: [{ pin: { path: "traits/example.md", digest }, content: { name: "example", purpose: "Example" } }]
+          traits: [{ pin: { path: "traits/example.trait", digest }, content: { name: "example", purpose: "Example" } }]
         },
         files: {
-          "file.ts": { read: { _tag: "Read", digest }, traits: { "traits/example.md": example } }
+          "file.ts": { read: { _tag: "Read", digest }, traits: { "traits/example.trait": example } }
         }
       })
       assert.isTrue(valid(run([0.6, 0.7])))
@@ -350,18 +350,18 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const first = yield* runCheck({ answer: unavailable })
       assert.deepEqual<unknown>(first.context.traits, [resolved, advisory])
       assert.deepEqual<unknown>(first.files["a.ts"]?.traits, {
-        "traits/example.md": Check.TraitResult.cases.Incomplete.make({
+        "traits/example.trait": Check.TraitResult.cases.Incomplete.make({
           reason: Assessment.IncompleteAssessmentReason.IncompleteAssessmentReason.cases.UnknownError.make({})
         })
       })
       assert.deepEqual<unknown>(first.files["b.ts"]?.traits, {
-        "traits/example.md": Check.TraitResult.cases.Excluded.make({ by: "content" })
+        "traits/example.trait": Check.TraitResult.cases.Excluded.make({ by: "content" })
       })
       assert.deepEqual<unknown>(
         first.files["c.md"],
         Check.FileResult.make({
           read: Check.FileRead.cases.Unread.make({}),
-          traits: { "traits/example.md": Check.TraitResult.cases.Excluded.make({ by: "path" }) }
+          traits: { "traits/example.trait": Check.TraitResult.cases.Excluded.make({ by: "path" }) }
         })
       )
       const recorded = yield* saved
@@ -397,7 +397,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       } as const
       const suspected = yield* pipe(failed, S.decodeEffect(Assessment.Assessment))
       assert.deepEqual<unknown>(assessed.files["a.ts"]?.traits, {
-        "traits/example.md": Check.TraitResult.cases.Assessed.make({ assessment: suspected })
+        "traits/example.trait": Check.TraitResult.cases.Assessed.make({ assessment: suspected })
       })
       const decided = (path: string) =>
         TestDatabase.segmentDigest(path, "target").pipe(
@@ -424,7 +424,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       })
       const stored = yield* pipe(failed, S.decodeEffect(Assessment.Assessment))
       assert.deepEqual<unknown>(second.files["a.ts"]?.traits, {
-        "traits/example.md": Check.TraitResult.cases.Assessed.make({ assessment: stored })
+        "traits/example.trait": Check.TraitResult.cases.Assessed.make({ assessment: stored })
       })
       assert.deepEqual(second.files["c.md"], first.files["c.md"])
       assert.isUndefined(second.files["unselected.ts"])
@@ -435,7 +435,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         const settings = yield* pipe({ models: { decision } }, S.decodeEffect(TraitsConfig.TraitsConfig))
         const changed = yield* runCheck({ answer: unavailable, settings })
         assert.notDeepEqual(changed.context.model, assessed.context.model)
-        assert.strictEqual(changed.files["a.ts"]?.traits["traits/example.md"]?._tag, "Incomplete")
+        assert.strictEqual(changed.files["a.ts"]?.traits["traits/example.trait"]?._tag, "Incomplete")
       }
       const revised = yield* pipe([0.7, 0.8] as const, S.decodeEffect(Threshold.Threshold))
       const rescored = yield* runCheck({
@@ -449,7 +449,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       assert.deepEqual<unknown>(refreshed, snapshot)
       assert.deepEqual(rescored.context.threshold, revised)
       assert.deepEqual<unknown>(rescored.files["a.ts"]?.traits, {
-        "traits/example.md": Check.TraitResult.cases.Assessed.make({ assessment: stored })
+        "traits/example.trait": Check.TraitResult.cases.Assessed.make({ assessment: stored })
       })
       assert.deepEqual(rescored.context.model, assessed.context.model)
     })
@@ -470,7 +470,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
             threshold: Threshold.standard,
             traits: [
               {
-                pin: { path: "traits/example.md", digest },
+                pin: { path: "traits/example.trait", digest },
                 content: { name, purpose: "Example", assertion: "Check this." }
               }
             ]
@@ -478,7 +478,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
           files: {
             [source]: {
               read: { _tag: "Read", digest: file.digest },
-              traits: { "traits/example.md": { _tag: "Assessed", assessment: { segments: [{ scores }] } } }
+              traits: { "traits/example.trait": { _tag: "Assessed", assessment: { segments: [{ scores }] } } }
             }
           }
         },
@@ -622,7 +622,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
           ...before,
           context: {
             ...before.context,
-            traits: [{ ...resolved, pin: { ...resolved.pin, path: "other.traits/moved.md" } }]
+            traits: [{ ...resolved, pin: { ...resolved.pin, path: "other.traits/moved.trait" } }]
           }
         }).pipe(provide())
         assert.isEmpty(stale.accepted)
@@ -729,15 +729,15 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const trait = (name: string) => `---\nname: ${name}\npurpose: Example\nassertion: Check this.\n---\n`
-      const root = yield* TempRepo.make({ "a.ts": "example", "traits/first.md": trait("first") })
+      const root = yield* TempRepo.make({ "a.ts": "example", "traits/first.trait": trait("first") })
       yield* Effect.gen(function* () {
         const before = yield* Check.check
         assert.deepEqual(Record.keys(before.files), ["a.ts"])
         yield* fs.rename(`${root}/a.ts`, `${root}/b.ts`)
-        yield* TempRepo.write({ root, file: "traits/second.md", content: trait("second") })
+        yield* TempRepo.write({ root, file: "traits/second.trait", content: trait("second") })
         const after = yield* Effect.provide(Check.check, GitFiles.layer, { local: true })
         assert.deepEqual(Record.keys(after.files), ["b.ts"])
-        assert.deepEqual(Record.keys(after.files["b.ts"]!.traits), ["traits/first.md", "traits/second.md"])
+        assert.deepEqual(Record.keys(after.files["b.ts"]!.traits), ["traits/first.trait", "traits/second.trait"])
       }).pipe(
         Effect.provide([
           TempRepo.layer(root, { include: ["*.ts"] }),
@@ -794,7 +794,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         Effect.provide([TempRepo.layerRoot(root), TestDatabase.layerFromTemporaryDirectory])
       )
       const unassessed = {
-        "traits/open.md": Check.TraitResult.cases.Incomplete.make({
+        "traits/open.trait": Check.TraitResult.cases.Incomplete.make({
           reason: Assessment.IncompleteAssessmentReason.IncompleteAssessmentReason.cases.UnknownError.make({})
         })
       }
@@ -849,7 +849,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       )
       assert.deepEqual<unknown>(result.files["large.lock"], {
         read: Check.FileRead.cases.Oversized.make({ bytes: 65, limit: 64 }),
-        traits: { "traits/open.md": Check.TraitResult.cases.Excluded.make({ by: "size" }) }
+        traits: { "traits/open.trait": Check.TraitResult.cases.Excluded.make({ by: "size" }) }
       })
       assert.strictEqual(result.files["allowed/large.md"]?.read._tag, "Read")
       assert.strictEqual(
@@ -911,24 +911,24 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const outcomes = (result: Check.CheckResult) => Record.map(result.files, (file) => Record.keys(file.traits))
       const all = yield* run({})
       assert.deepStrictEqual(outcomes(all), {
-        "docs/c.md": ["traits/first.md", "traits/second.md"],
-        "src/[id]/b.ts": ["traits/first.md", "traits/second.md"],
-        "src/a.ts": ["traits/first.md", "traits/second.md"]
+        "docs/c.md": ["traits/first.trait", "traits/second.trait"],
+        "src/[id]/b.ts": ["traits/first.trait", "traits/second.trait"],
+        "src/a.ts": ["traits/first.trait", "traits/second.trait"]
       })
       const narrowed = yield* run({
         files: ["src/[id]/b.ts", "docs", "skipped/**"],
-        traits: ["traits/sec*.md"]
+        traits: ["traits/sec*.trait"]
       })
       assert.deepStrictEqual(outcomes(narrowed), {
-        "docs/c.md": ["traits/second.md"],
-        "src/[id]/b.ts": ["traits/second.md"]
+        "docs/c.md": ["traits/second.trait"],
+        "src/[id]/b.ts": ["traits/second.trait"]
       })
       assert.lengthOf(narrowed.context.traits, 2)
       const none = yield* run({ files: ["absent"] })
       assert.deepStrictEqual(outcomes(none), {})
-      const error = yield* Effect.flip(run({ traits: ["traits", "traits/third.md"] }))
+      const error = yield* Effect.flip(run({ traits: ["traits", "traits/third.trait"] }))
       assert.instanceOf(error, Check.UnmatchedTraitSelectionError)
-      assert.deepStrictEqual<ReadonlyArray<string>>(error.patterns, ["traits/third.md"])
+      assert.deepStrictEqual<ReadonlyArray<string>>(error.patterns, ["traits/third.trait"])
     })
   )
 
@@ -997,17 +997,17 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const report = yield* Report.make(failed).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(report)
       assert.isTrue(Report.hasIncomplete(report))
-      assert.strictEqual(failed.files["a.ts"]?.traits["traits/spread.md"]?._tag, "Assessed")
+      assert.strictEqual(failed.files["a.ts"]?.traits["traits/spread.trait"]?._tag, "Assessed")
       const { contradictions, files } = yield* run(true)
       assert.lengthOf(contradictions ?? [], 1)
       assert.deepEqual(
         new Set([contradictions?.[0]?.first, contradictions?.[0]?.second]),
-        new Set(["traits/spread.md", "traits/nest.md"])
+        new Set(["traits/spread.trait", "traits/nest.trait"])
       )
       assert.strictEqual(contradictions?.[0]?.relation, "contradiction")
       assert.deepEqual<unknown>(files["a.ts"]?.traits, {
-        "traits/spread.md": Check.TraitResult.cases.Contradicting.make({}),
-        "traits/nest.md": Check.TraitResult.cases.Contradicting.make({})
+        "traits/spread.trait": Check.TraitResult.cases.Contradicting.make({}),
+        "traits/nest.trait": Check.TraitResult.cases.Contradicting.make({})
       })
     })
   )
@@ -1068,14 +1068,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const byBaseline = Check.TraitResult.cases.Excluded.make({ by: "baseline" })
       const passed = yield* check
       assert.deepEqual<unknown>(passed.files["a.ts"]?.traits, {
-        "traits/open.md": byBaseline,
-        "traits/scoped.md": Check.TraitResult.cases.Excluded.make({ by: "path" }),
-        "traits/filtered.md": byBaseline
+        "traits/open.trait": byBaseline,
+        "traits/scoped.trait": Check.TraitResult.cases.Excluded.make({ by: "path" }),
+        "traits/filtered.trait": byBaseline
       })
       assert.deepEqual<unknown>(passed.files["b.ts"]?.traits, {
-        "traits/open.md": byBaseline,
-        "traits/scoped.md": byBaseline,
-        "traits/filtered.md": Check.TraitResult.cases.Excluded.make({ by: "content" })
+        "traits/open.trait": byBaseline,
+        "traits/scoped.trait": byBaseline,
+        "traits/filtered.trait": Check.TraitResult.cases.Excluded.make({ by: "content" })
       })
       const report = yield* Report.make(passed).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       // A baseline covers file assessments, not unanswered comparisons between traits.
@@ -1087,8 +1087,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       })
       yield* TempRepo.write({ root, file: "a.ts", content: "target changed" })
       const edited = yield* check
-      assert.strictEqual(edited.files["a.ts"]?.traits["traits/open.md"]?._tag, "Incomplete")
-      assert.deepEqual<unknown>(edited.files["b.ts"]?.traits["traits/open.md"], byBaseline)
+      assert.strictEqual(edited.files["a.ts"]?.traits["traits/open.trait"]?._tag, "Incomplete")
+      assert.deepEqual<unknown>(edited.files["b.ts"]?.traits["traits/open.trait"], byBaseline)
     })
   )
 
@@ -1178,13 +1178,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       assert.strictEqual(added, 1)
       const passed = yield* provide(Check.check)
       assert.deepEqual<unknown>(passed.files[input.path]?.traits, {
-        "traits/open.md": Check.TraitResult.cases.Excluded.make({ by: "baseline" })
+        "traits/open.trait": Check.TraitResult.cases.Excluded.make({ by: "baseline" })
       })
       assert.isEmpty(questions)
       yield* TempRepo.write({ root, file: input.path, content: "ac" })
       const edited = yield* provide(Check.check)
       assert.deepEqual(questions, [1])
-      const outcome = edited.files[input.path]?.traits["traits/open.md"]
+      const outcome = edited.files[input.path]?.traits["traits/open.trait"]
       assert.strictEqual(outcome?._tag, "Assessed")
       assert.deepEqual<unknown>(
         Array.map(Check.assessment(outcome)?.segments ?? [], (segment) => segment.location),

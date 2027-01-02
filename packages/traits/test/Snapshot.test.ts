@@ -132,7 +132,7 @@ layer(NodeServices.layer)("--snapshot", (it) => {
   it.effect("reuses comparisons saved by the first check after a baseline", () =>
     Effect.gen(function* () {
       const { run } = yield* setup({
-        "traits/other.md": "---\nname: other\npurpose: Safety\nassertion: Avoid casts.\n---\n"
+        "traits/other.trait": "---\nname: other\npurpose: Safety\nassertion: Avoid casts.\n---\n"
       })
       yield* run(["baseline"])
       const cold = yield* run(check)

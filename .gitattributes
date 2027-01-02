@@ -1,1 +1,2 @@
 * text=auto eol=lf
+*.trait text diff=markdown linguist-language=Markdown

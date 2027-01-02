@@ -13,7 +13,7 @@ import * as TempRepo from "./TempRepo.ts"
 export const entry = fileURLToPath(new URL("../Cli/dev.ts", import.meta.url))
 
 export const example = {
-  "traits/example.md": "---\nname: example\npurpose: Example\nassertion: Avoid bad.\n---\n"
+  "traits/example.trait": "---\nname: example\npurpose: Example\nassertion: Avoid bad.\n---\n"
 }
 
 /** A fresh repository and a source CLI with an isolated home and an offline provider. */

@@ -395,7 +395,7 @@ describe("decision batching", () => {
         Stream.concat(Stream.fail("failed")),
         trackPack({
           segment: { input: { path: "a.ts", content: "alpha" } },
-          traits: [trait("a.md"), trait("b.md"), trait("c.md")]
+          traits: [trait("a.trait"), trait("b.trait"), trait("c.trait")]
         }),
         Stream.tap(() => Effect.sync(() => assert.strictEqual(active.size, 1))),
         Stream.runDrain,
@@ -419,8 +419,8 @@ describe("decision batching", () => {
         Effect.result
       )
       assert.isTrue(Result.isFailure(result))
-      assert.deepEqual(suspicions, ["b.md"])
-      assert.deepEqual(finished, [["b.md", "c.md"], ["a.md"]])
+      assert.deepEqual(suspicions, ["b.trait"])
+      assert.deepEqual(finished, [["b.trait", "c.trait"], ["a.trait"]])
       assert.strictEqual(active.size, 0)
     })
   )
@@ -436,7 +436,12 @@ describe("decision batching", () => {
       )
       const answered = yield* decideConformance({
         segment,
-        traits: [trait(`${prefix}alpha.md`), trait(`${prefix}beta.md`), trait("gamma.md"), trait("delta.md")]
+        traits: [
+          trait(`${prefix}alpha.trait`),
+          trait(`${prefix}beta.trait`),
+          trait("gamma.trait"),
+          trait("delta.trait")
+        ]
       }).pipe(
         Stream.runCollect,
         Effect.map(Array.flatten),
@@ -458,13 +463,13 @@ describe("decision batching", () => {
       )
       assert.sameMembers(
         Array.map(answered, (answer) => answer.trait),
-        [`${prefix}alpha.md`, `${prefix}beta.md`, "gamma.md", "delta.md"]
+        [`${prefix}alpha.trait`, `${prefix}beta.trait`, "gamma.trait", "delta.trait"]
       )
       assert.deepEqual(
         Array.flatMap(answered, ({ trait, outcome }) =>
           Result.isSuccess(outcome) && outcome.success.label === "violating" ? [trait] : []
         ),
-        [`${prefix}beta.md`]
+        [`${prefix}beta.trait`]
       )
     }).pipe(
       Effect.provideService(TokenCounter, characterCounter),

@@ -30,7 +30,7 @@ export const isOutside =
  * Where every trait file from outside the project's own files stands. It looks in the places the files with rulings
  * came from, and in the directory given, for trait files Git does not list for the project: those of submodules and of
  * ignored directories such as node_modules. The place a file came from is its submodule or its package, or failing
- * both the directory it lies in. Links to the project's own files are passed over, and so is Markdown that does not
+ * both the directory it lies in. Links to the project's own files are passed over, and so is a .trait file that does not
  * parse as a trait unless a ruling names it. A ruling no longer applies, and its file counts as removed, when the
  * file has become one of the project's own, or is missing while the place it came from is still there: its submodule
  * has content, its package is installed, or, for any other directory, the top-level directory it lies in exists.

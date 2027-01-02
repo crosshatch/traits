@@ -27,7 +27,7 @@ export const repository = "acme/shared"
 const pullRequests = `https://github.test/${repository}/pull/`
 
 /**
- * A bare repository holding traits/shared.md on main, standing in for one on GitHub, and a process spawner whose gh
+ * A bare repository holding traits/shared.trait on main, standing in for one on GitHub, and a process spawner whose gh
  * answers for it: it opens pull requests against the repository and merges them by squashing. The state says who the
  * user is to the repository and whether merging works.
  */
@@ -48,7 +48,7 @@ export const make = Effect.gen(function* () {
   /** Commits a trait to main as someone else would. */
   const upstream = Effect.fnUntraced(function* (name: string) {
     yield* git(scratch, ["pull", "--quiet", "origin", "main"]).pipe(Effect.ignore)
-    yield* TempRepo.write({ root: scratch, file: `traits/${name}.md`, content: definition(name) })
+    yield* TempRepo.write({ root: scratch, file: `traits/${name}.trait`, content: definition(name) })
     yield* git(scratch, ["add", "."])
     yield* git(scratch, ["commit", "--quiet", "-m", name])
     yield* git(scratch, ["push", "--quiet", "origin", "main"])

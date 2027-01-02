@@ -26,43 +26,43 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Workspac
         "ignored.ts": "",
         "docs/b.md": "",
         "docs/skip/c.md": "",
-        "traits/x.md": "",
-        "src/traits/y.md": "",
+        "traits/x.trait": "",
+        "src/traits/y.trait": "",
         "node_modules/dep/index.js": "",
-        "node_modules/dep/traits/z.md": "",
-        "node_modules/other/traits/w.md": ""
+        "node_modules/dep/traits/z.trait": "",
+        "node_modules/other/traits/w.trait": ""
       })
 
       const all = yield* list(root)
       assert.deepEqual(all, {
-        files: [".gitignore", "a.ts", "docs/b.md", "docs/skip/c.md", "src/traits/y.md", "traits/x.md"],
-        traitFiles: ["src/traits/y.md", "traits/x.md"]
+        files: [".gitignore", "a.ts", "docs/b.md", "docs/skip/c.md", "src/traits/y.trait", "traits/x.trait"],
+        traitFiles: ["src/traits/y.trait", "traits/x.trait"]
       })
 
       const typescript = yield* list(root, { include: ["*.ts"] })
       assert.deepEqual(typescript, {
         files: ["a.ts"],
-        traitFiles: ["src/traits/y.md", "traits/x.md"]
+        traitFiles: ["src/traits/y.trait", "traits/x.trait"]
       })
 
       const narrowed = yield* list(root, {
-        include: ["docs", "src/**", "traits/*.md"],
+        include: ["docs", "src/**", "traits/*.trait"],
         exclude: ["docs/skip"]
       })
       assert.deepEqual(narrowed, {
-        files: ["docs/b.md", "src/traits/y.md", "traits/x.md"],
-        traitFiles: ["src/traits/y.md", "traits/x.md"]
+        files: ["docs/b.md", "src/traits/y.trait", "traits/x.trait"],
+        traitFiles: ["src/traits/y.trait", "traits/x.trait"]
       })
 
       const excluded = yield* list(root, { exclude: ["traits"] })
       assert.deepEqual(excluded, {
-        files: [".gitignore", "a.ts", "docs/b.md", "docs/skip/c.md", "src/traits/y.md"],
-        traitFiles: ["src/traits/y.md", "traits/x.md"]
+        files: [".gitignore", "a.ts", "docs/b.md", "docs/skip/c.md", "src/traits/y.trait"],
+        traitFiles: ["src/traits/y.trait", "traits/x.trait"]
       })
 
-      const disabled = yield* list(root, { disable: ["traits", "src/traits/*.md"] })
+      const disabled = yield* list(root, { disable: ["traits", "src/traits/*.trait"] })
       assert.deepEqual(disabled, {
-        files: [".gitignore", "a.ts", "docs/b.md", "docs/skip/c.md", "src/traits/y.md", "traits/x.md"],
+        files: [".gitignore", "a.ts", "docs/b.md", "docs/skip/c.md", "src/traits/y.trait", "traits/x.trait"],
         traitFiles: []
       })
     })
@@ -113,7 +113,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Workspac
       const outside = yield* TempRepo.make({ "private.ts": "" })
       yield* fs.symlink(path.join(root, "skip/private.ts"), path.join(root, "alias.ts"))
       yield* fs.makeDirectory(path.join(root, "traits"))
-      yield* fs.symlink(path.join(root, "skip/private.ts"), path.join(root, "traits/alias.md"))
+      yield* fs.symlink(path.join(root, "skip/private.ts"), path.join(root, "traits/alias.trait"))
       yield* fs.symlink(path.join(root, ".git/config"), path.join(root, "metadata"))
       yield* fs.symlink(path.join(outside, "private.ts"), path.join(root, "external.ts"))
       const selected = yield* list(root, { exclude: ["skip"] })
@@ -127,9 +127,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Workspac
       const path = yield* Path.Path
       // Windows forbids tabs in filenames. Exercise Git's tab delimiter on systems that allow them.
       const filename = path.sep === "\\" ? "a b.ts" : "a\tb.ts"
-      const root = yield* TempRepo.make({ [filename]: "", "traits/deleted.md": "" })
+      const root = yield* TempRepo.make({ [filename]: "", "traits/deleted.trait": "" })
       yield* ChildProcess.make("git", ["-C", root, "add", "--force", "."]).pipe(ProcessUtil.run, ProcessUtil.checked)
-      yield* fs.remove(path.join(root, "traits/deleted.md"))
+      yield* fs.remove(path.join(root, "traits/deleted.trait"))
       const listed = yield* list(root)
       assert.deepEqual(listed, { files: [filename], traitFiles: [] })
     })
@@ -137,7 +137,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Workspac
 
   it.effect("leaves submodule traits out", () =>
     Effect.gen(function* () {
-      const root = yield* TempRepo.make({ "vendor/traits/example.md": "", "vendor/a.ts": "" })
+      const root = yield* TempRepo.make({ "vendor/traits/example.trait": "", "vendor/a.ts": "" })
       // A gitlink is the superproject's index entry for a submodule.
       yield* ChildProcess.make("git", [
         "-C",

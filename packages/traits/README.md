@@ -7,7 +7,8 @@
 [![discord](https://img.shields.io/badge/discord-join-6D5BD0?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/CSXCRUKjh9)
 
 Traits turns your feedback into traits your agent keeps, checks every change
-against, and sharpens as it goes. For example, save this trait in `std.traits/direct-callbacks.md`.
+against, and sharpens as it goes. For example, save this trait in
+`std.traits/direct-callbacks.trait`.
 
 ```markdown
 ---
@@ -49,6 +50,7 @@ available as Markdown for agents, indexed at
 - [Introduction](https://traits.sh/docs/introduction)
 - [Install](https://traits.sh/docs/install)
 - [What is a trait?](https://traits.sh/docs/traits)
+- [Trait format and tooling](https://traits.sh/docs/trait-format)
 - [Learning from feedback](https://traits.sh/docs/reflect)
 - [How checks work](https://traits.sh/docs/how-checks-work)
 - [GitHub Action](https://traits.sh/docs/github-action)

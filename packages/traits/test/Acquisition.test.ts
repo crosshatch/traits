@@ -87,15 +87,15 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
       const root = yield* TempRepo.make({
         ".gitignore": "node_modules/\n",
         "traits.json": `{ "models": { "decision": "openai/gpt" }, "exclude": ["skip"] }`,
-        "traits/local.md": definition("local"),
-        "node_modules/dep/traits/a.md": definition("a"),
-        "node_modules/dep/traits/b.md": definition("b"),
+        "traits/local.trait": definition("local"),
+        "node_modules/dep/traits/a.trait": definition("a"),
+        "node_modules/dep/traits/b.trait": definition("b"),
         "node_modules/dep/traits/README.txt": "",
-        "node_modules/dep/node_modules/nested/traits/n.md": definition("n"),
-        "node_modules/other/traits/o.md": definition("o")
+        "node_modules/dep/node_modules/nested/traits/n.trait": definition("n"),
+        "node_modules/other/traits/o.trait": definition("o")
       })
-      const a = "node_modules/dep/traits/a.md"
-      const b = "node_modules/dep/traits/b.md"
+      const a = "node_modules/dep/traits/a.trait"
+      const b = "node_modules/dep/traits/b.trait"
 
       yield* expectState(
         { root },
@@ -105,7 +105,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
           pending: [],
           unreadable: [],
           removed: [],
-          traitFiles: ["traits/local.md"]
+          traitFiles: ["traits/local.trait"]
         }
       )
       yield* expectState(
@@ -116,7 +116,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
           pending: [a, b],
           unreadable: [],
           removed: [],
-          traitFiles: ["traits/local.md"]
+          traitFiles: ["traits/local.trait"]
         }
       )
 
@@ -126,7 +126,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
       )
       assert.strictEqual(stale._tag, "StaleRulingError")
       const own = yield* Effect.flip(
-        Acquisition.record({ path: "traits/local.md", digest: outdated, enabled: true }).pipe(
+        Acquisition.record({ path: "traits/local.trait", digest: outdated, enabled: true }).pipe(
           Effect.provide(configured(root))
         )
       )
@@ -141,7 +141,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
           pending: [b],
           unreadable: [],
           removed: [],
-          traitFiles: [a, "traits/local.md"]
+          traitFiles: [a, "traits/local.trait"]
         }
       )
 
@@ -161,7 +161,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
           pending: [],
           unreadable: [],
           removed: [],
-          traitFiles: [a, "traits/local.md"]
+          traitFiles: [a, "traits/local.trait"]
         }
       )
 
@@ -170,13 +170,13 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
       yield* Acquisition.record({ path: b, enabled: true }).pipe(Effect.provide(configured(root)))
       yield* expectState(
         { root },
-        { enabled: [b], disabled: [a], pending: [], unreadable: [], removed: [], traitFiles: [b, "traits/local.md"] }
+        { enabled: [b], disabled: [a], pending: [], unreadable: [], removed: [], traitFiles: [b, "traits/local.trait"] }
       )
       yield* Acquisition.record({ path: a, enabled: true }).pipe(Effect.provide(configured(root)))
       yield* Acquisition.record({ path: b, enabled: false }).pipe(Effect.provide(configured(root)))
       yield* expectState(
         { root },
-        { enabled: [a], disabled: [b], pending: [], unreadable: [], removed: [], traitFiles: [a, "traits/local.md"] }
+        { enabled: [a], disabled: [b], pending: [], unreadable: [], removed: [], traitFiles: [a, "traits/local.trait"] }
       )
 
       // A changed definition is left out until it is reviewed again.
@@ -190,7 +190,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
           pending: [`${a} (enabled)`, `${b} (disabled)`],
           unreadable: [],
           removed: [],
-          traitFiles: ["traits/local.md"]
+          traitFiles: ["traits/local.trait"]
         }
       )
       yield* give({ root, path: b, enabled: true })
@@ -203,12 +203,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
           pending: [],
           unreadable: [],
           removed: [],
-          traitFiles: [b, "traits/local.md"]
+          traitFiles: [b, "traits/local.trait"]
         }
       )
 
       // A trait the package adds in another of its directories is found from the rulings already given.
-      const added = "node_modules/dep/src/traits/added.md"
+      const added = "node_modules/dep/src/traits/added.trait"
       yield* TempRepo.write({ root, file: added, content: definition("added") })
       const upgraded = yield* state(root)
       assert.deepEqual(upgraded.pending, [added])
@@ -224,7 +224,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
           pending: [],
           unreadable: [a],
           removed: [b],
-          traitFiles: ["traits/local.md"]
+          traitFiles: ["traits/local.trait"]
         }
       )
       const rulings = Effect.map(fs.readFileString(path.join(root, "traits-lock.json")), String.includes('"b"'))
@@ -241,7 +241,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
           pending: [],
           unreadable: [a],
           removed: [],
-          traitFiles: ["traits/local.md"]
+          traitFiles: ["traits/local.trait"]
         }
       )
     })
@@ -255,12 +255,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
       const root = yield* TempRepo.make({
         "traits.json": `{ "models": { "decision": "openai/gpt" } }`,
         "traits-lock.json": `{ "traits": { "local": "y:${digest}" }, ".": { "notes": "n:${digest}" } }`,
-        "traits/local.md": definition("local"),
-        "notes.md": ""
+        "traits/local.trait": definition("local"),
+        "notes.trait": definition("notes")
       })
       const found = yield* state(root)
-      assert.deepEqual(found.removed, ["notes.md", "traits/local.md"])
-      assert.deepEqual(found.traitFiles, ["traits/local.md"])
+      assert.deepEqual(found.removed, ["notes.trait", "traits/local.trait"])
+      assert.deepEqual(found.traitFiles, ["notes.trait", "traits/local.trait"])
       yield* Acquisition.reconcile().pipe(Effect.provide(configured(root)))
       const saved = yield* fs.readFileString(path.join(root, "traits-lock.json"))
       assert.strictEqual(saved, "{}\n")
@@ -278,18 +278,18 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
         "traits.json": config("tabs"),
         "format.mjs":
           'let text = ""; process.stdin.on("data", (chunk) => (text += chunk)).on("end", () => process.stdout.write(process.argv[2] === "tabs" && process.argv[3] === "traits-lock.json" ? JSON.stringify(JSON.parse(text), null, "\\t") : "formatted"))',
-        "node_modules/dep/traits/a.md": definition("a"),
-        "node_modules/dep/traits/b.md": definition("b")
+        "node_modules/dep/traits/a.trait": definition("a"),
+        "node_modules/dep/traits/b.trait": definition("b")
       })
       const file = path.join(root, "traits-lock.json")
 
-      yield* give({ root, path: "node_modules/dep/traits/a.md", enabled: true, directory: "node_modules/dep" })
+      yield* give({ root, path: "node_modules/dep/traits/a.trait", enabled: true, directory: "node_modules/dep" })
       const saved = yield* fs.readFileString(file)
       assert.match(saved, /^\{\n\t"node_modules\/dep\/traits": \{\n\t\t"a": "y:[0-9a-f]{64}"\n\t\}\n\}$/u)
 
       yield* fs.writeFileString(path.join(root, "traits.json"), config("text"))
       const failure = yield* Effect.flip(
-        give({ root, path: "node_modules/dep/traits/b.md", enabled: true, directory: "node_modules/dep" })
+        give({ root, path: "node_modules/dep/traits/b.trait", enabled: true, directory: "node_modules/dep" })
       )
       assert.strictEqual(failure._tag, "SchemaError")
       const kept = yield* fs.readFileString(file)
@@ -300,10 +300,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
   it.effect("finds submodule traits, leaves out disabled ones and ignores the project's own", () =>
     Effect.gen(function* () {
       const root = yield* TempRepo.make({
-        "traits.json": `{ "models": { "decision": "openai/gpt" }, "disable": ["vendor/traits/skipped.md"] }`,
-        "traits/local.md": definition("local"),
-        "vendor/traits/shared.md": definition("shared"),
-        "vendor/traits/skipped.md": definition("skipped"),
+        "traits.json": `{ "models": { "decision": "openai/gpt" }, "disable": ["vendor/traits/skipped.trait"] }`,
+        "traits/local.trait": definition("local"),
+        "vendor/traits/shared.trait": definition("shared"),
+        "vendor/traits/skipped.trait": definition("skipped"),
         "vendor/a.ts": ""
       })
       // A gitlink is the superproject's index entry for a submodule.
@@ -316,18 +316,18 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
         "160000,1111111111111111111111111111111111111111,vendor"
       ]).pipe(ProcessUtil.run, ProcessUtil.checked)
       const found = yield* state(root, ".")
-      assert.deepEqual(found.pending, ["vendor/traits/shared.md"])
-      yield* give({ root, path: "vendor/traits/shared.md", enabled: true, directory: "." })
+      assert.deepEqual(found.pending, ["vendor/traits/shared.trait"])
+      yield* give({ root, path: "vendor/traits/shared.trait", enabled: true, directory: "." })
       const enabled = yield* state(root)
-      assert.deepEqual(enabled.enabled, ["vendor/traits/shared.md"])
-      assert.deepEqual(enabled.traitFiles, ["traits/local.md", "vendor/traits/shared.md"])
+      assert.deepEqual(enabled.enabled, ["vendor/traits/shared.trait"])
+      assert.deepEqual(enabled.traitFiles, ["traits/local.trait", "vendor/traits/shared.trait"])
 
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       yield* fs.remove(path.join(root, "vendor"), { recursive: true })
       yield* fs.makeDirectory(path.join(root, "vendor"))
       const unfetched = yield* state(root)
-      assert.deepEqual(unfetched.unreadable, ["vendor/traits/shared.md"])
+      assert.deepEqual(unfetched.unreadable, ["vendor/traits/shared.trait"])
       assert.deepEqual(unfetched.removed, [])
     })
   )
@@ -340,8 +340,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
         "traits.json": `{ "models": { "decision": "openai/gpt" } }`,
         ".gitignore": "ignored/\n",
         "ignored/a.ts": "",
-        "traits/local.md": definition("local"),
-        "vendor/traits/shared.md": definition("shared")
+        "traits/local.trait": definition("local"),
+        "vendor/traits/shared.trait": definition("shared")
       })
       yield* ChildProcess.make("git", [
         "-C",
@@ -365,9 +365,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
         })
       )
       const added = yield* state(root)
-      assert.deepEqual(added.enabled, ["vendor/traits/added.md"])
-      assert.deepEqual(added.traitFiles, ["traits/local.md", "vendor/traits/added.md"])
-      assert.deepEqual(added.pending, ["vendor/traits/shared.md"])
+      assert.deepEqual(added.enabled, ["vendor/traits/added.trait"])
+      assert.deepEqual(added.traitFiles, ["traits/local.trait", "vendor/traits/added.trait"])
+      assert.deepEqual(added.pending, ["vendor/traits/shared.trait"])
 
       const taken = yield* run(
         evolve({
@@ -375,11 +375,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
           reason: Reason.make("Overwrite an unreviewed trait.")
         }).pipe(Effect.flip)
       )
-      assert.include(taken.message, "vendor/traits/shared.md")
+      assert.include(taken.message, "vendor/traits/shared.trait")
 
       yield* run(
         evolve({
-          before: ["vendor/traits/added.md"],
+          before: ["vendor/traits/added.trait"],
           after: [
             {
               trait: {
@@ -393,8 +393,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
         })
       )
       const revised = yield* state(root)
-      assert.deepEqual(revised.enabled, ["vendor/traits/added.md"])
-      assert.deepEqual(revised.traitFiles, ["traits/local.md", "vendor/traits/added.md"])
+      assert.deepEqual(revised.enabled, ["vendor/traits/added.trait"])
+      assert.deepEqual(revised.traitFiles, ["traits/local.trait", "vendor/traits/added.trait"])
 
       const refused = yield* run(
         evolve({
@@ -402,17 +402,17 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
           reason: Reason.make("Add an ignored trait.")
         }).pipe(Effect.flip)
       )
-      assert.include(refused.message, "ignored/traits/hidden.md")
-      const left = yield* fs.exists(path.join(root, "ignored/traits/hidden.md"))
+      assert.include(refused.message, "ignored/traits/hidden.trait")
+      const left = yield* fs.exists(path.join(root, "ignored/traits/hidden.trait"))
       assert.isFalse(left)
       const unchanged = yield* state(root)
-      assert.deepEqual(unchanged.enabled, ["vendor/traits/added.md"])
+      assert.deepEqual(unchanged.enabled, ["vendor/traits/added.trait"])
 
-      yield* run(evolve({ before: ["vendor/traits/added.md"], reason: Reason.make("Remove the shared trait.") }))
+      yield* run(evolve({ before: ["vendor/traits/added.trait"], reason: Reason.make("Remove the shared trait.") }))
       const removed = yield* state(root)
       assert.deepEqual(removed.enabled, [])
       assert.deepEqual(removed.unreadable, [])
-      assert.deepEqual(removed.traitFiles, ["traits/local.md"])
+      assert.deepEqual(removed.traitFiles, ["traits/local.trait"])
     })
   )
 
@@ -421,7 +421,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
       const path = yield* Path.Path
       const root = yield* TempRepo.make({
         "traits.json": `{ "models": { "decision": "openai/gpt" } }`,
-        "vendor/traits/shared.md": definition("shared")
+        "vendor/traits/shared.trait": definition("shared")
       })
       const vendor = path.join(root, "vendor")
       const git = (directory: string, args: ReadonlyArray<string>) =>
@@ -463,7 +463,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
       yield* rule("a")
       yield* expectProblems([])
 
-      yield* TempRepo.write({ root: vendor, file: "traits/shared.md", content: definition("shared", "Changed.") })
+      yield* TempRepo.write({ root: vendor, file: "traits/shared.trait", content: definition("shared", "Changed.") })
       yield* expectProblems(["vendor: Uncommitted"])
 
       yield* git(vendor, ["commit", "--quiet", "-am", "change"])
@@ -476,7 +476,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Acquisit
       yield* expectProblems([])
 
       yield* git(root, ["commit", "--quiet", "-m", "ruling"])
-      yield* TempRepo.write({ root: vendor, file: "traits/shared.md", content: definition("shared", "Again.") })
+      yield* TempRepo.write({ root: vendor, file: "traits/shared.trait", content: definition("shared", "Again.") })
       yield* expectProblems([])
     })
   )

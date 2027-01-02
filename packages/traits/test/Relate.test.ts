@@ -64,10 +64,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Evolutio
   it.effect("gives the traits feedback is about, most probable first, and leaves out the unrelated", () =>
     Effect.gen(function* () {
       const root = yield* TempRepo.make({
-        "traits/never.md": trait("never", "Never end the name in Error."),
-        "traits/suffix.md": trait("suffix", "Give the name an Error suffix."),
-        "traits/exported.md": trait("exported", "Name exported errors after their module."),
-        "traits/pipes.md": trait("pipes", "Start with pipe.")
+        "traits/never.trait": trait("never", "Never end the name in Error."),
+        "traits/suffix.trait": trait("suffix", "Give the name an Error suffix."),
+        "traits/exported.trait": trait("exported", "Name exported errors after their module."),
+        "traits/pipes.trait": trait("pipes", "Start with pipe.")
       })
       const services = yield* Layer.build(
         Layer.mergeAll(TraitsSession.layer, TempRepo.layer(root), decisionModel).pipe(
@@ -76,9 +76,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Evolutio
       )
       const related = yield* relate("End error class names in Error.").pipe(Effect.provide(services))
       assert.deepEqual<unknown>(related, [
-        { trait: "traits/suffix.md", relation: "covered", probability: 0.9 },
-        { trait: "traits/exported.md", relation: "refines", probability: 0.8 },
-        { trait: "traits/never.md", relation: "contradicts", probability: 0.6 }
+        { trait: "traits/suffix.trait", relation: "covered", probability: 0.9 },
+        { trait: "traits/exported.trait", relation: "refines", probability: 0.8 },
+        { trait: "traits/never.trait", relation: "contradicts", probability: 0.6 }
       ])
     })
   )

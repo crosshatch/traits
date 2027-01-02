@@ -34,10 +34,10 @@ const trait = (fields: { readonly name: string; readonly subject: string; readon
   `---\nname: ${fields.name}\npurpose: Consistency.\nsubject: ${fields.subject}\nassertion: ${fields.assertion}\n---\n`
 
 const files = {
-  "traits/a.md": trait({ name: "a", subject: "Error classes", assertion: "Always end the name in Error." }),
-  "traits/b.md": trait({ name: "b", subject: "Error classes", assertion: "Always give the name an Error suffix." }),
-  "traits/c.md": trait({ name: "c", subject: "Error classes", assertion: "Never end the name in Error." }),
-  "traits/d.md": trait({ name: "d", subject: "Pipelines", assertion: "Start with pipe." })
+  "traits/a.trait": trait({ name: "a", subject: "Error classes", assertion: "Always end the name in Error." }),
+  "traits/b.trait": trait({ name: "b", subject: "Error classes", assertion: "Always give the name an Error suffix." }),
+  "traits/c.trait": trait({ name: "c", subject: "Error classes", assertion: "Never end the name in Error." }),
+  "traits/d.trait": trait({ name: "d", subject: "Pipelines", assertion: "Start with pipe." })
 }
 
 /** Relates two traits by the words of the second one's assertion, and counts the questions of each request it answers. */
@@ -118,14 +118,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
       assert.isEmpty(Record.keys(result.files))
       assert.isUndefined(result.incompleteComparisons)
       assert.deepEqual(relations(result.contradictions ?? []), [
-        "traits/a.md traits/c.md contradiction",
-        "traits/b.md traits/c.md contradiction"
+        "traits/a.trait traits/c.trait contradiction",
+        "traits/b.trait traits/c.trait contradiction"
       ])
       const report = yield* Report.make(result).pipe(Effect.provide(Report.FindingIdGenerator.layer))
       assert.isDefined(report)
       const snapshot = Snapshot.fromCheckResult({ checkResult: result, report })
       assert.deepEqual(snapshot.report.contradictions, result.contradictions)
-      assert.lengthOf(Snapshot.filter(snapshot, { trait: "traits/a.md" }).report.contradictions ?? [], 1)
+      assert.lengthOf(Snapshot.filter(snapshot, { trait: "traits/a.trait" }).report.contradictions ?? [], 1)
     })
   )
 
@@ -134,9 +134,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
       const { root, asked, detect } = yield* setup
       const first = yield* detect
       assert.deepEqual(relations(first.tensions), [
-        "traits/a.md traits/b.md duplicate",
-        "traits/a.md traits/c.md contradiction",
-        "traits/b.md traits/c.md contradiction"
+        "traits/a.trait traits/b.trait duplicate",
+        "traits/a.trait traits/c.trait contradiction",
+        "traits/b.trait traits/c.trait contradiction"
       ])
       assert.deepEqual(first.counts, { compared: 6, asked: 6, unanswered: 0 })
       assert.strictEqual(Number.sumAll(asked), 6)
@@ -148,11 +148,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
 
       yield* TempRepo.write({
         root,
-        file: "traits/c.md",
+        file: "traits/c.trait",
         content: trait({ name: "c", subject: "Error classes", assertion: "End the name in Failure." })
       })
       const third = yield* detect
-      assert.deepEqual(relations(third.tensions), ["traits/a.md traits/b.md duplicate"])
+      assert.deepEqual(relations(third.tensions), ["traits/a.trait traits/b.trait duplicate"])
       assert.deepEqual(third.counts, { compared: 6, asked: 3, unanswered: 0 })
     })
   )
@@ -162,11 +162,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
       const { root, asked, detect } = yield* setup
       yield* TempRepo.write({
         root,
-        file: "traits/e.md",
+        file: "traits/e.trait",
         content: trait({ name: "e", subject: "Pipelines", assertion: "Start with pipe." })
       })
       const { tensions } = yield* detect
-      assert.include(relations(tensions), "traits/d.md traits/e.md duplicate")
+      assert.include(relations(tensions), "traits/d.trait traits/e.trait duplicate")
       assert.strictEqual(Number.sumAll(asked), 9)
     })
   )
@@ -176,7 +176,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
       const { services } = yield* setup
       const traits = yield* Trait.traits.pipe(Effect.provide(services))
       const draft = yield* Trait.pin({
-        path: "traits/new.md",
+        path: "traits/new.trait",
         content: { ...traits[0]!.content, assertion: "Never end the name in Error." }
       })
       const detection = yield* Tension.detect({
@@ -185,10 +185,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
       }).pipe(Effect.provide(services))
       assert.strictEqual(detection.counts.compared, 4)
       assert.deepEqual(relations(detection.tensions), [
-        "traits/a.md traits/new.md contradiction",
-        "traits/b.md traits/new.md contradiction",
-        "traits/c.md traits/new.md duplicate",
-        "traits/d.md traits/new.md contradiction"
+        "traits/a.trait traits/new.trait contradiction",
+        "traits/b.trait traits/new.trait contradiction",
+        "traits/c.trait traits/new.trait duplicate",
+        "traits/d.trait traits/new.trait contradiction"
       ])
     })
   )
@@ -201,7 +201,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
         const tensions = yield* pipe(
           [
             {
-              before: ["traits/a.md", "traits/b.md"],
+              before: ["traits/a.trait", "traits/b.trait"],
               after: [
                 {
                   trait: {
@@ -230,7 +230,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
             Effect.sync(() =>
               assert.deepEqual(
                 Array.map(placed, (change) => Array.map(change.proposed, (change) => change.pin.path)),
-                [["traits/b.md"], ["src.traits/e.md"]]
+                [["traits/b.trait"], ["src.traits/e.trait"]]
               )
             )
           ),
@@ -238,19 +238,21 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
           Effect.provide(services)
         )
         assert.deepEqual(relations(tensions), [
-          "traits/b.md traits/c.md contradiction",
-          "src.traits/e.md traits/c.md contradiction"
+          "traits/b.trait traits/c.trait contradiction",
+          "src.traits/e.trait traits/c.trait contradiction"
         ])
         assert.strictEqual(Number.sumAll(asked), 5)
       })
   )
 
-  it("recognizes traits only as Markdown directly inside traits directories", () => {
-    assert.isTrue(Trait.TraitLocation.isFile("src/traits/a.md"))
-    assert.isTrue(Trait.TraitLocation.isFile("std.traits/a.md"))
+  it("recognizes .trait files regardless of directory", () => {
+    assert.isTrue(Trait.TraitLocation.isFile("src/traits/a.trait"))
+    assert.isTrue(Trait.TraitLocation.isFile("std.traits/a.trait"))
     assert.isFalse(Trait.TraitLocation.isFile("a.trait.md"))
     assert.isFalse(Trait.TraitLocation.isFile("src/a.trait.md"))
-    assert.isFalse(Trait.TraitLocation.isFile("src/traits/nested/a.md"))
+    assert.isTrue(Trait.TraitLocation.isFile("src/traits/nested/a.trait"))
+    assert.isTrue(Trait.TraitLocation.isFile("a.trait"))
+    assert.isFalse(Trait.TraitLocation.isFile("traits/a.md"))
   })
 
   it.effect("reports inconclusive classifications as uncertain instead of as tensions", () =>
@@ -273,8 +275,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
       const initial = yield* detect
       yield* Tension.dismiss([
         {
-          first: WorkspacePath.make("traits/b.md"),
-          second: WorkspacePath.make("traits/a.md"),
+          first: WorkspacePath.make("traits/b.trait"),
+          second: WorkspacePath.make("traits/a.trait"),
           reason: Reason.make("Different scopes.")
         }
       ]).pipe(Effect.provide(services))
@@ -284,7 +286,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
       assert.deepEqual(reviewed.tensions, Array.drop(initial.tensions, 1))
       yield* TempRepo.write({
         root,
-        file: "traits/a.md",
+        file: "traits/a.trait",
         content: trait({ name: "a", subject: "Exported error classes", assertion: "Always end the name in Error." })
       })
       const changed = yield* detect
@@ -298,14 +300,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
       const { root, detect, services } = yield* setup
       yield* TempRepo.write({
         root,
-        file: "traits/e.md",
+        file: "traits/e.trait",
         content: trait({ name: "e", subject: "Pipelines", assertion: "Start with pipe." })
       })
       const initial = yield* detect
       yield* Tension.dismiss([
         {
-          first: WorkspacePath.make("traits/d.md"),
-          second: WorkspacePath.make("traits/e.md"),
+          first: WorkspacePath.make("traits/d.trait"),
+          second: WorkspacePath.make("traits/e.trait"),
           reason: Reason.make("Ignore.")
         }
       ]).pipe(Effect.provide(services))
@@ -321,7 +323,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Tension"
       yield* detect
       yield* TempRepo.write({
         root,
-        file: "traits/c.md",
+        file: "traits/c.trait",
         content: trait({ name: "c", subject: "Error classes", assertion: "End in Failure." })
       })
       const prune = (dryRun: boolean) => Comparison.pruneComparisons({ dryRun }).pipe(Effect.provide(services))

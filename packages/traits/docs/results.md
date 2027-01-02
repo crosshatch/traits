@@ -17,11 +17,11 @@ apply. Everything that passed is counted but not listed.
 
 ```text
   file.ts
-    dismissed  2:5–3:1    traits/example.md
-    suspicion  12:1–14:8  traits/prefer-constants.md
+    dismissed  2:5–3:1    traits/example.trait
+    suspicion  12:1–14:8  traits/prefer-constants.trait
 
   other.ts
-    suspicion  4:1–4:8  traits/example.md
+    suspicion  4:1–4:8  traits/example.trait
 ```
 
 Use `traits check --verbose` to see every assessed segment, including conforming

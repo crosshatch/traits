@@ -114,7 +114,7 @@ To publish traits with a package:
 
 1. Put them in a collection in the package, such as `traits/`.
 2. Make sure the collection is published. In `package.json`, a `files` list must
-   include it, such as `"traits/**/*.md"`.
+   include it, such as `"traits/**/*.trait"`.
 3. Tell users to ask their agent to acquire them, naming the package's directory
    in `node_modules`.
 
@@ -132,8 +132,8 @@ of their own, with the traits in a collection:
 team-practices/
 ├── README.md
 └── traits/
-    ├── direct-callbacks.md
-    └── named-errors.md
+    ├── direct-callbacks.trait
+    └── named-errors.trait
 ```
 
 Add it to each project as a submodule, then ask your agent to acquire the traits

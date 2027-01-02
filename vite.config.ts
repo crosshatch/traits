@@ -10,7 +10,7 @@ const ignorePatterns = ["**/.worktrees/**", "repos/**", ".agents/**"]
 
 export default defineConfig({
   fmt: {
-    ignorePatterns: [...ignorePatterns, "**/*traits/*.md"],
+    ignorePatterns: [...ignorePatterns, "**/*.trait", "packages/traits/CHANGELOG.md"],
     overrides: [
       {
         files: ["**/*.md"],
