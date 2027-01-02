@@ -7,10 +7,10 @@ order: 4
 
 # Trait format
 
-A trait file is Markdown that starts with YAML frontmatter between `---` lines.
-The frontmatter holds the definition, and anything after it is the body. A file
-that does not start with frontmatter, has a field not listed here, or breaks a
-rule below is invalid, and a check stops until it is fixed.
+A `.trait` file is Markdown that starts with YAML frontmatter between `---`
+lines. The frontmatter holds the definition, and anything after it is the body.
+A file that does not start with frontmatter, has a field not listed here, or
+breaks a rule below is invalid, and a check stops until it is fixed.
 
 ```markdown
 ---
@@ -72,7 +72,6 @@ content: '\bEffect\.gen\b'
 
 ## Where trait files are found
 
-Markdown directly inside a directory whose name ends in `traits`, among the
-files Git tracks or would track, plus any that `traits-lock.json` enables and
-minus any that `disable` turns off. See
+Traits finds `.trait` files Git tracks or would track in any directory, adds
+those enabled by `traits-lock.json` and skips those covered by `disable`. See
 [filters and placement](filters-and-placement.md#where-trait-files-live).

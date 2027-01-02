@@ -26,8 +26,8 @@ taken without asking the model. See
 **Check target.** A file a check may assess: tracked or trackable by Git,
 narrowed by `include` and `exclude`. See [filters](filters-and-placement.md).
 
-**Collection.** A directory whose name ends in `traits`, whose Markdown files
-are traits. See
+**Collection.** A directory of `.trait` files, often named `traits/` or
+`project.traits/`. See
 [filters and placement](filters-and-placement.md#where-trait-files-live).
 
 **Conformance.** The probability that a trait's assertion holds, given that its

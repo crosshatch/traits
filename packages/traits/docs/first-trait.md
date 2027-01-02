@@ -48,8 +48,8 @@ purpose: Expose callback behavior without redundant wrappers.
 
 Traits compares it with your other traits for duplicates and contradictions,
 then asks you whether to adopt it, in `traits/` as the agent proposed. You
-approve, and the agent writes `traits/direct-callbacks.md`. Nothing is written
-until you approve. See [approving traits](adopting.md).
+approve, and the agent writes `traits/direct-callbacks.trait`. Nothing is
+written until you approve. See [approving traits](adopting.md).
 
 You can edit the file afterwards like any other, and commit it so your team and
 CI share it.
@@ -62,7 +62,7 @@ file elsewhere that does the same thing comes back as a suspicion:
 
 ```text
   src/report.ts
-    suspicion  14:1–16:3  traits/direct-callbacks.md
+    suspicion  14:1–16:3  traits/direct-callbacks.trait
 ```
 
 See [how checks work](how-checks-work.md).

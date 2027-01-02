@@ -55,7 +55,7 @@ const digest = String.repeat("a", 64)
 const assessed = {
   read: { _tag: "Read", digest },
   traits: {
-    "traits/different-filename.md": {
+    "traits/different-filename.trait": {
       _tag: "Assessed",
       assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] }
     }
@@ -68,7 +68,7 @@ const snapshot = pipe(
       threshold: Threshold.standard,
       traits: [
         {
-          pin: { path: "traits/different-filename.md", digest },
+          pin: { path: "traits/different-filename.trait", digest },
           content: { name: "example", purpose: "Explain why.", assertion: "Check this." }
         }
       ]
@@ -90,7 +90,7 @@ const afterServices = Layer.mergeAll(
 const incomplete = {
   path: "other.ts",
   check: {
-    trait: "traits/different-filename.md",
+    trait: "traits/different-filename.trait",
     reason: IncompleteAssessmentReason.IncompleteAssessmentReason.cases.ModelUnavailable.make({})
   }
 } as const
@@ -100,13 +100,13 @@ const report = pipe(
     findings: [
       {
         path: "file.ts",
-        trait: "traits/different-filename.md",
+        trait: "traits/different-filename.trait",
         threshold: Threshold.standard,
         scores: TestScores.make(1, 0.1),
         verdict: { _tag: "Suspicion", metadata: { id: 1, dismissible: true } }
       }
     ],
-    guidance: { "traits/different-filename.md": { purpose: "Explain why.", assertion: "Check this." } }
+    guidance: { "traits/different-filename.trait": { purpose: "Explain why.", assertion: "Check this." } }
   },
   S.decodeEffect(Report.Report)
 )
@@ -122,7 +122,7 @@ describe("check --review", () => {
           findings: [
             {
               path: "file.ts",
-              trait: "traits/different-filename.md",
+              trait: "traits/different-filename.trait",
               threshold: Threshold.standard,
               scores: TestScores.make(1, 0.1),
               verdict: { _tag: "Dismissed", reason: "Already encoded." }
@@ -185,7 +185,7 @@ describe("check --review", () => {
 
   it.effect("binds dismissals to original findings", () =>
     Effect.gen(function* () {
-      const suspicion = { trait: "traits/different-filename.md", threshold: Threshold.standard }
+      const suspicion = { trait: "traits/different-filename.trait", threshold: Threshold.standard }
       const scores = TestScores.make(1, 0.1)
       const location = { start: { line: 2, column: 1 }, end: { line: 3, column: 1 } }
       const { guidance } = yield* report
@@ -222,7 +222,7 @@ describe("check --review", () => {
       assert.isDefined(item)
       const dismissal = Report.pinDismissal(item, Reason.make("Encoded value"))
       assert.strictEqual(dismissal.file.path, "b.ts")
-      assert.strictEqual(dismissal.trait.path, "traits/different-filename.md")
+      assert.strictEqual(dismissal.trait.path, "traits/different-filename.trait")
       assert.deepEqual<unknown>(dismissal.value, {
         location,
         reason: "Encoded value"
@@ -264,10 +264,10 @@ describe("check --review", () => {
             "a.ts": {
               read: { _tag: "Read", digest },
               traits: {
-                "traits/different-filename.md": {
+                "traits/different-filename.trait": {
                   _tag: "Incomplete",
                   reason: { _tag: "ModelUnavailable" },
-                  partial: assessed.traits["traits/different-filename.md"].assessment
+                  partial: assessed.traits["traits/different-filename.trait"].assessment
                 }
               }
             },
@@ -304,7 +304,7 @@ describe("check --review", () => {
         )
         const frontmatter = yield* pipe(trait, JsonString.encode(Trait.Trait))
         const markdown = `---\n${frontmatter}\n---\n`
-        const resolved = yield* Trait.resolve({ path: "traits/example.md", content: markdown })
+        const resolved = yield* Trait.resolve({ path: "traits/example.trait", content: markdown })
         const segment = yield* TestDatabase.segmentDigest("file.ts", "bad")
         const snapshot = (applicability: number, conformance = 0.1) => ({
           of: { path: "file.ts", segment, criteria: resolved.pin.digest },
@@ -340,7 +340,7 @@ describe("check --review", () => {
             "traits.json": config,
             "file.ts": "bad",
             ".env": "OPENAI_API_KEY=test",
-            "traits/example.md": markdown
+            "traits/example.trait": markdown
           })
           const saved = TestDatabase.layerFromDirectory(root)
           yield* TestDatabase.seed({ decisions: [snapshot(uncertain ? 0.5 : 1)] }).pipe(Effect.provide(saved))
@@ -420,7 +420,7 @@ describe("check --review", () => {
           if (uncertain) {
             assert.strictEqual(result, 0)
             const expectedOutput = [
-              "file.ts\n  uncertain  traits/example.md\n",
+              "file.ts\n  uncertain  traits/example.trait\n",
               "Definitions\n\nUncertain  The model was unsure whether the trait applies or holds.\n",
               "1 uncertain finding."
             ]
@@ -432,7 +432,7 @@ describe("check --review", () => {
             output.length = 0
             const verboseResult = yield* run("--review", "--verbose")
             assert.strictEqual(verboseResult, 0)
-            assert.include(Array.join(output, "\n"), "uncertain  traits/example.md")
+            assert.include(Array.join(output, "\n"), "uncertain  traits/example.trait")
             assert.lengthOf(Array.filter(output, String.includes("Definitions")), 1)
             assert.include(Array.join(output, "\n"), "Subject:")
             assert.include(Array.join(output, "\n"), "Assertion:")
@@ -455,7 +455,10 @@ describe("check --review", () => {
             Effect.provide(saved)
           )
           const dismissed = expected === 0
-          assert.strictEqual(Array.some(output, String.includes("file.ts\n  dismissed  traits/example.md")), dismissed)
+          assert.strictEqual(
+            Array.some(output, String.includes("file.ts\n  dismissed  traits/example.trait")),
+            dismissed
+          )
           assert.strictEqual(Array.some(output, String.includes("Definitions\n\nDismissed")), dismissed)
           assert.strictEqual(
             Array.some(output, String.includes("The reviewer marked the suspicion as a false positive.")),
@@ -472,7 +475,10 @@ describe("check --review", () => {
           assert.notInclude(Array.join(Array.drop(messages, previousCount), "\n"), "unknown agent costs")
           assert.strictEqual(next, dismissed ? 0 : 1)
           assert.strictEqual(
-            Array.some(Array.drop(output, previousOutput), String.includes("file.ts\n  dismissed  traits/example.md")),
+            Array.some(
+              Array.drop(output, previousOutput),
+              String.includes("file.ts\n  dismissed  traits/example.trait")
+            ),
             dismissed
           )
           assert.include(stored, '"conformance": 0.1')

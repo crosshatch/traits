@@ -154,7 +154,7 @@ export const TraitSpecimen = <M>(
         .class(
           "m-0 border-b border-rule px-[calc(1.5rem+2px)] py-3 font-mono text-note text-muted wrap-anywhere max-md:px-[calc(1rem+2px)]"
         )
-        .children("colocate-small-domain-errors.md"),
+        .children("colocate-small-domain-errors.trait"),
       Delimiter(h).class("mt-2"),
       ...Array.map(shown, (field) => TraitFieldRow(h, { field, explained: options.explained ?? true })),
       // Without a body the front matter still closes.

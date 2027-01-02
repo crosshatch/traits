@@ -6,10 +6,10 @@ import * as FileTree from "../util/FileTree.ts"
 describe("file tree rendering", () => {
   it("sorts paths and collapses single-child directories", () => {
     const tree = Array.join(
-      ["├── node_modules/dep/traits/", "│   └── z.md", "├── src/", "│   └── y.md", "└── traits/", "    └── x.md"],
+      ["├── node_modules/dep/traits/", "│   └── z.trait", "├── src/", "│   └── y.md", "└── traits/", "    └── x.trait"],
       "\n"
     )
-    assert.strictEqual(FileTree.render(["traits/x.md", "src/y.md", "node_modules/dep/traits/z.md"]), tree)
+    assert.strictEqual(FileTree.render(["traits/x.trait", "src/y.md", "node_modules/dep/traits/z.trait"]), tree)
   })
 
   it("renders empty sections and counts files under a heading", () => {

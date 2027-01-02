@@ -9,7 +9,7 @@ order: 1
 
 A trait is one practice your project keeps, written down where your agent and
 the decision model can both read it. It lives in a Markdown file whose YAML
-frontmatter holds its definition, such as `std.traits/direct-callbacks.md`:
+frontmatter holds its definition, such as `std.traits/direct-callbacks.trait`:
 
 ```markdown
 ---

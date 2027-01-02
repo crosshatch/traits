@@ -15,7 +15,6 @@ export const EvolutionErrorReason = S.TaggedUnion({
   AmbiguousReplacement: { name: S.String },
   MissingDirectory: { name: S.String },
   InvalidDirectory: { directory: WorkspacePath },
-  MissingParent: { directory: WorkspacePath },
   IrregularDirectory: { directory: WorkspacePath },
   DuplicateReplacement: { path: WorkspacePath },
   AlreadyExists: { path: WorkspacePath },
@@ -44,7 +43,6 @@ export class EvolutionError extends S.TaggedError<EvolutionError, { readonly bra
         `Specify a directory for ambiguous replacement: ${ambiguousReplacement.name}.`,
       MissingDirectory: (missingDirectory) => `Specify a directory for new trait ${missingDirectory.name}.`,
       InvalidDirectory: (invalidDirectory) => `Invalid trait directory: ${invalidDirectory.directory}.`,
-      MissingParent: (missingParent) => `Missing parent for trait directory: ${missingParent.directory}.`,
       IrregularDirectory: (irregularDirectory) =>
         `Expected a regular trait directory: ${irregularDirectory.directory}.`,
       DuplicateReplacement: (duplicateReplacement) => `Duplicate replacement: ${duplicateReplacement.path}.`,

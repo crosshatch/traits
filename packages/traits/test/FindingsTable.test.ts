@@ -48,18 +48,18 @@ describe("findings table", () => {
   it("keeps full trait paths on narrow displays and strips control characters", () => {
     const output = render(
       [
-        { status: "suspicion", row: { path: "a.ts", trait: "traits/local/example.md" } },
-        { status: "suspicion", row: { path: "a.ts", trait: "traits/another\nteam/example.md" } }
+        { status: "suspicion", row: { path: "a.ts", trait: "traits/local/example.trait" } },
+        { status: "suspicion", row: { path: "a.ts", trait: "traits/another\nteam/example.trait" } }
       ],
       { columns: 20, color: false }
     )
     assert.deepEqual(String.split(output, "\n"), [
       "  a.ts",
       "    suspicion",
-      "      traits/another team/example.md",
+      "      traits/another team/example.trait",
       "",
       "    suspicion",
-      "      traits/local/example.md"
+      "      traits/local/example.trait"
     ])
   })
 

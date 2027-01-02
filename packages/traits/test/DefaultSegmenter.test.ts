@@ -84,7 +84,7 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
   it.effect("keeps a file together up to the budget and cuts it at its own boundaries above it", () =>
     Effect.gen(function* () {
       const content = "---\nname: example\n---\nTrait.\n\n```diff\n-old\n+new\n```"
-      for (const path of ["std.traits/example.md", "pkg/team.traits/example.md", "guide.md"]) {
+      for (const path of ["std.traits/example.trait", "pkg/team.traits/example.trait", "guide.md"]) {
         const input = { path, content }
         const parts = (maxTokens: number) =>
           collect(input).pipe(
@@ -110,7 +110,7 @@ layer(DefaultSegmenter.layer)("DefaultSegmenter", (it) => {
     Effect.gen(function* () {
       for (const input of [
         { path: "empty.ts", content: "" },
-        { path: "traits/example.md", content: "---\nname: example\n---\n# Example" },
+        { path: "traits/example.trait", content: "---\nname: example\n---\n# Example" },
         { path: "LICENSE", content: String.repeat("text\n", 200) },
         { path: "large.ts", content: `function large() {\n${String.repeat("  work()\n", 150)}}` }
       ]) {

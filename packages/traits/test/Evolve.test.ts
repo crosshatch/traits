@@ -16,7 +16,7 @@ import { Reason } from "../schema/index.ts"
 import * as TempRepo from "./TempRepo.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 
-const file = "traits/example.md"
+const file = "traits/example.trait"
 const original = '---\nname: example\npath: "**/*.ts"\npurpose: Explain why.\nassertion: Check this.\n---\n'
 const removal: EvolveInput = { before: [file], reason: Reason.make("Remove example.") }
 
@@ -30,8 +30,8 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("Evolution.evol
     const draft = { directory: "traits", trait }
     const after = [draft]
     assert.isTrue(S.is(TraitReplacement)(draft))
-    assert.isFalse(S.is(TraitReplacement)({ directory: ".", trait }))
-    assert.isFalse(S.is(TraitReplacement)({ directory: "src", trait }))
+    assert.isTrue(S.is(TraitReplacement)({ directory: ".", trait }))
+    assert.isTrue(S.is(TraitReplacement)({ directory: "src", trait }))
     assert.isTrue(S.is(TraitReplacement)({ trait }))
     assert.isFalse(S.is(TraitReplacement)({ ...trait, directory: "traits" }))
     assert.isTrue(valid({ reason: removal.reason, after }))

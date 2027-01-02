@@ -20,7 +20,7 @@ describe("trait variants", () => {
     const body = "Examples."
     const trait = Trait.Trait.make({ ...frontmatter, body })
     const reason = Reason.make("Clarify which callbacks apply.")
-    const proposal = { ...trait, trait: "traits/example.md", reason }
+    const proposal = { ...trait, trait: "traits/example.trait", reason }
     assert.deepEqual(Trait.Trait.make(proposal), trait)
     assert.deepEqual(Trait.TraitFrontmatter.make(proposal), frontmatter)
     assert.deepEqual(Trait.TraitGuidance.make(proposal), { ...criteria, body })
@@ -41,14 +41,14 @@ layer(CryptoDigest.layerWebCrypto)("Trait.pin", (it) => {
         Trait.pin({ path, content: trait }).pipe(Effect.map((resolved) => resolved.pin.digest))
       const [placed, filtered, moved, renamed] = yield* Effect.all(
         [
-          digest("traits/example.md", content),
-          digest("traits/example.md", { ...content, path: [GlobPatterns.GlobPattern.make("*.ts")] }),
-          digest("other.traits/example.md", content),
-          digest("traits/renamed.md", content)
+          digest("traits/example.trait", content),
+          digest("traits/example.trait", { ...content, path: [GlobPatterns.GlobPattern.make("*.ts")] }),
+          digest("other.traits/example.trait", content),
+          digest("traits/renamed.trait", content)
         ],
         { concurrency: "unbounded" }
       )
-      const revised = yield* digest("traits/example.md", { ...content, assertion: "Handle every error." })
+      const revised = yield* digest("traits/example.trait", { ...content, assertion: "Handle every error." })
       assert.strictEqual(filtered, placed)
       assert.strictEqual(moved, placed)
       assert.strictEqual(renamed, placed)

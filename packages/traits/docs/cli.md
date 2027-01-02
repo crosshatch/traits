@@ -25,7 +25,7 @@ whether its assertion holds.
 ```sh
 traits check
 traits check --review
-traits check packages/core "docs/*.md" --trait std.traits/reuse-branded-domain-types.md
+traits check packages/core "docs/*.md" --trait std.traits/reuse-branded-domain-types.trait
 ```
 
 Paths narrow one run to some files, and `--trait` to some traits. Both take
@@ -81,8 +81,8 @@ Traits in places Git does not list for the project, such as submodules and
 ```sh
 traits acquired status
 traits acquired status node_modules/some-library   # a place with no rulings yet
-traits acquired disable std.traits/tabs.md         # change one ruling
-traits acquired enable std.traits/tabs.md
+traits acquired disable std.traits/tabs.trait         # change one ruling
+traits acquired enable std.traits/tabs.trait
 traits acquired verify                             # in a pre-commit hook
 ```
 

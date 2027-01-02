@@ -10,7 +10,6 @@
     "args": ["fmt", "--stdin-filepath", "{path}"]
   },
   "exclude": ["packages/traits/CHANGELOG.md", "**/*.{png,jpg,jpeg,gif,webp,avif,ico,svg}", "pnpm-lock.yaml"],
-  "disable": ["packages/traits/*.md"],
   "models": {
     "decision": "openrouter/google/gemini-decision-2",
     "embedding": "openrouter/perplexity/pplx-embed-v1-0.6b"

@@ -27,11 +27,11 @@ const earlier = String.repeat("0", 64)
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", (it) => {
   it.effect("refreshes boundaries on a dry run and deletes unreachable assessments only on a real run", () =>
     Effect.gen(function* () {
-      const root = yield* TempRepo.make({ "a.ts": "a", "traits/example.md": trait })
+      const root = yield* TempRepo.make({ "a.ts": "a", "traits/example.trait": trait })
       yield* Effect.gen(function* () {
         const db = yield* SqlClient.SqlClient
         const segment = yield* TestDatabase.segmentDigest("a.ts", "a")
-        const { pin } = yield* Trait.read("traits/example.md")
+        const { pin } = yield* Trait.read("traits/example.trait")
         const held = { path: "a.ts", segment, criteria: pin.digest } satisfies TestDatabase.Pins
         const current = {
           of: held,
@@ -69,7 +69,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         assert.deepEqual(before, [
           { path: "a.ts", maxTokens: 4000 },
           { path: "gone.ts", maxTokens: 3999 },
-          { path: "traits/example.md", maxTokens: 4000 }
+          { path: "traits/example.trait", maxTokens: 4000 }
         ])
         const untouched = yield* saved
         assert.deepEqual(untouched, all)
@@ -105,11 +105,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
 
   it.effect("keeps what is reachable when there are more assessments than one page", () =>
     Effect.gen(function* () {
-      const root = yield* TempRepo.make({ "a.ts": "a", "traits/example.md": trait })
+      const root = yield* TempRepo.make({ "a.ts": "a", "traits/example.trait": trait })
       yield* Effect.gen(function* () {
         const db = yield* SqlClient.SqlClient
         const current = yield* TestDatabase.segmentDigest("a.ts", "a")
-        const { pin } = yield* Trait.read("traits/example.md")
+        const { pin } = yield* Trait.read("traits/example.trait")
         yield* TestDatabase.seed({
           decisions: Array.makeBy(1200, (index: number) => ({
             of: {
@@ -142,8 +142,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         ".gitignore": "/traits.sqlite\n/traits.sqlite-*\n",
         "a.ts": "const a = 1\n",
         "b.ts": "const b = 2\n",
-        "traits/example.md": trait,
-        "traits/other.md": String.replace(trait, "example", "other")
+        "traits/example.trait": trait,
+        "traits/other.trait": String.replace(trait, "example", "other")
       })
       let questions = 0
       const runCheck = Check.check.pipe(
@@ -173,7 +173,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         const asked = questions
         assert.isAbove(asked, 0)
         yield* TempRepo.write({ root, file: "a.ts", content: "const a = 3\n" })
-        yield* fs.remove(`${root}/traits/other.md`)
+        yield* fs.remove(`${root}/traits/other.trait`)
         const second = yield* runCheck
         const reasked = questions
         assert.isAbove(reasked, asked)

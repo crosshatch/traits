@@ -75,7 +75,7 @@ layer(NodeServices.layer)("published package", (it) => {
         const project = yield* TestCli.make({
           "package.json": '{"private":true,"dependencies":{"traits":"latest"}}',
           "pnpm-workspace.yaml": "minimumReleaseAge: 0\n",
-          ...TestCli.example,
+          "traits/example.md": TestCli.example["traits/example.trait"],
           "a.ts": "bad\n"
         })
         yield* pnpm(project.root, ["install", "--no-frozen-lockfile"])
@@ -86,12 +86,13 @@ layer(NodeServices.layer)("published package", (it) => {
         const saved = yield* savedSegments(project.root)
         assert.isNotEmpty(saved)
 
+        yield* fs.rename(path.join(project.root, "traits/example.md"), path.join(project.root, "traits/example.trait"))
         yield* pack(project.root)
         yield* fs.writeFileString(path.join(project.root, "package.json"), local)
         yield* pnpm(project.root, ["install", "--no-frozen-lockfile"])
         const upgraded = yield* check(project)
         assert.strictEqual(upgraded.exit.exitCode, 1, upgraded.exit.stderr)
-        assert.include(upgraded.stdout, "traits/example.md", upgraded.exit.stderr)
+        assert.include(upgraded.stdout, "traits/example.trait", upgraded.exit.stderr)
       }),
     120_000
   )

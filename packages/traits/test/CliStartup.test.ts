@@ -133,17 +133,17 @@ describe("command startup", () => {
         canPrompt: true,
         files: {
           ...configured,
-          "traits/broken.md": "missing frontmatter"
+          "traits/broken.trait": "missing frontmatter"
         }
       })
       Runtime.defaultTeardown(result, (code) => assert.strictEqual(code, 3))
       const output = Array.join(lines, "\n")
-      assert.include(output, "traits/broken.md")
+      assert.include(output, "traits/broken.trait")
       assert.include(output, "Reviewing suspicions needs an agent")
     })
   )
 
-  const shared = "node_modules/dep/traits/shared.md"
+  const shared = "node_modules/dep/traits/shared.trait"
   const pendingRulings = `{"node_modules/dep/traits":{"shared":"y:${String.repeat("0", 64)}"}}`
   const pendingFiles = {
     ...configured,
@@ -185,7 +185,7 @@ describe("command startup", () => {
       assert.isTrue(Exit.isSuccess(enabled.result))
       assert.include(Array.join(enabled.lines, "\n"), `Enabled ${shared}.`)
       const own = yield* start({
-        args: ["acquired", "enable", "traits/example.md"],
+        args: ["acquired", "enable", "traits/example.trait"],
         canPrompt: false,
         files: pendingFiles
       })

@@ -115,11 +115,6 @@ export const evolve = Effect.fn("Evolution.evolve")(
             folder = path.join(folder, component)
             const current = folder
             if (!(yield* fs.exists(current))) {
-              if (!String.startsWith(directory, "traits/") && current !== path.join(root, directory)) {
-                return yield* EvolutionError.make({
-                  reason: EvolutionErrorReason.cases.MissingParent.make({ directory })
-                })
-              }
               yield* Effect.acquireRelease(fs.makeDirectory(current), (_, exit) =>
                 Exit.isFailure(exit) ? fs.remove(current).pipe(Effect.ignore) : Effect.void
               )

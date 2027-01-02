@@ -81,8 +81,8 @@ layer(
       const path = yield* Path.Path
       const root = yield* TempRepo.make({
         "traits.json": '{"models":{"decision":"openai/gpt"},"agent":{"command":"./agent"}}',
-        "traits/a.md": "invalid",
-        "traits/b.md": "invalid"
+        "traits/a.trait": "invalid",
+        "traits/b.trait": "invalid"
       })
       const tags = (issues: ReadonlyArray<Preflight.PreflightIssue>) => Array.map(issues, (issue) => issue._tag)
       const check = Preflight.check.pipe(
@@ -98,11 +98,11 @@ layer(
       ])
       assert.deepEqual(tags(failed.warnings), ["DatabaseNotIgnored"])
       const message = Array.join(Array.map(failed.issues, Preflight.describe), " ")
-      for (const text of ["OPENAI_API_KEY", "traits/a.md", "traits/b.md", "Reviewing suspicions"]) {
+      for (const text of ["OPENAI_API_KEY", "traits/a.trait", "traits/b.trait", "Reviewing suspicions"]) {
         assert.include(message, text)
       }
-      yield* fs.remove(path.join(root, "traits/a.md"))
-      yield* fs.remove(path.join(root, "traits/b.md"))
+      yield* fs.remove(path.join(root, "traits/a.trait"))
+      yield* fs.remove(path.join(root, "traits/b.trait"))
       yield* TempRepo.write({ root, file: ".gitignore", content: "/traits.sqlite\n/traits.sqlite-*\n" })
       yield* TempRepo.write({ root, file: "agent", content: "#!/bin/sh\ntouch invoked\n" })
       yield* fs.chmod(path.join(root, "agent"), 0o755)
@@ -121,10 +121,10 @@ layer(
       const root = yield* TempRepo.make({
         "traits.json": '{"models":{"decision":"openai/gpt"}}',
         ".gitignore": "/traits.sqlite\n/traits.sqlite-*\n",
-        "traits/a.md": trait("requirement: Be clear.\napplicability: All code."),
-        "traits/b.md": trait("assertion: Be clear.\napplicability: All code."),
-        "traits/c.md": trait("assertion: Be clear.\nunknown: field"),
-        "traits/d.md": trait("assertion: Be clear.")
+        "traits/a.trait": trait("requirement: Be clear.\napplicability: All code."),
+        "traits/b.trait": trait("assertion: Be clear.\napplicability: All code."),
+        "traits/c.trait": trait("assertion: Be clear.\nunknown: field"),
+        "traits/d.trait": trait("assertion: Be clear.")
       })
       const { issues } = yield* Preflight.check.pipe(
         Effect.provideService(GitRoot, { root, main: undefined }),
@@ -136,10 +136,10 @@ layer(
       )
       assert.deepEqual(
         issues[0],
-        Preflight.PreflightIssue.cases.TraitsOutdated.make({ paths: ["traits/a.md", "traits/b.md"] })
+        Preflight.PreflightIssue.cases.TraitsOutdated.make({ paths: ["traits/a.trait", "traits/b.trait"] })
       )
       assert.include(Preflight.describe(issues[0]!), "traits/SETUP.md")
-      assert.include(Preflight.describe(issues[1]!), "traits/c.md")
+      assert.include(Preflight.describe(issues[1]!), "traits/c.trait")
     })
   )
 
@@ -161,9 +161,9 @@ layer(
   it.effect("warns about disable patterns that cover no trait file", () =>
     Effect.gen(function* () {
       const root = yield* TempRepo.make({
-        "traits.json": '{"models":{"decision":"openai/gpt"},"disable":["traits/off.md","traits/missing.md"]}',
+        "traits.json": '{"models":{"decision":"openai/gpt"},"disable":["traits/off.trait","traits/missing.trait"]}',
         ".gitignore": "/traits.sqlite\n/traits.sqlite-*\n",
-        "traits/off.md": "Not a trait."
+        "traits/off.trait": "Not a trait."
       })
       const { issues, warnings } = yield* Preflight.check.pipe(
         Effect.provideService(GitRoot, { root, main: undefined }),
@@ -171,7 +171,7 @@ layer(
       )
       assert.isEmpty(issues)
       assert.deepEqual(warnings, [
-        Preflight.PreflightIssue.cases.DisableUnmatched.make({ patterns: ["traits/missing.md"] })
+        Preflight.PreflightIssue.cases.DisableUnmatched.make({ patterns: ["traits/missing.trait"] })
       ])
     })
   )

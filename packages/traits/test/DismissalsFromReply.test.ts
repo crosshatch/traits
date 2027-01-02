@@ -29,7 +29,7 @@ const findings = Effect.fnUntraced(function* (count: number) {
   const file = {
     read: { _tag: "Read", digest },
     traits: {
-      "traits/example.md": {
+      "traits/example.trait": {
         _tag: "Assessed",
         assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] }
       }
@@ -42,7 +42,7 @@ const findings = Effect.fnUntraced(function* (count: number) {
         threshold: [0.45, 0.55],
         traits: [
           {
-            pin: { path: "traits/example.md", digest },
+            pin: { path: "traits/example.trait", digest },
             content: { name: "example", purpose: "Example", assertion: "Check." }
           }
         ]
