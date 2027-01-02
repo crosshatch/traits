@@ -1,4 +1,4 @@
--- Passes every one of the segments for every one of the criteria. A pair passed or dismissed already is left as it is.
+-- Baseline each segment for each criterion, keeping existing overrides.
 insert into overrides (segment, criteria)
 select s.id, c.id
 from :segments::rows(path text not null, digest text not null) as ps

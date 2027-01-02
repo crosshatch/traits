@@ -13,7 +13,7 @@ import pageComparisonsForCopy from "./pageComparisonsForCopy.sql"
 import pageDecisionsForCopy from "./pageDecisionsForCopy.sql"
 import pageOverridesForCopy from "./pageOverridesForCopy.sql"
 
-/** Copy missing decisions, passes, dismissals and comparisons from source into the current database using local model IDs. Keep what is saved here already. Return the number of rows added. */
+/** Copy missing decisions, overrides and comparisons from source into the current database using local model IDs. Keep what is saved here already. Return the number of rows added. */
 export const copySavedResults = Effect.fn("Local.copySavedResults")(function* (source: SqlClient.SqlClient) {
   // oxlint-disable-next-line custom/no-per-call-cache-construction -- Both streams reuse model IDs that belong to this copy's destination transaction.
   const models = yield* Cache.make({

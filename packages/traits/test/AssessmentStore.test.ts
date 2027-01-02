@@ -9,7 +9,7 @@ import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
 
-import { AssessmentStore, scoresFromProbabilities } from "../Assessment/index.ts"
+import { applyDismissal, AssessmentStore, scoresFromProbabilities } from "../Assessment/index.ts"
 import * as Database from "../Database/index.ts"
 import { ModelReferenceFromString } from "../Provider/index.ts"
 import { Threshold, Input, Offset, Reason } from "../schema/index.ts"
@@ -45,10 +45,9 @@ const fixtures = Effect.gen(function* () {
   const suspicious = yield* scores(1, 0.4)
   const borderline = yield* scores(0.6, 0.1)
   const worse = yield* scores(1, 0.3)
-  const lookup = (options: { readonly by?: typeof model; readonly threshold?: Threshold.Threshold } = {}) =>
+  const lookup = (options: { readonly by?: typeof model } = {}) =>
     AssessmentStore.lookup({
       model: options.by ?? model,
-      threshold: options.threshold ?? Threshold.standard,
       segments: [segment, changed, moved],
       criteria: [example.digest, revised.digest]
     })
@@ -144,7 +143,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
     })
   )
 
-  it.effect("passes baselined segments for every model and keeps an earlier dismissal", () =>
+  it.effect("returns baselines for every model and keeps an earlier dismissal", () =>
     Effect.gen(function* () {
       const { model, other, segment, changed, example, revised, lookup, suspicious } = yield* fixtures
       yield* Effect.gen(function* () {
@@ -169,12 +168,18 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         assert.strictEqual(none, 0)
         for (const by of [model, other]) {
           const saved = yield* lookup({ by })
-          assert.strictEqual(saved(segment, example.digest), "baselined")
-          assert.strictEqual(saved(segment, revised.digest), "baselined")
-          assert.strictEqual(saved(changed, revised.digest), "baselined")
+          assert.deepEqual(saved(segment, example.digest), {
+            override: { _tag: "Baseline" },
+            ...(by === model && { scores: suspicious })
+          })
+          assert.deepEqual(saved(segment, revised.digest), { override: { _tag: "Baseline" } })
+          assert.deepEqual(saved(changed, revised.digest), { override: { _tag: "Baseline" } })
         }
         const saved = yield* lookup()
-        assert.deepEqual<unknown>(saved(changed, example.digest), { scores: suspicious, dismissed: "Verified" })
+        assert.deepEqual<unknown>(saved(changed, example.digest), {
+          scores: suspicious,
+          override: { _tag: "Dismissal", reason: "Verified" }
+        })
         const overrides = yield* TestDatabase.overrides
         assert.sameDeepMembers(overrides, [
           { of: { path: "src/index.ts", segment: changed.digest, criteria: example.digest }, reason: "Verified" },
@@ -186,7 +191,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
     })
   )
 
-  it.effect("dismisses only what the model finds suspicious, once, and reads the dismissal only while it applies", () =>
+  it.effect("dismisses a suspicion once and applies the reason only while suspicious", () =>
     Effect.gen(function* () {
       const { model, other, segment, changed, example, revised, lookup, pass, borderline } = yield* fixtures
       yield* Effect.gen(function* () {
@@ -227,15 +232,20 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         const dismissed = yield* lookup()
         assert.deepEqual<unknown>(dismissed(segment, example.digest), {
           scores: borderline,
-          dismissed: "Encoded"
+          override: { _tag: "Dismissal", reason: "Encoded" }
+        })
+        const assessment = { scores: borderline }
+        const reason = Reason.make("Encoded")
+        assert.deepEqual(applyDismissal({ threshold: Threshold.standard, segment: assessment, reason }), {
+          ...assessment,
+          dismissed: reason
         })
         for (const range of [
           [0.1, 0.5],
           [0.5, 0.7]
         ] as const) {
           const uncertain = yield* pipe(range, S.decodeEffect(Threshold.Threshold))
-          const read = yield* lookup({ threshold: uncertain })
-          assert.deepEqual(read(segment, example.digest), { scores: borderline })
+          assert.deepEqual(applyDismissal({ threshold: uncertain, segment: assessment, reason }), assessment)
         }
       }).pipe(Effect.provide(TestDatabase.layerFromTemporaryDirectory))
     })
@@ -257,16 +267,24 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Assessme
         const rescored = yield* lookup()
         assert.deepEqual<unknown>(rescored(segment, example.digest), {
           scores: worse,
-          dismissed: "Verified"
+          override: { _tag: "Dismissal", reason: "Verified" }
         })
         const undecided = yield* lookup({ by: other })
-        assert.deepEqual<unknown>(undecided(segment, example.digest), { dismissed: "Verified" })
+        assert.deepEqual<unknown>(undecided(segment, example.digest), {
+          override: { _tag: "Dismissal", reason: "Verified" }
+        })
         yield* AssessmentStore.record(other, [{ segment, criteria: example.digest, scores: suspicious }])
         const theirs = yield* lookup({ by: other })
-        assert.deepEqual<unknown>(theirs(segment, example.digest), { scores: suspicious, dismissed: "Verified" })
+        assert.deepEqual<unknown>(theirs(segment, example.digest), {
+          scores: suspicious,
+          override: { _tag: "Dismissal", reason: "Verified" }
+        })
         yield* AssessmentStore.record(other, [{ segment, criteria: example.digest, scores: pass }])
         const passing = yield* lookup({ by: other })
-        assert.deepEqual(passing(segment, example.digest), { scores: pass })
+        assert.deepEqual<unknown>(passing(segment, example.digest), {
+          scores: pass,
+          override: { _tag: "Dismissal", reason: "Verified" }
+        })
       }).pipe(Effect.provide(TestDatabase.layerFromTemporaryDirectory))
     })
   )
