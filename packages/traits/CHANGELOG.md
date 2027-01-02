@@ -1,5 +1,113 @@
 # traits
 
+## 0.8.0
+
+### Minor Changes
+
+- [#262](https://github.com/crosshatch/traits/pull/262) [`0d240bc`](https://github.com/crosshatch/traits/commit/0d240bcf76c3895e08ddf8fec00045a52c2cee2e) - Save decisions by segment instead of by file, so an edit asks the decision model
+  only about the segments whose text changed. Each request shares one segment's
+  path and text across the applicable trait questions. Other segments and line
+  numbers are no longer part of the model input.
+  
+  - A decision is kept for a file's path, a segment's text and a trait's criteria,
+    wherever in the file the segment sits. Editing one function no longer asks
+    again about the rest of the file. Renaming or moving a file still asks again
+    about all of it.
+  - `traits baseline` passes each segment. After an edit to a baselined file, a
+    check asks about, and reports, only the segments that changed.
+  - Dismissals and baseline passes no longer depend on the decision model, so
+    changing `models.decision` keeps them. A dismissal still applies only while
+    the segment is a suspicion.
+  - A dismissal survives edits elsewhere in its file.
+  - `traits prune` counts decisions and passes, and deletes those of segments that
+    no checked file holds now.
+  
+  Upgrading clears the decisions, dismissals and baseline saved by earlier
+  versions, because they were not kept by segment. The first check afterwards asks
+  the decision model about every file again. Run `traits baseline` first to avoid
+  that in a codebase you trust.
+
+- [#269](https://github.com/crosshatch/traits/pull/269) [`ec6c17a`](https://github.com/crosshatch/traits/commit/ec6c17a48d4d9be855b34ce5b51eaaa529da4151) - This is a breaking change for Traits 0.7 projects. Checks will skip every
+  existing Markdown trait until you rename its file from `.md` to `.trait`. Keep
+  the Markdown content and YAML frontmatter. Update trait paths in `traits.json`
+  and scripts, change metatrait globs to `**/*.trait`, and upgrade shared
+  collections. Run `traits list traits` to verify discovery.
+  
+  You can now put a trait anywhere in the workspace, including beside the code it
+  governs.
+
+### Patch Changes
+
+- [#266](https://github.com/crosshatch/traits/pull/266) [`81cfd74`](https://github.com/crosshatch/traits/commit/81cfd74a0a2190bc3ce157161f856c7043eec19a) - `SETUP.md` tells an agent to check which version was installed, and what to do
+  when the package manager held back a recent release
+
+- [#258](https://github.com/crosshatch/traits/pull/258) [`23eb99d`](https://github.com/crosshatch/traits/commit/23eb99dfca73261c3e2af77b369df17aa8109469) - Make upgrades of the local database safer and `traits prune` faster on large
+  databases:
+  
+  - Before it upgrades a database that holds decisions, Traits saves a copy of it
+    in its data directory, outside the repository, and keeps only the copy from
+    the last upgrade. A failed upgrade still leaves the database as it was, and
+    its error now says where the copy is.
+  - `SETUP.md` tells an agent how to repair a database from that copy.
+  - Unused decision models are found through an index. Adding it upgrades the
+    database, which earlier releases can then no longer open.
+  - The database now refuses values Traits cannot read back: relations and
+    probabilities out of range, segments with part of a position, two segments at
+    one place and settings rows other than the one it uses. The upgrade drops
+    saved rows that break these rules, which Traits already ignored or failed on.
+  - `traits check --snapshot`, `traits baseline --snapshot` and `traits pull` copy
+    decisions a page at a time instead of one statement for each.
+  - A command started while another is upgrading a large database waits for it
+    instead of failing after five seconds.
+  - An upgrade stops with an error, leaving the database as it was, when other
+    Traits processes keep writing to it while the copy is taken.
+
+- [#260](https://github.com/crosshatch/traits/pull/260) [`683a648`](https://github.com/crosshatch/traits/commit/683a6485ed9bc5d0afbb72dd18cfedf68db8582c) - Change the tagline in the README to "Define the pattern, not the instance."
+
+- [#252](https://github.com/crosshatch/traits/pull/252) [`d757563`](https://github.com/crosshatch/traits/commit/d7575638c7d2113f939b15de4b8d9af349b345e4) - Describe the package on npm and link its homepage and issue tracker
+
+- [#267](https://github.com/crosshatch/traits/pull/267) [`8970163`](https://github.com/crosshatch/traits/commit/8970163d7be6d348b3c900c3efd0097686e606eb) - Report the number of saved results added by `traits pull`. The count includes
+  baseline passes, dismissals and trait comparisons as well as decisions.
+
+- [#265](https://github.com/crosshatch/traits/pull/265) [`f0ca20a`](https://github.com/crosshatch/traits/commit/f0ca20a1a2d948ea13bc9ee126afc36d638cfbe3) - Retry lock acquisition when concurrent Traits processes temporarily leave the
+  project database busy.
+
+- [#264](https://github.com/crosshatch/traits/pull/264) [`a74c3e9`](https://github.com/crosshatch/traits/commit/a74c3e999ac5000045e5f4c5d8a42c3dc3a727e2) - Reuse saved segment boundaries when baselining, pruning, or dismissing findings
+  so unchanged files can skip parsing and tokenization. Checks can also reuse
+  boundaries saved by a baseline.
+
+- [#250](https://github.com/crosshatch/traits/pull/250) [`720f3c0`](https://github.com/crosshatch/traits/commit/720f3c0eb5a6ab1240398a3e7933f73e4478b4a6) - Say on standard error, the first time Traits runs for a user account, that it
+  reports anonymous usage and how to turn that off.
+  
+  Telemetry now reports which agent called an MCP tool, as `traits.mcp.client`:
+  one of a fixed list such as `claude-code` or `cursor`, or `other`. The name the
+  client sent is never reported.
+
+- [#261](https://github.com/crosshatch/traits/pull/261) [`9cbe5b8`](https://github.com/crosshatch/traits/commit/9cbe5b80f2dd8307601b017c9291648c71c24b1f) - Stop the path of a trait file from counting toward what a check judges by.
+  Moving or renaming a trait no longer makes Traits decide its files again, and
+  the decision model is no longer told where the trait file is. Because saved
+  decisions were keyed with the path, the first check after upgrading decides
+  every file again.
+
+- [#251](https://github.com/crosshatch/traits/pull/251) [`47e4eef`](https://github.com/crosshatch/traits/commit/47e4eef09fcc95c7a31cb80a852f9b77ef2ccbcd) - Trim the documentation that ships with the package to what helps in using
+  Traits, and correct the sharing page, which said that saved decisions survive
+  moving a trait into a shared repository.
+
+- [#245](https://github.com/crosshatch/traits/pull/245) [`c1fd591`](https://github.com/crosshatch/traits/commit/c1fd591f73cc63d80f39e42631622d106c1dc3c6) - Make setup problems easier to act on, above all when upgrading from 0.6 or
+  earlier:
+  
+  - Traits that still use `requirement` or `applicability` are reported together,
+    with a pointer to the migration steps in `SETUP.md`, instead of one
+    `Expected no excess property` error each.
+  - A missing or invalid `traits.json` is reported with the path of its JSON
+    Schema instead of the whole schema.
+  - When a provider rejects the credentials, the message says that they can come
+    from a `.env` file as well as the environment.
+  
+  The JSON Schema for `traits.json` now rejects unknown settings, as Traits itself
+  does, so editors flag a misspelled one. It also describes `models.decision` and
+  `models.embedding` again. Scores in check reports are rounded to four decimals.
+
 ## 0.7.0
 
 ### Minor Changes

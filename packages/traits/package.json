@@ -1,6 +1,6 @@
 {
   "name": "traits",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Turns your feedback into traits your agent keeps, checks every change against, and sharpens as it goes.",
   "keywords": [
     "agent",
