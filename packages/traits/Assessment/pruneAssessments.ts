@@ -108,10 +108,14 @@ export const pruneAssessments = Effect.fn("Assessment.pruneAssessments")(functio
     )
   )
   if (!dryRun) {
-    yield* Database.run(deleteUnusedSegments)
-    yield* Database.run(deleteUnusedBoundaries)
-    yield* Database.run(deleteUnusedCriteria)
-    yield* Database.run(deleteUnusedModels)
+    yield* Effect.all(
+      [
+        Database.run(deleteUnusedSegments).pipe(Effect.andThen(Database.run(deleteUnusedBoundaries))),
+        Database.run(deleteUnusedCriteria),
+        Database.run(deleteUnusedModels)
+      ],
+      { concurrency: "unbounded", discard: true }
+    ).pipe(Database.transaction)
   }
   return counts
 })
