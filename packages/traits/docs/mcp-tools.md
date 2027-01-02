@@ -83,7 +83,7 @@ iterate on one trait or one area and finishes with a full check.
 
 Marks verified false positives from the latest report as passing, each by its
 finding ID with concrete evidence. A dismissal passes the finding's location, or
-the whole file, until the file or the trait's criteria change. See
+the whole file, until the segment, file path or trait criteria change. See
 [settling findings](fixing.md#through-mcp).
 
 ## inspect

@@ -8,42 +8,63 @@ import deleteUnusedModels from "../Database/deleteUnusedModels.sql"
 import findModel from "../Database/findModel.sql"
 import * as Database from "../Database/index.ts"
 import * as Input from "../Input/index.ts"
-import { FilePin } from "../schema/index.ts"
+import * as Segment from "../Segmentation/Segment.ts"
+import { Segmenter } from "../Segmentation/Segmenter.ts"
 import * as Trait from "../Trait/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
-import deleteAssessments from "./deleteAssessments.sql"
-import pageAssessments from "./pageAssessments.sql"
+import deleteDecisions from "./deleteDecisions.sql"
+import deleteOverrides from "./deleteOverrides.sql"
+import deleteUnusedCriteria from "./deleteUnusedCriteria.sql"
+import deleteUnusedSegments from "./deleteUnusedSegments.sql"
+import pageDecisions from "./pageDecisions.sql"
+import pageOverrides from "./pageOverrides.sql"
 
-/** Why no check can find a saved assessment. Superseded ones are of another version of a file, or of criteria no trait holds now. */
+/** Why no check can find a saved decision or pass. Superseded ones are of a segment no checked file has now, or of criteria no trait holds now. */
 export type UnreachableAssessmentReason = "file" | "model" | "superseded"
 
-/** How many saved assessments were unreachable for each reason, and how many were kept. */
+/** How many saved decisions and passes were unreachable for each reason, and how many were kept. */
 export type PrunedAssessmentCounts = Record<UnreachableAssessmentReason | "kept", number>
 
-/** Deletes the saved assessments no check of this checkout would find, then the models nothing saved came from. A dry run only counts. */
+/** Deletes the saved decisions and passes no check of this checkout would find, then the segments, criteria and models nothing saved refers to. A dry run only counts. */
 export const pruneAssessments = Effect.fn("Assessment.pruneAssessments")(function* ({
   dryRun
 }: {
   readonly dryRun: boolean
 }) {
+  const segmenter = yield* Segmenter
   const { models } = yield* CurrentTraitsConfig
-  const [pins, resolved, configured] = yield* Effect.all(
-    [
-      Input.select.pipe(
-        Effect.flatMap(
-          Effect.forEach((path) => Effect.flatMap(Input.read(path), FilePin.fromInput), { concurrency: 16 })
-        )
-      ),
-      Trait.traits,
-      Database.run(findModel, models.decision)
-    ],
+  const { paths, resolved, configured } = yield* Effect.all(
+    { paths: Input.select, resolved: Trait.traits, configured: Database.run(findModel, models.decision) },
     { concurrency: "unbounded" }
   )
-  const files = new Map<string, string>(Array.map(pins, (pin) => [pin.path, pin.digest]))
+  const files = new Set<string>(paths)
+  const segments = new Set<string>()
+  yield* Effect.forEach(
+    paths,
+    (path) =>
+      Input.read(path).pipe(
+        Effect.flatMap((input) =>
+          segmenter.segment(input).pipe(
+            Stream.mapEffect(Segment.pin),
+            Stream.runForEach((pin) => Effect.sync(() => segments.add(`${pin.digest}:${pin.path}`)))
+          )
+        )
+      ),
+    { concurrency: 16, discard: true }
+  )
   const criteria = new Set<string>(Array.map(resolved, (trait) => trait.pin.digest))
   const counts: PrunedAssessmentCounts = { file: 0, model: 0, superseded: 0, kept: 0 }
+  const classify = (row: { readonly path: string; readonly segment: string; readonly criteria: string }) =>
+    Match.value({
+      checked: files.has(row.path),
+      held: segments.has(`${row.segment}:${row.path}`) && criteria.has(row.criteria)
+    }).pipe(
+      Match.when({ checked: false }, () => "file" as const),
+      Match.when({ held: true }, () => "kept" as const),
+      Match.orElse(() => "superseded" as const)
+    )
   yield* Stream.paginate(0, (after) =>
-    Database.run(pageAssessments, { after }).pipe(
+    Database.run(pageDecisions, { after }).pipe(
       Effect.map((rows) => [[rows], Option.map(Array.last(rows), (row) => row.id)] as const)
     )
   ).pipe(
@@ -51,30 +72,43 @@ export const pruneAssessments = Effect.fn("Assessment.pruneAssessments")(functio
       Effect.fnUntraced(function* (rows) {
         const unreachable: Array<{ readonly id: number }> = []
         for (const row of rows) {
-          const outcome = Match.value({
-            fileDigest: files.get(row.path),
-            held: criteria.has(row.criteriaDigest)
-          }).pipe(
-            Match.when({ fileDigest: Match.undefined }, () => "file" as const),
-            Match.when(
-              () => row.model !== configured?.id,
-              () => "model" as const
-            ),
-            Match.when({ fileDigest: row.fileDigest, held: true }, () => "kept" as const),
-            Match.orElse(() => "superseded" as const)
-          )
+          const reached = classify(row)
+          const outcome = reached !== "file" && row.model !== configured?.id ? "model" : reached
           counts[outcome]++
           if (outcome !== "kept") {
             unreachable.push({ id: row.id })
           }
         }
         if (!dryRun && Array.isArrayNonEmpty(unreachable)) {
-          yield* Database.run(deleteAssessments, { ids: unreachable })
+          yield* Database.run(deleteDecisions, { ids: unreachable })
+        }
+      })
+    )
+  )
+  yield* Stream.paginate(0, (after) =>
+    Database.run(pageOverrides, { after }).pipe(
+      Effect.map((rows) => [[rows], Option.map(Array.last(rows), (row) => row.id)] as const)
+    )
+  ).pipe(
+    Stream.runForEach(
+      Effect.fnUntraced(function* (rows) {
+        const unreachable: Array<{ readonly id: number }> = []
+        for (const row of rows) {
+          const outcome = classify(row)
+          counts[outcome]++
+          if (outcome !== "kept") {
+            unreachable.push({ id: row.id })
+          }
+        }
+        if (!dryRun && Array.isArrayNonEmpty(unreachable)) {
+          yield* Database.run(deleteOverrides, { ids: unreachable })
         }
       })
     )
   )
   if (!dryRun) {
+    yield* Database.run(deleteUnusedSegments)
+    yield* Database.run(deleteUnusedCriteria)
     yield* Database.run(deleteUnusedModels)
   }
   return counts

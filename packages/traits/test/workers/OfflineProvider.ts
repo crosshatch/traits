@@ -12,13 +12,17 @@ export const fetch: typeof globalThis.fetch = (request) => {
   if (hostname !== "api.openai.com") {
     return Promise.reject(new Error(hostname))
   }
+  return suspicion("t0")
+}
+
+export const suspicion = (name: string) => {
   process.stderr.write(`${marker}\n`)
   return Promise.resolve(
     Response.json({
       answers: [
         {
           type: "choice",
-          name: "s0_t0",
+          name,
           choice: "violating",
           confidence: 1,
           probabilities: [

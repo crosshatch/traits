@@ -22,6 +22,7 @@ import * as Queue from "effect/Queue"
 import * as Record from "effect/Record"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
+import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 
 import * as Acquisition from "../Acquisition/index.ts"
@@ -36,8 +37,10 @@ import PackageJson from "../package.json" with { type: "json" }
 import * as ProjectLock from "../ProjectLock/index.ts"
 import * as Report from "../Report/index.ts"
 import { Findings } from "../Review/index.ts"
-import { Digest, FilePin, Reason } from "../schema/index.ts"
+import { Digest, FilePin, Offset, Reason } from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
+import * as Segment from "../Segmentation/Segment.ts"
+import { Segmenter } from "../Segmentation/Segmenter.ts"
 import * as Settings from "../Settings.ts"
 import * as Tension from "../Tension/index.ts"
 import * as Trait from "../Trait/index.ts"
@@ -67,7 +70,8 @@ const commit = Effect.fnUntraced(function* (root: string) {
 })
 
 const setup = Effect.fnUntraced(function* (
-  http: Layer.Layer<HttpClient.HttpClient> = Registry.layerLatest(PackageJson.version)
+  http: Layer.Layer<HttpClient.HttpClient> = Registry.layerLatest(PackageJson.version),
+  segmenter: Layer.Layer<Segmenter> = DefaultSegmenter.layer
 ) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
@@ -77,7 +81,7 @@ const setup = Effect.fnUntraced(function* (
   })
   const services = yield* Layer.build(
     Layer.mergeAll(
-      DefaultSegmenter.layer,
+      segmenter,
       Layer.succeed(UpdateNotice.UpdateNotice, Option.none()),
       Layer.succeed(DatabaseProvider, LocalDatabase.layerFromGitRoot),
       http,
@@ -1608,14 +1612,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
     }).pipe(Effect.provide(Findings.layer))
   )
 
-  const setupDismissals = Effect.gen(function* () {
-    const { fs, path, root, client, services } = yield* setup()
+  const setupDismissals = Effect.fnUntraced(function* (segmenter?: Layer.Layer<Segmenter>) {
+    const { fs, path, root, client, services } = yield* setup(undefined, segmenter)
     yield* fs.writeFileString(path.join(root, "traits.json"), `{"models":{"decision":"openai/gpt"}}`)
     const markdown = yield* fs.readFileString(path.join(root, "traits/example.md"))
     const trait = yield* Trait.resolve({ path: "traits/example.md", content: markdown })
     const digest = yield* pipe("export {}", Digest.fromJson(S.String))
     const database = Effect.provide(pipe(services, Context.pick(SqlClient.SqlClient)))
-    const saved = TestDatabase.assessments.pipe(Effect.map(Array.flatMap((row) => row.assessment.segments)), database)
+    const saved = TestDatabase.assessed.pipe(database)
     const runCheck = client.callTool({ name: "check", arguments: {} })
     const cache = ({
       files,
@@ -1626,21 +1630,35 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
       readonly applicability?: number
       readonly conformance?: number
     }) =>
-      TestDatabase.seed(
-        Array.map(files, (path) => ({
-          path,
-          model: "openai/gpt",
-          fileDigest: digest,
-          criteriaDigest: trait.pin.digest,
-          assessment: { segments: [{ scores: TestScores.make(applicability, conformance) }] }
-        }))
-      ).pipe(database)
+      Effect.forEach(
+        files,
+        (path) =>
+          TestDatabase.segmentDigest(path, "export {}").pipe(
+            Effect.map((segment) => ({
+              of: { path, segment, criteria: trait.pin.digest },
+              model: "openai/gpt",
+              scores: TestScores.make(applicability, conformance)
+            }))
+          ),
+        { concurrency: 1 }
+      ).pipe(
+        Effect.flatMap((decisions) => TestDatabase.seed({ decisions })),
+        database
+      )
     return { fs, path, root, client, saved, runCheck, cache, database, digest, trait }
   })
 
   it.effect("inspects a passing snapshot by path, trait and half-open range without new work", () =>
     Effect.gen(function* () {
-      const { fs, path, root, client, database, digest, trait } = yield* setupDismissals
+      const { fs, path, root, client, database, digest, trait } = yield* setupDismissals(
+        Layer.succeed(Segmenter, {
+          segment: (input) =>
+            Stream.make(
+              Segment.fromInput(input, { start: Offset.make(0), end: Offset.make(3) }),
+              Segment.fromInput(input, { start: Offset.make(3), end: Offset.make(input.content.length) })
+            )
+        })
+      )
       const inspect = Effect.fnUntraced(function* (args: Record<string, unknown>) {
         const result = yield* client.callTool({ name: "inspect", arguments: args })
         assert.isFalse(result.isError === true)
@@ -1659,20 +1677,20 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
         content: "---\nname: example\npath: '**/*.ts'\ncontent: 'no-match'\nassertion: Check.\npurpose: Explain.\n---\n"
       })
       const probabilities = { conforming: 0.9, violating: 0.1, "not-applicable": 0 }
-      yield* TestDatabase.seed([
-        {
-          path: "a.ts",
-          model: "openai/gpt",
-          fileDigest: digest,
-          criteriaDigest: trait.pin.digest,
-          assessment: {
-            segments: [
-              { location: "1:1-1:4", scores: { applicability: 1, conformance: 0.9, probabilities } },
-              { location: "1:4-1:9", scores: TestScores.make(0) }
-            ]
-          }
-        }
-      ]).pipe(database)
+      const held = (text: string) =>
+        TestDatabase.segmentDigest("a.ts", text).pipe(
+          Effect.map((segment) => ({ path: "a.ts", segment, criteria: trait.pin.digest }))
+        )
+      yield* TestDatabase.seed({
+        decisions: [
+          {
+            of: yield* held("exp"),
+            model: "openai/gpt",
+            scores: { applicability: 1, conformance: 0.9, probabilities }
+          },
+          { of: yield* held("ort {}"), model: "openai/gpt", scores: TestScores.make(0) }
+        ]
+      }).pipe(database)
       yield* TestDatabase.seedDistinctComparisons.pipe(Effect.provide(TempRepo.layer(root)), database)
       const verbose = yield* client.callTool({ name: "check", arguments: { verbose: true } })
       const detail = yield* pipe(verbose.structuredContent, S.decodeUnknownEffect(Mcp.Check.CheckReply))
@@ -1720,7 +1738,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
     "reinterprets cached subject scores without model calls and rejects dismissals after the cutoff changes",
     () =>
       Effect.gen(function* () {
-        const { fs, path, root, client, runCheck, cache } = yield* setupDismissals
+        const { fs, path, root, client, runCheck, cache } = yield* setupDismissals()
         yield* cache({ files: ["a.ts"], applicability: 0.5 })
         const first = yield* runCheck
         const decoded = yield* pipe(first.structuredContent, S.decodeUnknownEffect(Mcp.Check.CheckReply))
@@ -1752,7 +1770,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
 
   it.effect("reports uncertain conformance without a finding ID and reinterprets it from cache", () =>
     Effect.gen(function* () {
-      const { fs, path, root, runCheck, cache } = yield* setupDismissals
+      const { fs, path, root, runCheck, cache } = yield* setupDismissals()
       yield* cache({ files: ["a.ts"], applicability: 0.8, conformance: 0.49 })
       const first = yield* runCheck
       const decoded = yield* pipe(first.structuredContent, S.decodeUnknownEffect(Mcp.Check.CheckReply))
@@ -1777,7 +1795,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
 
   it.effect("rejects a finding after its trait moves or its criteria change, and keeps it through other edits", () =>
     Effect.gen(function* () {
-      const { fs, path, root, client, runCheck, cache } = yield* setupDismissals
+      const { fs, path, root, client, runCheck, cache } = yield* setupDismissals()
       yield* cache({ files: ["a.ts"] })
       yield* runCheck
       const dismiss = client.callTool({
@@ -1810,7 +1828,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
 
   it.effect("limits dismissals to current, unchanged findings and persists accepted evidence", () =>
     Effect.gen(function* () {
-      const { fs, path, root, client, saved, runCheck, cache } = yield* setupDismissals
+      const { fs, path, root, client, saved, runCheck, cache } = yield* setupDismissals()
       yield* cache({ files: ["a.ts"] })
       const dismiss = (id: number) =>
         client.callTool({ name: "dismiss", arguments: { dismissals: [{ id, reason: "Encoded fixture" }] } })
@@ -1899,7 +1917,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
 
   it.effect("keeps IDs after a failed check and accepts a retry only once", () =>
     Effect.gen(function* () {
-      const { fs, path, root, client, runCheck, cache } = yield* setupDismissals
+      const { fs, path, root, client, runCheck, cache } = yield* setupDismissals()
       yield* cache({ files: ["a.ts"] })
       yield* runCheck
       const config = path.join(root, "traits.json")
@@ -1931,7 +1949,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
 
   it.effect("marks a narrowed check as partial and names files added since until a full check", () =>
     Effect.gen(function* () {
-      const { root, client, runCheck, cache } = yield* setupDismissals
+      const { root, client, runCheck, cache } = yield* setupDismissals()
       yield* cache({ files: ["a.ts"] })
       const dismiss = (id: number) =>
         client.callTool({ name: "dismiss", arguments: { dismissals: [{ id, reason: "Encoded fixture" }] } })
@@ -1977,7 +1995,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto, TestUserDi
 
   it.effect("saves valid dismissals together and rejects stale, repeated and unknown IDs", () =>
     Effect.gen(function* () {
-      const { fs, path, root, client, saved, runCheck, cache } = yield* setupDismissals
+      const { fs, path, root, client, saved, runCheck, cache } = yield* setupDismissals()
       const files = ["a.ts", "b.ts", "c.ts", "d.ts", "e.ts", "f.ts"]
       for (const file of files) {
         yield* fs.writeFileString(path.join(root, file), "export {}")

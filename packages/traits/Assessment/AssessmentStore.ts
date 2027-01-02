@@ -1,190 +1,169 @@
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
+import * as S from "effect/Schema"
 
 import * as Database from "../Database/index.ts"
 import saveModel from "../Database/saveModel.sql"
 import type { ModelReference } from "../Provider/index.ts"
-import type { FilePin, ResolvedFile, Threshold } from "../schema/index.ts"
-import type { Trait } from "../Trait/index.ts"
-import type { Assessment } from "./Assessment.ts"
-import baselineAssessments from "./baselineAssessments.sql"
-import deleteSegments from "./deleteSegments.sql"
-import insertSegments from "./insertSegments.sql"
-import lookupAssessments from "./lookupAssessments.sql"
-import { isDismissalValid, type SegmentAssessment } from "./SegmentAssessment.ts"
-import * as SegmentRow from "./SegmentRow.ts"
-import upsertAssessments from "./upsertAssessments.sql"
+import { type Digest, type FilePin, Reason, type Threshold } from "../schema/index.ts"
+import type { ConformanceProbabilities } from "./ConformanceProbabilities.ts"
+import findDecision from "./findDecision.sql"
+import insertDismissal from "./insertDismissal.sql"
+import insertPasses from "./insertPasses.sql"
+import lookupDecisions from "./lookupDecisions.sql"
+import saveCriteria from "./saveCriteria.sql"
+import saveSegments from "./saveSegments.sql"
+import * as SegmentAssessment from "./SegmentAssessment.ts"
+import upsertDecisions from "./upsertDecisions.sql"
 
-interface AssessmentTarget {
-  readonly model: ModelReference
-  readonly file: FilePin.FilePin
+/** What a model decided of a segment, with the dismissal that passes it when it is suspicious. */
+export interface SavedDecision {
+  readonly scores: SegmentAssessment.SegmentScores
+  /** The agent's explanation for dismissing the segment as a false positive. */
+  readonly dismissed?: Reason
 }
 
-/** A readable assessment always has at least one segment, even when incomplete. */
-interface SavedAssessment {
-  readonly assessment: Assessment
-  readonly complete: boolean
+/** What one model decided of one segment against one version of a trait's criteria. */
+export interface DecisionUpdate {
+  readonly segment: FilePin.FilePin
+  /** Identifies the version of the trait's criteria. */
+  readonly criteria: Digest.Digest
+  readonly scores: SegmentAssessment.SegmentScores
 }
 
-export interface TraitUpdate {
-  /** The trait definition used for this assessment and the pin identifying the version of its criteria. */
-  readonly resolved: ResolvedFile.ResolvedFile<Trait>
-  /** New results replace saved segments at the same locations. A final write may leave this empty. */
-  readonly segments: ReadonlyArray<SegmentAssessment>
-  /** True marks the assessment complete. False preserves any existing completion flag. */
-  readonly complete: boolean
-}
+const key = (segment: { readonly path: string; readonly digest: string }, criteria: string) =>
+  `${segment.digest}:${criteria}:${segment.path}`
 
-// One unreadable segment invalidates the whole assessment, including its completion flag.
-const readSegments = (rows: ReadonlyArray<SegmentRow.SegmentRow>, threshold: Threshold.Threshold) => {
-  const segments: Array<SegmentAssessment> = []
-  for (const row of rows) {
-    const segment = SegmentRow.toAssessment(row)
-    if (segment === undefined) {
-      return undefined
-    }
-    if (isDismissalValid(threshold, segment)) {
-      segments.push(segment)
-    } else {
-      const { dismissed: _, ...score } = segment
-      segments.push(score)
-    }
-  }
-  return Array.isArrayNonEmpty(segments) ? segments : undefined
-}
+const readScores = (row: {
+  readonly conformingProbability: number
+  readonly violatingProbability: number
+  readonly notApplicableProbability: number
+}) =>
+  SegmentAssessment.scoresFromProbabilities({
+    conforming: row.conformingProbability,
+    violating: row.violatingProbability,
+    "not-applicable": row.notApplicableProbability
+  }).pipe(Effect.mapError(Database.invalidData))
 
-/** Finds what is saved for a file at its current version: a baseline pass, or what the model assessed, read under the threshold. */
-export const lookup = Effect.fn("AssessmentStore.lookup")(function* ({
-  target,
-  threshold,
-  traits
-}: {
-  readonly target: AssessmentTarget
-  readonly threshold: Threshold.Threshold
-  readonly traits: ReadonlyArray<ResolvedFile.ResolvedFile<Trait>>
-}) {
-  const digests = Array.dedupe(Array.map(traits, (trait) => trait.pin.digest))
-  if (Array.isReadonlyArrayEmpty(digests)) {
-    return (): SavedAssessment | "baselined" | undefined => undefined
-  }
-  const rows = yield* Database.run(lookupAssessments, {
-    path: target.file.path,
-    fileDigest: target.file.digest,
-    ...target.model,
-    digests: Array.map(digests, (digest) => ({ digest }))
-  })
-  const byCriteria = new Map<
-    string,
-    { readonly complete: boolean; readonly baselined: boolean; readonly segments: Array<SegmentRow.SegmentRow> }
-  >()
-  for (const { criteriaDigest, complete, baselined, segment, ...columns } of rows) {
-    const saved = byCriteria.get(criteriaDigest) ?? { complete, baselined, segments: [] }
-    byCriteria.set(criteriaDigest, saved)
-    const { conformingProbability, violatingProbability, notApplicableProbability } = columns
-    if (
-      segment !== null &&
-      conformingProbability !== null &&
-      violatingProbability !== null &&
-      notApplicableProbability !== null
-    ) {
-      saved.segments.push({ ...columns, conformingProbability, violatingProbability, notApplicableProbability })
-    }
-  }
-  return (resolvedFile: ResolvedFile.ResolvedFile<Trait>): SavedAssessment | "baselined" | undefined => {
-    const row = byCriteria.get(resolvedFile.pin.digest)
-    if (row === undefined) {
-      return undefined
-    }
-    if (row.baselined) {
-      return "baselined"
-    }
-    const segments = readSegments(row.segments, threshold)
-    return segments && { complete: row.complete, assessment: { segments } }
-  }
+const probabilityColumns = (probabilities: ConformanceProbabilities) => ({
+  conformingProbability: probabilities.conforming,
+  violatingProbability: probabilities.violating,
+  notApplicableProbability: probabilities["not-applicable"]
 })
 
-/** Saves newly assessed segments of a file, replacing whatever was saved at the same locations. */
+/** Finds what is saved of segments against traits: a baseline pass, which holds whatever the model decided, or what the model decided, with any dismissal that applies under the threshold. */
+export const lookup = Effect.fn("AssessmentStore.lookup")(function* ({
+  model,
+  threshold,
+  segments,
+  criteria
+}: {
+  readonly model: ModelReference
+  readonly threshold: Threshold.Threshold
+  readonly segments: ReadonlyArray<FilePin.FilePin>
+  readonly criteria: ReadonlyArray<Digest.Digest>
+}) {
+  const saved = new Map<string, SavedDecision | { readonly dismissed: Reason; readonly scores?: never } | "baselined">()
+  if (Array.isReadonlyArrayNonEmpty(segments) && Array.isReadonlyArrayNonEmpty(criteria)) {
+    const rows = yield* Database.run(lookupDecisions, {
+      ...model,
+      segments: Array.map(segments, ({ path, digest }) => ({ path, digest })),
+      criteria: Array.map(Array.dedupe(criteria), (digest) => ({ digest }))
+    })
+    for (const { path, segment: digest, criteria, override, reason, ...columns } of rows) {
+      const segment = { path, digest }
+      if (override !== null && reason === null) {
+        saved.set(key(segment, criteria), "baselined")
+        continue
+      }
+      const { conformingProbability, violatingProbability, notApplicableProbability } = columns
+      const dismissed = S.is(Reason)(reason) ? reason : undefined
+      if (conformingProbability === null || violatingProbability === null || notApplicableProbability === null) {
+        // A new model may still need to score a segment dismissed under the old one.
+        if (dismissed !== undefined) {
+          saved.set(key(segment, criteria), { dismissed })
+        }
+        continue
+      }
+      const scores = yield* readScores({ conformingProbability, violatingProbability, notApplicableProbability })
+      saved.set(
+        key(segment, criteria),
+        dismissed !== undefined && pipe({ scores }, SegmentAssessment.isSuspicious(threshold))
+          ? { scores, dismissed }
+          : { scores }
+      )
+    }
+  }
+  return (segment: FilePin.FilePin, criteria: Digest.Digest) => saved.get(key(segment, criteria))
+})
+
+/** Saves what the model decided of each segment, replacing what it decided of the same segment before. Passes and dismissals of those segments are kept. */
 export const record = Effect.fn("AssessmentStore.record")(function* (
-  { model, file }: AssessmentTarget,
-  updates: ReadonlyArray<TraitUpdate>
+  model: ModelReference,
+  updates: ReadonlyArray<DecisionUpdate>
 ) {
+  if (!Array.isReadonlyArrayNonEmpty(updates)) {
+    return
+  }
   yield* Effect.gen(function* () {
     const { id } = yield* Database.run(saveModel, model)
-    const tracked = Array.filter(updates, (update) => update.complete || Array.isReadonlyArrayNonEmpty(update.segments))
-    if (!Array.isReadonlyArrayNonEmpty(tracked)) {
-      return
-    }
-    const rows = yield* Database.run(upsertAssessments, {
-      path: file.path,
+    yield* Database.run(saveSegments, { rows: Array.map(updates, (update) => update.segment) })
+    yield* Database.run(saveCriteria, { rows: Array.map(updates, (update) => ({ digest: update.criteria })) })
+    yield* Database.run(upsertDecisions, {
       model: id,
-      fileDigest: file.digest,
-      rows: Array.map(tracked, ({ resolved, complete }) => ({ criteriaDigest: resolved.pin.digest, complete }))
-    })
-    const ids = new Map(Array.map(rows, (row) => [row.criteriaDigest, row.id] as const))
-    const replacements = new Map(
-      Array.flatMap(tracked, (update) => {
-        const assessment = ids.get(update.resolved.pin.digest)
-        return assessment === undefined
-          ? []
-          : Array.map(update.segments, (segment) => {
-              const row = { assessment, ...SegmentRow.fromAssessment(segment) }
-              return [SegmentRow.locationKey(row), { row, segment }] as const
-            })
-      })
-    )
-    const replaced = [...replacements.values()]
-    if (!Array.isArrayNonEmpty(replaced)) {
-      return
-    }
-    const deleted = yield* Database.run(deleteSegments, {
-      locations: Array.map(replaced, ({ row: { assessment, startLine, startColumn, endLine, endColumn } }) => ({
-        assessment,
-        startLine,
-        startColumn,
-        endLine,
-        endColumn
+      rows: Array.map(updates, (update) => ({
+        path: update.segment.path,
+        segment: update.segment.digest,
+        criteria: update.criteria,
+        ...probabilityColumns(update.scores.probabilities)
       }))
-    })
-    const previous = new Map<string, SegmentAssessment | undefined>()
-    for (const row of deleted) {
-      const key = SegmentRow.locationKey(row)
-      if (!previous.has(key)) {
-        previous.set(key, SegmentRow.toAssessment(row))
-      }
-    }
-    yield* Database.run(insertSegments, {
-      segments: Array.map(replaced, ({ row, segment }) => {
-        const saved = previous.get(SegmentRow.locationKey(row))
-        return {
-          ...row,
-          dismissed:
-            saved?.dismissed !== undefined &&
-            saved.scores.applicability === segment.scores.applicability &&
-            saved.scores.conformance === segment.scores.conformance
-              ? saved.dismissed
-              : row.dismissed
-        }
-      })
     })
   }).pipe(Database.transaction)
 })
 
-/** Passes this version of a file for these versions of the traits' criteria without assessing it, and gives how many were not in the baseline already. Whatever the model has saved for them is kept but no longer read. */
+/** Passes these segments for these versions of criteria without assessing them, and gives how many of the criteria had a segment that was not passed already. An earlier dismissal is kept. */
 export const baseline = Effect.fn("AssessmentStore.baseline")(function* (
-  { model, file }: AssessmentTarget,
-  traits: ReadonlyArray<ResolvedFile.ResolvedFile<Trait>>
+  segments: ReadonlyArray<FilePin.FilePin>,
+  criteria: ReadonlyArray<Digest.Digest>
 ) {
-  if (!Array.isReadonlyArrayNonEmpty(traits)) {
+  if (!Array.isReadonlyArrayNonEmpty(segments) || !Array.isReadonlyArrayNonEmpty(criteria)) {
     return 0
   }
   return yield* Effect.gen(function* () {
-    const { id } = yield* Database.run(saveModel, model)
-    const rows = yield* Database.run(baselineAssessments, {
-      path: file.path,
-      model: id,
-      fileDigest: file.digest,
-      rows: Array.map(traits, (trait) => ({ criteriaDigest: trait.pin.digest }))
+    const held = Array.map(criteria, (digest) => ({ digest }))
+    yield* Database.run(saveSegments, { rows: segments })
+    yield* Database.run(saveCriteria, { rows: held })
+    const added = yield* Database.run(insertPasses, {
+      segments: Array.map(segments, ({ path, digest }) => ({ path, digest })),
+      criteria: held
     })
-    return rows.length
+    return new Set(Array.map(added, (row) => row.criteria)).size
   }).pipe(Database.transaction)
 })
+
+/** Passes a segment the model finds suspicious under the threshold, with the evidence that it is a false positive. Gives whether the dismissal was saved: it is not when the model has decided nothing suspicious of the segment, or the segment is passed already. */
+export const dismiss = Effect.fn("AssessmentStore.dismiss")(function* ({
+  model,
+  threshold,
+  segment,
+  criteria,
+  reason
+}: {
+  readonly model: ModelReference
+  readonly threshold: Threshold.Threshold
+  readonly segment: FilePin.FilePin
+  readonly criteria: Digest.Digest
+  readonly reason: Reason
+}) {
+  const saved = yield* Database.run(findDecision, { ...model, path: segment.path, segment: segment.digest, criteria })
+  if (saved === null) {
+    return false
+  }
+  const scores = yield* readScores(saved)
+  if (!pipe({ scores }, SegmentAssessment.isSuspicious(threshold))) {
+    return false
+  }
+  const inserted = yield* Database.run(insertDismissal, { segment: saved.segment, criteria: saved.criteria, reason })
+  return inserted !== null
+}, Database.transaction)

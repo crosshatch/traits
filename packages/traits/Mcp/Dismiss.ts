@@ -15,6 +15,7 @@ import * as Input from "../Input/index.ts"
 import * as Report from "../Report/index.ts"
 import { Dismissal, Drift, Findings } from "../Review/index.ts"
 import { FileAccessError } from "../schema/index.ts"
+import { Segmenter } from "../Segmentation/Segmenter.ts"
 import * as Trait from "../Trait/index.ts"
 import { ProcessError } from "../util/ProcessUtil.ts"
 
@@ -24,12 +25,13 @@ export const dependencies = [
   FileSystem.FileSystem,
   Path.Path,
   Digest.Digest,
-  ChildProcessSpawner.ChildProcessSpawner
+  ChildProcessSpawner.ChildProcessSpawner,
+  Segmenter
 ]
 
 export const Dismiss = Tool.make("dismiss", {
   description:
-    "Marks verified false positives from the latest check report as passing. Only suspicions with metadata.dismissible set to true can be dismissed. A dismissal passes everything in the finding's location, or the whole file when the finding has no location, until the file or the trait's criteria change. Dismiss only after confirming that nothing there violates the trait. Returns the accepted IDs, and the rejected ones each with a reason. Never dismiss a finding you fixed or an uncertain match.",
+    "Marks verified false positives from the latest check report as passing. Only suspicions with metadata.dismissible set to true can be dismissed. A dismissal passes everything in the finding's location, or the whole file when the finding has no location, until the text there or the trait's criteria change. Dismiss only after confirming that nothing there violates the trait. Returns the accepted IDs, and the rejected ones each with a reason. Never dismiss a finding you fixed or an uncertain match.",
   parameters: Dismissal.SubmitInput,
   success: S.Struct({
     warning: S.String.pipe(S.optionalKey),

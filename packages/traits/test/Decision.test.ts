@@ -19,6 +19,7 @@ import * as SynchronizedRef from "effect/SynchronizedRef"
 import { type Check, CheckProgress, decideConformance, trackPack } from "../Check/index.ts"
 import { Batches, DecisionPolicy, Spend, SpendTally } from "../Decision/index.ts"
 import { Digest, Reason, TokenCount, Money } from "../schema/index.ts"
+import { Segment } from "../Segmentation/Segment.ts"
 import { TokenCounter } from "../Segmentation/TokenCounter.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TraitsConfig from "../TraitsConfig/index.ts"
@@ -35,9 +36,7 @@ const tallied = SpendTally.use(SynchronizedRef.get)
 
 const policy: typeof DecisionPolicy.Service = {
   maxRequestTokens: 1_000_000,
-  maxQuestions: 64,
-  maxPackSegments: 4,
-  maxPackTokens: 1_000_000
+  maxQuestions: 64
 }
 
 const characterCounter: typeof TokenCounter.Service = {
@@ -46,19 +45,21 @@ const characterCounter: typeof TokenCounter.Service = {
 }
 
 interface Request {
-  readonly evidence: unknown
-  readonly texts: ReadonlyArray<string>
+  readonly state: S.Json
   readonly questions: ReadonlyArray<string>
 }
 
 /** Flag questions named in the input and reject the requests chosen by `rejects`. */
-const layerModel = (requests: Array<Request>, rejects: (questions: ReadonlyArray<string>) => boolean = () => false) =>
+const layerModel = (
+  requests: Array<Request>,
+  rejects: (questions: ReadonlyArray<string>, state: S.Json) => boolean = () => false
+) =>
   Layer.effect(
     DecisionModel.DecisionModel,
     DecisionModel.make({
       decide: Effect.fnUntraced(function* (request) {
         const questions = Record.keys(request.decisions)
-        if (rejects(questions)) {
+        if (rejects(questions, request.state)) {
           return yield* AiError.make({
             module: "Test",
             method: "decide",
@@ -67,7 +68,7 @@ const layerModel = (requests: Array<Request>, rejects: (questions: ReadonlyArray
         }
         const decoded = yield* pipe(
           request.state,
-          S.decodeUnknownEffect(S.Struct({ sources: S.Array(S.Struct({ text: S.String })) })),
+          S.decodeUnknownEffect(S.Struct({ text: S.String })),
           Effect.mapError((error) =>
             AiError.make({
               module: "Test",
@@ -76,12 +77,11 @@ const layerModel = (requests: Array<Request>, rejects: (questions: ReadonlyArray
             })
           )
         )
-        const texts = Array.map(decoded.sources, (source) => source.text)
-        requests.push({ texts, questions, evidence: request.decisions.s1_t1?.instructions })
+        requests.push({ state: request.state, questions })
         return {
           answers: Record.fromEntries(
             Array.map(questions, (name) => {
-              const violating = Array.some(texts, String.includes(name)) ? 0.9 : 0
+              const violating = String.includes(decoded.text, name) ? 0.9 : 0
               return [
                 name,
                 {
@@ -207,8 +207,8 @@ describe("decision batching", () => {
     Effect.gen(function* () {
       const requests: Array<Request> = []
       const batch = {
-        input: S.Struct({ sources: S.Array(S.Struct({ text: S.String })) }),
-        value: { sources: [{ text: "a" }] },
+        input: S.Struct({ text: S.String }),
+        value: { text: "a" },
         decisions: { a: Decision.classify({ instructions: "a", criteria }) }
       }
       const model = layerModel(requests)
@@ -263,8 +263,8 @@ describe("decision batching", () => {
       const requests: Array<Request> = []
       const names = ["a", "b", "c", "d", "e", "f", "g"]
       const batch = {
-        input: S.Struct({ sources: S.Array(S.Struct({ text: S.String })) }),
-        value: { sources: [{ text: "c" }] },
+        input: S.Struct({ text: S.String }),
+        value: { text: "c" },
         decisions: Record.fromEntries(
           Array.map(names, (name) => [name, Decision.classify({ instructions: name, criteria })])
         )
@@ -382,11 +382,11 @@ describe("decision batching", () => {
       const suspicions: Array<string> = []
       const result = yield* Stream.make({
         outcomes: {
-          s0_t1: Result.succeed({
+          t1: Result.succeed({
             label: "violating" as const,
             probabilities: { conforming: 0, violating: 1, "not-applicable": 0 }
           }),
-          s0_t2: Result.succeed({
+          t2: Result.succeed({
             label: "violating" as const,
             probabilities: { conforming: 0.49, violating: 0.51, "not-applicable": 0 }
           })
@@ -394,7 +394,7 @@ describe("decision batching", () => {
       }).pipe(
         Stream.concat(Stream.fail("failed")),
         trackPack({
-          segments: [{ input: { path: "a.ts", content: "alpha" } }],
+          segment: { input: { path: "a.ts", content: "alpha" } },
           traits: [trait("a.md"), trait("b.md"), trait("c.md")]
         }),
         Stream.tap(() => Effect.sync(() => assert.strictEqual(active.size, 1))),
@@ -425,39 +425,46 @@ describe("decision batching", () => {
     })
   )
 
-  it.effect("asks one question per segment and trait, sharing excerpts without sharing answers", () =>
+  it.effect("shares just the target excerpt across traits, splits and retries", () =>
     Effect.gen(function* () {
       const requests: Array<Request> = []
+      const attempts: Array<Request> = []
       const prefix = String.repeat("long-trait-name-", 5)
+      const segment = yield* pipe(
+        { input: { path: "a.ts", content: "before t1 after" }, offsets: { start: 7, end: 9 } },
+        S.decodeEffect(Segment)
+      )
       const answered = yield* decideConformance({
-        segments: Array.map(["one", "two has s1_t1", "three", "four"] as const, (content, index) => ({
-          input: { path: `${index}.ts`, content }
-        })),
-        traits: [trait(`${prefix}alpha.md`), trait(`${prefix}beta.md`), trait("gamma.md")]
+        segment,
+        traits: [trait(`${prefix}alpha.md`), trait(`${prefix}beta.md`), trait("gamma.md"), trait("delta.md")]
       }).pipe(
         Stream.runCollect,
         Effect.map(Array.flatten),
-        Effect.provide(layerModel(requests)),
-        Effect.provideService(DecisionPolicy, policy)
-      )
-      assert.deepEqual(
-        Array.map(answered, (answer) => `${answer.segment}:${answer.trait}`),
-        Array.flatMap([0, 1, 2, 3], (id) =>
-          Array.map([`${prefix}alpha.md`, `${prefix}beta.md`, "gamma.md"], (path) => `${id}:${path}`)
-        )
-      )
-
-      assert.lengthOf(requests, 1)
-      assert.deepEqual(requests[0]!.texts, ["one", "two has s1_t1", "three", "four"])
-      assert.deepEqual(
-        requests[0]!.questions,
-        Array.flatMap([0, 1, 2, 3], (id) => [`s${id}_t0`, `s${id}_t1`, `s${id}_t2`])
-      )
-      assert.deepEqual(
-        Array.flatMap(answered, ({ segment, trait, outcome }) =>
-          Result.isSuccess(outcome) && outcome.success.label === "violating" ? [`${segment}:${trait}`] : []
+        Effect.provide(
+          layerModel(requests, (questions, state) => {
+            attempts.push({ questions, state })
+            return questions.length > 1 && Array.contains(questions, "t0")
+          })
         ),
-        [`1:${prefix}beta.md`]
+        Effect.provideService(DecisionPolicy, { ...policy, maxQuestions: 2 })
+      )
+      assert.lengthOf(attempts, 4)
+      for (const attempt of attempts) {
+        assert.deepEqual(attempt.state, { path: "a.ts", text: "t1" })
+      }
+      assert.sameDeepMembers(
+        Array.map(requests, (r) => r.questions),
+        [["t0"], ["t1"], ["t2", "t3"]]
+      )
+      assert.sameMembers(
+        Array.map(answered, (answer) => answer.trait),
+        [`${prefix}alpha.md`, `${prefix}beta.md`, "gamma.md", "delta.md"]
+      )
+      assert.deepEqual(
+        Array.flatMap(answered, ({ trait, outcome }) =>
+          Result.isSuccess(outcome) && outcome.success.label === "violating" ? [trait] : []
+        ),
+        [`${prefix}beta.md`]
       )
     }).pipe(
       Effect.provideService(TokenCounter, characterCounter),

@@ -66,7 +66,7 @@ layer(NodeServices.layer)("--snapshot", (it) => {
         const first = yield* run(check, 1)
         assert.deepEqual(first, { requests: 1, saved: [Database.filename] })
         const counts = yield* Effect.forEach(
-          ["assessments", "segments", "locks", "settings"] as const,
+          ["decisions", "segments", "locks", "settings"] as const,
           TestDatabase.count,
           {
             concurrency: 1
@@ -83,7 +83,7 @@ layer(NodeServices.layer)("--snapshot", (it) => {
         yield* TempRepo.write({ root: repo, file: "a.ts", content: "changed\n" })
         const changed = yield* run(check, 1)
         assert.deepEqual(changed, { requests: 1, saved: [Database.filename] })
-        const state = yield* Effect.forEach(["assessments", "locks"] as const, TestDatabase.count, {
+        const state = yield* Effect.forEach(["decisions", "locks"] as const, TestDatabase.count, {
           concurrency: 1
         }).pipe(Effect.provide(TestDatabase.layerFromDirectory(snapshot)))
         assert.deepEqual(state, [2, 0])
@@ -179,7 +179,7 @@ layer(NodeServices.layer)("--snapshot", (it) => {
     120_000
   )
 
-  it.effect("neither saves assessments nor publishes a snapshot for a partial baseline", () =>
+  it.effect("neither saves overrides nor publishes a snapshot for a partial baseline", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
@@ -187,7 +187,7 @@ layer(NodeServices.layer)("--snapshot", (it) => {
       yield* fs.symlink("missing", path.join(root, "z.ts"))
       const target = path.join(env.HOME, "snapshot")
       yield* run(["baseline", "--snapshot", target], { code: 2 })
-      const rows = yield* TestDatabase.assessments.pipe(Effect.provide(TestDatabase.layerFromDirectory(root)))
+      const rows = yield* TestDatabase.overrides.pipe(Effect.provide(TestDatabase.layerFromDirectory(root)))
       assert.isEmpty(rows)
       const published = yield* fs.exists(path.join(target, Database.filename))
       assert.isFalse(published)

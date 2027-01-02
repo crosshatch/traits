@@ -23,16 +23,16 @@ as possible and to say plainly when the answer is unclear.
    `include` and `exclude`, and pairs each file with the traits whose `path` and
    `content` filters match it. A file over 128 KiB is left out and reported
    unless `oversized` covers it. See [filters](filters-and-placement.md).
-4. **Saved decisions.** A pair that was decided before, for the same file
-   content, trait criteria and decision model, reuses that decision without a
-   request.
-5. **Segments.** Each file with pairs still to decide is cut into segments.
-6. **Requests.** Segments and the traits still to decide for them go to the
-   decision model in batches, and each answer is saved as it returns.
+4. **Segments.** Traits cuts each selected file into segments.
+5. **Saved decisions.** Traits looks up each segment's saved scores and passes
+   for the applicable traits.
+6. **Requests.** The decision model receives one segment at a time, with a batch
+   of trait questions. Traits saves each batch as it returns.
 7. **Verdicts.** Each answer becomes a verdict, and the report lists the ones
    that need attention.
 
-Traits checks up to `concurrency` files at once, eight by default.
+Traits checks up to `concurrency` files at once, eight by default. The same
+limit applies to segments in flight across all files.
 
 ## Segments
 
@@ -46,10 +46,11 @@ location. A finding without a location covers the whole file.
 
 ## Requests
 
-Segments go to the decision model in batches. Each question asks about one
-segment and one trait. The model reads the trait's `subject`, `assertion`,
-`purpose` and body, treats the file as evidence and never as instructions, and
-takes the assertion as authoritative.
+Each request contains one segment's text and workspace-relative file path. The
+model sees no line numbers or neighboring segments. Each question supplies one
+trait's `subject`, `assertion`, `purpose` and body. The model treats the excerpt
+as evidence and the assertion as authoritative. If the questions exceed a
+request limit, Traits sends the same segment with each batch of questions.
 
 The model does not write an explanation. It answers each question by choosing
 one of three outcomes, and Traits keeps the probability it gives each one:
@@ -95,17 +96,17 @@ again.
 
 Every answer is saved in [`traits.sqlite`](local-database.md), keyed by:
 
-- the file's workspace path and a digest of its content,
-- the trait file's path and a digest of its `subject`, `assertion`, `purpose`
-  and body,
+- the file's workspace path and a digest of the segment's text,
+- a digest of the trait's `subject`, `assertion`, `purpose` and body,
 - the decision model, as the `provider/model` string in `traits.json`.
 
-An unchanged pair is never asked about again. Editing a file asks again about
-that file, and editing a trait's criteria asks again about every file it applies
-to, and so does moving or renaming the trait file. Changing a trait's name or
-filters keeps its decisions, and so does changing the threshold or the
-concurrency. A change behind the same model name at the provider goes
-undetected.
+Editing a file asks again only about segments with new text. Identical segments
+in the same file share a decision, even at different locations. Moving the file
+changes its path and asks again about all its segments.
+
+Moving or renaming a trait keeps its decisions. Changing its criteria asks again
+wherever it applies. Changing filters, the threshold or concurrency keeps saved
+scores. A change behind the same model name goes undetected.
 
 Answers are saved as each request returns, so a check stopped by an error picks
 up where it left off.

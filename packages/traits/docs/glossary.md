@@ -19,8 +19,8 @@ segment. See
 **Assertion.** What must hold of each subject. A trait without one only guides.
 See [What is a trait?](traits.md).
 
-**Baseline.** A record that each file, as it stands, passes every trait that
-applies to it, taken without asking the model. See
+**Baseline.** A record that each segment passes every trait that applies to it,
+taken without asking the model. See
 [saved decisions](local-database.md#taking-the-existing-codebase-as-the-baseline).
 
 **Check target.** A file a check may assess: tracked or trackable by Git,
@@ -37,7 +37,7 @@ subject is present.
 answers every question a check asks.
 
 **Dismissal.** A record, with evidence, that a suspicion is a false positive. It
-lasts while the file, the trait's criteria and the model are unchanged. See
+lasts while the file path, segment text and trait criteria are unchanged. See
 [settling findings](fixing.md).
 
 **Incomplete check.** A file and trait the check could not finish, retried on

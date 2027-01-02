@@ -5,55 +5,30 @@ import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 
 import { Batches } from "../../Decision/index.ts"
-import { PositionRange, type ResolvedFile, WorkspacePath } from "../../schema/index.ts"
+import { type Reason, type ResolvedFile, WorkspacePath } from "../../schema/index.ts"
 import * as Segment from "../../Segmentation/Segment.ts"
 import type { Trait } from "../../Trait/index.ts"
 import { trackPack } from "../CheckProgress.ts"
 import * as ConformanceDecision from "./ConformanceDecision.ts"
 
 export interface Question {
-  readonly segments: Array.NonEmptyReadonlyArray<Segment.Segment>
+  readonly segment: Segment.Segment
+  readonly dismissals?: ReadonlyMap<WorkspacePath, Reason>
   readonly traits: Array.NonEmptyReadonlyArray<ResolvedFile.ResolvedFile<Trait>>
 }
 
-/** Share source text across questions and emit each request's answers as it returns, placed by segment and trait. */
+/** Only the target segment is shared across trait questions, including retries. */
 export const decideConformance = (pack: Question) => {
-  const sources = Array.map(pack.segments, (segment, id) => {
-    const location = Segment.location(segment)
-    return {
-      id,
-      path: segment.input.path,
-      ...(location && { location }),
-      text: Segment.content(segment)
-    }
-  })
-  const questions = new Map<string, { readonly segment: number; readonly trait: WorkspacePath }>(
-    Array.flatMap(sources, ({ id }) =>
-      Array.map(
-        pack.traits,
-        (trait, index) => [ConformanceDecision.key(id, index), { segment: id, trait: trait.pin.path }] as const
-      )
-    )
+  const questions = new Map<string, WorkspacePath>(
+    Array.map(pack.traits, (trait, index) => [ConformanceDecision.key(index), trait.pin.path] as const)
   )
   return Batches.stream({
-    input: S.Struct({
-      sources: S.NonEmptyArray(
-        S.Struct({
-          id: S.Natural,
-          path: WorkspacePath,
-          /** Omitted when the excerpt is the whole file. */
-          location: PositionRange.PositionRange.pipe(S.optionalKey),
-          text: S.String
-        })
-      )
-    }),
-    value: { sources },
+    input: S.Struct({ path: WorkspacePath, text: S.String }),
+    value: { path: pack.segment.input.path, text: Segment.content(pack.segment) },
     decisions: Record.fromEntries(
-      Array.flatMap(sources, ({ id }) =>
-        Array.map(
-          pack.traits,
-          (trait, index) => [ConformanceDecision.key(id, index), ConformanceDecision.make(trait, id)] as const
-        )
+      Array.map(
+        pack.traits,
+        (trait, index) => [ConformanceDecision.key(index), ConformanceDecision.make(trait)] as const
       )
     )
   }).pipe(
@@ -66,8 +41,7 @@ export const decideConformance = (pack: Question) => {
     Stream.map((decided) =>
       Array.flatMap(
         Record.toEntries<string, ConformanceDecision.ConformanceOutcome>(decided.outcomes),
-        ([name, outcome]) =>
-          Array.map(Array.fromNullishOr(questions.get(name)), (question) => ({ ...question, outcome }))
+        ([name, outcome]) => Array.map(Array.fromNullishOr(questions.get(name)), (trait) => ({ trait, outcome }))
       )
     ),
     Stream.withSpan("Check.decideConformance")

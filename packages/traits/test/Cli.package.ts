@@ -40,20 +40,12 @@ const check = ({ root: cwd, env }: { readonly root: string; readonly env: Record
       : ChildProcess.make("./node_modules/.bin/traits", ["check"], { cwd, env })
   )
 
-/** Every saved decision in the project's database, read without opening it through Traits, which would upgrade it. */
-const rows = (directory: string) =>
+/** Both storage formats have segments. Read them without opening Traits and upgrading the store. */
+const savedSegments = (directory: string) =>
   Effect.gen(function* () {
     const path = yield* Path.Path
     const client = yield* SqliteClient.make({ filename: path.join(directory, "traits.sqlite"), readonly: true })
-    return yield* Effect.all(
-      {
-        models: client.unsafe("SELECT * FROM models ORDER BY id"),
-        assessments: client.unsafe("SELECT * FROM assessments ORDER BY id"),
-        segments: client.unsafe("SELECT * FROM segments ORDER BY id"),
-        comparisons: client.unsafe("SELECT * FROM comparisons ORDER BY id")
-      },
-      { concurrency: 1 }
-    )
+    return yield* client.unsafe("SELECT id FROM segments LIMIT 1")
   }).pipe(Effect.provideServiceEffect(Reactivity.Reactivity, Reactivity.make), Effect.scoped)
 
 const local = '{"private":true,"dependencies":{"traits":"file:./traits.tgz"}}'
@@ -91,9 +83,8 @@ layer(NodeServices.layer)("published package", (it) => {
         assert.strictEqual(released.exit.exitCode, 1, released.exit.stderr)
         assert.include(released.exit.stderr, OfflineProvider.marker)
 
-        const saved = yield* rows(project.root)
-        assert.isNotEmpty(saved.assessments)
-        assert.isNotEmpty(saved.segments)
+        const saved = yield* savedSegments(project.root)
+        assert.isNotEmpty(saved)
 
         yield* pack(project.root)
         yield* fs.writeFileString(path.join(project.root, "package.json"), local)

@@ -5,16 +5,16 @@ import * as S from "effect/Schema"
 import { Assessment, IncompleteAssessmentReason } from "../../Assessment/index.ts"
 import type { SegmentResult } from "./SegmentResult.ts"
 
-/** What ruled a file out of a trait's check: its path patterns, its content (which the content patterns rule out, or which is not text), this version's place in the baseline, or a size over the limit that the oversized setting does not allow. */
+/** What ruled a file out of a trait's check: its path patterns, its content (which the content patterns rule out, or which is not text), the baseline, which every segment of this version of the file is in, or a size over the limit that the oversized setting does not allow. */
 export type ExclusionCause = typeof ExclusionCause.Type
 export const ExclusionCause = S.Literals(["path", "content", "baseline", "size"])
 
 /** The outcome of checking one trait against one file. */
 export type TraitResult = typeof TraitResult.Type
 export const TraitResult = S.TaggedUnion({
-  /** The trait's path or content patterns rule the file out, this version of the file is in the baseline, or the file is oversized. Each counts as a pass. */
+  /** The trait's path or content patterns rule the file out, every segment of this version of the file is in the baseline, or the file is oversized. Each counts as a pass. */
   Excluded: { by: ExclusionCause },
-  /** Every segment was assessed. */
+  /** Every segment outside the baseline was assessed. */
   Assessed: { assessment: Assessment },
   /** The trait contradicts another trait, so it is not assessed until the two are reconciled. */
   Contradicting: {},

@@ -135,11 +135,12 @@ is what keeps a missing submodule from passing quietly with fewer traits. Set
 | ----------------------------------- | --------------- | ----------------------------- | ---------------- |
 | First run                           | nothing         | every file and trait          | a first snapshot |
 | Later run, nothing changed          | newest snapshot | nothing                       | nothing          |
-| Later run, some files changed       | newest snapshot | the changed files             | a new snapshot   |
+| Later run, some files changed       | newest snapshot | the changed segments          | a new snapshot   |
 | Later run, a trait or model changed | newest snapshot | every file the change affects | a new snapshot   |
 
-A decision is reused only for the same file content, the same trait criteria and
-the same decision model. Incomplete checks run again every time.
+A decision is reused only for the same file path and segment text, the same
+trait criteria and the same decision model. Incomplete checks run again every
+time.
 
 A run always restores the newest snapshot, whatever branch or pull request
 uploaded it. Snapshots stay until GitHub's
@@ -219,9 +220,9 @@ concrete evidence; see
 - **Time.** One review of about 60 suspicions takes around five minutes.
 - **Cost.** The reviewer's model usage is billed by the agent's own provider.
   Picking out the dismissals asks the decision model, and costs a few cents.
-- **Later runs.** A dismissal holds until its file or its trait's criteria
-  change. Only dismissals are saved, so the reviewer sees every suspicion it
-  kept again on the next review run, along with new ones.
+- **Later runs.** A dismissal holds until its segment, file path or trait's
+  criteria change. Only dismissals are saved, so the reviewer sees every
+  suspicion it kept again on the next review run, along with new ones.
 - **Consistency.** The reviewer can judge the same finding differently from one
   run to the next. A finding it keeps today may be dismissed on a later run, and
   once dismissed it stays dismissed.
@@ -247,7 +248,7 @@ positives are therefore reported again in CI. To settle them:
 - Fix the suspicions that are real.
 - Run once with `review: "true"` so the reviewer dismisses false positives. The
   dismissals are saved with the snapshot, and later runs reuse them until the
-  file or the trait's criteria change.
+  segment, file path or trait criteria change.
 - Reword or remove a trait that keeps producing false positives.
 
 ## Limits

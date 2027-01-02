@@ -25,8 +25,10 @@ import { Dismissal } from "../Review/index.ts"
 import {
   Threshold,
   Digest,
+  FilePin,
   GlobPatterns,
   Input,
+  Offset,
   PositionRange,
   Reason,
   RegexPatterns,
@@ -48,6 +50,13 @@ import * as TestTrait from "./TestTrait.ts"
 const digest = Digest.Digest.make(String.repeat("a", 64))
 
 const noRulings: TraitsLock.TraitsLock = { enabled: {}, disabled: {} }
+
+/** Splits a file of two characters into one segment for each. */
+const halves = (input: Input): Stream.Stream<Segment> =>
+  Stream.make(
+    { input, offsets: { start: Offset.make(0), end: Offset.make(1) } },
+    { input, offsets: { start: Offset.make(1), end: Offset.make(2) } }
+  )
 
 const distinct = (decisions: Record<string, unknown>) =>
   Effect.succeed({
@@ -303,11 +312,11 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const root = yield* TempRepo.make({})
       yield* TestTrait.write({ root, traits: [trait, guidance], inputs })
       const state = yield* Layer.build(TempStore.layer)
-      const saved = TestDatabase.assessments.pipe(Effect.provide(state))
+      const saved = TestDatabase.decisions.pipe(Effect.provide(state))
       const unavailable = AiError.make({ module: "Test", method: "decide", reason: AiError.UnknownError.make({}) })
       const suspicious = Effect.succeed({
         answers: {
-          s0_t0: {
+          t0: {
             _tag: "Classify" as const,
             label: "violating",
             probabilities: { conforming: 0.1, violating: 0.9, "not-applicable": 0 }
@@ -390,18 +399,19 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       assert.deepEqual<unknown>(assessed.files["a.ts"]?.traits, {
         "traits/example.md": Check.TraitResult.cases.Assessed.make({ assessment: suspected })
       })
-      const target = yield* pipe("target", Digest.fromJson(S.String))
-      const row = {
-        model: "openrouter/example",
-        fileDigest: target,
-        criteriaDigest: resolved.pin.digest,
-        assessment: failed
-      }
+      const decided = (path: string) =>
+        TestDatabase.segmentDigest(path, "target").pipe(
+          Effect.map((segment) => ({
+            of: { path, segment, criteria: resolved.pin.digest },
+            model: "openrouter/example",
+            scores: suspected.segments[0].scores
+          }))
+        )
       const kept = yield* saved
-      assert.deepEqual<unknown>(kept, [{ path: "a.ts", ...row }])
+      assert.deepEqual<unknown>(kept, [yield* decided("a.ts")])
 
-      const snapshot = Array.map(["a.ts", "c.md", "unselected.ts"], (path) => ({ path, ...row }))
-      yield* TestDatabase.seed(snapshot).pipe(Effect.provide(state))
+      const snapshot = yield* Effect.forEach(["a.ts", "c.md", "unselected.ts"], decided, { concurrency: 1 })
+      yield* TestDatabase.seed({ decisions: snapshot }).pipe(Effect.provide(state))
       yield* TestDatabase.seedDistinctComparisons.pipe(
         Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
         Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
@@ -449,7 +459,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
     Effect.gen(function* () {
       const source = WorkspacePath.make("file.ts")
       const name = Trait.TraitName.make("example")
-      const assessment = { segments: [{ scores: TestScores.make(1, 0.1) }] } as const
+      const scores = TestScores.make(1, 0.1)
+      const root = yield* TempRepo.make({ [source]: "current" })
+      const file = yield* FilePin.fromInput({ path: source, content: "current" })
+      const segment = yield* TestDatabase.segmentDigest(source, "current")
       const before = yield* pipe(
         {
           context: {
@@ -464,23 +477,23 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
           },
           files: {
             [source]: {
-              read: { _tag: "Read", digest },
-              traits: { "traits/example.md": { _tag: "Assessed", assessment } }
+              read: { _tag: "Read", digest: file.digest },
+              traits: { "traits/example.md": { _tag: "Assessed", assessment: { segments: [{ scores }] } } }
             }
           }
         },
         S.decodeEffect(Check.CheckResult)
       )
-      const changed = Digest.Digest.make(String.repeat("b", 64))
+      const changed = String.repeat("b", 64)
       const state = yield* Layer.build(TestDatabase.layerFromTemporaryDirectory)
-      for (const [fileDigest, criteriaDigest, model] of [
+      for (const [held, criteria, model] of [
         [changed, digest, "openrouter/example"],
-        [digest, changed, "openrouter/example"],
-        [digest, digest, "openai/other"]
+        [segment, changed, "openrouter/example"],
+        [segment, digest, "openai/other"]
       ] as const) {
-        const current = [{ path: source, model, fileDigest, criteriaDigest, assessment }]
+        const current = [{ of: { path: source, segment: held, criteria }, model, scores }]
         const after = yield* Effect.gen(function* () {
-          yield* TestDatabase.seed(current)
+          yield* TestDatabase.seed({ decisions: current })
           const report = yield* Report.make(before).pipe(Effect.provide(Report.FindingIdGenerator.layer))
           assert.isDefined(report)
           const accepted = yield* Dismissal.accept({
@@ -495,209 +508,221 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
             current: before
           })
           assert.isEmpty(accepted)
-          return yield* TestDatabase.assessments
-        }).pipe(Effect.provide(state))
-        assert.deepEqual<unknown>(after, current)
+          return yield* Effect.all([TestDatabase.decisions, TestDatabase.overrides], { concurrency: 1 })
+        }).pipe(Effect.provide([DefaultSegmenter.layer, TempRepo.layerRoot(root)]), Effect.provide(state))
+        assert.deepEqual<unknown>(after, [current, []])
       }
     })
   )
 
-  it.effect("accepts only the dismissed segment without asking again and invalidates it on file or trait changes", () =>
-    Effect.gen(function* () {
-      const input = yield* pipe({ path: "a.ts", content: "ab" }, S.decodeEffect(Input))
-      const segments = yield* pipe(
-        [
-          { input, offsets: { start: 0, end: 1 } },
-          { input, offsets: { start: 1, end: 2 } }
-        ],
-        S.decodeEffect(S.Array(Segment))
-      )
-      const trait = yield* pipe(
-        {
-          name: "example",
-          purpose: "Example",
-          assertion: "Check this."
-        },
-        S.decodeEffect(Trait.Trait)
-      )
-      const resolved = yield* TestTrait.resolve(trait)
-      const config = yield* pipe(
-        { models: { decision: "openrouter/example" }, include: [input.path] },
-        S.decodeEffect(TraitsConfig.TraitsConfig)
-      )
-      const root = yield* TempRepo.make({})
-      const state = yield* Layer.build(TempStore.layer)
-      const saved = TestDatabase.assessments.pipe(Effect.provide(state))
-      const questions: Array<number> = []
-      const provide =
-        ({
-          source = input,
-          version = resolved
-        }: {
-          readonly source?: typeof input
-          readonly version?: typeof resolved
-        } = {}) =>
-        <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-          TestTrait.write({ root, traits: [version.content], inputs: [source] }).pipe(
-            Effect.andThen(Effect.provide(effect, GitFiles.layer, { local: true })),
-            Effect.provide([
-              Layer.succeed(TraitsConfig.CurrentTraitsConfig, config),
-              Layer.succeed(TraitsLock.CurrentTraitsLock, noRulings),
-              Layer.succeed(Segmenter, { segment: () => Stream.fromIterable(segments) }),
-              TempRepo.layerRoot(root),
-              Layer.succeedContext(state),
-              Layer.effect(
-                DecisionModel.DecisionModel,
-                DecisionModel.make({
-                  decide: ({ decisions }) => {
-                    questions.push(Record.size(decisions))
-                    return Effect.succeed({
-                      answers: Record.map(decisions, () => ({
-                        _tag: "Classify" as const,
-                        label: "violating",
-                        probabilities: { conforming: 0, violating: 1, "not-applicable": 0 }
-                      })),
-                      metadata: { cost: 1 },
-                      usage: { inputTokens: 1, outputTokens: 0 }
-                    })
-                  }
-                })
-              )
-            ])
-          )
-      const before = yield* Check.check.pipe(provide())
-      const assessment = saved.pipe(
-        Effect.flatMap(([row]) => pipe(row?.assessment, S.decodeUnknownEffect(Assessment.Assessment)))
-      )
-      const [file] = yield* saved
-      assert.isDefined(file)
-      const original = yield* assessment
-      const finding = original.segments[1]!
-      const { location } = finding
-      assert.isDefined(location)
-      const reason = Reason.make("Encoded value")
-      const candidates = Effect.fnUntraced(function* (snapshot: Check.CheckResult) {
-        const report = yield* Report.make(snapshot).pipe(Effect.provide(Report.FindingIdGenerator.layer))
-        assert.isDefined(report)
-        return Array.flatMap(
-          Array.fromIterable(Report.indexFindings({ report, checkResult: snapshot })),
-          ([findingId, item]) =>
-            PositionRange.equals(item.value.location, location)
-              ? [{ dismissal: Report.pinDismissal(item, reason), findingId }]
-              : []
-        )
-      })
-      const review = Effect.fnUntraced(function* (snapshot: Check.CheckResult, current: Check.CheckResult) {
-        const pending = yield* candidates(snapshot)
-        const accepted = yield* Dismissal.accept({ model: snapshot.context.model, proposals: pending, current })
-        return {
-          checkResult: Check.withDismissals(
-            current,
-            Array.map(accepted, (item) => item.dismissal)
-          ),
-          accepted,
-          pending
-        }
-      })
-      const verify = Check.check.pipe(Effect.flatMap((current) => review(before, current)))
-      const newer = {
-        ...file,
-        assessment: {
-          segments: Array.map(file.assessment.segments, (item) => ({
-            ...item,
-            scores: TestScores.make(1, 1)
-          }))
-        }
-      }
-      yield* TestDatabase.seed([newer]).pipe(Effect.provide(state))
-      const superseding = yield* verify.pipe(provide())
-      assert.isEmpty(superseding.accepted)
-      const preserved = yield* saved
-      assert.deepEqual(preserved, [newer])
-      yield* TestDatabase.seed([file]).pipe(Effect.provide(state))
-      const stale = yield* review(before, {
-        ...before,
-        context: {
-          ...before.context,
-          traits: [{ ...resolved, pin: { ...resolved.pin, path: "other.traits/moved.md" } }]
-        }
-      }).pipe(provide())
-      assert.isEmpty(stale.accepted)
-      const unchanged = yield* saved
-      assert.deepEqual(unchanged, [file])
-      const verified = yield* verify.pipe(provide())
-      const fileDigest = yield* pipe(file.fileDigest, S.decodeEffect(Digest.Digest))
-      assert.deepEqual(verified.accepted, [
-        {
-          findingId: verified.pending[0]!.findingId,
-          dismissal: {
-            file: { path: input.path, digest: fileDigest },
-            trait: resolved.pin,
-            value: { location, reason }
-          }
-        }
-      ])
-      const cached = yield* Check.check.pipe(provide())
-      assert.deepEqual(verified.checkResult, cached)
-      assert.deepEqual(questions, [2])
-      const updated = yield* assessment
-      assert.deepEqual<unknown>(updated.segments[1], { ...finding, dismissed: "Encoded value" })
-      const outcome = cached.files[input.path]?.traits[resolved.pin.path]
-      assert.strictEqual(outcome?._tag, "Assessed")
-      assert.lengthOf(Array.filter(updated.segments, Assessment.isSuspicious(cached.context.threshold)), 1)
-      const segment = yield* pipe(finding, S.encodeEffect(Assessment.SegmentAssessment))
-      const partial = yield* pipe(
-        {
-          context: {
-            model: "openrouter/example",
-            threshold: Threshold.standard,
-            traits: [resolved]
+  it.effect(
+    "accepts only the dismissed segment without asking again, and asks again only for the segments an edit changes",
+    () =>
+      Effect.gen(function* () {
+        const input = yield* pipe({ path: "a.ts", content: "ab" }, S.decodeEffect(Input))
+        const trait = yield* pipe(
+          {
+            name: "example",
+            purpose: "Example",
+            assertion: "Check this."
           },
-          files: {
-            [input.path]: {
-              read: { _tag: "Read", digest: file.fileDigest },
-              traits: {
-                [resolved.pin.path]: {
-                  _tag: "Incomplete",
-                  reason: { _tag: "ModelUnavailable" },
-                  partial: { segments: [segment] }
+          S.decodeEffect(Trait.Trait)
+        )
+        const resolved = yield* TestTrait.resolve(trait)
+        const config = yield* pipe(
+          { models: { decision: "openrouter/example" }, include: [input.path] },
+          S.decodeEffect(TraitsConfig.TraitsConfig)
+        )
+        const root = yield* TempRepo.make({})
+        const state = yield* Layer.build(TempStore.layer)
+        const saved = Effect.all([TestDatabase.decisions, TestDatabase.overrides], { concurrency: 1 }).pipe(
+          Effect.provide(state)
+        )
+        const questions: Array<number> = []
+        const provide =
+          ({
+            source = input,
+            version = resolved,
+            settings = config
+          }: {
+            readonly source?: typeof input
+            readonly settings?: typeof config
+            readonly version?: typeof resolved
+          } = {}) =>
+          <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+            TestTrait.write({ root, traits: [version.content], inputs: [source] }).pipe(
+              Effect.andThen(Effect.provide(effect, GitFiles.layer, { local: true })),
+              Effect.provide([
+                Layer.succeed(TraitsConfig.CurrentTraitsConfig, settings),
+                Layer.succeed(TraitsLock.CurrentTraitsLock, noRulings),
+                Layer.succeed(Segmenter, { segment: halves }),
+                TempRepo.layerRoot(root),
+                Layer.succeedContext(state),
+                Layer.effect(
+                  DecisionModel.DecisionModel,
+                  DecisionModel.make({
+                    decide: ({ decisions }) => {
+                      questions.push(Record.size(decisions))
+                      return Effect.succeed({
+                        answers: Record.map(decisions, () => ({
+                          _tag: "Classify" as const,
+                          label: "violating",
+                          probabilities: { conforming: 0, violating: 1, "not-applicable": 0 }
+                        })),
+                        metadata: { cost: 1 },
+                        usage: { inputTokens: 1, outputTokens: 0 }
+                      })
+                    }
+                  })
+                )
+              ])
+            )
+        const before = yield* Check.check.pipe(provide())
+        const assessed = (checkResult: Check.CheckResult) =>
+          Check.assessment(checkResult.files[input.path]?.traits[resolved.pin.path])?.segments ?? []
+        const [decisions] = yield* saved
+        assert.lengthOf(decisions, 2)
+        const file = yield* FilePin.fromInput(input)
+        const finding = assessed(before)[1]!
+        const { location } = finding
+        assert.isDefined(location)
+        const reason = Reason.make("Encoded value")
+        const candidates = Effect.fnUntraced(function* (snapshot: Check.CheckResult) {
+          const report = yield* Report.make(snapshot).pipe(Effect.provide(Report.FindingIdGenerator.layer))
+          assert.isDefined(report)
+          return Array.flatMap(
+            Array.fromIterable(Report.indexFindings({ report, checkResult: snapshot })),
+            ([findingId, item]) =>
+              PositionRange.equals(item.value.location, location)
+                ? [{ dismissal: Report.pinDismissal(item, reason), findingId }]
+                : []
+          )
+        })
+        const review = Effect.fnUntraced(function* (snapshot: Check.CheckResult, current: Check.CheckResult) {
+          const pending = yield* candidates(snapshot)
+          const accepted = yield* Dismissal.accept({ model: snapshot.context.model, proposals: pending, current })
+          return {
+            checkResult: Check.withDismissals(
+              current,
+              Array.map(accepted, (item) => item.dismissal)
+            ),
+            accepted,
+            pending
+          }
+        })
+        const verify = Check.check.pipe(Effect.flatMap((current) => review(before, current)))
+        const newer = Array.map(decisions, (decision) => ({ ...decision, scores: TestScores.make(1, 1) }))
+        yield* TestDatabase.seed({ decisions: newer }).pipe(Effect.provide(state))
+        const superseding = yield* verify.pipe(provide())
+        assert.isEmpty(superseding.accepted)
+        const preserved = yield* saved
+        assert.deepEqual(preserved, [newer, []])
+        yield* TestDatabase.seed({ decisions }).pipe(Effect.provide(state))
+        const stale = yield* review(before, {
+          ...before,
+          context: {
+            ...before.context,
+            traits: [{ ...resolved, pin: { ...resolved.pin, path: "other.traits/moved.md" } }]
+          }
+        }).pipe(provide())
+        assert.isEmpty(stale.accepted)
+        const unchanged = yield* saved
+        assert.deepEqual(unchanged, [decisions, []])
+        const verified = yield* verify.pipe(provide())
+        assert.deepEqual(verified.accepted, [
+          {
+            findingId: verified.pending[0]!.findingId,
+            dismissal: {
+              file,
+              trait: resolved.pin,
+              value: { location, reason }
+            }
+          }
+        ])
+        const cached = yield* Check.check.pipe(provide())
+        assert.deepEqual(verified.checkResult, cached)
+        assert.deepEqual(questions, [1, 1])
+        const updated = yield* saved
+        const secondDigest = yield* TestDatabase.segmentDigest(input.path, "b")
+        const second = yield* Array.findFirst(decisions, (row) => row.of.segment === secondDigest).pipe(
+          Effect.fromOption
+        )
+        assert.deepEqual(updated, [decisions, [{ of: second.of, reason: "Encoded value" }]])
+        assert.deepEqual<unknown>(assessed(cached)[1], { ...finding, dismissed: "Encoded value" })
+        const outcome = cached.files[input.path]?.traits[resolved.pin.path]
+        assert.strictEqual(outcome?._tag, "Assessed")
+        assert.lengthOf(Array.filter(assessed(cached), Assessment.isSuspicious(cached.context.threshold)), 1)
+        const segment = yield* pipe(finding, S.encodeEffect(Assessment.SegmentAssessment))
+        const partial = yield* pipe(
+          {
+            context: {
+              model: "openrouter/example",
+              threshold: Threshold.standard,
+              traits: [resolved]
+            },
+            files: {
+              [input.path]: {
+                read: { _tag: "Read", digest: file.digest },
+                traits: {
+                  [resolved.pin.path]: {
+                    _tag: "Incomplete",
+                    reason: { _tag: "ModelUnavailable" },
+                    partial: { segments: [segment] }
+                  }
                 }
               }
             }
-          }
-        },
-        S.decodeEffect(Check.CheckResult)
-      )
-      const repeated = yield* review(cached, cached).pipe(provide())
-      assert.isEmpty(repeated.accepted)
-      const superseded = yield* review(partial, cached).pipe(provide())
-      assert.isEmpty(superseded.accepted)
-      assert.deepEqual(superseded.checkResult.files, cached.files)
-      yield* TestDatabase.seed([]).pipe(Effect.provide(state))
-      for (const snapshot of [partial, before]) {
-        const confirmed = yield* review(snapshot, snapshot).pipe(provide())
-        assert.isEmpty(confirmed.accepted)
-        assert.deepEqual(confirmed.checkResult, snapshot)
-      }
-      const afterConfirmation = yield* saved
-      assert.isEmpty(afterConfirmation)
-      assert.deepEqual(questions, [2])
-      yield* TestDatabase.seed([{ ...file, complete: false, assessment: { segments: [segment] } }]).pipe(
-        Effect.provide(state)
-      )
-      const resumed = yield* Check.check.pipe(provide())
-      assert.deepEqual(questions, [2, 1])
-      assert.deepEqual(resumed.files, before.files)
-      const changed = yield* verify.pipe(provide({ source: { ...input, content: "ac" } }))
-      assert.isEmpty(changed.accepted)
-      assert.deepEqual(questions, [2, 1, 2])
-      assert.strictEqual(changed.checkResult.files[input.path]?.traits[resolved.pin.path]?._tag, "Assessed")
-      const revised = yield* TestTrait.resolve({ ...trait, assertion: "Revised" })
-      const refreshed = yield* verify.pipe(provide({ version: revised }))
-      assert.isEmpty(refreshed.accepted)
-      assert.deepEqual(questions, [2, 1, 2, 2])
-      assert.strictEqual(refreshed.checkResult.files[input.path]?.traits[resolved.pin.path]?._tag, "Assessed")
-    })
+          },
+          S.decodeEffect(Check.CheckResult)
+        )
+        const repeated = yield* review(cached, cached).pipe(provide())
+        assert.isEmpty(repeated.accepted)
+        const superseded = yield* review(partial, cached).pipe(provide())
+        assert.isEmpty(superseded.accepted)
+        assert.deepEqual(superseded.checkResult.files, cached.files)
+        yield* TestDatabase.seed({}).pipe(Effect.provide(state))
+        for (const snapshot of [partial, before]) {
+          const confirmed = yield* review(snapshot, snapshot).pipe(provide())
+          assert.isEmpty(confirmed.accepted)
+          assert.deepEqual(confirmed.checkResult, snapshot)
+        }
+        const afterConfirmation = yield* saved
+        assert.deepEqual(afterConfirmation, [[], []])
+        assert.deepEqual(questions, [1, 1])
+        yield* TestDatabase.seed({ decisions: [second] }).pipe(Effect.provide(state))
+        const resumed = yield* Check.check.pipe(provide())
+        assert.deepEqual(questions, [1, 1, 1])
+        assert.deepEqual(resumed.files, before.files)
+        const changed = yield* verify.pipe(provide({ source: { ...input, content: "ac" } }))
+        assert.isEmpty(changed.accepted)
+        assert.deepEqual(questions, [1, 1, 1, 1])
+        assert.strictEqual(changed.checkResult.files[input.path]?.traits[resolved.pin.path]?._tag, "Assessed")
+        const revised = yield* TestTrait.resolve({ ...trait, assertion: "Revised" })
+        const refreshed = yield* verify.pipe(provide({ version: revised }))
+        assert.isEmpty(refreshed.accepted)
+        assert.deepEqual(questions, [1, 1, 1, 1, 1, 1])
+        const settings = yield* pipe(
+          { models: { decision: "openai/other" }, include: [input.path] },
+          S.decodeEffect(TraitsConfig.TraitsConfig)
+        )
+        yield* TestDatabase.seed({ decisions, overrides: updated[1] }).pipe(Effect.provide(state))
+        const rescored = yield* Check.check.pipe(provide({ settings }))
+        assert.deepEqual(assessed(rescored), assessed(cached))
+        const reused = yield* Check.check.pipe(provide({ settings }))
+        assert.deepEqual(reused, rescored)
+        const repeatedText = { ...input, content: "zz" }
+        const previous = questions.length
+        const both = yield* Check.check.pipe(provide({ source: repeatedText }))
+        assert.strictEqual(questions.length, previous + 1)
+        assert.deepEqual<unknown>(
+          Array.map(assessed(both), (row) => row.location?.start.column),
+          [1, 2]
+        )
+        const again = yield* Check.check.pipe(provide({ source: repeatedText }))
+        assert.deepEqual(again, both)
+        assert.strictEqual(questions.length, previous + 1)
+        assert.strictEqual(refreshed.checkResult.files[input.path]?.traits[resolved.pin.path]?._tag, "Assessed")
+      })
   )
 
   it.effect("refreshes input and trait paths between checks under the same services", () =>
@@ -1035,9 +1060,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         ]),
         provide
       )
-      const added = yield* provide(Check.baseline)
+      const baseline = Check.baseline.pipe(Effect.provide(DefaultSegmenter.layer), provide)
+      const added = yield* baseline
       assert.strictEqual(added, 4)
-      const again = yield* provide(Check.baseline)
+      const again = yield* baseline
       assert.strictEqual(again, 0)
       const byBaseline = Check.TraitResult.cases.Excluded.make({ by: "baseline" })
       const passed = yield* check
@@ -1068,7 +1094,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
 
   it.effect("baselines an oversized file only when the oversized setting covers it", () =>
     Effect.gen(function* () {
-      const open = yield* S.decodeEffect(Trait.Trait)({ name: "open", purpose: "Example", assertion: "Check this." })
+      const open = yield* pipe(
+        { name: "open", purpose: "Example", assertion: "Check this." },
+        S.decodeEffect(Trait.Trait)
+      )
       const inputs = yield* pipe(
         [
           { path: "small.ts", content: "tiny" },
@@ -1091,9 +1120,77 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         Effect.provideService(InputPolicy, { maxBytes: 64 }),
         Effect.provideService(TraitsConfig.CurrentTraitsConfig, config),
         Effect.provideService(TraitsLock.CurrentTraitsLock, noRulings),
-        Effect.provide([TempRepo.layerRoot(root), TestDatabase.layerFromTemporaryDirectory])
+        Effect.provide([DefaultSegmenter.layer, TempRepo.layerRoot(root), TestDatabase.layerFromTemporaryDirectory])
       )
       assert.strictEqual(added, 2)
+    })
+  )
+
+  it.effect("asks only about the segments of a baselined file that an edit changes, and reports only those", () =>
+    Effect.gen(function* () {
+      const input = yield* pipe({ path: "a.ts", content: "ab" }, S.decodeEffect(Input))
+      const trait = yield* pipe(
+        { name: "open", purpose: "Example", assertion: "Check this." },
+        S.decodeEffect(Trait.Trait)
+      )
+      const config = yield* pipe(
+        { models: { decision: "openrouter/example" }, include: [input.path] },
+        S.decodeEffect(TraitsConfig.TraitsConfig)
+      )
+      const root = yield* TempRepo.make({})
+      yield* TestTrait.write({ root, traits: [trait], inputs: [input] })
+      const state = yield* Layer.build(TempStore.layer)
+      const questions: Array<number> = []
+      const provide = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+        Effect.provide(effect, GitFiles.layer, { local: true }).pipe(
+          Effect.provide([
+            Layer.succeed(TraitsConfig.CurrentTraitsConfig, config),
+            Layer.succeed(TraitsLock.CurrentTraitsLock, noRulings),
+            Layer.succeed(Segmenter, { segment: halves }),
+            TempRepo.layerRoot(root),
+            Layer.succeedContext(state),
+            Layer.effect(
+              DecisionModel.DecisionModel,
+              DecisionModel.make({
+                decide: ({ decisions }) => {
+                  questions.push(Record.size(decisions))
+                  return Effect.succeed({
+                    answers: Record.map(decisions, () => ({
+                      _tag: "Classify" as const,
+                      label: "violating",
+                      probabilities: { conforming: 0, violating: 1, "not-applicable": 0 }
+                    })),
+                    metadata: { cost: 1 },
+                    usage: { inputTokens: 1, outputTokens: 0 }
+                  })
+                }
+              })
+            )
+          ])
+        )
+      const added = yield* provide(Check.baseline)
+      assert.strictEqual(added, 1)
+      const passed = yield* provide(Check.check)
+      assert.deepEqual<unknown>(passed.files[input.path]?.traits, {
+        "traits/open.md": Check.TraitResult.cases.Excluded.make({ by: "baseline" })
+      })
+      assert.isEmpty(questions)
+      yield* TempRepo.write({ root, file: input.path, content: "ac" })
+      const edited = yield* provide(Check.check)
+      assert.deepEqual(questions, [1])
+      const outcome = edited.files[input.path]?.traits["traits/open.md"]
+      assert.strictEqual(outcome?._tag, "Assessed")
+      assert.deepEqual<unknown>(
+        Array.map(Check.assessment(outcome)?.segments ?? [], (segment) => segment.location),
+        [{ start: { line: 1, column: 2 }, end: { line: 1, column: 3 } }]
+      )
+      const again = yield* provide(Check.check)
+      assert.deepEqual(again, edited)
+      assert.deepEqual(questions, [1])
+      const extended = yield* provide(Check.baseline)
+      assert.strictEqual(extended, 1)
+      const settled = yield* provide(Check.check)
+      assert.deepEqual<unknown>(settled.files[input.path]?.traits, passed.files[input.path]?.traits)
     })
   )
 
@@ -1155,15 +1252,15 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
         Effect.exit
       )
       assert.isTrue(Exit.hasInterrupts(exit))
-      const saved = yield* TestDatabase.assessments.pipe(Effect.provide(state))
+      const saved = yield* TestDatabase.decisions.pipe(Effect.provide(state))
       assert.deepEqual(
-        Array.map(saved, (row) => [row.path, row.criteriaDigest]),
+        Array.map(saved, (row) => [row.of.path, row.of.criteria]),
         [["a.ts", open.pin.digest]]
       )
     })
   )
 
-  it.effect("saves each request as it returns and asks again only for what an interrupted pack left unsaved", () =>
+  it.effect("saves each request as it returns and asks again only for what an interrupted check left unsaved", () =>
     Effect.gen(function* () {
       const input = yield* pipe({ path: "a.ts", content: "abc" }, S.decodeEffect(Input))
       const segments = yield* pipe(
@@ -1191,12 +1288,12 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       yield* TestTrait.write({ root, traits: [resolved.content], inputs: [input] })
       const policy = yield* DecisionPolicy
       const state = yield* Layer.build(TempStore.layer)
-      const saved = TestDatabase.assessments.pipe(Effect.provide(state))
+      const saved = TestDatabase.decisions.pipe(Effect.provide(state))
       let requests = 0
       const awaitSaved = Effect.fnUntraced(function* (count: number) {
         while (true) {
           const rows = yield* saved
-          if (Array.reduce(rows, 0, (total, row) => total + row.assessment.segments.length) >= count) {
+          if (rows.length >= count) {
             return
           }
           yield* Effect.yieldNow
@@ -1234,20 +1331,14 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       const interrupted = yield* runCheck(2)
       assert.isTrue(Exit.hasInterrupts(interrupted))
       const partial = yield* saved
-      assert.deepEqual(
-        Array.map(partial, (row) => [row.complete, row.assessment.segments.length]),
-        [[false, 2]]
-      )
+      assert.lengthOf(partial, 2)
 
       requests = 0
       const resumed = yield* runCheck(1)
       assert.strictEqual(requests, 1)
       assert.isTrue(Exit.isSuccess(resumed))
       const finished = yield* saved
-      assert.deepEqual(
-        Array.map(finished, (row) => [row.complete, row.assessment.segments.length]),
-        [[undefined, 3]]
-      )
+      assert.lengthOf(finished, 3)
 
       requests = 0
       const reused = yield* runCheck(0)
@@ -1261,6 +1352,17 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
 })
 
 describe("segment results", () => {
+  it.effect("rejects a zero probability total with a schema error", () =>
+    Effect.gen(function* () {
+      const error = yield* Assessment.scoresFromProbabilities({
+        conforming: 0,
+        violating: 0,
+        "not-applicable": 0
+      }).pipe(Effect.flip)
+      assert.isTrue(S.isSchemaError(error))
+    })
+  )
+
   it.effect("normalizes rounded distributions consistently for live and cached scores", () =>
     Effect.gen(function* () {
       const input = yield* pipe({ path: "a.ts", content: "target" }, S.decodeEffect(Input))
@@ -1283,8 +1385,8 @@ describe("segment results", () => {
         const { scores } = result.success
         assert.strictEqual(scores.applicability, applicability)
         assert.strictEqual<number | undefined>(scores.conformance, conformance)
-        const cached = Assessment.SegmentRow.toAssessment(Assessment.SegmentRow.fromAssessment(result.success))
-        assert.deepEqual(cached, result.success)
+        const cached = yield* Assessment.scoresFromProbabilities(scores.probabilities)
+        assert.deepEqual(cached, scores)
       }
     })
   )

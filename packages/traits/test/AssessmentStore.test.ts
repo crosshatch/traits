@@ -1,420 +1,273 @@
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { assert, layer } from "@effect/vitest"
+import * as Array from "effect/Array"
 import * as CryptoDigest from "effect/crypto/Digest"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import { pipe } from "effect/Function"
+import { flow, pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
-import * as String from "effect/String"
 
-import * as Assessment from "../Assessment/index.ts"
+import { AssessmentStore, scoresFromProbabilities } from "../Assessment/index.ts"
+import * as Database from "../Database/index.ts"
 import { ModelReferenceFromString } from "../Provider/index.ts"
-import { FindingId } from "../Report/index.ts"
-import { Dismissal } from "../Review/index.ts"
-import { Threshold, Digest, type PositionRange, Reason, WorkspacePath } from "../schema/index.ts"
+import { Threshold, Input, Offset, Reason } from "../schema/index.ts"
+import * as Segment from "../Segmentation/Segment.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 import * as TestScores from "./TestScores.ts"
 import * as TestTrait from "./TestTrait.ts"
 
-const path = WorkspacePath.make("src/index.ts")
-const assessed = <A>(saved: A | "baselined" | undefined) => (saved === "baselined" ? undefined : saved)
 const resolve = (fields: Partial<typeof Trait.Trait.Encoded>) =>
   pipe(
     { name: "example", purpose: "Example", assertion: "Check this.", ...fields },
     S.decodeEffect(Trait.Trait),
-    Effect.flatMap(TestTrait.resolve)
+    Effect.flatMap(TestTrait.resolve),
+    Effect.map((resolved) => resolved.pin)
+  )
+const pin = (path: string, content: string) =>
+  pipe(
+    { path, content },
+    S.decodeEffect(Input),
+    Effect.flatMap((input) => Segment.pin({ input }))
   )
 const fixtures = Effect.gen(function* () {
   const model = yield* pipe("openrouter/vendor/example", S.decodeEffect(ModelReferenceFromString))
   const other = yield* pipe("openai/example", S.decodeEffect(ModelReferenceFromString))
-  const digest = yield* pipe("content", Digest.fromJson(S.String))
-  const changed = yield* pipe("changed", Digest.fromJson(S.String))
+  const segment = yield* pin("src/index.ts", "content")
+  const changed = yield* pin("src/index.ts", "changed")
+  const moved = yield* pin("src/other.ts", "content")
   const example = yield* resolve({})
   const revised = yield* resolve({ assertion: "Check that." })
-  const fail = yield* pipe(
-    { segments: [{ scores: TestScores.make(1, 0.9) }, { location: "1:2-2:3", scores: TestScores.make(1, 0.4) }] },
-    S.decodeEffect(Assessment.Assessment)
-  )
-  const pinned = (location: PositionRange.PositionRange | undefined, reason = Reason.make("Encoded")) => ({
-    file: { path, digest },
-    trait: example.pin,
-    value: { ...(location === undefined ? {} : { location }), reason }
-  })
-  const dismiss = (dismissal: Assessment.PinnedAssessment<Assessment.Dismissal>, by = model) =>
-    Dismissal.save({
-      model: by,
-      threshold: Threshold.standard,
-      proposals: [{ findingId: FindingId.make(1), dismissal }]
-    }).pipe(Effect.map((accepted) => accepted.length === 1))
-  return { dismiss, pinned, target: { model, file: { path, digest } }, other, changed, example, revised, fail }
+  const scores = flow(TestScores.probabilities, scoresFromProbabilities)
+  const pass = yield* scores(1, 0.9)
+  const suspicious = yield* scores(1, 0.4)
+  const borderline = yield* scores(0.6, 0.1)
+  const worse = yield* scores(1, 0.3)
+  const lookup = (options: { readonly by?: typeof model; readonly threshold?: Threshold.Threshold } = {}) =>
+    AssessmentStore.lookup({
+      model: options.by ?? model,
+      threshold: options.threshold ?? Threshold.standard,
+      segments: [segment, changed, moved],
+      criteria: [example.digest, revised.digest]
+    })
+  return { model, other, segment, changed, moved, example, revised, lookup, pass, suspicious, borderline, worse }
 })
-
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("AssessmentStore", (it) => {
-  it.effect("finds a saved assessment only for the same model, file and trait criteria", () =>
+  it.effect("pins a segment by its path and the digest of its text, wherever in the file the text is", () =>
+    Effect.gen(function* () {
+      const input = yield* pipe({ path: "a.ts", content: "one\ntwo\none\n" }, S.decodeEffect(Input))
+      const other = yield* pipe({ path: "b.ts", content: "one\n" }, S.decodeEffect(Input))
+      const line = (from: Input, start: number) =>
+        Segment.pin(Segment.fromInput(from, { start: Offset.make(start), end: Offset.make(start + 4) }))
+      const first = yield* line(input, 0)
+      const second = yield* line(input, 4)
+      const third = yield* line(input, 8)
+      const elsewhere = yield* line(other, 0)
+      assert.deepEqual(first, third)
+      assert.notStrictEqual(first.digest, second.digest)
+      assert.deepEqual(elsewhere, { path: "b.ts", digest: first.digest })
+    })
+  )
+
+  it.effect("finds a saved decision only for the same model, segment and criteria", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const root = yield* fs.makeTempDirectoryScoped()
-      const { target, other, changed, example, revised, fail } = yield* fixtures
+      const { model, other, segment, changed, moved, example, revised, lookup, pass, suspicious } = yield* fixtures
       yield* Effect.gen(function* () {
-        const empty = yield* Assessment.AssessmentStore.lookup({
-          target,
-          threshold: Threshold.standard,
-          traits: [example]
-        })
-        assert.isUndefined(empty(example))
-        yield* Assessment.AssessmentStore.record(target, [{ resolved: example, ...fail, complete: true }])
-        const saved = yield* Assessment.AssessmentStore.lookup({
-          target,
-          threshold: Threshold.standard,
-          traits: [example]
-        })
-        assert.deepEqual(saved(example), { assessment: fail, complete: true })
+        const empty = yield* lookup()
+        assert.isUndefined(empty(segment, example.digest))
+        yield* AssessmentStore.record(model, [{ segment, criteria: example.digest, scores: suspicious }])
+        const saved = yield* lookup()
+        assert.deepEqual(saved(segment, example.digest), { scores: suspicious })
+        assert.isUndefined(saved(changed, example.digest))
+        assert.isUndefined(saved(moved, example.digest))
+        assert.isUndefined(saved(segment, revised.digest))
         const filtered = yield* resolve({ path: ["src/**"] })
-        assert.deepEqual(filtered.pin, example.pin)
+        assert.deepEqual(filtered, example)
         const illustrated = yield* resolve({ body: "Examples." })
-        assert.notDeepEqual(illustrated.pin, example.pin)
-        const sameCriteria = yield* Assessment.AssessmentStore.lookup({
-          target,
-          threshold: Threshold.standard,
-          traits: [filtered, illustrated]
-        })
-        assert.deepEqual(sameCriteria(filtered), { assessment: fail, complete: true })
-        assert.isUndefined(sameCriteria(illustrated))
-        const changedFile = yield* Assessment.AssessmentStore.lookup({
-          target: { ...target, file: { path, digest: changed } },
-          threshold: Threshold.standard,
-          traits: [example]
-        })
-        assert.isUndefined(changedFile(example))
-        const revisedTrait = yield* Assessment.AssessmentStore.lookup({
-          target,
-          threshold: Threshold.standard,
-          traits: [revised]
-        })
-        assert.isUndefined(revisedTrait(revised))
-        const moved = { ...example, pin: { ...example.pin, path: "other.traits/example.md" } }
-        const movedTrait = yield* Assessment.AssessmentStore.lookup({
-          target,
-          threshold: Threshold.standard,
-          traits: [moved]
-        })
-        assert.deepEqual(movedTrait(moved), { assessment: fail, complete: true })
-        const otherPath = yield* Assessment.AssessmentStore.lookup({
-          target: { ...target, file: { ...target.file, path: WorkspacePath.make("src/other.ts") } },
-          threshold: Threshold.standard,
-          traits: [example]
-        })
-        assert.isUndefined(otherPath(example))
-        const otherModel = yield* Assessment.AssessmentStore.lookup({
-          target: { ...target, model: other },
-          threshold: Threshold.standard,
-          traits: [example]
-        })
-        assert.isUndefined(otherModel(example))
-        const rows = yield* TestDatabase.assessments
-        assert.lengthOf(rows, 1)
+        assert.notDeepEqual(illustrated, example)
+        const otherModel = yield* lookup({ by: other })
+        assert.isUndefined(otherModel(segment, example.digest))
 
-        yield* Assessment.AssessmentStore.record({ model: other, file: { path, digest: changed } }, [
-          { resolved: revised, ...fail, complete: true }
+        yield* AssessmentStore.record(other, [{ segment: changed, criteria: revised.digest, scores: pass }])
+        yield* AssessmentStore.record(model, [{ segment, criteria: example.digest, scores: pass }])
+        const replaced = yield* lookup()
+        assert.deepEqual(replaced(segment, example.digest), { scores: pass })
+        assert.isUndefined(replaced(changed, revised.digest))
+        const theirs = yield* lookup({ by: other })
+        assert.deepEqual(theirs(changed, revised.digest), { scores: pass })
+        const rows = yield* TestDatabase.decisions
+        assert.deepEqual(rows, [
+          {
+            of: { path: "src/index.ts", segment: segment.digest, criteria: example.digest },
+            model: "openrouter/vendor/example",
+            scores: pass
+          },
+          {
+            of: { path: "src/index.ts", segment: changed.digest, criteria: revised.digest },
+            model: "openai/example",
+            scores: pass
+          }
         ])
-        const kept = yield* Assessment.AssessmentStore.lookup({
-          target,
-          threshold: Threshold.standard,
-          traits: [example]
-        })
-        assert.deepEqual(kept(example), { assessment: fail, complete: true })
-        const replaced = yield* Assessment.AssessmentStore.lookup({
-          target: { model: other, file: { path, digest: changed } },
-          threshold: Threshold.standard,
-          traits: [revised]
-        })
-        assert.deepEqual(replaced(revised), { assessment: fail, complete: true })
         const entries = yield* fs.readDirectory(root)
         assert.sameMembers(entries, ["traits.sqlite"])
       }).pipe(Effect.provide(TestDatabase.layerFromDirectory(root)))
     })
   )
 
-  it.effect("loads only the requested trait revisions for an unchanged file", () =>
+  it.effect("reports invalid saved scores on lookup and dismissal", () =>
     Effect.gen(function* () {
-      const state = yield* Layer.build(TestDatabase.layerFromTemporaryDirectory)
-      const { target, example, revised, fail } = yield* fixtures
-      yield* Effect.gen(function* () {
-        const update = { ...fail, complete: true }
-        yield* Assessment.AssessmentStore.record(target, [
-          { resolved: example, ...update },
-          { resolved: revised, ...update }
-        ])
-        const lookup = yield* Assessment.AssessmentStore.lookup({
-          target,
-          threshold: Threshold.standard,
-          traits: [revised]
-        })
-        assert.isUndefined(lookup(example))
-        assert.deepEqual(lookup(revised), { assessment: fail, complete: true })
-      }).pipe(Effect.provide(state))
-    })
-  )
-
-  it.effect("keeps a dismissal when a late check reports the same scores", () =>
-    Effect.gen(function* () {
-      const state = yield* Layer.build(TestDatabase.layerFromTemporaryDirectory)
-      const { dismiss, pinned, target, example, fail } = yield* fixtures
-      yield* Effect.gen(function* () {
-        const segment = fail.segments[1]!
-        const entry = { resolved: example, segments: [segment], complete: true }
-        const dismissal = pinned(segment.location)
-        yield* Assessment.AssessmentStore.record(target, [entry])
-        yield* dismiss(dismissal)
-        yield* Assessment.AssessmentStore.record(target, [entry])
-        const saved = yield* Assessment.AssessmentStore.lookup({
-          target,
-          threshold: Threshold.standard,
-          traits: [example]
-        })
-        assert.strictEqual(assessed(saved(example))?.assessment.segments[0]?.dismissed, dismissal.value.reason)
-
-        const changed = yield* pipe(
-          { segments: [{ location: "1:2-2:3", scores: TestScores.make(1, 0.3) }] },
-          S.decodeEffect(Assessment.Assessment)
-        )
-        yield* Assessment.AssessmentStore.record(target, [{ resolved: example, ...changed, complete: true }])
-        const updated = yield* Assessment.AssessmentStore.lookup({
-          target,
-          threshold: Threshold.standard,
-          traits: [example]
-        })
-        assert.deepEqual(assessed(updated(example))?.assessment, changed)
-      }).pipe(Effect.provide(state))
-    })
-  )
-
-  it.effect("returns partial results and keeps them when a final write adds no segments", () =>
-    Effect.gen(function* () {
-      const state = yield* Layer.build(TestDatabase.layerFromTemporaryDirectory)
-      const { dismiss, pinned, target, example, fail } = yield* fixtures
-      yield* Effect.gen(function* () {
-        const assessment: Assessment.Assessment = { segments: [fail.segments[1]!] }
-        yield* Assessment.AssessmentStore.record(target, [
-          {
-            resolved: example,
-            ...assessment,
-            complete: false
-          }
-        ])
-        const partial = yield* Assessment.AssessmentStore.lookup({
-          target,
-          threshold: Threshold.standard,
-          traits: [example]
-        })
-        assert.deepEqual(partial(example), { assessment, complete: false })
-        const incomplete = yield* dismiss(pinned(assessment.segments[0].location))
-        assert.isFalse(incomplete)
-        yield* Assessment.AssessmentStore.record(target, [{ resolved: example, segments: [], complete: true }])
-        const completed = yield* Assessment.AssessmentStore.lookup({
-          target,
-          threshold: Threshold.standard,
-          traits: [example]
-        })
-        assert.deepEqual(completed(example), { assessment, complete: true })
-      }).pipe(Effect.provide(state))
-    })
-  )
-
-  it.effect("ignores only the unreadable assessment until its scores are replaced", () =>
-    Effect.gen(function* () {
-      const state = yield* Layer.build(TestDatabase.layerFromTemporaryDirectory)
-      const { dismiss, pinned, target, example, fail } = yield* fixtures
-      const other = yield* resolve({ name: "other", assertion: "Check the other." })
+      const fs = yield* FileSystem.FileSystem
+      const directory = yield* fs.makeTempDirectoryScoped()
+      const { model, segment, example, lookup, suspicious } = yield* fixtures
       yield* Effect.gen(function* () {
         const db = yield* SqlClient.SqlClient
-        const update = { ...fail, complete: true }
-        yield* Assessment.AssessmentStore.record(target, [{ resolved: example, ...update }])
-        yield* db`UPDATE segments SET startColumn = 0 WHERE startLine = 1`
-        const unreadable = yield* Assessment.AssessmentStore.lookup({
-          target,
+        yield* AssessmentStore.record(model, [{ segment, criteria: example.digest, scores: suspicious }])
+        yield* db`UPDATE decisions SET conformingProbability = 0, violatingProbability = 0, notApplicableProbability = 0`
+        const unreadable = yield* lookup().pipe(Effect.flip)
+        assert.strictEqual(unreadable.reason._tag, "InvalidData")
+        const failure = yield* AssessmentStore.dismiss({
+          model,
           threshold: Threshold.standard,
-          traits: [example]
-        })
-        assert.isUndefined(unreadable(example))
-        yield* db`UPDATE segments SET startColumn = 2, conformingProbability = 0, violatingProbability = 0, notApplicableProbability = 0 WHERE startLine = 1`
-        yield* Assessment.AssessmentStore.record(target, [{ resolved: other, ...update }])
-
-        const lookup = yield* Assessment.AssessmentStore.lookup({
-          target,
-          threshold: Threshold.standard,
-          traits: [example, other]
-        })
-        assert.isUndefined(lookup(example))
-        assert.deepEqual(lookup(other), { assessment: fail, complete: true })
-
-        const location = fail.segments[1]?.location
-        assert.isDefined(location)
-        const applied = yield* dismiss(pinned(location))
-        assert.isFalse(applied)
-        yield* Assessment.AssessmentStore.record(target, [{ resolved: example, ...update }])
-        const replaced = yield* Assessment.AssessmentStore.lookup({
-          target,
-          threshold: Threshold.standard,
-          traits: [example]
-        })
-        assert.deepEqual(replaced(example), { assessment: fail, complete: true })
-      }).pipe(Effect.provide(state))
-    })
-  )
-
-  it.effect("dismisses only the exact range when two suspicions start together", () =>
-    Effect.gen(function* () {
-      const state = yield* Layer.build(TestDatabase.layerFromTemporaryDirectory)
-      const { dismiss, pinned, target, example } = yield* fixtures
-      const assessment = yield* pipe(
-        {
-          segments: [
-            { location: "1:1-1:3", scores: TestScores.make(1, 0.1) },
-            { location: "1:1-1:4", scores: TestScores.make(1, 0.1) }
-          ]
-        },
-        S.decodeEffect(Assessment.Assessment)
-      )
-      const reason = Reason.make("Only the longer range")
-      yield* Effect.gen(function* () {
-        yield* Assessment.AssessmentStore.record(target, [{ resolved: example, ...assessment, complete: true }])
-        const dismissal = pinned(assessment.segments[1]?.location, reason)
-        const absent = yield* dismiss(pinned(undefined, reason))
-        assert.isFalse(absent)
-        const accepted = yield* dismiss(dismissal)
-        assert.isTrue(accepted)
-        const lookup = yield* Assessment.AssessmentStore.lookup({
-          target,
-          threshold: Threshold.standard,
-          traits: [example]
-        })
-        assert.sameDeepMembers(
-          [...(assessed(lookup(example))?.assessment.segments ?? [])],
-          [assessment.segments[0], { ...assessment.segments[1], dismissed: reason }]
-        )
-      }).pipe(Effect.provide(state))
-    })
-  )
-
-  it.effect(
-    "ignores a dismissal while the subject or assertion is uncertain and restores it when the threshold changes back",
-    () =>
-      Effect.gen(function* () {
-        const state = yield* Layer.build(TestDatabase.layerFromTemporaryDirectory)
-        const { target, example, pinned, dismiss } = yield* fixtures
-        const assessment = yield* pipe(
-          { segments: [{ location: "2:1-4:5", scores: TestScores.make(0.6, 0.1) }] },
-          S.decodeEffect(Assessment.Assessment)
-        )
-        yield* Effect.gen(function* () {
-          yield* Assessment.AssessmentStore.record(target, [{ resolved: example, ...assessment, complete: true }])
-          yield* dismiss(pinned(assessment.segments[0].location))
-          for (const range of [
-            [0.1, 0.5],
-            [0.5, 0.7]
-          ] as const) {
-            const uncertain = yield* pipe(range, S.decodeEffect(Threshold.Threshold))
-            const lookup = yield* Assessment.AssessmentStore.lookup({ target, threshold: uncertain, traits: [example] })
-            assert.deepEqual(lookup(example), { assessment, complete: true })
-          }
-          const restored = yield* Assessment.AssessmentStore.lookup({
-            target,
-            threshold: Threshold.standard,
-            traits: [example]
-          })
-          assert.strictEqual(assessed(restored(example))?.assessment.segments[0].dismissed, "Encoded")
-        }).pipe(Effect.provide(state))
-      })
-  )
-
-  it.effect("rolls back the first dismissal if a later proposal fails to save", () =>
-    Effect.gen(function* () {
-      const state = yield* Layer.build(TestDatabase.layerFromTemporaryDirectory)
-      const { pinned, target, example, fail } = yield* fixtures
-      yield* Effect.gen(function* () {
-        const db = yield* SqlClient.SqlClient
-        const assessment: Assessment.Assessment = {
-          segments: [{ scores: fail.segments[1]!.scores }, fail.segments[1]!]
-        }
-        yield* Assessment.AssessmentStore.record(target, [{ resolved: example, ...assessment, complete: true }])
-        const trigger = String.stripMargin(`
-        |CREATE TRIGGER reject_second BEFORE UPDATE OF dismissed ON segments
-        |WHEN NEW.dismissed = 'Second'
-        |BEGIN SELECT RAISE(ABORT, 'second dismissal failed'); END
-        `)
-        yield* db.unsafe(trigger)
-        yield* Dismissal.save({
-          model: target.model,
-          threshold: Threshold.standard,
-          proposals: [
-            { findingId: FindingId.make(1), dismissal: pinned(undefined) },
-            { findingId: FindingId.make(2), dismissal: pinned(fail.segments[1]!.location, Reason.make("Second")) }
-          ]
+          segment,
+          criteria: example.digest,
+          reason: Reason.make("Unreadable")
         }).pipe(Effect.flip)
-        const lookup = yield* Assessment.AssessmentStore.lookup({
-          target,
-          threshold: Threshold.standard,
-          traits: [example]
-        })
-        assert.deepEqual(lookup(example), { assessment, complete: true })
-      }).pipe(Effect.provide(state))
+        assert.strictEqual(failure.reason._tag, "InvalidData")
+        yield* AssessmentStore.record(model, [{ segment, criteria: example.digest, scores: suspicious }])
+        const replaced = yield* lookup()
+        assert.deepEqual(replaced(segment, example.digest), { scores: suspicious })
+      }).pipe(Effect.provide(TestDatabase.layerWithMigrations(directory, Array.take(Database.releasedMigrations, 4))))
     })
   )
 
-  it.effect("saves a dismissal against the versions it was reported for, and reads it only while it applies", () =>
+  it.effect("passes baselined segments for every model and keeps an earlier dismissal", () =>
     Effect.gen(function* () {
-      const state = yield* Layer.build(TestDatabase.layerFromTemporaryDirectory)
-      const { dismiss, pinned, target, other, changed, example, fail } = yield* fixtures
+      const { model, other, segment, changed, example, revised, lookup, suspicious } = yield* fixtures
       yield* Effect.gen(function* () {
-        const location = fail.segments[1]?.location
-        assert.isDefined(location)
-        const dismissal = pinned(location)
-        const missing = yield* dismiss(dismissal)
-        assert.isFalse(missing)
-        yield* Assessment.AssessmentStore.record(target, [{ resolved: example, ...fail, complete: true }])
-        const changedFile = yield* dismiss({ ...dismissal, file: { path, digest: changed } })
-        assert.isFalse(changedFile)
-        const changedTrait = yield* dismiss({ ...dismissal, trait: { ...dismissal.trait, digest: changed } })
-        assert.isFalse(changedTrait)
-        const wrongModel = yield* dismiss(dismissal, other)
-        assert.isFalse(wrongModel)
-        const undismissed = yield* Assessment.AssessmentStore.lookup({
-          target,
-          threshold: Threshold.standard,
-          traits: [example]
-        })
-        assert.deepEqual(undismissed(example), { assessment: fail, complete: true })
-
-        const proposal = { findingId: FindingId.make(2), dismissal }
-        const accepted = yield* Dismissal.save({
-          model: target.model,
-          threshold: Threshold.standard,
-          proposals: [
-            { findingId: FindingId.make(1), dismissal: { ...dismissal, file: { path, digest: changed } } },
-            proposal,
-            { findingId: FindingId.make(3), dismissal }
-          ]
-        })
-        assert.deepEqual(accepted, [proposal])
-        const repeated = yield* dismiss(dismissal)
-        assert.isFalse(repeated)
-        const dismissed = yield* Assessment.AssessmentStore.lookup({
-          target,
-          threshold: Threshold.standard,
-          traits: [example]
-        })
-        assert.deepEqual<unknown>(assessed(dismissed(example))?.assessment.segments, [
-          fail.segments[0],
-          { ...fail.segments[1], dismissed: "Encoded" }
+        yield* AssessmentStore.record(model, [
+          { segment, criteria: example.digest, scores: suspicious },
+          { segment: changed, criteria: example.digest, scores: suspicious }
         ])
-        const lenient = yield* pipe([0.2, 0.3] as const, S.decodeEffect(Threshold.Threshold))
-        const lookup = yield* Assessment.AssessmentStore.lookup({ target, threshold: lenient, traits: [example] })
-        assert.deepEqual(lookup(example), { assessment: fail, complete: true })
-      }).pipe(Effect.provide(state))
+        const dismissed = yield* AssessmentStore.dismiss({
+          model,
+          threshold: Threshold.standard,
+          segment: changed,
+          criteria: example.digest,
+          reason: Reason.make("Verified")
+        })
+        assert.isTrue(dismissed)
+        const criteria = [example.digest, revised.digest]
+        const added = yield* AssessmentStore.baseline([segment, changed], criteria)
+        assert.strictEqual(added, 2)
+        const again = yield* AssessmentStore.baseline([segment, changed], criteria)
+        assert.strictEqual(again, 0)
+        const none = yield* AssessmentStore.baseline([], criteria)
+        assert.strictEqual(none, 0)
+        for (const by of [model, other]) {
+          const saved = yield* lookup({ by })
+          assert.strictEqual(saved(segment, example.digest), "baselined")
+          assert.strictEqual(saved(segment, revised.digest), "baselined")
+          assert.strictEqual(saved(changed, revised.digest), "baselined")
+        }
+        const saved = yield* lookup()
+        assert.deepEqual<unknown>(saved(changed, example.digest), { scores: suspicious, dismissed: "Verified" })
+        const overrides = yield* TestDatabase.overrides
+        assert.sameDeepMembers(overrides, [
+          { of: { path: "src/index.ts", segment: changed.digest, criteria: example.digest }, reason: "Verified" },
+          { of: { path: "src/index.ts", segment: segment.digest, criteria: example.digest } },
+          { of: { path: "src/index.ts", segment: segment.digest, criteria: revised.digest } },
+          { of: { path: "src/index.ts", segment: changed.digest, criteria: revised.digest } }
+        ])
+      }).pipe(Effect.provide(TestDatabase.layerFromTemporaryDirectory))
+    })
+  )
+
+  it.effect("dismisses only what the model finds suspicious, once, and reads the dismissal only while it applies", () =>
+    Effect.gen(function* () {
+      const { model, other, segment, changed, example, revised, lookup, pass, borderline } = yield* fixtures
+      yield* Effect.gen(function* () {
+        const dismiss = (
+          options: {
+            readonly by?: typeof model
+            readonly segment?: typeof segment
+            readonly criteria?: typeof example
+            readonly reason?: string
+          } = {}
+        ) =>
+          AssessmentStore.dismiss({
+            model: options.by ?? model,
+            threshold: Threshold.standard,
+            segment: options.segment ?? segment,
+            criteria: (options.criteria ?? example).digest,
+            reason: Reason.make(options.reason ?? "Encoded")
+          })
+        const missing = yield* dismiss()
+        assert.isFalse(missing)
+        yield* AssessmentStore.record(model, [
+          { segment, criteria: example.digest, scores: borderline },
+          { segment: changed, criteria: example.digest, scores: pass }
+        ])
+        const otherSegment = yield* dismiss({ segment: changed })
+        assert.isFalse(otherSegment)
+        const otherCriteria = yield* dismiss({ criteria: revised })
+        assert.isFalse(otherCriteria)
+        const otherModel = yield* dismiss({ by: other })
+        assert.isFalse(otherModel)
+        const undismissed = yield* lookup()
+        assert.deepEqual(undismissed(segment, example.digest), { scores: borderline })
+
+        const accepted = yield* dismiss()
+        assert.isTrue(accepted)
+        const repeated = yield* dismiss({ reason: "Second" })
+        assert.isFalse(repeated)
+        const dismissed = yield* lookup()
+        assert.deepEqual<unknown>(dismissed(segment, example.digest), {
+          scores: borderline,
+          dismissed: "Encoded"
+        })
+        for (const range of [
+          [0.1, 0.5],
+          [0.5, 0.7]
+        ] as const) {
+          const uncertain = yield* pipe(range, S.decodeEffect(Threshold.Threshold))
+          const read = yield* lookup({ threshold: uncertain })
+          assert.deepEqual(read(segment, example.digest), { scores: borderline })
+        }
+      }).pipe(Effect.provide(TestDatabase.layerFromTemporaryDirectory))
+    })
+  )
+
+  it.effect("keeps a dismissal when the segment is decided again, by the same model or another", () =>
+    Effect.gen(function* () {
+      const { model, other, segment, example, lookup, pass, suspicious, worse } = yield* fixtures
+      yield* Effect.gen(function* () {
+        yield* AssessmentStore.record(model, [{ segment, criteria: example.digest, scores: suspicious }])
+        yield* AssessmentStore.dismiss({
+          model,
+          threshold: Threshold.standard,
+          segment,
+          criteria: example.digest,
+          reason: Reason.make("Verified")
+        })
+        yield* AssessmentStore.record(model, [{ segment, criteria: example.digest, scores: worse }])
+        const rescored = yield* lookup()
+        assert.deepEqual<unknown>(rescored(segment, example.digest), {
+          scores: worse,
+          dismissed: "Verified"
+        })
+        const undecided = yield* lookup({ by: other })
+        assert.deepEqual<unknown>(undecided(segment, example.digest), { dismissed: "Verified" })
+        yield* AssessmentStore.record(other, [{ segment, criteria: example.digest, scores: suspicious }])
+        const theirs = yield* lookup({ by: other })
+        assert.deepEqual<unknown>(theirs(segment, example.digest), { scores: suspicious, dismissed: "Verified" })
+        yield* AssessmentStore.record(other, [{ segment, criteria: example.digest, scores: pass }])
+        const passing = yield* lookup({ by: other })
+        assert.deepEqual(passing(segment, example.digest), { scores: pass })
+      }).pipe(Effect.provide(TestDatabase.layerFromTemporaryDirectory))
     })
   )
 })

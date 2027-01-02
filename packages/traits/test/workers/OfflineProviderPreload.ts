@@ -1,6 +1,6 @@
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as String from "effect/String"
+import * as S from "effect/Schema"
 
 import * as OfflineProvider from "./OfflineProvider.ts"
 
@@ -10,10 +10,12 @@ globalThis.fetch = (request, init) => {
   if (hostname !== "api.openai.com") {
     return OfflineProvider.fetch(outgoing)
   }
-  return Effect.promise(() => outgoing.text()).pipe(
-    Effect.flatMap((body) => {
-      if (!String.includes(body, '"c0"')) {
-        return Effect.promise(() => OfflineProvider.fetch(outgoing))
+  return Effect.promise(() => outgoing.json()).pipe(
+    Effect.flatMap(S.decodeUnknownEffect(S.Struct({ questions: S.NonEmptyArray(S.Struct({ name: S.String })) }))),
+    Effect.flatMap(({ questions }) => {
+      const { name } = questions[0]
+      if (name !== "c0") {
+        return Effect.promise(() => OfflineProvider.suspicion(name))
       }
       process.stderr.write(`${OfflineProvider.marker}\n`)
       return Effect.succeed(

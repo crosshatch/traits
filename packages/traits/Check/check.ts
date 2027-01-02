@@ -1,25 +1,22 @@
 import * as Array from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
-import { flow, pipe } from "effect/Function"
-import * as Predicate from "effect/Predicate"
+import { pipe } from "effect/Function"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
+import * as Semaphore from "effect/Semaphore"
 import * as Stream from "effect/Stream"
 
-import { type Assessment, AssessmentStore } from "../Assessment/index.ts"
-import { DecisionPolicy } from "../Decision/index.ts"
+import { AssessmentStore } from "../Assessment/index.ts"
 import * as Input from "../Input/index.ts"
 import type { ProviderError } from "../Provider/index.ts"
-import { FilePin, GlobPatterns, PositionRange, type ResolvedFile, type WorkspacePath } from "../schema/index.ts"
+import { FilePin, GlobPatterns, type Reason, type ResolvedFile, type WorkspacePath } from "../schema/index.ts"
 import * as Segment from "../Segmentation/Segment.ts"
 import { Segmenter } from "../Segmentation/Segmenter.ts"
-import { TokenCounter } from "../Segmentation/TokenCounter.ts"
 import { TelemetryConstants } from "../Telemetry/index.ts"
 import { detect } from "../Tension/detect.ts"
 import * as Trait from "../Trait/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
-import { chunksByWeight } from "../util/chunksByWeight.ts"
 import * as AssessableTrait from "./AssessableTrait.ts"
 import { checkPack } from "./checkPack.ts"
 import { CheckProgress } from "./CheckProgress.ts"
@@ -29,17 +26,11 @@ import * as SegmentResult from "./CheckResult/SegmentResult.ts"
 import * as TraitResult from "./CheckResult/TraitResult.ts"
 import * as CheckSelection from "./CheckSelection.ts"
 
-/** A trait whose assessment of a file is not complete, with what is saved of it. */
-interface PendingTrait {
-  readonly resolved: ResolvedFile.ResolvedFile<Trait.Trait>
-  readonly partial: Assessment | undefined
-}
-
-/** A pending trait with a result for each of the file's segments, where one is saved. */
+/** A trait some segments of a file are still to be assessed against, with what is saved for each of the file's segments: a result, a baseline pass, or nothing yet. */
 interface PendingResults {
-  readonly trait: PendingTrait
-  readonly results: Array<SegmentResult.SegmentResult | undefined>
-  /** How many segments have no saved result. */
+  readonly resolved: ResolvedFile.ResolvedFile<Trait.Trait>
+  readonly results: Array<SegmentResult.SegmentResult | "baselined" | undefined>
+  /** How many segments have nothing saved. */
   readonly count: number
 }
 
@@ -48,8 +39,7 @@ export const check = Effect.gen(function* () {
   const { maxBytes } = yield* Input.InputPolicy
   const allowed = GlobPatterns.covering(oversized)
   const segmenter = yield* Segmenter
-  const { maxPackSegments, maxPackTokens } = yield* DecisionPolicy
-  const counter = yield* TokenCounter
+  const slots = yield* Semaphore.make(concurrency)
   const model = models.decision
   const { files, traits } = yield* CheckSelection.CheckSelection
   const defined = yield* Trait.traits
@@ -125,9 +115,7 @@ export const check = Effect.gen(function* () {
       }
     }
     const input = yield* Input.read(path)
-    const file = yield* FilePin.fromInput(input)
-    const pending: Array<PendingTrait> = []
-    const target = { model, file }
+    const { digest } = yield* FilePin.fromInput(input)
     const applicable = Array.flatMap(matched, ({ resolved, matchesContent }) => {
       if (!matchesContent(input.content)) {
         traitResults[resolved.pin.path] = excludedByContent
@@ -139,109 +127,121 @@ export const check = Effect.gen(function* () {
       }
       return [resolved]
     })
-    const cached = yield* AssessmentStore.lookup({ target, threshold, traits: applicable })
-    for (const resolved of applicable) {
-      const saved = cached(resolved)
-      if (saved === "baselined") {
-        traitResults[resolved.pin.path] = excludedByBaseline
-      } else if (saved?.complete === true) {
-        cachedAssessments++
-        traitResults[resolved.pin.path] = TraitResult.TraitResult.cases.Assessed.make({
-          assessment: saved.assessment
-        })
-      } else {
-        pending.push({ resolved, partial: saved?.assessment })
-      }
-    }
-    const segments = Array.isArrayNonEmpty(pending) ? yield* segmenter.segment(input).pipe(Stream.runCollect) : []
-    const locations = Array.map(segments, flow(Segment.location, PositionRange.key))
-    const work = Array.map(pending, (trait): PendingResults => {
-      const saved = trait.partial === undefined ? undefined : PositionRange.index(trait.partial.segments)
-      const results: Array<SegmentResult.SegmentResult | undefined> = Array.map(locations, (location) => {
-        const match = saved?.get(location)
-        return match === undefined ? undefined : Result.succeed(match)
-      })
-      return { trait, results, count: Array.filter(results, Predicate.isUndefined).length }
-    })
-    // Only batch adjacent segments that need the same traits.
-    const indexed = yield* Effect.forEach(
+    const segments = Array.isArrayNonEmpty(applicable) ? yield* segmenter.segment(input).pipe(Stream.runCollect) : []
+    const pinned = yield* Effect.forEach(
       segments,
-      (segment, index) => Effect.map(counter.count(Segment.content(segment)), (tokens) => ({ segment, index, tokens })),
+      (segment, index) =>
+        Segment.pin(segment).pipe(
+          Effect.map((pin) => ({ segment, pin, index, dismissals: new Map<WorkspacePath, Reason>() }))
+        ),
       { concurrency: 1 }
     )
-    const groups = Array.isArrayNonEmpty(indexed)
-      ? Array.groupWith(indexed, (a, b) =>
-          Array.every(work, ({ results }) => (results[a.index] === undefined) === (results[b.index] === undefined))
-        )
-      : []
-    const packs = Array.flatMap(groups, (group) =>
-      chunksByWeight(group, {
-        maxItems: maxPackSegments,
-        maxWeight: maxPackTokens,
-        weight: (entry) => entry.tokens
+    // Identical text in this file needs one decision, reported at each occurrence.
+    const groups = Record.values(Array.groupBy(pinned, (entry) => entry.pin.digest))
+    const saved = yield* AssessmentStore.lookup({
+      model,
+      threshold,
+      segments: Array.map(groups, ([entry]) => entry.pin),
+      criteria: Array.map(applicable, (resolved) => resolved.pin.digest)
+    })
+    const work: Array<PendingResults> = []
+    for (const resolved of applicable) {
+      const results = Array.map(pinned, (entry): PendingResults["results"][number] => {
+        const found = saved(entry.pin, resolved.pin.digest)
+        if (found === "baselined") {
+          return found
+        }
+        if (found !== undefined && found.scores === undefined) {
+          entry.dismissals.set(resolved.pin.path, found.dismissed)
+          return undefined
+        }
+        if (found === undefined) {
+          return undefined
+        }
+        const location = Segment.location(entry.segment)
+        return Result.succeed({ ...(location && { location }), ...found })
       })
-    )
+      const count = Array.filter(groups, ([entry]) => results[entry.index] === undefined).length
+      if (Array.isReadonlyArrayEmpty(results)) {
+        traitResults[resolved.pin.path] = excludedByContent
+      } else if (count > 0) {
+        work.push({ resolved, results, count })
+      } else {
+        const assessed = pipe(
+          results,
+          Array.flatMap((result) => (result === undefined || result === "baselined" ? [] : [result])),
+          Array.getSuccesses
+        )
+        if (Array.isArrayNonEmpty(assessed)) {
+          cachedAssessments++
+          traitResults[resolved.pin.path] = TraitResult.TraitResult.cases.Assessed.make({
+            assessment: { segments: assessed }
+          })
+        } else {
+          traitResults[resolved.pin.path] = excludedByBaseline
+        }
+      }
+    }
     const run = Effect.gen(function* () {
-      if (Array.isArrayNonEmpty(segments)) {
-        pendingAssessments += work.length
-        for (const pack of packs) {
-          const start = pack[0].index
-          const asking = Array.filter(work, (item) => item.results[start] === undefined)
+      pendingAssessments += work.length
+      yield* Effect.forEach(
+        Array.isReadonlyArrayEmpty(work) ? [] : groups,
+        Effect.fnUntraced(function* ([{ segment, pin, index, dismissals }, ...duplicates]) {
+          const asking = Array.filter(work, (item) => item.results[index] === undefined)
           if (!Array.isArrayNonEmpty(asking)) {
-            continue
+            return
           }
           if (yield* Deferred.isDone(rejection)) {
-            progress?.skip(pack.length * asking.length)
-            continue
+            progress?.skip(asking.length)
+            return
           }
+          const byTrait = new Map(Array.map(asking, (item) => [item.resolved.pin.path, item] as const))
           yield* checkPack({
-            segments: Array.map(pack, (entry) => entry.segment),
-            traits: Array.map(asking, (item) => item.trait.resolved)
+            segment,
+            dismissals,
+            traits: Array.map(asking, (item) => item.resolved)
           }).pipe(
-            // Each request is saved as it returns, so a stopped pack asks again only for what is still missing.
+            // Persist each completed batch even if a later request is interrupted.
             Stream.runForEach((assessed) =>
               AssessmentStore.record(
-                target,
-                Array.map(asking, (item) => {
-                  const { resolved } = item.trait
-                  return {
-                    resolved,
-                    segments: Array.flatMap(assessed, ({ segment, trait, result }) => {
-                      if (trait !== resolved.pin.path) {
-                        return []
-                      }
-                      item.results[start + segment] = result
-                      return Result.isSuccess(result) ? [result.success] : []
-                    }),
-                    complete: Array.every(item.results, (result) => result !== undefined && Result.isSuccess(result))
+                model,
+                Array.flatMap(assessed, ({ trait, result }) => {
+                  const item = byTrait.get(trait)
+                  if (item === undefined) {
+                    return []
                   }
+                  item.results[index] = result
+                  for (const duplicate of duplicates) {
+                    const location = Segment.location(duplicate.segment)
+                    item.results[duplicate.index] = Result.map(result, ({ scores, dismissed }) => ({
+                      scores,
+                      ...(dismissed && { dismissed }),
+                      ...(location && { location })
+                    }))
+                  }
+                  return Result.isSuccess(result)
+                    ? [{ segment: pin, criteria: item.resolved.pin.digest, scores: result.success.scores }]
+                    : []
                 })
               )
             ),
             Effect.catchTags({ ProviderError: (error) => Deferred.fail(rejection, error) })
           )
-        }
-        for (const {
-          trait: { resolved },
-          results
-        } of work) {
-          const outcome = TraitResult.fromSegmentResults(
-            Array.map(results, (result) => result ?? SegmentResult.unavailable)
-          )
-          traitResults[resolved.pin.path] = outcome
-          if (outcome._tag === "Assessed") {
-            completedFromPending++
-          }
-        }
-      } else {
-        for (const { resolved } of pending) {
-          traitResults[resolved.pin.path] = excludedByContent
+        }, slots.withPermits(1)),
+        { concurrency, discard: true }
+      )
+      for (const { resolved, results } of work) {
+        const outcome = pipe(
+          results,
+          Array.flatMap((result) => (result === "baselined" ? [] : [result ?? SegmentResult.unavailable])),
+          TraitResult.fromSegmentResults
+        )
+        traitResults[resolved.pin.path] = outcome
+        if (outcome._tag === "Assessed") {
+          completedFromPending++
         }
       }
-      return [
-        path,
-        FileResult.make({ read: FileRead.cases.Read.make({ digest: file.digest }), traits: traitResults })
-      ] as const
+      return [path, FileResult.make({ read: FileRead.cases.Read.make({ digest }), traits: traitResults })] as const
     })
     return { count: Array.reduce(work, 0, (total, item) => total + item.count), run }
   })
