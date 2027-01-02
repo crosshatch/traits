@@ -24,23 +24,42 @@ When you are the one following this page:
   Traits always skips files named `.env`, `traits.sqlite` or `traits.sqlite-*`
   during discovery, whether or not Git ignores them. Ignore any custom
   `--dotenv` file in the repository too.
-- On both installation and upgrade, check which files the project's formatters,
-  linters, pre-commit hooks and CI jobs process. If a tool would unintentionally
-  reformat or lint trait files, exclude `**/*.trait` in that tool's
-  configuration. For example, append `"**/*.trait"` to `fmt.ignorePatterns` in a
-  Vite+ project's `vite.config.ts`. Preserve existing patterns and any checks
-  specifically for traits. Keep trait files visible to Git and Traits. Do not
-  add this pattern to `.gitignore` or to `exclude` or `disable` in
-  `traits.json`.
+- On both installation and upgrade, follow
+  [Editing trait files](#editing-trait-files) to configure Git and the editors
+  the project uses.
+- Check which files the project's formatters, linters, pre-commit hooks and CI
+  jobs process. If a tool would unintentionally reformat or lint trait files,
+  exclude `**/*.trait` in that tool's configuration. For example, append
+  `"**/*.trait"` to `fmt.ignorePatterns` in a Vite+ project's `vite.config.ts`.
+  Preserve existing patterns and any checks specifically for traits. Keep trait
+  files visible to Git and Traits. Do not add this pattern to `.gitignore` or to
+  `exclude` or `disable` in `traits.json`.
 - Finish by telling the user to restart the MCP server, since it reads its
   command and its credentials only when it starts. Report any setup errors or
   warnings from the server’s startup instructions.
 
 ## Editing trait files
 
-A `.trait` file contains Markdown with YAML frontmatter. To enable Markdown
-highlighting in VS Code, add this association to your settings, keeping any
-existing associations.
+Add the following rule to the repository root's `.gitattributes`, creating the
+file if needed. Merge it with existing rules, preserving line endings and other
+attributes. Skip it if equivalent settings already apply. Each shared trait
+repository needs its own rule.
+
+```gitattributes
+*.trait text diff=markdown linguist-language=Markdown
+```
+
+Run `git check-attr text diff linguist-language -- example.trait` at the root.
+Expect `set`, `markdown` and `Markdown`, respectively. Commit the rule with the
+project so GitHub can use it.
+
+A [trait file](https://traits.sh/docs/trait-format) is Markdown with YAML
+frontmatter. Check the project's existing editor settings and merge the matching
+association below, keeping other mappings. If the project has no shared
+settings, offer the relevant snippet to the user. Leave personal settings alone
+unless asked to change them.
+
+**VS Code and compatible editors** (`.vscode/settings.json`)
 
 ```json
 {
@@ -48,7 +67,24 @@ existing associations.
 }
 ```
 
-This association can also activate Markdown formatters and linters. Check
+**Zed** (`.zed/settings.json`)
+
+```json
+{
+  "file_types": { "Markdown": ["trait"] }
+}
+```
+
+**Neovim** (`init.lua`)
+
+```lua
+vim.filetype.add({ extension = { trait = "markdown" } })
+```
+
+**JetBrains IDEs** — Open Settings → Editor → File Types, select Markdown and
+add `*.trait` to its file name patterns.
+
+These associations can also activate Markdown formatters and linters. Check
 format-on-save and automatic fixes. If they rewrite trait files, exclude
 `*.trait` files in the relevant extension's settings while keeping those
 features enabled for ordinary Markdown.

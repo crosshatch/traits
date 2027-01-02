@@ -50,6 +50,7 @@ available as Markdown for agents, indexed at
 - [Introduction](https://traits.sh/docs/introduction)
 - [Install](https://traits.sh/docs/install)
 - [What is a trait?](https://traits.sh/docs/traits)
+- [Trait format and tooling](https://traits.sh/docs/trait-format)
 - [Learning from feedback](https://traits.sh/docs/reflect)
 - [How checks work](https://traits.sh/docs/how-checks-work)
 - [GitHub Action](https://traits.sh/docs/github-action)

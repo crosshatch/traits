@@ -1,6 +1,6 @@
 ---
 title: Trait format
-description: The exact rules for a trait file and each of its fields.
+description: File syntax, field rules and tooling conventions for .trait files.
 section: Reference
 order: 4
 ---
@@ -75,3 +75,32 @@ content: '\bEffect\.gen\b'
 Traits finds `.trait` files Git tracks or would track in any directory, adds
 those enabled by `traits-lock.json` and skips those covered by `disable`. See
 [filters and placement](filters-and-placement.md#where-trait-files-live).
+
+## Tooling conventions
+
+Use this page as the format reference for editors, validators and other tools.
+
+- **Identify files** by the lowercase `.trait` suffix. The glob `**/*.trait`
+  includes the repository root. Directory names carry no scope information. Use
+  the file's `path` and `content` fields to determine applicability.
+- **Read and write UTF-8** without a byte order mark. The first line must be
+  exactly `---`. The next line containing only `---` ends the YAML mapping. Both
+  LF and CRLF work. Traits trims surrounding whitespace from the body.
+- **Highlight as Markdown** with YAML frontmatter. Validate the mapping against
+  the [fields above](#fields). The optional body follows the closing delimiter
+  and is never a YAML field.
+- **Preserve the source** when highlighting or indexing. Automatic reflow can
+  change a YAML scalar or a Markdown example. Keep automatic fixes opt-in for
+  trait files.
+
+For Git and GitHub, put this rule in the repository's `.gitattributes`:
+
+```gitattributes
+*.trait text diff=markdown linguist-language=Markdown
+```
+
+Git treats these files as text and uses Markdown headings for diff context.
+GitHub Linguist uses Markdown syntax highlighting. Rendered previews depend on
+separate support in GitHub Markup. See the
+[setup guide](https://traits.sh/SETUP.md#editing-trait-files) for editor
+settings.
