@@ -8,8 +8,8 @@ import deleteUnusedModels from "../Database/deleteUnusedModels.sql"
 import findModel from "../Database/findModel.sql"
 import * as Database from "../Database/index.ts"
 import * as Input from "../Input/index.ts"
-import * as Segment from "../Segmentation/Segment.ts"
-import { Segmenter } from "../Segmentation/Segmenter.ts"
+import { FilePin } from "../schema/index.ts"
+import { pinnedSegments } from "../Segmentation/pinnedSegments.ts"
 import * as Trait from "../Trait/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import deleteDecisions from "./deleteDecisions.sql"
@@ -26,13 +26,12 @@ export type UnreachableAssessmentReason = "file" | "model" | "superseded"
 /** How many saved decisions and passes were unreachable for each reason, and how many were kept. */
 export type PrunedAssessmentCounts = Record<UnreachableAssessmentReason | "kept", number>
 
-/** Deletes the saved decisions and passes no check of this checkout would find, then the segments, criteria and models nothing saved refers to. A dry run only counts. */
+/** Deletes the saved decisions and passes no check of this checkout would find, then the segments, criteria and models nothing saved refers to. A dry run may refresh segment boundaries but deletes nothing. */
 export const pruneAssessments = Effect.fn("Assessment.pruneAssessments")(function* ({
   dryRun
 }: {
   readonly dryRun: boolean
 }) {
-  const segmenter = yield* Segmenter
   const { models } = yield* CurrentTraitsConfig
   const { paths, resolved, configured } = yield* Effect.all(
     { paths: Input.select, resolved: Trait.traits, configured: Database.run(findModel, models.decision) },
@@ -42,15 +41,13 @@ export const pruneAssessments = Effect.fn("Assessment.pruneAssessments")(functio
   const segments = new Set<string>()
   yield* Effect.forEach(
     paths,
-    (path) =>
-      Input.read(path).pipe(
-        Effect.flatMap((input) =>
-          segmenter.segment(input).pipe(
-            Stream.mapEffect(Segment.pin),
-            Stream.runForEach((pin) => Effect.sync(() => segments.add(`${pin.digest}:${pin.path}`)))
-          )
-        )
-      ),
+    Effect.fnUntraced(function* (path) {
+      const input = yield* Input.read(path)
+      const file = yield* FilePin.fromInput(input)
+      yield* pinnedSegments(input, file).pipe(
+        Stream.runForEach(({ pin }) => Effect.sync(() => segments.add(`${pin.digest}:${pin.path}`)))
+      )
+    }),
     { concurrency: 16, discard: true }
   )
   const criteria = new Set<string>(Array.map(resolved, (trait) => trait.pin.digest))

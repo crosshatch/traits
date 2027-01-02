@@ -114,6 +114,9 @@ traits prune --dry-run   # print what would be deleted
 traits prune             # delete it
 ```
 
+A dry run can cache segment boundaries for the files it reads. It deletes
+nothing.
+
 `traits prune` deletes decisions for other models, along with decisions and
 passes for segments or criteria the checkout no longer contains. It keeps
 dismissals and baseline passes when only the model changed. Returning to a

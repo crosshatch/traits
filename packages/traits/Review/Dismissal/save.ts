@@ -1,30 +1,29 @@
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as Stream from "effect/Stream"
 
 import { AssessmentStore } from "../../Assessment/index.ts"
 import * as Input from "../../Input/index.ts"
 import type { ModelReference } from "../../Provider/index.ts"
 import { FilePin, PositionRange, type Threshold } from "../../schema/index.ts"
+import { pinnedSegments } from "../../Segmentation/pinnedSegments.ts"
 import * as Segment from "../../Segmentation/Segment.ts"
-import { Segmenter } from "../../Segmentation/Segmenter.ts"
 import type { DismissalProposal } from "./DismissalProposal.ts"
 
 /** The segments of the version of a file a finding was made of, by location. None when the file on disk is another version or cannot be read. */
 const locate = Effect.fnUntraced(
   function* (file: FilePin.FilePin) {
-    const segmenter = yield* Segmenter
     const byLocation = new Map<string | undefined, FilePin.FilePin>()
     const input = yield* Input.read(file.path)
-    const current = yield* FilePin.fromInput(input)
-    if (current.digest !== file.digest) {
+    const { digest } = yield* FilePin.fromInput(input)
+    if (digest !== file.digest) {
       return byLocation
     }
-    yield* segmenter.segment(input).pipe(
-      Stream.runForEach(
-        Effect.fnUntraced(function* (segment) {
-          const pin = yield* Segment.pin(segment)
-          byLocation.getOrInsert(PositionRange.key(Segment.location(segment)), pin)
+    yield* pinnedSegments(input, file).pipe(
+      Stream.runForEach((entry) =>
+        Effect.sync(() => {
+          byLocation.getOrInsert(pipe(entry.segment, Segment.location, PositionRange.key), entry.pin)
         })
       )
     )

@@ -1,0 +1,44 @@
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
+import * as Option from "effect/Option"
+import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
+
+import * as Database from "../Database/index.ts"
+import type { FilePin, Input } from "../schema/index.ts"
+import findBoundaries from "./findBoundaries.sql"
+import saveBoundaries from "./saveBoundaries.sql"
+import * as Segment from "./Segment.ts"
+import { SegmentationPolicy } from "./SegmentationPolicy.ts"
+import * as SegmentBoundaries from "./SegmentBoundaries.ts"
+import { Segmenter } from "./Segmenter.ts"
+
+const Ranges = S.fromJsonString(SegmentBoundaries.SegmentBoundaries)
+
+/** Reuse the file pin for whole-file segments and cache boundaries on a miss. */
+export const pinnedSegments = Effect.fn("Segmentation.pinnedSegments")(function* (input: Input, file: FilePin.FilePin) {
+  const pin = Stream.mapEffect((segment: Segment.Segment) =>
+    segment.offsets === undefined
+      ? Effect.succeed({ segment, pin: file })
+      : Segment.pin(segment).pipe(Effect.map((pin) => ({ segment, pin })))
+  )
+  const key = { ...file, ...(yield* SegmentationPolicy) }
+  const cached = yield* Database.run(findBoundaries, key)
+  if (cached !== null) {
+    const ranges = pipe(cached.ranges, S.decodeOption(Ranges), Option.getOrUndefined)
+    if (ranges !== undefined && SegmentBoundaries.covers(ranges, input.content)) {
+      return Stream.fromIterable(ranges).pipe(
+        Stream.map((range) => Segment.fromInput(input, range)),
+        pin
+      )
+    }
+  }
+  const segmenter = yield* Segmenter
+  const segments = yield* segmenter.segment(input).pipe(Stream.runCollect)
+  if (Array.isArrayNonEmpty(segments)) {
+    const ranges = yield* pipe(Array.map(segments, Segment.range), S.encodeEffect(Ranges))
+    yield* Database.run(saveBoundaries, { ...key, ranges })
+  }
+  return Stream.fromIterable(segments).pipe(pin)
+}, Stream.unwrap)

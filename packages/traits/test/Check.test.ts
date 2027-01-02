@@ -1141,12 +1141,18 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       yield* TestTrait.write({ root, traits: [trait], inputs: [input] })
       const state = yield* Layer.build(TempStore.layer)
       const questions: Array<number> = []
+      const segmented: Array<string> = []
       const provide = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
         Effect.provide(effect, GitFiles.layer, { local: true }).pipe(
           Effect.provide([
             Layer.succeed(TraitsConfig.CurrentTraitsConfig, config),
             Layer.succeed(TraitsLock.CurrentTraitsLock, noRulings),
-            Layer.succeed(Segmenter, { segment: halves }),
+            Layer.succeed(Segmenter, {
+              segment: (source) => {
+                segmented.push(source.content)
+                return halves(source)
+              }
+            }),
             TempRepo.layerRoot(root),
             Layer.succeedContext(state),
             Layer.effect(
@@ -1191,6 +1197,7 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("check li
       assert.strictEqual(extended, 1)
       const settled = yield* provide(Check.check)
       assert.deepEqual<unknown>(settled.files[input.path]?.traits, passed.files[input.path]?.traits)
+      assert.deepEqual(segmented, ["ab", "ac"])
     })
   )
 
