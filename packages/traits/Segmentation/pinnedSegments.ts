@@ -16,16 +16,14 @@ import { Segmenter } from "./Segmenter.ts"
 
 const Ranges = S.fromJsonString(SegmentBoundaries.SegmentBoundaries)
 
-type Options = { readonly file: FilePin.FilePin; readonly readOnly?: boolean }
-
-/** Cache boundaries on a miss unless a dry run needs to stream segments without writing. */
-export const pinnedSegments = Effect.fn("Segmentation.pinnedSegments")(function* (input: Input, options: Options) {
+/** Reuse the file pin for whole-file segments and cache boundaries on a miss. */
+export const pinnedSegments = Effect.fn("Segmentation.pinnedSegments")(function* (input: Input, file: FilePin.FilePin) {
   const pin = Stream.mapEffect((segment: Segment.Segment) =>
     segment.offsets === undefined
-      ? Effect.succeed({ segment, pin: options.file })
+      ? Effect.succeed({ segment, pin: file })
       : Segment.pin(segment).pipe(Effect.map((pin) => ({ segment, pin })))
   )
-  const key = { ...options.file, ...(yield* SegmentationPolicy) }
+  const key = { ...file, ...(yield* SegmentationPolicy) }
   const cached = yield* Database.run(findBoundaries, key)
   if (cached !== null) {
     const ranges = pipe(cached.ranges, S.decodeOption(Ranges), Option.getOrUndefined)
@@ -36,11 +34,8 @@ export const pinnedSegments = Effect.fn("Segmentation.pinnedSegments")(function*
       )
     }
   }
-  const source = (yield* Segmenter).segment(input)
-  if (options.readOnly === true) {
-    return source.pipe(pin)
-  }
-  const segments = yield* Stream.runCollect(source)
+  const segmenter = yield* Segmenter
+  const segments = yield* segmenter.segment(input).pipe(Stream.runCollect)
   if (Array.isArrayNonEmpty(segments)) {
     const ranges = yield* pipe(Array.map(segments, Segment.range), S.encodeEffect(Ranges))
     yield* Database.run(saveBoundaries, { ...key, ranges })

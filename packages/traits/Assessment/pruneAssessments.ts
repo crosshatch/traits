@@ -26,7 +26,7 @@ export type UnreachableAssessmentReason = "file" | "model" | "superseded"
 /** How many saved decisions and passes were unreachable for each reason, and how many were kept. */
 export type PrunedAssessmentCounts = Record<UnreachableAssessmentReason | "kept", number>
 
-/** Deletes the saved decisions and passes no check of this checkout would find, then the segments, criteria and models nothing saved refers to. A dry run only counts. */
+/** Deletes the saved decisions and passes no check of this checkout would find, then the segments, criteria and models nothing saved refers to. A dry run may refresh segment boundaries but deletes nothing. */
 export const pruneAssessments = Effect.fn("Assessment.pruneAssessments")(function* ({
   dryRun
 }: {
@@ -44,7 +44,7 @@ export const pruneAssessments = Effect.fn("Assessment.pruneAssessments")(functio
     Effect.fnUntraced(function* (path) {
       const input = yield* Input.read(path)
       const file = yield* FilePin.fromInput(input)
-      yield* pinnedSegments(input, { file, readOnly: dryRun }).pipe(
+      yield* pinnedSegments(input, file).pipe(
         Stream.runForEach(({ pin }) => Effect.sync(() => segments.add(`${pin.digest}:${pin.path}`)))
       )
     }),

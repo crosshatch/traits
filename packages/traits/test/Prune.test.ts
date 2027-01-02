@@ -25,7 +25,7 @@ const trait = "---\nname: example\npurpose: Example\nassertion: Check this.\n---
 const earlier = String.repeat("0", 64)
 
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", (it) => {
-  it.effect("deletes only what a check of the checkout cannot find, and nothing on a dry run", () =>
+  it.effect("refreshes boundaries on a dry run and deletes unreachable assessments only on a real run", () =>
     Effect.gen(function* () {
       const root = yield* TempRepo.make({ "a.ts": "a", "traits/example.md": trait })
       yield* Effect.gen(function* () {
@@ -67,8 +67,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         assert.deepEqual(preview, unreachable)
         const before = yield* boundaries
         assert.deepEqual(before, [
-          { path: "a.ts", maxTokens: 3999 },
-          { path: "gone.ts", maxTokens: 3999 }
+          { path: "a.ts", maxTokens: 4000 },
+          { path: "gone.ts", maxTokens: 3999 },
+          { path: "traits/example.md", maxTokens: 4000 }
         ])
         const untouched = yield* saved
         assert.deepEqual(untouched, all)

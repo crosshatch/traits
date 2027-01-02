@@ -20,7 +20,7 @@ const locate = Effect.fnUntraced(
     if (digest !== file.digest) {
       return byLocation
     }
-    yield* pinnedSegments(input, { file }).pipe(
+    yield* pinnedSegments(input, file).pipe(
       Stream.runForEach((entry) =>
         Effect.sync(() => {
           byLocation.getOrInsert(pipe(entry.segment, Segment.location, PositionRange.key), entry.pin)

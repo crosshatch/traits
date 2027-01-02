@@ -126,9 +126,7 @@ export const check = Effect.gen(function* () {
       }
       return [resolved]
     })
-    const segments = Array.isArrayNonEmpty(applicable)
-      ? yield* pinnedSegments(input, { file }).pipe(Stream.runCollect)
-      : []
+    const segments = Array.isArrayNonEmpty(applicable) ? yield* pinnedSegments(input, file).pipe(Stream.runCollect) : []
     const pinned = Array.map(segments, (entry, index) => ({
       ...entry,
       index,
