@@ -1,24 +1,21 @@
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Match from "effect/Match"
-import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 
-import deleteUnusedModels from "../Database/deleteUnusedModels.sql"
-import findModel from "../Database/findModel.sql"
 import * as Database from "../Database/index.ts"
 import * as Input from "../Input/index.ts"
 import { FilePin } from "../schema/index.ts"
 import { pinnedSegments } from "../Segmentation/pinnedSegments.ts"
 import * as Trait from "../Trait/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
-import deleteDecisions from "./deleteDecisions.sql"
-import deleteOverrides from "./deleteOverrides.sql"
-import deleteUnusedBoundaries from "./deleteUnusedBoundaries.sql"
-import deleteUnusedCriteria from "./deleteUnusedCriteria.sql"
-import deleteUnusedSegments from "./deleteUnusedSegments.sql"
-import pageDecisions from "./pageDecisions.sql"
-import pageOverrides from "./pageOverrides.sql"
+import deleteDecisions from "./sql/deleteDecisions.sql"
+import deleteOverrides from "./sql/deleteOverrides.sql"
+import deleteUnusedBoundaries from "./sql/deleteUnusedBoundaries.sql"
+import deleteUnusedCriteria from "./sql/deleteUnusedCriteria.sql"
+import deleteUnusedSegments from "./sql/deleteUnusedSegments.sql"
+import pageDecisionsForPruning from "./sql/pageDecisionsForPruning.sql"
+import pageOverridesForPruning from "./sql/pageOverridesForPruning.sql"
 
 /** Why no check can find a saved decision or pass. Superseded ones are of a segment no checked file has now, or of criteria no trait holds now. */
 export type UnreachableAssessmentReason = "file" | "model" | "superseded"
@@ -34,7 +31,7 @@ export const pruneAssessments = Effect.fn("Assessment.pruneAssessments")(functio
 }) {
   const { models } = yield* CurrentTraitsConfig
   const { paths, resolved, configured } = yield* Effect.all(
-    { paths: Input.select, resolved: Trait.traits, configured: Database.run(findModel, models.decision) },
+    { paths: Input.select, resolved: Trait.traits, configured: Database.run(Database.findModel, models.decision) },
     { concurrency: "unbounded" }
   )
   const files = new Set<string>(paths)
@@ -61,11 +58,7 @@ export const pruneAssessments = Effect.fn("Assessment.pruneAssessments")(functio
       Match.when({ held: true }, () => "kept" as const),
       Match.orElse(() => "superseded" as const)
     )
-  yield* Stream.paginate(0, (after) =>
-    Database.run(pageDecisions, { after }).pipe(
-      Effect.map((rows) => [[rows], Option.map(Array.last(rows), (row) => row.id)] as const)
-    )
-  ).pipe(
+  yield* Database.pages((after) => Database.run(pageDecisionsForPruning, { after })).pipe(
     Stream.runForEach(
       Effect.fnUntraced(function* (rows) {
         const unreachable: Array<{ readonly id: number }> = []
@@ -83,11 +76,7 @@ export const pruneAssessments = Effect.fn("Assessment.pruneAssessments")(functio
       })
     )
   )
-  yield* Stream.paginate(0, (after) =>
-    Database.run(pageOverrides, { after }).pipe(
-      Effect.map((rows) => [[rows], Option.map(Array.last(rows), (row) => row.id)] as const)
-    )
-  ).pipe(
+  yield* Database.pages((after) => Database.run(pageOverridesForPruning, { after })).pipe(
     Stream.runForEach(
       Effect.fnUntraced(function* (rows) {
         const unreachable: Array<{ readonly id: number }> = []
@@ -109,7 +98,7 @@ export const pruneAssessments = Effect.fn("Assessment.pruneAssessments")(functio
       [
         Database.run(deleteUnusedSegments).pipe(Effect.andThen(Database.run(deleteUnusedBoundaries))),
         Database.run(deleteUnusedCriteria),
-        Database.run(deleteUnusedModels)
+        Database.run(Database.deleteUnusedModels)
       ],
       { concurrency: "unbounded", discard: true }
     ).pipe(Database.transaction)

@@ -2,16 +2,14 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import findModel from "../Database/findModel.sql"
 import * as Database from "../Database/index.ts"
-import saveModel from "../Database/saveModel.sql"
 import type { ModelReference } from "../Provider/index.ts"
 import type { Reason } from "../schema/index.ts"
 import * as DigestPair from "../util/DigestPair.ts"
-import dismissComparisons from "./dismissComparisons.sql"
-import lookupComparisons from "./lookupComparisons.sql"
 import { Relation } from "./Relation.ts"
-import upsertComparisons from "./upsertComparisons.sql"
+import dismissComparisons from "./sql/dismissComparisons.sql"
+import lookupComparisons from "./sql/lookupComparisons.sql"
+import upsertComparisons from "./sql/upsertComparisons.sql"
 
 /** What the decision model said of a pair of traits, and why a review dismissed it, when one did. */
 export interface Answer {
@@ -32,7 +30,7 @@ export const lookup = Effect.fn("ComparisonStore.lookup")(function* ({
   if (Array.isReadonlyArrayEmpty(pairs)) {
     return saved
   }
-  const row = yield* Database.run(findModel, model)
+  const row = yield* Database.run(Database.findModel, model)
   if (row === null) {
     return saved
   }
@@ -61,7 +59,7 @@ export const record = Effect.fn("ComparisonStore.record")(function* (
     return
   }
   yield* Effect.gen(function* () {
-    const { id } = yield* Database.run(saveModel, model)
+    const { id } = yield* Database.run(Database.ensureModel, model)
     yield* Database.run(upsertComparisons, {
       model: id,
       rows: Array.map(comparisons, ({ pair, answer }) => ({ first: pair[0], second: pair[1], ...answer }))
@@ -78,7 +76,7 @@ export const dismiss = Effect.fn("ComparisonStore.dismiss")(function* (
     return
   }
   yield* Effect.gen(function* () {
-    const row = yield* Database.run(findModel, model)
+    const row = yield* Database.run(Database.findModel, model)
     if (row === null) {
       return
     }

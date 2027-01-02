@@ -128,14 +128,14 @@ a check. See
 
 ## traits pull
 
-Downloads the newest decisions the [GitHub Action](github-action.md) saved for
-this repository and adds them to `traits.sqlite`, so a local check reuses them.
-Decisions already saved locally are kept, with their dismissals. Needs the
-GitHub CLI, `gh`, signed in with access to the repository.
+Downloads the latest results the [GitHub Action](github-action.md) saved for
+this repository. The count includes decisions, baseline passes, dismissals and
+trait comparisons added to `traits.sqlite`. Existing local results are kept.
+Requires the GitHub CLI, `gh`, signed in with access to the repository.
 
-| Flag              | Meaning                                                                               |
-| ----------------- | ------------------------------------------------------------------------------------- |
-| `--cache-key key` | The namespace the action saved the decisions under, its `cache-key` input. `default`. |
+| Flag              | Meaning                                                                             |
+| ----------------- | ----------------------------------------------------------------------------------- |
+| `--cache-key key` | The namespace the action saved the results under, its `cache-key` input. `default`. |
 
 ## traits prune
 

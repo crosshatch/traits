@@ -1,5 +1,5 @@
-export * from "./copyAssessments.ts"
-export * from "./pullAssessments.ts"
+export * from "./copySavedResults/copySavedResults.ts"
+export * from "./pullSavedResults.ts"
 export * as ProjectStore from "./ProjectStore.ts"
 export * as EnvFile from "./EnvFile.ts"
 export * as LocalDatabase from "./LocalDatabase.ts"

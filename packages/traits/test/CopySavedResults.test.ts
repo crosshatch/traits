@@ -10,7 +10,7 @@ import * as SqlClient from "effect/sql/SqlClient"
 import * as String from "effect/String"
 
 import * as Database from "../Database/index.ts"
-import { copyAssessments, LocalDatabase } from "../Local/index.ts"
+import { copySavedResults, LocalDatabase } from "../Local/index.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 import * as TestScores from "./TestScores.ts"
 import * as TestUserDirectories from "./TestUserDirectories.ts"
@@ -32,7 +32,24 @@ const saved = ({
   readonly probability: number
 }) => ({ of: pins(path), model, scores: TestScores.make(1, probability) }) satisfies TestDatabase.SavedDecision
 
-layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("copyAssessments", (it) => {
+layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("copySavedResults", (it) => {
+  it.effect("copies passes across a page boundary and counts each only once", () =>
+    Effect.gen(function* () {
+      const state = yield* Layer.build(TestDatabase.layerFromTemporaryDirectory)
+      const source = Context.get(state, SqlClient.SqlClient)
+      const overrides = Array.makeBy(501, (index) => ({ of: { ...pins("remote.ts"), path: `file-${index}.ts` } }))
+      yield* TestDatabase.seed({ overrides }).pipe(Effect.provide(state))
+      yield* Effect.gen(function* () {
+        const added = yield* copySavedResults(source)
+        assert.strictEqual(added, overrides.length)
+        const copied = yield* TestDatabase.overrides
+        assert.sameDeepMembers(copied, overrides)
+        const repeated = yield* copySavedResults(source)
+        assert.strictEqual(repeated, 0)
+      }).pipe(Effect.provide(TestDatabase.layerFromTemporaryDirectory))
+    })
+  )
+
   it.effect("upgrades disposable downloads without keeping recovery copies", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
@@ -53,7 +70,7 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("copyAssess
         const source = yield* Layer.build(LocalDatabase.layerFromDirectory(directory, { backup: false })).pipe(
           Effect.map(Context.get(SqlClient.SqlClient))
         )
-        const added = yield* copyAssessments(source)
+        const added = yield* copySavedResults(source)
         assert.strictEqual(added, expected)
         const backup = yield* Database.backupPath(path.join(directory, Database.filename))
         const exists = yield* fs.exists(backup)
@@ -88,7 +105,7 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("copyAssess
         yield* db.unsafe(
           "CREATE TEMP TRIGGER reject_repeat BEFORE UPDATE ON models BEGIN SELECT RAISE(ABORT, 'repeated model upsert'); END"
         )
-        const added = yield* copyAssessments(source)
+        const added = yield* copySavedResults(source)
         assert.strictEqual(added, 2)
       }).pipe(Effect.provide(TestDatabase.layerFromTemporaryDirectory))
     })
@@ -124,9 +141,9 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("copyAssess
           second: String.repeat("2", 64),
           dismissed: "Local"
         })}`
-        const copies = yield* copyAssessments(source)
+        const copies = yield* copySavedResults(source)
         assert.strictEqual(copies, 1)
-        const repeated = yield* copyAssessments(source)
+        const repeated = yield* copySavedResults(source)
         assert.strictEqual(repeated, 0)
         const rows = yield* db`SELECT model, dismissed FROM comparisons ORDER BY second`
         assert.deepEqual(rows, [
@@ -155,11 +172,11 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("copyAssess
       const dismissal = { of: pins("local.ts"), reason: "Verified" } satisfies TestDatabase.SavedOverride
       yield* Effect.gen(function* () {
         yield* TestDatabase.seed({ decisions: local, overrides: [dismissal] })
-        const added = yield* copyAssessments(source)
+        const added = yield* copySavedResults(source)
         assert.strictEqual(added, 2)
         const merged = yield* TestDatabase.decisions
         assert.sameDeepMembers(merged, [...local, remote[0], remote[1]])
-        const again = yield* copyAssessments(source)
+        const again = yield* copySavedResults(source)
         assert.strictEqual(again, 0)
         const unchanged = yield* TestDatabase.decisions
         assert.deepEqual(unchanged, merged)
@@ -167,7 +184,7 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("copyAssess
           decisions: remote,
           overrides: [{ of: pins("shared.ts") }, { of: pins("local.ts") }]
         }).pipe(Effect.provide(state))
-        const passed = yield* copyAssessments(source)
+        const passed = yield* copySavedResults(source)
         assert.strictEqual(passed, 1)
         const overrides = yield* TestDatabase.overrides
         assert.sameDeepMembers(overrides, [dismissal, { of: pins("shared.ts") }])

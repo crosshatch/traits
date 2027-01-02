@@ -1,49 +1,33 @@
 import * as Array from "effect/Array"
 import * as Cache from "effect/Cache"
 import * as Effect from "effect/Effect"
-import * as Option from "effect/Option"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as Stream from "effect/Stream"
 
-import saveCriteria from "../Assessment/saveCriteria.sql"
-import saveSegments from "../Assessment/saveSegments.sql"
-import * as Database from "../Database/index.ts"
-import saveModel from "../Database/saveModel.sql"
+import { AssessmentStore } from "../../Assessment/index.ts"
+import * as Database from "../../Database/index.ts"
 import insertComparisons from "./insertComparisons.sql"
 import insertDecisions from "./insertDecisions.sql"
 import insertOverrides from "./insertOverrides.sql"
-import pageComparisonsWithModels from "./pageComparisonsWithModels.sql"
-import pageDecisionsWithPins from "./pageDecisionsWithPins.sql"
-import pageOverridesWithPins from "./pageOverridesWithPins.sql"
-
-const savePins = (
-  rows: Array.NonEmptyReadonlyArray<{ readonly segment: string; readonly path: string; readonly criteria: string }>
-) =>
-  Effect.andThen(
-    Database.run(saveSegments, { rows: Array.map(rows, ({ segment, path }) => ({ digest: segment, path })) }),
-    Database.run(saveCriteria, { rows: Array.map(rows, ({ criteria }) => ({ digest: criteria })) })
-  )
+import pageComparisonsForCopy from "./pageComparisonsForCopy.sql"
+import pageDecisionsForCopy from "./pageDecisionsForCopy.sql"
+import pageOverridesForCopy from "./pageOverridesForCopy.sql"
 
 /** Copy missing decisions, passes, dismissals and comparisons from source into the current database using local model IDs. Keep what is saved here already. Return the number of rows added. */
-export const copyAssessments = Effect.fn("Local.copyAssessments")(function* (source: SqlClient.SqlClient) {
+export const copySavedResults = Effect.fn("Local.copySavedResults")(function* (source: SqlClient.SqlClient) {
   // oxlint-disable-next-line custom/no-per-call-cache-construction -- Both streams reuse model IDs that belong to this copy's destination transaction.
   const models = yield* Cache.make({
     capacity: Infinity,
-    lookup: (reference: { readonly provider: string; readonly model: string }) => Database.run(saveModel, reference)
+    lookup: (reference: { readonly provider: string; readonly model: string }) =>
+      Database.run(Database.ensureModel, reference)
   })
   let added = 0
-  const decisions = Stream.paginate(0, (after) =>
-    Database.run(pageDecisionsWithPins, { after }).pipe(
-      Effect.provideService(SqlClient.SqlClient, source),
-      Effect.map((rows) => [[rows], Option.map(Array.last(rows), (row) => row.id)] as const)
-    )
+  const decisions = Database.pages((after) =>
+    Database.run(pageDecisionsForCopy, { after }).pipe(Effect.provideService(SqlClient.SqlClient, source))
   ).pipe(
     Stream.runForEach(
       Effect.fnUntraced(function* (rows) {
-        if (!Array.isReadonlyArrayNonEmpty(rows)) {
-          return
-        }
-        yield* savePins(rows)
+        yield* AssessmentStore.savePins(rows)
         const entries = yield* Effect.forEach(
           rows,
           Effect.fnUntraced(function* ({ provider, model, path, segment, criteria, ...row }) {
@@ -65,18 +49,12 @@ export const copyAssessments = Effect.fn("Local.copyAssessments")(function* (sou
       })
     )
   )
-  const overrides = Stream.paginate(0, (after) =>
-    Database.run(pageOverridesWithPins, { after }).pipe(
-      Effect.provideService(SqlClient.SqlClient, source),
-      Effect.map((rows) => [[rows], Option.map(Array.last(rows), (row) => row.id)] as const)
-    )
+  const overrides = Database.pages((after) =>
+    Database.run(pageOverridesForCopy, { after }).pipe(Effect.provideService(SqlClient.SqlClient, source))
   ).pipe(
     Stream.runForEach(
       Effect.fnUntraced(function* (rows) {
-        if (!Array.isReadonlyArrayNonEmpty(rows)) {
-          return
-        }
-        yield* savePins(rows)
+        yield* AssessmentStore.savePins(rows)
         const { length } = yield* Database.run(insertOverrides, {
           rows: Array.map(rows, ({ path, segment, criteria, reason }) => ({ path, segment, criteria, reason }))
         })
@@ -84,11 +62,8 @@ export const copyAssessments = Effect.fn("Local.copyAssessments")(function* (sou
       })
     )
   )
-  const comparisons = Stream.paginate(0, (after) =>
-    Database.run(pageComparisonsWithModels, { after }).pipe(
-      Effect.provideService(SqlClient.SqlClient, source),
-      Effect.map((rows) => [[rows], Option.map(Array.last(rows), (row) => row.id)] as const)
-    )
+  const comparisons = Database.pages((after) =>
+    Database.run(pageComparisonsForCopy, { after }).pipe(Effect.provideService(SqlClient.SqlClient, source))
   ).pipe(
     Stream.runForEach(
       Effect.fnUntraced(function* (rows) {
