@@ -9,18 +9,23 @@ import { type Digest, type FilePin, Reason, type Threshold } from "../schema/ind
 import type { ConformanceProbabilities } from "./ConformanceProbabilities.ts"
 import * as SegmentAssessment from "./SegmentAssessment.ts"
 import findDecision from "./sql/findDecision.sql"
+import insertBaselines from "./sql/insertBaselines.sql"
 import insertDismissal from "./sql/insertDismissal.sql"
-import insertPasses from "./sql/insertPasses.sql"
 import lookupDecisions from "./sql/lookupDecisions.sql"
 import saveCriteria from "./sql/saveCriteria.sql"
 import saveSegments from "./sql/saveSegments.sql"
 import upsertDecisions from "./sql/upsertDecisions.sql"
 
-/** What a model decided of a segment, with the dismissal that passes it when it is suspicious. */
-export interface SavedDecision {
-  readonly scores: SegmentAssessment.SegmentScores
-  /** The agent's explanation for dismissing the segment as a false positive. */
-  readonly dismissed?: Reason
+/** An override applies to the same segment and criteria across models. */
+export type Override = typeof Override.Type
+export const Override = S.TaggedUnion({
+  Baseline: {},
+  Dismissal: { reason: Reason }
+})
+
+export interface SavedAssessment {
+  readonly scores?: SegmentAssessment.SegmentScores
+  readonly override?: Override
 }
 
 /** What one model decided of one segment against one version of a trait's criteria. */
@@ -33,6 +38,16 @@ export interface DecisionUpdate {
 
 const key = (segment: { readonly path: string; readonly digest: string }, criteria: string) =>
   `${segment.digest}:${criteria}:${segment.path}`
+
+const readOverride = (id: number | null, reason: string | null) => {
+  if (id === null) {
+    return undefined
+  }
+  if (reason === null) {
+    return Override.cases.Baseline.make({})
+  }
+  return S.is(Reason)(reason) ? Override.cases.Dismissal.make({ reason }) : undefined
+}
 
 const readScores = (row: {
   readonly conformingProbability: number
@@ -51,47 +66,35 @@ const probabilityColumns = (probabilities: ConformanceProbabilities) => ({
   notApplicableProbability: probabilities["not-applicable"]
 })
 
-/** Finds what is saved of segments against traits: a baseline pass, which holds whatever the model decided, or what the model decided, with any dismissal that applies under the threshold. */
+/** Look up model-specific scores and model-independent overrides together. */
 export const lookup = Effect.fn("AssessmentStore.lookup")(function* ({
   model,
-  threshold,
   segments,
   criteria
 }: {
   readonly model: ModelReference
-  readonly threshold: Threshold.Threshold
   readonly segments: ReadonlyArray<FilePin.FilePin>
   readonly criteria: ReadonlyArray<Digest.Digest>
 }) {
-  const saved = new Map<string, SavedDecision | { readonly dismissed: Reason; readonly scores?: never } | "baselined">()
+  const saved = new Map<string, SavedAssessment>()
   if (Array.isReadonlyArrayNonEmpty(segments) && Array.isReadonlyArrayNonEmpty(criteria)) {
     const rows = yield* Database.run(lookupDecisions, {
       ...model,
       segments: Array.map(segments, ({ path, digest }) => ({ path, digest })),
       criteria: Array.map(Array.dedupe(criteria), (digest) => ({ digest }))
     })
-    for (const { path, segment: digest, criteria, override, reason, ...columns } of rows) {
-      const segment = { path, digest }
-      if (override !== null && reason === null) {
-        saved.set(key(segment, criteria), "baselined")
-        continue
-      }
+    for (const { path, segment: digest, criteria, override: overrideId, reason, ...columns } of rows) {
+      const id = key({ path, digest }, criteria)
+      const override = readOverride(overrideId, reason)
       const { conformingProbability, violatingProbability, notApplicableProbability } = columns
-      const dismissed = S.is(Reason)(reason) ? reason : undefined
       if (conformingProbability === null || violatingProbability === null || notApplicableProbability === null) {
-        // A new model may still need to score a segment dismissed under the old one.
-        if (dismissed !== undefined) {
-          saved.set(key(segment, criteria), { dismissed })
+        if (override !== undefined) {
+          saved.set(id, { override })
         }
         continue
       }
       const scores = yield* readScores({ conformingProbability, violatingProbability, notApplicableProbability })
-      saved.set(
-        key(segment, criteria),
-        dismissed !== undefined && pipe({ scores }, SegmentAssessment.isSuspicious(threshold))
-          ? { scores, dismissed }
-          : { scores }
-      )
+      saved.set(id, { scores, ...(override && { override }) })
     }
   }
   return (segment: FilePin.FilePin, criteria: Digest.Digest) => saved.get(key(segment, criteria))
@@ -111,7 +114,7 @@ export const savePins = (
     Array.map(rows, (row) => ({ digest: row.criteria }))
   )
 
-/** Saves what the model decided of each segment, replacing what it decided of the same segment before. Passes and dismissals of those segments are kept. */
+/** Saves what the model decided of each segment, replacing what it decided of the same segment before. Existing overrides are kept. */
 export const record = Effect.fn("AssessmentStore.record")(function* (
   model: ModelReference,
   updates: ReadonlyArray<DecisionUpdate>
@@ -132,7 +135,7 @@ export const record = Effect.fn("AssessmentStore.record")(function* (
   }).pipe(Database.transaction)
 })
 
-/** Passes these segments for these versions of criteria without assessing them, and gives how many of the criteria had a segment that was not passed already. An earlier dismissal is kept. */
+/** Baseline these segments without assessing them. Count criteria with at least one new override. */
 export const baseline = Effect.fn("AssessmentStore.baseline")(function* (
   segments: ReadonlyArray<FilePin.FilePin>,
   criteria: ReadonlyArray<Digest.Digest>
@@ -143,7 +146,7 @@ export const baseline = Effect.fn("AssessmentStore.baseline")(function* (
   return yield* Effect.gen(function* () {
     const held = Array.map(criteria, (digest) => ({ digest }))
     yield* saveIdentities(segments, held)
-    const added = yield* Database.run(insertPasses, {
+    const added = yield* Database.run(insertBaselines, {
       segments: Array.map(segments, ({ path, digest }) => ({ path, digest })),
       criteria: held
     })
@@ -151,7 +154,7 @@ export const baseline = Effect.fn("AssessmentStore.baseline")(function* (
   }).pipe(Database.transaction)
 })
 
-/** Passes a segment the model finds suspicious under the threshold, with the evidence that it is a false positive. Gives whether the dismissal was saved: it is not when the model has decided nothing suspicious of the segment, or the segment is passed already. */
+/** Save evidence of a false positive only for a current suspicion without an existing override. */
 export const dismiss = Effect.fn("AssessmentStore.dismiss")(function* ({
   model,
   threshold,

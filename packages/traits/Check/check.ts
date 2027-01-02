@@ -7,7 +7,7 @@ import * as Result from "effect/Result"
 import * as Semaphore from "effect/Semaphore"
 import * as Stream from "effect/Stream"
 
-import { AssessmentStore } from "../Assessment/index.ts"
+import { applyDismissal, AssessmentStore } from "../Assessment/index.ts"
 import * as Input from "../Input/index.ts"
 import type { ProviderError } from "../Provider/index.ts"
 import { FilePin, GlobPatterns, type Reason, type ResolvedFile, type WorkspacePath } from "../schema/index.ts"
@@ -26,10 +26,12 @@ import * as SegmentResult from "./CheckResult/SegmentResult.ts"
 import * as TraitResult from "./CheckResult/TraitResult.ts"
 import * as CheckSelection from "./CheckSelection.ts"
 
-/** A trait some segments of a file are still to be assessed against, with what is saved for each of the file's segments: a result, a baseline pass, or nothing yet. */
+type PendingSegment = SegmentResult.SegmentResult | "baselined" | undefined
+
+/** A trait some segments of a file are still to be assessed against, with what is saved for each of the file's segments: a result, a baseline, or nothing yet. */
 interface PendingResults {
   readonly resolved: ResolvedFile.ResolvedFile<Trait.Trait>
-  readonly results: Array<SegmentResult.SegmentResult | "baselined" | undefined>
+  readonly results: Array<PendingSegment>
   /** How many segments have nothing saved. */
   readonly count: number
 }
@@ -136,26 +138,26 @@ export const check = Effect.gen(function* () {
     const groups = Record.values(Array.groupBy(pinned, (entry) => entry.pin.digest))
     const saved = yield* AssessmentStore.lookup({
       model,
-      threshold,
       segments: Array.map(groups, ([entry]) => entry.pin),
       criteria: Array.map(applicable, (resolved) => resolved.pin.digest)
     })
     const work: Array<PendingResults> = []
     for (const resolved of applicable) {
-      const results = Array.map(pinned, (entry): PendingResults["results"][number] => {
+      const results = Array.map(pinned, (entry): PendingSegment => {
         const found = saved(entry.pin, resolved.pin.digest)
-        if (found === "baselined") {
-          return found
+        if (found?.override?._tag === "Baseline") {
+          return "baselined"
         }
-        if (found !== undefined && found.scores === undefined) {
-          entry.dismissals.set(resolved.pin.path, found.dismissed)
-          return undefined
-        }
-        if (found === undefined) {
+        const reason = found?.override?.reason
+        if (found?.scores === undefined) {
+          if (reason !== undefined) {
+            entry.dismissals.set(resolved.pin.path, reason)
+          }
           return undefined
         }
         const location = Segment.location(entry.segment)
-        return Result.succeed({ ...(location && { location }), ...found })
+        const segment = { ...(location && { location }), scores: found.scores }
+        return Result.succeed(reason === undefined ? segment : applyDismissal({ threshold, segment, reason }))
       })
       const count = Array.filter(groups, ([entry]) => results[entry.index] === undefined).length
       if (Array.isReadonlyArrayEmpty(results)) {

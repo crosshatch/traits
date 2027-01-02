@@ -82,5 +82,13 @@ export const verdict = (threshold: Threshold.Threshold, { scores, dismissed }: S
 export const isSuspicious = (threshold: Threshold.Threshold) => (assessment: SegmentAssessment) =>
   verdict(threshold, assessment)._tag === "Suspicion"
 
+/** Only a suspicion under the current threshold can carry a saved dismissal. */
+export const applyDismissal = (params: {
+  readonly threshold: Threshold.Threshold
+  readonly segment: SegmentAssessment
+  readonly reason: Reason
+}): SegmentAssessment =>
+  isSuspicious(params.threshold)(params.segment) ? { ...params.segment, dismissed: params.reason } : params.segment
+
 export const isDismissalValid = (threshold: Threshold.Threshold, segment: SegmentAssessment) =>
   segment.dismissed === undefined || verdict(threshold, segment)._tag === "Dismissed"

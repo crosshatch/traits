@@ -17,7 +17,7 @@ import type * as SqlError from "effect/sql/SqlError"
 import * as String from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
-import insertPasses from "../Assessment/sql/insertPasses.sql"
+import insertBaselines from "../Assessment/sql/insertBaselines.sql"
 import lookupDecisions from "../Assessment/sql/lookupDecisions.sql"
 import pageDecisionsForPruning from "../Assessment/sql/pageDecisionsForPruning.sql"
 import upsertDecisions from "../Assessment/sql/upsertDecisions.sql"
@@ -250,12 +250,12 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
       const dismissals = yield* plan(dismissComparisons.sql)
       const lookups = yield* plan(lookupDecisions.sql)
       const upserts = yield* plan(upsertDecisions.sql)
-      const passes = yield* plan(insertPasses.sql)
+      const baselines = yield* plan(insertBaselines.sql)
       assert.include(comparisons, "model=? AND first=? AND second=?")
       assert.include(dismissals, "model=? AND first=? AND second=?")
       assert.include(lookups, "segment=? AND criteria=? AND model=?")
       assert.include(lookups, "sqlite_autoindex_overrides_1 (segment=? AND criteria=?)")
-      for (const planned of [lookups, upserts, passes]) {
+      for (const planned of [lookups, upserts, baselines]) {
         assert.include(planned, "sqlite_autoindex_segments_1 (path=? AND digest=?)")
         assert.include(planned, "sqlite_autoindex_criteria_1 (digest=?)")
       }
