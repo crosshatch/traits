@@ -1,14 +1,8 @@
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 
-import {
-  IncompleteAssessmentReason,
-  scoresFromProbabilities,
-  type SegmentAssessment,
-  SegmentScores
-} from "../../Assessment/index.ts"
+import { IncompleteAssessmentReason, scoresFromProbabilities, type SegmentAssessment } from "../../Assessment/index.ts"
 import * as Segment from "../../Segmentation/Segment.ts"
 import type * as ConformanceDecision from "../Conformance/ConformanceDecision.ts"
 
@@ -41,7 +35,6 @@ export const fromOutcome = Effect.fnUntraced(function* (
   return yield* pipe(
     outcome.success.probabilities,
     scoresFromProbabilities,
-    S.decodeEffect(SegmentScores),
     Effect.map((scores) => Result.succeed({ ...(location && { location }), scores }) satisfies SegmentResult)
   )
 })

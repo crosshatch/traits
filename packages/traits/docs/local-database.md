@@ -95,12 +95,10 @@ afterwards, take the codebase as it stands as the baseline:
 traits baseline
 ```
 
-`traits baseline` asks no model and costs nothing. It records each file that a
-check would assess as passing each trait that applies to it. A baseline pass
-holds like a saved decision: editing a file brings the usual check back for that
-file, and editing a trait's criteria, adding a trait or changing the model
-brings it back for every file. Run `traits baseline` again to take the codebase
-as it then stands.
+`traits baseline` passes each segment for each applicable trait without a model
+request. An edit brings back the usual check for segments with new text. Moving
+the file or changing the trait's criteria also ends a pass. Switching models
+keeps passes. Run `traits baseline` again to include new segments.
 
 The baseline stays on your machine. For a baseline in CI, run
 [the GitHub Action](github-action.md) once with `baseline: "true"`, then bring
@@ -116,8 +114,9 @@ traits prune --dry-run   # print what would be deleted
 traits prune             # delete it
 ```
 
-`traits prune` keeps exactly what a check of the current checkout and
-`traits.json` would reuse, and deletes the rest with their dismissals. Returning
-to a deleted version, such as by switching branches, asks the decision model
-again. The worktrees of a repository share the database, so pruning from one
-checkout also deletes what only another worktree would reuse.
+`traits prune` deletes decisions for other models, along with decisions and
+passes for segments or criteria the checkout no longer contains. It keeps
+dismissals and baseline passes when only the model changed. Returning to a
+deleted version, such as by switching branches, asks the decision model again.
+The worktrees of a repository share the database, so pruning from one checkout
+also deletes what only another worktree would reuse.

@@ -70,8 +70,8 @@ what only a model can judge: intent, meaning, naming, whether an exception
 applies.
 
 The same goes for a practice that depends on other files, such as exporting only
-what another module imports. The decision model sees one file at a time, so it
-can only guess, and the findings come back uncertain or wrong whatever the
+what another module imports. The decision model sees one segment at a time, so
+it can only guess, and the findings come back uncertain or wrong whatever the
 wording. Use a tool that reads the whole project, such as one that reports
 unused exports.
 

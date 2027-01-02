@@ -13,24 +13,30 @@ import * as PlatformError from "effect/PlatformError"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as Reactivity from "effect/reactivity/Reactivity"
 import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
 import * as String from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
-import deleteSegments from "../Assessment/deleteSegments.sql"
-import lookupAssessments from "../Assessment/lookupAssessments.sql"
-import pageAssessments from "../Assessment/pageAssessments.sql"
+import insertPasses from "../Assessment/insertPasses.sql"
+import lookupDecisions from "../Assessment/lookupDecisions.sql"
+import pageDecisions from "../Assessment/pageDecisions.sql"
+import upsertDecisions from "../Assessment/upsertDecisions.sql"
 import dismissComparisons from "../Comparison/dismissComparisons.sql"
 import lookupComparisons from "../Comparison/lookupComparisons.sql"
 import * as Database from "../Database/index.ts"
 import saveModel from "../Database/saveModel.sql"
 import { GitRoot } from "../Git/index.ts"
-import baselineAssessments from "../Local/baselineAssessments.sql"
 import { LocalDatabase } from "../Local/index.ts"
 import * as ProcessUtil from "../util/ProcessUtil.ts"
-import insertAssessment from "./insertAssessment.sql"
 import * as TestDatabase from "./TestDatabase.ts"
 import * as TestScores from "./TestScores.ts"
 import * as TestUserDirectories from "./TestUserDirectories.ts"
+
+const row = {
+  of: { path: "a.ts", segment: String.repeat("0", 64), criteria: String.repeat("1", 64) },
+  model: "openai/m",
+  scores: TestScores.make(1, 0.1)
+} satisfies TestDatabase.SavedDecision
 
 layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database", (it) => {
   it.effect("refuses a traits.sqlite that is a symbolic link, leaving its target alone", () =>
@@ -88,15 +94,15 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
       const directory = yield* fs.makeTempDirectoryScoped()
       yield* Effect.gen(function* () {
         const db = yield* SqlClient.SqlClient
-        yield* db.unsafe("DROP TABLE assessments")
-        const error = yield* Database.run(pageAssessments, { after: 0 }).pipe(Database.transaction, Effect.flip)
+        yield* db.unsafe("DROP TABLE decisions")
+        const error = yield* Database.run(pageDecisions, { after: 0 }).pipe(Database.transaction, Effect.flip)
         assert.strictEqual(error._tag, "DatabaseError")
-        assert.strictEqual(error.message, "Cannot access the Traits database: no such table: assessments")
+        assert.strictEqual(error.message, "Cannot access the Traits database: no such table: decisions")
         if (error.reason._tag !== "Query") {
           return assert.fail("Expected a query failure")
         }
         assert.strictEqual(error.reason.cause._tag, "SqlError")
-        const raw = yield* db.unsafe("SELECT * FROM assessments").pipe(Database.attempt, Effect.flip)
+        const raw = yield* db.unsafe("SELECT * FROM decisions").pipe(Database.attempt, Effect.flip)
         assert.strictEqual(raw.reason._tag, "Query")
         const other = yield* Effect.fail("unrelated" as const).pipe(Database.transaction, Effect.flip)
         assert.strictEqual(other, "unrelated")
@@ -109,7 +115,7 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const directory = yield* fs.makeTempDirectoryScoped()
-      yield* SqlClient.SqlClient.use((db) => db.unsafe("ALTER TABLE segments DROP COLUMN dismissed")).pipe(
+      yield* SqlClient.SqlClient.use((db) => db.unsafe("ALTER TABLE overrides DROP COLUMN reason")).pipe(
         Effect.provide(TestDatabase.layerFromDirectory(directory))
       )
       const file = path.join(directory, Database.filename)
@@ -120,12 +126,12 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
       }
       assert.strictEqual(error.reason.path, file)
       assert.include(
-        Option.getOrThrow(Array.findFirst(error.reason.expected, String.startsWith('CREATE TABLE "segments"'))),
-        "`dismissed` text"
+        Option.getOrThrow(Array.findFirst(error.reason.expected, String.startsWith("CREATE TABLE `overrides`"))),
+        "`reason` text"
       )
       assert.notInclude(
-        Option.getOrThrow(Array.findFirst(error.reason.actual, String.startsWith('CREATE TABLE "segments"'))),
-        "dismissed"
+        Option.getOrThrow(Array.findFirst(error.reason.actual, String.startsWith("CREATE TABLE `overrides`"))),
+        "reason"
       )
       assert.include(error.message, file)
       const after = yield* fs.readFile(file)
@@ -137,7 +143,7 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const directory = yield* fs.makeTempDirectoryScoped()
-      yield* SqlClient.SqlClient.use((db) => db.unsafe("DROP INDEX segments_by_location")).pipe(
+      yield* SqlClient.SqlClient.use((db) => db.unsafe("DROP INDEX decisions_by_model")).pipe(
         Effect.provide(TestDatabase.layerFromDirectory(directory))
       )
       const error = yield* Layer.build(TestDatabase.layerFromDirectory(directory)).pipe(Effect.scoped, Effect.flip)
@@ -200,14 +206,7 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const directory = yield* fs.makeTempDirectoryScoped()
-      const row = {
-        path: "a.ts",
-        model: "openai/m",
-        fileDigest: "f",
-        criteriaDigest: "t",
-        assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] }
-      }
-      yield* TestDatabase.seed([row]).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
+      yield* TestDatabase.seed({ decisions: [row] }).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
       const later = yield* Database.compileMigrations([
         ...Array.map(Database.releasedMigrations, (migration) => migration.step),
         // Rebuilds a table that others refer to, as SQLite needs for most changes to a column.
@@ -222,7 +221,7 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
         },
         { name: "3_index", statements: ["CREATE INDEX models_by_note ON models (note)"] }
       ])
-      const opened = TestDatabase.assessments.pipe(Effect.provide(TestDatabase.layerWithMigrations(directory, later)))
+      const opened = TestDatabase.decisions.pipe(Effect.provide(TestDatabase.layerWithMigrations(directory, later)))
       const migrated = yield* opened
       assert.deepEqual(migrated, [row])
       const reopened = yield* opened
@@ -235,7 +234,7 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
     })
   )
 
-  it.effect("uses the full assessment, comparison and segment indexes for batch queries", () =>
+  it.effect("uses the unique indexes of decisions, overrides and comparisons for batch queries", () =>
     Effect.gen(function* () {
       const db = yield* SqlClient.SqlClient
       const plan = (sql: string) =>
@@ -248,18 +247,18 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
           )
         )
       const comparisons = yield* plan(lookupComparisons.sql)
-      const segments = yield* plan(deleteSegments.sql)
-      const assessments = yield* plan(lookupAssessments.sql)
       const dismissals = yield* plan(dismissComparisons.sql)
-      const baselines = yield* plan(baselineAssessments.sql)
+      const lookups = yield* plan(lookupDecisions.sql)
+      const upserts = yield* plan(upsertDecisions.sql)
+      const passes = yield* plan(insertPasses.sql)
       assert.include(comparisons, "model=? AND first=? AND second=?")
       assert.include(dismissals, "model=? AND first=? AND second=?")
-      assert.include(assessments, "path=? AND model=? AND fileDigest=? AND criteriaDigest=?")
-      assert.include(baselines, "path=? AND model=? AND fileDigest=? AND criteriaDigest=?")
-      assert.include(
-        segments,
-        "segments_by_location (assessment=? AND startLine=? AND startColumn=? AND endLine=? AND endColumn=?)"
-      )
+      assert.include(lookups, "segment=? AND criteria=? AND model=?")
+      assert.include(lookups, "sqlite_autoindex_overrides_1 (segment=? AND criteria=?)")
+      for (const planned of [lookups, upserts, passes]) {
+        assert.include(planned, "sqlite_autoindex_segments_1 (path=? AND digest=?)")
+        assert.include(planned, "sqlite_autoindex_criteria_1 (digest=?)")
+      }
     }).pipe(Effect.provide(TestDatabase.layerFromTemporaryDirectory))
   )
 
@@ -282,7 +281,7 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
         (statement) => db.unsafe(statement),
         { concurrency: 1, discard: true }
       )
-      yield* migrate
+      yield* migrate.pipe(Effect.provideService(Database.Migrations, Array.take(Database.releasedMigrations, 3)))
       const assessments = yield* db.unsafe("SELECT id, complete FROM assessments ORDER BY id")
       const segments = yield* db.unsafe("SELECT id, dismissed FROM segments ORDER BY id")
       const comparisons = yield* db.unsafe("SELECT id FROM comparisons ORDER BY id")
@@ -428,22 +427,15 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
       const directories = yield* TestUserDirectories.make(home)
       const backups = path.join(home, "data", "traits", "before-upgrade")
       const open = (migrations: ReadonlyArray<Database.Migration>) =>
-        TestDatabase.assessments.pipe(
+        TestDatabase.decisions.pipe(
           Effect.provide(LocalDatabase.layerFromDirectory(directory, { backup: true })),
           Effect.provideService(Database.Migrations, migrations),
           Effect.provideService(UserDirectories.UserDirectories, directories)
         )
-      const row = {
-        path: "a.ts",
-        model: "openai/m",
-        fileDigest: "f",
-        criteriaDigest: "t",
-        assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] }
-      }
       yield* open(Database.releasedMigrations)
       const unused = yield* fs.exists(backups)
       assert.isFalse(unused)
-      yield* TestDatabase.seed([row]).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
+      yield* TestDatabase.seed({ decisions: [row] }).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
       const steps = Array.map(Database.releasedMigrations, (migration) => migration.step)
       const first = { name: "2_index", statements: ["CREATE INDEX models_by_model ON models (model)"] }
       const copied = Effect.gen(function* () {
@@ -453,7 +445,7 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
         assert.isDefined(file)
         const client = yield* SqliteClient.make({ filename: path.join(backups, file), readonly: true })
         const [version] = yield* client.unsafe("PRAGMA user_version")
-        const saved = yield* client.unsafe("SELECT path FROM assessments")
+        const saved = yield* client.unsafe("SELECT path FROM segments")
         return { version, saved }
       }).pipe(Effect.provideServiceEffect(Reactivity.Reactivity, Reactivity.make), Effect.scoped)
 
@@ -563,20 +555,12 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
     })
   )
 
-  it.effect("rolls back the whole upgrade and its version when a migration orphans an assessment", () =>
+  it.effect("rolls back the whole upgrade and its version when a migration orphans a decision", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const directory = yield* fs.makeTempDirectoryScoped()
-      yield* TestDatabase.seed([
-        {
-          path: "a.ts",
-          model: "openai/m",
-          fileDigest: "f",
-          criteriaDigest: "t",
-          assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] }
-        }
-      ]).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
+      yield* TestDatabase.seed({ decisions: [row] }).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
       const file = path.join(directory, Database.filename)
       const before = yield* fs.readFile(file)
       const later = yield* Database.compileMigrations([
@@ -615,39 +599,111 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
     })
   )
 
-  it.effect("keeps segments only while their assessment and its model exist", () =>
+  it.effect("drops decisions keyed by a version of a file, and keeps comparisons and settings", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const directory = yield* fs.makeTempDirectoryScoped()
+      const db = yield* SqliteClient.make({ filename: path.join(directory, Database.filename), disableWAL: true })
+      const migrate = Database.migrate({ backup: false }).pipe(Effect.provideService(SqliteClient.SqliteClient, db))
+      yield* migrate.pipe(Effect.provideService(Database.Migrations, Array.take(Database.releasedMigrations, 3)))
+      yield* Effect.forEach(
+        [
+          "INSERT INTO models (id, provider, model) VALUES (1, 'openai', 'm')",
+          "INSERT INTO assessments (id, path, model, fileDigest, criteriaDigest, complete, baselined) VALUES (1, 'a.ts', 1, 'f', 't', 1, 0), (2, 'b.ts', 1, 'f', 't', 0, 1)",
+          "INSERT INTO segments (id, assessment, conformingProbability, violatingProbability, notApplicableProbability, dismissed) VALUES (7, 1, 0, 1, 0, 'Verified')",
+          "INSERT INTO comparisons (model, first, second, relation, probability) VALUES (1, 'a', 'b', 'distinct', 0.5)",
+          "INSERT INTO settings (id, disabled) VALUES (1, 1)"
+        ],
+        (statement) => db.unsafe(statement),
+        { concurrency: 1, discard: true }
+      )
+      yield* migrate
+      const counts = yield* TestDatabase.counts.pipe(Effect.provideService(SqlClient.SqlClient, db))
+      assert.deepEqual(counts, {
+        models: 1,
+        segments: 0,
+        criteria: 0,
+        decisions: 0,
+        overrides: 0,
+        comparisons: 1,
+        locks: 0,
+        settings: 1
+      })
+      const first = yield* db.unsafe("INSERT INTO segments (digest, path) VALUES ('s', 'a.ts') RETURNING id")
+      assert.deepEqual(first, [{ id: 1 }])
+    }).pipe(Effect.provideServiceEffect(Reactivity.Reactivity, Reactivity.make))
+  )
+
+  it.effect("preserves valid decisions when adding the positive total constraint", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const directory = yield* fs.makeTempDirectoryScoped()
+      yield* TestDatabase.seed({ decisions: [row] }).pipe(
+        Effect.provide(TestDatabase.layerWithMigrations(directory, Array.take(Database.releasedMigrations, 4)))
+      )
+      const saved = yield* TestDatabase.decisions.pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
+      assert.deepEqual(saved, [row])
+    })
+  )
+
+  it.effect("keeps decisions and passes only while their segment, criteria and model exist, once for each", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const directory = yield* fs.makeTempDirectoryScoped()
       yield* Effect.gen(function* () {
         const db = yield* SqlClient.SqlClient
-        const segment = (assessment: number) => ({
-          assessment,
+        const decision = {
+          segment: 1,
+          criteria: 1,
+          model: 1,
           conformingProbability: 1,
           violatingProbability: 0,
           notApplicableProbability: 0
-        })
-        const orphan = yield* db`INSERT INTO segments ${db.insert(segment(1))}`.pipe(
-          Effect.asVoid,
-          Database.transaction,
-          Effect.flip
+        }
+        const refused = (statement: Effect.Effect<unknown, SqlError.SqlError>) =>
+          statement.pipe(
+            Effect.asVoid,
+            Database.attempt,
+            Effect.flip,
+            Effect.map((error) => error.message)
+          )
+        const orphan = yield* refused(db`INSERT INTO decisions ${db.insert(decision)}`.pipe(db.withTransaction))
+        assert.include(orphan, "FOREIGN KEY constraint failed")
+        const unpinned = yield* refused(
+          db`INSERT INTO overrides ${db.insert({ segment: 1, criteria: 1 })}`.pipe(db.withTransaction)
         )
-        assert.strictEqual(orphan.reason._tag, "Query")
-        assert.include(orphan.message, "FOREIGN KEY constraint failed")
-        const model = yield* Database.run(saveModel, { provider: "openai", model: "m" })
-        const saved = yield* Database.run(insertAssessment, {
-          path: "a.ts",
-          model: model.id,
-          fileDigest: "f",
-          criteriaDigest: "t",
-          complete: 1,
-          baselined: 0
-        })
-        assert.isNotNull(saved)
-        yield* db`INSERT INTO segments ${db.insert(segment(saved.id))}`
+        assert.include(unpinned, "FOREIGN KEY constraint failed")
+        yield* Database.run(saveModel, { provider: "openai", model: "m" })
+        yield* db`INSERT INTO segments ${db.insert({ digest: "s", path: "a.ts" })}`
+        yield* db`INSERT INTO criteria ${db.insert({ digest: "c" })}`
+        yield* db`INSERT INTO decisions ${db.insert(decision)}`
+        yield* db`INSERT INTO overrides ${db.insert({ segment: 1, criteria: 1 })}`
+        const repeated = yield* Effect.forEach(
+          [
+            db`INSERT INTO segments ${db.insert({ digest: "s", path: "a.ts" })}`,
+            db`INSERT INTO criteria ${db.insert({ digest: "c" })}`,
+            db`INSERT INTO decisions ${db.insert(decision)}`,
+            db`INSERT INTO overrides ${db.insert({ segment: 1, criteria: 1, reason: "Verified" })}`
+          ],
+          refused,
+          { concurrency: 1 }
+        )
+        for (const message of repeated) {
+          assert.include(message, "UNIQUE constraint failed")
+        }
+        const unlikely = yield* refused(db`UPDATE decisions SET conformingProbability = 1.5`)
+        assert.include(unlikely, "CHECK constraint failed")
+        const empty = yield* refused(db`UPDATE decisions SET conformingProbability = 0`)
+        assert.include(empty, "decisions_positive_total")
         yield* db`DELETE FROM models`
-        const left = yield* db`SELECT * FROM segments`
-        assert.isEmpty(left)
+        const decided = yield* TestDatabase.count("decisions")
+        assert.strictEqual(decided, 0)
+        const passed = yield* TestDatabase.count("overrides")
+        assert.strictEqual(passed, 1)
+        yield* db`DELETE FROM criteria`
+        const left = yield* TestDatabase.count("overrides")
+        assert.strictEqual(left, 0)
       }).pipe(Effect.provide(TestDatabase.layerFromDirectory(directory)))
     })
   )
@@ -658,23 +714,16 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("Database",
       const path = yield* Path.Path
       const main = yield* fs.makeTempDirectoryScoped().pipe(Effect.flatMap(fs.realPath))
       const worktree = yield* fs.makeTempDirectoryScoped().pipe(Effect.flatMap(fs.realPath))
-      const row = {
-        path: "a.ts",
-        model: "openai/m",
-        fileDigest: "f",
-        criteriaDigest: "t",
-        assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] }
-      }
       const linked = <A, E>(rows: Effect.Effect<A, E, SqlClient.SqlClient>) =>
         rows.pipe(
           Effect.provide(LocalDatabase.layerFromGitRoot),
           Effect.provideService(GitRoot, { root: worktree, main })
         )
-      yield* TestDatabase.seed([row]).pipe(Effect.provide(TestDatabase.layerFromDirectory(main)))
-      const shared = yield* linked(TestDatabase.assessments)
+      yield* TestDatabase.seed({ decisions: [row] }).pipe(Effect.provide(TestDatabase.layerFromDirectory(main)))
+      const shared = yield* linked(TestDatabase.decisions)
       assert.deepEqual(shared, [row])
-      yield* linked(TestDatabase.seed([]))
-      const cleared = yield* TestDatabase.assessments.pipe(Effect.provide(TestDatabase.layerFromDirectory(main)))
+      yield* linked(TestDatabase.seed({}))
+      const cleared = yield* TestDatabase.decisions.pipe(Effect.provide(TestDatabase.layerFromDirectory(main)))
       assert.deepEqual(cleared, [])
       const separate = yield* fs.exists(path.join(worktree, Database.filename))
       assert.isFalse(separate)

@@ -71,10 +71,10 @@ and keeps the original scores. Dismiss a finding only after confirming that
 nothing in its location violates the trait. See
 [segments](how-checks-work.md#segments).
 
-A dismissal lasts exactly as long as the decision it was made on: while the
-file's path and content, the trait's criteria and the decision model stay the
-same. An edit anywhere in the file ends it. Changing the trait's filters keeps
-it, and renaming or moving the trait file ends it. A changed threshold keeps it
+A dismissal follows the segment's text within the same file and applies to
+identical segments in that file. It survives edits elsewhere, moving the trait
+and switching decision models. Moving the checked file or changing the segment
+text or trait criteria ends it. After a model or threshold change it applies
 while the segment would still be a suspicion.
 
 A dismissal stays listed on later runs while it applies, and counts as a pass.

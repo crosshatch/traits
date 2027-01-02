@@ -36,7 +36,7 @@ import * as Git from "../Git/index.ts"
 import { LocalDatabase } from "../Local/index.ts"
 import * as Report from "../Report/index.ts"
 import * as Review from "../Review/index.ts"
-import { Threshold, Digest, Reason } from "../schema/index.ts"
+import { Threshold, Reason } from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as Trait from "../Trait/index.ts"
 import { TraitsConfig } from "../TraitsConfig/index.ts"
@@ -305,13 +305,11 @@ describe("check --review", () => {
         const frontmatter = yield* pipe(trait, JsonString.encode(Trait.Trait))
         const markdown = `---\n${frontmatter}\n---\n`
         const resolved = yield* Trait.resolve({ path: "traits/example.md", content: markdown })
-        const digest = yield* pipe("bad", Digest.fromJson(S.String))
+        const segment = yield* TestDatabase.segmentDigest("file.ts", "bad")
         const snapshot = (applicability: number, conformance = 0.1) => ({
-          path: "file.ts",
+          of: { path: "file.ts", segment, criteria: resolved.pin.digest },
           model: "openai/example",
-          fileDigest: digest,
-          criteriaDigest: resolved.pin.digest,
-          assessment: { segments: [{ scores: TestScores.make(applicability, conformance) }] }
+          scores: TestScores.make(applicability, conformance)
         })
         const dismissal = "Review complete.\n#1 is a false positive. Encoded value."
         const conflicting = "Review complete.\n#2 is a false positive. Encoded value."
@@ -345,7 +343,7 @@ describe("check --review", () => {
             "traits/example.md": markdown
           })
           const saved = TestDatabase.layerFromDirectory(root)
-          yield* TestDatabase.seed([snapshot(uncertain ? 0.5 : 1)]).pipe(Effect.provide(saved))
+          yield* TestDatabase.seed({ decisions: [snapshot(uncertain ? 0.5 : 1)] }).pipe(Effect.provide(saved))
           const chooseLine = evidence === dismissal || evidence === conflicting
           const messages: Array<string> = []
           const output: Array<string> = []
@@ -452,8 +450,7 @@ describe("check --review", () => {
           }
           assert.notInclude(Array.join(output, "\n"), "Encoded value")
           assert.strictEqual(result, expected)
-          const stored = yield* TestDatabase.assessments.pipe(
-            Effect.map(Array.flatMap((row) => row.assessment.segments)),
+          const stored = yield* TestDatabase.assessed.pipe(
             Effect.flatMap(JsonString.encode(S.Array(S.toEncoded(SegmentAssessment)))),
             Effect.provide(saved)
           )

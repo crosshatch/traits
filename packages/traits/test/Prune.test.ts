@@ -9,14 +9,10 @@ import * as Layer from "effect/Layer"
 import * as Record from "effect/Record"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as String from "effect/String"
-import * as Struct from "effect/Struct"
 
 import { pruneAssessments } from "../Assessment/index.ts"
 import * as Check from "../Check/index.ts"
-import * as Database from "../Database/index.ts"
-import saveModel from "../Database/saveModel.sql"
 import { GitFiles } from "../Git/index.ts"
-import { FilePin } from "../schema/index.ts"
 import * as DefaultSegmenter from "../Segmentation/DefaultSegmenter/index.ts"
 import * as Trait from "../Trait/index.ts"
 import * as TempRepo from "./TempRepo.ts"
@@ -33,32 +29,36 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
       const root = yield* TempRepo.make({ "a.ts": "a", "traits/example.md": trait })
       yield* Effect.gen(function* () {
         const db = yield* SqlClient.SqlClient
-        const file = yield* FilePin.fromInput({ path: "a.ts", content: "a" })
+        const segment = yield* TestDatabase.segmentDigest("a.ts", "a")
         const { pin } = yield* Trait.read("traits/example.md")
+        const held = { path: "a.ts", segment, criteria: pin.digest } satisfies TestDatabase.Pins
         const current = {
-          path: "a.ts",
+          of: held,
           model: "openai/gpt",
-          fileDigest: file.digest,
-          criteriaDigest: pin.digest,
-          assessment: { segments: [{ scores: TestScores.make(1, 0.1) }] }
-        } satisfies TestDatabase.SavedAssessment
-        yield* TestDatabase.seed([
-          current,
-          { ...current, fileDigest: earlier },
-          { ...current, criteriaDigest: earlier },
-          { ...current, fileDigest: String.repeat("1", 64), complete: false as const },
-          { ...current, path: "gone.ts" },
-          { ...current, criteriaDigest: String.repeat("2", 64) },
-          { ...current, model: "openai/other" },
-          { ...current, path: "gone.ts", criteriaDigest: String.repeat("2", 64), model: "openai/other" }
-        ])
+          scores: TestScores.make(1, 0.1)
+        } satisfies TestDatabase.SavedDecision
+        const gone = { ...held, path: "gone.ts", segment: String.repeat("1", 64) }
+        const unheld = String.repeat("2", 64)
+        const pass = { of: held } satisfies TestDatabase.SavedOverride
+        yield* TestDatabase.seed({
+          decisions: [
+            current,
+            { ...current, of: { ...held, segment: earlier } },
+            { ...current, of: { ...held, criteria: earlier } },
+            { ...current, of: gone },
+            { ...current, of: { ...held, criteria: unheld } },
+            { ...current, model: "openai/other" },
+            { ...current, of: { ...gone, criteria: unheld }, model: "openai/other" }
+          ],
+          overrides: [pass, { of: { ...held, segment: earlier }, reason: "Verified" }, { of: gone }]
+        })
         const prune = (dryRun: boolean) => pruneAssessments({ dryRun })
-        const key = Struct.omit<TestDatabase.SavedAssessment, ["assessment"]>(["assessment"])
-        const saved = Effect.map(TestDatabase.assessments, Array.map(key))
+        const saved = Effect.all([TestDatabase.decisions, TestDatabase.overrides], { concurrency: 1 })
         const all = yield* saved
-        assert.lengthOf(all, 8)
+        assert.lengthOf(all[0], 7)
+        assert.lengthOf(all[1], 3)
 
-        const unreachable = { file: 2, model: 1, superseded: 4, kept: 1 }
+        const unreachable = { file: 3, model: 1, superseded: 4, kept: 2 }
         const preview = yield* prune(true)
         assert.deepEqual(preview, unreachable)
         const untouched = yield* saved
@@ -69,17 +69,25 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         const pruned = yield* prune(false)
         assert.deepEqual(pruned, unreachable)
         const left = yield* saved
-        assert.deepEqual(left, [key(current)])
+        assert.deepEqual(left, [[current], [pass]])
         const remaining = yield* db`SELECT model FROM models`
         assert.deepEqual(remaining, [{ model: "gpt" }])
         const segments = yield* TestDatabase.count("segments")
         assert.strictEqual(segments, 1)
+        const criteria = yield* TestDatabase.count("criteria")
+        assert.strictEqual(criteria, 1)
 
         const again = yield* prune(false)
-        assert.deepEqual(again, { file: 0, model: 0, superseded: 0, kept: 1 })
+        assert.deepEqual(again, { file: 0, model: 0, superseded: 0, kept: 2 })
         const kept = yield* saved
-        assert.deepEqual(kept, [key(current)])
-      }).pipe(Effect.provide([TempRepo.layer(root), TestDatabase.layerFromDirectory(root)]))
+        assert.deepEqual(kept, [[current], [pass]])
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(TestDatabase.layerFromDirectory(root), DefaultSegmenter.layer).pipe(
+            Layer.provideMerge(TempRepo.layer(root))
+          )
+        )
+      )
     })
   )
 
@@ -88,23 +96,30 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
       const root = yield* TempRepo.make({ "a.ts": "a", "traits/example.md": trait })
       yield* Effect.gen(function* () {
         const db = yield* SqlClient.SqlClient
-        const file = yield* FilePin.fromInput({ path: "a.ts", content: "a" })
+        const current = yield* TestDatabase.segmentDigest("a.ts", "a")
         const { pin } = yield* Trait.read("traits/example.md")
-        const model = yield* Database.run(saveModel, { provider: "openai", model: "gpt" })
-        yield* db`INSERT INTO assessments ${db.insert(
-          Array.makeBy(1200, (index: number) => ({
-            path: index % 3 === 0 ? "gone.ts" : "a.ts",
-            model: model.id,
-            fileDigest: index === 700 ? file.digest : `${index}`,
-            criteriaDigest: pin.digest,
-            complete: 1
+        yield* TestDatabase.seed({
+          decisions: Array.makeBy(1200, (index: number) => ({
+            of: {
+              path: index % 3 === 0 ? "gone.ts" : "a.ts",
+              segment: index === 700 ? current : String.padStart(64, "0")(`${index}`),
+              criteria: pin.digest
+            },
+            model: "openai/gpt",
+            scores: TestScores.make(1, 0.9)
           }))
-        )}`
+        })
         const pruned = yield* pruneAssessments({ dryRun: false })
         assert.deepEqual(pruned, { file: 400, model: 0, superseded: 799, kept: 1 })
-        const left = yield* db`SELECT fileDigest FROM assessments`
-        assert.deepEqual(left, [{ fileDigest: file.digest }])
-      }).pipe(Effect.provide([TempRepo.layer(root), TestDatabase.layerFromDirectory(root)]))
+        const left = yield* db`SELECT digest FROM segments`
+        assert.deepEqual(left, [{ digest: current }])
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(TestDatabase.layerFromDirectory(root), DefaultSegmenter.layer).pipe(
+            Layer.provideMerge(TempRepo.layer(root))
+          )
+        )
+      )
     })
   )
 
@@ -150,10 +165,10 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
         const second = yield* runCheck
         const reasked = questions
         assert.isAbove(reasked, asked)
-        const before = yield* TestDatabase.count("assessments")
+        const before = yield* TestDatabase.count("decisions")
         const pruned = yield* Effect.provide(pruneAssessments({ dryRun: false }), GitFiles.layer, { local: true })
         assert.isAbove(pruned.superseded, 0)
-        const after = yield* TestDatabase.count("assessments")
+        const after = yield* TestDatabase.count("decisions")
         assert.strictEqual(after, pruned.kept)
         assert.isBelow(after, before)
         const third = yield* runCheck

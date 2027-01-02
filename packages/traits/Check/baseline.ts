@@ -1,21 +1,24 @@
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
+import * as Stream from "effect/Stream"
 
 import { AssessmentStore } from "../Assessment/index.ts"
 import * as Database from "../Database/index.ts"
 import * as Input from "../Input/index.ts"
-import { FilePin, GlobPatterns } from "../schema/index.ts"
+import { GlobPatterns } from "../schema/index.ts"
+import * as Segment from "../Segmentation/Segment.ts"
+import { Segmenter } from "../Segmentation/Segmenter.ts"
 import * as Trait from "../Trait/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import * as AssessableTrait from "./AssessableTrait.ts"
 
-/** Passes every file a check would assess, as it stands, for every trait as it stands, and gives how many pairs of a file and a trait were not in the baseline already. */
+/** Passes every segment of every file a check would assess, as it stands, for every trait as it stands, and gives how many pairs of a file and a trait had a segment that was not in the baseline already. */
 export const baseline = Effect.gen(function* () {
-  const { models, concurrency, oversized } = yield* CurrentTraitsConfig
+  const { concurrency, oversized } = yield* CurrentTraitsConfig
   const { maxBytes } = yield* Input.InputPolicy
   const allowed = GlobPatterns.covering(oversized)
-  const model = models.decision
+  const segmenter = yield* Segmenter
   const traits = yield* Trait.traits
   const assessable = Array.getSomes(Array.map(traits, AssessableTrait.make))
   const paths = Array.isReadonlyArrayEmpty(assessable) ? [] : yield* Input.select
@@ -30,17 +33,20 @@ export const baseline = Effect.gen(function* () {
         return undefined
       }
       const input = yield* Input.read(path)
-      const file = yield* FilePin.fromInput(input)
-      return {
-        file,
-        traits: Array.flatMap(matched, (trait) => (trait.matchesContent(input.content) ? [trait.resolved] : []))
+      const traits = Array.flatMap(matched, (trait) =>
+        trait.matchesContent(input.content) ? [trait.resolved.pin.digest] : []
+      )
+      if (!Array.isArrayNonEmpty(traits)) {
+        return undefined
       }
+      const segments = yield* segmenter.segment(input).pipe(Stream.mapEffect(Segment.pin), Stream.runCollect)
+      return { segments, traits }
     }),
     { concurrency }
   )
   return yield* Effect.forEach(
     Array.flatMap(planned, Array.fromNullishOr),
-    (entry) => AssessmentStore.baseline({ model, file: entry.file }, entry.traits),
+    (entry) => AssessmentStore.baseline(entry.segments, entry.traits),
     { concurrency: 1 }
   ).pipe(Effect.map(Number.sumAll), Database.transaction)
 }).pipe(Effect.withSpan("Check.baseline"))

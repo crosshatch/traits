@@ -117,11 +117,9 @@ traits list files    # the files that are checked
 
 ## traits baseline
 
-Records every file a check would assess as passing every trait that applies to
-it, without asking the decision model. Use it to start using Traits in a
-codebase you trust, so that checks cover only what changes afterwards. A
-baseline pass holds for one version of a file, one version of a trait's criteria
-and the configured decision model.
+Passes each segment for every applicable trait without asking the model. A pass
+holds for the file path, segment text and trait criteria across model changes.
+After an edit, checks cover only segments with new text.
 [Oversized files](filters-and-placement.md#oversized-files) are left out, as in
 a check. See
 [the baseline](local-database.md#taking-the-existing-codebase-as-the-baseline).
@@ -141,10 +139,9 @@ GitHub CLI, `gh`, signed in with access to the repository.
 
 ## traits prune
 
-Deletes every saved assessment and trait comparison that the current checkout
-would not reuse: those of files no longer checked, of other decision models, of
-earlier versions of files and of criteria no trait holds now. `--dry-run` prints
-what would be deleted without deleting anything. See
+Deletes decisions for other models, decisions and passes for obsolete segments
+or criteria, and obsolete trait comparisons. `--dry-run` prints what would be
+deleted without deleting anything. See
 [pruning](local-database.md#pruning-saved-assessments).
 
 ## traits telemetry

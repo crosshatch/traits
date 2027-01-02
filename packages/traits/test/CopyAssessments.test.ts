@@ -15,34 +15,41 @@ import * as TestDatabase from "./TestDatabase.ts"
 import * as TestScores from "./TestScores.ts"
 import * as TestUserDirectories from "./TestUserDirectories.ts"
 
+const segments: Record<string, string> = {
+  "remote.ts": String.repeat("a", 64),
+  "shared.ts": String.repeat("b", 64),
+  "local.ts": String.repeat("c", 64)
+}
+const pins = (path: keyof typeof segments) =>
+  ({ path, segment: segments[path]!, criteria: String.repeat("1", 64) }) satisfies TestDatabase.Pins
 const saved = ({
   path,
   model,
   probability
 }: {
-  readonly path: string
+  readonly path: keyof typeof segments
   readonly model: string
   readonly probability: number
-}) =>
-  ({
-    path,
-    model,
-    fileDigest: String.repeat("0", 64),
-    criteriaDigest: String.repeat("1", 64),
-    assessment: { segments: [{ scores: TestScores.make(1, probability) }] }
-  }) satisfies TestDatabase.SavedAssessment
+}) => ({ of: pins(path), model, scores: TestScores.make(1, probability) }) satisfies TestDatabase.SavedDecision
 
 layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("copyAssessments", (it) => {
   it.effect("upgrades disposable downloads without keeping recovery copies", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      const row = saved({ path: "a.ts", model: "openai/test", probability: 1 })
       for (const expected of [1, 0]) {
         const directory = yield* fs.makeTempDirectoryScoped()
-        yield* TestDatabase.seed([row]).pipe(
-          Effect.provide(TestDatabase.layerWithMigrations(directory, Array.take(Database.releasedMigrations, 1)))
-        )
+        yield* Effect.gen(function* () {
+          const db = yield* SqlClient.SqlClient
+          yield* db`INSERT INTO models ${db.insert({ id: 1, provider: "openai", model: "test" })}`
+          yield* db`INSERT INTO comparisons ${db.insert({
+            model: 1,
+            first: String.repeat("0", 64),
+            second: String.repeat("1", 64),
+            relation: "distinct",
+            probability: 1
+          })}`
+        }).pipe(Effect.provide(TestDatabase.layerWithMigrations(directory, Array.take(Database.releasedMigrations, 1))))
         const source = yield* Layer.build(LocalDatabase.layerFromDirectory(directory, { backup: false })).pipe(
           Effect.map(Context.get(SqlClient.SqlClient))
         )
@@ -55,7 +62,7 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("copyAssess
     }).pipe(Effect.provide(TestDatabase.layerFromTemporaryDirectory))
   )
 
-  it.effect("saves a shared model once across assessments and comparisons", () =>
+  it.effect("saves a shared model once across decisions and comparisons", () =>
     Effect.gen(function* () {
       const state = yield* Layer.build(TestDatabase.layerFromTemporaryDirectory)
       const source = Context.get(state, SqlClient.SqlClient)
@@ -64,13 +71,15 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("copyAssess
         yield* db`INSERT INTO models ${db.insert({ id: 1, provider: "openai", model: "gpt" })}`
         const first = String.repeat("0", 64)
         const second = String.repeat("1", 64)
-        yield* db`INSERT INTO assessments ${db.insert({
+        yield* db`INSERT INTO segments ${db.insert({ id: 1, digest: first, path: "a.ts" })}`
+        yield* db`INSERT INTO criteria ${db.insert({ id: 1, digest: second })}`
+        yield* db`INSERT INTO decisions ${db.insert({
+          segment: 1,
+          criteria: 1,
           model: 1,
-          path: "a.ts",
-          fileDigest: first,
-          criteriaDigest: second,
-          complete: 0,
-          baselined: 1
+          conformingProbability: 1,
+          violatingProbability: 0,
+          notApplicableProbability: 0
         })}`
         yield* db`INSERT INTO comparisons ${db.insert({ model: 1, first, second, relation: "distinct", probability: 1 })}`
       }).pipe(Effect.provide(state))
@@ -138,25 +147,32 @@ layer(Layer.mergeAll(NodeServices.layer, TestUserDirectories.layer))("copyAssess
         saved({ path: "remote.ts", model: "openai/gpt", probability: 0.4 }),
         shared
       ]
-      yield* TestDatabase.seed(remote).pipe(Effect.provide(state))
-      const own = saved({ path: "local.ts", model: "openai/gpt", probability: 0.1 })
-      const held = saved({ path: "shared.ts", model: "openai/gpt", probability: 0.2 })
-      const local = [own, held]
+      yield* TestDatabase.seed({ decisions: remote }).pipe(Effect.provide(state))
+      const local = [
+        saved({ path: "local.ts", model: "openai/gpt", probability: 0.1 }),
+        saved({ path: "shared.ts", model: "openai/gpt", probability: 0.2 })
+      ]
+      const dismissal = { of: pins("local.ts"), reason: "Verified" } satisfies TestDatabase.SavedOverride
       yield* Effect.gen(function* () {
-        yield* TestDatabase.seed(local)
+        yield* TestDatabase.seed({ decisions: local, overrides: [dismissal] })
         const added = yield* copyAssessments(source)
         assert.strictEqual(added, 2)
-        const merged = yield* TestDatabase.assessments
+        const merged = yield* TestDatabase.decisions
         assert.sameDeepMembers(merged, [...local, remote[0], remote[1]])
         const again = yield* copyAssessments(source)
         assert.strictEqual(again, 0)
-        const unchanged = yield* TestDatabase.assessments
+        const unchanged = yield* TestDatabase.decisions
         assert.deepEqual(unchanged, merged)
-        yield* TestDatabase.seed([{ ...shared, baselined: true }]).pipe(Effect.provide(state))
-        const repeated = yield* copyAssessments(source)
-        assert.strictEqual(repeated, 0)
-        const marked = yield* TestDatabase.assessments
-        assert.sameDeepMembers(marked, [own, { ...held, baselined: true }, remote[0], remote[1]])
+        yield* TestDatabase.seed({
+          decisions: remote,
+          overrides: [{ of: pins("shared.ts") }, { of: pins("local.ts") }]
+        }).pipe(Effect.provide(state))
+        const passed = yield* copyAssessments(source)
+        assert.strictEqual(passed, 1)
+        const overrides = yield* TestDatabase.overrides
+        assert.sameDeepMembers(overrides, [dismissal, { of: pins("shared.ts") }])
+        const kept = yield* TestDatabase.decisions
+        assert.deepEqual(kept, merged)
       }).pipe(Effect.provide(TestDatabase.layerFromTemporaryDirectory))
     })
   )

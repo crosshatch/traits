@@ -5,23 +5,26 @@ import * as Option from "effect/Option"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as Stream from "effect/Stream"
 
-import insertSegments from "../Assessment/insertSegments.sql"
+import saveCriteria from "../Assessment/saveCriteria.sql"
+import saveSegments from "../Assessment/saveSegments.sql"
 import * as Database from "../Database/index.ts"
 import saveModel from "../Database/saveModel.sql"
-import baselineAssessments from "./baselineAssessments.sql"
-import insertAssessments from "./insertAssessments.sql"
 import insertComparisons from "./insertComparisons.sql"
-import pageAssessmentsWithSegments from "./pageAssessmentsWithSegments.sql"
+import insertDecisions from "./insertDecisions.sql"
+import insertOverrides from "./insertOverrides.sql"
 import pageComparisonsWithModels from "./pageComparisonsWithModels.sql"
+import pageDecisionsWithPins from "./pageDecisionsWithPins.sql"
+import pageOverridesWithPins from "./pageOverridesWithPins.sql"
 
-const assessmentKey = (row: {
-  readonly path: string
-  readonly model: number
-  readonly fileDigest: string
-  readonly criteriaDigest: string
-}) => `${row.model}\0${row.fileDigest}\0${row.criteriaDigest}\0${row.path}`
+const savePins = (
+  rows: Array.NonEmptyReadonlyArray<{ readonly segment: string; readonly path: string; readonly criteria: string }>
+) =>
+  Effect.andThen(
+    Database.run(saveSegments, { rows: Array.map(rows, ({ segment, path }) => ({ digest: segment, path })) }),
+    Database.run(saveCriteria, { rows: Array.map(rows, ({ criteria }) => ({ digest: criteria })) })
+  )
 
-/** Copy missing assessments and comparisons from source into the current database using local model IDs. Keep local decisions and dismissals, but also apply incoming baseline passes. Return the number of new decisions. */
+/** Copy missing decisions, passes, dismissals and comparisons from source into the current database using local model IDs. Keep what is saved here already. Return the number of rows added. */
 export const copyAssessments = Effect.fn("Local.copyAssessments")(function* (source: SqlClient.SqlClient) {
   // oxlint-disable-next-line custom/no-per-call-cache-construction -- Both streams reuse model IDs that belong to this copy's destination transaction.
   const models = yield* Cache.make({
@@ -29,71 +32,55 @@ export const copyAssessments = Effect.fn("Local.copyAssessments")(function* (sou
     lookup: (reference: { readonly provider: string; readonly model: string }) => Database.run(saveModel, reference)
   })
   let added = 0
-  const assessments = Stream.paginate(0, (after) =>
-    Database.run(pageAssessmentsWithSegments, { after }).pipe(
+  const decisions = Stream.paginate(0, (after) =>
+    Database.run(pageDecisionsWithPins, { after }).pipe(
       Effect.provideService(SqlClient.SqlClient, source),
       Effect.map((rows) => [[rows], Option.map(Array.last(rows), (row) => row.id)] as const)
     )
   ).pipe(
     Stream.runForEach(
       Effect.fnUntraced(function* (rows) {
-        const groups = Array.isArrayNonEmpty(rows) ? Array.groupWith(rows, (a, b) => a.id === b.id) : []
-        const incoming = yield* Effect.forEach(
-          groups,
-          Effect.fnUntraced(function* (group) {
-            const [{ path, fileDigest, criteriaDigest, complete, baselined, provider, model }] = group
+        if (!Array.isReadonlyArrayNonEmpty(rows)) {
+          return
+        }
+        yield* savePins(rows)
+        const entries = yield* Effect.forEach(
+          rows,
+          Effect.fnUntraced(function* ({ provider, model, path, segment, criteria, ...row }) {
             const { id } = yield* Cache.get(models, { provider, model })
-            return { group, row: { path, model: id, fileDigest, criteriaDigest, complete, baselined } }
+            return {
+              path,
+              segment,
+              criteria,
+              model: id,
+              conformingProbability: row.conformingProbability,
+              violatingProbability: row.violatingProbability,
+              notApplicableProbability: row.notApplicableProbability
+            }
           }),
           { concurrency: 1 }
         )
-        if (!Array.isArrayNonEmpty(incoming)) {
+        const { length } = yield* Database.run(insertDecisions, { rows: entries })
+        added += length
+      })
+    )
+  )
+  const overrides = Stream.paginate(0, (after) =>
+    Database.run(pageOverridesWithPins, { after }).pipe(
+      Effect.provideService(SqlClient.SqlClient, source),
+      Effect.map((rows) => [[rows], Option.map(Array.last(rows), (row) => row.id)] as const)
+    )
+  ).pipe(
+    Stream.runForEach(
+      Effect.fnUntraced(function* (rows) {
+        if (!Array.isReadonlyArrayNonEmpty(rows)) {
           return
         }
-        const inserted = yield* Database.run(insertAssessments, { rows: Array.map(incoming, ({ row }) => row) })
-        const saved = new Map(Array.map(inserted, (row) => [assessmentKey(row), row.id] as const))
-        added += inserted.length
-        const baselined = Array.filter(incoming, ({ row }) => row.baselined && !saved.has(assessmentKey(row)))
-        if (Array.isArrayNonEmpty(baselined)) {
-          yield* Database.run(baselineAssessments, {
-            rows: Array.map(baselined, ({ row: { path, model, fileDigest, criteriaDigest } }) => ({
-              path,
-              model,
-              fileDigest,
-              criteriaDigest
-            }))
-          })
-        }
-        const segments = Array.flatMap(incoming, ({ group, row }) => {
-          const assessment = saved.get(assessmentKey(row))
-          return assessment === undefined
-            ? []
-            : Array.flatMap(
-                group,
-                ({ segment, conformingProbability, violatingProbability, notApplicableProbability, ...columns }) =>
-                  segment === null ||
-                  conformingProbability === null ||
-                  violatingProbability === null ||
-                  notApplicableProbability === null
-                    ? []
-                    : [
-                        {
-                          assessment,
-                          startLine: columns.startLine,
-                          startColumn: columns.startColumn,
-                          endLine: columns.endLine,
-                          endColumn: columns.endColumn,
-                          conformingProbability,
-                          violatingProbability,
-                          notApplicableProbability,
-                          dismissed: columns.dismissed
-                        }
-                      ]
-              )
+        yield* savePins(rows)
+        const { length } = yield* Database.run(insertOverrides, {
+          rows: Array.map(rows, ({ path, segment, criteria, reason }) => ({ path, segment, criteria, reason }))
         })
-        if (Array.isArrayNonEmpty(segments)) {
-          yield* Database.run(insertSegments, { segments })
-        }
+        added += length
       })
     )
   )
@@ -120,6 +107,6 @@ export const copyAssessments = Effect.fn("Local.copyAssessments")(function* (sou
       })
     )
   )
-  yield* assessments.pipe(Effect.andThen(comparisons), Database.transaction)
+  yield* decisions.pipe(Effect.andThen(overrides), Effect.andThen(comparisons), Database.transaction)
   return added
 })

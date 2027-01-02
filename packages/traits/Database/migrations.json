@@ -80,5 +80,62 @@
         "CREATE UNIQUE INDEX `segments_whole_file` ON `segments` (`assessment`) WHERE `startLine` IS NULL"
       ]
     }
+  },
+  {
+    "definitions": [
+      "CREATE TABLE \"comparisons\" (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`model` integer NOT NULL,\n\t`first` text NOT NULL,\n\t`second` text NOT NULL,\n\t`relation` text NOT NULL CHECK (`relation` IN ('duplicate', 'contradiction', 'overlap', 'distinct')),\n\t`probability` real NOT NULL CHECK (`probability` BETWEEN 0 AND 1),\n\t`dismissed` text,\n\tCONSTRAINT `fk_comparisons_model_models_id_fk` FOREIGN KEY (`model`) REFERENCES `models`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `comparisons_model_first_second_unique` UNIQUE(`model`,`first`,`second`)\n)",
+      "CREATE TABLE `criteria` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`digest` text NOT NULL,\n\tCONSTRAINT `criteria_digest_unique` UNIQUE(`digest`)\n)",
+      "CREATE TABLE `decisions` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`segment` integer NOT NULL,\n\t`criteria` integer NOT NULL,\n\t`model` integer NOT NULL,\n\t`conformingProbability` real NOT NULL CHECK (`conformingProbability` BETWEEN 0 AND 1),\n\t`violatingProbability` real NOT NULL CHECK (`violatingProbability` BETWEEN 0 AND 1),\n\t`notApplicableProbability` real NOT NULL CHECK (`notApplicableProbability` BETWEEN 0 AND 1),\n\tCONSTRAINT `fk_decisions_segment_segments_id_fk` FOREIGN KEY (`segment`) REFERENCES `segments`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `fk_decisions_criteria_criteria_id_fk` FOREIGN KEY (`criteria`) REFERENCES `criteria`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `fk_decisions_model_models_id_fk` FOREIGN KEY (`model`) REFERENCES `models`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `decisions_segment_criteria_model_unique` UNIQUE(`segment`,`criteria`,`model`)\n)",
+      "CREATE INDEX `decisions_by_criteria` ON `decisions` (`criteria`)",
+      "CREATE INDEX `decisions_by_model` ON `decisions` (`model`)",
+      "CREATE TABLE `locks` (\n\t`key` text PRIMARY KEY,\n\t`holder` text NOT NULL,\n\t`pid` integer NOT NULL\n)",
+      "CREATE TABLE `models` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`provider` text NOT NULL,\n\t`model` text NOT NULL,\n\tCONSTRAINT `models_provider_model_unique` UNIQUE(`provider`,`model`)\n)",
+      "CREATE TABLE `overrides` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`segment` integer NOT NULL,\n\t`criteria` integer NOT NULL,\n\t`reason` text,\n\tCONSTRAINT `fk_overrides_segment_segments_id_fk` FOREIGN KEY (`segment`) REFERENCES `segments`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `fk_overrides_criteria_criteria_id_fk` FOREIGN KEY (`criteria`) REFERENCES `criteria`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `overrides_segment_criteria_unique` UNIQUE(`segment`,`criteria`)\n)",
+      "CREATE INDEX `overrides_by_criteria` ON `overrides` (`criteria`)",
+      "CREATE TABLE `segments` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`path` text NOT NULL,\n\t`digest` text NOT NULL,\n\tCONSTRAINT `segments_path_digest_unique` UNIQUE(`path`,`digest`)\n)",
+      "CREATE TABLE \"settings\" (\n\t`id` integer PRIMARY KEY CHECK (`id` = 1),\n\t`disabled` integer DEFAULT false NOT NULL CHECK (`disabled` IN (0, 1))\n)"
+    ],
+    "step": {
+      "name": "20270102005511_segment_keyed_decisions.sql",
+      "statements": [
+        "-- loses data: segments.assessment\n-- loses data: segments.conformingprobability\n-- loses data: segments.dismissed\n-- loses data: segments.endcolumn\n-- loses data: segments.endline\n-- loses data: segments.notapplicableprobability\n-- loses data: segments.startcolumn\n-- loses data: segments.startline\n-- loses data: segments.violatingprobability\n-- loses data: assessments\ndrop table segments",
+        "drop table assessments",
+        "CREATE TABLE `segments` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`path` text NOT NULL,\n\t`digest` text NOT NULL,\n\tCONSTRAINT `segments_path_digest_unique` UNIQUE(`path`,`digest`)\n)",
+        "CREATE TABLE `criteria` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`digest` text NOT NULL,\n\tCONSTRAINT `criteria_digest_unique` UNIQUE(`digest`)\n)",
+        "CREATE TABLE `decisions` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`segment` integer NOT NULL,\n\t`criteria` integer NOT NULL,\n\t`model` integer NOT NULL,\n\t`conformingProbability` real NOT NULL CHECK (`conformingProbability` BETWEEN 0 AND 1),\n\t`violatingProbability` real NOT NULL CHECK (`violatingProbability` BETWEEN 0 AND 1),\n\t`notApplicableProbability` real NOT NULL CHECK (`notApplicableProbability` BETWEEN 0 AND 1),\n\tCONSTRAINT `fk_decisions_segment_segments_id_fk` FOREIGN KEY (`segment`) REFERENCES `segments`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `fk_decisions_criteria_criteria_id_fk` FOREIGN KEY (`criteria`) REFERENCES `criteria`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `fk_decisions_model_models_id_fk` FOREIGN KEY (`model`) REFERENCES `models`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `decisions_segment_criteria_model_unique` UNIQUE(`segment`,`criteria`,`model`)\n)",
+        "CREATE TABLE `overrides` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`segment` integer NOT NULL,\n\t`criteria` integer NOT NULL,\n\t`reason` text,\n\tCONSTRAINT `fk_overrides_segment_segments_id_fk` FOREIGN KEY (`segment`) REFERENCES `segments`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `fk_overrides_criteria_criteria_id_fk` FOREIGN KEY (`criteria`) REFERENCES `criteria`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `overrides_segment_criteria_unique` UNIQUE(`segment`,`criteria`)\n)",
+        "CREATE INDEX `decisions_by_criteria` ON `decisions` (`criteria`)",
+        "CREATE INDEX `decisions_by_model` ON `decisions` (`model`)",
+        "CREATE INDEX `overrides_by_criteria` ON `overrides` (`criteria`)"
+      ]
+    }
+  },
+  {
+    "definitions": [
+      "CREATE TABLE \"comparisons\" (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`model` integer NOT NULL,\n\t`first` text NOT NULL,\n\t`second` text NOT NULL,\n\t`relation` text NOT NULL CHECK (`relation` IN ('duplicate', 'contradiction', 'overlap', 'distinct')),\n\t`probability` real NOT NULL CHECK (`probability` BETWEEN 0 AND 1),\n\t`dismissed` text,\n\tCONSTRAINT `fk_comparisons_model_models_id_fk` FOREIGN KEY (`model`) REFERENCES `models`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `comparisons_model_first_second_unique` UNIQUE(`model`,`first`,`second`)\n)",
+      "CREATE TABLE `criteria` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`digest` text NOT NULL,\n\tCONSTRAINT `criteria_digest_unique` UNIQUE(`digest`)\n)",
+      "CREATE TABLE \"decisions\" (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`segment` integer NOT NULL,\n\t`criteria` integer NOT NULL,\n\t`model` integer NOT NULL,\n\t`conformingProbability` real NOT NULL CHECK (`conformingProbability` BETWEEN 0 AND 1),\n\t`violatingProbability` real NOT NULL CHECK (`violatingProbability` BETWEEN 0 AND 1),\n\t`notApplicableProbability` real NOT NULL CHECK (`notApplicableProbability` BETWEEN 0 AND 1),\n\tCONSTRAINT `decisions_positive_total` CHECK (`conformingProbability` + `violatingProbability` + `notApplicableProbability` > 0),\n\tCONSTRAINT `fk_decisions_segment_segments_id_fk` FOREIGN KEY (`segment`) REFERENCES `segments`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `fk_decisions_criteria_criteria_id_fk` FOREIGN KEY (`criteria`) REFERENCES `criteria`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `fk_decisions_model_models_id_fk` FOREIGN KEY (`model`) REFERENCES `models`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `decisions_segment_criteria_model_unique` UNIQUE(`segment`,`criteria`,`model`)\n)",
+      "CREATE INDEX `decisions_by_criteria` ON `decisions` (`criteria`)",
+      "CREATE INDEX `decisions_by_model` ON `decisions` (`model`)",
+      "CREATE TABLE `locks` (\n\t`key` text PRIMARY KEY,\n\t`holder` text NOT NULL,\n\t`pid` integer NOT NULL\n)",
+      "CREATE TABLE `models` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`provider` text NOT NULL,\n\t`model` text NOT NULL,\n\tCONSTRAINT `models_provider_model_unique` UNIQUE(`provider`,`model`)\n)",
+      "CREATE TABLE `overrides` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`segment` integer NOT NULL,\n\t`criteria` integer NOT NULL,\n\t`reason` text,\n\tCONSTRAINT `fk_overrides_segment_segments_id_fk` FOREIGN KEY (`segment`) REFERENCES `segments`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `fk_overrides_criteria_criteria_id_fk` FOREIGN KEY (`criteria`) REFERENCES `criteria`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `overrides_segment_criteria_unique` UNIQUE(`segment`,`criteria`)\n)",
+      "CREATE INDEX `overrides_by_criteria` ON `overrides` (`criteria`)",
+      "CREATE TABLE `segments` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`path` text NOT NULL,\n\t`digest` text NOT NULL,\n\tCONSTRAINT `segments_path_digest_unique` UNIQUE(`path`,`digest`)\n)",
+      "CREATE TABLE \"settings\" (\n\t`id` integer PRIMARY KEY CHECK (`id` = 1),\n\t`disabled` integer DEFAULT false NOT NULL CHECK (`disabled` IN (0, 1))\n)"
+    ],
+    "step": {
+      "name": "20270102013841_require_positive_decision_total.sql",
+      "statements": [
+        "CREATE TABLE new_decisions (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`segment` integer NOT NULL,\n\t`criteria` integer NOT NULL,\n\t`model` integer NOT NULL,\n\t`conformingProbability` real NOT NULL CHECK (`conformingProbability` BETWEEN 0 AND 1),\n\t`violatingProbability` real NOT NULL CHECK (`violatingProbability` BETWEEN 0 AND 1),\n\t`notApplicableProbability` real NOT NULL CHECK (`notApplicableProbability` BETWEEN 0 AND 1),\n\tCONSTRAINT `decisions_positive_total` CHECK (`conformingProbability` + `violatingProbability` + `notApplicableProbability` > 0),\n\tCONSTRAINT `fk_decisions_segment_segments_id_fk` FOREIGN KEY (`segment`) REFERENCES `segments`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `fk_decisions_criteria_criteria_id_fk` FOREIGN KEY (`criteria`) REFERENCES `criteria`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `fk_decisions_model_models_id_fk` FOREIGN KEY (`model`) REFERENCES `models`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `decisions_segment_criteria_model_unique` UNIQUE(`segment`,`criteria`,`model`)\n)",
+        "insert into new_decisions (`id`, `segment`, `criteria`, `model`, `conformingProbability`, `violatingProbability`, `notApplicableProbability`) select `id`, `segment`, `criteria`, `model`, `conformingProbability`, `violatingProbability`, `notApplicableProbability` from decisions",
+        "delete from sqlite_sequence where name = 'new_decisions'",
+        "insert into sqlite_sequence (name, seq) select 'new_decisions', seq from sqlite_sequence where name = 'decisions'",
+        "drop table decisions",
+        "alter table new_decisions rename to decisions",
+        "CREATE INDEX `decisions_by_criteria` ON `decisions` (`criteria`)",
+        "CREATE INDEX `decisions_by_model` ON `decisions` (`model`)"
+      ]
+    }
   }
 ]

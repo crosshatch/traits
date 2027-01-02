@@ -33,11 +33,11 @@ export const scoresFromProbabilities = (probabilities: ConformanceProbabilities)
   const applicable = probabilities.conforming + probabilities.violating
   // Settled distributions can sum to slightly more or less than one.
   const total = applicable + probabilities["not-applicable"]
-  return {
+  return S.decodeEffect(SegmentScores)({
     probabilities,
     applicability: applicable / total,
     ...(applicable !== 0 && { conformance: probabilities.conforming / applicable })
-  }
+  })
 }
 
 /** The model's probabilities for one segment, which may cover the whole file. */

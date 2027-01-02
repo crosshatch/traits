@@ -45,10 +45,8 @@ export const trackPack =
         const { threshold } = yield* CurrentTraitsConfig
         const isSuspicion = isSuspicious(threshold)
         const pending = new Map<string, Check>()
-        Array.forEach(pack.segments, (segment, id) => {
-          Array.forEach(pack.traits, (trait, index) => {
-            pending.set(ConformanceDecision.key(id, index), { segment, trait: trait.pin.path })
-          })
+        Array.forEach(pack.traits, (trait, index) => {
+          pending.set(ConformanceDecision.key(index), { segment: pack.segment, trait: trait.pin.path })
         })
         const finish = Effect.fnUntraced(function* ({ outcomes }: A) {
           const checks: Array<Check> = []
@@ -59,7 +57,7 @@ export const trackPack =
               continue
             }
             const result = yield* SegmentResult.fromOutcome(check.segment, outcome)
-            if (Result.isSuccess(result) && isSuspicion(result.success)) {
+            if (Result.isSuccess(result) && isSuspicion(result.success) && pack.dismissals?.has(check.trait) !== true) {
               suspicions.push(check)
             }
             checks.push(check)

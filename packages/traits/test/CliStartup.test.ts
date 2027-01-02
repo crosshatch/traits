@@ -212,7 +212,7 @@ describe("command startup", () => {
     })
   )
 
-  it.effect("prunes saved assessments without credentials", () =>
+  it.effect("prunes saved decisions without credentials", () =>
     Effect.gen(function* () {
       const { lines, result } = yield* start({
         args: ["prune", "--dry-run"],
@@ -222,7 +222,7 @@ describe("command startup", () => {
       assert.isTrue(Exit.isSuccess(result))
       assert.include(
         lines,
-        "Would delete 0 of 0 saved assessments.\n  0 file no longer checked\n  0 decision model no longer configured\n  0 earlier version of a file, or criteria no trait holds now\nWould delete 0 of 0 saved comparisons of traits."
+        "Would delete 0 of 0 saved decisions and passes.\n  0 file no longer checked\n  0 decision model no longer configured\n  0 segment no checked file holds now, or criteria no trait holds now\nWould delete 0 of 0 saved comparisons of traits."
       )
     })
   )
