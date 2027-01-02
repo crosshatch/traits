@@ -37,6 +37,16 @@ When you are the one following this page:
    npm install --save-dev traits
    ```
 
+   Check the installed version with the project's package manager, for example
+   `pnpm exec traits --version`. These instructions require Traits 0.7 or later.
+   If the installed version is older, stop and tell the user before changing
+   the project's configuration.
+
+   By default, pnpm 12 skips releases less than 24 hours old. If pnpm
+   skipped the release, tell the user to retry after that window with
+   `pnpm add -D traits@latest` and check the version again. A regular update
+   can leave the project on 0.6.
+
 2. Create `traits.json` at the root of the repository, naming the model that
    checks the files as `provider/model`. The provider is `openai`, `openrouter`
    or `cloudflare`.
@@ -85,7 +95,8 @@ Earlier releases were configured by a `traits.ts` module, kept traits with
 first four steps are done.
 
 1. Update the `traits` package to the latest release. It needs Node.js 26 or
-   later.
+   later. Check the installed version as in step 1 of
+   [A new project](#a-new-project).
 
    If the project patches the installed version, such as through
    `patchedDependencies` in pnpm, the patch does not carry over, and pnpm stops
