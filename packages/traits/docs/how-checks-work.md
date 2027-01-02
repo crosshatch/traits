@@ -41,6 +41,10 @@ boundaries of its own units, such as the top-level statements of a TypeScript
 module, the blocks of a Markdown file or the entries of a JSON file, and
 consecutive units are joined up to that size. Binary files are never checked.
 
+The CLI caches segment boundaries in your user cache directory so unchanged
+files can skip parsing and tokenization. The cache stores offsets and a content
+digest. It contains no source text and can be deleted safely.
+
 Each finding points at its segment, so a smaller file gives a more precise
 location. A finding without a location covers the whole file.
 

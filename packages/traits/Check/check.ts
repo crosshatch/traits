@@ -11,8 +11,8 @@ import { AssessmentStore } from "../Assessment/index.ts"
 import * as Input from "../Input/index.ts"
 import type { ProviderError } from "../Provider/index.ts"
 import { FilePin, GlobPatterns, type Reason, type ResolvedFile, type WorkspacePath } from "../schema/index.ts"
+import { cachedSegments } from "../Segmentation/cachedSegments.ts"
 import * as Segment from "../Segmentation/Segment.ts"
-import { Segmenter } from "../Segmentation/Segmenter.ts"
 import { TelemetryConstants } from "../Telemetry/index.ts"
 import { detect } from "../Tension/detect.ts"
 import * as Trait from "../Trait/index.ts"
@@ -38,7 +38,6 @@ export const check = Effect.gen(function* () {
   const { models, threshold, concurrency, oversized } = yield* CurrentTraitsConfig
   const { maxBytes } = yield* Input.InputPolicy
   const allowed = GlobPatterns.covering(oversized)
-  const segmenter = yield* Segmenter
   const slots = yield* Semaphore.make(concurrency)
   const model = models.decision
   const { files, traits } = yield* CheckSelection.CheckSelection
@@ -127,11 +126,11 @@ export const check = Effect.gen(function* () {
       }
       return [resolved]
     })
-    const segments = Array.isArrayNonEmpty(applicable) ? yield* segmenter.segment(input).pipe(Stream.runCollect) : []
+    const segments = Array.isArrayNonEmpty(applicable) ? yield* cachedSegments(input, digest) : []
     const pinned = yield* Effect.forEach(
       segments,
       (segment, index) =>
-        Segment.pin(segment).pipe(
+        (segment.offsets === undefined ? Effect.succeed({ path, digest }) : Segment.pin(segment)).pipe(
           Effect.map((pin) => ({ segment, pin, index, dismissals: new Map<WorkspacePath, Reason>() }))
         ),
       { concurrency: 1 }

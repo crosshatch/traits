@@ -133,23 +133,26 @@ export const seed = Effect.fn("TestDatabase.seed")(function* (rows: {
   }
   yield* Database.run(saveSegments, { rows: Array.map(saved, ({ path, segment }) => ({ path, digest: segment })) })
   yield* Database.run(saveCriteria, { rows: Array.map(saved, ({ criteria }) => ({ digest: criteria })) })
+  const models = new Map<string, number>()
   const decided = yield* Effect.forEach(
     rows.decisions ?? [],
-    ({ of, model, scores }) =>
-      pipe(
-        model,
-        S.decodeUnknownEffect(ModelReferenceFromString),
-        Effect.flatMap((reference) => Database.run(saveModel, reference)),
-        Effect.map(({ id }) => ({
-          path: of.path,
-          segment: of.segment,
-          criteria: of.criteria,
-          model: id,
-          conformingProbability: scores.probabilities.conforming,
-          violatingProbability: scores.probabilities.violating,
-          notApplicableProbability: scores.probabilities["not-applicable"]
-        }))
-      ),
+    Effect.fnUntraced(function* ({ of, model, scores }) {
+      let id = models.get(model)
+      if (id === undefined) {
+        const reference = yield* pipe(model, S.decodeUnknownEffect(ModelReferenceFromString))
+        id = (yield* Database.run(saveModel, reference)).id
+        models.set(model, id)
+      }
+      return {
+        path: of.path,
+        segment: of.segment,
+        criteria: of.criteria,
+        model: id,
+        conformingProbability: scores.probabilities.conforming,
+        violatingProbability: scores.probabilities.violating,
+        notApplicableProbability: scores.probabilities["not-applicable"]
+      }
+    }),
     { concurrency: 1 }
   )
   if (Array.isArrayNonEmpty(decided)) {
@@ -164,7 +167,7 @@ export const seed = Effect.fn("TestDatabase.seed")(function* (rows: {
   if (Array.isArrayNonEmpty(passed)) {
     yield* Database.run(insertOverrides, { rows: passed })
   }
-})
+}, Database.transaction)
 
 /** Each saved decision's scores, with the reason of the dismissal saved for its segment and criteria, if any. */
 export const assessed = Effect.all([decisions, overrides], { concurrency: 1 }).pipe(
