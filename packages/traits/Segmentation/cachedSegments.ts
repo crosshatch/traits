@@ -34,13 +34,8 @@ const covers = (ranges: Ranges, length: number) => {
 /** Keep the most recent segmentation per workspace path. Missing or invalid offsets fall back to normal segmentation. */
 export const cachedSegments = Effect.fn("Segmentation.cachedSegments")(function* (input: Input, digest: Digest.Digest) {
   const segmenter = yield* Segmenter
-  const collect = Effect.suspend(() => segmenter.segment(input).pipe(Stream.runCollect))
-  const version = segmenter.cacheVersion
-  if (version === undefined) {
-    return yield* collect
-  }
   const { maxTokens, overlapTokens } = yield* SegmentationPolicy
-  const key = { path: input.path, digest, version, maxTokens, overlapTokens }
+  const key = { path: input.path, digest, maxTokens, overlapTokens }
   const cached = yield* Database.run(findBoundaries, key)
   if (cached !== null) {
     const ranges = pipe(cached.ranges, S.decodeOption(Ranges), Option.getOrUndefined)
@@ -48,7 +43,7 @@ export const cachedSegments = Effect.fn("Segmentation.cachedSegments")(function*
       return Array.map(ranges, (range) => Segment.fromInput(input, range))
     }
   }
-  const segments = yield* collect
+  const segments = yield* segmenter.segment(input).pipe(Stream.runCollect)
   if (Array.isArrayNonEmpty(segments)) {
     const ranges = yield* pipe(
       Array.map(segments, Segment.range),

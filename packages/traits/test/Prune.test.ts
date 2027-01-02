@@ -52,8 +52,8 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("Prune", 
           ],
           overrides: [pass, { of: { ...held, segment: earlier }, reason: "Verified" }, { of: gone }]
         })
-        yield* db`INSERT INTO segmentBoundaries (path, digest, version, maxTokens, overlapTokens, ranges)
-          SELECT DISTINCT path, digest, 1, 4000, 128, '[{"start":0,"end":1}]' FROM segments WHERE digest != ${earlier}`
+        yield* db`INSERT INTO segmentBoundaries (path, digest, maxTokens, overlapTokens, ranges)
+          SELECT DISTINCT path, digest, 4000, 128, '[{"start":0,"end":1}]' FROM segments WHERE digest != ${earlier}`
         const boundaries = db`SELECT path FROM segmentBoundaries ORDER BY path`
         const prune = (dryRun: boolean) => pruneAssessments({ dryRun })
         const saved = Effect.all([TestDatabase.decisions, TestDatabase.overrides], { concurrency: 1 })

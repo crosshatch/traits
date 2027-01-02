@@ -15,23 +15,18 @@ import { Segmenter } from "../Segmentation/Segmenter.ts"
 import * as TestDatabase from "./TestDatabase.ts"
 
 layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("cachedSegments", (it) => {
-  it.effect("reuses overlapping ranges only for the same file, content, segmenter and token policy", () =>
+  it.effect("reuses overlapping ranges only for the same file, content and token policy", () =>
     Effect.gen(function* () {
       let calls = 0
       const read = Effect.fnUntraced(function* (
         content: string,
-        {
-          version = 1,
-          maxTokens = 3,
-          path = "a.ts"
-        }: { readonly version?: number; readonly maxTokens?: number; readonly path?: string } = {}
+        { maxTokens = 3, path = "a.ts" }: { readonly maxTokens?: number; readonly path?: string } = {}
       ) {
         const input = { path, content }
         const pin = yield* FilePin.fromInput(input)
         return yield* cachedSegments(input, pin.digest).pipe(
           Effect.provideService(SegmentationPolicy, { maxTokens, overlapTokens: 1 }),
           Effect.provideService(Segmenter, {
-            cacheVersion: version,
             segment: (source) =>
               Stream.suspend(() => {
                 calls++
@@ -56,10 +51,9 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("cachedSe
       assert.strictEqual(calls, 2)
       const edited = yield* read("bcdef")
       assert.deepEqual(edited, ["bcd", "def"])
-      yield* read("bcdef", { version: 2 })
-      yield* read("bcdef", { version: 2, maxTokens: 4 })
-      yield* read("bcdef", { version: 2, maxTokens: 4, path: "b.ts" })
-      assert.strictEqual(calls, 6)
+      yield* read("bcdef", { maxTokens: 4 })
+      yield* read("bcdef", { maxTokens: 4, path: "b.ts" })
+      assert.strictEqual(calls, 5)
       const rows = yield* db`SELECT path FROM segmentBoundaries ORDER BY path`
       assert.deepEqual(rows, [{ path: "a.ts" }, { path: "b.ts" }])
     }).pipe(Effect.provide(TestDatabase.layerFromTemporaryDirectory))

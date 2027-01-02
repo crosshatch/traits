@@ -42,8 +42,8 @@ module, the blocks of a Markdown file or the entries of a JSON file, and
 consecutive units are joined up to that size. Binary files are never checked.
 
 Traits caches the latest segment boundaries for each file in `traits.sqlite`.
-Unchanged files skip parsing and tokenization when the segmenter version and
-token settings match. The cache stores offsets and a digest without source text.
+Unchanged files skip parsing and tokenization when the token settings match. The
+cache stores offsets and a digest without source text.
 
 Each finding points at its segment, so a smaller file gives a more precise
 location. A finding without a location covers the whole file.

@@ -14,7 +14,6 @@ import { yaml } from "./yaml.ts"
 
 /** Cuts each kind of file at the boundaries of its own units, then joins the units up to the token budget. */
 export const layer = Layer.succeed(Segmenter, {
-  cacheVersion: 1,
   segment: (input) =>
     Stream.suspend(() => {
       const path = String.toLowerCase(input.path)

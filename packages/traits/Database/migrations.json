@@ -149,14 +149,14 @@
       "CREATE TABLE `models` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`provider` text NOT NULL,\n\t`model` text NOT NULL,\n\tCONSTRAINT `models_provider_model_unique` UNIQUE(`provider`,`model`)\n)",
       "CREATE TABLE `overrides` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`segment` integer NOT NULL,\n\t`criteria` integer NOT NULL,\n\t`reason` text,\n\tCONSTRAINT `fk_overrides_segment_segments_id_fk` FOREIGN KEY (`segment`) REFERENCES `segments`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `fk_overrides_criteria_criteria_id_fk` FOREIGN KEY (`criteria`) REFERENCES `criteria`(`id`) ON DELETE CASCADE,\n\tCONSTRAINT `overrides_segment_criteria_unique` UNIQUE(`segment`,`criteria`)\n)",
       "CREATE INDEX `overrides_by_criteria` ON `overrides` (`criteria`)",
-      "CREATE TABLE `segmentBoundaries` (\n\t`path` text PRIMARY KEY,\n\t`digest` text NOT NULL,\n\t`version` integer NOT NULL,\n\t`maxTokens` integer NOT NULL,\n\t`overlapTokens` integer NOT NULL,\n\t`ranges` text NOT NULL\n)",
+      "CREATE TABLE `segmentBoundaries` (\n\t`path` text PRIMARY KEY,\n\t`digest` text NOT NULL,\n\t`maxTokens` integer NOT NULL,\n\t`overlapTokens` integer NOT NULL,\n\t`ranges` text NOT NULL\n)",
       "CREATE TABLE `segments` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`path` text NOT NULL,\n\t`digest` text NOT NULL,\n\tCONSTRAINT `segments_path_digest_unique` UNIQUE(`path`,`digest`)\n)",
       "CREATE TABLE \"settings\" (\n\t`id` integer PRIMARY KEY CHECK (`id` = 1),\n\t`disabled` integer DEFAULT false NOT NULL CHECK (`disabled` IN (0, 1))\n)"
     ],
     "step": {
       "name": "20270102015514_cache_segment_boundaries.sql",
       "statements": [
-        "CREATE TABLE `segmentBoundaries` (\n\t`path` text PRIMARY KEY,\n\t`digest` text NOT NULL,\n\t`version` integer NOT NULL,\n\t`maxTokens` integer NOT NULL,\n\t`overlapTokens` integer NOT NULL,\n\t`ranges` text NOT NULL\n)"
+        "CREATE TABLE `segmentBoundaries` (\n\t`path` text PRIMARY KEY,\n\t`digest` text NOT NULL,\n\t`maxTokens` integer NOT NULL,\n\t`overlapTokens` integer NOT NULL,\n\t`ranges` text NOT NULL\n)"
       ]
     }
   }
