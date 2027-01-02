@@ -14,6 +14,7 @@ import * as Trait from "../Trait/index.ts"
 import { CurrentTraitsConfig } from "../TraitsConfig/index.ts"
 import deleteDecisions from "./deleteDecisions.sql"
 import deleteOverrides from "./deleteOverrides.sql"
+import deleteUnusedBoundaries from "./deleteUnusedBoundaries.sql"
 import deleteUnusedCriteria from "./deleteUnusedCriteria.sql"
 import deleteUnusedSegments from "./deleteUnusedSegments.sql"
 import pageDecisions from "./pageDecisions.sql"
@@ -108,6 +109,7 @@ export const pruneAssessments = Effect.fn("Assessment.pruneAssessments")(functio
   )
   if (!dryRun) {
     yield* Database.run(deleteUnusedSegments)
+    yield* Database.run(deleteUnusedBoundaries)
     yield* Database.run(deleteUnusedCriteria)
     yield* Database.run(deleteUnusedModels)
   }
