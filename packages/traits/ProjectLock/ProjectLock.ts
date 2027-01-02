@@ -39,11 +39,11 @@ export const layer = Effect.gen(function* () {
         return false
       }
       // Each statement is atomic, so of the waiters that saw the lock free, one takes it.
-      const claimed =
+      const claimLock =
         held === null
-          ? yield* Database.run(insertLock, { key, ...next })
-          : yield* Database.run(takeLock, { key, ...next, held: held.holder })
-      return claimed !== null
+          ? Database.run(insertLock, { key, ...next })
+          : Database.run(takeLock, { key, ...next, held: held.holder })
+      return yield* claimLock.pipe(Effect.map((claimed) => claimed !== null))
     },
     Effect.provideService(SqlClient.SqlClient, db)
   )
@@ -56,14 +56,20 @@ export const layer = Effect.gen(function* () {
         Effect.retry({ times: 5, schedule: Schedule.exponential("25 millis") }),
         // The work is done by now, so failing here would report it as failed.
         Effect.catchTags({
-          DatabaseError: ({ message }) =>
+          DatabaseError: (error) =>
             Effect.logWarning(
-              `Could not release the lock on ${key}. Commands that need it will wait until this process exits. ${message}`
+              `Could not release the lock on ${key}. Commands that need it will wait until this process exits. ${error.message}`
             )
         })
       )
       return Effect.acquireUseRelease(
         claim(key, holder).pipe(
+          // SQLite can still be busy after its own timeout. Retry only the claim, never the protected work.
+          Effect.retry({
+            while: ({ reason }) => reason._tag === "Query" && reason.cause.reason._tag === "LockTimeoutError",
+            times: 5,
+            schedule: Schedule.exponential("25 millis").pipe(Schedule.jittered)
+          }),
           // A waiter leaves little time between attempts at first, so that a short hold is soon noticed.
           Effect.repeat({
             until: (claimed) => claimed,

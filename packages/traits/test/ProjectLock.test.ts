@@ -88,6 +88,30 @@ layer(Layer.mergeAll(NodeServices.layer, CryptoDigest.layerWebCrypto))("ProjectL
     })
   )
 
+  it.effect("acquires the lock once another connection stops writing", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const directory = yield* fs.makeTempDirectoryScoped()
+      yield* Effect.gen(function* () {
+        const db = yield* SqlClient.SqlClient
+        const writer = yield* TestDatabase.layerFromDirectory(directory).pipe(
+          Layer.build,
+          Effect.map(Context.get(SqlClient.SqlClient))
+        )
+        yield* db.unsafe("PRAGMA busy_timeout = 0")
+        yield* writer.unsafe("BEGIN IMMEDIATE")
+        yield* writer.unsafe("COMMIT").pipe(Effect.delay("50 millis"), Effect.forkScoped)
+        const held = yield* Database.run(listLocks).pipe(ProjectLock.withLock("work"))
+        assert.deepEqual(
+          Array.map(held, (lock) => lock.key),
+          ["work"]
+        )
+        const left = yield* Database.run(listLocks)
+        assert.deepEqual(left, [])
+      }).pipe(Effect.provide(TestDatabase.layerLockFromDirectory(directory)), TestClock.withLive)
+    })
+  )
+
   it.effect("releases the lock once another connection stops writing", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem

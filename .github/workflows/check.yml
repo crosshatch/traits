@@ -87,6 +87,9 @@ jobs:
           node-version-file: .node-version
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+        env:
+          # Leave room for the eight child processes in the lock stress test on Windows.
+          VITEST_MAX_WORKERS: ${{ runner.os == 'Windows' && '2' || '' }}
 
   ok:
     if: ${{ always() }}
