@@ -9,10 +9,9 @@ import * as Path from "effect/Path"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Stream from "effect/Stream"
-import * as String from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
-const spawn = (mode: "increment" | "hang" | "take", directory: string) =>
+const spawn = (mode: "increment" | "crash" | "take", directory: string) =>
   ChildProcessSpawner.ChildProcessSpawner.use((spawner) =>
     spawner.spawn(
       ChildProcess.make(
@@ -62,14 +61,17 @@ layer(NodeServices.layer)("ProjectLock between processes", (it) => {
   )
 
   it.effect(
-    "takes the lock of a holder that was killed while holding it",
+    "takes the lock of a holder that exits abruptly while holding it",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem
         const directory = yield* fs.makeTempDirectoryScoped()
-        const holder = yield* spawn("hang", directory)
-        yield* holder.stdout.pipe(Stream.decodeText, Stream.takeUntil(String.includes("holding")), Stream.runDrain)
-        yield* holder.kill({ killSignal: "SIGKILL" })
+        const holder = yield* spawn("crash", directory)
+        const ready = yield* holder.stdout.pipe(Stream.decodeText, Stream.splitLines, Stream.take(1), Stream.mkString)
+        assert.strictEqual(ready, "holding")
+        yield* Stream.make("exit").pipe(Stream.encodeText, Stream.run(holder.stdin))
+        const exitCode = yield* holder.exitCode
+        assert.strictEqual(exitCode, 17)
         const taker = yield* spawn("take", directory)
         const output = yield* taker.stdout.pipe(Stream.decodeText, Stream.mkString)
         assert.strictEqual(output, "took\n")
